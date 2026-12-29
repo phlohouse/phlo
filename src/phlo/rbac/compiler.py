@@ -106,7 +106,7 @@ class GovernanceCompiler(ABC):
 
     @abstractmethod
     def supports_action(self, action: str) -> bool:
-        """Return True when this compiler handles the canonical action (e.g. "dataset.read")."""
+        """Return True when this compiler handles the canonical action (e.g. "table.read")."""
 
     def policy_applicability(self, action: str, resource_type: str) -> str:
         """Return whether this backend can compile a policy pair."""

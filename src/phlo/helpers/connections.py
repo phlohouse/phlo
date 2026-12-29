@@ -21,7 +21,7 @@ from phlo.helpers._common import active_capability, redact_mapping
 
 @dataclass(frozen=True, slots=True)
 class ConnectionConfig:
-    """Normalized connection configuration for workflow helpers."""
+    """Normalized connection configuration for pipeline helpers."""
 
     name: str
     kind: str

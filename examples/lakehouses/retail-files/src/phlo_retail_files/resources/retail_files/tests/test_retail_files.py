@@ -1,15 +1,17 @@
+"""The retail files load, pass their checks and add up."""
+
 from pathlib import Path
 
 import dagster as dg
 import pandas as pd
 import pandera.pandas as pa
 import pytest
+from domains.retail.checks.retail import validate_retail
+from domains.retail.ingest import files as retail_files
+from domains.retail.ingest.files import read_inventory, read_reference, read_sales
+from domains.retail.schedules import retail as retail_schedules
 from phlo_dlt import get_ingestion_assets
 from scripts.generate_fixtures import generate
-from workflows.ingestion.retail import files as retail_files
-from workflows.ingestion.retail.files import read_inventory, read_reference, read_sales
-from workflows.quality.retail import validate_retail
-from workflows.schedules import retail as retail_schedules
 
 
 def fixture(tmp_path: Path) -> Path:
@@ -49,7 +51,7 @@ def test_parquet_and_ndjson_are_used(tmp_path: Path) -> None:
 
 
 def test_assets_have_distinct_operating_contracts() -> None:
-    assert retail_files.retail_sales_lines.__module__.startswith("workflows.")
+    assert retail_files.retail_sales_lines.__module__.startswith("domains.")
     assets = {asset.key: asset for asset in get_ingestion_assets() if asset.group == "retail"}
     assert set(assets) == {
         "dlt_retail_sales_lines",
@@ -89,11 +91,7 @@ def test_dagster_schedules_have_distinct_cadences() -> None:
 
 
 def test_inventory_transform_deduplicates_the_append_ledger() -> None:
-    model = (
-        Path("workflows/transforms/dbt/models/inventory_balances.sql")
-        .read_text(encoding="utf-8")
-        .lower()
-    )
+    model = Path("dbt/models/inventory_balances.sql").read_text(encoding="utf-8").lower()
     assert "partition by inventory_snapshot_id" in model
     assert "order by _phlo_ingested_at desc" in model
     assert 'var("partition_date_str")' in model

@@ -2,7 +2,7 @@
 
 A WAP launch returns once the orchestrator accepts the run; the run then
 executes and promotion publishes it on a later pass. Scripts, CI jobs and
-schedulers that call ``phlo materialize --wait`` or ``phlo backfill`` need to
+schedulers that call ``phlo run --wait`` or ``phlo backfill`` need to
 know when the data is on the target and whether it got there, so this follows
 the run's WAP report until it settles. Each orchestrator passes a check for
 its own run, so a run that failed ends the wait at once instead of at the

@@ -24,8 +24,8 @@ vi.mock('@/lib/data/api/action-availability', () => ({
 vi.mock('@/lib/data/api/tables', () => ({
   getAllTables: () => Promise.resolve([]),
 }))
-vi.mock('@/lib/data/api/pipelines', () => ({
-  getPipelineList: () => Promise.resolve({ jobs: [] }),
+vi.mock('@/lib/data/api/jobs', () => ({
+  getJobs: () => Promise.resolve({ jobs: [] }),
 }))
 vi.mock('@/lib/data/api/incidents', () => ({
   getIncidentList: () => Promise.resolve({ incidents: [] }),

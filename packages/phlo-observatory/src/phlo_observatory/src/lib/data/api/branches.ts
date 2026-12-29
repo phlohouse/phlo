@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, phloApi } from './client'
-import { runStatusSchema } from './pipelines'
+import { runStatusSchema } from './jobs'
 
 const refSchema = z.object({
   env: environmentSchema,

@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { sourceJobIds } from '@/lib/data/api/sources'
 import { moment } from '@/lib/time'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { tableName } from '@/lib/words'
 import { LateAfter } from '@/components/assets/late-after'
 import { WhatItIs } from '@/components/assets/said'
@@ -220,7 +220,7 @@ export function SourcePane({
             {loadedBy.map((job) => (
               <Line key={job}>
                 <Link
-                  to="/pipelines/$jobName"
+                  to="/jobs/$jobName"
                   params={{ jobName: job }}
                   search={{ env }}
                   className="font-mono text-[12.5px]"

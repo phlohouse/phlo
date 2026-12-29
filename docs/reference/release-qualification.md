@@ -12,7 +12,7 @@ demonstration. Pull request rehearsals keep the scope the manifest requires.
 
 ## Qualifying run
 
-- Workflow: Release Rehearsal, manual run on `main`,
+- Pipeline: Release Rehearsal, manual run on `main`,
   [run 48269268406](https://github.com/phlohouse/phlo/actions/runs/48269268406)
   (2026-12-09).
 - Candidate commit: `2e7d506`, version `0.19.0+candidate`, built once and pinned

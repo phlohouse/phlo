@@ -1,6 +1,6 @@
 /** What a load is called, how it went, and everything phlo kept about it. */
 import { Link } from '@tanstack/react-router'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { moment } from '@/lib/time'
 import { number, sentence, tableName } from '@/lib/words'
 import { StateMark } from '@/components/ui/marks'

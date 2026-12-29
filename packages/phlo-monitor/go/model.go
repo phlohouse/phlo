@@ -16,12 +16,12 @@ const (
 	overviewTab tab = iota
 	runsTab
 	assetsTab
-	pipelinesTab
+	jobsTab
 	servicesTab
 	nTabs
 )
 
-var tabNames = [nTabs]string{"Overview", "Runs", "Assets", "Pipelines", "Services"}
+var tabNames = [nTabs]string{"Overview", "Runs", "Assets", "Jobs", "Services"}
 
 // The numbers a service has, in this order.
 const (
@@ -41,13 +41,13 @@ const (
 
 type metrics [nMetrics]float64
 
-// item is a thing the cursor can stand on: a run, an asset, a pipeline or a
+// item is a thing the cursor can stand on: a run, an asset, a job or a
 // service. Every key does the same kind of thing whatever the item is.
 type item struct {
 	key  string
 	svc  *service
 	ast  *asset
-	pipe *pipeline
+	pipe *job
 	run  *run
 }
 
@@ -312,8 +312,8 @@ func (m *model) rebuild() {
 		m.lines = m.listLines(m.runItems(), m.drawRunRow, runHeader)
 	case assetsTab:
 		m.lines = m.listLines(m.assetItems(), m.drawAssetRow, assetHeader)
-	case pipelinesTab:
-		m.lines = m.listLines(m.pipelineItems(), m.drawPipelineRow, pipelineHeader)
+	case jobsTab:
+		m.lines = m.listLines(m.jobItems(), m.drawJobRow, jobHeader)
 	case servicesTab:
 		m.lines = m.listLines(m.serviceItems(), m.drawServiceRow, serviceHeader)
 	}
@@ -375,19 +375,19 @@ func (m *model) assetItems() []*item {
 	return out
 }
 
-func (m *model) pipelineItems() []*item {
+func (m *model) jobItems() []*item {
 	var out []*item
 	if m.lake == nil || m.lake.Error != "" {
 		return out
 	}
-	list := make([]*pipeline, 0, len(m.lake.Pipelines))
-	for i := range m.lake.Pipelines {
-		p := &m.lake.Pipelines[i]
+	list := make([]*job, 0, len(m.lake.Jobs))
+	for i := range m.lake.Jobs {
+		p := &m.lake.Jobs[i]
 		if m.matches(p.ID, p.Name, strings.Join(p.Assets, " ")) {
 			list = append(list, p)
 		}
 	}
-	// Named pipelines first, the orchestrator's ad hoc one last.
+	// named jobs first, the orchestrator's ad hoc one last.
 	sort.SliceStable(list, func(i, j int) bool {
 		a, b := list[i], list[j]
 		if adhoc(a) != adhoc(b) {
@@ -401,7 +401,7 @@ func (m *model) pipelineItems() []*item {
 	return out
 }
 
-func adhoc(p *pipeline) bool { return strings.HasPrefix(p.ID, "__ASSET_JOB") }
+func adhoc(p *job) bool { return strings.HasPrefix(p.ID, "__ASSET_JOB") }
 
 var statusRank = map[string]int{"down": 0, "unhealthy": 1, "starting": 2, "up": 3, "done": 4}
 
@@ -667,7 +667,7 @@ func (m *model) actions(it *item) []action {
 		}
 	case it.ast != nil:
 		out = append(out, action{"enter", "open", func() { m.open(it) }})
-		out = append(out, action{"r", "materialize", func() { m.plan("materialize", it.ast.ID) }})
+		out = append(out, action{"r", "run", func() { m.plan("run", it.ast.ID) }})
 	case it.pipe != nil:
 		p := it.pipe
 		out = append(out, action{"enter", "open", func() { m.open(it) }})
@@ -699,7 +699,7 @@ func (m *model) itemKey(k key) {
 }
 
 // open shows an item on a whole page: a run's steps (with why it failed), a
-// service's output, an asset's facts or a pipeline's runs.
+// service's output, an asset's facts or a job's runs.
 func (m *model) open(it *item) {
 	switch {
 	case it.run != nil:
@@ -723,7 +723,7 @@ func (m *model) open(it *item) {
 	case it.ast != nil:
 		m.page = &pager{title: it.ast.ID, lines: m.assetPage(it.ast)}
 	case it.pipe != nil:
-		m.page = &pager{title: it.pipe.Name, lines: m.pipelinePage(it.pipe)}
+		m.page = &pager{title: it.pipe.Name, lines: m.jobPage(it.pipe)}
 	}
 }
 

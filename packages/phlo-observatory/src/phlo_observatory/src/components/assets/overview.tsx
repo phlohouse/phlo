@@ -12,7 +12,7 @@ import {
 } from '@/lib/table-facts'
 import { rowsTitle } from '@/lib/marks'
 import { moment, useTimeZone } from '@/lib/time'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { counted, number } from '@/lib/words'
 import { ColumnProfile } from '@/components/assets/column-profile'
 import { ExactRowCount } from '@/components/assets/exact-count'
@@ -549,7 +549,7 @@ function details(
             {named.map((job) => (
               <Link
                 key={job}
-                to="/pipelines/$jobName"
+                to="/jobs/$jobName"
                 params={{ jobName: job }}
                 search={{ env }}
                 className="truncate font-mono text-xs"

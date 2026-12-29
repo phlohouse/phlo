@@ -182,7 +182,7 @@ def test_run_partitioned_sql_reports_missing_template(tmp_path: Path) -> None:
 def test_load_sql_template_reads_packaged_sql(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    package = tmp_path / "workflow_sql"
+    package = tmp_path / "pipeline_sql"
     package.mkdir()
     (package / "__init__.py").write_text("", encoding="utf-8")
     (package / "events.sql").write_text("select 1", encoding="utf-8")
@@ -191,13 +191,13 @@ def test_load_sql_template_reads_packaged_sql(
 
     sql = load_sql_template(
         PartitionedSqlConfig(
-            sql_template_package="workflow_sql",
+            sql_template_package="pipeline_sql",
             sql_template_name="events.sql",
         )
     )
 
     assert sql == "select 1"
-    sys.modules.pop("workflow_sql", None)
+    sys.modules.pop("pipeline_sql", None)
 
 
 def test_partitioned_sql_helpers_are_exported_from_phlo_dlt() -> None:

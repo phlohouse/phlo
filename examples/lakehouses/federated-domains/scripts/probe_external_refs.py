@@ -14,8 +14,8 @@ domain dbt projects:
 
 Usage::
 
-    DBT_PROJECT_DIRS=workflows/sales/transforms/dbt,workflows/finance/transforms/dbt,\\
-workflows/operations/transforms/dbt \\
+    DBT_PROJECT_DIRS=domains/sales/transform/dbt,domains/finance/transform/dbt,\\
+domains/operations/transform/dbt \\
     DBT_NAMESPACED_ASSET_KEYS=1 \\
     uv run python scripts/probe_external_refs.py
 """
@@ -32,9 +32,9 @@ os.environ.setdefault(
     "DBT_PROJECT_DIRS",
     ",".join(
         [
-            "workflows/sales/transforms/dbt",
-            "workflows/finance/transforms/dbt",
-            "workflows/operations/transforms/dbt",
+            "domains/sales/transform/dbt",
+            "domains/finance/transform/dbt",
+            "domains/operations/transform/dbt",
         ]
     ),
 )

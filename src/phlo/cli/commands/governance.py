@@ -2,7 +2,7 @@
 
 `check` validates governed tables and exits non-zero on failure for CI gating;
 `export` prints the browser-safe read model. Both import the project's
-workflows first (or only the modules named with ``--module``), so declarations
+pipelines first (or only the modules named with ``--module``), so declarations
 register before the surface is built.
 Registered into the phlo CLI by src/phlo/cli/main.py; builds on phlo.flow and
 phlo.governance.
@@ -26,21 +26,21 @@ def governance_group() -> None:
     """Check and export governance readiness from Phlo declarations."""
 
 
-def _datasets_section() -> dict[str, Any]:
-    """Build the canonical Dataset section from the core authority.
+def _data_products_section() -> dict[str, Any]:
+    """Build the canonical data product section from the core authority.
 
-    Reads the durable Dataset store through the shared projection; when no
+    Reads the durable data product store through the shared projection; when no
     durable store capability is installed the section reports itself
     unavailable instead of failing the declaration checks.
     """
-    from phlo.dataset_projection import build_dataset_authority
+    from phlo.data_product_projection import build_data_product_authority
 
     try:
-        authority = build_dataset_authority()
+        authority = build_data_product_authority()
         projections = [authority.projection(table) for table in sorted(authority.surface.tables)]
     except Exception as exc:
         return {"available": False, "reason": str(exc)}
-    return {"available": True, "datasets": projections}
+    return {"available": True, "data_products": projections}
 
 
 @governance_group.command(name="check")
@@ -49,7 +49,7 @@ def _datasets_section() -> dict[str, Any]:
     "--module",
     "modules",
     multiple=True,
-    help="Read only this Python module or .py file instead of the project's workflows.",
+    help="Read only this Python module or .py file instead of the project's pipelines.",
 )
 def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     """Validate governed tables for publish and production readiness.
@@ -60,7 +60,7 @@ def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     surface = build_governance_surface()
     payload = surface.to_check_result()
     payload["tables_checked"] = len(surface.tables)
-    payload["datasets"] = _datasets_section()
+    payload["data_products"] = _data_products_section()
     if output_json:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
     else:
@@ -75,14 +75,14 @@ def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     "--module",
     "modules",
     multiple=True,
-    help="Read only this Python module or .py file instead of the project's workflows.",
+    help="Read only this Python module or .py file instead of the project's pipelines.",
 )
 def export_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     """Export the browser-safe governance read model."""
     _load_modules(modules)
     surface = build_governance_surface()
     payload = surface.to_read_model()
-    payload["datasets"] = _datasets_section()
+    payload["data_products"] = _data_products_section()
     if output_json:
         click.echo(json.dumps(payload, indent=2, sort_keys=True))
         return
@@ -98,7 +98,7 @@ def _echo_check_result(payload: dict[str, Any]) -> None:
         click.echo(
             f"Governance check passed ({count} table{'' if count == 1 else 's'})"
             if count
-            else "Nothing to check: no workflow declares @phlo.contract, @phlo.publish, "
+            else "Nothing to check: no pipeline declares @phlo.contract, @phlo.publish, "
             "@phlo.access or @phlo.observe."
         )
         return
@@ -113,9 +113,9 @@ def _echo_check_result(payload: dict[str, Any]) -> None:
 
 def _load_modules(modules: tuple[str, ...]) -> None:
     if not modules:
-        from phlo.orchestrators.workflows import import_project_workflows
+        from phlo.orchestrators.pipelines import import_project_pipelines
 
-        import_project_workflows()
+        import_project_pipelines()
         return
     from phlo.flow import clear_flow_declarations
 

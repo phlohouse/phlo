@@ -473,7 +473,7 @@ class NessieResource:
         if governance.second_gold_reviewer:
             raise IndependentReviewRequired(
                 "Independent review is required. This catalog merge cannot prove non-gold "
-                "classification or consume human review evidence; use a governed review workflow."
+                "classification or consume human review evidence; use a governed review pipeline."
             )
         logger.info(
             "nessie_resource_merge_branch_requested",

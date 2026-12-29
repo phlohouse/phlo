@@ -20,8 +20,8 @@ class SurfaceOperation(TypedDict, total=False):
     `resource_id_strategy` and `framework_metadata` are optional.
 
     Keys:
-        action: Canonical action name (e.g., "dataset.read").
-        resource_type: Canonical resource type (e.g., "dataset").
+        action: Canonical action name (e.g., "table.read").
+        resource_type: Canonical resource type (e.g., "table").
         operation_name: Human-readable operation name.
         resource_id_strategy: Optional strategy for extracting resource IDs
             from requests (e.g., "path_param", "query_param").

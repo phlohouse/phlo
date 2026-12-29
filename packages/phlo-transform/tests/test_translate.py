@@ -15,10 +15,10 @@ from phlo_transform.translate import find_dbt_project, translate_dbt_project
 
 @pytest.fixture
 def dbt_project(tmp_path: Path) -> Path:
-    project = tmp_path / "workflows" / "transforms" / "dbt"
+    project = tmp_path / "dbt"
     project.mkdir(parents=True)
     (project / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")
-    nested = tmp_path / "workflows" / "other" / "dbt_packages" / "pkg"
+    nested = tmp_path / "domains" / "other" / "dbt_packages" / "pkg"
     nested.mkdir(parents=True)
     (nested / "dbt_project.yml").write_text("name: pkg\n", encoding="utf-8")
     return project

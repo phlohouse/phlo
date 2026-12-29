@@ -33,8 +33,8 @@ uv run phlo deploy v12
 Checking v12 in a separate copy
 
 v12 loads, with 14 assets. It replaces v11 and changes 2 files:
-  changed  transforms/gold/daily_revenue.sql
-  added    workflows/ingestion/refunds.py
+  changed  domains/shop/transform/gold/daily_revenue.sql
+  added    domains/refunds/ingest/refunds.py
 Running jobs finish first. New ones wait until the version is live.
 
 Put v12 live? [y/N]: y
@@ -53,7 +53,7 @@ What happens to your jobs:
 
 - A job that is running finishes on the old version. Phlo waits up to an hour for it. Change that with `--wait-minutes`. If time runs out, nothing changes.
 - A job that becomes due meanwhile waits, and then runs on the new version.
-- `phlo materialize` and other commands that start jobs are refused until the version is live.
+- `phlo run` and other commands that start jobs are refused until the version is live.
 
 If the new version loads in the check but not where it runs, Phlo puts the old version back and shows the error.
 
@@ -74,7 +74,7 @@ Written since v12 went live. Going back changes no data:
   daily_revenue  3 runs, last 2026-12-23 09:55
 ```
 
-To repair them, run them again on the old version, for example with `phlo materialize daily_revenue --partition 2026-12-22`. If a table cannot be rebuilt, [restore a backup](back-up-and-restore.md).
+To repair them, run them again on the old version, for example with `phlo run daily_revenue --partition 2026-12-22`. If a table cannot be rebuilt, [restore a backup](back-up-and-restore.md).
 
 ## 4. See what is live
 

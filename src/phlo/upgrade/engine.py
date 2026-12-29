@@ -40,6 +40,7 @@ from typing import Any, Protocol
 import click
 from packaging.version import InvalidVersion, Version
 
+from phlo.codemods import domains as codemod_domains
 from phlo.config.project import read_older_format_in_memory, runs_without_containers
 from phlo.config.project_file import (
     ProjectFileError,
@@ -47,11 +48,13 @@ from phlo.config.project_file import (
     read_project_document,
     read_project_files,
 )
+from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import steps
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
 from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.process_lock import hold_lock, lock_is_free
+from phlo.project_layout import DOMAINS
 from phlo.upgrade.migrations import (
     DataAdoption,
     DataReload,
@@ -66,6 +69,7 @@ from phlo.yaml_reader import load_yaml
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
 LOCK_NAME = "running.lock"
+_FIRST_WITH_DOMAINS = Version("0.21.0")
 PROJECT_FILES = ("pyproject.toml", "uv.lock")
 STACK_RECORDS = (".phlo/upgrade-baseline.json", ".phlo/upgrade-rewrites.json")
 # What `phlo services start` says when it waited for a service in vain.
@@ -324,6 +328,9 @@ class UpgradePlan:
     blockers: list[str]
     # The phlo.yaml rewrite apply makes (phlo.config.migrations), or {} for none.
     config: dict[str, Any] = field(default_factory=dict)
+    # The files apply moves into a folder for each domain (phlo.codemods.domains), by
+    # their old place, and the other files it changes, or {} for none.
+    domains: dict[str, Any] = field(default_factory=dict)
     # Services whose image changes major version and whose data apply reloads
     # from the backup into a new data directory, by name:
     # {"postgres": {"from": 18, "to": 19}}. {} for none.
@@ -348,6 +355,8 @@ class UpgradePlan:
         if self.attempt == 1:
             # The phlo before this one can read the plan too, once it is back.
             del body["attempt"]
+        if not self.domains:
+            del body["domains"]
         return body
 
 
@@ -690,6 +699,7 @@ def plan_upgrade(
         _require_driver(ctx, target)
 
         config, config_blockers = _plan_config(ctx, root)
+        domains, domains_blockers = _plan_domains(ctx, root, current["phlo"])
         steps.step("Work out what changes")
         ctx.report("Reviewing generated service files against the new release")
         stack_path = staging / "stack-plan.json"
@@ -722,7 +732,7 @@ def plan_upgrade(
             if change["state"] == "conflict"
         ]
         blockers += list(stack.get("migrations", []))
-        blockers += config_blockers
+        blockers += [*config_blockers, *domains_blockers]
         untested = untested_upgrade_path(current["phlo"], target["phlo"])
         if untested is not None and not allow_untested_path:
             blockers.append(untested)
@@ -755,6 +765,7 @@ def plan_upgrade(
             ],
             blockers=blockers,
             config=config,
+            domains=domains,
             major_changes=_major_changes(ctx, stack["images"]),
             untested_path=untested if allow_untested_path else None,
         )
@@ -794,6 +805,40 @@ def _plan_config(ctx: UpgradeContext, root: Path) -> tuple[dict[str, Any], list[
     payload = migration.to_dict()
     kept = ("from_version", "to_version", "steps", "diff", "changes", "new_sha256")
     return {key: payload[key] for key in kept}, []
+
+
+def _plan_domains(
+    ctx: UpgradeContext, root: Path, installed: str
+) -> tuple[dict[str, Any], list[str]]:
+    """The move into a folder for each domain, for a project of a phlo that had none."""
+    if _version(installed) >= _FIRST_WITH_DOMAINS:
+        return {}, []
+    try:
+        planned = codemod_domains.plan(root)
+    except PhloConfigError as exc:
+        return {}, [f"the move into a folder for each domain: {exc}"]
+    if not planned.needed:
+        return {}, []
+    ctx.report("The project's code will move into a folder for each domain, in domains/")
+    return _domains_said(planned), []
+
+
+def _domains_said(planned: codemod_domains.Plan) -> dict[str, Any]:
+    """What the plan keeps of the move: every file it touches."""
+    return {
+        "moves": dict(planned.moves),
+        "changed": sorted({edit.was_at for edit in planned.edits}),
+        "added": sorted(planned.created),
+        "removed": sorted(planned.dropped),
+    }
+
+
+def _files_moved(domains: Mapping[str, Any]) -> list[str]:
+    """Every path that the move writes or removes."""
+    if not domains:
+        return []
+    moves = domains["moves"]
+    return [*moves, *moves.values(), *domains["changed"], *domains["added"], *domains["removed"]]
 
 
 def _major_changes(
@@ -911,6 +956,7 @@ _STEP_NAMES = {
     "stop": "Stop the services",
     "packages": "Install the new packages",
     "config": "Rewrite phlo.yaml",
+    "domains": "Move the code into a folder for each domain",
     "files": "Update the service files",
     "migrate": "Update phlo's own records",
     "start": "Start the services",
@@ -931,6 +977,7 @@ def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
         *(["stop"] if running else []),
         "packages",
         *(["config"] if plan.config else []),
+        *(["domains"] if plan.domains else []),
         *("files", "migrate", "start", "verify"),
     ]
     assert ctx.backups is not None
@@ -1108,6 +1155,7 @@ def _snapshot(run: _Run) -> None:
         *project_file_names(root),
         *STACK_RECORDS,
         *(c["path"] for c in run.plan.stack_changes),
+        *_files_moved(run.plan.domains),
     ]
     manifest: dict[str, int | None] = {}
     for relative in dict.fromkeys(paths):
@@ -1137,6 +1185,8 @@ def _restore_snapshot(run: _Run) -> None:
             target.unlink(missing_ok=True)
         else:
             _write_private(target, (snapshot / "files" / relative).read_bytes(), mode)
+    if run.plan.domains:
+        codemod_domains.remove_empty(root / DOMAINS)
     receipts = root / ".phlo" / "upgrade-backups"
     if receipts.is_dir():
         for path in receipts.iterdir():
@@ -1183,6 +1233,13 @@ def _forward(run: _Run, candidate: Path) -> None:
             ),
             "rewriting phlo.yaml",
         )
+
+    if plan.domains:
+        run.step("domains", "Moving the project's code into a folder for each domain")
+        planned = codemod_domains.plan(root)
+        if _domains_said(planned) != plan.domains:
+            raise UpgradeError("the project's files changed since the plan was made; plan again")
+        codemod_domains.apply(planned)
 
     run.step("files", "Updating generated service files")
     # Generated files can name paths inside the environment that rendered them

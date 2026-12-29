@@ -23,10 +23,9 @@ KNOWN_LEGACY_CYCLES: frozenset[tuple[str, ...]] = frozenset(
         (
             "phlo_api.api.v1",
             "phlo_api.api.v1_assets",
-            "phlo_api.api.v1_branch_workflows",
+            "phlo_api.api.v1_branches",
             "phlo_api.api.v1_jobs",
             "phlo_api.api.v1_query",
-            "phlo_api.api.v1_semantic",
             "phlo_api.api.v1_wap",
             "phlo_api.incidents",
             "phlo_api.usage",

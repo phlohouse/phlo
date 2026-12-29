@@ -1,5 +1,5 @@
 /** What people and phlo did about an incident, in order. */
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { dayAndClock } from '@/lib/time'
 import { Fold } from '@/components/ui/fold'
 import { Said } from '@/components/ui/notice'

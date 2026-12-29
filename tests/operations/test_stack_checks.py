@@ -29,19 +29,19 @@ def test_problems_come_from_the_projects_own_sql_and_its_policies(tmp_path: Path
         "    column_masks: {email: \"'***'\", day: \"strftime(day, '%Y')\"}\n"
         "    row_filter: \"list_contains(['a'], region)\"\n"
     )
-    _sql(tmp_path, "workflows/a.sql", "select strftime(at, '%Y') from t")
-    _sql(tmp_path, "workflows/b.sql", "select a || b from t")
-    _sql(tmp_path, "workflows/fine.sql", "select a from t")
+    _sql(tmp_path, "domains/a.sql", "select strftime(at, '%Y') from t")
+    _sql(tmp_path, "domains/b.sql", "select a || b from t")
+    _sql(tmp_path, "domains/fine.sql", "select a from t")
     for generated in ("dbt/target", "dbt/dbt_packages", ".venv/lib", ".phlo"):
         _sql(tmp_path, f"{generated}/x.sql", "select strftime(at, '%Y') from t")
 
     found = sql_problems(tmp_path, read="duckdb", write="trino")
     named = {problem.text.split(":")[0]: problem.certain for problem in found}
-    assert named["workflows/a.sql"] is True
-    assert named["workflows/b.sql"] is False
+    assert named["domains/a.sql"] is True
+    assert named["domains/b.sql"] is False
     assert named["phlo.yaml, mask of raw.orders.day"] is True
     assert named["phlo.yaml, row filter of raw.orders"] is True
-    assert "workflows/fine.sql" not in named
+    assert "domains/fine.sql" not in named
     assert not any("x.sql" in name for name in named)
     assert sql_problems(tmp_path, read="trino", write="trino") == []
 
@@ -54,7 +54,7 @@ def test_the_types_in_the_lake_are_part_of_the_check(
         "access_policies:\n"
         "  - {table: raw.orders, users: [analyst], row_filter: \"day >= '2026-01-01'\"}\n"
     )
-    _sql(tmp_path, "workflows/a.sql", "select day + 1 from raw.orders")
+    _sql(tmp_path, "domains/a.sql", "select day + 1 from raw.orders")
 
     async def columns(*_: Any) -> dict[str, dict[str, str]]:
         return {"raw.orders": {"day": "DATE"}}
@@ -65,7 +65,7 @@ def test_the_types_in_the_lake_are_part_of_the_check(
 
     found = sql_problems(tmp_path, read="duckdb", write="trino")
     assert [problem.text.split(":")[0] for problem in found] == [
-        "workflows/a.sql",
+        "domains/a.sql",
         "phlo.yaml, row filter of raw.orders",
     ]
     # Another engine's types say nothing about this SQL.
@@ -165,13 +165,13 @@ def test_the_copy_runs_beside_the_stores_and_not_beside_opt_in_services(
     )
 
 
-def test_workflows_are_loaded_without_the_engines_that_build_models(
+def test_pipelines_are_loaded_without_the_engines_that_build_models(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    (tmp_path / "phlo.yaml").write_text("name: shop\nenv: {PHLO_WORKFLOWS_PATH: jobs}\n")
+    (tmp_path / "phlo.yaml").write_text("name: shop\nenv: {PHLO_DOMAINS_PATH: jobs}\n")
     _sql(tmp_path, "jobs/ingest.py", "from pathlib import Path\nPath('loaded').touch()\n")
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("PHLO_WORKFLOWS_PATH", raising=False)
+    monkeypatch.delenv("PHLO_DOMAINS_PATH", raising=False)
 
     def no_engine() -> None:
         raise PhloCapabilitySetupError("transform", "the engine is missing", required=True)

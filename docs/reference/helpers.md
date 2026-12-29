@@ -2,7 +2,7 @@
 
 <!-- Generated from src/phlo/helpers by scripts/generate_reference_docs.py. Do not edit this page directly. -->
 
-Small functions for the code in your workflows, so that you do not have to write them yourself. All of them come from one place:
+Small functions for the code in your pipelines, so that you do not have to write them yourself. All of them come from one place:
 
 ```python
 from phlo.helpers import query_scalar, reconcile_counts
@@ -115,7 +115,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `reference_coverage_report(facts, references, *, fact_fields, reference_fields, source_system_field=None)`: Summarize how completely facts are covered by reference rows.
 - `reference_key(row, fields, *, separator='|')`: Build a composite reference key.
 - `reference_required_field_gaps(rows, contract)`: Return rows missing required reference fields.
-- `ReferenceContract(name, key_fields, required_fields=<factory>, effective_start_field=None, effective_end_field=None, metadata=<factory>)`: Descriptor for a reference table used by workflow facts.
+- `ReferenceContract(name, key_fields, required_fields=<factory>, effective_start_field=None, effective_end_field=None, metadata=<factory>)`: Descriptor for a reference table used by pipeline facts.
 
 ## Look up what was valid on a date
 
@@ -179,7 +179,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `alert_on_failure(title, exc, *, severity='critical')`: Send a failure alert through the active alert sink when available.
 - `emit_metric(name, value, *, unit=None, payload=None, backend=None)`: Emit a canonical metric and forward it to a legacy backend if present.
 - `log_asset_event(logger, event, *, asset_key=None, partition_key=None, level='info', **metadata)`: Log a structured asset event.
-- `run_timer(name, *, logger=None, metric_name=None, **metadata)`: Time a workflow block and emit logs/metrics.
+- `run_timer(name, *, logger=None, metric_name=None, **metadata)`: Time a pipeline block and emit logs/metrics.
 
 ## Record what was read and written
 
@@ -187,20 +187,20 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `lineage_context(*, sink=None, metadata=None)`: Collect lineage in a block and emit it on success.
 - `lineage_summary(edges)`: Summarize lineage edges into upstream/downstream table lists.
 - `row_id_columns()`: Return standard Phlo lineage metadata column names.
-- `LineageCollector(inputs=<factory>, outputs=<factory>)`: Collect input/output table edges for a workflow block.
+- `LineageCollector(inputs=<factory>, outputs=<factory>)`: Collect input/output table edges for a pipeline block.
 
 ## Sum up a run
 
-- `collect_workflow_evidence(*, name, inputs=None, outputs=None, checks=None, lineage_edges=None, artifacts=None, decisions=None, metadata=None)`: Build an evidence summary for a workflow action.
+- `collect_pipeline_evidence(*, name, inputs=None, outputs=None, checks=None, lineage_edges=None, artifacts=None, decisions=None, metadata=None)`: Build an evidence summary for a pipeline action.
 - `evidence_passed(summary)`: Return whether all check payloads in an evidence summary passed.
 - `render_evidence_table(summary)`: Render evidence summary sections as rows for docs, APIs, or logs.
-- `EvidenceSummary(name, generated_at=<factory>, inputs=<factory>, outputs=<factory>, checks=<factory>, lineage_edges=<factory>, artifacts=<factory>, decisions=<factory>, metadata=<factory>)`: Serializable evidence summary for a workflow or publish action.
+- `EvidenceSummary(name, generated_at=<factory>, inputs=<factory>, outputs=<factory>, checks=<factory>, lineage_edges=<factory>, artifacts=<factory>, decisions=<factory>, metadata=<factory>)`: Serializable evidence summary for a pipeline or publish action.
 
 ## Publish tables
 
 - `create_api_view(name, sql, *, target=None)`: Create or update an API-ready view when the target supports it.
 - `governance_publish_readiness(table_name)`: Return whether a table can be published under declared governance rules.
-- `publish_eligibility_report(*, checks=None, required_states=(), current_state=None, policy_results=None, reference_reports=None)`: Summarize whether a workflow output is eligible to publish.
+- `publish_eligibility_report(*, checks=None, required_states=(), current_state=None, policy_results=None, reference_reports=None)`: Summarize whether a pipeline output is eligible to publish.
 - `publish_many(tables, *, target=None, mode='replace', require_governance=False)`: Publish many tables and collect per-table results.
 - `publish_table(table_name, *, target_table=None, target=None, mode='replace', require_governance=False, **options)`: Publish a lakehouse table through a publish target provider.
 - `require_governance_ready(table_name)`: Raise if a table has governance warnings that should block publishing.
@@ -216,7 +216,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 ## Write, audit, publish in code
 
 - `abort_candidates(namespace, *, catalog=None)`: Abort a candidate namespace so its snapshots can never be promoted.
-- `branch_for_run(asset_key, run_id, *, prefix='phlo')`: Return a deterministic branch name for a workflow run.
+- `branch_for_run(asset_key, run_id, *, prefix='phlo')`: Return a deterministic branch name for a pipeline run.
 - `candidate_namespace_for_run(logical_run_id, *, prefix='phlo_candidates')`: Return the deterministic candidate namespace for a logical run.
 - `ensure_branch(branch, *, from_ref='main', catalog=None)`: Ensure a versioned catalog branch exists.
 - `ensure_candidate(*, table_name, run_id, catalog=None)`: Ensure a run-scoped candidate exists for `table_name` and return it.
@@ -247,8 +247,8 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `ensure_bucket_layout(layout=None, *, provider=None)`: Ensure the default bucket/prefix layout when a provider exposes setup methods.
 - `list_partition_files(root, *, partition_key)`: List local files under a Hive-style partition directory.
 - `object_store_url(bucket, *parts, scheme='s3')`: Build an object-store URL.
-- `stage_path_for_run(asset_key, *, run_id=None, partition_key=None, layout=None)`: Return a deterministic stage path for a workflow run.
-- `temporary_staging_path(asset_key, *, run_id=None, root='.phlo/tmp')`: Create a local temporary staging directory for a workflow block.
+- `stage_path_for_run(asset_key, *, run_id=None, partition_key=None, layout=None)`: Return a deterministic stage path for a pipeline run.
+- `temporary_staging_path(asset_key, *, run_id=None, root='.phlo/tmp')`: Create a local temporary staging directory for a pipeline block.
 - `ObjectStoreLayout(bucket='lake', warehouse_prefix='warehouse', stage_prefix='stage', tmp_prefix='tmp', checkpoints_prefix='checkpoints', metadata=<factory>)`: Canonical lakehouse object-store layout.
 
 ## List files with their checksums
@@ -259,7 +259,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `manifest_summary(manifest)`: Return a compact serializable manifest summary.
 - `verify_manifest_checksums(manifest)`: Verify local artifact checksums when checksums are present.
 - `ArtifactEntry(uri, checksum=None, size_bytes=None, media_type=None, metadata=<factory>)`: Manifest entry for a file or object-store artifact.
-- `ArtifactManifest(name, artifacts, metadata=<factory>)`: Collection of artifact entries for a workflow output or source extract.
+- `ArtifactManifest(name, artifacts, metadata=<factory>)`: Collection of artifact entries for a pipeline output or source extract.
 
 ## Turn addresses into connections
 
@@ -270,7 +270,7 @@ A function that reads or writes also takes `query_engine`, `table_store` or `run
 - `redact_connection_config(config)`: Redact secrets in a connection config.
 - `redacted_url(url, *, replacement='<redacted>')`: Return a URL with the password component redacted.
 - `resolve_database(name=None, *, capability_type='query_engine', env_prefix=None)`: Resolve a database-like connection from capability metadata or env vars.
-- `ConnectionConfig(name, kind, config=<factory>)`: Normalized connection configuration for workflow helpers.
+- `ConnectionConfig(name, kind, config=<factory>)`: Normalized connection configuration for pipeline helpers.
 
 ## Test without a stack
 

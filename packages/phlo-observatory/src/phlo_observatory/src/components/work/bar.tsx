@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from 'lucide-react'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { ProgressBar } from '@/components/ui/marks'
 import { ListStrip, PickLine, PickLines } from '@/components/ui/split'

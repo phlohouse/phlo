@@ -371,7 +371,7 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
     to fail or change. This is useful for:
     - Pre-deployment impact assessment
     - Incident scope evaluation
-    - Change management workflows
+    - Change management pipelines
 
     Metrics Reported:
         - Directly Affected: Assets with direct dependency (depth=1)

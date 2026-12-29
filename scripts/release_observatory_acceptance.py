@@ -51,7 +51,7 @@ ROUTES = (
     "services",
     "upgrades",
     "backups",
-    "pipelines",
+    "jobs",
     "query",
     "models",
     "changes",
@@ -371,7 +371,7 @@ document['environments'][binding['env']]['preview']={
 path.write_text(yaml.safe_dump(document))
 policy=root/'access/policies.yaml'; document=yaml.safe_load(policy.read_text())
 document['policies'].append({'policy_id':'acceptance-query','effect':'allow',
-    'principal':{'roles':['admin']},'action':'dataset.query',
+    'principal':{'roles':['admin']},'action':'table.query',
     'resource':{'type':'project','id_pattern':'env='+binding['env']}})
 policy.write_text(yaml.safe_dump(document))
 print('{}')
@@ -1469,6 +1469,12 @@ print('{}')
     golden.run(command, cwd=candidate.project_dir, capture_output=True)
     if any(path.read_bytes() != content for path, content in retained.items()):
         raise golden.CandidateError("Upgrade changed retained customisation sources or credentials")
+    # The previous release keeps the project's code in workflows/, which the candidate refuses.
+    golden.run(
+        golden.command(str(candidate.operator_bin), "migrate", "domains", "--write"),
+        cwd=candidate.project_dir,
+        capture_output=True,
+    )
     installed(
         candidate,
         """

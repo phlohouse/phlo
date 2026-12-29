@@ -448,17 +448,6 @@
     },
     {
       "deprecated": false,
-      "description": "Start a run that builds one asset.",
-      "method": "POST",
-      "operation_id": "v1_asset_materialize_api_v1_assets__asset_id__materialize_post",
-      "path": "/api/v1/assets/{asset_id}/materialize",
-      "summary": "V1 Asset Materialize",
-      "tags": [
-        "v1 assets"
-      ]
-    },
-    {
-      "deprecated": false,
       "description": "List what one asset is built from and what is built from it.",
       "method": "GET",
       "operation_id": "v1_asset_neighbors_api_v1_assets__asset_id__neighbors_get",
@@ -508,6 +497,17 @@
       "operation_id": "v1_asset_exact_row_count_api_v1_assets__asset_id__row_count_post",
       "path": "/api/v1/assets/{asset_id}/row-count",
       "summary": "V1 Asset Exact Row Count",
+      "tags": [
+        "v1 assets"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Start a run that builds one asset.",
+      "method": "POST",
+      "operation_id": "v1_asset_run_api_v1_assets__asset_id__run_post",
+      "path": "/api/v1/assets/{asset_id}/run",
+      "summary": "V1 Asset Run",
       "tags": [
         "v1 assets"
       ]
@@ -712,6 +712,39 @@
     },
     {
       "deprecated": false,
+      "description": "List pipeline Python files discovered in the project.",
+      "method": "GET",
+      "operation_id": "v1_list_pipelines_api_v1_authoring_pipelines_get",
+      "path": "/api/v1/authoring/pipelines",
+      "summary": "V1 List Pipelines",
+      "tags": [
+        "authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Write the files of a new pipeline.",
+      "method": "POST",
+      "operation_id": "v1_create_pipeline_api_v1_authoring_pipelines_post",
+      "path": "/api/v1/authoring/pipelines",
+      "summary": "V1 Create Pipeline",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Check a pipeline file.",
+      "method": "POST",
+      "operation_id": "v1_validate_pipeline_api_v1_authoring_pipelines_validate_post",
+      "path": "/api/v1/authoring/pipelines/validate",
+      "summary": "V1 Validate Pipeline",
+      "tags": [
+        "v1 authoring"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "Check the project for common mistakes.",
       "method": "POST",
       "operation_id": "v1_lint_project_api_v1_authoring_project_lint_post",
@@ -752,39 +785,6 @@
       "summary": "V1 List Templates",
       "tags": [
         "authoring"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "List workflow Python files discovered in the project.",
-      "method": "GET",
-      "operation_id": "v1_list_workflows_api_v1_authoring_workflows_get",
-      "path": "/api/v1/authoring/workflows",
-      "summary": "V1 List Workflows",
-      "tags": [
-        "authoring"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "Write the files of a new workflow.",
-      "method": "POST",
-      "operation_id": "v1_create_workflow_api_v1_authoring_workflows_post",
-      "path": "/api/v1/authoring/workflows",
-      "summary": "V1 Create Workflow",
-      "tags": [
-        "v1 authoring"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "Check a workflow file.",
-      "method": "POST",
-      "operation_id": "v1_validate_workflow_api_v1_authoring_workflows_validate_post",
-      "path": "/api/v1/authoring/workflows/validate",
-      "summary": "V1 Validate Workflow",
-      "tags": [
-        "v1 authoring"
       ]
     },
     {
@@ -1362,6 +1362,17 @@
     },
     {
       "deprecated": false,
+      "description": "List the data products that the project's code declares.",
+      "method": "GET",
+      "operation_id": "v1_data_products_declared_api_v1_data_products_declared_get",
+      "path": "/api/v1/data-products/declared",
+      "summary": "V1 Data Products Declared",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "Read one data product.",
       "method": "GET",
       "operation_id": "v1_data_product_api_v1_data_products__product_id__get",
@@ -1424,17 +1435,6 @@
       "summary": "V1 Data Product Restore",
       "tags": [
         "v1 data products"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "List the datasets that the project declares.",
-      "method": "GET",
-      "operation_id": "v1_datasets_api_v1_datasets_get",
-      "path": "/api/v1/datasets",
-      "summary": "V1 Datasets",
-      "tags": [
-        "v1 datasets"
       ]
     },
     {
@@ -3037,7 +3037,7 @@
     },
     {
       "deprecated": false,
-      "description": "Save a report as reports/<name>.md. It is then built with your access to its tables.",
+      "description": "Save a report, in the folder of the domain that its tables are in. It is then built with your access to its tables.",
       "method": "PUT",
       "operation_id": "v1_report_save_api_v1_reports__name__put",
       "path": "/api/v1/reports/{name}",
@@ -3891,7 +3891,7 @@
     },
     {
       "deprecated": false,
-      "description": "Take the tables back, with the layout and the workflow. The workbooks are kept.",
+      "description": "Take the tables back, with the layout and the pipeline. The workbooks are kept.",
       "method": "DELETE",
       "operation_id": "v1_workbook_layout_undo_api_v1_workbooks__name__delete",
       "path": "/api/v1/workbooks/{name}",
@@ -3913,7 +3913,7 @@
     },
     {
       "deprecated": false,
-      "description": "Keep a new layout and its first workbook, and write the workflow that loads them.",
+      "description": "Keep a new layout and its first workbook, and write the pipeline that loads them.",
       "method": "POST",
       "operation_id": "v1_workbook_layout_create_api_v1_workbooks__name__post",
       "path": "/api/v1/workbooks/{name}",
@@ -4068,18 +4068,18 @@
       "route": "GET /api/observatory/assets/{asset_id}/materializations"
     },
     {
-      "note": "Requires `env`, one of the asset's `job_name`s and an idempotency key.",
-      "replacements": [
-        "POST /api/v1/assets/{asset_id}/materialize"
-      ],
-      "route": "POST /api/observatory/assets/{asset_id}/materialize"
-    },
-    {
       "note": "Requires `env`. Returns a page with `items` and `next_cursor`.",
       "replacements": [
         "GET /api/v1/assets/{asset_id}/partitions"
       ],
       "route": "GET /api/observatory/assets/{asset_id}/partitions"
+    },
+    {
+      "note": "Requires `env`, one of the asset's `job_name`s and an idempotency key.",
+      "replacements": [
+        "POST /api/v1/assets/{asset_id}/run"
+      ],
+      "route": "POST /api/observatory/assets/{asset_id}/run"
     },
     {
       "note": "",
@@ -4144,9 +4144,9 @@
       "route": "PUT /api/observatory/dataset-workflow/config"
     },
     {
-      "note": "Lists project Dataset declarations.",
+      "note": "Lists the data products that the project's code declares.",
       "replacements": [
-        "GET /api/v1/datasets"
+        "GET /api/v1/data-products/declared"
       ],
       "route": "GET /api/observatory/datasets"
     },
@@ -4422,6 +4422,21 @@
     },
     {
       "removed_in": "0.20.0",
+      "replacement": "GET /api/v1/authoring/pipelines",
+      "route": "GET /api/authoring/pipelines"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/pipelines",
+      "route": "POST /api/authoring/pipelines"
+    },
+    {
+      "removed_in": "0.20.0",
+      "replacement": "POST /api/v1/authoring/pipelines/validate",
+      "route": "POST /api/authoring/pipelines/validate"
+    },
+    {
+      "removed_in": "0.20.0",
       "replacement": "POST /api/v1/authoring/project/lint",
       "route": "POST /api/authoring/project/lint"
     },
@@ -4434,21 +4449,6 @@
       "removed_in": "0.20.0",
       "replacement": "GET /api/v1/authoring/templates",
       "route": "GET /api/authoring/templates"
-    },
-    {
-      "removed_in": "0.20.0",
-      "replacement": "GET /api/v1/authoring/workflows",
-      "route": "GET /api/authoring/workflows"
-    },
-    {
-      "removed_in": "0.20.0",
-      "replacement": "POST /api/v1/authoring/workflows",
-      "route": "POST /api/authoring/workflows"
-    },
-    {
-      "removed_in": "0.20.0",
-      "replacement": "POST /api/v1/authoring/workflows/validate",
-      "route": "POST /api/authoring/workflows/validate"
     },
     {
       "removed_in": "0.20.0",

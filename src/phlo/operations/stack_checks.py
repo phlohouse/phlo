@@ -88,19 +88,19 @@ def _policy_sql(root: Path) -> Iterator[tuple[str, str, str]]:
 def unsupported_policies(root: Path) -> list[str]:
     """Ingestion policies the selected table store cannot carry out.
 
-    Loads the project's workflows, so it runs with the new stack's packages.
+    Loads the project's pipelines, so it runs with the new stack's packages.
     """
     from phlo.application.discovery import discover_capabilities
     from phlo.capabilities.registry import get_capability_registry
     from phlo.capabilities.resolver import resolve_capability
     from phlo.exceptions import PhloCapabilitySetupError
-    from phlo.orchestrators.workflows import import_project_workflows
+    from phlo.orchestrators.pipelines import import_project_pipelines
 
     with suppress(PhloCapabilitySetupError):
         # Models may need an engine that is in the stack's images and not on
         # this machine. Table stores are registered before the models are read.
         discover_capabilities()
-    import_project_workflows(root)
+    import_project_pipelines(root)
     store = resolve_capability("table_store")
     if store is None:
         return ["No table store is selected"]

@@ -382,7 +382,7 @@ def service_token(service_id: str, secret: str) -> str:
 
 def write_transform_fixture(config: RunConfig) -> None:
     """Add one dbt mart to the generated CSV project for release acceptance."""
-    dbt_dir = config.project_dir / "workflows" / "transforms" / "dbt"
+    dbt_dir = config.project_dir / "dbt"
     (dbt_dir / "models" / "marts").mkdir(parents=True, exist_ok=True)
     (dbt_dir / "models" / "sources").mkdir(parents=True, exist_ok=True)
     (dbt_dir / "dbt_project.yml").write_text(
@@ -421,7 +421,7 @@ from {{ source('raw', 'events') }}
 
 def write_wap_fixture(config: RunConfig, rejected_logical_run_id: str) -> None:
     """Add a check that rejects one WAP run and passes the happy path."""
-    fixture = config.project_dir / "workflows" / "ingestion" / "csv" / "release_wap_check.py"
+    fixture = config.project_dir / "domains" / "csv" / "ingest" / "release_wap_check.py"
     fixture.write_text(
         f"""import dagster as dg
 
@@ -592,7 +592,7 @@ def materialize_partition(config: RunConfig) -> None:
     run(
         command(
             str(config.operator_bin),
-            "materialize",
+            "run",
             "dlt_events",
             "--partition",
             config.partition,
@@ -606,7 +606,7 @@ def materialize_transform(config: RunConfig) -> None:
     run(
         command(
             str(config.operator_bin),
-            "materialize",
+            "run",
             "events_mart",
             "--partition",
             config.partition,
@@ -894,7 +894,7 @@ def materialize_wap(config: RunConfig) -> WapRun:
                     "dagster",
                 ),
                 "phlo",
-                "materialize",
+                "run",
                 "dlt_events",
                 "--partition",
                 config.partition,
@@ -1709,7 +1709,7 @@ def install_project_dependencies_from_bom(config: RunConfig) -> None:
 
 def write_quality_gate_fixture(config: RunConfig) -> None:
     """Install the directive-driven WAP quality check used by candidate mode."""
-    fixture = config.project_dir / "workflows" / "ingestion" / "csv" / "release_wap_check.py"
+    fixture = config.project_dir / "domains" / "csv" / "ingest" / "release_wap_check.py"
     fixture.write_text(
         f"""import json
 from pathlib import Path

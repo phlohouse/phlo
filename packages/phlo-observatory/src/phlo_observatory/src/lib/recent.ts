@@ -31,7 +31,7 @@ export function recentOf(
     const asset = decodeURIComponent(id)
     return { kind: 'table', id: asset, label: tableName(asset) }
   }
-  if (area === 'pipelines' && id && !more && id !== 'timeline') {
+  if (area === 'jobs' && id && !more && id !== 'timeline') {
     const job = decodeURIComponent(id)
     return job.startsWith('__')
       ? null

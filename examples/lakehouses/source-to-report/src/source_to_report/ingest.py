@@ -5,7 +5,7 @@ assets the orchestrator runs, validates their frames against the same Pandera
 contracts, and writes them with dlt to a DuckDB ``raw`` schema. Nothing here
 knows what a station or a pollutant is.
 
-The full stack replaces this module's job with ``phlo materialize``.
+The full stack replaces this module's job with ``phlo run``.
 """
 
 from __future__ import annotations
@@ -40,8 +40,8 @@ def contract_columns(schema: type) -> dict[str, dict[str, Any]]:
 
 def asset_specs() -> tuple[tuple[Any, type, str], ...]:
     """Return (asset function, contract, raw table) in dependency order."""
-    from workflows.ingestion import monitoring
-    from workflows.schemas.monitoring import ClaimSchema, NoteSchema, ReadingSchema
+    from domains.monitoring.ingest import monitoring
+    from domains.monitoring.schemas import ClaimSchema, NoteSchema, ReadingSchema
 
     return (
         (monitoring.air_readings, ReadingSchema, "air_readings"),

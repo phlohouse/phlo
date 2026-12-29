@@ -2,7 +2,7 @@
 
 ``phlo deploy`` runs this in a separate copy of the version it is about to put
 live, with the packages that version asks for. Settings are read and every
-workflow and model is imported; nothing is run and no service is needed.
+pipeline and model is imported; nothing is run and no service is needed.
 """
 
 from __future__ import annotations
@@ -18,14 +18,14 @@ def load(root: Path) -> dict[str, object]:
     """Read the settings and import everything; what the project has, or raise."""
     from phlo.config.env import load_project_env
     from phlo.config.project import load_project_model
+    from phlo.orchestrators.pipelines import domains_folder, load_pipeline_specs
     from phlo.orchestrators.selection import active_orchestrator_name
-    from phlo.orchestrators.workflows import load_workflow_specs, workflows_folder
 
     load_project_model(root)
     env = load_project_env(root, include_os=False)
     for name, value in env.items():
         os.environ.setdefault(name, value)
-    assets = load_workflow_specs(workflows_folder(root)).assets
+    assets = load_pipeline_specs(domains_folder(root)).assets
     return {"assets": len(assets), "orchestrator": active_orchestrator_name()}
 
 

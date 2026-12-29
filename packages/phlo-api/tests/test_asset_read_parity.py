@@ -195,7 +195,7 @@ def test_rollback_changes_only_selected_ref_and_replays_audited_result(rollback_
         ("unverified_issuer", 403),
         ("static_claims", 403),
         ("permission", 403),
-        ("dataset_permission", 403),
+        ("table_permission", 403),
         ("provider", 503),
     ],
 )
@@ -231,7 +231,7 @@ def test_rollback_failure_never_changes_disposable_table(
                 session=static_session,
             ),
         )
-    if failure == "dataset_permission":
+    if failure == "table_permission":
         client[4].explain_decision = lambda *args: AuthorizationDecision(
             allowed=False, reason_code="explicit_deny"
         )

@@ -12,6 +12,7 @@ from difflib import unified_diff
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+from phlo.project_layout import CHECKS, part_of
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from phlo_api.errors import UnprocessableInputError
@@ -83,6 +84,7 @@ class AssetAuditProposal(WireModel):
     failure_policy: Literal["block", "warn"] = "block"
     schema_digest: str | None = None
     table_relation: str | None = None
+    domain: str | None = None
     previous_source: str | None = None
     previous_source_digest: str | None = None
 
@@ -209,6 +211,7 @@ def create_audit_proposal(
     failure_policy: Literal["block", "warn"] = "block",
     schema_digest: str | None = None,
     table_relation: str | None = None,
+    domain: str | None = None,
     previous_source: str | None = None,
 ) -> AssetAuditProposal:
     """Persist a deterministic, reviewable Git patch without writing project code."""
@@ -247,6 +250,7 @@ def create_audit_proposal(
         failure_policy=failure_policy,
         schema_digest=schema_digest,
         table_relation=table_relation,
+        domain=domain,
         previous_source=previous_source,
         previous_source_digest=previous_source_digest,
     )
@@ -287,6 +291,7 @@ def get_audit_proposal(project_root: Path, proposal_id: str) -> AssetAuditPropos
             proposal.rules,
             failure_policy=proposal.failure_policy,
             table_relation=proposal.table_relation,
+            domain=proposal.domain,
         )
         if source != proposal.source or path != proposal.file_path:
             raise ValueError("Stored audit rule contract conflicts with source.")
@@ -300,8 +305,9 @@ def generate_check_file(
     *,
     failure_policy: Literal["block", "warn"] = "block",
     table_relation: str | None = None,
+    domain: str | None = None,
 ) -> tuple[str, str]:
-    """Return a safe workflow path and syntactically validated Pandera source."""
+    """Return a safe pipeline path and syntactically validated Pandera source."""
     if not asset_key or any(
         not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", part) for part in asset_key
     ):
@@ -331,7 +337,7 @@ def generate_check_file(
         "    pass\n"
     )
     ast.parse(source, mode="exec")
-    path = f"workflows/quality/{'_'.join(asset_key)}_{check_name}.py"
+    path = (part_of(domain, CHECKS) / f"{'_'.join(asset_key)}_{check_name}.py").as_posix()
     return path, source
 
 

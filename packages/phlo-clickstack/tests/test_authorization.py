@@ -99,12 +99,12 @@ class TestResourceActionMapping:
     """Tests for command to resource/action mapping."""
 
     def test_query_command_resource_mapping(self):
-        """clickstack.query maps to dataset resource."""
-        assert COMMAND_RESOURCE_MAP["clickstack.query"] == "dataset"
+        """clickstack.query maps to the table resource."""
+        assert COMMAND_RESOURCE_MAP["clickstack.query"] == "table"
 
     def test_query_command_action_mapping(self):
-        """clickstack.query maps to dataset.write action."""
-        assert COMMAND_ACTION_MAP["clickstack.query"] == "dataset.write"
+        """clickstack.query maps to table.write action."""
+        assert COMMAND_ACTION_MAP["clickstack.query"] == "table.write"
 
     def test_action_format(self):
         """All actions follow resource.action pattern."""

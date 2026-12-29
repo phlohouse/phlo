@@ -47,11 +47,13 @@ from phlo.capabilities.interfaces import (
     SessionQueryEngine,
 )
 from phlo.capabilities.refs import is_owned_ref, is_try_ref
+from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
+from phlo.project_layout import folder_of
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata, unique
 from phlo.wap_approval import model_approval
@@ -72,6 +74,7 @@ from phlo_transform.private_runs import (
     state_environment,
 )
 from phlo_transform.settings import TransformSettings, get_settings
+from phlo_transform.translate import dbt_projects
 from phlo_transform.workspace import (
     TransformWorkspace,
     WorkspaceModel,
@@ -95,11 +98,7 @@ def has_dbt_project(project_root: Path) -> bool:
 
     if (project_root / "dbt_project.yml").is_file():
         return True
-    for marker in project_root.glob("workflows/**/dbt_project.yml"):
-        if "dbt_packages" in marker.parts:
-            continue
-        return True
-    return False
+    return bool(dbt_projects(project_root))
 
 
 def provider_is_active(project_root: Path) -> bool:
@@ -686,7 +685,7 @@ def _run_buildable(
                     f"partition {partition_key} was requested for a run that also selects "
                     "unpartitioned transform models"
                 ),
-                suggestions=["Materialize partitioned and unpartitioned models separately"],
+                suggestions=["Run partitioned and unpartitioned models separately"],
             )
         require_feature(workspace.binary, settings, "partition_key", "run one partition")
         args.extend(["--partition-key", _partition_date(partition_key)])
@@ -1123,6 +1122,11 @@ def build_workspace_asset_specs(
                     "transform_materialization": model.materialization,
                     "transform_version": model.version,
                     "transform_path": model.path,
+                    **(
+                        {DOMAIN_FOLDER_METADATA: folder}
+                        if (folder := folder_of(model.path or ""))
+                        else {}
+                    ),
                     **({"transform_problem": reason} if reason else {}),
                     "transform_tags": list(model.tags),
                     "transform_test_names": [test.name for test in workspace.tests_for(model.name)],

@@ -129,9 +129,9 @@ class TestPoliciesConfig:
                     "policy_id": "allow_analyst_read",
                     "effect": "allow",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
+                    "action": "table.read",
                     "resource": {
-                        "type": "dataset",
+                        "type": "table",
                         "id_pattern": "analytics.*",
                     },
                 }
@@ -162,9 +162,9 @@ class TestPoliciesConfig:
         }
         config = PoliciesConfig.from_dict(data)
 
-        assert config._action_matches("*", "dataset.read")
-        assert config._action_matches("dataset.*", "dataset.read")
-        assert not config._action_matches("asset.*", "dataset.read")
+        assert config._action_matches("*", "table.read")
+        assert config._action_matches("table.*", "table.read")
+        assert not config._action_matches("asset.*", "table.read")
 
 
 class TestCanonicalRBAC:
@@ -186,9 +186,9 @@ class TestCanonicalRBAC:
                     "policy_id": "allow_analyst_read",
                     "effect": "allow",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
+                    "action": "table.read",
                     "resource": {
-                        "type": "dataset",
+                        "type": "table",
                         "id_pattern": "analytics.*",
                     },
                 }
@@ -204,7 +204,7 @@ class TestCanonicalRBAC:
         )
         assert rbac.version_hash == repeat.version_hash
 
-        policies_data["policies"][0]["action"] = "dataset.write"
+        policies_data["policies"][0]["action"] = "table.write"
         changed = CanonicalRBAC.from_configs(
             RolesConfig.from_dict(roles_data), PoliciesConfig.from_dict(policies_data)
         )
@@ -225,9 +225,9 @@ class TestCanonicalRBAC:
                     "policy_id": "allow_unknown_role",
                     "effect": "allow",
                     "principal": {"roles": ["nonexistent_role"]},
-                    "action": "dataset.read",
+                    "action": "table.read",
                     "resource": {
-                        "type": "dataset",
+                        "type": "table",
                         "id_pattern": "*",
                     },
                 }
@@ -277,9 +277,9 @@ class TestCanonicalRBAC:
                     "policy_id": "deny_admin_read",
                     "effect": "deny",
                     "principal": {"roles": ["admin"]},
-                    "action": "dataset.read",
+                    "action": "table.read",
                     "resource": {
-                        "type": "dataset",
+                        "type": "table",
                         "id_pattern": "analytics.*",
                     },
                 }
@@ -307,9 +307,9 @@ class TestPolicyRule:
             "policy_id": "test_policy",
             "effect": "allow",
             "principal": {"roles": ["viewer"], "attributes": {"team": "data"}},
-            "action": "dataset.read",
+            "action": "table.read",
             "resource": {
-                "type": "dataset",
+                "type": "table",
                 "id_pattern": "analytics.*",
                 "attributes": {"env": "prod"},
             },
@@ -321,8 +321,8 @@ class TestPolicyRule:
         assert rule.effect == PolicyEffect.ALLOW
         assert rule.principal_roles == ("viewer",)
         assert rule.principal_attributes == {"team": "data"}
-        assert rule.action == "dataset.read"
-        assert rule.resource_type == "dataset"
+        assert rule.action == "table.read"
+        assert rule.resource_type == "table"
         assert rule.resource_id_pattern == "analytics.*"
         assert rule.resource_attributes == {"env": "prod"}
 
@@ -331,8 +331,8 @@ class TestPolicyRule:
         data = {
             "policy_id": "test_policy",
             "principal": {"roles": ["viewer"]},
-            "action": "dataset.read",
-            "resource": {"type": "dataset", "id_pattern": "*"},
+            "action": "table.read",
+            "resource": {"type": "table", "id_pattern": "*"},
         }
 
         rule = PolicyRule.from_dict(data)

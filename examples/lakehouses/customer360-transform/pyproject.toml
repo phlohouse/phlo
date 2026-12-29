@@ -45,4 +45,4 @@ target-version = "py312"
 select = ["E", "F", "I"]
 
 [tool.setuptools.packages.find]
-include = ["scripts*", "workflows*"]
+include = ["scripts*", "domains*"]

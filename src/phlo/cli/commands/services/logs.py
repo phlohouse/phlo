@@ -356,7 +356,7 @@ def _show_runs(
             click.echo(json.dumps([run.to_dict() for run in runs]))
             return
         if not runs:
-            click.echo("No runs recorded yet. Runs appear here once something is materialized.")
+            click.echo("No runs recorded yet. Runs appear here once something has run.")
             return
         for line in render_runs(runs, style=style):
             click.echo(line)

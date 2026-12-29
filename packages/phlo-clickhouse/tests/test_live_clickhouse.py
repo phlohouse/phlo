@@ -32,7 +32,7 @@ def project() -> Iterator[LiveProject]:
     ) as project:
         project.add("clickhouse")
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 
@@ -53,7 +53,7 @@ def test_ingested_rows_are_in_clickhouse(project: LiveProject) -> None:
 
 
 def test_a_second_run_does_not_duplicate_rows(project: LiveProject) -> None:
-    project.phlo("materialize", "--select", "*", timeout=900)
+    project.phlo("run", "--select", "*", timeout=900)
     assert _query(project, "select count() from raw.events") == ["2"]
 
 

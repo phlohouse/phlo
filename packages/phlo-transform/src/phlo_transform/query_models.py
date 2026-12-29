@@ -14,6 +14,7 @@ from phlo.capabilities.model_promotion import (
 from phlo.capabilities.read_only_query import unreadable_sql
 from phlo.description_files import WordsFor
 from phlo.descriptions import plan_words
+from phlo.project_layout import TRANSFORM, folders_of, part_of
 
 from phlo_transform.settings import get_settings
 from phlo_transform.workspace import find_workspace
@@ -42,7 +43,7 @@ def _body(sql: str, catalog: str, dialect: str) -> str:
 
 
 class QueryModels:
-    """Make a query a model in ``transforms/queries`` of the project's workspace."""
+    """Make a query a model in the ``queries`` schema, in the workspace's folder for what several domains share."""
 
     label = "Phlo Transform"
     notes = "Tables stay as schema.table, which is how one model reads another."
@@ -65,10 +66,10 @@ class QueryModels:
         workspace = find_workspace(project, get_settings(project))
         if workspace is None:
             raise ModelPromotionInvalid("This project has no Phlo Transform workspace.")
-        models = workspace / "transforms"
-        if any(file.stem == model for file in models.rglob("*.sql")):
+        folders = [workspace / "transforms", *folders_of(workspace, TRANSFORM)]
+        if any(file.stem == model for folder in folders for file in folder.rglob("*.sql")):
             raise ModelPromotionConflict(f"There is a model called {model} already.")
-        target = models / NAMESPACE / f"{model}.sql"
+        target = workspace / part_of(None, TRANSFORM) / NAMESPACE / f"{model}.sql"
         words = plan_words(
             project.resolve(),
             [

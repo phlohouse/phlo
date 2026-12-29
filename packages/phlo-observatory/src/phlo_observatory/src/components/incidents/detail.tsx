@@ -25,7 +25,7 @@ import { Said } from '@/components/ui/notice'
 import { SidePanel, SideSection } from '@/components/ui/side'
 import { Line, Lines } from '@/components/ui/split'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { JobName, useJobName } from '@/components/pipelines/job-name'
+import { JobName, useJobName } from '@/components/jobs/job-name'
 import { incidentOperationKey, updateIncident } from '@/lib/data/api/incidents'
 import { incidentEvidenceValue } from './evidence'
 import type {
@@ -246,7 +246,7 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
             'Job',
             <Link
               key="job"
-              to="/pipelines/$jobName"
+              to="/jobs/$jobName"
               params={{ jobName: job }}
               search={{ env }}
               className="block truncate font-mono text-[12.5px]"

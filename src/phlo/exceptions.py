@@ -30,7 +30,7 @@ _SPOKEN_SECRET_PATTERN = re.compile(
 _KNOWN_SECRET_PATTERN = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)"
     r"|\beyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]+"
-    r"|(?<=hooks\.slack\.com/)(?:services|workflows|triggers)/[^\s\"'<>]+",
+    r"|(?<=hooks\.slack\.com/)(?:services|pipelines|triggers)/[^\s\"'<>]+",
     re.DOTALL,
 )
 # A password that was not quoted for a URL, so that parsing ends the host at its slash, # or ?.

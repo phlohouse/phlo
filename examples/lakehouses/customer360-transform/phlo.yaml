@@ -3,7 +3,7 @@ description: Customer 360 lakehouse with two interchangeable transform engines. 
 
 env:
   PHLO_PROJECT: customer360-transform
-  PHLO_TRANSFORM_ROOT: workflows/transforms/native
+  PHLO_TRANSFORM_ROOT: transforms/native
   COMMERCE_SOURCE_URL: postgresql://commerce:commerce@host.docker.internal:10432/commerce?sslmode=disable
   SUPPORT_API_URL: http://host.docker.internal:8093/v1
 

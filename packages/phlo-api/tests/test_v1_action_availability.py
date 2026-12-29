@@ -12,9 +12,9 @@ from phlo.exceptions import PhloConfigError
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_action_availability as availability
-from phlo_api.api import v1_branch_workflows, v1_query
+from phlo_api.api import v1_branches, v1_query
 from phlo_api.main import app
-from phlo_api.observatory_api import observatory_workflow_wizard
+from phlo_api.observatory_api import observatory_pipeline_wizard
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
 
 
@@ -149,7 +149,7 @@ def _no_orchestrator_launcher(*_args, **_kwargs):
 
 
 def test_branch_actions_say_why_a_store_without_branches_has_none(configured, monkeypatch):
-    monkeypatch.setattr(v1_branch_workflows, "tables_have_branches", lambda: False)
+    monkeypatch.setattr(v1_branches, "tables_have_branches", lambda: False)
     response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
     created = response.json()["actions"]["v1_branch_create"]
     assert created["allowed"] is False
@@ -263,7 +263,7 @@ def test_csv_actions_need_an_installed_upload_source_not_a_named_package(configu
     client = authenticated_client("operator")
     assert client.get(path).json()["actions"]["v1_csv_upload"]["allowed"] is True
 
-    monkeypatch.setattr(observatory_workflow_wizard, "list_workflow_wizard_contributions", list)
+    monkeypatch.setattr(observatory_pipeline_wizard, "list_pipeline_wizard_contributions", list)
     action = client.get(path).json()["actions"]["v1_csv_upload"]
 
     assert action["allowed"] is False

@@ -9,7 +9,7 @@ The examples test `csv_events`, a function that loads two rows from a CSV file. 
 An ingestion asset is still an ordinary function. Call it with a date and look at the rows. Create `tests/test_events.py`:
 
 ```python
-from workflows.ingestion.csv.events import csv_events
+from domains.csv.ingest.events import csv_events
 
 
 def test_each_row_gets_an_id_for_its_day():
@@ -33,7 +33,7 @@ import pandas as pd
 import pandera.errors
 import pytest
 
-from workflows.schemas.csv import EventsSchema
+from domains.csv.schemas import EventsSchema
 
 
 def test_an_event_without_a_name_is_refused():
@@ -59,7 +59,7 @@ This test proves that the asset from [Load from an API](connect-your-first-api.m
 import responses
 from responses import matchers
 
-from workflows.ingestion.nyc.service_requests import service_requests
+from domains.nyc.ingest.service_requests import service_requests
 
 URL = "https://data.cityofnewyork.us/resource/erm2-nwe9.json"
 
@@ -86,11 +86,11 @@ def test_every_page_is_read():
 Two commands check the parts that Phlo reads, without running anything:
 
 ```bash
-uv run phlo workflow check workflows/ingestion/
-uv run phlo schema validate workflows/schemas/csv.py
+uv run phlo pipeline check domains/
+uv run phlo schema validate domains/csv/schemas.py
 ```
 
-`workflow check` imports each workflow, checks its cron expression and its arguments, and compares it with its schema. `schema validate` checks the fields and constraints of one schema file.
+`pipeline check` imports each pipeline, checks its cron expression and its arguments, and compares it with its schema. `schema validate` checks the fields and constraints of one schema file.
 
 ## 5. Run it all in CI
 
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv sync
-      - run: uv run phlo workflow check workflows/ingestion/
+      - run: uv run phlo pipeline check domains/
       - run: uv run phlo test
 ```
 
@@ -117,7 +117,7 @@ jobs:
 | `phlo test events` | Only `tests/test_events.py`. |
 | `phlo test -m integration` | Only tests marked `@pytest.mark.integration`. |
 | `phlo test --local` | Everything except the integration tests. |
-| `phlo test --coverage` | Everything, and reports the lines of `workflows/` that no test reached. |
+| `phlo test --coverage` | Everything, and reports the lines of `domains/` that no test reached. |
 
 Mark a test `integration` when it needs the running stack, and leave it out of the CI job above.
 
@@ -135,7 +135,7 @@ uv run phlo services stop --service dagster
 uv run phlo dev --port 10006
 ```
 
-The second command stops the Dagster in the container, so that yours can use its port. Leave the third one running, and open `http://localhost:10006`. If your code is not in `workflows/`, add `--workflows-path` with its folder.
+The second command stops the Dagster in the container, so that yours can use its port. Leave the third one running, and open `http://localhost:10006`. If your code is not in `domains/`, add `--domains-path` with its folder.
 
 - Runs you start this way are kept in `.phlo/state/dagster/`. The Dagster in the container has its own history and does not show them. To keep them in another folder, set `DAGSTER_HOME`.
 - You can also run the API, Observatory and SeaweedFS without containers: `uv run phlo services start --native`. Observatory needs `uv add "phlo-observatory[native]"` for this. Trino and most other services always need containers.

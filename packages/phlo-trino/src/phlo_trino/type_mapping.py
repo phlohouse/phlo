@@ -37,7 +37,7 @@ def apply_schema_types(
 
     Example:
         from phlo_trino.type_mapping import apply_schema_types
-        from workflows.schemas.orders import FactOrders
+        from domains.orders.schemas import FactOrders
 
         df = trino.query("SELECT * FROM gold.fct_orders")
         df = apply_schema_types(df, FactOrders)

@@ -345,14 +345,14 @@
           "required": false
         },
         {
-          "alias": "PHLO_DATASET_STATE_STORE",
+          "alias": "PHLO_DATA_PRODUCT_STATE_STORE",
           "annotation": "str | None",
           "default": null,
-          "description": "Where Phlo keeps the state of datasets. Without it, durable storage.",
+          "description": "Where Phlo keeps the state of data products. Without it, durable storage.",
           "environment_names": [
-            "PHLO_DATASET_STATE_STORE"
+            "PHLO_DATA_PRODUCT_STATE_STORE"
           ],
-          "name": "phlo_dataset_state_store",
+          "name": "phlo_data_product_state_store",
           "required": false
         },
         {
@@ -2410,7 +2410,7 @@
           "alias": "PHLO_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Set by Phlo: who typed `phlo materialize`.",
+          "description": "Set by Phlo: who typed `phlo run`.",
           "environment_names": [
             "PHLO_LAUNCHED_BY"
           ],
@@ -2450,6 +2450,18 @@
           "required": false
         },
         {
+          "alias": "AliasChoices(choices=['PHLO_DOMAINS_PATH', 'DOMAINS_PATH', 'domains_path'])",
+          "annotation": "<class 'str'>",
+          "default": "domains",
+          "description": "Folder with your pipelines.",
+          "environment_names": [
+            "PHLO_DOMAINS_PATH",
+            "DOMAINS_PATH"
+          ],
+          "name": "domains_path",
+          "required": false
+        },
+        {
           "alias": "phlo_force_in_process_executor",
           "annotation": "<class 'bool'>",
           "default": false,
@@ -2480,18 +2492,6 @@
             "PHLO_HOST_PLATFORM"
           ],
           "name": "phlo_host_platform",
-          "required": false
-        },
-        {
-          "alias": "AliasChoices(choices=['PHLO_WORKFLOWS_PATH', 'WORKFLOWS_PATH', 'workflows_path'])",
-          "annotation": "<class 'str'>",
-          "default": "workflows",
-          "description": "Folder with your workflows.",
-          "environment_names": [
-            "PHLO_WORKFLOWS_PATH",
-            "WORKFLOWS_PATH"
-          ],
-          "name": "workflows_path",
           "required": false
         }
       ],
@@ -2604,7 +2604,7 @@
           "alias": "PHLO_DBOS_LAUNCHED_BY",
           "annotation": "str | None",
           "default": null,
-          "description": "Set by Phlo: who typed `phlo materialize`.",
+          "description": "Set by Phlo: who typed `phlo run`.",
           "environment_names": [
             "PHLO_DBOS_LAUNCHED_BY"
           ],
@@ -2754,7 +2754,7 @@
         {
           "alias": "dbt_project_dir",
           "annotation": "<class 'str'>",
-          "default": "workflows/transforms/dbt",
+          "default": "dbt",
           "description": "Folder of the dbt project.",
           "environment_names": [
             "DBT_PROJECT_DIR"
@@ -3981,7 +3981,7 @@
         {
           "alias": "openmetadata_dbt_catalog_path",
           "annotation": "<class 'str'>",
-          "default": "workflows/transforms/dbt/target/catalog.json",
+          "default": "dbt/target/catalog.json",
           "description": "Path to dbt catalog.json for metadata sync",
           "environment_names": [
             "OPENMETADATA_DBT_CATALOG_PATH"
@@ -3992,7 +3992,7 @@
         {
           "alias": "openmetadata_dbt_manifest_path",
           "annotation": "<class 'str'>",
-          "default": "workflows/transforms/dbt/target/manifest.json",
+          "default": "dbt/target/manifest.json",
           "description": "Path to dbt manifest.json for metadata sync",
           "environment_names": [
             "OPENMETADATA_DBT_MANIFEST_PATH"
@@ -4113,7 +4113,7 @@
           "alias": "PHLO_SCHEMA_SEARCH_PATHS",
           "annotation": "list[str] | None",
           "default": null,
-          "description": "Folders to look for schemas in, separated by commas. Without it, examples and workflows in the project.",
+          "description": "Folders to look for schemas in, separated by commas. Without it, examples and pipelines in the project.",
           "environment_names": [
             "PHLO_SCHEMA_SEARCH_PATHS"
           ],
@@ -4318,7 +4318,7 @@
         {
           "alias": "dbt_manifest_path",
           "annotation": "<class 'str'>",
-          "default": "workflows/transforms/dbt/target/manifest.json",
+          "default": "dbt/target/manifest.json",
           "description": "Path to dbt's manifest.json, which has the project's models.",
           "environment_names": [
             "DBT_MANIFEST_PATH"

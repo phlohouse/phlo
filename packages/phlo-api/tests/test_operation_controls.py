@@ -258,13 +258,13 @@ def test_idempotency_replays_completed_response_without_execution(
 
     first = replay_or_execute(
         idempotency_key="replay-key",
-        operation="materialize_asset",
+        operation="run_asset",
         target="silver/orders",
         execute=execute,
     )
     second = replay_or_execute(
         idempotency_key="replay-key",
-        operation="materialize_asset",
+        operation="run_asset",
         target="silver/orders",
         execute=execute,
     )
@@ -588,7 +588,7 @@ def test_idempotency_migrated_completed_rows_remain_replayable(monkeypatch, tmp_
     _seed_legacy_completed_row(
         tmp_path,
         idempotency_key="legacy-key",
-        operation="materialize_asset",
+        operation="run_asset",
         target="silver/orders",
         response=legacy_response,
     )
@@ -601,7 +601,7 @@ def test_idempotency_migrated_completed_rows_remain_replayable(monkeypatch, tmp_
 
     replayed = replay_or_execute(
         idempotency_key="legacy-key",
-        operation="materialize_asset",
+        operation="run_asset",
         target="silver/orders",
         execute=execute,
     )
@@ -770,19 +770,19 @@ def test_post_provider_audit_partial_outcome_is_unknown_and_never_replays(
     with pytest.raises(MutationSucceededAuditFailed) as failure:
         replay_or_execute(
             idempotency_key="audit-failure-key",
-            operation="materialize_asset",
+            operation="run_asset",
             target="silver/orders",
             execute=execute,
             audit=fail_audit,
         )
     assert failure.value.detail == {
         "error": "mutation_succeeded_audit_failed",
-        "mutation": {"operation": "materialize_asset", "target": "silver/orders"},
+        "mutation": {"operation": "run_asset", "target": "silver/orders"},
     }
     with pytest.raises(IdempotencyConflict) as retry:
         replay_or_execute(
             idempotency_key="audit-failure-key",
-            operation="materialize_asset",
+            operation="run_asset",
             target="silver/orders",
             execute=execute,
         )

@@ -1,5 +1,5 @@
 ### Fixed
-- phlo: make `phlo contracts` and `phlo dataset`, and the dataset pages of the
+- phlo: make `phlo contracts` and `phlo products`, and the dataset pages of the
   API, work on a project without containers. Their records are in
   `.phlo/state/records.sqlite` there, and no longer need PostgreSQL
 - phlo: say in `phlo contracts check` that a table has no snapshot yet, or had

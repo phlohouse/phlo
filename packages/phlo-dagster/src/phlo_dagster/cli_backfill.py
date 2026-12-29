@@ -112,7 +112,7 @@ def _serialize_backfill(callback: Callable[..., Any]) -> Callable[..., Any]:
 
     @wraps(callback)
     def execute(*args: Any, **kwargs: Any) -> Any:
-        from phlo_dagster.cli_materialize import launches_wap_in_stack, run_in_stack
+        from phlo_dagster.cli_run import launches_wap_in_stack, run_in_stack
 
         if launches_wap_in_stack(load_wap_config()):
             # The launcher in the stack owns the checkpoint (the same file,
@@ -731,9 +731,7 @@ def _resolve_backfill_selection(
     if resolved.left_out:
         click.echo(left_out_words(resolved.left_out), err=True)
     if not resolved.partitioned:
-        raise WapLifecycleTerminalError(
-            f"{selection} is not partitioned; materialize it with phlo materialize."
-        )
+        raise WapLifecycleTerminalError(f"{selection} is not partitioned; run it with phlo run.")
     return resolved
 
 
@@ -1153,7 +1151,7 @@ def _materialize_partition(
         returncode, output = launches.run(cmd)
 
         if returncode == 0:
-            return True, f"Materialized {partition_date}"
+            return True, f"Ran {partition_date}"
         error_msg = _recorded_error(session) or _summarize_materialize_error(output)
         logger.warning(
             "dagster_backfill_partition_materialize_nonzero_exit",

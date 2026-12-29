@@ -156,7 +156,7 @@ async def find_materialization_run(
     request_token: str | None = None,
 ) -> dict[str, Any] | None:
     """Read an accepted launch without ever submitting another one."""
-    tags = {"phlo/operation": "materialize_asset", "phlo/idempotency_key": idempotency_key}
+    tags = {"phlo/operation": "run_asset", "phlo/idempotency_key": idempotency_key}
     if request_token is not None:
         tags["phlo/launch_request"] = request_token
     existing = await _graphql(
@@ -261,7 +261,7 @@ async def launch_materialize(
         raise ValueError("Asset selection must be unique and include the requested asset")
     execution_tags = {
         **(tags or {}),
-        "phlo/operation": "materialize_asset",
+        "phlo/operation": "run_asset",
         "phlo/asset_key": asset_key_path,
     }
     execution_tags.pop("phlo/launch_request", None)
@@ -301,7 +301,7 @@ async def launch_materialize(
         access_token=access_token,
     )
     return _launch_result(
-        operation="materialize_asset",
+        operation="run_asset",
         payload=response.get("data", {}).get("launchPipelineExecution", {}),
         asset_key_path=asset_key_path,
         partition_key=partition_key,
@@ -330,7 +330,7 @@ async def _journaled_materialization(
     operation_id = "materialize:" + sha256_bytes(canonical_json_bytes([endpoint, idempotency_key]))
     binding = {
         "subject": endpoint,
-        "action": "materialize_asset",
+        "action": "run_asset",
         "target": operation_id,
         "plan_token": sha256_bytes(canonical_json_bytes(params)),
     }
@@ -373,7 +373,7 @@ async def _journaled_materialization(
         )
         payload = response.get("data", {}).get("launchPipelineExecution", {})
         result = _launch_result(
-            operation="materialize_asset",
+            operation="run_asset",
             payload=payload,
             asset_key_path=asset_key_path,
             partition_key=partition_key,
@@ -424,7 +424,7 @@ async def _replay_materialization(
         expire_claim(entry) != entry or journal.replay_block_reason(entry) == "claim_expired"
     ):
         result = DagsterOperationResult(
-            operation="materialize_asset",
+            operation="run_asset",
             dry_run=False,
             accepted=False,
             asset_key_path=asset_key_path,
@@ -462,14 +462,14 @@ async def _replay_materialization(
                 "Materialization is in progress or its outcome is unknown; submission is fenced"
             ) from exc
         result = DagsterOperationResult(
-            operation="materialize_asset",
+            operation="run_asset",
             dry_run=False,
             accepted=True,
             run_id=str(run["runId"]),
             asset_key_path=asset_key_path,
             partition_key=partition_key,
             status=str(run.get("status") or "UNKNOWN"),
-            message="Dagster previously accepted materialize_asset.",
+            message="Dagster previously accepted run_asset.",
             details={"typename": "LaunchRunSuccess", "reconciled": True},
         )
         try:

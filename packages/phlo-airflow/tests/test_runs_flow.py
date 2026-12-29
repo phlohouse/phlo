@@ -206,11 +206,11 @@ def test_status_reports_the_newest_run_of_each_dag(airflow_db, project):
 def test_main_parses_tags_and_reports_selection_errors(monkeypatch, project, capsys):
     seen: dict = {}
 
-    def materialize(selection, partitions, **kwargs):
+    def run_assets(selection, partitions, **kwargs):
         seen.update(selection=selection, partitions=partitions, **kwargs)
         return 0
 
-    monkeypatch.setattr(runs, "materialize", materialize)
+    monkeypatch.setattr(runs, "materialize", run_assets)
     assert runs.main(["materialize", "orders", "--tag", "a=b", "--no-contract-refresh"]) == 0
     assert (seen["partitions"], seen["tags"], seen["refresh_contracts"]) == (
         [None],

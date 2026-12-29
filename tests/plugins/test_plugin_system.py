@@ -359,7 +359,7 @@ class TestPluginIntegration:
         assert len(result["invalid"]) == 0
 
     def test_register_get_list_flow(self, clean_registry):
-        """Test complete workflow of register, get, and list."""
+        """Test complete pipeline of register, get, and list."""
         plugin = DummySourcePlugin()
         clean_registry.register("source_connector", plugin)
 

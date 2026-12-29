@@ -154,7 +154,7 @@ def test_lake_sizes_hours_conversion_and_tidy_failure_notes() -> None:
         assert res.notes == (f"reason:{bad_status}",)
 
 
-def test_static_retention_returns_false_when_workflows_directory_missing(tmp_path: Path) -> None:
+def test_static_retention_returns_false_when_pipelines_directory_missing(tmp_path: Path) -> None:
     assert retention_static.retention_declared(tmp_path) is False
 
 

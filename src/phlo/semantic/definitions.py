@@ -1,4 +1,4 @@
-"""Semantic layer definitions: the ``semantic/*.yml`` files of a project.
+"""Semantic layer definitions: the ``domains/*/metrics/*.yml`` files of a project.
 
 The files follow the shape of dbt's semantic models and metrics (entities,
 dimensions, measures; simple, ratio and derived metrics), so definitions read
@@ -21,11 +21,11 @@ from typing import Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from phlo.project_layout import METRICS, folders_of
 from phlo.semantic.errors import SemanticDefinitionError, SemanticError
 from phlo.semantic.expressions import check_expression, column_names
 from phlo.yaml_reader import load_yaml
 
-SEMANTIC_DIRECTORY = "semantic"
 NAME_PATTERN = r"^[a-z][a-z0-9_]{0,62}$"
 _NAME = re.compile(NAME_PATTERN)
 _RELATION = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*){0,2}$")
@@ -242,6 +242,9 @@ class SemanticLayer:
     models: tuple[SemanticModel, ...]
     metrics: tuple[Metric, ...]
     sources: tuple[str, ...] = field(default=())
+    # The file that each one is in, by its name.
+    model_sources: Mapping[str, str] = field(default_factory=dict)
+    metric_sources: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         _unique("project", "semantic model", [model.name for model in self.models])
@@ -362,28 +365,28 @@ def _unique(owner: str, kind: str, names: Iterable[str]) -> None:
         seen.add(name)
 
 
-def semantic_directory(project_root: Path) -> Path:
-    return project_root / SEMANTIC_DIRECTORY
+def metric_files(project_root: Path) -> list[Path]:
+    """Every file with metrics, in each domain's ``metrics/``."""
+    return [
+        path
+        for folder in folders_of(project_root, METRICS)
+        for path in sorted(folder.rglob("*"))
+        if path.suffix in {".yml", ".yaml"} and path.is_file()
+    ]
 
 
 def load_semantic_layer(project_root: Path) -> SemanticLayer | None:
-    """Load ``semantic/*.yml`` under ``project_root``; ``None`` when the project has none.
+    """Load the metrics of every domain under ``project_root``; ``None`` when the project has none.
 
     Raises: SemanticDefinitionError naming the file when a definition is invalid.
     """
-    directory = semantic_directory(project_root)
-    if not directory.is_dir():
-        return None
-    files = sorted(
-        path
-        for pattern in ("*.yml", "*.yaml")
-        for path in directory.rglob(pattern)
-        if path.is_file()
-    )
+    files = metric_files(project_root)
     if not files:
         return None
     models: list[SemanticModel] = []
     metrics: list[Metric] = []
+    model_sources: dict[str, str] = {}
+    metric_sources: dict[str, str] = {}
     for path in files:
         relative = path.relative_to(project_root).as_posix()
         try:
@@ -404,14 +407,18 @@ def load_semantic_layer(project_root: Path) -> SemanticLayer | None:
             raise SemanticDefinitionError(f"{relative}: {_first_error(exc)}") from exc
         models.extend(parsed.semantic_models)
         metrics.extend(parsed.metrics)
+        model_sources |= {model.name: relative for model in parsed.semantic_models}
+        metric_sources |= {metric.name: relative for metric in parsed.metrics}
     try:
         return SemanticLayer(
             models=tuple(models),
             metrics=tuple(metrics),
             sources=tuple(path.relative_to(project_root).as_posix() for path in files),
+            model_sources=model_sources,
+            metric_sources=metric_sources,
         )
     except SemanticError as exc:
-        raise SemanticDefinitionError(f"{SEMANTIC_DIRECTORY}/: {exc}") from exc
+        raise SemanticDefinitionError(f"{METRICS}: {exc}") from exc
 
 
 def _first_error(exc: ValidationError) -> str:
@@ -425,19 +432,15 @@ _CACHE: dict[Path, tuple[tuple[tuple[str, int, int], ...], SemanticLayer | None]
 
 
 def _signature(root: Path) -> tuple[tuple[str, int, int], ...]:
-    directory = semantic_directory(root)
-    if not directory.is_dir():
-        return ()
     entries = []
-    for path in sorted(directory.rglob("*")):
-        if path.suffix in {".yml", ".yaml"} and path.is_file():
-            stat = path.stat()
-            entries.append((str(path), stat.st_mtime_ns, stat.st_size))
+    for path in metric_files(root):
+        stat = path.stat()
+        entries.append((str(path), stat.st_mtime_ns, stat.st_size))
     return tuple(entries)
 
 
 def project_semantic_layer(project_root: Path) -> SemanticLayer | None:
-    """The project's layer, reloaded only when a ``semantic/`` file changes.
+    """The project's layer, reloaded only when one of its files changes.
 
     Raises: SemanticDefinitionError when a definition is invalid.
     """

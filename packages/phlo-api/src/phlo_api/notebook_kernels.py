@@ -1018,7 +1018,7 @@ class KernelRegistry:
             raise FrameNotShared(
                 f"{name} holds more than SQL can save at once, which is about "
                 f"{MAX_SHARED_CHARS // 1_000_000} MB of text. Save a part of it at a time, or "
-                "load the data with a workflow."
+                "load the data with a pipeline."
             )
         if data.get("refused"):
             raise FrameNotShared(f"{name} {str(data['refused'])[:200]}.")

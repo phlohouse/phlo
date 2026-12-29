@@ -12,7 +12,7 @@ import httpx
 import pytest
 from fastapi import HTTPException
 
-from phlo_api.api import v1_branch_workflows as branches
+from phlo_api.api import v1_branches as branches
 from phlo_api.api import v1_jobs as jobs
 from phlo_api.api.operation_controls import NothingChanged
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError

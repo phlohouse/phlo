@@ -42,11 +42,11 @@ def _register_prompts(mcp: MCPServer) -> None:
             "partitions and caveats, and ask for it with do_action only if the plan is safe."
         )
 
-    @mcp.prompt(name="phlo.scaffold_workflow")
-    def scaffold_workflow(domain: str, table: str) -> str:
-        """Guide an agent through workflow scaffolding ."""
+    @mcp.prompt(name="phlo.scaffold_pipeline")
+    def scaffold_pipeline(domain: str, table: str) -> str:
+        """Guide an agent through pipeline scaffolding ."""
         return (
-            f"Scaffold a Phlo workflow for domain {domain} and table {table}. Look at "
-            "list_templates, then ask for create_workflow with do_action. Validate it with "
-            "validate_workflow, and say how to load its first data."
+            f"Scaffold a Phlo pipeline for domain {domain} and table {table}. Look at "
+            "list_templates, then ask for create_pipeline with do_action. Validate it with "
+            "validate_pipeline, and say how to load its first data."
         )

@@ -516,7 +516,7 @@ def test_query_policy_denials_are_audited_before_sql_reaches_trino(monkeypatch, 
 
     class DenyBackend:
         def explain_decision(self, principal, action, resource, context):
-            assert action == "dataset.query"
+            assert action == "table.query"
             assert context.environment == "prod"
             return AuthorizationDecision(allowed=False, reason_code="explicit_deny")
 

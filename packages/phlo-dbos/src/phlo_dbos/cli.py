@@ -1,11 +1,11 @@
-"""``phlo materialize``, ``phlo status`` and ``phlo worker`` when DBOS is the orchestrator.
+"""``phlo run``, ``phlo status`` and ``phlo worker`` when DBOS is the orchestrator.
 
-``phlo materialize`` runs the assets in its own process: there is no server to
+``phlo run`` runs the assets in its own process: there is no server to
 reach and no container to start, unless the project's stack has the
 ``dbos-worker`` service, in whose container the command then runs
 (:mod:`phlo_dbos.stack`). The launch and each finished step are kept in
 the run database, so a launch whose terminal was closed or whose machine went
-down carries on with ``phlo materialize --resume`` or when ``phlo worker`` runs.
+down carries on with ``phlo run --resume`` or when ``phlo worker`` runs.
 """
 
 from __future__ import annotations
@@ -39,7 +39,9 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
         yield
 
 
-@click.command(cls=PhloCommand, help="Materialize assets in this process, with DBOS checkpoints.")
+@click.command(
+    "run", cls=PhloCommand, help="Run assets in this process, and carry on after an interruption."
+)
 @click.argument("asset_name", required=False)
 @click.option(
     "-p",
@@ -67,7 +69,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 @click.option(
     "--no-contract-refresh",
     is_flag=True,
-    help="Skip automatic schema contract refresh before materialization",
+    help="Do not refresh schema contracts before the run",
 )
 @click.option("--tag", "tags", multiple=True, help="Run tag KEY=VALUE (repeatable)")
 @full_refresh_option
@@ -90,7 +92,7 @@ def _answer_only_on_stdout(active: bool) -> Generator[None]:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @click.pass_context
 @starts_runs
-def materialize(
+def run_assets(
     ctx: click.Context,
     asset_name: str | None,
     partition: str | None,
@@ -384,7 +386,7 @@ def _show_plan(
             },
             warnings=warnings,
             status="planned",
-            reason_code="materialization_planned",
+            reason_code="run_planned",
         )
     how = "rebuild from scratch, replacing each whole table" if full_refresh else "build"
     click.echo(f"Dry run - would {how}:\n")
@@ -431,7 +433,7 @@ def _mention_interrupted(store: Any, locks: Any) -> None:
     if count:
         click.echo(
             f"{count} earlier launch(es) were interrupted; carry on with them with: "
-            "phlo materialize --resume",
+            "phlo run --resume",
             err=True,
         )
 
@@ -489,7 +491,7 @@ def _resume(*, output_json: bool, dry_run: bool, wait: float | None) -> tuple[st
                 return json_envelope(
                     data={"launches": ids},
                     status="planned" if found else "completed",
-                    reason_code="materialization_planned" if found else "nothing_to_resume",
+                    reason_code="run_planned" if found else "nothing_to_resume",
                 ), 0
             click.echo(
                 f"Would resume {len(found)} launch(es)" if found else "Nothing was interrupted."
@@ -570,12 +572,12 @@ def _report(
             },
             errors=broken + failures,
             warnings=warnings,
-            reason_code="materialization_completed" if ok else "materialization_failed",
+            reason_code="run_completed" if ok else "run_failed",
         )
     if ok:
-        click.echo(f"\nSuccessfully materialized {selection}")
+        click.echo(f"\nSuccessfully ran {selection}")
         return None
-    click.echo(f"\nDid not materialize {selection}", err=True)
+    click.echo(f"\nDid not finish {selection}", err=True)
     for line in [*broken, *failures]:
         # The whole of it was printed when it happened.
         click.echo(f"  {line.splitlines()[0]}", err=True)
@@ -689,14 +691,12 @@ def status(ctx: click.Context, stale: bool, output_json: bool) -> None:
     if running:
         click.echo(f"Running now: {len(running)} launch(es)")
     if interrupted:
-        click.echo(
-            f"Interrupted: {len(interrupted)} launch(es); carry on with: phlo materialize --resume"
-        )
+        click.echo(f"Interrupted: {len(interrupted)} launch(es); carry on with: phlo run --resume")
 
 
 @click.command(cls=PhloCommand, help="Run the project's schedules, watches, alerts and retention.")
 def worker() -> None:
-    """Stay running and start what is due; restarts itself when the workflows change.
+    """Stay running and start what is due; restarts itself when the pipelines change.
 
     Also carries on with launches that were interrupted. Stop it with Ctrl-C:
     launches it is running stop too and resume when it next starts.

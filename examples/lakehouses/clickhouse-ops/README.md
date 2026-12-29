@@ -8,7 +8,7 @@ usage marts. It exists to answer one question: what actually changes when one
 provider fills the store, query, and publish roles instead of the bundled
 Iceberg/Trino/Postgres stack - and which assumptions silently break?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and a local metadata database. It does not depend on another
 example's runtime state.
 
@@ -29,13 +29,13 @@ example's runtime state.
 docker-compose.yml              chmeta-postgres tenant metadata source (10832 -> 5432)
 scripts/generate_fixtures.py    deterministic fixtures: micro-batches, logs, tenants CSV, labeled failures
 scripts/seed_postgres.py        load generated-data/accounts/tenants.csv into the metadata source
-workflows/platform_events/      DLT ingestion of quarter-hour event micro-batches (with verbatim replays)
-workflows/access_logs/          DLT ingestion of hourly request logs
-workflows/accounts/             Sling tenant snapshot targeting ClickHouse via PHLO_CLICKHOUSE_CONN
-workflows/operational_marts/dbt/  one dbt-clickhouse project (profiles, staging dedup views, serving marts)
-workflows/quality/              validators: bounds, status catalog, tier-1 freshness, reconciliation, p95 helper
-workflows/schemas/contracts.py  Pandera contracts (latency 0..60000 ms, status catalog, tiers)
-workflows/schedules/ops.py      three stopped Dagster schedules
+domains/platform_events/      DLT ingestion of quarter-hour event micro-batches (with verbatim replays)
+domains/access_logs/          DLT ingestion of hourly request logs
+domains/accounts/             Sling tenant snapshot targeting ClickHouse via PHLO_CLICKHOUSE_CONN
+domains/operational_marts/transform/dbt/  one dbt-clickhouse project (profiles, staging dedup views, serving marts)
+domains/shared/checks/              validators: bounds, status catalog, tier-1 freshness, reconciliation, p95 helper
+domains/shared/schemas.py  Pandera contracts (latency 0..60000 ms, status catalog, tiers)
+domains/shared/schedules/ops.py      three stopped Dagster schedules
 tests/                          fast deterministic contract/failure/routing tests
 ```
 
@@ -69,15 +69,15 @@ Materialize every asset in dependency order. Micro-batch assets require an
 explicit day partition; reference-sized streams materialize without one:
 
 ```bash
-uv run phlo materialize dlt_platform_events --partition 2026-08-20
-uv run phlo materialize dlt_access_logs --partition 2026-08-20
-uv run phlo materialize sling_chmeta_tenants
-uv run phlo materialize stg_platform_events_dedup
-uv run phlo materialize stg_access_logs_dedup
-uv run phlo materialize error_rate_hourly
-uv run phlo materialize latency_p95_hourly
-uv run phlo materialize throughput_hourly
-uv run phlo materialize tenant_usage_daily
+uv run phlo run dlt_platform_events --partition 2026-08-20
+uv run phlo run dlt_access_logs --partition 2026-08-20
+uv run phlo run sling_chmeta_tenants
+uv run phlo run stg_platform_events_dedup
+uv run phlo run stg_access_logs_dedup
+uv run phlo run error_rate_hourly
+uv run phlo run latency_p95_hourly
+uv run phlo run throughput_hourly
+uv run phlo run tenant_usage_daily
 ```
 
 Inspect results directly against the ClickHouse query engine - no Trino hop:

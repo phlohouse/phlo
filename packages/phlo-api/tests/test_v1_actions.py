@@ -44,8 +44,8 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         json.dumps({"dev": {"dagster_location": "phlo", "nessie_ref": "main"}}),
     )
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows/shop.py").write_text("import phlo\n")
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains/shop.py").write_text("import phlo\n")
     _helper(tmp_path)
     _here(monkeypatch, None)
     return tmp_path
@@ -211,7 +211,7 @@ def test_commands_are_found_too(admin: TestClient, monkeypatch: pytest.MonkeyPat
 
 def test_reading_needs_nobody_and_has_your_own_rights(root: Path) -> None:
     analyst, operator = map(authenticated_client, ("analyst", "operator"))
-    path = {"arguments": {"path": "workflows/shop.py"}}
+    path = {"arguments": {"path": "domains/shop.py"}}
     found = operator.post("/api/v1/actions/project_file_text/look", json=path)
     assert found.json()["result"]["lines"] == ["import phlo"]
     refused = analyst.post("/api/v1/actions/project_file_text/look", json=path).json()
@@ -324,7 +324,7 @@ def test_the_project_can_let_it_or_never_let_it(root: Path, admin: TestClient) -
     assert (never.status_code, never.json()["error"]["code"]) == (403, "never_for_agents")
     # One step that has to be asked for is enough to ask for all of it.
     more = _step("table_list_create", **LIST | {"name": "Weekly"})
-    file = _step("project_file_write", path="workflows/new.py", content="x = 1\n")
+    file = _step("project_file_write", path="domains/new.py", content="x = 1\n")
     assert _ask(admin, more, file).json()["state"] == "pending"
 
 
@@ -424,7 +424,7 @@ def test_a_signature_is_asked_for_once_a_result_is_known(
 def test_a_person_sees_all_of_a_file_and_a_command(admin: TestClient) -> None:
     earlier = _step("table_list_create", **LIST)
     for name, given in (
-        ("project_file_write", {"path": "workflows/a.py", "content": {"$ref": "1.id"}}),
+        ("project_file_write", {"path": "domains/a.py", "content": {"$ref": "1.id"}}),
         ("command_run", {"command": {"$ref": "1.id"}}),
     ):
         refused = _ask(admin, earlier, _step(name, **given))
@@ -433,7 +433,7 @@ def test_a_person_sees_all_of_a_file_and_a_command(admin: TestClient) -> None:
 
 
 def test_a_plan_stops_before_it_deletes_a_file(admin: TestClient) -> None:
-    delete = _step("project_file_write", path="workflows/shop.py", content=None)
+    delete = _step("project_file_write", path="domains/shop.py", content=None)
     request = _ask(admin, _step("table_list_create", **LIST), delete).json()
     assert [step["ends"] for step in request["steps"]] == [False, True]
     _decide(admin, request)
@@ -450,7 +450,7 @@ def test_a_load_from_a_file_is_planned_by_a_person() -> None:
 
 
 def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClient) -> None:
-    new = _step("project_file_write", path="workflows/shop.py", content="import phlo\nx = 1\n")
+    new = _step("project_file_write", path="domains/shop.py", content="import phlo\nx = 1\n")
     request = _ask(admin, new).json()
     [change] = request["steps"][0]["changes"]
     assert (change["before"], change["after"]) == ("import phlo\n", "import phlo\nx = 1\n")
@@ -459,7 +459,7 @@ def test_a_file_shows_what_changes_and_can_be_undone(root: Path, admin: TestClie
     done = _until(admin, request, "done", "failed")
     assert done["way_back"] == ["Change a file of the project"]
 
-    (root / "workflows/shop.py").write_text("import phlo\nx = 1\n")
+    (root / "domains/shop.py").write_text("import phlo\nx = 1\n")
     undo = admin.post(f"/api/v1/action-requests/{request['id']}/undo").json()
     assert undo["undoes"] == request["id"]
     assert _finish(root, "files.write")["content"] == "import phlo\n"
@@ -506,23 +506,23 @@ def test_the_next_step_knows_what_a_file_defines(
         assert done["state"] == "done"
         return done["steps"][0]["said"]
 
-    assert write("workflows/notes.md") is None
+    assert write("domains/notes.md") is None
     reload.assert_not_awaited()
     # It has been read after it was written, whatever it was before, in every environment.
-    write("workflows/shop.py")
+    write("domains/shop.py")
     assert [asked.args for asked in reload.await_args_list] == [("phlo",), ("phlo-prod",)]
-    file = datetime.fromtimestamp((root / "workflows/shop.py").stat().st_mtime, UTC)
+    file = datetime.fromtimestamp((root / "domains/shop.py").stat().st_mtime, UTC)
     waits = reload.await_args.kwargs
     assert abs(waits["written"] - file) < timedelta(milliseconds=1)
     assert waits["before"] is None
-    write("workflows/new.py")
+    write("domains/new.py")
     assert reload.await_args.kwargs["before"] == {"orders"}
     # A file that is gone changed its folder at that moment.
-    gone = _ask(admin, _step("project_file_write", path="workflows/new.py", content=None)).json()
+    gone = _ask(admin, _step("project_file_write", path="domains/new.py", content=None)).json()
     _decide(admin, gone)
-    _finish(root, "files.write", before=(root / "workflows/new.py").unlink)
+    _finish(root, "files.write", before=(root / "domains/new.py").unlink)
     assert _until(admin, gone, "done", "failed")["state"] == "done"
-    folder = datetime.fromtimestamp((root / "workflows").stat().st_mtime, UTC)
+    folder = datetime.fromtimestamp((root / "domains").stat().st_mtime, UTC)
     assert reload.await_args.kwargs["written"] == folder
     # An orchestrator does not watch this one, so nobody waits for it to notice.
     write("other.yml")
@@ -530,18 +530,18 @@ def test_the_next_step_knows_what_a_file_defines(
 
     tables.side_effect = BadGatewayError("It is away.")
     reload.side_effect = BadGatewayError("It does not answer.")
-    assert "has not read it yet: It does not answer." in (write("workflows/newer.py") or "")
+    assert "has not read it yet: It does not answer." in (write("domains/newer.py") or "")
     reload.side_effect = None
     reload.return_value = False
-    assert "It took too long." in (write("workflows/newest.py") or "")
+    assert "It took too long." in (write("domains/newest.py") or "")
 
 
 def test_a_file_that_changed_since_is_left_alone(root: Path, admin: TestClient) -> None:
     from phlo.project_files import digest
 
-    new = _step("project_file_write", path="workflows/shop.py", content="x = 1\n")
+    new = _step("project_file_write", path="domains/shop.py", content="x = 1\n")
     request = _ask(admin, new).json()
-    (root / "workflows/shop.py").write_text("someone = 'else'\n")
+    (root / "domains/shop.py").write_text("someone = 'else'\n")
     _decide(admin, request)
     # The helper compares it with what the person saw, not with what is there now.
     assert _finish(root, "files.write", "refused", "It changed")["was"] == digest("import phlo\n")
@@ -633,9 +633,9 @@ def test_a_recent_sign_in_cannot_be_given_ahead(
     [
         ("admin_access_change", {"sql": "GRANT"}, True),
         ("table_rollback", {}, True),
-        ("asset_materialize", {"mode": "full"}, True),
-        ("asset_materialize", {"mode": "full", "dry_run": True}, False),
-        ("asset_materialize", {}, False),
+        ("asset_run", {"mode": "full"}, True),
+        ("asset_run", {"mode": "full", "dry_run": True}, False),
+        ("asset_run", {}, False),
         ("agent_levels_put", {}, False),
     ],
 )

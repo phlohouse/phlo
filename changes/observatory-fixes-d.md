@@ -12,7 +12,7 @@
 - phlo-observatory: Backups says that this computer has no cron before someone fills in a time, and `phlo backup schedule status` says it too
 - phlo-observatory: Settings asks before the menu takes someone away from changes that are not saved, keeps them when someone else saved first, and says which setting is wrong at that setting
 - phlo: a wrong `assistant.address` is refused in words that say how an address starts
-- phlo-dbos: a worker that was killed, gave up on a job or could not load the workflows writes that as a warning, with the date
+- phlo-dbos: a worker that was killed, gave up on a job or could not load the pipelines writes that as a warning, with the date
 - phlo-observatory: warnings and errors of services that run without containers are among the problems in Services and Logs
 - phlo-observatory: a column that is hidden stays on the Personal data page, with a way to show it again
 - phlo: a tool can say which providers it `needs`, so that the Tools page names only the stacks where it works

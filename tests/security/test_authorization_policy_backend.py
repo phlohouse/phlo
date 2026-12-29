@@ -110,16 +110,16 @@ def test_default_authorization_policy_backend_explicit_allow() -> None:
                 "policy_id": "analyst_read",
                 "effect": "allow",
                 "principal": {"roles": ["analyst"]},
-                "action": "dataset.read",
-                "resource": {"type": "dataset", "id_pattern": "analytics.*"},
+                "action": "table.read",
+                "resource": {"type": "table", "id_pattern": "analytics.*"},
             }
         ]
     )
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
-    resource = ResourceRef(resource_type="dataset", resource_id="analytics.orders")
+    resource = ResourceRef(resource_type="table", resource_id="analytics.orders")
 
-    assert backend.is_allowed(principal, "dataset.read", resource) is True
+    assert backend.is_allowed(principal, "table.read", resource) is True
 
 
 def test_auth_principal_uses_canonical_subject_assignments_and_inheritance() -> None:
@@ -137,11 +137,11 @@ def test_auth_principal_uses_canonical_subject_assignments_and_inheritance() -> 
             {
                 "policies": [
                     {
-                        "policy_id": "viewer_dataset_read",
+                        "policy_id": "viewer_table_read",
                         "effect": "allow",
                         "principal": {"roles": ["viewer"]},
-                        "action": "dataset.read",
-                        "resource": {"type": "dataset", "id_pattern": "orders"},
+                        "action": "table.read",
+                        "resource": {"type": "table", "id_pattern": "orders"},
                     }
                 ]
             }
@@ -162,13 +162,13 @@ def test_auth_principal_uses_canonical_subject_assignments_and_inheritance() -> 
     assert principal.attributes["idp_groups"] == "admin"
     assert backend.is_allowed(
         principal,
-        "dataset.read",
-        ResourceRef(resource_type="dataset", resource_id="orders"),
+        "table.read",
+        ResourceRef(resource_type="table", resource_id="orders"),
     )
     assert not backend.is_allowed(
         bridge.canonicalize(AuthPrincipal(subject="bob", principal_type="user")),
-        "dataset.read",
-        ResourceRef(resource_type="dataset", resource_id="orders"),
+        "table.read",
+        ResourceRef(resource_type="table", resource_id="orders"),
     )
 
 
@@ -183,9 +183,9 @@ policies:
     effect: allow
     principal:
       roles: [analyst]
-    action: dataset.read
+    action: table.read
     resource:
-      type: dataset
+      type: table
       id_pattern: analytics.*
 """.lstrip()
     )
@@ -197,8 +197,8 @@ policies:
 
     assert backend.is_allowed(
         Principal(subject="alice", principal_type="user", roles=("analyst",)),
-        "dataset.read",
-        ResourceRef(resource_type="dataset", resource_id="analytics.orders"),
+        "table.read",
+        ResourceRef(resource_type="table", resource_id="analytics.orders"),
     )
 
 
@@ -221,15 +221,15 @@ def test_default_provider_fails_regulated_startup_without_policies(
                     "policy_id": "deny_sensitive",
                     "effect": "deny",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "sensitive.*"},
+                    "action": "table.read",
+                    "resource": {"type": "table", "id_pattern": "sensitive.*"},
                 },
                 {
                     "policy_id": "analyst_read",
                     "effect": "allow",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "*"},
+                    "action": "table.read",
+                    "resource": {"type": "table", "id_pattern": "*"},
                 },
             ],
             "sensitive.data",
@@ -240,15 +240,15 @@ def test_default_provider_fails_regulated_startup_without_policies(
                     "policy_id": "analyst_read_all",
                     "effect": "allow",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "*"},
+                    "action": "table.read",
+                    "resource": {"type": "table", "id_pattern": "*"},
                 },
                 {
                     "policy_id": "deny_restricted",
                     "effect": "deny",
                     "principal": {"roles": ["analyst"]},
-                    "action": "dataset.read",
-                    "resource": {"type": "dataset", "id_pattern": "restricted.*"},
+                    "action": "table.read",
+                    "resource": {"type": "table", "id_pattern": "restricted.*"},
                 },
             ],
             "restricted.data",
@@ -260,9 +260,9 @@ def test_default_authorization_policy_backend_deny_wins(policies, resource_id) -
     backend = DefaultAuthorizationPolicyBackend(policies=policies)
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
-    resource = ResourceRef(resource_type="dataset", resource_id=resource_id)
+    resource = ResourceRef(resource_type="table", resource_id=resource_id)
 
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
     assert decision.allowed is False
     assert decision.reason_code == "explicit_deny"
 
@@ -271,9 +271,9 @@ def test_default_authorization_policy_backend_default_deny() -> None:
     backend = DefaultAuthorizationPolicyBackend(policies=[])
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
-    resource = ResourceRef(resource_type="dataset", resource_id="analytics.orders")
+    resource = ResourceRef(resource_type="table", resource_id="analytics.orders")
 
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
     assert decision.allowed is False
     assert decision.reason_code == "default_deny"
 
@@ -286,16 +286,16 @@ def test_default_authorization_policy_backend_wildcard_action() -> None:
                 "effect": "allow",
                 "principal": {"roles": ["admin"]},
                 "action": "*",
-                "resource": {"type": "dataset", "id_pattern": "*"},
+                "resource": {"type": "table", "id_pattern": "*"},
             }
         ]
     )
 
     principal = Principal(subject="bob", principal_type="user", roles=("admin",))
-    resource = ResourceRef(resource_type="dataset", resource_id="any.dataset")
+    resource = ResourceRef(resource_type="table", resource_id="any.table")
 
-    assert backend.is_allowed(principal, "dataset.read", resource) is True
-    assert backend.is_allowed(principal, "dataset.query", resource) is True
+    assert backend.is_allowed(principal, "table.read", resource) is True
+    assert backend.is_allowed(principal, "table.query", resource) is True
     assert backend.is_allowed(principal, "asset.execute", resource) is True
 
 
@@ -306,20 +306,20 @@ def test_default_authorization_policy_backend_filter_resources() -> None:
                 "policy_id": "analyst_read",
                 "effect": "allow",
                 "principal": {"roles": ["analyst"]},
-                "action": "dataset.read",
-                "resource": {"type": "dataset", "id_pattern": "analytics.*"},
+                "action": "table.read",
+                "resource": {"type": "table", "id_pattern": "analytics.*"},
             }
         ]
     )
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
     resources = [
-        ResourceRef(resource_type="dataset", resource_id="analytics.orders"),
-        ResourceRef(resource_type="dataset", resource_id="sales.revenue"),
-        ResourceRef(resource_type="dataset", resource_id="analytics.users"),
+        ResourceRef(resource_type="table", resource_id="analytics.orders"),
+        ResourceRef(resource_type="table", resource_id="sales.revenue"),
+        ResourceRef(resource_type="table", resource_id="analytics.users"),
     ]
 
-    allowed = backend.filter_resources(principal, resources, "dataset.read")
+    allowed = backend.filter_resources(principal, resources, "table.read")
 
     assert len(allowed) == 2
     allowed_ids = {r.resource_id for r in allowed}
@@ -335,25 +335,25 @@ def test_default_authorization_policy_backend_fail_closed(monkeypatch) -> None:
                 "policy_id": "analyst_read",
                 "effect": "allow",
                 "principal": {"roles": ["analyst"]},
-                "action": "dataset.read",
-                "resource": {"type": "dataset", "id_pattern": "*"},
+                "action": "table.read",
+                "resource": {"type": "table", "id_pattern": "*"},
             }
         ]
     )
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
-    resource = ResourceRef(resource_type="dataset", resource_id="analytics.orders")
+    resource = ResourceRef(resource_type="table", resource_id="analytics.orders")
 
     def explode(*_args, **_kwargs):
         raise RuntimeError("Provider failed")
 
     monkeypatch.setattr(backend, "_rule_matches", explode)
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
 
     assert decision.allowed is False
     assert decision.reason_code == "backend_unavailable"
-    assert backend.is_allowed(principal, "dataset.read", resource) is False
-    assert backend.filter_resources(principal, [resource], "dataset.read") == []
+    assert backend.is_allowed(principal, "table.read", resource) is False
+    assert backend.filter_resources(principal, [resource], "table.read") == []
 
 
 def test_is_allowed_and_explain_decision_parity() -> None:
@@ -363,17 +363,17 @@ def test_is_allowed_and_explain_decision_parity() -> None:
                 "policy_id": "analyst_read",
                 "effect": "allow",
                 "principal": {"roles": ["analyst"]},
-                "action": "dataset.read",
-                "resource": {"type": "dataset", "id_pattern": "analytics.*"},
+                "action": "table.read",
+                "resource": {"type": "table", "id_pattern": "analytics.*"},
             }
         ]
     )
 
     principal = Principal(subject="alice", principal_type="user", roles=("analyst",))
-    resource = ResourceRef(resource_type="dataset", resource_id="analytics.orders")
+    resource = ResourceRef(resource_type="table", resource_id="analytics.orders")
 
-    is_allowed_result = backend.is_allowed(principal, "dataset.read", resource)
-    explain_result = backend.explain_decision(principal, "dataset.read", resource)
+    is_allowed_result = backend.is_allowed(principal, "table.read", resource)
+    explain_result = backend.explain_decision(principal, "table.read", resource)
 
     assert is_allowed_result == explain_result.allowed
     assert explain_result.reason_code == "explicit_allow"

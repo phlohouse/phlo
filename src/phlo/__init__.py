@@ -95,8 +95,8 @@ if TYPE_CHECKING:
     )
 
     helpers: ModuleType
-    from phlo.config.workflow import (
-        workflow_settings as settings,  # noqa: F401  # reason: static TYPE_CHECKING alias for lazy __getattr__ export
+    from phlo.config.pipeline import (
+        pipeline_settings as settings,  # noqa: F401  # reason: static TYPE_CHECKING alias for lazy __getattr__ export
     )
     from phlo.contracts import SLA as SLA
     from phlo.contracts import Consumer as Consumer
@@ -428,9 +428,9 @@ def __getattr__(name: str) -> Any:
         )
         return globals()[name]
     if name in _CONFIG_EXPORTS:
-        from phlo.config.workflow import workflow_settings
+        from phlo.config.pipeline import pipeline_settings
 
-        globals()["settings"] = workflow_settings
+        globals()["settings"] = pipeline_settings
         return globals()[name]
     if name in _REFERENCE_EXPORTS:
         from phlo.references import LogicalRelation, quote_identifier, ref, source

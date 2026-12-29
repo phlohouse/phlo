@@ -19,7 +19,7 @@ from phlo_api.main import app
 from phlo_api.sql_access import QueryDeniedError
 from phlo_api.sql_statements import StatementInvalid, UseRole, use_role
 
-QUERY = "dataset.query"
+QUERY = "table.query"
 
 
 def _tables(sql: str, dialect: str = "duckdb") -> set[str]:
@@ -194,7 +194,7 @@ def signed_in(monkeypatch):
         PoliciesConfig.from_dict(
             {
                 "policies": [
-                    _rule("sales", QUERY, "dataset", "sales.*"),
+                    _rule("sales", QUERY, "table", "sales.*"),
                     _rule("analyst", QUERY, "*", "env=prod*"),
                     _rule("analyst", "object.write", "*", "env=prod*"),
                     _rule("admin", "*", "*", "*"),

@@ -11,10 +11,10 @@ Phlo runs work in two places:
   as subprocesses of the code server. ``PhloRunLauncher`` lets Dagster's run
   monitoring ask the code server whether it still executes a run; a server
   that answers and does not know the run means its worker is gone.
-- ``phlo materialize`` executes runs in-process in the webserver container.
+- ``phlo run`` executes runs in-process in the webserver container.
   ``phlo_dagster.tagged_materialize`` tags them with their host, process ID
   and process start time. When the webserver starts, and before each
-  ``phlo materialize``, ``fail_orphaned_cli_runs`` fails the tagged runs of
+  ``phlo run``, ``fail_orphaned_cli_runs`` fails the tagged runs of
   that host whose process no longer exists.
 
 A worker whose state cannot be read is assumed alive: an unreachable code

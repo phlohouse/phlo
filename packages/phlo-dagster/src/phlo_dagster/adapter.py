@@ -396,15 +396,15 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         """The generated run coordinator (daemon) keeps each run's ``phlo/ref`` tag."""
         return frozenset({"dagster", "dagster-daemon"})
 
-    def load_user_workflows(self) -> None:
-        """Import the project's workflow modules so their decorators register specs."""
+    def load_user_pipelines(self) -> None:
+        """Import the project's pipeline modules so their decorators register specs."""
         from importlib import import_module
 
         # Resolved by name: framework.discovery imports this adapter through
         # framework.assembly, so a static import would close an import cycle.
         discovery = import_module("phlo_dagster.framework.discovery")
-        discovery.discover_user_workflows(
-            discovery.get_workflows_path_from_config(), clear_registries=True
+        discovery.discover_user_pipelines(
+            discovery.get_domains_path_from_config(), clear_registries=True
         )
 
     def services_starting_runs(self) -> Sequence[str]:
@@ -493,7 +493,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         # run needs a launch prepared before Dagster starts it, so cron assets
         # get WAP schedules and watch sensors that prepare and submit it
         # themselves (phlo_dagster.wap_schedules). Isolated writes need launch
-        # tags only ``phlo materialize`` prepares, so they launch from there.
+        # tags only ``phlo run`` prepares, so they launch from there.
         from phlo.infrastructure import load_wap_config
 
         wap_enabled = load_wap_config().enabled

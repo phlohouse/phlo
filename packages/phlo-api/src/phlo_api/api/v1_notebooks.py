@@ -55,7 +55,6 @@ from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target, _targets, is_allowed
 from phlo_api.api.v1_assets import declared_tables
-from phlo_api.api.v1_semantic import rewrite_query_sql
 from phlo_api.data_changes import GivenByName, PlannedChange, make_change, plan_change, told
 from phlo_api.errors import (
     BackendUnavailableError,
@@ -85,6 +84,7 @@ from phlo_api.notebook_kernels import (
 from phlo_api.notebook_runner import CellWork, is_use_role, run_cell, run_notebook
 from phlo_api.observatory_api.v1_preview import PreviewBudget
 from phlo_api.own_sql import OwnWork, plan_own_sql, run_own_sql
+from phlo_api.semantic_sql import rewrite_query_sql
 from phlo_api.settings import ApiDeploymentSettings, get_deployment_settings
 from phlo_api.sql_access import (
     DataAccess,

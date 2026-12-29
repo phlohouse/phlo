@@ -28,9 +28,9 @@ from pathlib import Path
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.description_files import PlannedFile, WordsFor
@@ -43,11 +43,11 @@ from phlo.plugins.base import (
 from phlo_dbt.assets import build_dbt_asset_specs, build_dbt_source_checks
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for dbt."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for dbt."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="dbt.transform",
             package="phlo-dbt",
             stage="transform",
@@ -55,38 +55,38 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             description="Configure dbt project setup, source metadata, models, tests, and transformation operations.",
             required_capabilities=["query_engine"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="project_name",
                     label="Project name",
                     required=True,
                     description="dbt project name to write into dbt_project.yml.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="source_name",
                     label="Source name",
                     required=True,
                     description="dbt source name, usually raw.",
                     default="raw",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="source_table",
                     label="Source table",
                     required=True,
                     description="Raw table exposed to dbt.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="staging_model_name",
                     label="Staging model",
                     required=True,
                     description="Name for the generated staging model.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="staging_source_relation",
                     label="Staging source relation",
                     required=True,
                     description="Relation used by the staging model.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="enable_rename",
                     label="Rename columns",
                     field_type="select",
@@ -95,14 +95,14 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["no", "yes"],
                     default="no",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="renames",
                     label="Renames",
                     field_type="fields",
                     required=False,
                     description="Optional mappings as source_name:target_name.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="enable_cast",
                     label="Cast columns",
                     field_type="select",
@@ -111,45 +111,45 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["no", "yes"],
                     default="no",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="casts",
                     label="Casts",
                     field_type="fields",
                     required=False,
                     description="Optional casts as column:type.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="filter_model_name",
                     label="Filter model",
                     required=True,
                     description="Name for the optional filtered model.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="where",
                     label="Where clause",
                     field_type="textarea",
                     required=False,
                     description="Optional SQL predicate without the where keyword.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="dedupe_model_name",
                     label="Clean model",
                     required=True,
                     description="Name for the optional deduplicated model.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="partition_by",
                     label="Deduplicate by",
                     required=True,
                     description="Comma-separated columns that identify duplicates.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="order_by",
                     label="Keep latest by",
                     required=True,
                     description="Column or expression used to keep the latest row.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="enable_aggregate",
                     label="Aggregate output",
                     field_type="select",
@@ -158,32 +158,32 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["no", "yes"],
                     default="no",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="aggregate_model_name",
                     label="Aggregate model",
                     required=False,
                     description="Name for the optional aggregate model.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="group_by",
                     label="Group by",
                     required=False,
                     description="Comma-separated grouping columns.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="metrics",
                     label="Metrics",
                     field_type="fields",
                     required=False,
                     description="Optional metrics as name:sql_expression.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="test_model_name",
                     label="Test model",
                     required=True,
                     description="dbt model to document and test.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Unique key",
                     required=True,
@@ -191,8 +191,8 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     default="id",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-api workflow wizard dbt transform scaffold"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-api pipeline wizard dbt transform scaffold"},
         ),
     ]
 

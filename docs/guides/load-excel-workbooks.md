@@ -80,7 +80,7 @@ versions:
       site: {required: false}
 ```
 
-`workflows/ingestion/workbooks/site_visit.py` loads the folder with it:
+`domains/workbooks/ingest/site_visit.py` loads the folder with it:
 
 ```python
 import phlo

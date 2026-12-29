@@ -228,7 +228,7 @@ def test_a_seed_that_cannot_be_loaded_says_why_and_how_to_replace_its_table() ->
     first = "Runtime Error in seed countries (seeds/countries.csv): Invalid Input"
     assert reason({}).splitlines() == [
         f"{first} If the columns of the file changed, replace the table with "
-        "`phlo materialize countries --full-refresh`",
+        "`phlo run countries --full-refresh`",
         "  More",
     ]
     assert reason({"phlo/full_refresh_asset": "countries"}) == f"{first}\n  More"

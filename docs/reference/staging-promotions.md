@@ -31,7 +31,7 @@ It needs Dagster and Nessie, so it works on a lake and not on a puddle or a pond
 
 You choose which of your tests must pass. They run against staging, so do not pick a test that writes to production or to anything shared.
 
-Put this in `workflows/promotion_checks.py`, with your own test folders:
+Put this in `domains/shared/promotion_checks.py`, with your own test folders:
 
 ```python
 from pathlib import Path
@@ -41,7 +41,7 @@ from phlo_dagster.promotion_checks import build_promotion_check_jobs
 
 defs = dg.Definitions(
     jobs=build_promotion_check_jobs(
-        project_root=Path(__file__).resolve().parents[1],
+        project_root=Path(__file__).resolve().parents[2],
         check_paths={
             "tests": ("tests/unit",),
             "contracts": ("tests/contracts",),

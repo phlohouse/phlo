@@ -7,7 +7,7 @@ Key Components:
     - DagsterOrchestratorAdapter: Translates Phlo capability specs into Dagster definitions
     - DagsterServicePlugin: Manages Dagster webserver and daemon services
     - DagsterExtensionPlugin: Extensibility interface for custom Dagster plugins
-    - Framework definitions: Entry point for user workflow discovery
+    - Framework definitions: Entry point for user pipeline discovery
     - DagsterRegulatedSurfaceAdapter: Regulated surface adapter for Dagster GraphQL API
     - DagsterGraphQLAuthorizationMiddleware: GraphQL middleware for authorization enforcement
 
@@ -61,8 +61,8 @@ if TYPE_CHECKING:
     from phlo_dagster.settings import DagsterSettings, get_settings
 
 #: Where each public name lives. The names load on first use, so importing a
-#: submodule (the CLI loads ``phlo_dagster.cli_materialize`` on every
-#: ``phlo materialize``) does not import Dagster itself, about 0.5 s.
+#: submodule (the CLI loads ``phlo_dagster.cli_run`` on every
+#: ``phlo run``) does not import Dagster itself, about 0.5 s.
 _EXPORTS = {
     "DagsterServicePlugin": "phlo_dagster.plugin",
     "DagsterExtensionPlugin": "phlo_dagster.dagster_ext",

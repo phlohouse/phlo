@@ -33,5 +33,5 @@
 - phlo-transform: a model that the engine refuses to build gives the reason, such as that it needs
   `--full-refresh`. It said `the engine reported status 'missing'`.
 - phlo: `enabled` and `authorization` of a service under `infrastructure.services` count.
-- phlo-api: the container reads the workflows folder that `PHLO_WORKFLOWS_PATH` names in the shell.
+- phlo-api: the container reads the domains folder that `PHLO_DOMAINS_PATH` names in the shell.
 - phlo-catalog-plugin: `phlo catalog` commands use `PHLO_CATALOG_PORT` when no address is set.

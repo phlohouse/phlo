@@ -10,7 +10,7 @@ You need a project with its services running, and finished tables to calculate f
 
 ## 1. Describe your tables and metrics
 
-Create `semantic/shop.yml`. If you know dbt's semantic models, this is the same format:
+Create `domains/shop/metrics/shop.yml`. If you know dbt's semantic models, this is the same format:
 
 ```yaml
 semantic_models:
@@ -125,7 +125,7 @@ You can also make a metric without writing the file:
 1. On the **Metrics** page, choose **Drafts**, then **New draft**.
 2. Pick a table, what to count and what to split it by. Save the draft. At this point, only the Metrics page uses it.
 3. Run the draft. Change it until the numbers are right.
-4. Choose **Add to the project**. Phlo writes the metric to `semantic/` and opens the change. If you [require a review](change-a-model.md#require-a-review), it waits for one.
+4. Choose **Add to the project**. Phlo writes the metric to the domain's `metrics/` folder and opens the change. If you [require a review](change-a-model.md#require-a-review), it waits for one.
 
 After that, everything can use the metric. The draft is not removed, so delete it when you no longer need it.
 

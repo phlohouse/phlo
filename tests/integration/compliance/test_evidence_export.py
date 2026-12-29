@@ -211,8 +211,8 @@ class TestEvidenceExport:
             {
                 "signer_subject": "alice@example.com",
                 "meaning": "approved",
-                "record_type": "dataset",
-                "record_id": f"dataset-{i}",
+                "record_type": "table",
+                "record_id": f"table-{i}",
                 "signature_hash": f"hash-{i}",
             }
             for i in range(5)
@@ -316,9 +316,9 @@ class TestEvidenceExport:
             event = CanonicalAuditEvent(
                 event_type="authorization",
                 surface="phlo-api",
-                action="dataset.read",
-                resource_type="dataset",
-                resource_id=f"dataset-{i}",
+                action="table.read",
+                resource_type="table",
+                resource_id=f"table-{i}",
                 actor_subject="alice@example.com",
                 actor_type="user",
                 actor_roles=("data_read",),

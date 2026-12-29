@@ -28,7 +28,7 @@ def test_api_authoring_directories_are_private_and_preserve_existing_permissions
 ) -> None:
     phlo_dir = tmp_path / ".phlo"
     phlo_dir.mkdir()
-    existing = tmp_path / "workflows/uploads"
+    existing = tmp_path / "domains/uploads"
     existing.mkdir(parents=True, mode=0o750)
     service_utils.prepare_api_runtime_directories(phlo_dir, ["phlo-api"])
     for relative in (".phlo/uploads", "contracts/uploads"):
@@ -37,14 +37,14 @@ def test_api_authoring_directories_are_private_and_preserve_existing_permissions
         if os.name == "posix":
             assert path.stat().st_mode & 0o777 == 0o700
     # The orchestrator reads these, and may run as someone else.
-    for relative in ("inbox", "workflows/files"):
+    for relative in ("inbox", "domains"):
         path = tmp_path / relative
         assert path.is_dir()
         if os.name == "posix":
             assert path.stat().st_mode & 0o777 == 0o755
     if os.name == "posix":
         assert existing.stat().st_mode & 0o777 == 0o750
-    assert not (tmp_path / "workflows/unrelated").exists()
+    assert not (tmp_path / "domains/unrelated").exists()
 
 
 def test_api_authoring_directories_reject_symlinked_definition_mounts(tmp_path: Path) -> None:
@@ -52,7 +52,7 @@ def test_api_authoring_directories_reject_symlinked_definition_mounts(tmp_path: 
     phlo_dir.mkdir()
     outside = tmp_path / "unrelated-definitions"
     outside.mkdir()
-    (tmp_path / "workflows").symlink_to(outside, target_is_directory=True)
+    (tmp_path / "domains").symlink_to(outside, target_is_directory=True)
     with pytest.raises(click.ClickException, match="must not follow a symlink"):
         service_utils.prepare_api_runtime_directories(phlo_dir, ["phlo-api"])
     assert not (outside / "uploads").exists()

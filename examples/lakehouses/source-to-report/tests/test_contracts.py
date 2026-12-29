@@ -10,6 +10,7 @@ import pandera.pandas as pa
 import pytest
 import yaml
 
+from domains.monitoring.schemas import ClaimSchema, ReadingSchema
 from source_to_report.domain import (
     CLAIM_TOLERANCE,
     PERIOD_END,
@@ -18,15 +19,12 @@ from source_to_report.domain import (
     POLLUTANTS_BY_ID,
     STATIONS,
 )
-from workflows.schemas.monitoring import ClaimSchema, ReadingSchema
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def _dbt_vars() -> dict:
-    project = yaml.safe_load(
-        (ROOT / "workflows" / "transforms" / "dbt" / "dbt_project.yml").read_text()
-    )
+    project = yaml.safe_load((ROOT / "dbt" / "dbt_project.yml").read_text())
     return project["vars"]
 
 

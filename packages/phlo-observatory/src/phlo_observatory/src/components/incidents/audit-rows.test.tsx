@@ -95,13 +95,13 @@ describe('audit failing-row query', () => {
   })
   it('keeps permission errors visible without substituting fixture rows', async () => {
     vi.mocked(submitQuery).mockRejectedValue(
-      new Error('dataset.query permission required'),
+      new Error('table.query permission required'),
     )
     render(<AuditRows env="sandbox" sql={sql} zone="UTC" />)
     fireEvent.click(screen.getByRole('button', { name: 'Look for them' }))
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toContain(
-        'dataset.query permission required',
+        'table.query permission required',
       ),
     )
     expect(screen.queryByRole('table')).toBeNull()

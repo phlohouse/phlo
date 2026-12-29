@@ -11,6 +11,14 @@ import pytest
 from phlo_dlt import get_ingestion_assets
 from phlo_sling import get_sling_assets
 
+from domains.carriers.ingest import assert_known_carrier_reference
+from domains.carriers.transform import carrier_metrics
+from domains.control_tower.transform import shipment_grid, state_logic
+from domains.orders.replication import DEFAULT_SOURCE_URL, source_url
+from domains.orders.transform import order_state
+from domains.shared.schedules import logistics as logistics_schedules
+from domains.warehouses.ingest import read_warehouse_scans
+from domains.warehouses.transform import scan_metrics
 from scripts.carrier_api import serve as serve_replay
 from scripts.generate_fixtures import (
     CONTRADICTION_EXCEPTION_AT,
@@ -19,14 +27,6 @@ from scripts.generate_fixtures import (
     generate,
     write_failure_fixtures,
 )
-from workflows.carriers.ingestion import assert_known_carrier_reference
-from workflows.carriers.transforms import carrier_metrics
-from workflows.control_tower.transforms import shipment_grid, state_logic
-from workflows.orders.replication import DEFAULT_SOURCE_URL, source_url
-from workflows.orders.transforms import order_state
-from workflows.schedules import logistics as logistics_schedules
-from workflows.warehouses.ingestion import read_warehouse_scans
-from workflows.warehouses.transforms import scan_metrics
 
 
 @pytest.fixture(scope="module")
@@ -410,8 +410,8 @@ def test_unified_carrier_asset_materializes_metadata_free_table(tmp_path, monkey
 
 
 def test_ingestion_assets_carry_differentiated_contracts() -> None:
-    import workflows.carriers.ingestion  # noqa: F401 - registration side effect
-    import workflows.warehouses.ingestion  # noqa: F401 - registration side effect
+    import domains.carriers.ingest  # noqa: F401  # reason: registration side effect
+    import domains.warehouses.ingest  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_ingestion_assets()}
     assert set(assets) == {
@@ -446,7 +446,7 @@ def test_ingestion_assets_carry_differentiated_contracts() -> None:
 
 
 def test_sling_orders_stream_is_incremental_on_updated_at() -> None:
-    import workflows.orders.replication  # noqa: F401 - registration side effect
+    import domains.orders.replication  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_sling_assets()}
     assert set(assets) == {"sling_shipments_orders"}
@@ -487,9 +487,7 @@ def test_schedules_have_distinct_cadences_and_default_to_stopped() -> None:
 
 
 def test_dbt_models_carry_the_expected_evidence() -> None:
-    models_dir = (
-        Path(__file__).resolve().parents[1] / "workflows/control_tower/transforms/dbt/models"
-    )
+    models_dir = Path(__file__).resolve().parents[1] / "domains/control_tower/transform/dbt/models"
     canonical = (models_dir / "canonical_shipment_state.sql").read_text()
     assert "source('logistics_raw', 'carrier_events')" in canonical
     assert "max(event_time)" in canonical

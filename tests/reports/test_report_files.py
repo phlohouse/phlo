@@ -42,11 +42,13 @@ def test_a_report_with_nothing_set_needs_no_settings_file(tmp_path):
     first = write_report(
         tmp_path, "weekly", "# A", ReportSettings(readers=People(everyone=True)), expected=None
     )
-    assert (tmp_path / "reports/weekly.yml").read_text() == "readers:\n  everyone: true\n"
+    assert (
+        tmp_path / "domains/shared/reports/weekly.yml"
+    ).read_text() == "readers:\n  everyone: true\n"
 
     write_report(tmp_path, "weekly", "# A", ReportSettings(), expected=first.digest)
 
-    assert not (tmp_path / "reports/weekly.yml").exists()
+    assert not (tmp_path / "domains/shared/reports/weekly.yml").exists()
     # Nobody but its author and those who look after the project may open it.
     assert read_report(tmp_path, "weekly").settings.readers == People()
 
@@ -58,8 +60,8 @@ def test_a_name_that_is_not_a_plain_word_is_refused(tmp_path, name):
 
 
 def test_files_that_reports_include_are_no_reports(tmp_path):
-    folder = tmp_path / "reports"
-    folder.mkdir()
+    folder = tmp_path / "domains/shared/reports"
+    folder.mkdir(parents=True)
     for name in ("weekly.md", "_header.md", "Notes.md", "queries.yml"):
         (folder / name).write_text("# A", encoding="utf-8")
     (folder / "linked.md").symlink_to(folder / "weekly.md")
@@ -84,7 +86,7 @@ def test_wrong_settings_say_where(text, said):
     with pytest.raises(ReportRefused) as refused:
         parse_settings("weekly", text)
 
-    assert "reports/weekly.yml" in str(refused.value) and said in str(refused.value)
+    assert "weekly.yml" in str(refused.value) and said in str(refused.value)
 
 
 def test_a_save_does_not_undo_somebody_elses(tmp_path):
@@ -136,6 +138,9 @@ def test_a_deleted_report_is_gone_with_its_settings(tmp_path):
 
     delete_report(tmp_path, "weekly", expected=saved.digest)
 
-    assert report_names(tmp_path) == [] and not (tmp_path / "reports/weekly.yml").exists()
+    assert (
+        report_names(tmp_path) == []
+        and not (tmp_path / "domains/shared/reports/weekly.yml").exists()
+    )
     with pytest.raises(ReportNotFound):
         delete_report(tmp_path, "weekly", expected=saved.digest)

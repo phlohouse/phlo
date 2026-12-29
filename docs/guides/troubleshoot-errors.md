@@ -35,9 +35,9 @@ The names are members of `PhloErrorCode` in `phlo.exceptions`.
 
 **Symptom:** Dagster does not load an expected asset.
 
-1. Import the workflow module directly and fix the first import exception.
+1. Import the pipeline module directly and fix the first import exception.
 2. Run `phlo plugin list` and confirm that the asset's provider package is installed.
-3. Check the workflow path and decorator arguments.
+3. Check the pipeline path and decorator arguments.
 4. Run `phlo doctor` and reload the Dagster code location.
 
 Verify that the asset appears in the Dagster asset graph.
@@ -50,7 +50,7 @@ Verify that the asset appears in the Dagster asset graph.
 2. Confirm that `unique_key` names a field in the validation schema.
 3. Check merge, partition, and table options against the [Python API reference](../reference/python-api.md).
 
-Verify that the workflow module imports and appears in the asset graph.
+Verify that the pipeline module imports and appears in the asset graph.
 
 ## PHLO-006
 

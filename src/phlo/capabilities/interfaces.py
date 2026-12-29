@@ -479,13 +479,13 @@ class TableSizeStore(Protocol):
 
 @runtime_checkable
 class DefinitionsReloader(Protocol):
-    """Optional orchestrator capability to pick up changed workflow files when asked.
+    """Optional orchestrator capability to pick up changed pipeline files when asked.
 
     An orchestrator that watches the project's files needs none of this.
     """
 
     async def reload_definitions(self, location: str) -> None:
-        """Load the project's workflow files again, returning once they are in use."""
+        """Load the project's pipeline files again, returning once they are in use."""
         ...
 
 
@@ -1511,10 +1511,10 @@ class SchemaExtractor(Protocol):
 
 
 @runtime_checkable
-class WorkflowValidator(Protocol):
-    """Provider-neutral validation for the schema files workflows use.
+class PipelineValidator(Protocol):
+    """Provider-neutral validation for the schema files pipelines use.
 
-    Workflow files themselves are checked by ``phlo.workflow_validation``
+    Pipeline files themselves are checked by ``phlo.pipeline_validation``
     with the ingestion provider that defines them.
     """
 
@@ -1542,13 +1542,13 @@ class NamespaceResolver(Protocol):
 
 
 @runtime_checkable
-class WorkflowAuthoringProvider(Protocol):
-    """Protocol for providers that can create workflow files in a project."""
+class PipelineAuthoringProvider(Protocol):
+    """Protocol for providers that can create pipeline files in a project."""
 
-    def create_workflow(
+    def create_pipeline(
         self, *, project_root: Path, request: Mapping[str, Any]
     ) -> Mapping[str, Any]:
-        """Create workflow files for a provider-specific request."""
+        """Create pipeline files for a provider-specific request."""
         ...
 
 
@@ -1564,7 +1564,7 @@ class OrchestratorOperationsProvider(Protocol):
         """Request cancellation for one orchestrator run."""
         ...
 
-    async def materialize_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
+    async def run_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
         """Validate or request materialization for one asset."""
         ...
 

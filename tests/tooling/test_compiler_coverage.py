@@ -14,10 +14,10 @@ GOLDEN_COMPILED_ACTIONS = frozenset(
     {
         "catalog.manage",
         "catalog.read",
-        "dataset.publish",
-        "dataset.query",
-        "dataset.read",
-        "dataset.write",
+        "table.publish",
+        "table.query",
+        "table.read",
+        "table.write",
         "object.read",
         "object.write",
     }

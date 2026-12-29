@@ -1,6 +1,6 @@
 """CLI commands for RBAC authorization management.
 
-Exposes the validate/plan/sync/verify workflow over RBACConfigLoader and
+Exposes the validate/plan/sync/verify pipeline over RBACConfigLoader and
 SyncController. A real sync is gated by require_mutation_authorization;
 read-only commands run unauthenticated.
 

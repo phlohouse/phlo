@@ -1,4 +1,4 @@
-"""Public lakehouse helper utilities for Phlo workflow authors.
+"""Public lakehouse helper utilities for Phlo pipeline authors.
 
 The helpers in this package are deliberately small, dependency-light building
 blocks. They compose the existing Phlo capability system while staying useful in
@@ -60,7 +60,7 @@ from phlo.helpers.events import (
 )
 from phlo.helpers.evidence import (
     EvidenceSummary,
-    collect_workflow_evidence,
+    collect_pipeline_evidence,
     evidence_passed,
     render_evidence_table,
 )
@@ -263,7 +263,7 @@ __all__ = [
     "classify_columns",
     "classify_exception",
     "collect_errors",
-    "collect_workflow_evidence",
+    "collect_pipeline_evidence",
     "compare_partitions",
     "connection_from_url",
     "correction_chain",

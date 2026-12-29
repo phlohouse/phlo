@@ -12,7 +12,7 @@ import json
 import pytest
 from phlo.exceptions import PhloCapabilitySetupError
 
-from phlo_dbt.assets import _contract_columns, build_dbt_asset_specs
+from phlo_dbt.assets import _contract_columns, _domain_folder, build_dbt_asset_specs
 
 
 def test_build_dbt_asset_specs_returns_empty_when_project_missing(monkeypatch, tmp_path) -> None:
@@ -99,3 +99,15 @@ def test_the_columns_of_an_enforced_contract_are_what_a_model_promises() -> None
     assert _contract_columns(model) == {"id": "bigint", "city": None}
     assert _contract_columns({**model, "config": {"contract": {"enforced": False}}}) is None
     assert _contract_columns({"columns": model["columns"]}) is None
+
+
+def test_a_model_is_in_the_domain_whose_folder_has_its_file(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    def folder(project: str, path: str) -> str | None:
+        return _domain_folder(tmp_path / project, {"original_file_path": path})
+
+    assert folder("dbt", "../domains/shop/transform/orders.sql") == "shop"
+    assert folder("domains/shop/transform", "models/orders.sql") == "shop"
+    assert folder("dbt", "models/orders.sql") is None
+    assert _domain_folder(tmp_path / "dbt", {}) is None

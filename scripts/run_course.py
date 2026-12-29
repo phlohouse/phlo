@@ -313,7 +313,7 @@ def _first_payment(sign: str) -> Callable[[str], str]:
 
 
 def _break_and_repair_the_model(reader: Reader) -> None:
-    model = "transforms/silver/orders.sql"
+    model = "domains/shop/transform/silver/orders.sql"
     before = (reader.shop / model).read_text(encoding="utf-8")
     reader.edit(model, lambda text: text.rstrip() + "\nwhere status = 'paid'\n")
     printed = reader.type("uv run phlo try run orders")
@@ -330,13 +330,13 @@ def _promise(name: str) -> Callable[[Reader], None]:
         old, new = ("city", "town") if name == "town" else ("town", "city")
         column = {"city": "c.city,", "town": "c.city as town,"}
         reader.edit(
-            "transforms/gold/daily_sales.sql",
+            "domains/shop/transform/gold/daily_sales.sql",
             lambda text: text.replace(f"sold_on, {old},", f"sold_on, {new},").replace(
                 column[old], column[new], 1
             ),
         )
         if name == "city":
-            reader.type("uv run phlo materialize daily_sales")
+            reader.type("uv run phlo run daily_sales")
 
     return change
 
@@ -355,7 +355,7 @@ def _end_of_phlo_yaml(setting: str) -> Callable[[Reader], None]:
 
 
 def _new_name_for_category(reader: Reader) -> None:
-    model = "transforms/gold/daily_sales.sql"
+    model = "domains/shop/transform/gold/daily_sales.sql"
     before = (reader.shop / model).read_text(encoding="utf-8")
     reader.edit(
         model,
@@ -555,7 +555,8 @@ class Server:
             commands = commands.replace("scp ", "cp ").replace("you@your-server:/tmp/", "/tmp/")
         if "git tag v2" in commands:
             reader.edit(
-                "transforms/silver/orders.sql", lambda text: f"-- One row per order.\n{text}"
+                "domains/shop/transform/silver/orders.sql",
+                lambda text: f"-- One row per order.\n{text}",
             )
         reader.type(commands)
 

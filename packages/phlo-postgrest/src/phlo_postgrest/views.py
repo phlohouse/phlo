@@ -68,7 +68,7 @@ class PostgrestViewsSettings(BaseConfig):
     """
 
     dbt_manifest_path: str = Field(
-        default="workflows/transforms/dbt/target/manifest.json",
+        default="dbt/target/manifest.json",
         description="Path to dbt's manifest.json, which has the project's models.",
     )
     dbt_api_source_schema: str | None = Field(
@@ -139,7 +139,7 @@ class DbtManifestParser:
 
         Example:
             >>> parser = DbtManifestParser(
-            ...     "workflows/transforms/dbt/target/manifest.json",
+            ...     "dbt/target/manifest.json",
             ...     "marts"
             ... )
 
@@ -590,7 +590,7 @@ def generate_views(
     source_schema: str | None = None,
     verbose: bool = True,
 ) -> str:
-    """Generate PostgREST API views from dbt models; the main workflow entry
+    """Generate PostgREST API views from dbt models; the main pipeline entry
     point orchestrating manifest parsing, SQL generation, and optional
     application or diffing.
 

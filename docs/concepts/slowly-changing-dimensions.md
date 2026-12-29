@@ -44,7 +44,7 @@ The third is wrong. The join finds both of Ada's rows, so everything she ever bo
 
 **Keep each version, from the source.** If the source sends numbered versions, [`merge_strategy="history"`](../guides/control-how-rows-are-written.md#preserve-immutable-versions) keeps each once, and refuses one whose content has changed. It needs Iceberg.
 
-**Keep each version, by comparing.** If the source sends only the newest value, compare it with what you had. dbt calls this a snapshot. Create `workflows/transforms/dbt/snapshots/customers_history.yml`:
+**Keep each version, by comparing.** If the source sends only the newest value, compare it with what you had. dbt calls this a snapshot. Create `dbt/snapshots/customers_history.yml`:
 
 ```yaml
 snapshots:

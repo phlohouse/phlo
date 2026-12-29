@@ -1,6 +1,6 @@
 """The project's metrics by day, for Observatory's Home page.
 
-Home shows the first metrics of ``semantic/*.yml`` for the last four weeks, and the
+Home shows the first metrics of ``domains/*/metrics/*.yml`` for the last four weeks, and the
 first of them split by what it can be split by. Counting them reads whole tables,
 so an answer is kept until a table behind them is loaded again.
 """

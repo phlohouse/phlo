@@ -45,7 +45,7 @@ _OUTPUT_LINES = 300
 )
 @click.option("--feed", is_flag=True, hidden=True, help="Write the screen's feed (internal).")
 def monitor_cmd(env: str | None, api_url: str | None, backend_name: str | None, feed: bool) -> None:
-    """Watch the lakehouse live: services, assets, pipelines and runs.
+    """Watch the lakehouse live: services, assets, jobs and runs.
 
     Opens on an overview: runs in progress, what needs attention (failed
     runs, stale assets, services that are down), service health and recent

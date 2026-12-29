@@ -1,6 +1,6 @@
 # Dependency assessment and remediation
 
-The security workflow reads every tracked `uv.lock`, `package-lock.json` and
+The security pipeline reads every tracked `uv.lock`, `package-lock.json` and
 `npm-shrinkwrap.json` from `git ls-tree` at the exact assessment SHA, including
 examples. It never installs dependencies or executes inspected revision code.
 The historical writer lock path maps to its current product identity. Other
@@ -57,13 +57,13 @@ routine work and looks for fixes that no open pull request covers. It runs
 resolvers for every affected consumer and focused checks, verifies candidate
 locks against the advisory, checks for new vulnerable versions, and opens at
 most one draft pull request. Findings that have a fix but need a compatibility
-decision become one issue. It cannot approve risks, change workflows or change
+decision become one issue. It cannot approve risks, change pipelines or change
 live settings. Protected CI verifies every update.
 
 ## Caller contract
 
 PR and merge-queue callers use delta mode with exact base/head SHAs. Dependency
 Refresh, a manual run, uses queue mode. Release callers
-use release mode. The reusable workflow executes the script and ledger from
-trusted default-branch checkout; callers must also use a trusted workflow
+use release mode. The reusable pipeline executes the script and ledger from
+trusted default-branch checkout; callers must also use a trusted pipeline
 definition. Ensure inspected commits are available in the object database.

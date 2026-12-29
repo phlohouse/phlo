@@ -1,6 +1,6 @@
 """Side-effect-free definitions assembly and plugin registry lifecycle.
 
-Workflow importers supply modules; this owner discovers registered capabilities,
+Pipeline importers supply modules; this owner discovers registered capabilities,
 selects the adapter and combines native definitions. Extension loading and cleanup
 share the same plugin policy. Importing this module never builds global definitions.
 """
@@ -17,7 +17,7 @@ from phlo.capabilities.registry import get_capability_registry
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators import get_active_orchestrator
-from phlo.orchestrators.workflows import check_publish_approvals, warn_unwatched_freshness
+from phlo.orchestrators.pipelines import check_publish_approvals, warn_unwatched_freshness
 from phlo.row_counts import validate_watched_tables
 
 from phlo_dagster.asset_diagnostics import merge_definitions_with_duplicate_diagnostics
@@ -28,7 +28,7 @@ logger = get_logger(__name__)
 warnings.filterwarnings("ignore", message=".*is currently in preview.*", category=UserWarning)
 
 
-def build_workflow_definitions(imported_modules: list[Any]) -> Any:
+def build_pipeline_definitions(imported_modules: list[Any]) -> Any:
     """Combine registered capabilities and native definitions from imported modules."""
     # Discover provider plugins after modules are imported.
     discover_capabilities()
@@ -218,9 +218,9 @@ def _merge_dagster_definitions(*, capability_defs: Any, module_defs: Any | None)
     return merge_definitions_with_duplicate_diagnostics(capability_defs, module_defs)
 
 
-def clear_workflow_registries() -> None:
+def clear_pipeline_registries() -> None:
     """Clear capability registries for testing; logs warnings when plugin cleanup fails."""
-    from phlo.orchestrators.workflows import clear_capability_registries
+    from phlo.orchestrators.pipelines import clear_capability_registries
 
     clear_capability_registries()
 

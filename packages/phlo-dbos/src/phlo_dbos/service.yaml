@@ -70,7 +70,7 @@ compose:
     # Dropped unless a data_catalog service (phlo-catalog) is enabled.
     PHLO_CATALOG_URL: "{{data_catalog.url}}"
     PHLO_ORCHESTRATOR: dbos
-    # `phlo materialize` runs assets here, and hands them to this container elsewhere.
+    # `phlo run` runs assets here, and hands them to this container elsewhere.
     PHLO_DBOS_IN_WORKER: "true"
     PYTHONPATH: /app
     PHLO_SERVICE_CREDENTIALS_FILE: ${PHLO_SERVICE_CREDENTIALS_FILE:-}
@@ -97,8 +97,8 @@ compose:
     POSTGRES_PORT: 5432
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
-    WORKFLOWS_PATH: /app/workflows
-    PHLO_WORKFLOWS_PATH: /app/workflows
+    DOMAINS_PATH: /app/domains
+    PHLO_DOMAINS_PATH: /app/domains
     PHLO_PROJECT_PATH: /app
     # What this container calls the computer it runs on, for a language model there.
     PHLO_HOST_ADDRESS: host.docker.internal
@@ -182,7 +182,7 @@ env_vars:
     description: Host platform the stack runs on (Darwin/Linux)
 
 # Without containers: the worker runs in the project's own environment, and keeps its
-# runs in the same file `phlo materialize` does.
+# runs in the same file `phlo run` does.
 dev:
   depends_on: []
   command: [phlo, worker]

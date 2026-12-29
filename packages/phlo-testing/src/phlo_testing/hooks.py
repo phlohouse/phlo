@@ -1,4 +1,4 @@
-"""Hook testing utilities for Phlo workflows.
+"""Hook testing utilities for Phlo pipelines.
 
 Provides mock implementations and helpers for testing the Phlo hook system,
 including event capture, sample event generation, and mock hook bus for

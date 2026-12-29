@@ -30,10 +30,10 @@ class PolicyEffect(StrEnum):
 class CanonicalAction(StrEnum):
     """Canonical actions defined in the RBAC model."""
 
-    DATASET_READ = "dataset.read"
-    DATASET_QUERY = "dataset.query"
-    DATASET_WRITE = "dataset.write"
-    DATASET_PUBLISH = "dataset.publish"
+    TABLE_READ = "table.read"
+    TABLE_QUERY = "table.query"
+    TABLE_WRITE = "table.write"
+    TABLE_PUBLISH = "table.publish"
     ASSET_READ = "asset.read"
     ASSET_EXECUTE = "asset.execute"
     ASSET_MANAGE = "asset.manage"
@@ -66,7 +66,7 @@ class ResourceType(StrEnum):
     PACKAGE = "package"
     # The computer the services run on.
     HOST = "host"
-    DATASET = "dataset"
+    TABLE = "table"
     ASSET = "asset"
     SERVICE = "service"
     ADMIN = "admin"

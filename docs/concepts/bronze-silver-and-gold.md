@@ -67,7 +67,7 @@ With the returned orders, that day would show 999.50. If somebody asks where the
 Loads write to the schema `raw`, which is your bronze. Silver and gold are SQL models. Each is a file, and folders keep the stages apart:
 
 ```text
-workflows/transforms/dbt/models/
+dbt/models/
 ├── silver/
 │   └── orders_clean.sql
 └── gold/
@@ -77,7 +77,7 @@ workflows/transforms/dbt/models/
 A new project can start with an example of each stage:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init shop --template dbt-medallion
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --template dbt-medallion
 ```
 
 In Observatory, the **Map** page shows which table each one is built from.

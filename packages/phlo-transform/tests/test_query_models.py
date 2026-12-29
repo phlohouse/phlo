@@ -33,7 +33,7 @@ def test_a_query_becomes_a_model_that_reads_others_and_its_description(project: 
 
     file, words = _plan(project, sql="select id from lake.silver.orders o")
 
-    assert file.path == "transforms/queries/late_orders.sql"
+    assert file.path == "domains/shared/transform/queries/late_orders.sql"
     assert file.exists is False
     assert "Made from a query." in file.content
     assert "silver.orders AS o" in file.content

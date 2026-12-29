@@ -16,7 +16,7 @@ _DEFAULTS = {
     "DBT_QUERY_PORT": "8123",
     "DBT_QUERY_USER": "default",
     "DBT_QUERY_SCHEMA": "marts",
-    "DBT_PROJECT_DIR": "workflows/operational_marts/dbt",
+    "DBT_PROJECT_DIR": "domains/operational_marts/transform/dbt",
 }
 
 for _key, _value in _DEFAULTS.items():

@@ -22,7 +22,7 @@ uv run phlo services add kafka
 
 | Package | What it does |
 | --- | --- |
-| [`phlo`](../../README.md) | The `phlo` command, `phlo.yaml`, and what your workflow files import. |
+| [`phlo`](../../README.md) | The `phlo` command, `phlo.yaml`, and what your pipeline files import. |
 | [`phlo-core-plugins`](../../packages/phlo-core-plugins/README.md) | A few sources, checks and services that everything else builds on. |
 | [`phlo-api`](../../packages/phlo-api/README.md) | The HTTP API. Observatory and agents use it. |
 | [`phlo-observatory`](../../packages/phlo-observatory/README.md) | Observatory, the web pages. On a [puddle](../guides/run-a-puddle-or-pond.md#add-observatory-to-a-puddle), `phlo-observatory[native]` runs it without a container. |

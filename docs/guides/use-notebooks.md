@@ -67,7 +67,7 @@ If you [decide yourself who may do what](secure-the-stack.md#decide-who-may-do-w
 | --- | --- |
 | Open and save notebooks | `object.read` and `object.write` |
 | Start a kernel | `run.execute` |
-| Run SQL cells | `dataset.query`, and `dataset.write` to change tables |
+| Run SQL cells | `table.query`, and `table.write` to change tables |
 | Schedule a notebook | `run.manage` |
 | Make a table from a cell | `object.write`, and `asset.manage` to put it live |
 
@@ -179,7 +179,7 @@ signed over the notebook path, the schedule and the notebook's code. If anyone
 else edits a scheduled notebook, the schedule pauses until its owner saves the
 notebook or sets the schedule again. A schedule also pauses if its owner loses
 `run.execute`, the role that the notebook uses or, for notebooks with SQL
-cells, `dataset.query`.
+cells, `table.query`.
 
 ## Limits
 

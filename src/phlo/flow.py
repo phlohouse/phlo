@@ -96,7 +96,7 @@ def publish(
     description: str | None = None,
     approve: bool = False,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Mark a curated table as a publishable Dataset surface.
+    """Mark a curated table as a publishable data product surface.
 
     ``approve=True`` holds every asset that writes the table until a person approves
     the run's audited WAP candidate (``phlo wap approve`` or Observatory). ``table``
@@ -113,7 +113,7 @@ def publish(
                 key=asset_key("publish", table),
                 group=group,
                 description=description or fn.__doc__,
-                kinds={"publish", "dataset"},
+                kinds={"publish", "data_product"},
                 tags={"provider": "core", "asset_type": "publish", **approval},
                 metadata={
                     "table": table,

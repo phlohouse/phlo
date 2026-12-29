@@ -65,7 +65,8 @@ def test_example_declares_fourteen_assets_six_checks_eight_jobs_without_runtime_
     import dagster as dg
 
     specification = importlib.util.spec_from_file_location(
-        "mission_control_portable_workflow", ROOT / "workflows/mission_control.py"
+        "mission_control_portable_pipeline",
+        ROOT / "domains/mission_control/ingest/mission_control.py",
     )
     assert specification and specification.loader
     module = importlib.util.module_from_spec(specification)
@@ -80,7 +81,8 @@ def test_example_declares_fourteen_assets_six_checks_eight_jobs_without_runtime_
 def test_all_fourteen_fixture_computations_reconcile_without_catalog_writes(tmp_path, monkeypatch):
     GENERATOR.generate(tmp_path, as_of=AS_OF)
     specification = importlib.util.spec_from_file_location(
-        "mission_control_portable_computations", ROOT / "workflows/mission_control.py"
+        "mission_control_portable_computations",
+        ROOT / "domains/mission_control/ingest/mission_control.py",
     )
     assert specification and specification.loader
     module = importlib.util.module_from_spec(specification)

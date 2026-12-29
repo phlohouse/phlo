@@ -2,7 +2,7 @@
 
 The command chooses the days, remembers which are still to build and carries on
 from there with ``--resume``. How the days are built is the orchestrator's own
-``phlo materialize``, which it passes in as ``build``.
+``phlo run``, which it passes in as ``build``.
 """
 
 from __future__ import annotations

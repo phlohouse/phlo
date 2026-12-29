@@ -1,6 +1,6 @@
 """Start phlo asset runs on Airflow and wait for them, from inside the stack.
 
-``phlo materialize`` (on the host) runs ``python -m phlo_airflow.runs
+``phlo run`` (on the host) runs ``python -m phlo_airflow.runs
 materialize ...`` in the scheduler container, which has the project, Airflow's
 database and the credentials. The selection is resolved against the project's
 assets, each selected asset's DAG is started in dependency order (once per
@@ -38,7 +38,7 @@ POLL_SECONDS = 2.0
 
 @dataclass
 class PlannedRun:
-    """One DAG run ``phlo materialize`` starts."""
+    """One DAG run ``phlo run`` starts."""
 
     dag_id: str
     assets: list[str]
@@ -94,7 +94,7 @@ def _trigger(run: PlannedRun, tags: dict[str, str]) -> None:
         run.dag_id,
         triggered_by=DagRunTriggeredByType.CLI,
         conf=_conf(run, tags),
-        note="Started by phlo materialize",
+        note="Started by phlo run",
     )
     if dag_run is None:
         raise RuntimeError(f"Airflow did not start {run.dag_id}")
@@ -135,7 +135,7 @@ def _observe(run: PlannedRun) -> None:
 
 
 def _cancel(run: PlannedRun) -> None:
-    """End a run that ``phlo materialize`` started, as Cancel in Observatory does."""
+    """End a run that ``phlo run`` started, as Cancel in Observatory does."""
     from airflow.api.common.mark_tasks import set_dag_run_state_to_failed
     from airflow.models.dagrun import DagRun
     from airflow.models.serialized_dag import SerializedDagModel
@@ -150,7 +150,7 @@ def _cancel(run: PlannedRun) -> None:
         dag = SerializedDagModel.get_dag(run.dag_id, session=session)
         if dag_run is None or dag is None or str(dag_run.state) in TERMINAL_STATES:
             return
-        dag_run.note = f"{CANCEL_NOTE_PREFIX}: phlo materialize was stopped"
+        dag_run.note = f"{CANCEL_NOTE_PREFIX}: phlo run was stopped"
         set_dag_run_state_to_failed(dag=dag, run_id=run.run_id, commit=True, session=session)
 
 
@@ -172,12 +172,12 @@ def _wait(run: PlannedRun, timeout: float, emit: Any) -> None:
 
 
 def _load() -> tuple[list[AssetSpec], dict[str, str]]:
-    from phlo.orchestrators.workflows import load_workflow_specs
+    from phlo.orchestrators.pipelines import load_pipeline_specs
 
     from phlo_airflow.loader import project_paths
     from phlo_airflow.naming import asset_dag_ids
 
-    specs = load_workflow_specs(project_paths()[1])
+    specs = load_pipeline_specs(project_paths()[1])
     return specs.assets, asset_dag_ids(specs.assets)
 
 
@@ -449,7 +449,7 @@ def _emit(record: dict[str, Any]) -> None:
 def main(argv: Iterable[str] | None = None) -> int:
     from phlo.cli.launcher_link import stop_with_launcher
 
-    # Started by ``phlo materialize`` on the host: stop when it does.
+    # Started by ``phlo run`` on the host: stop when it does.
     stop_with_launcher()
     parser = argparse.ArgumentParser(prog="python -m phlo_airflow.runs")
     commands = parser.add_subparsers(dest="command", required=True)

@@ -13,6 +13,7 @@ CHECK_CMD = scripts/run-parallel \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
 	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
 	"ADR index" "python3 scripts/check_adr_index.py" \
+	"vocabulary" "python3 scripts/check_vocabulary.py" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
 	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
 	"compatibility surface" "uv run --locked python scripts/check_compatibility_surface.py" \
@@ -99,7 +100,7 @@ test-coverage:
 		packages/phlo-api/tests/test_continuity_api.py \
 		packages/phlo-api/tests/test_operation_controls_postgres.py \
 		packages/phlo-api/tests/test_run_report_postgres_recovery.py \
-		tests/integration/test_issue1035_dataset_journey.py \
+		tests/integration/test_issue1035_data_product_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
 		packages/phlo-postgres/tests/test_export_destination_postgres.py \
@@ -138,7 +139,7 @@ test-coverage-postgres:
 		packages/phlo-api/tests/test_continuity_api.py \
 		packages/phlo-api/tests/test_operation_controls_postgres.py \
 		packages/phlo-api/tests/test_run_report_postgres_recovery.py \
-		tests/integration/test_issue1035_dataset_journey.py \
+		tests/integration/test_issue1035_data_product_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
 		packages/phlo-postgres/tests/test_export_destination_postgres.py \
@@ -254,17 +255,17 @@ check:
 	@$(CHECK_CMD)
 
 lint-sql:
-	@if [ -d workflows/transforms/dbt ]; then \
-		uv run --locked sqlfluff lint workflows/transforms/dbt; \
+	@if [ -d dbt ]; then \
+		uv run --locked sqlfluff lint dbt; \
 	else \
-		echo "No workflows/transforms/dbt directory; skipping sqlfluff."; \
+		echo "No dbt directory; skipping sqlfluff."; \
 	fi
 
 fix-sql:
-	@if [ -d workflows/transforms/dbt ]; then \
-		uv run --locked sqlfluff fix workflows/transforms/dbt; \
+	@if [ -d dbt ]; then \
+		uv run --locked sqlfluff fix dbt; \
 	else \
-		echo "No workflows/transforms/dbt directory; skipping sqlfluff."; \
+		echo "No dbt directory; skipping sqlfluff."; \
 	fi
 
 prek-install:

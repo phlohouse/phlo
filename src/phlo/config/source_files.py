@@ -20,13 +20,13 @@ from phlo.descriptions import project_descriptions
 _WRITTEN_WHILE_RUNNING = frozenset(
     {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml", ".lock"}
 )
-_OTHERS_WITH_CODE = ("transforms", "contracts", "reports", "stencils")
+_OTHERS_WITH_CODE = ("transforms", "dbt", "contracts", "stencils")
 
 
-def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[int, int]]:
+def project_files(root: Path, pipelines: Path | None = None) -> dict[str, tuple[int, int]]:
     """What a change means the project must be imported again, with size and time.
 
-    ``workflows`` is the folder that holds them, where the project names another one.
+    ``pipelines`` is the folder that holds them, where the project names another one.
     Of what is said about tables, only which are turned off counts: that changes schedules.
     """
     found: dict[str, tuple[int, int]] = {}
@@ -34,7 +34,7 @@ def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[
     names = [*project_file_names(root), *workspace_file_names(root)]
     candidates = [root / name for name in names]
     candidates += [*project_env_paths(state), encrypted_secrets_path(state)]
-    code = (workflows or root / "workflows", *(root / name for name in _OTHERS_WITH_CODE))
+    code = (pipelines or root / "domains", *(root / name for name in _OTHERS_WITH_CODE))
     for folder in code:
         candidates += [
             path

@@ -71,7 +71,7 @@ docker network connect <project>_default airbyte-abctl-control-plane
 
 ## 3. Add the connection to your project
 
-Create `workflows/ingestion/airbyte_crm.py`:
+Create `domains/crm/ingest/airbyte_crm.py`:
 
 ```python
 import phlo
@@ -88,7 +88,7 @@ phlo.ingest.airbyte(
 `phlo airbyte connections` shows the id. Phlo names the asset `airbyte/crm`, from `group` and `name`. Run it once:
 
 ```bash
-uv run phlo materialize --select airbyte/crm
+uv run phlo run --select airbyte/crm
 ```
 
 In Airbyte, set the connection's schedule to manual. Otherwise Airbyte keeps syncing on its own as well. If the connection is already syncing when a run starts, Phlo waits for that sync instead of starting another.

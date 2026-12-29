@@ -62,8 +62,8 @@ def test_only_the_active_orchestrators_commands_are_added(monkeypatch):
         )
 
     plugins = {
-        "dagster": plugin("dagster", "dagster", "materialize"),
-        "airflow": plugin("airflow", "airflow", "materialize"),
+        "dagster": plugin("dagster", "dagster", "run"),
+        "airflow": plugin("airflow", "airflow", "run"),
         "other": plugin("other", None, "other-command"),
     }
     registry = SimpleNamespace(get=lambda kind, name: plugins.get(name))
@@ -73,7 +73,7 @@ def test_only_the_active_orchestrators_commands_are_added(monkeypatch):
     group.lazy_commands = {}
     monkeypatch.setattr(cli_main, "cli", group)
     cli_main._add_plugin_commands(["dagster", "airflow", "other"])
-    assert group.commands["materialize"].help == "airflow"
+    assert group.commands["run"].help == "airflow"
     assert "other-command" in group.commands
 
 

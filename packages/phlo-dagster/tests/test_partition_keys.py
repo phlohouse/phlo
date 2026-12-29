@@ -66,7 +66,7 @@ def test_a_naive_time_is_refused() -> None:
 
 def test_the_cli_path_does_not_import_dagster() -> None:
     code = (
-        "import sys, phlo_dagster.cli_materialize, phlo_dagster.partition_keys;"
+        "import sys, phlo_dagster.cli_run, phlo_dagster.partition_keys;"
         "print('dagster' in sys.modules)"
     )
     result = subprocess.run(

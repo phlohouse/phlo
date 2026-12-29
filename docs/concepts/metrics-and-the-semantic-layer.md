@@ -47,7 +47,7 @@ A metric can be grouped by any of its dimensions, so you do not have to predict 
 
 ## How Phlo does it
 
-You describe metrics in files under `semantic/`, in the same format that dbt uses:
+You describe metrics in files in the `metrics/` folder of a domain, in the same format that dbt uses:
 
 ```yaml
 semantic_models:

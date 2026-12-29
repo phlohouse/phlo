@@ -68,13 +68,10 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         (".phlo/observatory", 0o700),
         (".phlo/uploads", 0o700),
         ("contracts/uploads", 0o700),
-        ("workflows/uploads", 0o700),
+        # Every domain: what loads, models, checks, metrics and reports write.
+        ("domains", 0o755),
         # Tables made from CSV files: the files, and what the project says about them.
         ("inbox", 0o755),
-        ("workflows/files", 0o755),
-        # Source workflow files written from the Sources page. Project source, so readable.
-        ("workflows/ingestion", 0o755),
-        ("workflows/schemas", 0o755),
         ("tests", 0o755),
         # Observatory notebooks: the files, their saved outputs and run history.
         (".phlo/notebook-outputs", 0o700),
@@ -82,8 +79,7 @@ def prepare_runtime_directories(phlo_dir: Path, service_names: Iterable[str]) ->
         ("notebooks", 0o755),
         # Where the values are in the Excel workbooks that the project loads.
         ("stencils", 0o755),
-        # Reports: the files, who saved them, and what was built of them.
-        ("reports", 0o755),
+        # Reports: who saved them, and what was built of them.
         (".phlo/report-saves", 0o700),
         (".phlo/reports", 0o700),
         # The project's git directory, bound writable only for notebook commits.

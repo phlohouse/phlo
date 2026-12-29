@@ -22,8 +22,8 @@ if str(PROJECT_ROOT) not in sys.path:
 # reason: the project root must be importable before the scripts package resolves.
 from scripts.dbt_sources import apply_source_assets, source_asset_map  # noqa: E402
 
-NATIVE_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "native"
-DBT_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "dbt"
+NATIVE_ROOT = PROJECT_ROOT / "transforms" / "native"
+DBT_ROOT = PROJECT_ROOT / "dbt"
 GENERATED_TEST_HEADER = "-- Generated from the dbt project by phlo-transform; do not edit.\n"
 
 
@@ -70,7 +70,7 @@ def main() -> int:
         "--dbt-project",
         type=Path,
         default=DBT_ROOT,
-        help="dbt project to translate (default: workflows/transforms/dbt).",
+        help="dbt project to translate (default: dbt).",
     )
     args = parser.parse_args()
 

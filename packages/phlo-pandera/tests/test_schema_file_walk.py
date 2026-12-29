@@ -14,7 +14,7 @@ def _touch(path: Path) -> Path:
 
 
 def test_the_walk_finds_what_the_glob_found_without_build_output(tmp_path: Path) -> None:
-    root = tmp_path / "workflows"
+    root = tmp_path / "domains"
     wanted = {
         _touch(root / "schemas" / "orders.py"),
         _touch(root / "ingestion" / "crm" / "schemas" / "customers.py"),
@@ -39,9 +39,9 @@ def test_the_walk_finds_what_the_glob_found_without_build_output(tmp_path: Path)
 
 
 def test_a_target_directory_outside_a_dbt_project_is_still_searched(tmp_path: Path) -> None:
-    schema = _touch(tmp_path / "workflows" / "target" / "schemas" / "orders.py")
+    schema = _touch(tmp_path / "domains" / "target" / "schemas" / "orders.py")
 
-    assert _schema_files(tmp_path / "workflows") == [schema]
+    assert _schema_files(tmp_path / "domains") == [schema]
 
 
 def test_the_search_root_itself_is_not_a_schemas_directory(tmp_path: Path) -> None:
@@ -54,7 +54,7 @@ def test_the_search_root_itself_is_not_a_schemas_directory(tmp_path: Path) -> No
 
 
 def test_a_symlink_cycle_does_not_loop_the_walk(tmp_path: Path) -> None:
-    root = tmp_path / "workflows"
+    root = tmp_path / "domains"
     schema = _touch(root / "ingestion" / "schemas" / "orders.py")
     (root / "ingestion" / "loop").symlink_to(root, target_is_directory=True)
 

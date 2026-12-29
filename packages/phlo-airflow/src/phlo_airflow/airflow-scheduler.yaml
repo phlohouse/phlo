@@ -58,7 +58,7 @@ compose:
     AIRFLOW__CORE__LOAD_EXAMPLES: "False"
     # Schedules run out of the box, as on Dagster; pause a DAG in Airflow to stop one.
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
-    # Importing a project's workflows (dlt sources, dbt manifests) can take a while.
+    # Importing a project's pipelines (dlt sources, dbt manifests) can take a while.
     AIRFLOW__CORE__DAGBAG_IMPORT_TIMEOUT: "300"
     AIRFLOW__DAG_PROCESSOR__DAG_FILE_PROCESSOR_TIMEOUT: "330"
     AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "60"
@@ -95,7 +95,7 @@ compose:
     POSTGRES_USER: ${POSTGRES_USER:-phlo}
     POSTGRES_DB: ${POSTGRES_DB:-phlo}
     # Relative to PHLO_PROJECT_PATH.
-    PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
+    PHLO_DOMAINS_PATH: ${PHLO_DOMAINS_PATH:-${DOMAINS_PATH:-domains}}
     PHLO_PROJECT_PATH: /app
     # What this container calls the computer it runs on, for a language model there.
     PHLO_HOST_ADDRESS: host.docker.internal

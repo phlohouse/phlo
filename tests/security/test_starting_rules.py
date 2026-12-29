@@ -29,9 +29,9 @@ def _of(rules: list[dict], role: str) -> set[tuple[str, str]]:
 def test_each_role_starts_with_the_work_its_name_says() -> None:
     rules = starting_rules(["sandbox"])
     assert ("*.read", "env=sandbox|*") in _of(rules, "viewer")
-    assert ("dataset.query", "env=sandbox") not in _of(rules, "viewer")
-    assert ("dataset.query", "env=sandbox") in _of(rules, "analyst")
-    assert ("dataset.write", "env=sandbox") not in _of(rules, "analyst")
+    assert ("table.query", "env=sandbox") not in _of(rules, "viewer")
+    assert ("table.query", "env=sandbox") in _of(rules, "analyst")
+    assert ("table.write", "env=sandbox") not in _of(rules, "analyst")
     assert ("catalog.manage", "env=sandbox") in _of(rules, "developer")
     assert ("run.manage", "env=sandbox|*") in _of(rules, "operator")
     assert not _of(rules, "service")

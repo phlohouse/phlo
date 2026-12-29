@@ -7,7 +7,7 @@ event they write lands up to half a minute after the last step. Until then
 still have more to do, and showed it as running.
 
 The executor is the one place every run passes through, in-process or not,
-launched by ``phlo materialize``, a schedule or the UI: wrapping it lets the
+launched by ``phlo run``, a schedule or the UI: wrapping it lets the
 run's own process write the result to the local journal as soon as the last
 step has reported. The note is journal-only; the observer still gets its
 ``pipeline.run`` from the sensor, so nothing is counted twice there.

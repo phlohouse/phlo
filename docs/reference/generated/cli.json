@@ -1,5 +1,5 @@
 {
-  "command_count": 337,
+  "command_count": 334,
   "commands": [
     {
       "capabilities": {
@@ -4833,600 +4833,6 @@
         "dry_run": false,
         "json": false
       },
-      "command": "phlo dataset",
-      "description": "Dataset workflow commands.",
-      "kind": "group",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Return a structured result.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Never prompt; fail when an action needs confirmation.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset inspect",
-      "description": "Show the canonical Dataset projection for one Dataset ID.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "dataset_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "Evaluate readiness for this action.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "action",
-          "nargs": 1,
-          "options": [
-            "--action"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit the canonical projection as JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset list",
-      "description": "List canonical projections for every governed table.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit canonical projections as JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": false
-      },
-      "command": "phlo dataset migrate-overlay",
-      "description": "Plan, apply, or discard the legacy Observatory dataset workflow overlay.",
-      "kind": "group",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Return a structured result.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Never prompt; fail when an action needs confirmation.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "non_interactive",
-          "nargs": 1,
-          "options": [
-            "--non-interactive"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset migrate-overlay apply",
-      "description": "Import the planned overlay once, digest-confirmed and idempotent.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Path to the legacy overlay the plan was built from.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Path to the PLAN.json produced by `phlo dataset migrate-overlay plan`.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "The plan digest printed by the plan command.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "digest",
-          "nargs": 1,
-          "options": [
-            "--digest"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset migrate-overlay discard",
-      "description": "Explicitly discard the planned overlay import (audited; legacy file retained).",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Path to the legacy overlay the plan was built from.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Path to the PLAN.json produced by `phlo dataset migrate-overlay plan`.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "plan_path",
-          "nargs": 1,
-          "options": [
-            "--plan"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "The plan digest printed by the plan command.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "digest",
-          "nargs": 1,
-          "options": [
-            "--digest"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset migrate-overlay plan",
-      "description": "Plan the overlay import without touching any store (read-only).",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Path to the legacy .phlo/observatory/dataset_workflow.json overlay.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source",
-          "nargs": 1,
-          "options": [
-            "--source"
-          ],
-          "required": true,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "Write the plan document to this path (default: stdout).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "output",
-          "nargs": 1,
-          "options": [
-            "--output"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "file"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit the full plan document as JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo dataset transition",
-      "description": "Apply one authorized Dataset transition through the core service.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "dataset_id",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "text"
-        },
-        {
-          "choices": [
-            "claim",
-            "promote",
-            "publish",
-            "reject",
-            "retire",
-            "review"
-          ],
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "action",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "choice"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "Client idempotency key; reuse it to replay the committed outcome (default: generated).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "action_id",
-          "nargs": 1,
-          "options": [
-            "--action-id"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "Compare-and-set pre-state the caller observed (default: read from the store).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "expected_state",
-          "nargs": 1,
-          "options": [
-            "--expected-state"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": null,
-          "envvar": null,
-          "help": "Operating owner recorded when a claim creates the candidate (default: the operator).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "owner",
-          "nargs": 1,
-          "options": [
-            "--owner"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "durable",
-            "memory"
-          ],
-          "default": null,
-          "envvar": null,
-          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "store_mode",
-          "nargs": 1,
-          "options": [
-            "--store-mode"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": false
-      },
       "command": "phlo dbt",
       "description": "Dbt commands (adopt, compile, run, test, portability).",
       "kind": "group",
@@ -5489,7 +4895,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Where to put the project (default: workflows/transforms/dbt).",
+          "help": "Where to put the project (default: dbt).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -6013,7 +5419,7 @@
         "json": false
       },
       "command": "phlo dev",
-      "description": "Start the Dagster development server for your workflows.",
+      "description": "Start the Dagster development server for your pipelines.",
       "kind": "command",
       "package": "phlo-dagster",
       "parameters": [
@@ -6050,16 +5456,16 @@
           "type": "integer"
         },
         {
-          "default": "workflows",
+          "default": "domains",
           "envvar": null,
-          "help": "Path to workflows directory",
+          "help": "Folder that holds the project's domains",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
-          "name": "workflows_path",
+          "name": "domains_path",
           "nargs": 1,
           "options": [
-            "--workflows-path"
+            "--domains-path"
           ],
           "required": false,
           "secondary_options": [],
@@ -6855,7 +6261,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Read only this Python module or .py file instead of the project's workflows.",
+          "help": "Read only this Python module or .py file instead of the project's pipelines.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -6900,7 +6306,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "Read only this Python module or .py file instead of the project's workflows.",
+          "help": "Read only this Python module or .py file instead of the project's pipelines.",
           "is_flag": false,
           "kind": "option",
           "multiple": true,
@@ -8956,222 +8362,6 @@
     {
       "capabilities": {
         "confirmation_flag": false,
-        "dry_run": true,
-        "json": true
-      },
-      "command": "phlo materialize",
-      "description": "Materialize Dagster assets via the configured container backend.",
-      "kind": "command",
-      "package": "phlo-dagster",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "asset_name",
-          "nargs": 1,
-          "options": [],
-          "required": false,
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Partition date (YYYY-MM-DD), or several separated by commas, built in that order",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "partition",
-          "nargs": 1,
-          "options": [
-            "-p",
-            "--partition"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Build every daily partition from START to END, in order (START..END, both included)",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "partition_range",
-          "nargs": 1,
-          "options": [
-            "--partition-range"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "With several partitions, carry on after a failed partition",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "keep_going",
-          "nargs": 1,
-          "options": [
-            "--keep-going"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Do not default the partition to the latest complete day when --partition is omitted",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "no_default_partition",
-          "nargs": 1,
-          "options": [
-            "--no-default-partition"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Asset selector expression",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "select",
-          "nargs": 1,
-          "options": [
-            "--select"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Skip automatic schema contract refresh before materialization",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "no_contract_refresh",
-          "nargs": 1,
-          "options": [
-            "--no-contract-refresh"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Rebuild the selected tables from scratch instead of adding to them",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "full_refresh",
-          "nargs": 1,
-          "options": [
-            "--full-refresh"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Show command without executing",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "dry_run",
-          "nargs": 1,
-          "options": [
-            "--dry-run"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit a structured result.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Configured WAP environment, otherwise default_environment.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "environment",
-          "nargs": 1,
-          "options": [
-            "--environment"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "With WAP, return only once the run is published, blocked or failed; exit non-zero unless it was published",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "wait",
-          "nargs": 1,
-          "options": [
-            "--wait"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "With --wait, give up after this many seconds (default 3600)",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "timeout",
-          "nargs": 1,
-          "options": [
-            "--timeout"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "float range"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
         "dry_run": false,
         "json": false
       },
@@ -9902,6 +9092,83 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": true
+      },
+      "command": "phlo migrate domains",
+      "description": "Give a project one folder for each domain, in place of workflows/.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Where to put files that are in no folder for a topic.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "domain",
+          "nargs": 1,
+          "options": [
+            "--domain"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Move the files and change what names them.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "write",
+          "nargs": 1,
+          "options": [
+            "--write"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print every changed line.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "show_diff",
+          "nargs": 1,
+          "options": [
+            "--diff"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": false
       },
       "command": "phlo migrate history",
@@ -10062,7 +9329,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Directory to scan (defaults: migrations/, workflows/migrations/)",
+          "help": "Directory to scan (defaults: migrations/, domains/migrations/)",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -11196,7 +10463,7 @@
         "json": false
       },
       "command": "phlo monitor",
-      "description": "Watch the lakehouse live: services, assets, pipelines and runs.",
+      "description": "Watch the lakehouse live: services, assets, jobs and runs.",
       "kind": "command",
       "package": "phlo-monitor",
       "parameters": [
@@ -11753,6 +11020,237 @@
           "default": false,
           "envvar": null,
           "help": "Emit a structured command result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": false
+      },
+      "command": "phlo pipeline",
+      "description": "Manage pipelines.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": []
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo pipeline check",
+      "description": "Check a pipeline and its schema before you run it.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "pipeline_file",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "path"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo pipeline create",
+      "description": "Create the files of a new pipeline.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "ingestion"
+          ],
+          "default": "ingestion",
+          "envvar": null,
+          "help": "Type of pipeline to create (ingestion only)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "pipeline_type",
+          "nargs": 1,
+          "options": [
+            "--type"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Domain name (e.g., weather, stripe, github); asked if missing",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "domain",
+          "nargs": 1,
+          "options": [
+            "--domain"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Table name for ingestion; asked if missing",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "table",
+          "nargs": 1,
+          "options": [
+            "--table"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Field name for deduplication (e.g., id, _id); asked if missing",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "unique_key",
+          "nargs": 1,
+          "options": [
+            "--unique-key"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "0 */1 * * *",
+          "envvar": null,
+          "help": "Cron schedule: five fields with numbers, such as '0 6 * * 1'",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "cron",
+          "nargs": 1,
+          "options": [
+            "--cron"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "",
+          "envvar": null,
+          "help": "REST API base URL, for --source-kind rest-api",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "api_base_url",
+          "nargs": 1,
+          "options": [
+            "--api-base-url"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Additional schema field (name:type, name:type?, name:type!)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": true,
+          "name": "fields",
+          "nargs": 1,
+          "options": [
+            "--field"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Which installed provider writes the pipeline.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "provider",
+          "nargs": 1,
+          "options": [
+            "--provider"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "rest-api",
+            "partitioned-sql"
+          ],
+          "default": "rest-api",
+          "envvar": null,
+          "help": "Source template style for providers that support multiple ingestion patterns.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "source_kind",
+          "nargs": 1,
+          "options": [
+            "--source-kind"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -12556,6 +12054,300 @@
       "capabilities": {
         "confirmation_flag": false,
         "dry_run": false,
+        "json": false
+      },
+      "command": "phlo products",
+      "description": "Review and publish the data products you offer.",
+      "kind": "group",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Never prompt; fail when an action needs confirmation.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "non_interactive",
+          "nargs": 1,
+          "options": [
+            "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo products inspect",
+      "description": "Show one data product: its owner, its state and what it still needs.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "product_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Say whether it is ready for this action.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "action",
+          "nargs": 1,
+          "options": [
+            "--action"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print the data product as JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo products list",
+      "description": "List every governed table, with its state and whether it is ready.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Print the data products as JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo products transition",
+      "description": "Move a data product to its next state, such as claim, review or publish.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "product_id",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "choices": [
+            "claim",
+            "promote",
+            "publish",
+            "reject",
+            "retire",
+            "review"
+          ],
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "action",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "choice"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "A name for this change. The same name twice takes effect once (default: generated).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "action_id",
+          "nargs": 1,
+          "options": [
+            "--action-id"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "The state you expect now. The command stops if it differs (default: the stored one).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "expected_state",
+          "nargs": 1,
+          "options": [
+            "--expected-state"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Who looks after it, recorded when you claim it (default: you).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "owner",
+          "nargs": 1,
+          "options": [
+            "--owner"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
         "json": true
       },
       "command": "phlo query",
@@ -12947,6 +12739,222 @@
     {
       "capabilities": {
         "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo run",
+      "description": "Run assets, and the checks on them.",
+      "kind": "command",
+      "package": "phlo-dagster",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "asset_name",
+          "nargs": 1,
+          "options": [],
+          "required": false,
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Partition date (YYYY-MM-DD), or several separated by commas, built in that order",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition",
+          "nargs": 1,
+          "options": [
+            "-p",
+            "--partition"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Build every daily partition from START to END, in order (START..END, both included)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "partition_range",
+          "nargs": 1,
+          "options": [
+            "--partition-range"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With several partitions, carry on after a failed partition",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "keep_going",
+          "nargs": 1,
+          "options": [
+            "--keep-going"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not default the partition to the latest complete day when --partition is omitted",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_default_partition",
+          "nargs": 1,
+          "options": [
+            "--no-default-partition"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Asset selector expression",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "select",
+          "nargs": 1,
+          "options": [
+            "--select"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Do not refresh schema contracts before the run",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "no_contract_refresh",
+          "nargs": 1,
+          "options": [
+            "--no-contract-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Rebuild the selected tables from scratch instead of adding to them",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "full_refresh",
+          "nargs": 1,
+          "options": [
+            "--full-refresh"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Show command without executing",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Configured WAP environment, otherwise default_environment.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "environment",
+          "nargs": 1,
+          "options": [
+            "--environment"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "With WAP, return only once the run is published, blocked or failed; exit non-zero unless it was published",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "wait",
+          "nargs": 1,
+          "options": [
+            "--wait"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "With --wait, give up after this many seconds (default 3600)",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "timeout",
+          "nargs": 1,
+          "options": [
+            "--timeout"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "float range"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
         "dry_run": false,
         "json": false
       },
@@ -13137,7 +13145,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Output schema file path (default: workflows/schemas/<domain>.py).",
+          "help": "Output schema file path (default: domains/<domain>/schemas.py).",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -14131,7 +14139,7 @@
         "json": false
       },
       "command": "phlo semantic",
-      "description": "Metrics and dimensions defined once in semantic/*.yml, served everywhere.",
+      "description": "Metrics and dimensions defined once in domains/*/metrics/*.yml, served everywhere.",
       "kind": "group",
       "package": "phlo",
       "parameters": [
@@ -14650,7 +14658,7 @@
         "json": true
       },
       "command": "phlo semantic validate",
-      "description": "Check every definition in semantic/ and that each metric compiles.",
+      "description": "Check every definition and that each metric compiles.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18782,7 +18790,7 @@
         "json": true
       },
       "command": "phlo test",
-      "description": "Run tests for Phlo workflows.",
+      "description": "Run tests for Phlo pipelines.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -18815,7 +18823,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Report which lines of workflows/ the tests ran",
+          "help": "Report which lines of domains/ the tests ran",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -20948,237 +20956,6 @@
           "nargs": 1,
           "options": [
             "--no-color"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": false
-      },
-      "command": "phlo workflow",
-      "description": "Manage workflows.",
-      "kind": "group",
-      "package": "phlo",
-      "parameters": []
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo workflow check",
-      "description": "Validate a workflow and its inferred schema before materialization.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "kind": "argument",
-          "name": "workflow_file",
-          "nargs": 1,
-          "options": [],
-          "required": true,
-          "type": "path"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "boolean"
-        }
-      ]
-    },
-    {
-      "capabilities": {
-        "confirmation_flag": false,
-        "dry_run": false,
-        "json": true
-      },
-      "command": "phlo workflow create",
-      "description": "Create a workflow scaffold.",
-      "kind": "command",
-      "package": "phlo",
-      "parameters": [
-        {
-          "choices": [
-            "ingestion"
-          ],
-          "default": "ingestion",
-          "envvar": null,
-          "help": "Type of workflow to create (ingestion only)",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "workflow_type",
-          "nargs": 1,
-          "options": [
-            "--type"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Domain name (e.g., weather, stripe, github); asked if missing",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "domain",
-          "nargs": 1,
-          "options": [
-            "--domain"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Table name for ingestion; asked if missing",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "table",
-          "nargs": 1,
-          "options": [
-            "--table"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Field name for deduplication (e.g., id, _id); asked if missing",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "unique_key",
-          "nargs": 1,
-          "options": [
-            "--unique-key"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "0 */1 * * *",
-          "envvar": null,
-          "help": "Cron schedule: five fields with numbers, such as '0 6 * * 1'",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "cron",
-          "nargs": 1,
-          "options": [
-            "--cron"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "",
-          "envvar": null,
-          "help": "REST API base URL, for --source-kind rest-api",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "api_base_url",
-          "nargs": 1,
-          "options": [
-            "--api-base-url"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Additional schema field (name:type, name:type?, name:type!)",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": true,
-          "name": "fields",
-          "nargs": 1,
-          "options": [
-            "--field"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "default": "Sentinel.UNSET",
-          "envvar": null,
-          "help": "Workflow authoring provider capability to use.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "provider",
-          "nargs": 1,
-          "options": [
-            "--provider"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "text"
-        },
-        {
-          "choices": [
-            "rest-api",
-            "partitioned-sql"
-          ],
-          "default": "rest-api",
-          "envvar": null,
-          "help": "Source template style for providers that support multiple ingestion patterns.",
-          "is_flag": false,
-          "kind": "option",
-          "multiple": false,
-          "name": "source_kind",
-          "nargs": 1,
-          "options": [
-            "--source-kind"
-          ],
-          "required": false,
-          "secondary_options": [],
-          "type": "choice"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Emit machine-readable JSON.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "output_json",
-          "nargs": 1,
-          "options": [
-            "--json"
           ],
           "required": false,
           "secondary_options": [],

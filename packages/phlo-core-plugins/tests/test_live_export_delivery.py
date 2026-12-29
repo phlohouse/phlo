@@ -31,7 +31,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.live]
 # Container names of the destination servers this module starts.
 SERVERS: dict[str, str] = {}
 
-WORKFLOW = '''"""Monthly survey export delivered to the client."""
+PIPELINE = '''"""Monthly survey export delivered to the client."""
 
 import csv
 import json
@@ -116,7 +116,7 @@ def project() -> Iterator[LiveProject]:
     suffix = uuid.uuid4().hex[:6]
     sftp, clickhouse = f"exports-sftp-{suffix}", f"exports-ch-{suffix}"
     with live_project("exports", dev=True, packages=["phlo-clickhouse"]) as project:
-        project.write("workflows/exports/sky_survey.py", WORKFLOW)
+        project.write("domains/shared/exports/sky_survey.py", PIPELINE)
         project.phlo("secrets", "set", "ACME_SFTP_PASSWORD", "--stdin", stdin="acme-pass\n")
         project.phlo("secrets", "set", "ACME_CLICKHOUSE_PASSWORD", "--stdin", stdin="ch-pass\n")
         project.start(ready_timeout=900)
@@ -241,7 +241,7 @@ def _clickhouse(project: LiveProject, sql: str) -> str:
 
 @pytest.fixture(scope="module")
 def delivered(project: LiveProject) -> LiveProject:
-    project.phlo("materialize", "--select", "monthly_sky_survey", timeout=900)
+    project.phlo("run", "--select", "monthly_sky_survey", timeout=900)
     return project
 
 
@@ -309,9 +309,7 @@ def test_a_refusing_destination_fails_the_run_but_not_the_others(delivered: Live
     before = delivered.psql("select count(*) from acme.phlo_export_deliveries").strip()
     _docker("stop", SERVERS["sftp"])
     try:
-        result = delivered.phlo(
-            "materialize", "--select", "monthly_sky_survey", timeout=900, check=False
-        )
+        result = delivered.phlo("run", "--select", "monthly_sky_survey", timeout=900, check=False)
     finally:
         _docker("start", SERVERS["sftp"])
     assert result.returncode != 0

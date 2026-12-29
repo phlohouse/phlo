@@ -6,9 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { about, detail, listed, onMap, page } from '@/lib/table.fixture'
 import { freshness } from '@/lib/table-facts'
-import { TurnedOff } from '@/components/pipelines/turned-off'
-import { JobView } from '@/components/pipelines/job'
-import { JobActions } from '@/components/pipelines/job-actions'
+import { TurnedOff } from '@/components/jobs/turned-off'
+import { JobView } from '@/components/jobs/job'
+import { JobActions } from '@/components/jobs/job-actions'
 import { LateAfterOf } from './late-after'
 import { OldInputs } from './turned-off'
 import { TableActions, TableBody, TableDialogs } from './view'
@@ -167,7 +167,7 @@ it('turns a whole job off and goes back to the list, since the job may be gone',
   await closed()
   expect(sent()).toEqual({ env: 'prod', job_id: 'daily', turned_off: true })
   expect(fakes.navigate).toHaveBeenCalledWith({
-    to: '/pipelines',
+    to: '/jobs',
     search: { env: 'prod' },
   })
 })

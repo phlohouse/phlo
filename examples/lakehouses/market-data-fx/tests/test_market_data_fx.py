@@ -10,6 +10,20 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
+from domains.markets import schedules as markets_schedules
+from domains.markets.foreign_exchange.quality import (
+    assert_fx_cross_tolerance,
+    fx_cross_violations,
+)
+from domains.markets.foreign_exchange.rates import fetch_rates
+from domains.markets.prices.equities import fetch_bars
+from domains.markets.prices.quality import (
+    assert_calendar_coverage,
+    assert_ohlc_relationships,
+    assert_tick_precision,
+)
+from domains.markets.reference_data import references  # noqa: F401  # reason: registers assets
+from domains.markets.schemas import EquitiesBarSchema, FxRateSchema
 from scripts.generate_fixtures import (
     MARKET_CLOSURES,
     build_bars,
@@ -19,20 +33,6 @@ from scripts.generate_fixtures import (
     generate,
 )
 from scripts.replay_server import serve
-from workflows.markets import schedules as markets_schedules
-from workflows.markets.foreign_exchange.quality import (
-    assert_fx_cross_tolerance,
-    fx_cross_violations,
-)
-from workflows.markets.foreign_exchange.rates import fetch_rates
-from workflows.markets.prices.equities import fetch_bars
-from workflows.markets.prices.quality import (
-    assert_calendar_coverage,
-    assert_ohlc_relationships,
-    assert_tick_precision,
-)
-from workflows.markets.reference_data import references  # noqa: F401 - registers assets
-from workflows.schemas.market_data import EquitiesBarSchema, FxRateSchema
 
 
 @pytest.fixture(scope="module")
@@ -193,7 +193,7 @@ def test_schedules_follow_trading_week_cadences() -> None:
 
 
 def test_dbt_models_carry_expected_evidence() -> None:
-    root = Path(__file__).resolve().parents[1] / "workflows" / "transforms" / "dbt" / "models"
+    root = Path(__file__).resolve().parents[1] / "dbt" / "models"
 
     prices = (root / "prices/prices_normalized.sql").read_text(encoding="utf-8")
     assert "coalesce(c.corrected_close_px, b.close_px)" in prices

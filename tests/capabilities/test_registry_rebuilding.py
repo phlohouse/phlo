@@ -40,7 +40,7 @@ def test_others_read_the_old_specs_until_the_new_ones_are_ready() -> None:
 def test_a_failed_rebuild_leaves_the_old_specs() -> None:
     registry = CapabilityRegistry()
     registry.register("resource", ResourceSpec(name="old", resource=None))
-    with pytest.raises(ValueError, match="broken workflow"), registry.rebuilding():
+    with pytest.raises(ValueError, match="broken pipeline"), registry.rebuilding():
         registry.register("resource", ResourceSpec(name="new", resource=None))
-        raise ValueError("broken workflow")
+        raise ValueError("broken pipeline")
     assert _names(registry) == ["old"]

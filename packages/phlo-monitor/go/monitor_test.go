@@ -60,7 +60,7 @@ func fedModel(t *testing.T, w, h int) (*model, []request) {
 	m.take(mustDecode(t, `{"type":"runs","data":{"available":true,"note":"","runs":[
 {"run_id":"abcdef0123","assets":["dlt_events"],"status":"failed","started_at":"`+started+`","ended_at":"`+started+`","reason":"ConnectionError: the API timed out"}]}}`))
 	m.take(mustDecode(t, `{"type":"lakehouse","data":{"error":"","assets":[{"id":"dlt_events","fresh":"fresh","facts":[]}],
-"pipelines":[{"id":"__ASSET_JOB","name":"Selected tables","assets":["dlt_events"],"schedules":[],"runs":[{"run_id":"r1","status":"SUCCESS","seconds":1.5}]}]}}`))
+"jobs":[{"id":"__ASSET_JOB","name":"Selected tables","assets":["dlt_events"],"schedules":[],"runs":[{"run_id":"r1","status":"SUCCESS","seconds":1.5}]}]}}`))
 	return m, asked
 }
 
@@ -145,7 +145,7 @@ func TestAFailureFixedByALaterRunNoLongerNeedsAttention(t *testing.T) {
 
 func TestEveryTabDraws(t *testing.T) {
 	m, _ := fedModel(t, 170, 50)
-	for k, want := range map[key]string{"1": "RUNNING NOW", "2": "RUN", "3": "ASSET", "4": "PIPELINE", "5": "SERVICE"} {
+	for k, want := range map[key]string{"1": "RUNNING NOW", "2": "RUN", "3": "ASSET", "4": "JOB", "5": "SERVICE"} {
 		m.key(k)
 		c := m.draw()
 		if !c.contains(want) {
@@ -200,12 +200,12 @@ func TestTheSameKeysMeanTheSameThingOnEveryTab(t *testing.T) {
 	m, _ := fedModel(t, 170, 50)
 	cases := map[key]string{
 		"2": "enter open, r retry",
-		"3": "enter open, r materialize",
+		"3": "enter open, r run",
 		"4": "enter open, r launch, p pause schedule",
 		"5": "enter output, r restart",
 	}
 	m.take(mustDecode(t, `{"type":"lakehouse","data":{"error":"","assets":[{"id":"dlt_events","fresh":"fresh","facts":[]}],
-"pipelines":[{"id":"nightly","name":"nightly","assets":["dlt_events"],"schedules":[{"id":"nightly_at_2","status":"RUNNING"}],"runs":[]}]}}`))
+"jobs":[{"id":"nightly","name":"nightly","assets":["dlt_events"],"schedules":[{"id":"nightly_at_2","status":"RUNNING"}],"runs":[]}]}}`))
 	for k, want := range cases {
 		if got := strings.Join(keysFor(t, m, k), ", "); got != want {
 			t.Errorf("tab %s offers %q, want %q", k, got, want)
@@ -232,11 +232,11 @@ func TestActionsAskTheFeedFirst(t *testing.T) {
 	m.send = func(r request) int { asked = append(asked, r); return len(asked) }
 	m.key("3")
 	m.key("r")
-	if len(asked) != 1 || asked[0].Op != "plan" || asked[0].Action != "materialize" || asked[0].Target != "dlt_events" {
+	if len(asked) != 1 || asked[0].Op != "plan" || asked[0].Action != "run" || asked[0].Target != "dlt_events" {
 		t.Fatalf("r on an asset asked %+v", asked)
 	}
-	m.take(message{reply: &reply{ID: 1, Confirm: &confirmation{Title: "Materialize dlt_events", Yes: "materialize", Token: "t1"}}})
-	if m.ask == nil || !m.draw().contains("Materialize dlt_events") {
+	m.take(message{reply: &reply{ID: 1, Confirm: &confirmation{Title: "Run dlt_events", Yes: "run", Token: "t1"}}})
+	if m.ask == nil || !m.draw().contains("Run dlt_events") {
 		t.Fatal("the plan is not shown")
 	}
 	m.key("enter")
@@ -244,7 +244,7 @@ func TestActionsAskTheFeedFirst(t *testing.T) {
 		t.Fatalf("confirming asked %+v", asked)
 	}
 	// The plan went out of date: the fresh one is shown again, with why.
-	m.take(message{reply: &reply{ID: 2, Note: "The lakehouse changed.", Confirm: &confirmation{Title: "Materialize dlt_events", Yes: "materialize", Token: "t2"}}})
+	m.take(message{reply: &reply{ID: 2, Note: "The lakehouse changed.", Confirm: &confirmation{Title: "Run dlt_events", Yes: "run", Token: "t2"}}})
 	if m.ask == nil || m.ask.c.Token != "t2" || !m.draw().contains("The lakehouse changed.") {
 		t.Fatalf("an out of date plan is not asked again: %+v", m.ask)
 	}

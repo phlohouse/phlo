@@ -61,37 +61,37 @@ subjects:
       - phlo_nightly_writer
 """
 
-# Covers every governed pair: postgres dataset.*, minio object.* + dataset.*,
-# nessie catalog.* + dataset.*. Pairs a backend does not govern are skipped
+# Covers every governed pair: postgres table.*, minio object.* + table.*,
+# nessie catalog.* + table.*. Pairs a backend does not govern are skipped
 # by that backend's compiler.
 POLICIES_YAML = """version: 1
 policies:
-  - policy_id: nightly-dataset-read
+  - policy_id: nightly-table-read
     effect: allow
     principal:
       roles:
         - phlo_nightly_reader
-    action: dataset.read
+    action: table.read
     resource:
-      type: dataset
+      type: table
       id_pattern: "public.*"
-  - policy_id: nightly-dataset-query
+  - policy_id: nightly-table-query
     effect: allow
     principal:
       roles:
         - phlo_nightly_reader
-    action: dataset.query
+    action: table.query
     resource:
-      type: dataset
+      type: table
       id_pattern: "public.*"
-  - policy_id: nightly-dataset-write
+  - policy_id: nightly-table-write
     effect: allow
     principal:
       roles:
         - phlo_nightly_writer
-    action: dataset.write
+    action: table.write
     resource:
-      type: dataset
+      type: table
       id_pattern: "public.*"
   - policy_id: nightly-object-read
     effect: allow

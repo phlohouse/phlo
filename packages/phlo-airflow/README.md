@@ -5,7 +5,7 @@ Apache Airflow as the orchestrator of a phlo project, instead of Dagster.
 Each asset becomes an Airflow DAG with its checks as tasks, its cron schedule,
 retries, timeout, daily partitions and lineage (the asset's Airflow `Asset`).
 Provider groups share one DAG; `watch=`, freshness alerts and retention get DAGs
-of their own. `phlo materialize` and `phlo status` start and read the runs.
+of their own. `phlo run` and `phlo status` start and read the runs.
 
 ## Start a project on Airflow
 
@@ -13,7 +13,7 @@ of their own. `phlo materialize` and `phlo status` start and read the runs.
 phlo init shop --orchestrator airflow
 cd shop && uv sync
 phlo services init && phlo services start
-phlo materialize "+daily_revenue"
+phlo run "+daily_revenue"
 ```
 
 The stack runs Airflow's API server (UI on `http://127.0.0.1:10016`),

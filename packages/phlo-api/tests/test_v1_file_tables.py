@@ -58,7 +58,7 @@ def lake(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         file_tables,
-        "create_workflow_with_provider",
+        "create_pipeline_with_provider",
         lambda **kwargs: author_csv_table(kwargs["project_root"], kwargs["values"]),
     )
     monkeypatch.setattr(file_tables, "reload_project", reload)
@@ -165,7 +165,7 @@ def test_nothing_half_made_is_left_in_the_project(lake, trouble):
         lake.reload.side_effect = file_tables.BackendUnavailableError("It is away.")
         assert _create(lake).status_code == 503
     assert not list(lake.root.glob("inbox/orders/*"))
-    assert not list(lake.root.glob("workflows/files/orders.*"))
+    assert not list(lake.root.glob("domains/files/ingest/orders.*"))
     lake.reload.side_effect = None
     assert _create(lake).status_code == 201
 
@@ -185,7 +185,7 @@ def test_every_column_needs_an_answer(lake):
 
 def test_checks_can_be_tried_before_they_are_kept(lake):
     _create(lake)
-    contract = lake.root / "workflows/files/orders.yml"
+    contract = lake.root / "domains/files/ingest/orders.yml"
     before = contract.read_text()
     checks = [{"column": "country", "rule": "one_of", "value": ["GB"]}]
     tried = lake.client.put(_url("/checks"), json={"checks": checks, "try_it": True}).json()
@@ -335,7 +335,7 @@ def test_a_load_waits_until_the_orchestrator_knows_the_table(lake, monkeypatch):
     monkeypatch.setattr(v1_assets, "_assets", AsyncMock(return_value=[_asset("dlt_orders")]))
     monkeypatch.setattr(v1_assets, "_action_context", AsyncMock(return_value=(None, None, ["job"])))
     start = AsyncMock(return_value=SimpleNamespace(result={"run_id": "r1"}))
-    monkeypatch.setattr(v1_assets, "v1_asset_materialize", start)
+    monkeypatch.setattr(v1_assets, "v1_asset_run", start)
     assert lake.client.post(_url("/load")).json() == {"state": "started", "run_id": "r1"}
 
 
@@ -350,7 +350,7 @@ def test_taking_a_table_back_keeps_its_files(lake, monkeypatch):
     assert back["table_removed"] is True and lake.store.dropped == [("raw.orders", "main")]
     (kept,) = back["files_kept"]
     assert (lake.root / kept).read_bytes() == CSV
-    assert not list(lake.root.glob("workflows/files/orders.*"))
+    assert not list(lake.root.glob("domains/files/ingest/orders.*"))
     assert lake.client.get(_url()).status_code == 404
     assert isinstance(lake.store, TableRemovalStore)
 
@@ -377,7 +377,7 @@ def test_the_rules_say_who_sees_rows_and_no_scope_is_asked_for(monkeypatch, may_
     )
     monkeypatch.setattr(file_tables, "require_scope", lambda *_: pytest.fail("asked for a scope"))
     assert file_tables._may_read_rows(SimpleNamespace(), "sandbox") is may_query
-    assert asked == [("sandbox", "dataset.query", "project")]
+    assert asked == [("sandbox", "table.query", "project")]
 
 
 def test_the_next_page_waits_until_the_orchestrator_noticed(monkeypatch):

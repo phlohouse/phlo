@@ -150,7 +150,7 @@ def test_a_failure_of_a_check_that_does_not_block_is_a_warning():
 
 
 def test_wap_runs_without_a_verified_launch_are_refused_without_retry(monkeypatch):
-    """A run started outside ``phlo materialize`` has no sealed launch, so it writes nothing."""
+    """A run started outside ``phlo run`` has no sealed launch, so it writes nothing."""
     monkeypatch.setattr(
         "phlo.infrastructure.load_wap_config",
         lambda: SimpleNamespace(enabled=True, repository_location_name="phlo"),

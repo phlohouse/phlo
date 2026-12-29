@@ -1,5 +1,5 @@
 """
-Pytest fixtures for testing Phlo assets and workflows.
+Pytest fixtures for testing Phlo assets and pipelines.
 
 Provides reusable fixtures for common test scenarios including mock resources,
 test data, and temporary directories.

@@ -33,7 +33,7 @@
     "PHLO_AUTH_TYPE",
     "PHLO_REQUEST_ID"
   ],
-  "src/phlo/cli/commands/dataset.py": [
+  "src/phlo/cli/commands/products.py": [
     "PHLO_PROJECT_PATH"
   ],
   "src/phlo/cli/commands/doctor.py": [
@@ -65,8 +65,8 @@
   "src/phlo/config/env.py": [
     "PHLO_PROJECT_PATH"
   ],
-  "src/phlo/dataset_state.py": [
-    "PHLO_DATASET_STATE_STORE"
+  "src/phlo/data_product_state.py": [
+    "PHLO_DATA_PRODUCT_STATE_STORE"
   ],
   "src/phlo/identity/bridge.py": [
     "PHLO_IDENTITY_AUTHORITY_ENABLED"
@@ -139,7 +139,7 @@
   "packages/phlo-api/src/phlo_api/api/v1_admin_identity.py": [
     "PHLO_IDENTITY_AUTHORITY_ENABLED"
   ],
-  "packages/phlo-api/src/phlo_api/api/v1_branch_workflows.py": [
+  "packages/phlo-api/src/phlo_api/api/v1_branches.py": [
     "PHLO_V1_BRANCH_CHECK_JOBS"
   ],
   "packages/phlo-api/src/phlo_api/api/v1_git_review.py": [
@@ -205,7 +205,7 @@
     "PHLO_WAP_BACKFILL_POLL_SECONDS",
     "PHLO_WAP_BACKFILL_TIMEOUT_SECONDS"
   ],
-  "packages/phlo-dagster/src/phlo_dagster/cli_materialize.py": [
+  "packages/phlo-dagster/src/phlo_dagster/cli_run.py": [
     "PHLO_DAGSTER_ACCESS_TOKEN"
   ],
   "packages/phlo-dagster/src/phlo_dagster/framework/definitions.py": [

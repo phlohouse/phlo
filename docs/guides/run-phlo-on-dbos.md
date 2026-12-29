@@ -6,17 +6,15 @@ A [puddle or a pond](run-a-puddle-or-pond.md) uses DBOS from the start. This gui
 
 This is a preview. See [Limits](#limits).
 
-> Phlo 0.20 does not have DBOS yet. Until the next release, [install the newest version](../getting-started/install.md#use-the-newest-version-before-it-is-released).
-
 ## Start a project
 
 This makes a puddle, which needs no Docker:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init notes --stack puddle --template csv-batch
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init notes --stack puddle --template csv-batch
 cd notes
 uv sync
-uv run phlo materialize dlt_events
+uv run phlo run dlt_events
 uv run phlo duckdb query "select * from raw.events limit 10"
 ```
 
@@ -26,19 +24,19 @@ An asset is a table that Phlo builds. Name the one you want:
 
 ```bash
 # One asset
-uv run phlo materialize dlt_orders
+uv run phlo run dlt_orders
 
 # One asset and everything it reads from
-uv run phlo materialize "+daily_revenue"
+uv run phlo run "+daily_revenue"
 
 # One asset and everything that reads it, for two days
-uv run phlo materialize "dlt_orders+" -p 2026-12-01,2026-12-02
+uv run phlo run "dlt_orders+" -p 2026-12-01,2026-12-02
 
 # A group of assets, for a week, carrying on if a day fails
-uv run phlo materialize --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
+uv run phlo run --select group:shop --partition-range 2026-12-01..2026-12-07 --keep-going
 
 # Only show what would run
-uv run phlo materialize "+daily_revenue" --dry-run
+uv run phlo run "+daily_revenue" --dry-run
 ```
 
 Without a day, the latest complete day is loaded. Press Ctrl-C to cancel.
@@ -70,7 +68,7 @@ These arguments on an asset work as on Dagster:
 If the command was killed or the machine restarted, continue where it stopped:
 
 ```bash
-uv run phlo materialize --resume
+uv run phlo run --resume
 ```
 
 Finished assets are not built again. The one that was running starts over.
@@ -121,12 +119,12 @@ It needs no `sudo`. On Linux and macOS it adds a line to your own list of schedu
 A lake normally uses Dagster. To use DBOS there, name it when you create the project:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init shop --stack lake --orchestrator dbos
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack lake --orchestrator dbos
 cd shop
 uv sync
 uv run phlo services init
 uv run phlo services start
-uv run phlo materialize dlt_events
+uv run phlo run dlt_events
 ```
 
 One small service, `dbos-worker`, replaces Dagster's. It runs your schedules and your assets. You type the same commands as above, and they are passed on to it. To follow what it does, run `uv run phlo services logs dbos-worker`.
@@ -143,7 +141,7 @@ wap:
 Everything you name in one command is then published together:
 
 ```text
-$ uv run phlo materialize dlt_events
+$ uv run phlo run dlt_events
 Staging on pipeline-run-dbos-825a6e5e0b184c62884522dfd87f0b4c
 Run 3c5e89cb for 2026-12-21: 1 asset
   dlt_events: started
@@ -159,7 +157,7 @@ Published to main at 81fc6c9f9d5dc45d84166b72622cddf149f3dfb9400736bf7618011352a
 
 [Observatory](set-up-observatory-locally.md) works as it does with Dagster. You can look at assets, runs, checks and schedules, start, retry and cancel runs, and pause a schedule. A few things differ:
 
-- What you start by hand appears under one pipeline, called `materialize`.
+- What you start by hand appears under one job, called **Selected tables**.
 - Cancel stops every run that the same command started.
 - Retry builds only the assets that failed or were skipped. With write-audit-publish, it starts the whole run again.
 

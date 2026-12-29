@@ -1,1 +1,0 @@
-"""Product analytics data contracts."""

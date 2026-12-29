@@ -462,7 +462,7 @@ The keys live in `phlo.capabilities.asset_roles`.
 |---|---|---|
 | `asset_type: ingestion` or `asset_type: transform` | tags | The asset's stage |
 | `table_name` (one table) or `output_tables` (several) | metadata | Tables an ingestion asset lands |
-| `phlo/full_refresh: supported` | tags | The asset can replace its whole table on request (`phlo materialize --full-refresh`) |
+| `phlo/full_refresh: supported` | tags | The asset can replace its whole table on request (`phlo run --full-refresh`) |
 
 ```python
 from phlo.capabilities.asset_roles import ASSET_TYPE_TAG, INGESTION
@@ -483,8 +483,8 @@ has no partition.
 
 ## Offer a source in Observatory
 
-Return a `WorkflowWizardContribution` with `stage="source"` from
-`get_workflow_wizard_contributions()`, and Observatory's Sources page offers it
+Return a `PipelineWizardContribution` with `stage="source"` from
+`get_pipeline_wizard_contributions()`, and Observatory's Sources page offers it
 under **Add a source**. Its `metadata` says how it works:
 
 | Key | Meaning |

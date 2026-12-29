@@ -506,7 +506,7 @@ def test_activation_follows_dbt_default_then_marker(
     assert has_dbt_project(tmp_path) is False
     assert provider_is_active(tmp_path) is True
 
-    dbt_project = tmp_path / "workflows" / "transforms" / "dbt"
+    dbt_project = tmp_path / "dbt"
     dbt_project.mkdir(parents=True)
     (dbt_project / "dbt_project.yml").write_text("name: demo\n")
     assert provider_is_active(tmp_path) is False

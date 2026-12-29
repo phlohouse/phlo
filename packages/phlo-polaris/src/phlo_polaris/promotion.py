@@ -287,7 +287,7 @@ class PolarisSnapshotPromotionCatalog:
         if snapshot_id is None:
             raise PhloTableError(
                 message=f"Table {table_name!r} has no current snapshot to stage as a candidate.",
-                suggestions=["Materialize the table before opening a WAP candidate."],
+                suggestions=["Run the table before opening a WAP candidate."],
             )
         if ref in table.metadata.refs:
             raise ReleaseConflictError(

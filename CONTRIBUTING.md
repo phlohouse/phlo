@@ -91,7 +91,7 @@ regresses, and passes for refactors that preserve it. The binding rules:
 - **Behavioral oracles.** Assert outcomes through public APIs — returned
   data, written files (parsed), exit codes, emitted events, HTTP responses.
 - **No static-artifact mirroring.** Never assert substrings inside checked-in
-  Dockerfiles, workflow YAML, Makefiles, or config templates. Parse them
+  Dockerfiles, pipeline YAML, Makefiles, or config templates. Parse them
   (`yaml.safe_load`, instruction lines) and assert structure, or execute the
   behaviour. Generated output must be parsed or imported, not grepped.
 - **Every test can fail.** No `assert x or not x`, no `exit_code in [0, 1]`,
@@ -166,7 +166,7 @@ Use the [engineering map](docs/contributing/engineering-map.md) to find source
 ownership and generated-file boundaries. `make check` is a broad baseline, not
 the exhaustive acceptance suite; the [verification
 matrix](docs/contributing/verification-matrix.md) lists the additional checks
-for applications, integrations, documentation, workflows, and visible UI work.
+for applications, integrations, documentation, pipelines, and visible UI work.
 
 ## Contributor Licence Agreement
 

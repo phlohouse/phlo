@@ -150,7 +150,7 @@ def check_cmd(local: bool) -> None:
         if status is not None:
             sys.exit(status)
     discover_capabilities()
-    get_active_orchestrator().load_user_workflows()
+    get_active_orchestrator().load_user_pipelines()
 
 
 @approved_group.command("run", cls=PhloCommand)

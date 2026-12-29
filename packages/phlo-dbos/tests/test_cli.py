@@ -1,4 +1,4 @@
-"""``phlo materialize`` and ``phlo status`` in a real project folder, each in its own process."""
+"""``phlo run`` and ``phlo status`` in a real project folder, each in its own process."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from phlo.capabilities.registry import get_capability_registry
 from phlo.cli.commands.why import why_cmd
 from phlo.cli.contract import PhloGroup
 
-from phlo_dbos.cli import backfill, materialize, worker
+from phlo_dbos.cli import backfill, run_assets, worker
 from phlo_dbos.cli import status as status_cmd
 from phlo_dbos.settings import get_settings
 
@@ -28,7 +28,7 @@ from phlo_dbos.settings import get_settings
 def _dbos_cli() -> PhloGroup:
     """Isolated Click group bound to DBOS commands, avoiding global ``phlo_cli`` cache."""
     group = PhloGroup(name="phlo")
-    group.add_command(materialize, "materialize")
+    group.add_command(run_assets, "run")
     group.add_command(backfill, "backfill")
     group.add_command(status_cmd, "status")
     group.add_command(worker, "worker")
@@ -36,7 +36,7 @@ def _dbos_cli() -> PhloGroup:
     return group
 
 
-WORKFLOW = """
+PIPELINE = """
 import time
 from pathlib import Path
 
@@ -91,8 +91,8 @@ asset("daily", body_with_context=wait_on_the_second_day, partitions=PartitionSpe
 @pytest.fixture
 def project(tmp_path):
     (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows" / "shop.py").write_text(WORKFLOW, encoding="utf-8")
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains" / "shop.py").write_text(PIPELINE, encoding="utf-8")
     return tmp_path
 
 
@@ -116,7 +116,7 @@ def _start(project, *arguments: str, every_plugin: bool = False) -> subprocess.P
 
 
 def _phlo(project: Path, *arguments: str) -> tuple[int, str, str]:
-    """Run ``phlo`` in-process against ``project`` with isolated env and workflow state."""
+    """Run ``phlo`` in-process against ``project`` with isolated env and review state."""
     previous_cwd = Path.cwd()
     previous_env = dict(os.environ)
     handlers = list(logging.getLogger().handlers)
@@ -124,7 +124,7 @@ def _phlo(project: Path, *arguments: str) -> tuple[int, str, str]:
     os.environ["PHLO_PROJECT_PATH"] = str(project)
     os.environ.pop("PHLO_DBOS_DATABASE_URL", None)
     for mod in [
-        name for name in list(sys.modules) if name == "workflows" or name.startswith("workflows.")
+        name for name in list(sys.modules) if name == "domains" or name.startswith("domains.")
     ]:
         sys.modules.pop(mod, None)
     get_capability_registry().clear("asset")
@@ -160,12 +160,12 @@ def _until_second_is_running(project) -> None:
 
 
 def test_a_killed_launch_resumes_without_repeating_finished_work(project):
-    process = _start(project, "materialize", "first+")
+    process = _start(project, "run", "first+")
     _until_second_is_running(project)
     process.kill()
     process.communicate()
     (project / "go").touch()
-    code, out, err = _phlo(project, "materialize", "--resume", "--json")
+    code, out, err = _phlo(project, "run", "--resume", "--json")
     assert code == 0, err
     [run] = json.loads(out)["data"]["runs"]
     assert [asset["state"] for asset in run["assets"]] == ["success", "success"]
@@ -181,7 +181,7 @@ def _until_the_second_day(project, process: subprocess.Popen) -> None:
 
 def _killed_on_the_second_day(project) -> str:
     """Kill a launch of two days in the second one; return the launch's id."""
-    process = _start(project, "materialize", "daily", "--partition-range", "2026-01-01..2026-01-02")
+    process = _start(project, "run", "daily", "--partition-range", "2026-01-01..2026-01-02")
     _until_the_second_day(project, process)
     process.kill()
     process.communicate()
@@ -228,7 +228,7 @@ def test_a_day_finished_before_the_kill_keeps_its_result(project, by):
     )
     launch = _killed_on_the_second_day(project)
     if by == "resume":
-        code, _out, err = _phlo(project, "materialize", "--resume")
+        code, _out, err = _phlo(project, "run", "--resume")
     else:
         code, err = _run_as_the_worker_does(project, launch)
     assert code == 0, err
@@ -239,14 +239,14 @@ def test_a_day_finished_before_the_kill_keeps_its_result(project, by):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
 def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
-    process = _start(project, "materialize", "first+")
+    process = _start(project, "run", "first+")
     _until_second_is_running(project)
     process.terminate()
     process.communicate(timeout=60)
     assert _starts_and_stops(project) == (1, 1)
     _code, out, _err = _phlo(project, "status", "--json")
     [launch] = json.loads(out)["data"]["interrupted"]
-    source = project / "workflows" / "shop.py"
+    source = project / "domains" / "shop.py"
     working = source.read_text(encoding="utf-8")
     source.write_text(
         working + "\nimport pathlib, time\n\npathlib.Path('loading').touch()\ntime.sleep(60)\n",
@@ -268,13 +268,13 @@ def test_a_stop_is_told_from_a_death_even_while_the_project_loads(project):
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
 def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     # Every plugin, as installed: any library one imports may take the signal.
-    process = _start(project, "materialize", "first+", every_plugin=True)
+    process = _start(project, "run", "first+", every_plugin=True)
     _until_second_is_running(project)
     process.send_signal(signal.SIGINT)
     out, _err = process.communicate(timeout=60)
     assert process.returncode == 130
     assert "Cancelled" in out
-    code, out, _err = _phlo(project, "materialize", "--resume")
+    code, out, _err = _phlo(project, "run", "--resume")
     assert code == 0 and "Nothing was interrupted" in out
     for asset, status in (("first", "ok"), ("second", "cancelled")):
         _code, out, _err = _phlo(project, "why", asset, "--json")
@@ -299,12 +299,12 @@ def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project, numb
 
 
 def test_failures_dry_runs_and_status_in_json(project):
-    code, out, _err = _phlo(project, "materialize", "first,broken", "--json")
+    code, out, _err = _phlo(project, "run", "first,broken", "--json")
     answer = json.loads(out)
     assert code == 1
     [error] = answer["errors"]
     assert error.startswith("broken: ValueError: no good")
-    code, out, _err = _phlo(project, "materialize", "first+", "--dry-run", "--json")
+    code, out, _err = _phlo(project, "run", "first+", "--dry-run", "--json")
     assert json.loads(out)["data"]["runs"] == [{"partition": None, "assets": ["first", "second"]}]
     code, out, _err = _phlo(project, "status", "--json")
     data = json.loads(out)["data"]
@@ -320,20 +320,20 @@ def test_failures_dry_runs_and_status_in_json(project):
         database.execute("INSERT INTO loads VALUES ('broken', '', ?, 'their-run')", (time.time(),))
     code, out, _err = _phlo(project, "status", "--json")
     assert json.loads(out)["data"]["assets"][0]["state"] == "loaded"
-    code, _out, err = _phlo(project, "materialize", "nothing")
+    code, _out, err = _phlo(project, "run", "nothing")
     assert code == 2 and "nothing" in err
 
 
 def test_status_judges_each_table_by_its_own_limit(project):
     """An old load is stale only where the asset's freshness_hours or cron says so."""
-    source = project / "workflows" / "shop.py"
+    source = project / "domains" / "shop.py"
     text = source.read_text(encoding="utf-8")
     text = text.replace("partitions=None):", "partitions=None, **run):")
     text = text.replace("run=RunSpec(fn=build)", "run=RunSpec(fn=build, **run)")
     text = text.replace('asset("first")', 'asset("first", freshness_hours=(2, 4))')
     text += 'asset("hourly", cron="0 * * * *")\nasset("old")\n'
     source.write_text(text, encoding="utf-8")
-    assert _phlo(project, "materialize", "first,hourly,old")[0] == 0
+    assert _phlo(project, "run", "first,hourly,old")[0] == 0
 
     def freshness(*options: str) -> dict[str, str]:
         code, out, err = _phlo(project, "status", "--json", *options)
@@ -368,23 +368,23 @@ def test_backfill_refuses_a_timeout_that_would_limit_nothing(project):
     assert _built(project) == []
 
 
-def test_status_shows_what_it_can_while_a_workflow_does_not_import(project):
+def test_status_shows_what_it_can_while_a_pipeline_does_not_import(project):
     """Only looking goes on without the broken file; running refuses."""
-    assert _phlo(project, "materialize", "first")[0] == 0
-    (project / "workflows" / "shop.py").write_text("import nothing_here\n", encoding="utf-8")
+    assert _phlo(project, "run", "first")[0] == 0
+    (project / "domains" / "shop.py").write_text("import nothing_here\n", encoding="utf-8")
 
     code, out, err = _phlo(project, "status")
     assert code == 0, err
     assert "first" in out and "success" in out
-    assert "workflows/shop.py does not import" in err.replace("\\", "/")
-    code, _out, err = _phlo(project, "materialize", "first")
+    assert "domains/shop.py does not import" in err.replace("\\", "/")
+    code, _out, err = _phlo(project, "run", "first")
     assert code != 0 and "nothing_here" in err
 
 
 def test_a_full_refresh_is_planned_for_whole_tables_and_only_where_supported(project):
-    code, _out, err = _phlo(project, "materialize", "first", "--full-refresh")
+    code, _out, err = _phlo(project, "run", "first", "--full-refresh")
     assert code == 2 and "No full refresh of first: it does not support it" in err
-    source = project / "workflows" / "shop.py"
+    source = project / "domains" / "shop.py"
     text = source.read_text(encoding="utf-8")
     text = text.replace(
         '            group="g",\n',
@@ -393,10 +393,10 @@ def test_a_full_refresh_is_planned_for_whole_tables_and_only_where_supported(pro
     )
     source.write_text(text, encoding="utf-8")
 
-    code, out, err = _phlo(project, "materialize", "first,daily", "--full-refresh", "--dry-run")
+    code, out, err = _phlo(project, "run", "first,daily", "--full-refresh", "--dry-run")
     assert code == 0, err
     assert "would rebuild from scratch" in out
     # No day: the partitioned asset rebuilds its whole table.
     assert "daily, first" in out and "[" not in out
-    code, _out, err = _phlo(project, "materialize", "daily", "--full-refresh", "-p", "2026-01-01")
+    code, _out, err = _phlo(project, "run", "daily", "--full-refresh", "-p", "2026-01-01")
     assert code == 2 and "not days" in err

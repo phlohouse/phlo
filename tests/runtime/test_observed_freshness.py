@@ -15,8 +15,8 @@ from phlo.capabilities import (
     register_capability,
 )
 from phlo.orchestrators.grouping import group_asset_specs
+from phlo.orchestrators.pipelines import warn_unwatched_freshness
 from phlo.orchestrators.platform_jobs import freshness_events
-from phlo.orchestrators.workflows import warn_unwatched_freshness
 
 NOW = datetime(2026, 12, 25, 12, tzinfo=UTC)
 
@@ -65,8 +65,7 @@ def test_the_table_is_late_after_the_hours_and_not_before() -> None:
 
     assert late(23) == []
     assert late(25) == [
-        "sales should materialize at least every 24 hours; "
-        "it last materialized 2026-12-24T11:00+00:00."
+        "sales should run at least every 24 hours; it last ran 2026-12-24T11:00+00:00."
     ]
 
 
@@ -127,7 +126,7 @@ def test_a_watched_model_still_runs_in_one_step_with_its_group() -> None:
 def test_a_table_that_no_asset_writes_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     said: list[str] = []
     monkeypatch.setattr(
-        "phlo.orchestrators.workflows.logger.warning", lambda _, table: said.append(table)
+        "phlo.orchestrators.pipelines.logger.warning", lambda _, table: said.append(table)
     )
     writer("sales")
     watch(24)

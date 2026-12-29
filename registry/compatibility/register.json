@@ -213,7 +213,7 @@
       "subject": "phlo dataset show",
       "change": "removed",
       "removed_in": "0.21.0",
-      "replacement": "phlo dataset inspect",
+      "replacement": "phlo products inspect",
       "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
       "without_deprecation": true
     },
@@ -330,7 +330,7 @@
       "subject": "phlo validate-workflow",
       "change": "removed",
       "removed_in": "0.21.0",
-      "replacement": "phlo workflow check (accepts a folder)",
+      "replacement": "phlo pipeline check (accepts a folder)",
       "decision": "Maintainer decision 2026-12-18: pre-1.0 with no users outside the maintainer, so CLI commands were renamed outright to one name per concept (one verb for listing, `inspect` for one item's details), with no aliases.",
       "without_deprecation": true
     },
@@ -354,7 +354,7 @@
     },
     {
       "surface": "cli",
-      "subject": "phlo workflow check <workflow_file>",
+      "subject": "phlo pipeline check <workflow_file>",
       "change": "changed",
       "changed_in": "0.21.0",
       "replacement": "Also accepts a folder and checks every workflow file in it.",
@@ -809,6 +809,159 @@
       "removed_in": "0.21.0",
       "replacement": "An asset that calls publish_marts_to_postgres names the tables to publish.",
       "decision": "It wrote publishing.yaml, which nothing read. Pre-1.0 with no users outside the maintainer.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo products",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset list",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo products list",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset transition",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo products transition",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset migrate-overlay",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Nothing: the old overlay file is no longer read.",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset migrate-overlay apply",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Nothing: the old overlay file is no longer read.",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset migrate-overlay discard",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Nothing: the old overlay file is no longer read.",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dataset migrate-overlay plan",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Nothing: the old overlay file is no longer read.",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo dev --workflows-path",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo dev --domains-path",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo materialize",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo run",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo workflow",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo pipeline",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo workflow check",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo pipeline check",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo workflow create",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "phlo pipeline create",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/authoring/workflows",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "GET /api/v1/authoring/pipelines",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/datasets",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "GET /api/v1/data-products/declared",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/assets/{asset_id}/materialize",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/assets/{asset_id}/run",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/authoring/workflows",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/authoring/pipelines",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/authoring/workflows/validate",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "POST /api/v1/authoring/pipelines/validate",
+      "decision": "ADR 0223 (2026-12-29): one folder for each domain and one word for each thing. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases. `phlo migrate domains` moves a project.",
       "without_deprecation": true
     }
   ]

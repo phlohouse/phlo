@@ -125,7 +125,7 @@ class PostgresCompiler(GovernanceCompiler):
     The role ``analyst`` becomes the Postgres role ``phlo_analyst``, which has
     no sign-in of its own: a database administrator grants it to people.
 
-    Maps canonical dataset actions onto table, schema, and predefined-role
+    Maps canonical table actions onto table, schema, and predefined-role
     grants: ``schema.table`` grants on one table, ``schema.*`` grants USAGE
     plus ALL TABLES plus default privileges, and ``*`` grants the PG14+
     predefined ``pg_read_all_data``/``pg_write_all_data`` roles.
@@ -133,16 +133,16 @@ class PostgresCompiler(GovernanceCompiler):
 
     POSTGRES_POLICY_PAIRS = frozenset(
         {
-            ("dataset.read", "dataset"),
-            ("dataset.query", "dataset"),
-            ("dataset.write", "dataset"),
+            ("table.read", "table"),
+            ("table.query", "table"),
+            ("table.write", "table"),
         }
     )
 
     ACTION_MAPPING: dict[str, tuple[str, ...]] = {
-        "dataset.read": ("SELECT",),
-        "dataset.query": ("SELECT",),
-        "dataset.write": ("INSERT", "UPDATE", "DELETE"),
+        "table.read": ("SELECT",),
+        "table.query": ("SELECT",),
+        "table.write": ("INSERT", "UPDATE", "DELETE"),
     }
 
     _READ_ALL_ROLE = "pg_read_all_data"
@@ -219,9 +219,7 @@ class PostgresCompiler(GovernanceCompiler):
         return artifacts
 
     def _all_data_artifact(self, role_name: str, policy: PolicyRule) -> BackendArtifact:
-        predefined = (
-            self._WRITE_ALL_ROLE if policy.action == "dataset.write" else self._READ_ALL_ROLE
-        )
+        predefined = self._WRITE_ALL_ROLE if policy.action == "table.write" else self._READ_ALL_ROLE
         return self._artifact(
             name=f"{role_name}__*__{predefined}",
             statement=f"GRANT {predefined} TO {role_name}",
@@ -522,9 +520,9 @@ class MinioCompiler(GovernanceCompiler):
         {
             ("object.read", "object"),
             ("object.write", "object"),
-            ("dataset.read", "dataset"),
-            ("dataset.query", "dataset"),
-            ("dataset.write", "dataset"),
+            ("table.read", "table"),
+            ("table.query", "table"),
+            ("table.write", "table"),
         }
     )
 
@@ -537,10 +535,10 @@ class MinioCompiler(GovernanceCompiler):
 
     ACTION_MAPPING: dict[str, tuple[str, ...]] = {
         "object.read": READ_ACTIONS,
-        "dataset.read": READ_ACTIONS,
-        "dataset.query": READ_ACTIONS,
+        "table.read": READ_ACTIONS,
+        "table.query": READ_ACTIONS,
         "object.write": WRITE_ACTIONS,
-        "dataset.write": WRITE_ACTIONS,
+        "table.write": WRITE_ACTIONS,
     }
 
     @property
@@ -563,7 +561,7 @@ class MinioCompiler(GovernanceCompiler):
 
     def _objects(self, policy: PolicyRule, context: CompilerContext) -> dict[str, list[str]]:
         """The objects that a rule is about, as patterns for each bucket."""
-        if policy.resource_type == "dataset":
+        if policy.resource_type == "table":
             found = _table_folders(policy.resource_id_pattern, context.table_roots)
         else:
             bucket, _, prefix = policy.resource_id_pattern.partition("/")
@@ -735,10 +733,10 @@ class NessieCompiler(GovernanceCompiler):
         {
             ("catalog.read", "catalog"),
             ("catalog.manage", "catalog"),
-            ("dataset.read", "dataset"),
-            ("dataset.query", "dataset"),
-            ("dataset.write", "dataset"),
-            ("dataset.publish", "dataset"),
+            ("table.read", "table"),
+            ("table.query", "table"),
+            ("table.write", "table"),
+            ("table.publish", "table"),
         }
     )
 
@@ -753,10 +751,10 @@ class NessieCompiler(GovernanceCompiler):
             "READ_ENTITY_VALUE",
             "READ_LOG",
         ),
-        "dataset.read": ("VIEW_REFERENCE", "READ_ENTITY_VALUE"),
-        "dataset.query": ("VIEW_REFERENCE", "READ_ENTITY_VALUE"),
-        "dataset.write": ("UPDATE_ENTITY_VALUE",),
-        "dataset.publish": ("UPDATE_REFERENCE",),
+        "table.read": ("VIEW_REFERENCE", "READ_ENTITY_VALUE"),
+        "table.query": ("VIEW_REFERENCE", "READ_ENTITY_VALUE"),
+        "table.write": ("UPDATE_ENTITY_VALUE",),
+        "table.publish": ("UPDATE_REFERENCE",),
     }
 
     @property
@@ -829,7 +827,7 @@ class NessieCompiler(GovernanceCompiler):
     ) -> str:
         ops_clause = "op in [" + ",".join(f"'{op}'" for op in ops) + "]"
         clauses = [ops_clause, f"role=='{role_name}'"]
-        if policy.resource_type == "dataset":
+        if policy.resource_type == "table":
             resource = policy.resource_id_pattern
             _validate_sql_resource_pattern(resource, "resource_id")
             # CEL matches() is a partial (unanchored) match; anchor so a scoped
@@ -935,9 +933,9 @@ class TrinoCompiler(GovernanceCompiler):
 # What Observatory, the API and the command line check themselves.
 SURFACE_ONLY_POLICY_PAIRS = frozenset(
     {
-        ("dataset.query", "project"),
-        ("dataset.write", "dataset"),
-        ("dataset.publish", "dataset"),
+        ("table.query", "project"),
+        ("table.write", "table"),
+        ("table.publish", "table"),
         ("asset.read", "asset"),
         ("asset.execute", "asset"),
         ("asset.manage", "asset"),

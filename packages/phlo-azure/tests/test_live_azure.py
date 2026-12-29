@@ -134,7 +134,7 @@ def project() -> Iterator[LiveProject]:
         project.start(ready_timeout=900)
         # phlo never creates the project's container; the user brings it.
         _service_client(project).create_container(CONTAINER)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

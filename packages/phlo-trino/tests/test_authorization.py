@@ -55,10 +55,10 @@ class TestCommandClassification:
 
     def test_resource_mapping(self) -> None:
         """Commands should map to correct resources."""
-        assert COMMAND_RESOURCE_MAP["trino.query"] == "dataset"
-        assert COMMAND_RESOURCE_MAP["trino"] == "dataset"
+        assert COMMAND_RESOURCE_MAP["trino.query"] == "table"
+        assert COMMAND_RESOURCE_MAP["trino"] == "table"
 
     def test_action_mapping(self) -> None:
         """Commands should map to correct actions."""
-        assert COMMAND_ACTION_MAP["trino.query"] == "dataset.query"
-        assert COMMAND_ACTION_MAP["trino"] == "dataset.query"
+        assert COMMAND_ACTION_MAP["trino.query"] == "table.query"
+        assert COMMAND_ACTION_MAP["trino"] == "table.query"

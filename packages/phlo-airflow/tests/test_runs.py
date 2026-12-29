@@ -1,4 +1,4 @@
-"""Selection and run planning for ``phlo materialize`` on Airflow."""
+"""Selection and run planning for ``phlo run`` on Airflow."""
 
 from __future__ import annotations
 

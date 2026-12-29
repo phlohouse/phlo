@@ -131,9 +131,9 @@ def process_operation_control_app(
         enforce_rate_limit(payload["subject"], "proof-rate")
         return {"accepted": True}
 
-    @app.post("/workflow")
-    def workflow(payload: dict[str, Any]):
-        with operation_exclusion("workflow_apply", "project-files"):
+    @app.post("/pipeline")
+    def pipeline(payload: dict[str, Any]):
+        with operation_exclusion("pipeline_apply", "project-files"):
             if payload.get("hold"):
                 entered.set()
                 if not release.wait(20):

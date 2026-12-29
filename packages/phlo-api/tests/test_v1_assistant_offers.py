@@ -22,7 +22,7 @@ AFTER = "import phlo\n\nx = 1\n"
 ADMIN = "test:admin"
 NOT_DONE = {"dismissed": False, "change": None, "job": None, "why": "It helps."}
 FILE = {
-    "path": "workflows/shop.py",
+    "path": "domains/shop.py",
     "model": None,
     "before": BEFORE,
     "content": AFTER,
@@ -42,7 +42,7 @@ def root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     )
     for path, text in {
         "phlo.yaml": "name: shop\n",
-        "workflows/shop.py": "import phlo\npassword = 'hunter2hunter2'\n",
+        "domains/shop.py": "import phlo\npassword = 'hunter2hunter2'\n",
         "source/2026-12-20.csv": "id,name\n1,Ada\n",
         ".phlo/secrets/.env": "KEY=x\n",
     }.items():
@@ -103,7 +103,7 @@ def _get(client: TestClient, path: str) -> Any:
 
 def test_who_may_read_which_files(root: Path) -> None:
     analyst, operator, admin = map(authenticated_client, ("analyst", "operator", "admin"))
-    for path in ("?env=dev", "/text?env=dev&path=workflows/shop.py", "/search?env=dev&text=phlo"):
+    for path in ("?env=dev", "/text?env=dev&path=domains/shop.py", "/search?env=dev&text=phlo"):
         assert _get(analyst, path).status_code == 403
         assert _get(operator, path).status_code == 200
     # The rows of a source can be what the tables hide.
@@ -117,11 +117,11 @@ def test_no_password_leaves_with_a_file(root: Path) -> None:
     listed = _get(admin, "?env=dev").json()
     assert [(item["path"], item["code"]) for item in listed["items"] if not item["folder"]] == [
         ("phlo.yaml", True),
+        ("domains/shop.py", True),
         ("source/2026-12-20.csv", False),
-        ("workflows/shop.py", True),
     ]
     assert _get(admin, "/text?env=dev&path=.phlo/secrets/.env").status_code == 404
-    for path in ("/text?env=dev&path=workflows/shop.py", "/search?env=dev&text=password"):
+    for path in ("/text?env=dev&path=domains/shop.py", "/search?env=dev&text=password"):
         found = _get(admin, path)
         assert "password" in found.text
         assert "hunter2" not in found.text

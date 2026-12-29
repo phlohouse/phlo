@@ -189,7 +189,7 @@ def test_resolve_dbt_runtime_config_defaults_to_main_catalog() -> None:
 
 
 def test_resolve_dbt_runtime_config_uses_project_profile_name(tmp_path, monkeypatch) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     project_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text(
         'name: "workshop_transforms"\nprofile: "workshop_transforms"\n',
@@ -281,7 +281,7 @@ def test_ensure_dbt_profile_uses_runtime_target_and_ref(tmp_path) -> None:
 
 
 def test_resolve_dbt_profile_name_prefers_project_declaration(tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     project_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text(
         'name: "workshop_transforms"\nprofile: "workshop_transforms"\n',
@@ -297,8 +297,8 @@ def test_resolve_dbt_profile_name_falls_back_when_project_missing(tmp_path) -> N
 
 def test_multi_project_resolves_per_project_schema(monkeypatch, tmp_path) -> None:
     """Multi-project activation isolates each domain in {project}_{schema}."""
-    sales = tmp_path / "workflows" / "sales" / "transforms" / "dbt"
-    finance = tmp_path / "workflows" / "finance" / "transforms" / "dbt"
+    sales = tmp_path / "domains" / "sales" / "transform" / "dbt"
+    finance = tmp_path / "domains" / "finance" / "transform" / "dbt"
     for project, name in ((sales, "sales_domain"), (finance, "finance_domain")):
         project.mkdir(parents=True)
         (project / "dbt_project.yml").write_text(f"name: {name}\nprofile: phlo\n", encoding="utf-8")
@@ -316,8 +316,8 @@ def test_multi_project_resolves_per_project_schema(monkeypatch, tmp_path) -> Non
 
 
 def test_shared_schema_flag_disables_per_project_isolation(monkeypatch, tmp_path) -> None:
-    sales = tmp_path / "workflows" / "sales" / "transforms" / "dbt"
-    finance = tmp_path / "workflows" / "finance" / "transforms" / "dbt"
+    sales = tmp_path / "domains" / "sales" / "transform" / "dbt"
+    finance = tmp_path / "domains" / "finance" / "transform" / "dbt"
     for project, name in ((sales, "sales_domain"), (finance, "finance_domain")):
         project.mkdir(parents=True)
         (project / "dbt_project.yml").write_text(f"name: {name}\nprofile: phlo\n", encoding="utf-8")
@@ -331,7 +331,7 @@ def test_shared_schema_flag_disables_per_project_isolation(monkeypatch, tmp_path
 
 
 def test_single_project_keeps_shared_schema(monkeypatch, tmp_path) -> None:
-    sales = tmp_path / "workflows" / "sales" / "transforms" / "dbt"
+    sales = tmp_path / "domains" / "sales" / "transform" / "dbt"
     sales.mkdir(parents=True)
     (sales / "dbt_project.yml").write_text("name: sales_domain\nprofile: phlo\n")
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))

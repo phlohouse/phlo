@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
-WORKFLOW = '''"""Files dropped into the project, an SFTP site, the object store and a mailbox."""
+PIPELINE = '''"""Files dropped into the project, an SFTP site, the object store and a mailbox."""
 
 import phlo
 
@@ -98,7 +98,9 @@ def project() -> Iterator[LiveProject]:
     suffix = uuid.uuid4().hex[:6]
     sftp, imap = f"files-sftp-{suffix}", f"files-imap-{suffix}"
     with live_project("files", dev=True, packages=["phlo-files"]) as project:
-        project.write("workflows/ingestion/files_sources.py", WORKFLOW.format(sftp=sftp, imap=imap))
+        project.write(
+            "domains/files_sources/ingest/files_sources.py", PIPELINE.format(sftp=sftp, imap=imap)
+        )
         project.write("inbox/notes.txt", "first note\n")
         project.write("inbox/people.csv", "id,name\n1,Ada\n2,Grace\n")
         project.write("inbox/reports/q1.log", "2026-12-01T10:00:00Z ERROR disk full\n")
@@ -146,7 +148,7 @@ def _scalar(project: LiveProject, sql: str) -> str:
 
 
 def test_folder_files_are_catalogued_and_extracted(project: LiveProject) -> None:
-    project.phlo("materialize", "--select", "files_inbox+", timeout=900)
+    project.phlo("run", "--select", "files_inbox+", timeout=900)
     files = {
         row[0]: row[1:]
         for row in _query(
@@ -206,7 +208,7 @@ def test_sftp_location_with_a_secret_password(project: LiveProject) -> None:
         name for name in _docker("ps", "--format", "{{.Names}}").split() if "files-sftp" in name
     )
     _docker("exec", sftp, "sh", "-c", "printf 'id\\n7\\n' > /home/partner/upload/batch.csv")
-    project.phlo("materialize", "--select", "files_partner+", timeout=900)
+    project.phlo("run", "--select", "files_partner+", timeout=900)
     assert _query(project, "select path, status from iceberg.raw.partner_files") == [
         ["batch.csv", "parsed"]
     ]
@@ -224,7 +226,7 @@ def test_object_store_location(project: LiveProject) -> None:
     if not store.exists("landing"):
         store.mkdir("landing")
     store.pipe("landing/incoming/hello.txt", b"hello object store\n")
-    project.phlo("materialize", "--select", "files_landing+", timeout=900)
+    project.phlo("run", "--select", "files_landing+", timeout=900)
     assert (
         _scalar(project, "select text from iceberg.raw.landing_file_content")
         == "hello object store"
@@ -252,7 +254,7 @@ def test_imap_mailbox_messages_and_attachments(project: LiveProject) -> None:
             if time.time() > deadline:
                 raise
             time.sleep(2)
-    project.phlo("materialize", "--select", "files_mail+", timeout=900)
+    project.phlo("run", "--select", "files_mail+", timeout=900)
     rows = _query(
         project,
         "select name, parser, json_extract_scalar(metadata, '$.subject'), parent_file_id is null "

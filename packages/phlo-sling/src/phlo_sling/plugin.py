@@ -9,7 +9,7 @@ Classes:
     SlingAssetProvider: Provides Sling replication assets to the Phlo runtime.
     SlingIngestionProvider: Provides Sling-based ingestion capabilities.
 Loaded through the phlo plugin entry-point mechanism at startup rather than imported directly.
-Contributes Sling asset and ingestion providers plus wizard workflows via phlo.capabilities.specs.
+Contributes Sling asset and ingestion providers plus wizard pipelines via phlo.capabilities.specs.
 """
 
 from __future__ import annotations
@@ -19,36 +19,37 @@ from pathlib import Path
 from typing import Any
 
 from phlo.capabilities import (
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
 from phlo.capabilities.specs import (
     AssetCheckSpec,
     AssetSpec,
     ExportDestinationSpec,
+    PipelineAuthoringSpec,
     ResourceSpec,
-    WorkflowAuthoringSpec,
 )
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
+    IngestionPipeline,
     IngestionProviderPlugin,
-    IngestionWorkflow,
+    PipelineFinding,
     PluginMetadata,
     ResourceProviderPlugin,
-    WorkflowFinding,
 )
+from phlo.project_layout import INGEST, part_of
 
 from phlo_sling.decorator import clear_sling_assets, get_sling_assets
 from phlo_sling.registry import SLING_INGESTION_SUPPORT
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for Sling."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for Sling."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="sling.replication-source",
             package="phlo-sling",
             stage="source",
@@ -56,38 +57,38 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             description="Replicate database or file streams into a managed Phlo table.",
             required_capabilities=["table_store"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="domain",
                     label="Domain",
                     required=True,
-                    description="Workflow domain, such as customers or billing.",
+                    description="Pipeline domain, such as customers or billing.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="source_name",
                     label="Source name",
                     required=True,
                     description="Sling source connection name.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="source_stream",
                     label="Source stream",
                     required=True,
                     description="Stream, table, or file path to replicate.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="table_name",
                     label="Table name",
                     required=True,
                     description="Destination table and generated asset name.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Unique key",
                     required=True,
                     default="id",
                     description="Column used for incremental replication and deduplication.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="replication_mode",
                     label="Replication mode",
                     field_type="select",
@@ -96,21 +97,21 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     options=["incremental", "full-refresh", "snapshot"],
                     description="How Sling should keep the target table in sync.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="update_key",
                     label="Update key",
                     required=False,
                     description="Timestamp or incrementing column; required for incremental mode.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schedule",
                     label="Schedule",
                     default="0 2 * * *",
                     description="Cron schedule for the generated replication asset.",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-api workflow wizard Sling scaffold"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-api pipeline wizard Sling scaffold"},
         )
     ]
 
@@ -231,37 +232,37 @@ class SlingIngestionProvider(IngestionProviderPlugin):
 
         return phlo_sling_replication
 
-    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
-        """Check the replications a workflow file defines."""
-        from phlo_sling.workflow_checks import check_sling_workflow
+    def check_pipeline(self, pipeline: IngestionPipeline) -> Iterable[PipelineFinding]:
+        """Check the replications a pipeline file defines."""
+        from phlo_sling.pipeline_checks import check_sling_pipeline
 
-        return check_sling_workflow(workflow)
+        return check_sling_pipeline(pipeline)
 
     def get_asset_retriever(self) -> Callable[[], list[Any]]:
         """Return callable that lists registered replication assets."""
         return get_sling_assets
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
-        """Return workflow wizard contributions exposed by Sling."""
-        return get_workflow_wizard_contributions()
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
+        """Return pipeline wizard contributions exposed by Sling."""
+        return get_pipeline_wizard_contributions()
 
-    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
-        """Return workflow authoring capabilities exposed by Sling."""
+    def get_pipeline_authoring_providers(self) -> list[PipelineAuthoringSpec]:
+        """Return pipeline authoring capabilities exposed by Sling."""
         return [
-            WorkflowAuthoringSpec(
+            PipelineAuthoringSpec(
                 name="sling",
-                provider=SlingWorkflowAuthoringProvider(),
+                provider=SlingPipelineAuthoringProvider(),
                 metadata={"contribution_id": "sling.replication-source"},
             )
         ]
 
 
-class SlingWorkflowAuthoringProvider:
-    """Create Sling-backed replication workflow files."""
+class SlingPipelineAuthoringProvider:
+    """Create Sling-backed replication pipeline files."""
 
-    def create_workflow(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
+    def create_pipeline(self, *, project_root: Path, request: Mapping[str, Any]) -> dict[str, Any]:
         """Write the Sling ingestion asset module and replication config for
-        a new workflow, returning created files and next steps.
+        a new pipeline, returning created files and next steps.
 
         Raises: ValueError when required values are missing or the requested
         contribution is not Sling's; FileExistsError when target files exist.
@@ -292,7 +293,7 @@ class SlingWorkflowAuthoringProvider:
 
         if not domain or not table or not source_name or not source_stream or not primary_key:
             raise ValueError(
-                "Sling workflow creation requires domain, table_name, source_name, source_stream, and unique_key."
+                "Sling pipeline creation requires domain, table_name, source_name, source_stream, and unique_key."
             )
         if replication_mode == "incremental" and not update_key:
             raise ValueError(
@@ -300,7 +301,7 @@ class SlingWorkflowAuthoringProvider:
                 "incrementing column. Set update_key or choose full-refresh or snapshot."
             )
 
-        asset_path = project_root / "workflows" / "ingestion" / domain / f"{table}_sling.py"
+        asset_path = project_root / part_of(domain, INGEST) / f"{table}_sling.py"
         asset_path.parent.mkdir(parents=True, exist_ok=True)
         if asset_path.exists():
             raise FileExistsError(f"Files already exist:\n  - {asset_path}")
@@ -320,19 +321,19 @@ class SlingWorkflowAuthoringProvider:
         )
         files = [str(asset_path.relative_to(project_root))]
         return {
-            "workflow_type": "ingestion",
+            "pipeline_type": "ingestion",
             "provider": "sling",
             "domain": domain,
             "table": table,
             "files": files,
             "next_steps": [
-                f"Review workflow: {files[0]}",
+                f"Review pipeline: {files[0]}",
                 "Restart active services if needed: phlo services restart",
-                f"Materialize: phlo materialize sling_{table}",
+                f"Run: phlo run sling_{table}",
                 "Inspect status: phlo status",
             ],
-            # The workflow file is checked by phlo's shared workflow validation.
-            "metadata": {"validate": {"workflows": files}},
+            # The pipeline file is checked by phlo's shared pipeline validation.
+            "metadata": {"validate": {"pipelines": files}},
         }
 
 
@@ -375,4 +376,4 @@ def _slug(value: str) -> str:
     import re
 
     slug = re.sub(r"[^a-zA-Z0-9_]+", "_", value.strip().lower()).strip("_")
-    return slug or "workflow"
+    return slug or "pipeline"

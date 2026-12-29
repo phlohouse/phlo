@@ -61,7 +61,7 @@ def project() -> Iterator[LiveProject]:
         project.start(ready_timeout=900)
         # phlo never creates the project's bucket; the user brings it.
         _bucket_store(project).create_dir(BUCKET)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

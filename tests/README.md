@@ -5,7 +5,7 @@ belongs to one package.
 
 ```text
 tests/                     cross-package behaviour only
-  audit/ capabilities/ cli/ compliance/ data/ dataset/ governance/
+  audit/ capabilities/ cli/ compliance/ data/ data product/ governance/
   observability/ operations/ plugins/ runtime/ scripts/ security/ tooling/
   contracts/               cross-package contract harnesses (integration-marked)
   integration/             cross-package end-to-end tests needing a live stack

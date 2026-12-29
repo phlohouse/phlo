@@ -322,7 +322,7 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
 
 _ASKED_IN = {
     "v1_job_launch": "someone in Observatory",
-    "materialize_asset": "someone in Observatory",
+    "run_asset": "someone in Observatory",
     "retry_failed_run": "someone who tried it again",
     "v1_branch_check": "a check of a branch",
 }

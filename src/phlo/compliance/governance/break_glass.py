@@ -1,6 +1,6 @@
 """Break-glass emergency access handling.
 
-Provides expedited access review workflows for urgent situations
+Provides expedited access review pipelines for urgent situations
 where normal approval timelines cannot be met.
 """
 
@@ -71,7 +71,7 @@ class BreakGlassApproval:
 class BreakGlassManager:
     """Manages break-glass emergency access requests.
 
-    Break-glass requests bypass normal approval workflows but
+    Break-glass requests bypass normal approval pipelines but
     require post-hoc review and have time-limited validity.
     """
 

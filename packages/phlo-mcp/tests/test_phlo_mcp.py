@@ -93,7 +93,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
             return _FakeResponse(
                 {
                     "scope": "project",
-                    "items": [{"id": "op-123", "kind": "workflow.apply", "status": "failed"}],
+                    "items": [{"id": "op-123", "kind": "pipeline.apply", "status": "failed"}],
                     "next_cursor": None,
                 }
             )
@@ -191,7 +191,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     assert client.get_services()[0]["name"] == "dagster"
     assert client.get_service_info("dagster")["name"] == "dagster"
     assert (
-        client.list_operations(status="failed", kind="workflow.apply", query="orders", limit=2)[
+        client.list_operations(status="failed", kind="pipeline.apply", query="orders", limit=2)[
             "items"
         ][0]["id"]
         == "op-123"
@@ -224,7 +224,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     assert "http://example.test/api/v1/observability/health" in seen_urls
     assert seen_params[seen_urls.index("http://example.test/api/v1/operations")] == {
         "status": "failed",
-        "kind": "workflow.apply",
+        "kind": "pipeline.apply",
         "q": "orders",
         "limit": 2,
     }
@@ -456,7 +456,7 @@ def test_create_server_registers_expected_tools() -> None:
         "list_environments",
         "list_assets",
         "get_asset",
-        "list_workflows",
+        "list_pipelines",
         "list_templates",
         "lint_project",
         "run_doctor",
@@ -1085,7 +1085,7 @@ def test_install_snippet_runs_the_server_through_uv_for_a_uv_project(tmp_path, m
     (tmp_path / "pyproject.toml").write_text("[project]\n")
     assert cli_plugin._server_launch(tmp_path)["command"] == "/bin/phlo"
 
-    subfolder = tmp_path / "workflows"
+    subfolder = tmp_path / "domains"
     subfolder.mkdir()
     expected = ["run", "--directory", str(tmp_path), "phlo"]
     (tmp_path / "pyproject.toml").write_text("[project]\n[tool.uv]\n")

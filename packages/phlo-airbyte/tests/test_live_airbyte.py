@@ -49,7 +49,7 @@ PORT = 8000
 API = f"http://127.0.0.1:{PORT}/api/public/v1"
 USERS = 50
 DAGSTER = ("dagster", "dagster-code", "dagster-daemon")
-WORKFLOW = '''"""Airbyte connection synced by phlo."""
+PIPELINE = '''"""Airbyte connection synced by phlo."""
 
 import phlo
 
@@ -282,7 +282,8 @@ def project(airbyte: Airbyte) -> Iterator[tuple[LiveProject, str]]:
             },
         )["connectionId"]
         project.write(
-            "workflows/ingestion/airbyte_faker.py", WORKFLOW.format(connection_id=connection)
+            "domains/airbyte_faker/ingest/airbyte_faker.py",
+            PIPELINE.format(connection_id=connection),
         )
         yield project, connection
 
@@ -304,5 +305,5 @@ def test_the_asset_syncs_the_connection_into_the_lakehouse(
     project: tuple[LiveProject, str],
 ) -> None:
     live, _connection = project
-    live.phlo("materialize", "--select", "airbyte/faker_users", timeout=1800)
+    live.phlo("run", "--select", "airbyte/faker_users", timeout=1800)
     assert _query(live, "select count(*) from iceberg.airbyte.users") == [[str(USERS)]]

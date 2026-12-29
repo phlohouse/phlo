@@ -39,7 +39,7 @@ def _project(
     registry.clear("asset")
     registry.register("asset", model("orders", unique_key=["id"]))
     monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
-    monkeypatch.setattr(orchestrator, "load_user_workflows", lambda: None, raising=False)
+    monkeypatch.setattr(orchestrator, "load_user_pipelines", lambda: None, raising=False)
     lake.build(LIVE, "orders", ORDERS)
     orchestrator.builds["orders"] = ORDERS.replace("10.5", "12.25")
     yield

@@ -31,7 +31,7 @@ The database does not share files. These work only with one copy of the API, bec
 - proposed checks, and opening pull requests for them
 - [promoting code from staging](staging-promotions.md)
 
-Creating workflows works with several copies only if they all use the same project folder on a shared disk.
+Creating pipelines works with several copies only if they all use the same project folder on a shared disk.
 
 Do not run maintenance from the command line and through the API on the same table at the same time.
 
@@ -44,7 +44,7 @@ Do not run maintenance from the command line and through the API on the same tab
 | Too many requests | `429`. At most 4,096 pairs of person and action are counted at once; one that is idle for 60 seconds makes room. |
 | The audit log | Each copy writes its own files, and waits for the disk before it answers. Collect the files of every copy. |
 | The change worked but could not be logged | `mutation_succeeded_audit_failed`. Phlo does not run it again. |
-| Windows without WSL | Creating workflows from Observatory is not possible, and answers `501` |
+| Windows without WSL | Creating pipelines from Observatory is not possible, and answers `501` |
 
 Back the database up with your other PostgreSQL databases. Do not delete rows of unfinished actions to get rid of a conflict: they are what stops the action from running twice.
 

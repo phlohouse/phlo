@@ -12,18 +12,18 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
-from scripts.generate_fixtures import MAX_FILES_PER_HOUR, generate
-from workflows.ingest import devices  # noqa: F401 - import registers reference assets
-from workflows.ingest.corrections import read_corrections
-from workflows.ingest.readings import read_readings
-from workflows.quality.operational import (
+from domains.telemetry.checks.operational import (
     assert_duplicate_ratio_within_threshold,
     assert_file_count_within_threshold,
     assert_registered_devices_only,
     assert_sequence_monotonic,
 )
-from workflows.schedules import telemetry as telemetry_schedules
-from workflows.schemas.telemetry import TelemetryReadingSchema
+from domains.telemetry.ingest import devices  # noqa: F401  # reason: import registers reference assets
+from domains.telemetry.ingest.corrections import read_corrections
+from domains.telemetry.ingest.readings import read_readings
+from domains.telemetry.schedules import telemetry as telemetry_schedules
+from domains.telemetry.schemas import TelemetryReadingSchema
+from scripts.generate_fixtures import MAX_FILES_PER_HOUR, generate
 
 DAY = "2026-08-20"
 
@@ -184,27 +184,37 @@ def test_schedules_cover_ingestion_repair_fleet_and_default_to_stopped() -> None
 
 
 def test_dbt_models_implement_dedup_repair_and_publication() -> None:
-    root = Path(__file__).resolve().parents[1] / "workflows"
+    root = Path(__file__).resolve().parents[1] / "domains"
 
-    dedup = (root / "normalize/models/telemetry_dedup.sql").read_text(encoding="utf-8")
+    dedup = (root / "telemetry/transform/normalize/telemetry_dedup.sql").read_text(encoding="utf-8")
     assert "row_number() over (" in dedup and "partition by r.message_id" in dedup
     assert "coalesce(c.corrected_temperature_c, v.temperature_c)" in dedup
     assert "v.ingested_from_hour > v.event_hour as arrived_late" in dedup
     assert "_phlo_ingested_at desc" in dedup
 
-    health = (root / "aggregate/models/device_health_hourly.sql").read_text(encoding="utf-8")
+    health = (root / "telemetry/transform/aggregate/device_health_hourly.sql").read_text(
+        encoding="utf-8"
+    )
     assert "group by device_id, site_id, event_hour" in health
-    fleet = (root / "aggregate/models/fleet_daily_summary.sql").read_text(encoding="utf-8")
+    fleet = (root / "telemetry/transform/aggregate/fleet_daily_summary.sql").read_text(
+        encoding="utf-8"
+    )
     assert "completeness_ratio" in fleet and "active_devices" in fleet
 
-    current = (root / "publish/models/device_health_current.sql").read_text(encoding="utf-8")
+    current = (root / "telemetry/transform/publish/device_health_current.sql").read_text(
+        encoding="utf-8"
+    )
     assert "row_number() over (partition by device_id order by event_hour desc)" in current
-    report = (root / "publish/models/site_daily_report.sql").read_text(encoding="utf-8")
+    report = (root / "telemetry/transform/publish/site_daily_report.sql").read_text(
+        encoding="utf-8"
+    )
     assert "ref('stg_sites')" in report
 
-    project = (root / "transforms/dbt/dbt_project.yml").read_text(encoding="utf-8")
-    assert '"../../normalize/models"' in project
-    assert '"../../aggregate/models"' in project
-    assert '"../../publish/models"' in project
-    normalize_tests = (root / "normalize/models/schema.yml").read_text(encoding="utf-8")
+    project = (root.parent / "dbt/dbt_project.yml").read_text(encoding="utf-8")
+    assert '"../domains/telemetry/transform/normalize"' in project
+    assert '"../domains/telemetry/transform/aggregate"' in project
+    assert '"../domains/telemetry/transform/publish"' in project
+    normalize_tests = (root / "telemetry/transform/normalize/schema.yml").read_text(
+        encoding="utf-8"
+    )
     assert "phlo_asset_key: dlt_telemetry_readings" in normalize_tests

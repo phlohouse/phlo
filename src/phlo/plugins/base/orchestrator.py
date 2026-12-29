@@ -71,8 +71,8 @@ class OrchestratorAdapterPlugin(Plugin, ABC):
         """
         return False
 
-    def load_user_workflows(self) -> None:
-        """Import the project's workflow modules so their decorators register specs.
+    def load_user_pipelines(self) -> None:
+        """Import the project's pipeline modules so their decorators register specs.
 
         Lets CLI commands outside the orchestrator process (``phlo retention``)
         see the assets a project declares. Adapters that can do this override

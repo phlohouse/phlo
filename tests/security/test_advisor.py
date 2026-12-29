@@ -484,9 +484,9 @@ def test_retention_check_info_when_off_ok_when_configured(tmp_path: Path) -> Non
     )
     assert _by_id(advisor.run_advisor(tmp_path))["data.retention"].state is AdvisorState.OK
 
-    workflows = tmp_path / "workflows"
-    workflows.mkdir()
-    (workflows / "events.py").write_text(
+    pipelines = tmp_path / "domains"
+    pipelines.mkdir()
+    (pipelines / "events.py").write_text(
         "@ingest(retention={'column': 'ts', 'keep': '1d'})\ndef f(): ...\n"
     )
     _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})

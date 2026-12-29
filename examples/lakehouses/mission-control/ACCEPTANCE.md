@@ -11,7 +11,7 @@ identities, policy grants and state are deliberately absent from this directory.
 The generator creates deterministic source files for a fixed timestamp. Its
 focused tests verify the actual row grains, 37/96 QC failures across ten batches,
 four plate replicates, unique telemetry keys, 504 minute groups, mixed dates and
-46 stability qualifiers. The workflow source declares 14 baseline assets, six
+46 stability qualifiers. The pipeline source declares 14 baseline assets, six
 checks and eight jobs, with no schedule. Dagster's automatic asset job is separate.
 
 The original live deployment used locally built service/provider images and a
@@ -32,7 +32,7 @@ The command must finish all these checks before recording `result: passed`:
 - Launch the actual `mission_control_full` Dagster job and await success.
 - Query the resulting source-backed gold table through the authenticated API,
   returning 24 batches and 37 held results. Reject the restricted viewer's query.
-- Retain and review the stability CSV, prepare its generated contract/workflow,
+- Retain and review the stability CSV, prepare its generated contract/pipeline,
   reload Dagster, materialise its isolated candidate and read a pinned snapshot
   containing 1,284 rows.
 - Save an immutable source-backed native draft, compile it with the TLS preview

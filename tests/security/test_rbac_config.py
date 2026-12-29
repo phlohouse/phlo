@@ -23,8 +23,8 @@ _POLICIES_YAML = {
             "policy_id": "allow_admin",
             "effect": "allow",
             "principal": {"roles": ["admin"]},
-            "action": "dataset.read",
-            "resource": {"type": "dataset", "id_pattern": "*"},
+            "action": "table.read",
+            "resource": {"type": "table", "id_pattern": "*"},
         }
     ],
 }

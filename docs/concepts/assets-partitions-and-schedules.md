@@ -4,7 +4,7 @@ This page explains the words you meet as soon as you run something, and the comm
 
 ## Assets
 
-An asset is something Phlo can build. It is usually one table. You define assets in `workflows/`: each function with a `@phlo.ingest` line above it is one, and so is each dbt model.
+An asset is something Phlo can build. It is usually one table. You define assets in `domains/`: each function with a `@phlo.ingest` line above it is one, and so is each dbt model.
 
 The name of an asset is not the name of its table:
 
@@ -13,10 +13,10 @@ The name of an asset is not the name of its table:
 | `@phlo.ingest.dlt(table_name="events")` | `dlt_events` | `raw.events` |
 | A dbt model `event_summary.sql` | `event_summary` | `raw.event_summary` |
 
-`phlo status` lists all of them. To build one is to *materialise* it:
+`phlo status` lists all of them. `phlo run` builds one:
 
 ```bash
-uv run phlo materialize dlt_events
+uv run phlo run dlt_events
 ```
 
 ## What depends on what
@@ -30,12 +30,12 @@ A plus sign selects these too:
 
 | Command | Builds |
 | --- | --- |
-| `phlo materialize dlt_events` | Only `dlt_events` |
-| `phlo materialize --select "dlt_events+"` | And everything downstream |
-| `phlo materialize --select "+event_summary"` | `event_summary` and everything upstream |
-| `phlo materialize --select "dlt_orders,dlt_customers"` | Both |
-| `phlo materialize --select "tag:provider=dlt"` | Everything loaded with dlt |
-| `phlo materialize --select "*"` | Everything |
+| `phlo run dlt_events` | Only `dlt_events` |
+| `phlo run --select "dlt_events+"` | And everything downstream |
+| `phlo run --select "+event_summary"` | `event_summary` and everything upstream |
+| `phlo run --select "dlt_orders,dlt_customers"` | Both |
+| `phlo run --select "tag:provider=dlt"` | Everything loaded with dlt |
+| `phlo run --select "*"` | Everything |
 
 Add `--dry-run` to see the command without running it. With Dagster, you can use all of its [selection syntax](https://docs.dagster.io/guides/build/assets/asset-selection-syntax).
 
@@ -46,7 +46,7 @@ A partition is one slice of a table's data. In Phlo it is usually one day. When 
 ![A grid of three assets and five days. On 15 January dlt_events failed, so the two tables after it have a gap. One command runs that day again for all three.](../images/assets-and-partitions.svg)
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
 Without `--partition`, Phlo uses yesterday. A day starts at midnight in the project's [time zone](#time-zone). Today is not over, so its data would be incomplete. That is why asking for today is refused.
@@ -54,8 +54,8 @@ Without `--partition`, Phlo uses yesterday. A day starts at midnight in the proj
 For several days, give a list or a range. They run one after another:
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15,2025-01-16
-uv run phlo materialize dlt_events --partition-range 2025-01-15..2025-01-20
+uv run phlo run dlt_events --partition 2025-01-15,2025-01-16
+uv run phlo run dlt_events --partition-range 2025-01-15..2025-01-20
 ```
 
 Phlo stops at the first day that fails. Add `--keep-going` to try the rest anyway.
@@ -103,7 +103,7 @@ To give one asset another time, add `cron` to it. `cron="never"` keeps it out of
 
 Without a schedule in `phlo.yaml`, only the assets that have a `cron` run by themselves, and nothing after them. For SQL models, see [dbt](../guides/transform-with-dbt.md#8-rebuild-it-every-day) or [Phlo Transform](../guides/transform-with-phlo-transform.md#rebuild-models-on-a-schedule).
 
-`phlo materialize` always uses your files as they are now. Dagster's schedules use them after `uv run phlo services restart --service dagster-code`. The computer and the services must be running when a schedule is due. If they were not, the next run also loads the days that were missed, up to [seven days back](../reference/configuration.md#schedules).
+`phlo run` always uses your files as they are now. Dagster's schedules use them after `uv run phlo services restart --service dagster-code`. The computer and the services must be running when a schedule is due. If they were not, the next run also loads the days that were missed, up to [seven days back](../reference/configuration.md#schedules).
 
 To pause the scheduled runs, or start them again, open the job's page in Observatory. It lists the assets and their times.
 

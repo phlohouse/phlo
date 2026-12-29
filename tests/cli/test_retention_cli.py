@@ -25,7 +25,7 @@ def fakes(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
     monkeypatch.setattr(
         "phlo.orchestrators.selection.get_active_orchestrator",
-        lambda: SimpleNamespace(load_user_workflows=load),
+        lambda: SimpleNamespace(load_user_pipelines=load),
     )
     monkeypatch.setattr("phlo.retention.collect.collect_policies", lambda: state.policies)
 

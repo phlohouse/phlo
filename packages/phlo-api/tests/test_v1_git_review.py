@@ -27,7 +27,7 @@ def _proposal(**changes: object) -> AssetAuditProposal:
         "asset_id": "warehouse/orders",
         "nessie_ref": "main",
         "check_name": "orders_quality",
-        "file_path": "workflows/quality/warehouse_orders_orders_quality.py",
+        "file_path": "domains/shared/checks/warehouse_orders_orders_quality.py",
         "source": "from phlo_pandera import UniqueCheck\n",
         "patch": "patch",
         "status": "pending_review",
@@ -62,7 +62,7 @@ async def test_project_draft_pr_uses_fixed_target_and_creates_review_only_change
             return httpx.Response(200, json={"object": {"sha": "base-commit"}})
         if request.method == "GET" and request.url.path.endswith("/git/commits/base-commit"):
             return httpx.Response(200, json={"tree": {"sha": "base-tree"}})
-        if request.method == "GET" and "/contents/workflows/quality/" in request.url.path:
+        if request.method == "GET" and "/contents/domains/shared/checks/" in request.url.path:
             return httpx.Response(404, json={"message": "Not Found"})
         if request.method == "POST" and request.url.path.endswith("/git/blobs"):
             body = json.loads(request.content)
@@ -72,7 +72,7 @@ async def test_project_draft_pr_uses_fixed_target_and_creates_review_only_change
         if request.method == "POST" and request.url.path.endswith("/git/trees"):
             body = json.loads(request.content)
             assert body["base_tree"] == "base-tree"
-            assert body["tree"][0]["path"].startswith("workflows/quality/")
+            assert body["tree"][0]["path"].startswith("domains/shared/checks/")
             return httpx.Response(201, json={"sha": "proposal-tree"})
         if request.method == "POST" and request.url.path.endswith("/git/commits"):
             body = json.loads(request.content)
@@ -202,7 +202,7 @@ async def test_existing_quality_file_is_never_overwritten():
             return httpx.Response(200, json={"object": {"sha": "base-commit"}})
         if request.method == "GET" and request.url.path.endswith("/git/commits/base-commit"):
             return httpx.Response(200, json={"tree": {"sha": "base-tree"}})
-        if request.method == "GET" and "/contents/workflows/quality/" in request.url.path:
+        if request.method == "GET" and "/contents/domains/shared/checks/" in request.url.path:
             return httpx.Response(200, json={"sha": "existing-file"})
         raise AssertionError(f"Unexpected GitHub request: {request.method} {request.url}")
 

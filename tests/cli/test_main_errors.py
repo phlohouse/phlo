@@ -63,13 +63,13 @@ def test_a_reader_that_stops_early_gets_no_traceback():
 @pytest.mark.parametrize("below", [("test",), ("backup", "list"), ("plugin", "list")])
 def test_a_command_inside_a_project_names_the_projects_folder(tmp_path, monkeypatch, below):
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
-    (tmp_path / "workflows").mkdir()
-    monkeypatch.chdir(tmp_path / "workflows")
+    (tmp_path / "domains").mkdir()
+    monkeypatch.chdir(tmp_path / "domains")
     result = CliRunner().invoke(cli_main.cli, below)
     assert result.exit_code == 1
     assert f"cd {tmp_path}" in result.output
 
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path / "workflows"))
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path / "domains"))
     assert "is inside the project" in CliRunner().invoke(cli_main.cli, below).output
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     assert "is inside the project" not in CliRunner().invoke(cli_main.cli, below).output
@@ -77,8 +77,8 @@ def test_a_command_inside_a_project_names_the_projects_folder(tmp_path, monkeypa
 
 def test_help_works_anywhere(tmp_path, monkeypatch):
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
-    (tmp_path / "workflows").mkdir()
-    monkeypatch.chdir(tmp_path / "workflows")
+    (tmp_path / "domains").mkdir()
+    monkeypatch.chdir(tmp_path / "domains")
     assert CliRunner().invoke(cli_main.cli, ["backup", "list", "--help"]).exit_code == 0
 
 

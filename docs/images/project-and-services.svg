@@ -5,9 +5,9 @@
 <rect x="20" y="46" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
 <text x="112" y="69.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">data/events.csv</text>
 <rect x="20" y="94" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
-<text x="112" y="117.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">ingestion/events.py</text>
+<text x="112" y="117.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">ingest/events.py</text>
 <rect x="20" y="142" width="184" height="38" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
-<text x="112" y="165.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">schemas/csv.py</text>
+<text x="112" y="165.42" font-size="13" fill="#c9bbf7" text-anchor="middle" font-family="'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">transform/days.sql</text>
 <text x="240" y="34" font-size="15" fill="#a9cdf8" text-anchor="start" font-weight="600">Services</text>
 <rect x="240" y="46" width="180" height="86" rx="8" fill="#16283d" stroke="#5b93d6" stroke-width="1.5"/>
 <text x="330" y="77.1" font-size="15" fill="#a9cdf8" text-anchor="middle" font-weight="600">Dagster</text>

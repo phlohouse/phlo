@@ -90,7 +90,7 @@ def transform_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Trans
 def fake_workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TransformWorkspace:
     """Return a two-model workspace matching ``list_payload``."""
 
-    root = tmp_path / "workflows" / "transforms" / "native"
+    root = tmp_path / "domains" / "native"
     root.mkdir(parents=True)
     (root / "phlo.toml").write_text('[transform]\ndefault_namespace = "analytics"\n')
     models = [

@@ -2,7 +2,7 @@
 
 ``run`` executes the configured policies. By default it runs inside the active
 orchestrator's service container, which holds the project's credentials and
-workflow code; ``--local`` runs it in this process. ``--dry-run`` reports what
+pipeline code; ``--local`` runs it in this process. ``--dry-run`` reports what
 would be deleted and changes nothing. With no retention configured it says so
 and deletes nothing.
 
@@ -98,7 +98,7 @@ def run_local(dry_run: bool, output_json: bool) -> int:
     from phlo.retention.enforce import run_retention
 
     discover_capabilities()
-    get_active_orchestrator().load_user_workflows()
+    get_active_orchestrator().load_user_pipelines()
     policies = collect_policies()
     if not policies:
         message = "No retention is configured, so nothing is deleted."

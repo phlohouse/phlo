@@ -95,7 +95,7 @@ A model can copy what a rule hides in another table, so rules on other tables, a
 A try is never published. When you like the result, commit the model and run it as usual:
 
 ```bash
-uv run phlo materialize orders_clean+
+uv run phlo run orders_clean+
 ```
 
 A try is deleted after 7 days, the next time you start one. To delete it now:

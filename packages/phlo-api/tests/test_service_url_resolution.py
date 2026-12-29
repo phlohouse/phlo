@@ -201,8 +201,7 @@ def test_non_dev_api_profile_compose_is_reachable_without_dev_mounts(tmp_path) -
         "/app/.phlo/state",
         "/app/.phlo/uploads",
         "/app/contracts/uploads",
-        "/app/workflows/uploads",
-        "/app/workflows/files",
+        "/app/domains",
         "/app/inbox",
     }
     string_mounts = [volume for volume in volumes if isinstance(volume, str)]

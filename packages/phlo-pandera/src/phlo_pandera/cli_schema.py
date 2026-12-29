@@ -71,7 +71,7 @@ def list(domain: str | None, format: str):
                 click.echo("{}")
                 return
             console.print(
-                "[yellow]No schemas found[/yellow] in a schemas folder under workflows/. A schema "
+                "[yellow]No schemas found[/yellow] in a schemas.py under domains/. A schema "
                 "in another file, such as next to its load, works but is not listed here."
             )
             return
@@ -240,7 +240,7 @@ def diff(schema_name: str, old: str, format: str):
         ```bash
         phlo schema diff OrderSchema --old HEAD~1
         phlo schema diff OrderSchema --old main
-        phlo schema diff OrderSchema --old workflows/schemas/orders_previous.py
+        phlo schema diff OrderSchema --old domains/orders_previous/schemas.py
         ```
 
     """

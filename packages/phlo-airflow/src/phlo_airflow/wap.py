@@ -1,13 +1,13 @@
 """Write-Audit-Publish on Airflow.
 
-``phlo materialize`` on a WAP project stages the whole selection on one
+``phlo run`` on a WAP project stages the whole selection on one
 staging ref: it prepares the launch (:mod:`phlo.orchestrators.wap.launch`),
 registers a batch ID as the launch's physical run, and starts every DAG run
 with the launch tags plus ``phlo/airflow_batch``. Tasks write to the staging
 ref and refuse to run unless the launch verifies.
 
 Promotion and cleanup (:mod:`phlo.orchestrators.wap.promotion`) see a batch
-as one run: it is finished when ``phlo materialize`` recorded the batch's DAG
+as one run: it is finished when ``phlo run`` recorded the batch's DAG
 runs and all of them are finished, and it succeeded only when every one did.
 A batch whose launcher died before recording its runs is failed once the
 last run it started could have ended, plus an hour, so it is never published.
@@ -71,7 +71,7 @@ def configured_location() -> str | None:
 
 @dataclass
 class WapBatch:
-    """One ``phlo materialize`` staged on one WAP ref."""
+    """One ``phlo run`` staged on one WAP ref."""
 
     launch: WapLaunch
     batch_id: str
@@ -219,7 +219,7 @@ class TaskSdkApi:
 
 
 def _reports() -> list[dict[str, Any]]:
-    """Every WAP report a ``phlo materialize`` on Airflow wrote."""
+    """Every WAP report a ``phlo run`` on Airflow wrote."""
     from phlo.orchestrators.wap.launch import _evidence
 
     evidence = _evidence()

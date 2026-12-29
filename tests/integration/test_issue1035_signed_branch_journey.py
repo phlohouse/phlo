@@ -26,7 +26,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from phlo_api import incidents
 from phlo_api.api import operation_controls, v1_admin_audit, v1_admin_identity, v1_assets, v1_jobs
-from phlo_api.api import v1_branch_workflows as branches
+from phlo_api.api import v1_branches as branches
 from phlo_iceberg.catalog import get_catalog, reset_catalog_cache
 from phlo_iceberg.settings import get_settings as iceberg_settings
 from phlo_postgres.settings_store import PostgresSettingsStore

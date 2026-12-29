@@ -14,7 +14,7 @@ from phlo.capabilities import (
 )
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.execution import refuse_unapproved_publish
-from phlo.orchestrators.workflows import check_publish_approvals
+from phlo.orchestrators.pipelines import check_publish_approvals
 from phlo.wap_approval import requires_approval
 
 
@@ -83,7 +83,7 @@ def test_a_table_without_approve_and_a_cleared_one_are_not_held() -> None:
 def test_an_approval_that_holds_nothing_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
     said: list[str] = []
     monkeypatch.setattr(
-        "phlo.orchestrators.workflows.logger.warning", lambda _, table: said.append(table)
+        "phlo.orchestrators.pipelines.logger.warning", lambda _, table: said.append(table)
     )
     writer("revenue", "gold.revenue")
     approve("gold.revenue")

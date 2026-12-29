@@ -28,7 +28,7 @@ def freshness_events(
 ) -> list[AlertEvent]:
     """Alerts for tables that are late now, or about to be.
 
-    ``last`` maps an asset key to when it last materialized (or None). An asset
+    ``last`` maps an asset key to when it last ran (or None). An asset
     with ``freshness_hours`` gets a warning past its first number and an error
     past its second. Any other asset with a ``cron`` is late when a scheduled
     time passed ``schedules.late_after_hours`` ago and it was not loaded since.
@@ -58,10 +58,10 @@ def freshness_events(
                 continue
             warning = state == "warning"
             message = (
-                f"{spec.key} should materialize at least every "
+                f"{spec.key} should run at least every "
                 f"{warn_hours if warning else fail_hours} hours"
                 + (f", and counts as late after {fail_hours}" if warning else "")
-                + f"; it last materialized {when}."
+                + f"; it last ran {when}."
             )
             details = {"freshness_hours": warn_hours if warning else fail_hours}
         elif spec.run.cron and spec.run.isolated_write is None and spec.key not in stopped:
@@ -74,7 +74,7 @@ def freshness_events(
                 continue
             message = (
                 f"{spec.key} runs on {spec.run.cron} ({zone.key}) and was due at "
-                f"{due.astimezone(zone):%Y-%m-%d %H:%M}; it last materialized "
+                f"{due.astimezone(zone):%Y-%m-%d %H:%M}; it last ran "
                 f"{materialized.astimezone(zone):%Y-%m-%d %H:%M}."
             )
             details = {"cron": spec.run.cron, "due": due.isoformat()}

@@ -2,17 +2,17 @@
 
 This module provides the main entry point for Dagster-based Phlo projects.
 It exports the core definitions building functionality that discovers and
-loads user workflows from the configured workflows directory.
+loads user pipelines from the configured pipelines directory.
 
 Exported Components:
     - build_definitions: Function to build merged Dagster definitions from
-      user workflows and framework resources
+      user pipelines and framework resources
     - defs: Global Definitions instance for Dagster to load
 
 Architecture:
     The framework module serves as the bridge between Phlo's capability-based
     plugin system and Dagster's execution model. It handles:
-    - Workflow discovery from user project directories
+    - Pipeline discovery from user project directories
     - Resource injection and configuration
     - WAP (Write-Audit-Publish) sensor registration
     - Executor selection based on platform
@@ -28,7 +28,7 @@ Usage:
 
         from phlo_dagster.framework import build_definitions
 
-        defs = build_definitions(workflows_path="custom_workflows")
+        defs = build_definitions(domains_path="custom_pipelines")
 
 Placement: this module is the Dagster code location for Phlo projects; it is
 loaded by Dagster via workspace.yaml load_from rather than imported by other

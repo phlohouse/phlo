@@ -1,6 +1,6 @@
-"""Testing helpers for lightweight workflow unit tests.
+"""Testing helpers for lightweight pipeline unit tests.
 
-FakeRuntimeContext stands in for the orchestrator runtime so workflow
+FakeRuntimeContext stands in for the orchestrator runtime so pipeline
 functions can be unit tested without Dagster installed; logging defaults to
 a null logger unless one is supplied.
 """

@@ -7,9 +7,9 @@ On this page, a **run** is one that goes through write, audit, publish. The **ta
 ## Choose what one run builds
 
 ```bash
-uv run phlo materialize dlt_orders --partition 2026-12-15
-uv run phlo materialize --select "group:orders" --partition 2026-12-15
-uv run phlo materialize --select "+fct_orders"
+uv run phlo run dlt_orders --partition 2026-12-15
+uv run phlo run --select "group:orders" --partition 2026-12-15
+uv run phlo run --select "+fct_orders"
 ```
 
 Everything you select is built on one branch, checked, and published together. People never see a new `orders` next to an old `order_items`.
@@ -38,10 +38,10 @@ Exported files are written during the run, but they are not delivered until it i
 
 ## Wait until it is published
 
-`phlo materialize` ends when the run has been accepted. Publishing comes later, usually within a minute of the last check. If the next step of a script needs the data, add `--wait`:
+`phlo run` ends when the run has been accepted. Publishing comes later, usually within a minute of the last check. If the next step of a script needs the data, add `--wait`:
 
 ```bash
-uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --timeout 1800
+uv run phlo run --select "group:orders" --partition 2026-12-15 --wait --timeout 1800
 ```
 
 - The command succeeds only if the run was published. With `--json`, `data.publication.commit_hash` is the commit it made.
@@ -53,12 +53,12 @@ uv run phlo materialize --select "group:orders" --partition 2026-12-15 --wait --
 
 ## Scheduled and watched runs
 
-`cron` and `watch` start these runs too. You do not have to change your workflows.
+`cron` and `watch` start these runs too. You do not have to change your pipelines.
 
 - Assets with the same `cron` are built in one run and published together. Those with partitions build the latest one. If their partitions are of different kinds, there is one run for each kind.
 - A `watch` starts one run for each change, with the asset and its `with_assets`.
 - A `cron` goes by the project's [`timezone`](configuration.md#project).
-- An asset with `isolated_write` cannot be started by a schedule. Use `phlo materialize`.
+- An asset with `isolated_write` cannot be started by a schedule. Use `phlo run`.
 
 If a schedule fires twice for the same moment, the data is still built once.
 
@@ -66,14 +66,14 @@ If a schedule fires twice for the same moment, the data is still built once.
 
 The second waits in line until the first is published, held or failed. It then starts from what the first one published. Schedule times that pass while it waits do not add more runs.
 
-`phlo materialize` says what it waits for. It gives up after `--timeout` and has then built nothing. Ctrl-C also leaves the line.
+`phlo run` says what it waits for. It gives up after `--timeout` and has then built nothing. Ctrl-C also leaves the line.
 
 Runs that change different tables do not wait for each other.
 
 ## Retries
 
 - A step that fails and is tried again (`max_retries`) stays in the same run. The run is published once the step works.
-- To try a whole run again, start a new one with `phlo materialize`. **Re-execute** in Dagster is refused.
+- To try a whole run again, start a new one with `phlo run`. **Re-execute** in Dagster is refused.
 - If Dagster's webserver does not answer when a `cron` or `watch` fires, the run waits in line and starts once it does. If Dagster refuses the run, Phlo tries again, five times in all.
 - If the server stops while a run is being published, Phlo looks at the catalogue afterwards and finishes the job, without publishing twice. It asks for a person only if it cannot tell what happened.
 
@@ -81,7 +81,7 @@ Runs that change different tables do not wait for each other.
 
 | Start it from | Result |
 | --- | --- |
-| `phlo materialize`, `phlo backfill` | Works |
+| `phlo run`, `phlo backfill` | Works |
 | `cron`, `watch` | Works |
 | **Materialize** and **Backfill** in Observatory | Works. The run waits in line like any other. |
 | Dagster's **Materialize**, Airflow's **Trigger DAG** | Fails at once and writes nothing |
@@ -216,7 +216,7 @@ wap:
 ```
 
 ```bash
-uv run phlo materialize dlt_orders --environment stage
+uv run phlo run dlt_orders --environment stage
 ```
 
 Without `--environment`, Phlo uses `default_environment`. The branch must already exist. A name that is not in `phlo.yaml` is an error.

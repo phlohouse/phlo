@@ -1,6 +1,6 @@
 """Agent-facing authoring API routes.
 
-Routes delegate workflow creation and validation to phlo.workflow_authoring and
+Routes delegate pipeline creation and validation to phlo.pipeline_authoring and
 the CLI validators, gated by scope checks, rate limits, and operation auditing.
 A module-level lock serialises project working-directory changes across requests.
 """
@@ -17,11 +17,11 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from phlo.cli.commands.doctor import _run_diagnostics_quietly, render_json
-from phlo.cli.commands.workflow import _validate_schema_file
+from phlo.cli.commands.pipeline import _validate_schema_file
 from phlo.cli.templates.registry import list_templates as list_project_templates
 from phlo.config.process import get_process_settings
-from phlo.workflow_authoring import WorkflowAuthoringError, create_workflow_with_provider
-from phlo.workflow_validation import check_workflow_file, findings_text
+from phlo.pipeline_authoring import PipelineAuthoringError, create_pipeline_with_provider
+from phlo.pipeline_validation import check_pipeline_file, findings_text
 from pydantic import BaseModel, Field
 
 from phlo_api.api.operation_controls import (
@@ -37,8 +37,8 @@ router = APIRouter(tags=["authoring"])
 _project_cwd_lock = Lock()
 
 
-class CreateWorkflowRequest(BaseModel):
-    workflow_type: str = "ingestion"
+class CreatePipelineRequest(BaseModel):
+    pipeline_type: str = "ingestion"
     domain: str
     table: str
     unique_key: str
@@ -52,7 +52,7 @@ class CreateWorkflowRequest(BaseModel):
 
 class PathValidationRequest(BaseModel):
     path: str | None = None
-    workflow_path: str | None = None
+    pipeline_path: str | None = None
     schema_path: str | None = None
 
 
@@ -90,18 +90,18 @@ def _project_cwd() -> Generator[None, None, None]:
             os.chdir(previous)
 
 
-@router.post("/workflows")
-def create_workflow(request: CreateWorkflowRequest, http_request: Request) -> dict[str, Any]:
-    """Create a workflow scaffold in the current project."""
+@router.post("/pipelines")
+def create_pipeline(request: CreatePipelineRequest, http_request: Request) -> dict[str, Any]:
+    """Create a pipeline scaffold in the current project."""
     auth = require_scope(http_request, "project:write")
-    enforce_rate_limit(auth["subject"], "create_workflow")
+    enforce_rate_limit(auth["subject"], "create_pipeline")
     return replay_or_execute(
         idempotency_key=None,
-        operation="create_workflow",
+        operation="create_pipeline",
         target=f"{request.domain}/{request.table}",
-        execute=lambda: _create_workflow_files(request, auth),
+        execute=lambda: _create_pipeline_files(request, auth),
         audit=lambda response: audit_operation(
-            operation="create_workflow",
+            operation="create_pipeline",
             target=f"{request.domain}/{request.table}",
             dry_run=False,
             auth=auth,
@@ -111,16 +111,16 @@ def create_workflow(request: CreateWorkflowRequest, http_request: Request) -> di
     )
 
 
-def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any]) -> dict[str, Any]:
+def _create_pipeline_files(request: CreatePipelineRequest, auth: dict[str, Any]) -> dict[str, Any]:
     """Create files only after operation controls have claimed the target.
 
     A refusal leaves the target free for another attempt: a provider never writes
-    over a file, so trying again cannot create a workflow twice.
+    over a file, so trying again cannot create a pipeline twice.
     """
     try:
-        result = create_workflow_with_provider(
+        result = create_pipeline_with_provider(
             project_root=_project_root(),
-            workflow_type=request.workflow_type,
+            pipeline_type=request.pipeline_type,
             domain=request.domain,
             table=request.table,
             unique_key=request.unique_key,
@@ -133,12 +133,12 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
         )
     except FileExistsError as exc:
         payload = {
-            "error": "workflow_already_exists",
+            "error": "pipeline_already_exists",
             "message": str(exc),
             "target": f"{request.domain}/{request.table}",
         }
         audit_operation(
-            operation="create_workflow",
+            operation="create_pipeline",
             target=f"{request.domain}/{request.table}",
             dry_run=False,
             auth=auth,
@@ -146,14 +146,14 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
             result=payload,
         )
         raise MutationDeferred(status_code=409, detail=payload) from exc
-    except WorkflowAuthoringError as exc:
+    except PipelineAuthoringError as exc:
         payload = {
-            "error": "workflow_authoring_unavailable",
+            "error": "pipeline_authoring_unavailable",
             "message": str(exc),
             "target": f"{request.domain}/{request.table}",
         }
         audit_operation(
-            operation="create_workflow",
+            operation="create_pipeline",
             target=f"{request.domain}/{request.table}",
             dry_run=False,
             auth=auth,
@@ -162,7 +162,7 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
         )
         raise MutationDeferred(status_code=422, detail=payload) from exc
     return {
-        "workflow_type": result.workflow_type,
+        "pipeline_type": result.pipeline_type,
         "provider": result.provider,
         "domain": result.domain,
         "table": result.table,
@@ -172,31 +172,31 @@ def _create_workflow_files(request: CreateWorkflowRequest, auth: dict[str, Any])
     }
 
 
-@router.post("/workflows/validate")
-def validate_workflow(request: PathValidationRequest, http_request: Request) -> dict[str, Any]:
-    """Validate a workflow file."""
+@router.post("/pipelines/validate")
+def validate_pipeline(request: PathValidationRequest, http_request: Request) -> dict[str, Any]:
+    """Validate a pipeline file."""
     auth = require_scope(http_request, "project:write")
-    enforce_rate_limit(auth["subject"], "validate_workflow")
-    workflow_path = request.workflow_path or request.path
-    if not workflow_path:
-        return {"valid": False, "errors": ["workflow_path is required"]}
+    enforce_rate_limit(auth["subject"], "validate_pipeline")
+    pipeline_path = request.pipeline_path or request.path
+    if not pipeline_path:
+        return {"valid": False, "errors": ["pipeline_path is required"]}
     try:
-        resolved = _resolve_project_path(workflow_path)
+        resolved = _resolve_project_path(pipeline_path)
         with _project_cwd():
-            check = check_workflow_file(resolved)
+            check = check_pipeline_file(resolved)
         payload = {
             "valid": check.valid,
-            "workflow_path": str(resolved),
+            "pipeline_path": str(resolved),
             "errors": findings_text(check.errors),
             "warnings": findings_text(check.warnings),
             "providers": list(check.providers),
             "asset_keys": list(check.asset_keys),
         }
     except Exception as exc:
-        payload = {"valid": False, "workflow_path": workflow_path, "errors": [str(exc)]}
+        payload = {"valid": False, "pipeline_path": pipeline_path, "errors": [str(exc)]}
     audit_operation(
-        operation="validate_workflow",
-        target=workflow_path,
+        operation="validate_pipeline",
+        target=pipeline_path,
         dry_run=True,
         auth=auth,
         payload=request.model_dump(mode="json"),
@@ -247,26 +247,26 @@ def list_templates() -> dict[str, Any]:
     }
 
 
-@router.get("/workflows")
-def list_workflows(
+@router.get("/pipelines")
+def list_pipelines(
     search: str | None = None,
     group: str | None = None,
     limit: int = 100,
     cursor: str | None = None,
 ) -> dict[str, Any]:
-    """List workflow Python files discovered in the project."""
-    workflows_root = _project_root() / "workflows"
+    """List pipeline Python files discovered in the project."""
+    domains_root = _project_root() / "domains"
     items: list[dict[str, Any]] = []
-    if workflows_root.exists():
-        for path in sorted(workflows_root.rglob("*.py")):
+    if domains_root.exists():
+        for path in sorted(domains_root.rglob("*.py")):
             relative = path.relative_to(_project_root())
             parts = relative.parts
-            workflow_group = parts[1] if len(parts) > 2 else None
-            item = {"path": str(relative), "name": path.stem, "group": workflow_group}
+            pipeline_group = parts[1] if len(parts) > 2 else None
+            item = {"path": str(relative), "name": path.stem, "group": pipeline_group}
             haystack = f"{item['path']} {item['name']} {item['group'] or ''}".lower()
             if search and search.lower() not in haystack:
                 continue
-            if group and workflow_group != group:
+            if group and pipeline_group != group:
                 continue
             items.append(item)
     page, next_cursor = paginate_items(items, limit=limit, cursor=cursor)
@@ -279,11 +279,11 @@ def lint_project(http_request: Request) -> dict[str, Any]:
     auth = require_scope(http_request, "project:write")
     enforce_rate_limit(auth["subject"], "lint_project")
     doctor = run_doctor()
-    workflows = list_workflows().get("items", [])
+    pipelines = list_pipelines().get("items", [])
     payload = {
         "ok": doctor["summary"].get("fail", 0) == 0,
         "doctor": doctor,
-        "workflow_count": len(workflows),
+        "pipeline_count": len(pipelines),
         "warnings": [],
         "errors": [] if doctor["summary"].get("fail", 0) == 0 else ["doctor reported failures"],
     }

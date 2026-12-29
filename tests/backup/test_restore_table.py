@@ -63,8 +63,8 @@ def project(tmp_path: Path) -> Path:
     (root / "phlo.yaml").write_text(
         "name: shop\ninfrastructure:\n  container_backend: none\n", encoding="utf-8"
     )
-    (root / "workflows").mkdir()
-    (root / "workflows" / "orders.py").write_text("code = 1\n", encoding="utf-8")
+    (root / "domains").mkdir()
+    (root / "domains" / "orders.py").write_text("code = 1\n", encoding="utf-8")
     return root
 
 
@@ -198,10 +198,10 @@ def test_the_copy_has_nothing_that_leads_to_what_is_in_use(project: Path) -> Non
     )
     seen = {mount["target"]: mount for mount in worker["volumes"]}
     assert seen["/app"]["source"] == str(project / FOLDER)
-    assert seen["/app/workflows"] == {
+    assert seen["/app/domains"] == {
         "type": "bind",
-        "source": str(project / "workflows"),
-        "target": "/app/workflows",
+        "source": str(project / "domains"),
+        "target": "/app/domains",
         "read_only": True,
     }
     # The backup says what these are, and a tool writes the last again.
@@ -251,9 +251,9 @@ def test_a_folder_is_opened_by_the_settings_of_then(
     assert copy._environment["PHLO_PROJECT_PATH"] == str(project / FOLDER)
     assert int(copy._environment["STORE_PORT"]) > 1
     assert (copy.root / ".phlo" / "lake" / "orders.parquet").read_bytes() == b"then"
-    assert (copy.root / "workflows" / "orders.py").read_text() == "code = 1\n"
+    assert (copy.root / "domains" / "orders.py").read_text() == "code = 1\n"
     copy.close()
-    assert not copy.root.exists() and (project / "workflows" / "orders.py").exists()
+    assert not copy.root.exists() and (project / "domains" / "orders.py").exists()
 
 
 def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
@@ -279,7 +279,7 @@ def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
                 "networks": {"office": {"aliases": ["db"]}},
                 "ports": ["9001:1", "9002:2"],
                 "volumes": [
-                    {"type": "bind", "source": str(project / "workflows"), "target": "/code"},
+                    {"type": "bind", "source": str(project / "domains"), "target": "/code"},
                     {"type": "volume", "source": "store-data", "target": "/data"},
                 ],
             }
@@ -330,7 +330,7 @@ def test_a_store_in_a_container_beside_processes_opens_on_its_volumes_of_then(
     assert written["networks"] == {"default": {}} and written["volumes"] == {"store-data": {}}
     assert store["ports"][0] == f"127.0.0.1:{copy._environment['STORE_PORT']}:1/tcp"
     assert store["ports"][1].endswith(":2/tcp") and "9002" not in store["ports"][1]
-    assert store["volumes"][0]["source"] == str(copy.root / "workflows")
+    assert store["volumes"][0]["source"] == str(copy.root / "domains")
     assert store["volumes"][1]["read_only"] is True
     assert did == [
         opened,

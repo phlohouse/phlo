@@ -56,21 +56,21 @@ from typing import Any
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
+    PipelineContributionMode,
+    PipelineValidationSpec,
+    PipelineWizardContribution,
+    PipelineWizardField,
     QualityBackendSpec,
     SchemaDiscoverySpec,
-    WorkflowContributionMode,
-    WorkflowValidationSpec,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
 )
 from phlo.plugins.base import PluginMetadata, QualityProviderPlugin
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for Pandera."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for Pandera."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="pandera.quality-checks",
             package="phlo-pandera",
             stage="quality",
@@ -78,53 +78,53 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             description="Generate table quality checks for schema, uniqueness, nulls, ranges, and freshness.",
             required_capabilities=["quality_backend"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="target_table",
                     label="Target table",
                     required=True,
                     description="Table or model relation to validate.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="check_name",
                     label="Check name",
                     required=True,
                     description="Generated Python function name for the quality check.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="unique_key",
                     label="Unique key",
                     required=True,
                     default="id",
                     description="Column expected to be unique and present.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="not_null_columns",
                     label="Not-null columns",
                     field_type="fields",
                     required=False,
                     description="One column per line that must not contain nulls.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="range_checks",
                     label="Range checks",
                     field_type="fields",
                     required=False,
                     description="Optional checks as column:min:max.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="freshness_column",
                     label="Freshness column",
                     required=False,
                     description="Optional timestamp column to monitor for freshness.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="freshness_hours",
                     label="Freshness hours",
                     required=False,
                     default="24",
                     description="Maximum age for the freshness column.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="min_rows",
                     label="Minimum rows",
                     required=False,
@@ -132,8 +132,8 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Minimum row count expected after ingestion and transform.",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-api workflow wizard Pandera scaffold"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-api pipeline wizard Pandera scaffold"},
         )
     ]
 
@@ -277,9 +277,9 @@ class PanderaQualityProvider(QualityProviderPlugin):
 
         return PanderaSchemaExtractor
 
-    def get_workflow_validators(self) -> list[WorkflowValidationSpec]:
+    def get_pipeline_validators(self) -> list[PipelineValidationSpec]:
         """Expose Pandera validation through the neutral CLI capability."""
-        return [WorkflowValidationSpec(name="pandera", provider=PanderaWorkflowValidator())]
+        return [PipelineValidationSpec(name="pandera", provider=PanderaPipelineValidator())]
 
     def get_schema_discovery_providers(self) -> list[SchemaDiscoverySpec]:
         """Expose Pandera schema discovery through the neutral CLI capability."""
@@ -425,12 +425,12 @@ class {schema_class}(PhloSchema):
                 for check in checks
             ]
             if len(set(names)) != len(names):
-                raise ValueError("Dataset constraint checks require distinct evidence names")
+                raise ValueError("Constraint checks require distinct evidence names")
         return checks
 
 
-class PanderaWorkflowValidator:
-    """Validate Pandera schema files; workflow files are checked by their ingestion provider."""
+class PanderaPipelineValidator:
+    """Validate Pandera schema files; pipeline files are checked by their ingestion provider."""
 
     def validate_schema_file(self, path: Path) -> None:
         """Validate that a schema file parses as a Pandera schema module."""

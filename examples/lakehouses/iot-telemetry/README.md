@@ -6,7 +6,7 @@ to answer one question: when deliveries arrive late or get retransmitted, can
 reprocessing repair aggregates without duplicating events - and where are the
 practical volume limits?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and a local device registry database. It does not depend on
 another example's runtime state.
 
@@ -25,14 +25,14 @@ another example's runtime state.
 
 ```text
 scripts/generate_fixtures.py    deterministic fixtures: hourly NDJSON.gz, corrections, registry DB, labeled failures
-workflows/ingest/               DLT ingestion assets (readings, corrections, registry)
-workflows/normalize/models/     stg_devices, stg_sites, telemetry_dedup (dedup + correction overlay)
-workflows/aggregate/models/     device_health_hourly, fleet_daily_summary
-workflows/publish/models/       device_health_current, site_daily_report
-workflows/quality/              operational validators (sequence, duplicates, devices, file pressure)
-workflows/schemas/              Pandera contracts
-workflows/schedules/            four stopped Dagster schedules
-workflows/transforms/dbt/       one dbt project; model-paths span the three SQL stages
+domains/telemetry/ingest/               DLT ingestion assets (readings, corrections, registry)
+domains/telemetry/transform/normalize/     stg_devices, stg_sites, telemetry_dedup (dedup + correction overlay)
+domains/telemetry/transform/aggregate/     device_health_hourly, fleet_daily_summary
+domains/telemetry/transform/publish/       device_health_current, site_daily_report
+domains/telemetry/checks/              operational validators (sequence, duplicates, devices, file pressure)
+domains/telemetry/schemas.py              Pandera contracts
+domains/telemetry/schedules/            four stopped Dagster schedules
+dbt/       one dbt project; model-paths span the three SQL stages
 tests/                          fast deterministic contract/failure tests
 ```
 
@@ -73,17 +73,17 @@ Materialize every asset in dependency order, waiting for each WAP report in
 `.phlo/wap-reports/` to reach `promoted` before launching dependents:
 
 ```bash
-uv run phlo materialize dlt_device_registry
-uv run phlo materialize dlt_site_directory
-uv run phlo materialize dlt_telemetry_readings --partition 2026-08-20
-uv run phlo materialize dlt_telemetry_corrections --partition 2026-08-20
-uv run phlo materialize stg_devices --partition 2026-08-20
-uv run phlo materialize stg_sites --partition 2026-08-20
-uv run phlo materialize telemetry_dedup --partition 2026-08-20
-uv run phlo materialize device_health_hourly --partition 2026-08-20
-uv run phlo materialize fleet_daily_summary --partition 2026-08-20
-uv run phlo materialize device_health_current --partition 2026-08-20
-uv run phlo materialize site_daily_report --partition 2026-08-20
+uv run phlo run dlt_device_registry
+uv run phlo run dlt_site_directory
+uv run phlo run dlt_telemetry_readings --partition 2026-08-20
+uv run phlo run dlt_telemetry_corrections --partition 2026-08-20
+uv run phlo run stg_devices --partition 2026-08-20
+uv run phlo run stg_sites --partition 2026-08-20
+uv run phlo run telemetry_dedup --partition 2026-08-20
+uv run phlo run device_health_hourly --partition 2026-08-20
+uv run phlo run fleet_daily_summary --partition 2026-08-20
+uv run phlo run device_health_current --partition 2026-08-20
+uv run phlo run site_daily_report --partition 2026-08-20
 ```
 
 Every ingestion asset requires an explicit partition key (`YYYY-MM-DD`);
@@ -112,7 +112,7 @@ missing-column, invalid-timestamp, null-timestamp, and empty cases fail.
 Each explicit case has one stored quality result. The JSON includes the
 governance SLA, actual reference time, timestamp column, threshold, and age.
 
-Reuse the same promise for governance and execution in a workflow module:
+Reuse the same promise for governance and execution in a pipeline module:
 
 ```python
 from datetime import datetime, timezone
@@ -258,4 +258,4 @@ the other examples. DLT normalizes ISO-8601 strings to timestamps during
 staging, so temporal contract fields are typed natively and `event_hour`
 becomes a timestamptz hourly identity partition. The registry database is
 SQLite read read-only by the ingest assets; point `IOT_REGISTRY_DB` elsewhere
-to swap registries without touching workflow code.
+to swap registries without touching pipeline code.

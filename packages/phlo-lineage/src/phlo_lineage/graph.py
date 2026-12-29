@@ -263,7 +263,7 @@ class LineageGraph:
             This method is useful for:
             - Pre-deployment impact assessment
             - Data incident scope evaluation
-            - Change management approval workflows
+            - Change management approval pipelines
         """
         downstream = self.get_downstream(asset_name)
         direct = self.get_downstream(asset_name, depth=1)

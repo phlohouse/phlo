@@ -34,7 +34,7 @@ AirflowDagProcessorServicePlugin = service_plugin_class(
     name="airflow-dag-processor",
     version="0.1.0",
     plugin_api=">=1.0,<2",
-    description="Airflow DAG processor parsing the project's workflows",
+    description="Airflow DAG processor parsing the project's pipelines",
     author="Phlo Team",
     tags=["orchestration", "core"],
     service_definition_file="airflow-dag-processor.yaml",

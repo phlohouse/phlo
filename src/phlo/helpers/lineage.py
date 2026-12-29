@@ -22,7 +22,7 @@ PHLO_PARTITION_COLUMN = "_phlo_partition_date"
 
 @dataclass(slots=True)
 class LineageCollector:
-    """Collect input/output table edges for a workflow block."""
+    """Collect input/output table edges for a pipeline block."""
 
     inputs: set[str] = field(default_factory=set)
     outputs: set[str] = field(default_factory=set)

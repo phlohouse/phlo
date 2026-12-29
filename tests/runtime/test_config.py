@@ -12,7 +12,7 @@ import pytest
 from pydantic import BaseModel
 
 import phlo
-from phlo.config import Settings, _get_config, get_settings, workflow_settings
+from phlo.config import Settings, _get_config, get_settings, pipeline_settings
 
 pytestmark = pytest.mark.core_regression
 
@@ -85,14 +85,14 @@ def test_cached_config_isolated_between_project_roots(tmp_path, monkeypatch, sel
     assert get_settings(project_root=project_b) is second
 
 
-class WorkflowSettings(BaseModel):
+class PipelineSettings(BaseModel):
     endpoint: str
     batch_size: int
     debug: bool = False
     api_token: str
 
 
-def test_workflow_settings_load_committed_defaults_and_coerces_types(
+def test_pipeline_settings_load_committed_defaults_and_coerces_types(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "phlo.yaml").write_text(
@@ -106,7 +106,7 @@ settings:
     )
     monkeypatch.chdir(tmp_path)
 
-    config = workflow_settings(schema=WorkflowSettings)
+    config = pipeline_settings(schema=PipelineSettings)
 
     assert config.endpoint == "https://api.example.test"
     assert config.batch_size == 250
@@ -114,7 +114,7 @@ settings:
     assert config.api_token == "committed-placeholder"
 
 
-def test_workflow_settings_local_env_and_os_override_phlo_yaml(
+def test_pipeline_settings_local_env_and_os_override_phlo_yaml(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / ".phlo").mkdir()
@@ -132,13 +132,13 @@ settings:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PHLO_SETTINGS__API_TOKEN", "os-secret")
 
-    config = workflow_settings(schema=WorkflowSettings)
+    config = pipeline_settings(schema=PipelineSettings)
 
     assert config.batch_size == 500
     assert config.api_token == "os-secret"
 
 
-def test_workflow_settings_reports_missing_required_values(
+def test_pipeline_settings_reports_missing_required_values(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / "phlo.yaml").write_text(
@@ -150,11 +150,11 @@ settings:
     )
     monkeypatch.chdir(tmp_path)
 
-    with pytest.raises(ValueError, match="workflow settings missing required value.*endpoint"):
-        workflow_settings(schema=WorkflowSettings)
+    with pytest.raises(ValueError, match="pipeline settings missing required value.*endpoint"):
+        pipeline_settings(schema=PipelineSettings)
 
 
-def test_workflow_settings_reads_namespace_defaults_and_overrides(
+def test_pipeline_settings_reads_namespace_defaults_and_overrides(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (tmp_path / ".phlo").mkdir()
@@ -166,16 +166,12 @@ settings:
   ingest:
     endpoint: https://ingest.example.test
     batch_size: "100"
-    debug: false
-workflows:
-  ingest:
-    settings:
-      debug: true
+    debug: true
 """
     )
     monkeypatch.chdir(tmp_path)
 
-    config = workflow_settings("ingest", schema=WorkflowSettings)
+    config = pipeline_settings("ingest", schema=PipelineSettings)
 
     assert config.endpoint == "https://ingest.example.test"
     assert config.batch_size == 100
@@ -184,7 +180,7 @@ workflows:
 
 
 def test_top_level_settings_export_is_lazy_helper() -> None:
-    assert phlo.settings is workflow_settings
+    assert phlo.settings is pipeline_settings
 
 
 def test_process_settings_preserve_presence_types_and_fresh_reads(tmp_path, monkeypatch) -> None:
@@ -287,6 +283,6 @@ def test_a_shell_variable_with_the_name_of_a_setting_is_not_the_setting(
     monkeypatch.setenv("PHLO_SETTINGS__USER", "chosen")
     monkeypatch.chdir(tmp_path)
 
-    config = workflow_settings()
+    config = pipeline_settings()
 
     assert (config.path, config.user) == ("incoming/", "chosen")

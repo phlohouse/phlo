@@ -139,7 +139,7 @@ class Calls:
     def park(self) -> None:
         """Wait for the process to exit, once the launch is stopping.
 
-        A workflow that raised instead would be recorded as failed; one that
+        A pipeline that raised instead would be recorded as failed; one that
         never returns stays unfinished, which is what lets it resume.
         """
         while True:

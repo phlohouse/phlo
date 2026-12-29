@@ -15,6 +15,7 @@ Example:
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -41,14 +42,17 @@ from phlo.capabilities.asset_roles import (
 )
 from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.runtime import RuntimeContext
+from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA
+from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
 from phlo.dbt_manifest import node_table
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.logging import get_logger
+from phlo.pipeline_validation import cron_problems
+from phlo.project_layout import folder_of
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.table_checks import table_checks_metadata
 from phlo.wap_approval import model_approval
-from phlo.workflow_validation import cron_problems
 
 from phlo_dbt.asset_checks import (
     dbt_asset_check_index,
@@ -506,6 +510,8 @@ def _build_project_asset_specs(
         }
         if key_prefix:
             metadata = {**metadata, "dbt_project": project_name}
+        if folder := _domain_folder(project_path, props):
+            metadata = {DOMAIN_FOLDER_METADATA: folder, **metadata}
         if key_columns := model_unique_key(str(unique_id), props, nodes):
             metadata = {**metadata, UNIQUE_KEY_METADATA: key_columns}
         if (promised := _contract_columns(props)) is not None:
@@ -575,6 +581,16 @@ def _build_project_asset_specs(
         dbt_project_path=str(project_path),
     )
     return specs, asset_keys
+
+
+def _domain_folder(project_path: Path, props: Mapping[str, Any]) -> str | None:
+    """The domain folder that holds a model's file, also where dbt's project is elsewhere."""
+    path = str(props.get("original_file_path") or "")
+    if not path:
+        return None
+    file = Path(os.path.normpath(project_path / path))
+    root = Path(os.path.normpath(resolve_project_root(None)))
+    return folder_of(file.relative_to(root)) if file.is_relative_to(root) else folder_of(path)
 
 
 def _contract_columns(props: Mapping[str, Any]) -> dict[str, str | None] | None:

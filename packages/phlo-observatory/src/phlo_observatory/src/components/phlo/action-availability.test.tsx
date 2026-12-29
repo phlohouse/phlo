@@ -35,7 +35,7 @@ it('fails closed with an accessible reason and checks the selected run, not env-
         actions: {
           v1_data_product_create: {
             allowed: false,
-            reason: 'Dataset write permission required.',
+            reason: 'Table write permission required.',
           },
         },
       }}
@@ -59,7 +59,7 @@ it('fails closed with an accessible reason and checks the selected run, not env-
   expect(
     document.getElementById(denied.getAttribute('aria-describedby')!)
       ?.textContent,
-  ).toBe('Dataset write permission required.')
+  ).toBe('Table write permission required.')
   expect(
     screen.getByRole<HTMLButtonElement>('button', { name: 'Run query' })
       .disabled,

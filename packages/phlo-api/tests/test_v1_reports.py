@@ -267,7 +267,7 @@ def test_an_editor_changes_the_text_with_their_own_access(desk):
 def test_somebody_who_adds_themselves_to_the_file_gains_nothing(desk):
     first = desk.save().json()
     desk.build()
-    (desk.root / "reports/sales.yml").write_text(
+    (desk.root / "domains/shared/reports/sales.yml").write_text(
         "readers: {users: [bo]}\neditors: {users: [bo]}\n", encoding="utf-8"
     )
 
@@ -294,8 +294,8 @@ def test_whoever_gives_access_looks_after_every_report(desk):
 
 
 def test_a_file_that_nobody_saved_here_is_for_administrators(desk):
-    (desk.root / "reports").mkdir()
-    (desk.root / "reports/sales.md").write_text(SALES, encoding="utf-8")
+    (desk.root / "domains/shared/reports").mkdir(parents=True, exist_ok=True)
+    (desk.root / "domains/shared/reports/sales.md").write_text(SALES, encoding="utf-8")
 
     assert names(desk.ask("GET", who="ann")) == []
     desk.admins.add("root")
@@ -308,7 +308,7 @@ def test_a_report_is_saved_only_by_somebody_who_may_read_its_tables(desk):
     desk.closed["bo"] = "marts.sales"
 
     assert desk.save(who="bo").status_code == 403
-    assert not (desk.root / "reports/sales.md").exists()
+    assert not (desk.root / "domains/shared/reports/sales.md").exists()
 
 
 @pytest.mark.parametrize(
@@ -324,7 +324,7 @@ def test_a_mistake_is_told_before_anything_is_saved(desk, text, said):
     answer = desk.save(text)
 
     assert answer.status_code == 422 and said in answer.text
-    assert not (desk.root / "reports/sales.md").exists()
+    assert not (desk.root / "domains/shared/reports/sales.md").exists()
 
 
 def test_two_people_do_not_undo_each_others_changes(desk):
@@ -367,17 +367,17 @@ def test_a_preview_reads_as_whoever_looks_and_saves_nothing(desk):
         "parameters": {"city": "Leeds"},
     }
     assert "'Bath', '***'" in theirs.json()["html"]
-    assert list((desk.root / "reports").iterdir()) == []
+    assert list((desk.root / "domains/shared/reports").iterdir()) == []
     desk.closed["bo"] = "marts.sales"
     assert desk.ask("POST", "/preview", who="bo", json=payload).status_code == 403
 
 
 def test_broken_files_are_shown_to_those_who_can_repair_them(desk):
     first = desk.save(readers={**NOBODY, "users": ["bo"]}).json()
-    (desk.root / "reports/sales.yml").write_text("readers: [bo]\n", encoding="utf-8")
+    (desk.root / "domains/shared/reports/sales.yml").write_text("readers: [bo]\n", encoding="utf-8")
 
     (item,) = desk.ask("GET", who="ann").json()["items"]
-    assert "reports/sales.yml" in item["problem"]
+    assert "sales.yml" in item["problem"]
     assert names(desk.ask("GET", who="bo")) == []
     view = desk.ask("GET", "/sales", who="ann").json()
     assert view["text"] == SALES and view["settings"] is None
@@ -439,7 +439,7 @@ def test_building_starts_the_reports_asset(desk, monkeypatch):
         return SimpleNamespace(result={"run_id": "r1"})
 
     monkeypatch.setattr(v1_reports.v1_assets, "_action_context", known)
-    monkeypatch.setattr(v1_reports.v1_assets, "v1_asset_materialize", start)
+    monkeypatch.setattr(v1_reports.v1_assets, "v1_asset_run", start)
     assert desk.ask("POST", "/sales/build").json() == {"state": "started", "run_id": "r1"}
 
 

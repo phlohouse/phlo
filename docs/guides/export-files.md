@@ -23,7 +23,7 @@ exports:
 Run it like any other asset:
 
 ```bash
-uv run phlo materialize events_file
+uv run phlo run events_file
 ```
 
 The file is `.phlo/exports/events_file/runs/<run>/events.csv`. The table's [access policy](../reference/access-policies.md) applies, so masked columns stay masked. The export runs after whatever writes the table, at the project's [schedule](../reference/configuration.md#schedules).
@@ -55,7 +55,7 @@ A database gets a table named like the export, here `events`. If the file goes o
 
 ## 1. Write the export
 
-Save this as `workflows/exports.py`:
+Save this as `domains/csv/exports/events.py`:
 
 ```python
 import csv
@@ -98,7 +98,7 @@ The files leave your stack, so nobody can check later who reads them. `context.s
 ## 2. Run it
 
 ```bash
-uv run phlo materialize event_report
+uv run phlo run event_report
 ```
 
 ```text

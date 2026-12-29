@@ -55,7 +55,7 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("POSTGRES_PASSWORD", "do-not-copy-this-secret")
     monkeypatch.delenv("QUEUE_LIMIT", raising=False)
-    limits = [{"key": "workflow", "value": "library_catalogue", "limit": 1}]
+    limits = [{"key": "pipeline", "value": "library_catalogue", "limit": 1}]
     overlay = {
         "run_coordinator": {
             "config": {
@@ -95,7 +95,7 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
     _init()
     assert _snapshot(output) == before
     overlay["run_coordinator"]["config"]["tag_concurrency_limits"] = [
-        {"key": "workflow", "value": "visitor_count", "limit": 3}
+        {"key": "pipeline", "value": "visitor_count", "limit": 3}
     ]
     source.write_text(yaml.safe_dump(overlay), encoding="utf-8")
     # Shared-layout init without --force still reapplies explicit project overrides.
@@ -103,7 +103,7 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
     assert result.exit_code == 0, result.output
     changed = yaml.safe_load((output / "dagster/dagster.yaml").read_text(encoding="utf-8"))
     assert changed["run_coordinator"]["config"]["tag_concurrency_limits"] == [
-        {"key": "workflow", "value": "visitor_count", "limit": 3}
+        {"key": "pipeline", "value": "visitor_count", "limit": 3}
     ]
     # services add exercises the other generation path with the same canonical overrides.
     result = CliRunner().invoke(cli, ["services", "add", "alloy", "--no-start"])
@@ -117,7 +117,7 @@ def test_public_cli_regenerates_shared_dagster_config_and_replaces_limits(tmp_pa
         ("sensors:\n  num_workers: secret-invalid-value\n", "sensors.num_workers"),
         ("run_coordinator:\n  config:\n    typo: 1\n", "run_coordinator.config.typo"),
         (
-            "run_coordinator:\n  config:\n    tag_concurrency_limits:\n      - key: workflow\n        limit: wrong\n",
+            "run_coordinator:\n  config:\n    tag_concurrency_limits:\n      - key: pipeline\n        limit: wrong\n",
             "tag_concurrency_limits[0].limit",
         ),
         ("run_coordinator:\n  class: QueuedRunCoordinator\n", "requires $replace"),

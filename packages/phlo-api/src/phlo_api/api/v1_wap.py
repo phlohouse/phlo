@@ -29,7 +29,7 @@ from phlo_api.api.operation_controls import (
     require_scope,
 )
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_branch_workflows import (
+from phlo_api.api.v1_branches import (
     _action_actor,
     _audit_callback,
     _nessie,

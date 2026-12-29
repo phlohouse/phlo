@@ -35,7 +35,7 @@ _TEST_CLIENT = "test-client"
 PrincipalName = Literal["viewer", "analyst", "operator", "admin"]
 
 _READ_ACTIONS = {
-    CanonicalAction.DATASET_READ.value,
+    CanonicalAction.TABLE_READ.value,
     CanonicalAction.ASSET_READ.value,
     CanonicalAction.SERVICE_READ.value,
     CanonicalAction.SETTINGS_READ.value,
@@ -48,10 +48,10 @@ _READ_ACTIONS = {
     CanonicalAction.RUN_READ.value,
     CanonicalAction.AUDIT_READ.value,
 }
-_ANALYST_ACTIONS = _READ_ACTIONS | {CanonicalAction.DATASET_QUERY.value}
+_ANALYST_ACTIONS = _READ_ACTIONS | {CanonicalAction.TABLE_QUERY.value}
 _OPERATOR_ACTIONS = _ANALYST_ACTIONS | {
-    CanonicalAction.DATASET_WRITE.value,
-    CanonicalAction.DATASET_PUBLISH.value,
+    CanonicalAction.TABLE_WRITE.value,
+    CanonicalAction.TABLE_PUBLISH.value,
     CanonicalAction.ASSET_EXECUTE.value,
     CanonicalAction.SERVICE_MANAGE.value,
     CanonicalAction.SETTINGS_MANAGE.value,

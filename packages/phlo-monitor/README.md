@@ -1,7 +1,7 @@
 # phlo-monitor
 
 The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's
-services, assets, pipelines and runs.
+services, assets, jobs and runs.
 
 phlo reads the lakehouse and streams it to this program as JSON lines; the
 program only draws and asks phlo to act. It is written in Go, and you don't need

@@ -94,13 +94,13 @@ def test_invalid_phlo_yaml_policy_fails_when_the_project_loads(tmp_path: Path) -
 
 
 def test_static_detection_reads_source_without_importing_it(tmp_path: Path) -> None:
-    workflows = tmp_path / "workflows"
-    workflows.mkdir()
-    (workflows / "a.py").write_text("@ingest(table_name='t')\ndef f(): ...\n")
+    pipelines = tmp_path / "domains"
+    pipelines.mkdir()
+    (pipelines / "a.py").write_text("@ingest(table_name='t')\ndef f(): ...\n")
     assert retention_declared(tmp_path, {}) is False
-    (workflows / "b.py").write_text("@ingest(retention=None)\ndef g(): ...\n")
+    (pipelines / "b.py").write_text("@ingest(retention=None)\ndef g(): ...\n")
     assert retention_declared(tmp_path, {}) is False
-    (workflows / "c.py").write_text(
+    (pipelines / "c.py").write_text(
         "@ingest(retention={'column': 'ts', 'keep': '1d'})\ndef h(): ...\n"
     )
     assert retention_declared(tmp_path, {}) is True
@@ -108,7 +108,7 @@ def test_static_detection_reads_source_without_importing_it(tmp_path: Path) -> N
 
 def test_static_detection_sees_phlo_yaml_and_dbt_meta(tmp_path: Path) -> None:
     assert retention_declared(tmp_path, {"retention": {"raw.t": {}}}) is True
-    models = tmp_path / "workflows" / "dbt"
+    models = tmp_path / "domains" / "dbt"
     models.mkdir(parents=True)
     (models / "schema.yml").write_text(
         "models:\n  - name: m\n    meta:\n      phlo/retention: {}\n"

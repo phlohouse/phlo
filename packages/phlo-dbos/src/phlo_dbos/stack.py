@@ -2,7 +2,7 @@
 
 A project whose catalogue and query engine are services enables ``dbos-worker``
 in phlo.yaml. Its assets then run in that container, which reaches the services,
-their credentials and the run database. ``phlo materialize`` and ``phlo status``
+their credentials and the run database. ``phlo run`` and ``phlo status``
 on the host run the same command in there (:func:`run_in_worker`).
 """
 

@@ -46,7 +46,7 @@ def orders(partition_date: str): ...
 
 This load runs once a day. So it warns after 26 hours: a day, and two hours for a slow morning. Do not set it to exactly 24. Then it warns every time a load takes a minute longer than yesterday.
 
-A model has no decorator to put this on. Name its table in a file under `workflows/` instead, with the hours until it is late:
+A model has no decorator to put this on. Name its table in a file under `domains/` instead, with the hours until it is late:
 
 ```python
 @phlo.observe(table="gold.daily_sales", freshness_hours=26)
@@ -85,7 +85,7 @@ Three terms, from the people who run web services:
 | SLO, an objective | What you aim for | Under 26 hours on 99 days out of 100 |
 | SLA, an agreement | What you promise others | "Orders are complete by 08:00 on working days" |
 
-Write the promise next to the table with `sla=SLA(freshness_hours=26)` in a [contract](../guides/govern-a-dataset.md), so that people see it when they look the table up.
+Write the promise next to the table with `sla=SLA(freshness_hours=26)` in a [contract](../guides/govern-a-data-product.md), so that people see it when they look the table up.
 
 Promise less than you usually reach. And ask what happens when you miss it. If the answer is "nothing", you can be more relaxed. If the answer is "the lorries do not leave", you also need a plan for that morning.
 

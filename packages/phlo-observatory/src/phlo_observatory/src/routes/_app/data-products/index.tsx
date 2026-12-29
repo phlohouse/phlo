@@ -1,21 +1,28 @@
-/** Sets of tables that belong together, each with an owner and what it is for. */
+/** What the lakehouse offers to others: groups of tables, and tables that code declares. */
 import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getDataProducts } from '@/lib/data/api/data-products'
+import { NO_DOMAIN } from '@/lib/domains'
 import { day, useTimeZone } from '@/lib/time'
-import { counted, number } from '@/lib/words'
+import { counted, number, ownerName, tableName } from '@/lib/words'
 import { SearchBox } from '@/components/activity/search-box'
 import { NewProduct } from '@/components/data-products/new-product'
+import {
+  DeclaredView,
+  productState,
+  tableOf,
+} from '@/components/data-products/declared'
 import { ProductView } from '@/components/data-products/product'
 import { ActionButton } from '@/components/phlo/action-button'
+import { useDomains } from '@/components/phlo/domain'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
-import type { DataProduct } from '@/lib/data/api/data-products'
+import type { DataProduct, DeclaredProduct } from '@/lib/data/api/data-products'
 import type { Column } from '@/components/ui/table'
 
 export const Route = createFileRoute('/_app/data-products/')({
@@ -34,43 +41,72 @@ export const Route = createFileRoute('/_app/data-products/')({
   component: ProductsPage,
 })
 
-const wordsOf = (item: DataProduct) =>
-  [
-    item.name,
-    item.purpose,
-    item.owner,
-    ...item.classifications,
-    ...item.member_dataset_ids,
-  ]
-    .join(' ')
-    .toLowerCase()
+/** A line of the list: a group of tables made here, or one table that code declares. */
+type Row = {
+  id: string
+  name: string
+  domain: string
+  state: string
+  tables: Array<string>
+  owner: string | null
+  changed?: string
+  words: Array<string>
+  group?: DataProduct
+  declared?: DeclaredProduct
+}
+
+const ofGroup = (group: DataProduct): Row => ({
+  id: group.product_id,
+  name: group.name,
+  domain: group.domain ?? NO_DOMAIN,
+  state: group.status === 'archived' ? 'Archived' : 'Draft',
+  tables: group.member_table_ids,
+  owner: group.owner,
+  changed: group.updated_at,
+  words: [group.purpose, ...group.classifications],
+  group,
+})
+
+const ofDeclared = (declared: DeclaredProduct): Row => ({
+  id: declared.product_id,
+  name: tableName(declared.table_id),
+  domain: declared.domain ?? NO_DOMAIN,
+  state: productState(declared),
+  tables: [declared.table_id],
+  owner: declared.owner,
+  words: declared.classifications,
+  declared,
+})
+
+const wordsOf = ({ name, domain, owner, tables, words }: Row) =>
+  [name, domain, owner ?? '', ...tables, ...words].join(' ').toLowerCase()
 
 const columns = (
   zone: string,
   picked: string | undefined,
   onPick: (id: string) => void,
-): Array<Column<DataProduct>> => [
+): Array<Column<Row>> => [
   {
     key: 'name',
     head: 'Data product',
     title: ({ name }) => name,
     className: '@max-two/page:flex-1',
-    cell: (item) => (
+    cell: ({ id, name }) => (
       <RowButton
-        onClick={() => onPick(item.product_id)}
-        aria-current={item.product_id === picked ? 'true' : undefined}
+        onClick={() => onPick(id)}
+        aria-current={id === picked ? 'true' : undefined}
         className="font-medium"
       >
-        {item.name}
+        {name}
       </RowButton>
     ),
   },
   {
     key: 'state',
     head: 'State',
-    width: '84px',
+    width: '112px',
     className: 'text-muted-foreground',
-    cell: ({ status }) => (status === 'archived' ? 'Archived' : 'Draft'),
+    cell: ({ state }) => state,
   },
   {
     key: 'tables',
@@ -79,7 +115,7 @@ const columns = (
     kind: 'number',
     phone: 'hide',
     className: 'text-muted-foreground',
-    cell: ({ member_dataset_ids: ids }) => number(ids.length),
+    cell: ({ tables }) => number(tables.length),
   },
   {
     key: 'owner',
@@ -87,28 +123,31 @@ const columns = (
     width: '24%',
     phone: 'hide',
     className: 'text-muted-foreground',
-    title: ({ owner }) => owner,
-    cell: ({ owner }) => owner,
+    title: ({ owner }) => owner ?? undefined,
+    cell: ({ owner }) => (owner ? ownerName(owner) : 'Nobody yet'),
   },
   {
     key: 'changed',
     head: 'Changed',
     width: '84px',
     className: 'text-muted-foreground',
-    cell: ({ updated_at }) => day(updated_at, zone),
+    cell: ({ changed }) => (changed ? day(changed, zone) : 'In code'),
   },
 ]
 
 function ProductsPage() {
-  const { env, items, tables } = Route.useLoaderData()
+  const { env, items, declared, tables } = Route.useLoaderData()
   const { archived, pick } = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
   const zone = useTimeZone()
   const [creating, setCreating] = React.useState(false)
   const [query, setQuery] = React.useState('')
-  const shown = items.filter((item) =>
-    wordsOf(item).includes(query.toLowerCase()),
+  const all = [...items.map(ofGroup), ...declared.items.map(ofDeclared)]
+  const { rows, groups } = useDomains(
+    all.filter((row) => wordsOf(row).includes(query.toLowerCase())),
+    ({ domain }) => domain,
+    { noun: 'product' },
   )
   const set = (next: { archived?: boolean; pick?: string }, replace = true) =>
     void navigate({
@@ -120,12 +159,12 @@ function ProductsPage() {
     setCreating(false)
     set({ pick: id }, pick !== undefined)
   }
-  const picking = usePicked(shown, (item) => item.product_id, pick, open)
+  const picking = usePicked(rows, ({ id }) => id, pick, open)
   return (
     <>
       <PageHeader
         title="Data products"
-        meta={counted(items.length, 'product')}
+        meta={counted(all.length, 'product')}
         actions={
           <ActionButton
             operation="v1_data_product_create"
@@ -163,12 +202,12 @@ function ProductsPage() {
               label="Data products"
               frameless
               stacks
-              rows={shown}
-              rowKey={(item) => item.product_id}
-              isSelected={(item) => !creating && item.product_id === picking.id}
+              groups={groups}
+              rowKey={({ id }) => id}
+              isSelected={({ id }) => !creating && id === picking.id}
               columns={columns(zone, picking.id, open)}
               empty={
-                items.length
+                all.length
                   ? 'No data product matches.'
                   : 'There are no data products yet. A data product names the tables that belong together, who looks after them and what they are for.'
               }
@@ -186,10 +225,20 @@ function ProductsPage() {
                 open(product.product_id)
               }}
             />
-          ) : picking.row ? (
+          ) : picking.row?.declared ? (
+            <DeclaredView
+              key={picking.row.id}
+              env={env}
+              product={picking.row.declared}
+              table={tableOf(picking.row.declared, tables)}
+              previous={picking.previous}
+              next={picking.next}
+              onBack={() => set({ pick: undefined })}
+            />
+          ) : picking.row?.group ? (
             <ProductView
-              key={picking.row.product_id}
-              product={picking.row}
+              key={picking.row.id}
+              product={picking.row.group}
               tables={tables}
               previous={picking.previous}
               next={picking.next}

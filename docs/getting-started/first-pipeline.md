@@ -11,7 +11,7 @@ Before you start, [check that Phlo runs](install.md) and that Docker is running.
 Create a project from the `csv-batch` template, then install its packages:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse --template csv-batch
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lakehouse --template csv-batch
 cd my-lakehouse
 uv sync
 ```
@@ -23,16 +23,17 @@ my-lakehouse/
 ├── data/events.csv
 ├── phlo.yaml
 ├── pyproject.toml
-└── workflows/
-    ├── ingestion/csv/events.py
-    └── schemas/csv.py
+└── domains/
+    └── csv/
+        ├── ingest/events.py
+        └── schemas.py
 ```
 
 [Project files and templates](../reference/project-layout.md) lists the rest.
 
 ## Read the asset
 
-Open `workflows/ingestion/csv/events.py`:
+Open `domains/csv/ingest/events.py`:
 
 ```python
 from __future__ import annotations
@@ -43,7 +44,7 @@ import dlt
 import pandas as pd
 import phlo
 
-from workflows.schemas.csv import EventsSchema
+from domains.csv.schemas import EventsSchema
 
 
 @phlo.ingest.dlt(
@@ -60,7 +61,7 @@ def csv_events(partition_date: str) -> object:
     return dlt.resource(rows, name="events")
 ```
 
-The function returns the rows for one day. The decorator tells Phlo what to do with them: check each row against `EventsSchema` in `workflows/schemas/csv.py`, then write the rows to a table named `events`. If a row with the same `event_id` is already there, it is updated. Phlo calls a function like this an *asset*, and each day it loads a *partition*.
+The function returns the rows for one day. The decorator tells Phlo what to do with them: check each row against `EventsSchema` in `domains/csv/schemas.py`, then write the rows to a table named `events`. If a row with the same `event_id` is already there, it is updated. Phlo calls a function like this an *asset*, and each day it loads a *partition*.
 
 ## Start the local stack
 
@@ -98,17 +99,17 @@ trino            Up 31 seconds (healthy)   0.0.0.0:10005->8080/tcp
 
 Open Dagster at `http://localhost:10006`. The asset graph shows one asset named `dlt_events`. Nothing has run yet.
 
-## Materialise a partition
+## Run one partition
 
-Ask Dagster to run the asset for one day. `phlo materialize` launches a Dagster run and streams its log to your terminal:
+Ask Dagster to run the asset for one day. `phlo run` launches a Dagster run and streams its log to your terminal:
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 ```
 
 The day must be over. Phlo refuses today's date, because more data could still arrive.
 
-The command streams the run log and ends with `Successfully materialized dlt_events`. In Dagster, the `dlt_events` asset now shows a green materialisation for `2025-01-15`.
+The command streams the run log and ends with `Successfully ran dlt_events`. In Dagster, the `dlt_events` asset now shows a green materialisation for `2025-01-15`.
 
 You can launch the same run from the Dagster UI. Select `dlt_events`, choose **Materialize**, and pick the `2025-01-15` partition.
 
@@ -160,11 +161,11 @@ To delete the data as well, add `--volumes`.
 
 ## What you built
 
-You have a pipeline that loads a CSV file, checks every row, and writes the result to an Iceberg table that Trino can query. Your own code is all in `workflows/`. Everything Phlo generated is under `.phlo/` or in the containers. The `tests/` directory is still empty, and [Test a project](../guides/test-a-project.md) shows how to fill it.
+You have a pipeline that loads a CSV file, checks every row, and writes the result to an Iceberg table that Trino can query. Your own code is all in `domains/`. Everything Phlo generated is under `.phlo/` or in the containers. The `tests/` directory is still empty, and [Test a project](../guides/test-a-project.md) shows how to fill it.
 
 ## Make and debug one change
 
-Change `data/events.csv` so the second row has a negative value, then tighten `workflows/schemas/csv.py`:
+Change `data/events.csv` so the second row has a negative value, then tighten `domains/csv/schemas.py`:
 
 ```python
 value: int = pa.Field(ge=0)

@@ -30,7 +30,7 @@ from yaml import YAMLError
 
 logger = get_logger(__name__)
 
-DEFAULT_DBT_PROJECT_DIR = Path("workflows/transforms/dbt")
+DEFAULT_DBT_PROJECT_DIR = Path("dbt")
 DEFAULT_SEARCH_PATHS = [str(DEFAULT_DBT_PROJECT_DIR)]
 
 
@@ -47,7 +47,7 @@ def find_dbt_projects(
         >>> # Find projects in default locations
         >>> projects = find_dbt_projects()
         >>> print(projects)
-        [PosixPath('workflows/transforms/dbt')]
+        [PosixPath('dbt')]
         >>>
         >>> # Search custom locations
         >>> projects = find_dbt_projects(
@@ -69,15 +69,15 @@ def find_dbt_projects(
             logger.info("Discovered dbt project: %s", candidate.parent)
 
     # Explicit search paths disable this scan: callers that narrow the search
-    # opt out of the full workflows walk, which can be slow on large trees.
+    # opt out of the full pipelines walk, which can be slow on large trees.
     if search_paths is None:
-        workflows_root = root_dir / "workflows"
-        if workflows_root.exists():
+        domains_root = root_dir / "domains"
+        if domains_root.exists():
             # Canonical ordering policy: shallowest path wins, then
             # alphabetical. Settings auto-discovery must reuse this rule so
             # both paths agree on which project is "first" in nested layouts.
             for candidate in sorted(
-                workflows_root.rglob("dbt_project.yml"),
+                domains_root.rglob("dbt_project.yml"),
                 key=lambda path: (len(path.parent.parts), str(path.parent)),
             ):
                 if candidate.parent not in seen:
@@ -148,7 +148,7 @@ def get_dbt_project_dir() -> Path:
     Resolves the dbt project directory using a priority system:
     1. DBT_PROJECT_DIR environment variable
     2. Auto-discovered project in workspace
-    3. Default: workflows/transforms/dbt
+    3. Default: dbt
 
     Example:
         >>> # With environment variable set

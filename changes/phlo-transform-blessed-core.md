@@ -6,7 +6,7 @@
 - phlo-transform runs emit `transform.start`/`transform.end` (with built relations) and `lineage.edges` events, like dbt, and contribute `phlo-transform.transform` run evidence
 - Packages can name state they keep inside the project with a `phlo.project_state` entry point; `phlo services init` records it as the `phlo.backup.state` label and `phlo backup` keeps it
 
-- The Observatory workflow wizard offers a Phlo Transform model as a transform stage; wizard contributions can supply their own `scaffold`
+- The Observatory pipeline wizard offers a Phlo Transform model as a transform stage; wizard contributions can supply their own `scaffold`
 
 ### Fixed
 - `phlo backup` of a DuckLake project now includes the lake's catalogue and data files (`.phlo/ducklake`); before, a backup held no table data

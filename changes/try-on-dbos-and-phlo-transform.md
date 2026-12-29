@@ -13,4 +13,4 @@
 ### Fixed
 - phlo-transform: a run that the engine refuses because another model does not compile names that
   model and its error, instead of failing with "not reported"
-- phlo: `phlo materialize --select '*'` builds every asset on DBOS and Airflow, as it does on Dagster
+- phlo: `phlo run --select '*'` builds every asset on DBOS and Airflow, as it does on Dagster

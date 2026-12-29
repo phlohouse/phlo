@@ -22,10 +22,10 @@ class CsvBatchTemplate:
         required_packages=("phlo", "phlo-dlt", "phlo-pandera"),
         generated_paths=(
             "data/events.csv",
-            "workflows/ingestion/csv/events.py",
-            "workflows/schemas/csv.py",
+            "domains/csv/ingest/events.py",
+            "domains/csv/schemas.py",
         ),
-        next_steps=("phlo test", "phlo materialize dlt_events --partition 2025-01-15"),
+        next_steps=("phlo test", "phlo run dlt_events --partition 2025-01-15"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:
@@ -34,7 +34,7 @@ class CsvBatchTemplate:
         _write_project_readme(
             context.project_dir,
             context.project_name,
-            template_commands=("phlo materialize dlt_events --partition 2025-01-15",),
+            template_commands=("phlo run dlt_events --partition 2025-01-15",),
         )
         _write_pyproject_toml(
             context.project_dir, context.project_name, self.metadata.required_packages
@@ -43,7 +43,7 @@ class CsvBatchTemplate:
             context.project_dir / "data" / "events.csv", "id,name,value\n1,alpha,10\n2,beta,20\n"
         )
         _write_text(
-            context.project_dir / "workflows" / "schemas" / "csv.py",
+            context.project_dir / "domains" / "csv" / "schemas.py",
             """from __future__ import annotations
 
 import pandera.pandas as pa
@@ -59,7 +59,7 @@ class EventsSchema(pa.DataFrameModel):
 """,
         )
         _write_text(
-            context.project_dir / "workflows" / "ingestion" / "csv" / "events.py",
+            context.project_dir / "domains" / "csv" / "ingest" / "events.py",
             """from __future__ import annotations
 
 from pathlib import Path
@@ -68,7 +68,7 @@ import dlt
 import pandas as pd
 import phlo
 
-from workflows.schemas.csv import EventsSchema
+from domains.csv.schemas import EventsSchema
 
 
 @phlo.ingest.dlt(
@@ -92,8 +92,8 @@ class ApiIngestionTemplate:
         name="api-ingestion",
         description="REST API ingestion pipeline",
         required_packages=("phlo", "phlo-dlt", "phlo-pandera"),
-        generated_paths=("workflows/ingestion/api/events.py", "workflows/schemas/api.py"),
-        next_steps=("phlo test", "phlo materialize dlt_events --partition 2025-01-15"),
+        generated_paths=("domains/api/ingest/events.py", "domains/api/schemas.py"),
+        next_steps=("phlo test", "phlo run dlt_events --partition 2025-01-15"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:
@@ -102,13 +102,13 @@ class ApiIngestionTemplate:
         _write_project_readme(
             context.project_dir,
             context.project_name,
-            template_commands=("phlo materialize dlt_events --partition 2025-01-15",),
+            template_commands=("phlo run dlt_events --partition 2025-01-15",),
         )
         _write_pyproject_toml(
             context.project_dir, context.project_name, self.metadata.required_packages
         )
         _write_text(
-            context.project_dir / "workflows" / "schemas" / "api.py",
+            context.project_dir / "domains" / "api" / "schemas.py",
             """from __future__ import annotations
 
 import pandera.pandas as pa
@@ -123,14 +123,14 @@ class EventsSchema(pa.DataFrameModel):
 """,
         )
         _write_text(
-            context.project_dir / "workflows" / "ingestion" / "api" / "events.py",
+            context.project_dir / "domains" / "api" / "ingest" / "events.py",
             """from __future__ import annotations
 
 import pandas as pd
 import phlo
 import dlt
 
-from workflows.schemas.api import EventsSchema
+from domains.api.schemas import EventsSchema
 
 
 @phlo.ingest.dlt(
@@ -154,7 +154,7 @@ class ObservabilityDemoTemplate:
         name="observability-demo",
         description="Pipeline with telemetry wiring",
         required_packages=("phlo", "phlo-dlt", "phlo-pandera", "phlo-otel"),
-        generated_paths=("workflows/ingestion/observability/events.py",),
+        generated_paths=("domains/observability/ingest/events.py",),
         next_steps=("phlo services init", "phlo services start --profile observability"),
     )
 
@@ -165,7 +165,7 @@ class ObservabilityDemoTemplate:
             context.project_dir, context.project_name, self.metadata.required_packages
         )
         _write_text(
-            context.project_dir / "workflows" / "ingestion" / "observability" / "events.py",
+            context.project_dir / "domains" / "observability" / "ingest" / "events.py",
             """from __future__ import annotations
 
 import logging
@@ -174,7 +174,7 @@ import dlt
 import pandas as pd
 import phlo
 
-from workflows.schemas.csv import EventsSchema
+from domains.csv.schemas import EventsSchema
 
 logger = logging.getLogger(__name__)
 

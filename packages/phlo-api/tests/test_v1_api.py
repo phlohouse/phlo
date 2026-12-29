@@ -1836,7 +1836,7 @@ def test_asset_preview_uses_exact_environment_catalog_and_ref(
     assert http.get("/api/v1/assets/order_current_state/preview?env=prod").status_code == 503
     assert len(calls) == 2
     relation = "warehouse.orders"
-    for rules in (("analyst", "dataset.read", "*"), ("analyst", "dataset.query", "gold.*")):
+    for rules in (("analyst", "table.read", "*"), ("analyst", "table.query", "gold.*")):
         access = data_access(rules)
         monkeypatch.setattr(v1_assets, "access_of", lambda _request, _env, access=access: access)
         refused = http.get("/api/v1/assets/order_current_state/preview?env=prod")
@@ -1847,8 +1847,8 @@ def test_asset_preview_uses_exact_environment_catalog_and_ref(
 
 def test_asset_preview_asks_for_the_right_to_query():
     spec = security_manifest.HTTP_ROUTE_MANIFEST["v1_asset_preview"]
-    assert spec.action == "dataset.query"
-    assert spec.enough_on_a_table == ("dataset.query",)
+    assert spec.action == "table.query"
+    assert spec.enough_on_a_table == ("table.query",)
 
 
 def test_asset_relation_declarations_reject_conflicts():
@@ -2135,7 +2135,7 @@ def test_materialize_action_pins_location_ref_and_replay_key(client, monkeypatch
     calls = []
 
     class Provider:
-        async def materialize_asset(self, asset_id, request):
+        async def run_asset(self, asset_id, request):
             calls.append((asset_id, request))
             return {"accepted": True, "dry_run": request["dry_run"]}
 
@@ -2156,11 +2156,11 @@ def test_materialize_action_pins_location_ref_and_replay_key(client, monkeypatch
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
 
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        "/api/v1/assets/warehouse/orders/run?env=prod",
         json={"job_name": "warehouse_job", "idempotency_key": "req-1"},
     )
     replayed = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        "/api/v1/assets/warehouse/orders/run?env=prod",
         json={"job_name": "warehouse_job", "idempotency_key": "req-1"},
     )
 
@@ -2182,7 +2182,7 @@ def test_materialize_action_pins_location_ref_and_replay_key(client, monkeypatch
     audit_log = tmp_path / ".phlo" / "audit" / "operations.jsonl"
     assert len(audit_log.read_text().splitlines()) == 1
 
-    endpoint = "/api/v1/assets/warehouse/orders/materialize?env=prod"
+    endpoint = "/api/v1/assets/warehouse/orders/run?env=prod"
     for change in (
         {"dry_run": False},
         {"partition_key": "2026-09-25"},
@@ -3383,7 +3383,7 @@ def test_audit_proposal_generator_emits_only_validated_declarative_checks():
 
     path, source = generate_check_file(["warehouse", "orders"], payload.check_name, payload.rules)
 
-    assert path == "workflows/quality/warehouse_orders_orders_quality.py"
+    assert path == "domains/shared/checks/warehouse_orders_orders_quality.py"
     assert 'table="warehouse.orders"' in source
     assert 'UniqueCheck(columns=["order_id"])' in source
     assert 'RangeCheck(column="total", min_value=0.0, max_value=1000.0)' in source
@@ -3485,15 +3485,15 @@ def test_audit_proposal_is_audited_idempotent_and_reviewable_without_git_integra
     assert proposal["status"] == "pending_review"
     assert proposal["env"] == "prod"
     assert proposal["nessie_ref"] == "main"
-    assert proposal["file_path"] == "workflows/quality/warehouse_orders_orders_quality.py"
+    assert proposal["file_path"] == "domains/shared/checks/warehouse_orders_orders_quality.py"
     assert proposal["source_digest"]
-    assert proposal["patch"].startswith("--- /dev/null\n+++ b/workflows/quality/")
+    assert proposal["patch"].startswith("--- /dev/null\n+++ b/domains/shared/checks/")
     assert 'UniqueCheck(columns=["order_id"])' in proposal["patch"]
     audit_path = tmp_path / ".phlo" / "audit" / "operations.jsonl"
     records = audit_path.read_text(encoding="utf-8").splitlines()
     assert len(records) == 1
     assert '"status": "pending_review"' in records[0]
-    assert not (tmp_path / "workflows").exists()
+    assert not (tmp_path / "domains").exists()
 
     retrieved = http.get(
         f"/api/v1/assets/warehouse/orders/audits/{proposal['proposal_id']}?env=prod",

@@ -298,7 +298,7 @@ def _publication_commit_meta(run: Any, logical_run_id: str) -> CommitMetadata:
     """Say who triggered a run and what it ran, for the commit that publishes it.
 
     Authors are the signed-in person who launched it, the person who started
-    its trigger, the host user of ``phlo materialize``, then the schedule or
+    its trigger, the host user of ``phlo run``, then the schedule or
     sensor that launched it and the platform principal that ran it.
     """
     tags = getattr(run, "tags", None) or {}

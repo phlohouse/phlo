@@ -21,12 +21,12 @@ from phlo.plugins.discovery import ServiceDefinition
 
 
 @contextlib.contextmanager
-def isolated_workflows_imports():
-    """Keep temporary project ``workflows`` packages out of the process cache."""
+def isolated_domains_imports():
+    """Keep temporary ``domains`` packages out of the process cache."""
     previous = {
         name: module
         for name, module in sys.modules.items()
-        if name == "workflows" or name.startswith("workflows.")
+        if name == "domains" or name.startswith("domains.")
     }
     for name in previous:
         sys.modules.pop(name, None)
@@ -35,7 +35,7 @@ def isolated_workflows_imports():
         yield
     finally:
         for name in tuple(sys.modules):
-            if name == "workflows" or name.startswith("workflows."):
+            if name == "domains" or name.startswith("domains."):
                 sys.modules.pop(name, None)
         sys.modules.update(previous)
 

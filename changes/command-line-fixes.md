@@ -20,13 +20,13 @@
   not a day. It showed a Python traceback, or built nothing for the day `banana`.
 - phlo-catalog-plugin: `phlo catalog status`, `sync` and `export-yaml` say in one line that the
   service does not answer, or why it refused.
-- phlo-dagster, phlo-airflow, phlo-dbos: `phlo materialize ASSET --select OTHER` is refused. It
+- phlo-dagster, phlo-airflow, phlo-dbos: `phlo run ASSET --select OTHER` is refused. It
   built only the selection.
-- phlo-dagster: `phlo materialize --no-contract-refresh` is refused with Write-Audit-Publish on, and
+- phlo-dagster: `phlo run --no-contract-refresh` is refused with Write-Audit-Publish on, and
   phlo-dbos refuses `--timeout` without `--wait`. Both did nothing.
 - phlo-sling: `phlo sling run --replication FILE` refuses `--source`, `--target`, `--stream`,
   `--object` and `--mode`, which it ignored.
-- phlo: `phlo workflow create` says what is wrong with a `--field` or `--cron`, and checks the
+- phlo: `phlo pipeline create` says what is wrong with a `--field` or `--cron`, and checks the
   schedule. It refuses `--api-base-url` with `--source-kind partitioned-sql`, which has none.
 - phlo: `phlo doctor --security` refuses `--verbose`, which it ignored.
 - phlo: `phlo storage clear` without `--yes` ends with exit code 2 in a script, like other commands

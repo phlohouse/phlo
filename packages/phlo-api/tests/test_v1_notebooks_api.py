@@ -101,7 +101,7 @@ def notebook_api(monkeypatch: pytest.MonkeyPatch, tmp_path, actor, denied, data_
         v1_notebooks,
         "access_of",
         lambda _request, env: data_access(
-            ("nobody" if "dataset.query" in denied else "*", "*", "*"), env=env
+            ("nobody" if "table.query" in denied else "*", "*", "*"), env=env
         ),
     )
     (tmp_path / "notebooks" / "market").mkdir(parents=True)
@@ -935,7 +935,7 @@ def test_cells_run_in_the_background_and_keep_their_outputs(kernel_api, actor, d
     assert by_cell["q1"]["run"]["table"]["row_count"] == 2
     assert by_cell["q1"]["actor"] == "analyst"
 
-    denied.add("dataset.query")
+    denied.add("table.query")
     forbidden = client.post(
         f"{base}/runs?env=prod",
         json={"kind": "sql", "source": "SELECT 1", "name": "one"},
@@ -1319,7 +1319,7 @@ def test_git_commit_is_off_unless_the_operator_allows_it(notebook_api):
 
 def test_only_notebooks_can_be_committed() -> None:
     assert notebook_git.allowed_path("notebooks/a/m.ipynb") == "notebooks/a/m.ipynb"
-    for path in ("notebooks/../x.ipynb", "workflows/other/m.sql"):
+    for path in ("notebooks/../x.ipynb", "domains/other/m.sql"):
         with pytest.raises((notebook_git.GitRefused, notebook_files.NotebookPathError)):
             notebook_git.allowed_path(path)
 
@@ -1543,8 +1543,8 @@ def test_use_role_changes_what_the_cells_after_it_may_read(notebook_api, data_ac
     from phlo_api.sql_access import QueryDeniedError
 
     access = data_access(
-        ("analyst", "dataset.query", "gold.*"),
-        ("hr", "dataset.query", "hr.*"),
+        ("analyst", "table.query", "gold.*"),
+        ("hr", "table.query", "hr.*"),
         roles=("analyst", "hr"),
     )
     query = v1_notebooks.sql_rows(get_deployment_settings(), access)
@@ -1620,7 +1620,7 @@ def test_a_schedule_runs_with_the_roles_its_owner_has_then(notebook_api, monkeyp
                 {
                     "policies": [
                         rule("sales", "*", "*"),
-                        rule("hr", "dataset.query", "hr.*"),
+                        rule("hr", "table.query", "hr.*"),
                     ]
                 }
             ),
@@ -1719,7 +1719,7 @@ def test_somebody_elses_output_needs_the_right_to_read_every_table(
         url = "/api/v1/notebooks/outputs?env=prod&path=market/trials.ipynb"
         return len(client.get(url).json()["items"])
 
-    some = data_access(("analyst", "dataset.query", "gold.*"))
+    some = data_access(("analyst", "table.query", "gold.*"))
     monkeypatch.setattr(v1_notebooks, "access_of", lambda _request, _env: some)
     assert seen() == 1
     actor["subject"] = "somebody-else"

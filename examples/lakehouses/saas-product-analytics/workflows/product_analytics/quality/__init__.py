@@ -1,1 +1,0 @@
-"""Product analytics quality rules."""

@@ -21,7 +21,7 @@ phlo plugin install dagster
 | `DAGSTER_PORT`                     | `10006`     | Dagster webserver host port |
 | `PHLO_FORCE_IN_PROCESS_EXECUTOR`   | `false`     | Force in-process executor   |
 | `PHLO_FORCE_MULTIPROCESS_EXECUTOR` | `false`     | Force multiprocess executor |
-| `WORKFLOWS_PATH`                   | `workflows` | Path to workflow files      |
+| `DOMAINS_PATH`                   | `pipelines` | Path to pipeline files      |
 
 ## Auto-Configuration
 
@@ -31,7 +31,7 @@ This package is **fully auto-configured**:
 | ---------------------- | ------------------------------------------------------------------------- |
 | **Adapter Discovery**  | Loads `phlo.plugins.orchestrators` and builds Dagster definitions         |
 | **dbt Compilation**    | Auto-compiles dbt on startup via post_start hook                          |
-| **Workflow Discovery** | Auto-discovers workflows in `workflows/` directory                        |
+| **Pipeline Discovery** | Auto-discovers pipelines in `domains/` directory                        |
 | **Metrics Labels**     | Exposes Dagster metrics for Prometheus                                    |
 
 ### Post-Start Hook
@@ -92,12 +92,12 @@ version. It is not needed for released capability packages.
 
 ### Human and agent CLI results
 
-`phlo materialize`, `phlo backfill`, and `phlo status` accept `--json`.
+`phlo run`, `phlo backfill`, and `phlo status` accept `--json`.
 Their results use the shared Phlo envelope (`status`, `reason_code`, `data`,
 `warnings`, `errors`, and `next_steps`), while human output remains the default.
 Diagnostics and progress belong on stderr in JSON mode.
 
-- `phlo materialize orders --dry-run --json` reports `planned` without launching
+- `phlo run orders --dry-run --json` reports `planned` without launching
   materialization. Container previews include the exact argument vector.
 - A WAP materialization reports `submitted` with its Dagster run ID after launch
   acceptance. Submission does not mean that materialization or promotion finished.

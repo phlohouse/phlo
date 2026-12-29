@@ -17,7 +17,7 @@ from fastapi import HTTPException
 from graphql import parse, validate
 from test_v1_api import _asset_inventory_response
 
-from phlo_api.api import operation_controls, v1_assets, v1_branch_workflows
+from phlo_api.api import operation_controls, v1_assets, v1_branches
 from phlo_api.observatory_api import orchestrator_operations, run_action_contract
 
 client = test_v1_api.client
@@ -137,7 +137,7 @@ def operations(client, monkeypatch, tmp_path):
         raise AssertionError("Actions must not query global asset definitions.")
 
     class Provider:
-        async def materialize_asset(self, asset, request):
+        async def run_asset(self, asset, request):
             calls.append((asset, copy.deepcopy(request)))
             return {"accepted": True, "run_id": f"run-{len(calls)}"}
 
@@ -146,7 +146,7 @@ def operations(client, monkeypatch, tmp_path):
             return {"accepted": True, "backfill_id": "backfill-1"}
 
     monkeypatch.setattr(v1_assets, "_graphql", graphql)
-    monkeypatch.setattr(v1_branch_workflows, "_reference", reference)
+    monkeypatch.setattr(v1_branches, "_reference", reference)
     monkeypatch.setattr(
         orchestrator_operations, "resolve_orchestrator_operations", lambda: Provider()
     )
@@ -196,12 +196,11 @@ def test_plan_backfill_uses_real_partition_configs_and_downstream_selection(oper
     assert plan["selected_assets"] == ["warehouse/orders", "warehouse/summary"]
     assert plan["estimated_cost"] is None
     body = action(plan["plan_hash"])
-    result = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
+    result = http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body)
     assert result.status_code == 200, result.text
     assert result.json()["result"]["run_ids"] == ["run-1", "run-2"]
     assert (
-        http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body).json()
-        == result.json()
+        http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body).json() == result.json()
     )
     assert len(calls) == 2
     for index, (_, request) in enumerate(calls):
@@ -224,7 +223,7 @@ def test_a_plan_of_which_a_run_was_refused_is_not_reported_as_accepted(
     asked = []
 
     class RefusesTheSecond:
-        async def materialize_asset(self, _asset, request):
+        async def run_asset(self, _asset, request):
             asked.append(request["partition_key"])
             if len(asked) == 2:
                 return {"accepted": False, "message": "The queue is full."}
@@ -236,7 +235,7 @@ def test_a_plan_of_which_a_run_was_refused_is_not_reported_as_accepted(
     plan = estimate(http, to_time=until).json()
     assert len(plan["partition_keys"]) == runs
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        "/api/v1/assets/warehouse/orders/run?env=prod",
         json=action(plan["plan_hash"], to_time=until),
     )
 
@@ -272,7 +271,7 @@ def test_changed_revision_refuses_execution(operations, revision_field):
     plan = estimate(http).json()
     revision[revision_field] = "changed"
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod", json=action(plan["plan_hash"])
+        "/api/v1/assets/warehouse/orders/run?env=prod", json=action(plan["plan_hash"])
     )
     assert response.status_code == 409
     assert calls == []
@@ -302,15 +301,12 @@ def test_full_refresh_requires_work_branch_confirmation_and_a_second_factor(
     body = action(plan["plan_hash"], mode="full", from_time=None, to_time=None)
     assert (
         http.post(
-            "/api/v1/assets/warehouse/orders/materialize?env=prod",
+            "/api/v1/assets/warehouse/orders/run?env=prod",
             json={**body, "confirmed": False},
         ).status_code
         == 422
     )
-    assert (
-        http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body).status_code
-        == 403
-    )
+    assert http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body).status_code == 403
     assert calls == []
 
 
@@ -345,7 +341,7 @@ def test_full_refresh_accepts_recent_verified_mfa_and_targets_only_root(operatio
     )
     plan = estimate(http, mode="full", from_time=None, to_time=None).json()
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        "/api/v1/assets/warehouse/orders/run?env=prod",
         json=action(plan["plan_hash"], mode="full", from_time=None, to_time=None),
     )
     assert response.status_code == 200, response.text
@@ -364,7 +360,7 @@ def test_adapter_checks_every_selected_asset_permission(monkeypatch):
 
     monkeypatch.setattr(dagster, "get_asset_details", details)
     response = asyncio.run(
-        dagster.materialize_asset(
+        dagster.run_asset(
             "orders",
             dagster.MaterializeAssetRequest(
                 dry_run=False,
@@ -377,7 +373,7 @@ def test_adapter_checks_every_selected_asset_permission(monkeypatch):
     assert response.status == "NOT_MATERIALIZABLE"
     with pytest.raises(HTTPException):
         asyncio.run(
-            dagster.materialize_asset(
+            dagster.run_asset(
                 "orders", dagster.MaterializeAssetRequest(asset_selection=["summary"])
             )
         )
@@ -418,8 +414,8 @@ def test_adapter_uses_shared_launch_journal_without_local_fallback(monkeypatch, 
     request = dagster.MaterializeAssetRequest(
         dry_run=False, job_name="orders_job", idempotency_key="shared-key"
     )
-    assert asyncio.run(dagster.materialize_asset("orders", request)).run_id == "shared-run"
-    assert asyncio.run(dagster.materialize_asset("orders", request)).run_id == "shared-run"
+    assert asyncio.run(dagster.run_asset("orders", request)).run_id == "shared-run"
+    assert asyncio.run(dagster.run_asset("orders", request)).run_id == "shared-run"
     assert launches == 1
 
 
@@ -467,7 +463,7 @@ def test_duplicate_keys_keep_estimate_materialize_and_latest_backfill_scoped(ope
     assert plan.status_code == 200, plan.text
     assert plan.json()["partition_keys"] == ["2026-09-26"]
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=staging",
+        "/api/v1/assets/warehouse/orders/run?env=staging",
         json=action(
             plan.json()["plan_hash"],
             mode="latest",
@@ -639,13 +635,11 @@ defs = dg.Definitions(assets=[orders, summary], jobs=[dg.define_asset_job("wareh
             UserWarning,
             match="Found MATERIALIZATION nodes for some asset keys in multiple code locations",
         ):
-            response = http.post(
-                "/api/v1/assets/warehouse/orders/materialize?env=staging", json=body
-            )
+            response = http.post("/api/v1/assets/warehouse/orders/run?env=staging", json=body)
         assert response.status_code == 200, response.text
         assert response.json()["result"]["accepted"] is True, response.text
         assert (
-            http.post("/api/v1/assets/warehouse/orders/materialize?env=staging", json=body).json()
+            http.post("/api/v1/assets/warehouse/orders/run?env=staging", json=body).json()
             == response.json()
         )
         run_ids = response.json()["result"]["run_ids"]
@@ -709,7 +703,7 @@ def test_automatic_plan_discovers_common_implicit_job_and_launches_selection(ope
     )
     body = action(plan["plan_hash"])
     body.pop("job_name")
-    response = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
+    response = http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body)
     assert response.status_code == 200, response.text
     assert response.json()["result"]["job_name"] == "__ASSET_JOB_7"
     assert len(calls) == 2
@@ -732,7 +726,7 @@ def test_caller_supplied_count_is_not_a_verified_or_launchable_plan(operations):
         == "Caller-supplied run count; no launch plan has been verified and no workload source is configured."
     )
     response = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod", json=action(value["plan_hash"])
+        "/api/v1/assets/warehouse/orders/run?env=prod", json=action(value["plan_hash"])
     )
     assert response.status_code == 409
     assert calls == []
@@ -766,7 +760,7 @@ def test_automatic_plan_pins_job_identity_selection_and_code(operations, changed
         body["rebuild_downstream"] = False
     else:
         nodes[1]["opVersion"] = "code-2"
-    response = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
+    response = http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body)
     assert response.status_code == 409
     assert calls == []
 
@@ -846,7 +840,7 @@ defs = dg.Definitions(assets=[orders, summary], executor=dg.in_process_executor)
             rebuild_downstream=False,
         )
         body.pop("job_name")
-        response = http.post("/api/v1/assets/warehouse/orders/materialize?env=prod", json=body)
+        response = http.post("/api/v1/assets/warehouse/orders/run?env=prod", json=body)
         assert response.status_code == 200, response.text
         result = response.json()["result"]
         assert result["accepted"] is True
@@ -872,7 +866,7 @@ def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, m
     http, calls, *_ = operations
     monkeypatch.setattr(v1_assets, "_wap_launches_queued", lambda: True)
     plan = estimate(http, write_ref=None).json()
-    endpoint = "/api/v1/assets/warehouse/orders/materialize?env=prod"
+    endpoint = "/api/v1/assets/warehouse/orders/run?env=prod"
 
     other_ref = http.post(endpoint, json=action(plan["plan_hash"]))
     assert other_ref.status_code == 422
@@ -915,7 +909,7 @@ def test_under_wap_a_table_without_days_is_not_sealed_to_the_day(operations, mon
     plan = estimate(http, write_ref=None).json()
 
     result = http.post(
-        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        "/api/v1/assets/warehouse/orders/run?env=prod",
         json=action(plan["plan_hash"], write_ref=None),
     )
 

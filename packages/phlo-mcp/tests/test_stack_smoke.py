@@ -30,7 +30,7 @@ pytestmark = pytest.mark.integration
 def test_smoke_stack_seeds_durable_asset(tmp_path: Path) -> None:
     smoke_stack._seed_smoke_asset(tmp_path)
 
-    asset_path = tmp_path / "workflows" / smoke_stack._SMOKE_ASSET_FILENAME
+    asset_path = tmp_path / "domains" / smoke_stack._SMOKE_ASSET_FILENAME
     assert asset_path.exists()
     asset_source = asset_path.read_text(encoding="utf-8")
     assert "AssetSpec(" in asset_source

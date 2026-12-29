@@ -11,7 +11,7 @@ env:
   DBT_QUERY_PORT: "8123"
   DBT_QUERY_USER: default
   DBT_QUERY_SCHEMA: marts
-  DBT_PROJECT_DIR: workflows/operational_marts/dbt
+  DBT_PROJECT_DIR: domains/operational_marts/transform/dbt
   # phlo-sling has no ClickHouse auto-connection yet; the accounts stream
   # targets this explicit Sling connection instead (documented platform gap).
   # The value must stay on one line: the services generator writes it

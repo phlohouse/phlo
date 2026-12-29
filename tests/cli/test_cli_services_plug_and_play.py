@@ -197,8 +197,8 @@ def test_dev_identity_can_operate_its_own_lakehouse(tmp_path: Path) -> None:
     assert "settings.manage" not in actions
 
 
-def test_dev_identity_can_write_source_workflows_into_its_project(tmp_path: Path) -> None:
-    """The Sources page writes reviewed workflow files; only the project resource opens."""
+def test_dev_identity_can_write_source_pipelines_into_its_project(tmp_path: Path) -> None:
+    """The Sources page writes reviewed pipeline files; only the project resource opens."""
     path = tmp_path / "access" / "policies.yaml"
     path.parent.mkdir(parents=True)
     path.write_text(

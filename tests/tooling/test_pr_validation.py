@@ -343,7 +343,12 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
     assert "if" not in quality
     docs = next(step for step in quality["steps"] if "Markdown links" in step.get("name", ""))
     assert "if" not in docs
-    for check in ("check_markdown_links.py", "scripts.docs_diagrams --check", "check_adr_index.py"):
+    for check in (
+        "check_markdown_links.py",
+        "scripts.docs_diagrams --check",
+        "check_adr_index.py",
+        "check_vocabulary.py",
+    ):
         assert check in docs["run"]
     assert "pre-commit" not in jobs and "node-apps" not in jobs
     assert "plugin" not in workflow("pr.yml")["jobs"]

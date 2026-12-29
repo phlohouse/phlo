@@ -66,7 +66,7 @@ def select_suites(group: str) -> dict[str, list[str]]:
         ],
         "api": [
             "packages/phlo-api/tests",
-            "tests/integration/test_issue1035_dataset_journey.py",
+            "tests/integration/test_issue1035_data_product_journey.py",
             "tests/integration/test_issue1035_signed_branch_journey.py",
             "-m",
             "integration",
@@ -87,7 +87,7 @@ def select_suites(group: str) -> dict[str, list[str]]:
     if group == "storage":
         return {name: args for name, args in suites.items() if name != "api"}
     api_groups = {
-        # The dataset and signed-branch journeys and the PostgreSQL modules run
+        # The data product and signed-branch journeys and the PostgreSQL modules run
         # once, in the PostgreSQL coverage job, not again here.
         "api-contracts": [
             "packages/phlo-api/tests",

@@ -1,7 +1,7 @@
 ### Added
 - phlo-dbos: run a lake on DBOS. `phlo init <name> --stack lake --orchestrator dbos`
-  adds one service, `dbos-worker`, in place of Dagster's; `phlo materialize` and `phlo status` run in it
-- phlo-dbos: Write-Audit-Publish, `approve=` holds and `phlo materialize --wait`. The process that
+  adds one service, `dbos-worker`, in place of Dagster's; `phlo run` and `phlo status` run in it
+- phlo-dbos: Write-Audit-Publish, `approve=` holds and `phlo run --wait`. The process that
   runs the assets publishes them, so the command ends with the data published or says why it is not
 - phlo-dbos: the Observatory shows DBOS runs, assets, schedules, partitions and checks, and can
   materialize, backfill, retry, cancel and pause schedules
@@ -20,5 +20,5 @@
 - phlo-api, phlo-observatory: an asset can be materialized from the Observatory in a project whose
   table store has no branches (DuckLake), instead of being refused as "Nessie is unavailable"
 - `phlo`: Ctrl-C while a command is still loading always stops it. Python could discard it, and
-  `phlo materialize` then ran to its end
+  `phlo run` then ran to its end
 - `phlo doctor` checks every service the stack runs, including the API and the Observatory

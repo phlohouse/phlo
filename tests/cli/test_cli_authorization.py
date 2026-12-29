@@ -158,8 +158,8 @@ class TestGeneratedSurfaceAdapter:
             surface_name="phlo-survey-cli",
             mutation_commands=frozenset({"survey.run"}),
             read_commands=frozenset({"survey.list"}),
-            command_resource_map={"survey.run": "dataset"},
-            command_action_map={"survey.run": "dataset.run"},
+            command_resource_map={"survey.run": "table"},
+            command_action_map={"survey.run": "table.run"},
         )
 
     def test_threads_metadata_and_tables(self):
@@ -194,8 +194,8 @@ class TestGeneratedSurfaceAdapter:
         adapter = self._adapter_class()()
         assert adapter.list_operations() == [
             {
-                "action": "dataset.run",
-                "resource_type": "dataset",
+                "action": "table.run",
+                "resource_type": "table",
                 "operation_name": "survey.run",
                 "resource_id_strategy": None,
                 "framework_metadata": {"command": "survey.run"},
@@ -211,7 +211,7 @@ class TestGeneratedSurfaceAdapter:
         assert adapter.list_operations() == [
             {
                 "action": "cli.survey.run",
-                "resource_type": "dataset",
+                "resource_type": "table",
                 "operation_name": "survey.run",
                 "resource_id_strategy": None,
                 "framework_metadata": {"command": "survey.run"},

@@ -37,7 +37,7 @@ def test_a_default_made_of_other_variables_is_not_fixed_in_the_defaults_file(pat
 _STORAGE_SETTINGS = {
     "ICEBERG_S3_REGION",
     "ICEBERG_WAREHOUSE_PATH",
-    "PHLO_WORKFLOWS_PATH",
+    "PHLO_DOMAINS_PATH",
     "S3_PATH_STYLE_ACCESS",
     "TRINO_CATALOG",
 }

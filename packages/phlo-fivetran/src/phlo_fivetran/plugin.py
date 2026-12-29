@@ -11,15 +11,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from phlo.capabilities import WorkflowWizardContribution
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, WorkflowAuthoringSpec
+from phlo.capabilities import PipelineWizardContribution
+from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
+    IngestionPipeline,
     IngestionProviderPlugin,
-    IngestionWorkflow,
+    PipelineFinding,
     PluginMetadata,
-    WorkflowFinding,
 )
 
 _METADATA = PluginMetadata(
@@ -57,23 +57,23 @@ class FivetranIngestionProvider(IngestionProviderPlugin):
 
         return get_fivetran_assets
 
-    def check_workflow(self, workflow: IngestionWorkflow) -> Iterable[WorkflowFinding]:
-        """Warn about Fivetran secrets a workflow needs that are not set."""
-        from phlo_fivetran.workflow_checks import check_fivetran_workflow
+    def check_pipeline(self, pipeline: IngestionPipeline) -> Iterable[PipelineFinding]:
+        """Warn about Fivetran secrets a pipeline needs that are not set."""
+        from phlo_fivetran.pipeline_checks import check_fivetran_pipeline
 
-        return check_fivetran_workflow(workflow)
+        return check_fivetran_pipeline(pipeline)
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
         """Return the Sources page form for a Fivetran connection."""
-        from phlo_fivetran.authoring import get_workflow_wizard_contributions
+        from phlo_fivetran.authoring import get_pipeline_wizard_contributions
 
-        return get_workflow_wizard_contributions()
+        return get_pipeline_wizard_contributions()
 
-    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
-        """Return the provider that writes Fivetran workflows."""
-        from phlo_fivetran.authoring import get_workflow_authoring_providers
+    def get_pipeline_authoring_providers(self) -> list[PipelineAuthoringSpec]:
+        """Return the provider that writes Fivetran pipelines."""
+        from phlo_fivetran.authoring import get_pipeline_authoring_providers
 
-        return get_workflow_authoring_providers()
+        return get_pipeline_authoring_providers()
 
 
 class FivetranAssetProvider(AssetProviderPlugin):

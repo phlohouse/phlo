@@ -97,7 +97,7 @@ class FakeApi:
         }
 
     def materialize(self, asset_id: str, plan: dict[str, Any]) -> dict[str, Any]:
-        self.calls.append(("materialize", asset_id))
+        self.calls.append(("run", asset_id))
         return {"result": {"run_id": "0123456789abcdef"}}
 
     def launch_plan(self, job_id: str) -> dict[str, Any]:
@@ -182,7 +182,7 @@ def test_a_runtime_that_fails_is_reported_not_raised(tmp_path: Path) -> None:
     assert message["note"] == "docker is gone"
 
 
-def test_lakehouse_message_carries_assets_and_pipelines(tmp_path: Path) -> None:
+def test_lakehouse_message_carries_assets_and_jobs(tmp_path: Path) -> None:
     feed, out = _feed(tmp_path, api=FakeApi())
     feed.lakehouse()
     (message,) = _kinds(out, "lakehouse")
@@ -191,10 +191,10 @@ def test_lakehouse_message_carries_assets_and_pipelines(tmp_path: Path) -> None:
     assert events["dlt_events"]["written_by"] == "run abcdef01"
     assert {"label": "read by", "value": "daily"} in events["dlt_events"]["facts"]
     assert {"label": "table", "value": "raw.events"} in events["dlt_events"]["facts"]
-    pipelines = {pipeline["id"]: pipeline for pipeline in message["pipelines"]}
-    assert pipelines["__ASSET_JOB"]["name"] == "Selected tables"
-    assert pipelines["__ASSET_JOB"]["runs"][0]["seconds"] == 1.5
-    assert pipelines["nightly"]["schedules"] == [{"id": "nightly_at_2", "status": "RUNNING"}]
+    jobs = {job["id"]: job for job in message["jobs"]}
+    assert jobs["__ASSET_JOB"]["name"] == "Selected tables"
+    assert jobs["__ASSET_JOB"]["runs"][0]["seconds"] == 1.5
+    assert jobs["nightly"]["schedules"] == [{"id": "nightly_at_2", "status": "RUNNING"}]
 
 
 def test_phlo_api_trouble_is_an_event_once_and_its_return_another(tmp_path: Path) -> None:
@@ -211,7 +211,7 @@ def test_phlo_api_trouble_is_an_event_once_and_its_return_another(tmp_path: Path
     assert _kinds(out, "lakehouse")[1] == {
         "error": "phlo-api refused the request (503)",
         "assets": [],
-        "pipelines": [],
+        "jobs": [],
     }
 
 
@@ -227,23 +227,21 @@ def test_an_asset_going_stale_is_an_event(tmp_path: Path) -> None:
 def test_materialize_is_shown_before_it_runs(tmp_path: Path) -> None:
     api = FakeApi()
     feed, _ = _feed(tmp_path, api=api)
-    reply = feed.answer({"id": 7, "op": "plan", "action": "materialize", "target": "dlt_events"})
+    reply = feed.answer({"id": 7, "op": "plan", "action": "run", "target": "dlt_events"})
     confirm = reply["confirm"]
     assert reply["id"] == 7
-    assert confirm["title"] == "Materialize dlt_events"
-    assert "pipeline    Selected tables" in confirm["lines"]
+    assert confirm["title"] == "Run dlt_events"
+    assert "job         Selected tables" in confirm["lines"]
     assert "about       1,200 rows" in confirm["lines"]
-    assert not any(call[0] == "materialize" for call in api.calls)
+    assert not any(call[0] == "run" for call in api.calls)
     done = feed.answer({"id": 8, "op": "do", "token": confirm["token"]})
-    assert done["toast"] == "materializing dlt_events · run 01234567"
-    assert ("materialize", "dlt_events") in api.calls
+    assert done["toast"] == "running dlt_events · run 01234567"
+    assert ("run", "dlt_events") in api.calls
 
 
 def test_a_token_is_used_once(tmp_path: Path) -> None:
     feed, _ = _feed(tmp_path, api=FakeApi())
-    token = feed.answer({"op": "plan", "action": "materialize", "target": "dlt_events"})["confirm"][
-        "token"
-    ]
+    token = feed.answer({"op": "plan", "action": "run", "target": "dlt_events"})["confirm"]["token"]
     feed.answer({"op": "do", "token": token})
     assert feed.answer({"op": "do", "token": token})["error"] == (
         "That question has expired. Ask again."
@@ -261,7 +259,7 @@ def test_launch_runs_the_latest_partition(tmp_path: Path) -> None:
     assert ("launch", "__ASSET_JOB", "2026-12-16") in api.calls
 
 
-def test_a_pipeline_without_a_schedule_says_so(tmp_path: Path) -> None:
+def test_a_job_without_a_schedule_says_so(tmp_path: Path) -> None:
     feed, _ = _feed(tmp_path, api=FakeApi())
     feed.lakehouse()
     reply = feed.answer({"op": "plan", "action": "schedule", "target": "__ASSET_JOB"})
@@ -313,7 +311,7 @@ def test_restart_reports_a_failed_restart(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("request_", "error"),
     [
-        ({"op": "plan", "action": "materialize", "target": "x"}, "phlo-api is not available."),
+        ({"op": "plan", "action": "run", "target": "x"}, "phlo-api is not available."),
         ({"op": "plan", "action": "restart", "target": "x"}, "No container runtime."),
         ({"op": "output", "target": "x"}, "No container runtime."),
         ({"op": "nope"}, "Unknown request 'nope'."),
@@ -456,24 +454,20 @@ class _MovedOnApi(FakeApi):
 def test_a_plan_that_went_out_of_date_is_shown_again_not_run(tmp_path: Path) -> None:
     api = _MovedOnApi()
     feed, _ = _feed(tmp_path, api=api)
-    token = feed.answer({"op": "plan", "action": "materialize", "target": "dlt_events"})["confirm"][
-        "token"
-    ]
+    token = feed.answer({"op": "plan", "action": "run", "target": "dlt_events"})["confirm"]["token"]
 
     again = feed.answer({"op": "do", "token": token})
 
     assert "toast" not in again and "changed since" in again["note"]
-    assert again["confirm"]["title"] == "Materialize dlt_events"
+    assert again["confirm"]["title"] == "Run dlt_events"
     done = feed.answer({"op": "do", "token": again["confirm"]["token"]})
-    assert done["toast"].startswith("materializing dlt_events")
+    assert done["toast"].startswith("running dlt_events")
 
 
 def test_a_refusal_with_the_same_plan_is_shown_as_it_is(tmp_path: Path) -> None:
     api = _MovedOnApi(moved=False)
     feed, _ = _feed(tmp_path, api=api)
-    token = feed.answer({"op": "plan", "action": "materialize", "target": "dlt_events"})["confirm"][
-        "token"
-    ]
+    token = feed.answer({"op": "plan", "action": "run", "target": "dlt_events"})["confirm"]["token"]
 
     refused = feed.answer({"op": "do", "token": token})
 

@@ -866,7 +866,7 @@ def test_restore_of_tables(shown: Shown, one_table: SimpleNamespace) -> None:
 What was there before is in backup 20261203T080000Z-aa11bb.
 raw.a is back as it was at 2026-12-02 21:59, with 1 row; every column matches the backup.
 raw.b is back as it was at 2026-12-02 21:59, with 2 rows; every column matches the backup.
-What was loaded into it after the backup is gone, but those loads still count as done. To load them again, run: phlo backfill, or phlo materialize with --full-refresh.
+What was loaded into it after the backup is gone, but those loads still count as done. To load them again, run: phlo backfill, or phlo run with --full-refresh.
 ! Backing up what is there now
 ! Copying
 ! Not restored:

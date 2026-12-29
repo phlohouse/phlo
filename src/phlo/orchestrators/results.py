@@ -2,7 +2,7 @@
 
 Shared by the orchestrator adapters that run spec functions themselves: each
 result is reported to phlo's telemetry and summarised as JSON that readers
-(``phlo materialize``, the Observatory) take from the orchestrator's own store.
+(``phlo run``, the Observatory) take from the orchestrator's own store.
 """
 
 from __future__ import annotations

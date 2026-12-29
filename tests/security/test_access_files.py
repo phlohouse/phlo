@@ -57,7 +57,7 @@ policies:
   effect: allow
   principal:
     roles: [analyst, developer]
-  action: dataset.query
+  action: table.query
   resource: {type: '*', id_pattern: 'env=production|*'}
 """
 
@@ -155,7 +155,7 @@ def test_a_role_is_made_and_given_and_comments_stay(project: Path) -> None:
     assert plan.newly_listed == ["carla"]
     assert _users(project)["carla"] == ["finance"]
     assert _rules(project)["grant-finance-select-gold.*"]["resource"] == {
-        "type": "dataset",
+        "type": "table",
         "id_pattern": "gold.*",
     }
     roles = (project / "access/roles.yaml").read_text()

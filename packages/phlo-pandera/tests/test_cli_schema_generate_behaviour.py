@@ -115,7 +115,7 @@ def test_dry_run_prints_an_importable_schema_with_inferred_types(sources) -> Non
     }
     assert _schema_class(result.output, "RawUserEvents").to_schema().columns["id"].unique
     assert sources.authorizations == []
-    assert not Path("workflows").exists()
+    assert not Path("domains").exists()
 
 
 def _stub_dlt_table(
@@ -315,7 +315,7 @@ def orders_source(sources, monkeypatch):
 def test_writes_a_new_module_at_the_default_path_after_authorising(orders_source) -> None:
     result = _generate("--from", f"{MODULE}:orders", "--domain", "OnlineShop")
 
-    out_file = Path("workflows/schemas/online_shop.py")
+    out_file = Path("domains/online_shop/schemas.py")
     assert result.exit_code == 0, result.output
     assert orders_source.authorizations == ["schema.generate"]
     assert _fields(out_file.read_text(), "RawOrders") == {
@@ -340,7 +340,7 @@ def _class_names(path: Path) -> list[str]:
 
 
 def test_refuses_to_replace_an_existing_module_without_a_mode(orders_source) -> None:
-    out_file = Path("workflows/schemas/shop.py")
+    out_file = Path("domains/shop/schemas.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text("existing = True\n")
 
@@ -352,7 +352,7 @@ def test_refuses_to_replace_an_existing_module_without_a_mode(orders_source) -> 
 
 
 def test_overwrite_replaces_an_existing_module(orders_source) -> None:
-    out_file = Path("workflows/schemas/shop.py")
+    out_file = Path("domains/shop/schemas.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text("class Legacy:\n    pass\n")
 
@@ -367,11 +367,11 @@ def test_update_and_overwrite_are_mutually_exclusive(orders_source) -> None:
 
     assert result.exit_code != 0
     assert "Use only one of --update or --overwrite" in result.output
-    assert not Path("workflows/schemas/shop.py").exists()
+    assert not Path("domains/shop/schemas.py").exists()
 
 
 def test_update_replaces_the_class_and_keeps_the_rest_of_the_module(orders_source) -> None:
-    out_file = Path("workflows/schemas/shop.py")
+    out_file = Path("domains/shop/schemas.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text(
         '"""Shop schemas."""\n\n'
@@ -393,7 +393,7 @@ def test_update_replaces_the_class_and_keeps_the_rest_of_the_module(orders_sourc
 
 
 def test_update_appends_a_missing_class(orders_source) -> None:
-    out_file = Path("workflows/schemas/shop.py")
+    out_file = Path("domains/shop/schemas.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text("existing = True")
 
@@ -436,7 +436,7 @@ def test_update_imports_the_types_the_class_needs(sources, monkeypatch, existing
             "price": {"data_type": "decimal", "nullable": True},
         },
     )
-    out_file = Path("workflows/schemas/shop.py")
+    out_file = Path("domains/shop/schemas.py")
     out_file.parent.mkdir(parents=True)
     out_file.write_text(existing)
 
@@ -460,8 +460,8 @@ def test_a_file_of_the_project_is_found(tmp_path, monkeypatch):
 
 def test_a_module_that_does_not_exist_is_named(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(cli_schema_codegen.click.ClickException, match="no module workflows.nope"):
-        cli_schema_codegen._import_object("workflows.nope:orders")
+    with pytest.raises(cli_schema_codegen.click.ClickException, match="no module domains.nope"):
+        cli_schema_codegen._import_object("domains.nope:orders")
 
 
 _COL_NAME = st.from_regex(r"[a-z][a-z0-9_]{0,12}", fullmatch=True).filter(

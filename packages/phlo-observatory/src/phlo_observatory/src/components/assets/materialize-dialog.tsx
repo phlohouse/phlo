@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import {
   getMaterializationEstimate,
   materializationInputSchema,
-  materializeAsset,
+  runAsset,
 } from '@/lib/data/api/assets'
 import { createBranch, getBranchesPage } from '@/lib/data/api/branches'
 import { NewBranchDialog } from '@/components/branches/new-branch-dialog'
@@ -27,7 +27,7 @@ import { FactGrid } from '@/components/ui/facts'
 import { listed, number } from '@/lib/words'
 import { Mono } from '@/components/phlo/status'
 import { Said } from '@/components/ui/notice'
-import { JobName, useJobName } from '@/components/pipelines/job-name'
+import { JobName, useJobName } from '@/components/jobs/job-name'
 import { lookAtWork } from '@/lib/use-work'
 import type { BranchRef } from '@/lib/data/api/branches'
 import type {
@@ -43,7 +43,7 @@ type State =
   /** Some of its runs did not start. */
   | {
       kind: 'incomplete'
-      response: Awaited<ReturnType<typeof materializeAsset>>
+      response: Awaited<ReturnType<typeof runAsset>>
     }
 type EstimateState =
   | { kind: 'idle' }
@@ -315,7 +315,7 @@ function useMaterialization({
     try {
       key.current ??= sessionStorage.getItem(storageKey) ?? crypto.randomUUID()
       sessionStorage.setItem(storageKey, key.current)
-      const response = await materializeAsset({
+      const response = await runAsset({
         data: {
           ...input.data,
           plan_hash: ready.plan_hash,

@@ -1,4 +1,4 @@
-"""Durable draft collections of canonical Datasets, without publication or access effects."""
+"""Data products: what code declares, and named groups of tables, without publication or access effects."""
 
 from __future__ import annotations
 
@@ -9,12 +9,13 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from phlo.dataset_projection import DatasetAuthority, build_dataset_authority
-from phlo.dataset_state import DatasetStoreResolutionError
+from phlo.data_product_projection import DataProductAuthority, build_data_product_authority
+from phlo.data_product_state import DataProductStoreResolutionError
 from phlo.plugins.observatory_settings import StorageUnavailableError
-from pydantic import Field, StringConstraints, ValidationError, model_validator
+from pydantic import ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.known_domains import KnownDomains, known_domains
 from phlo_api.api.operation_controls import (
     audit_operation,
     project_root,
@@ -22,7 +23,6 @@ from phlo_api.api.operation_controls import (
 )
 from phlo_api.api.v1 import _target
 from phlo_api.api.v1_assets import _assets
-from phlo_api.api.v1_datasets import DatasetProjection
 from phlo_api.errors import (
     BackendUnavailableError,
     ConflictError,
@@ -37,7 +37,47 @@ from phlo_api.v1_contract import Environment, WireModel
 router = APIRouter(tags=["v1 data products"])
 _COLLECTION = "v1_data_products"
 ProductId = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,62}$")]
+# The address of the data products that code declares.
+_DECLARED = "declared"
 ShortText = Annotated[str, StringConstraints(min_length=1, max_length=160, strip_whitespace=True)]
+
+
+class DataProductReadiness(WireModel):
+    action: str
+    ready: bool
+    policy_version: str
+    reasons: list[str]
+    blockers: list[dict[str, Any]]
+    warnings: list[dict[str, Any]]
+    missing_evidence: list[dict[str, Any]]
+
+
+class DataProductProjection(WireModel):
+    model_config = ConfigDict(extra="allow")
+    product_id: str
+    table_id: str
+    candidate: bool
+    owner: str | None
+    classifications: list[str]
+    review_state: str | None
+    publication_state: str | None
+    approval_state: str | None
+    declared: bool
+    readiness: DataProductReadiness
+    allowed_transitions: list[str]
+
+
+class DeclaredDataProduct(DataProductProjection):
+    """A data product declared in code, and what builds its table, when something in the project does."""
+
+    asset_id: str | None
+    domain: str | None = None
+
+
+class DeclaredDataProducts(WireModel):
+    env: Environment
+    items: list[DeclaredDataProduct]
+    truncated: bool
 
 
 class ProductDefinition(WireModel):
@@ -48,16 +88,16 @@ class ProductDefinition(WireModel):
     purpose: str = Field(min_length=1, max_length=4000)
     owner: ShortText
     classifications: list[ShortText] = Field(min_length=1, max_length=10)
-    member_dataset_ids: list[str] = Field(min_length=1, max_length=50)
+    member_table_ids: list[str] = Field(min_length=1, max_length=50)
 
     @model_validator(mode="after")
     def unique_members(self) -> ProductDefinition:
-        if len(set(self.member_dataset_ids)) != len(self.member_dataset_ids):
-            raise ValueError("Member Dataset IDs must be unique.")
-        if not self.purpose.strip() or any(
-            not member.strip() for member in self.member_dataset_ids
-        ):
-            raise ValueError("Purpose and member Dataset IDs must be non-empty.")
+        if self.product_id == _DECLARED:
+            raise ValueError("Choose another short name. phlo uses this one itself.")
+        if len(set(self.member_table_ids)) != len(self.member_table_ids):
+            raise ValueError("Each table can be in the data product once.")
+        if not self.purpose.strip() or any(not member.strip() for member in self.member_table_ids):
+            raise ValueError("The purpose and the names of the tables cannot be empty.")
         return self
 
 
@@ -72,7 +112,7 @@ class ProductRecord(WireModel):
     purpose: str = Field(min_length=1, max_length=4000)
     owner: ShortText
     classifications: list[ShortText] = Field(min_length=1, max_length=10)
-    member_dataset_ids: list[str] = Field(min_length=1, max_length=50)
+    member_table_ids: list[str] = Field(min_length=1, max_length=50)
     version: int = Field(ge=1)
     status: Literal["draft", "archived"] = "draft"
     created_at: str
@@ -80,8 +120,8 @@ class ProductRecord(WireModel):
 
 
 class ProductMember(WireModel):
-    dataset_id: str
-    canonical: DatasetProjection | None
+    table_id: str
+    canonical: DataProductProjection | None
     reason: str | None
 
 
@@ -98,6 +138,7 @@ class ProductTombstone(WireModel):
 
 
 class ProductView(ProductRecord):
+    domain: str | None = None
     members: list[ProductMember]
     sharing_status: Literal["unavailable"] = "unavailable"
     sharing_reason: str = (
@@ -128,39 +169,40 @@ class ProductExport(WireModel):
     definition: ProductDefinition
 
 
-def _authority() -> DatasetAuthority:
+def _authority() -> DataProductAuthority:
     if observatory._load_capability_registry() is None:
         raise BackendUnavailableError("Project declaration registry is unavailable.")
     try:
-        return build_dataset_authority(str(project_root()))
-    except (DatasetStoreResolutionError, StorageUnavailableError) as exc:
-        raise BackendUnavailableError("Core Dataset authority is unavailable.") from exc
+        return build_data_product_authority(str(project_root()))
+    except (DataProductStoreResolutionError, StorageUnavailableError) as exc:
+        raise BackendUnavailableError("Core data product authority is unavailable.") from exc
 
 
 def _view(
     record: ProductRecord,
-    authority: DatasetAuthority,
+    authority: DataProductAuthority,
     visible: set[str],
-    projections: dict[str, DatasetProjection] | None = None,
+    known: KnownDomains,
+    projections: dict[str, DataProductProjection] | None = None,
 ) -> ProductView:
     members = []
-    for member in record.member_dataset_ids:
+    for member in record.member_table_ids:
         if member in visible:
             if projections is not None:
                 canonical = projections.get(member)
                 if canonical is None:
-                    canonical = DatasetProjection.model_validate(authority.projection(member))
+                    canonical = DataProductProjection.model_validate(authority.projection(member))
                     projections[member] = canonical
             else:
-                canonical = DatasetProjection.model_validate(authority.projection(member))
+                canonical = DataProductProjection.model_validate(authority.projection(member))
         else:
             canonical = None
         members.append(
             ProductMember(
-                dataset_id=member,
+                table_id=member,
                 canonical=canonical,
                 reason=(
-                    "Dataset asset is unavailable or not authorized in this environment."
+                    "This table is not in this environment, or you may not see it."
                     if member not in visible
                     else None
                     if member in authority.surface.tables
@@ -168,7 +210,11 @@ def _view(
                 ),
             )
         )
-    return ProductView(**record.model_dump(), members=members)
+    return ProductView(
+        **record.model_dump(),
+        domain=known.of_tables(record.member_table_ids),
+        members=members,
+    )
 
 
 async def _visible_relations(request: Request, env: Environment) -> set[str]:
@@ -213,11 +259,12 @@ async def v1_data_products(
     scoped = Request({**request.scope, "query_string": urlencode({"env": env}).encode()})
     authority = _authority()
     visible = await _visible_relations(scoped, env)
-    projections: dict[str, DatasetProjection] = {}
+    known = await known_domains(request, env)
+    projections: dict[str, DataProductProjection] = {}
     return ProductInventory(
         env=env,
         items=[
-            _view(record, authority, visible, projections)
+            _view(record, authority, visible, known, projections)
             for record in _records(env)
             if isinstance(record, ProductRecord) and (record.status == "draft" or include_archived)
         ],
@@ -236,13 +283,47 @@ def _record(request: Request, env: Environment, product_id: str) -> ProductRecor
     return record
 
 
+@router.get("/data-products/declared", response_model=DeclaredDataProducts)
+async def v1_data_products_declared(
+    request: Request, env: Environment = Query(), limit: int = Query(default=500, ge=1, le=500)
+) -> DeclaredDataProducts:
+    """List the data products that the project's code declares."""
+    _target(request, env, allowed_query=frozenset({"env", "limit"}))
+    authority = _authority()
+    registry = observatory._load_capability_registry()
+    if registry is None:
+        raise BackendUnavailableError("Project declaration registry is unavailable.")
+    tables = sorted(authority.surface.tables)
+    writers = registry.table_writers()
+    known = await known_domains(request, env)
+    return DeclaredDataProducts(
+        env=env,
+        items=[
+            DeclaredDataProduct.model_validate(
+                {
+                    **authority.projection(table),
+                    "asset_id": next(iter(writers.named(table)), None),
+                    "domain": known.of_tables([table]),
+                }
+            )
+            for table in tables[:limit]
+        ],
+        truncated=len(tables) > limit,
+    )
+
+
 @router.get("/data-products/{product_id}", response_model=ProductView)
 async def v1_data_product(
     request: Request, product_id: ProductId, env: Environment = Query()
 ) -> ProductView:
     """Read one data product."""
     record = _record(request, env, product_id)
-    return _view(record, _authority(), await _visible_relations(request, env))
+    return _view(
+        record,
+        _authority(),
+        await _visible_relations(request, env),
+        await known_domains(request, env),
+    )
 
 
 async def _write_product(
@@ -253,10 +334,8 @@ async def _write_product(
         raise ConflictError("Restore the archived product declaration before editing.")
     authority = _authority()
     relations = await _visible_relations(request, env)
-    if any(member not in relations for member in payload.member_dataset_ids):
-        raise UnprocessableInputError(
-            "Each member must identify an actual asset relation in the selected environment."
-        )
+    if any(member not in relations for member in payload.member_table_ids):
+        raise UnprocessableInputError("Each member must be a table in this environment.")
     principal = get_request_principal(request)
     if principal is None:
         raise HTTPException(401, "Authentication is required.")
@@ -322,7 +401,7 @@ async def _write_product(
         payload=payload.model_dump(),
         result={"version": selected.version, "status": selected.status},
     )
-    return _view(selected, authority, relations)
+    return _view(selected, authority, relations, await known_domains(request, env))
 
 
 @router.post("/data-products", response_model=ProductView, status_code=201)
@@ -395,7 +474,7 @@ async def _set_status(
         payload=payload.model_dump(),
         result={"version": selected.version, "status": selected.status},
     )
-    return _view(selected, authority, visible)
+    return _view(selected, authority, visible, await known_domains(request, env))
 
 
 @router.post("/data-products/{product_id}/archive", response_model=ProductView)

@@ -2,7 +2,7 @@
 
 Asset functions receive an orchestrator-agnostic ``RuntimeContext``. This one
 reads Airflow's task context: the DAG run's id and ``conf`` (where
-``phlo materialize`` puts the partition and launch tags), the task's try number
+``phlo run`` puts the partition and launch tags), the task's try number
 and the run's data interval.
 """
 

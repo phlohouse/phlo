@@ -35,11 +35,11 @@ class LegacyDagsterOrchestratorOperationsProvider:
 
         return await cancel_run(run_id, CancelRunRequest(**dict(request)))
 
-    async def materialize_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
+    async def run_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
         """Trigger a materialization run for an asset."""
-        from phlo_api.observatory_api.dagster import MaterializeAssetRequest, materialize_asset
+        from phlo_api.observatory_api.dagster import MaterializeAssetRequest, run_asset
 
-        return await materialize_asset(asset_key_path, MaterializeAssetRequest(**dict(request)))
+        return await run_asset(asset_key_path, MaterializeAssetRequest(**dict(request)))
 
     async def backfill_asset(self, asset_key_path: str, request: Mapping[str, Any]) -> Any:
         """Trigger a backfill run for an asset."""
@@ -48,7 +48,7 @@ class LegacyDagsterOrchestratorOperationsProvider:
         return await backfill_asset(asset_key_path, BackfillAssetRequest(**dict(request)))
 
     async def reload_definitions(self, location: str) -> None:
-        """Load the project's workflow files again."""
+        """Load the project's pipeline files again."""
         from phlo_api.observatory_api.dagster import reload_location
 
         await reload_location(location)

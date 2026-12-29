@@ -139,7 +139,7 @@ PY
     fi
 fi
 
-# Install the mounted user project so workflow imports and project dependencies
+# Install the mounted user project so pipeline imports and project dependencies
 # are available before Airflow parses the DAG file.
 # A restarted container keeps what it installed, so it skips the install (and
 # the package index) until the project's dependency files change.
@@ -156,7 +156,7 @@ elif [ -f /app/pyproject.toml ]; then
     echo "Installing mounted Phlo project..."
     # A generated project can declare an optional Phlo capability after the
     # stack has started (for example, phlo-pandera after creating an ingestion
-    # workflow). Resolve only those direct workspace dependencies rather than
+    # pipeline). Resolve only those direct workspace dependencies rather than
     # installing every package under /opt/phlo-dev.
     project_local_packages="$(python - <<'PY'
 import re
@@ -231,7 +231,7 @@ PY
     done
 fi
 
-# Run from the mounted project root when available. User workflows often read
+# Run from the mounted project root when available. User pipelines often read
 # local files relative to the project (for example data/*.csv), while
 # AIRFLOW_HOME remains /opt/airflow for Airflow's own files.
 if [ -n "$PHLO_PROJECT_PATH" ] && [ -d "$PHLO_PROJECT_PATH" ]; then

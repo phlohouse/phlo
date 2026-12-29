@@ -25,17 +25,16 @@ same revision with Rust's `cargo` instead. The stack's images carry it already.
 A workspace is a directory with `phlo.toml`:
 
 ```text
-workflows/transforms/native/
-  phlo.toml
-  contracts/orders.toml
-  transforms/stg_orders.sql
-  transforms/orders.sql
-  tests/no_negative_orders.sql
+phlo.toml
+contracts/orders.toml
+domains/shop/
+  transform/silver/orders.sql
+  transform/gold/revenue.sql
+  checks/no_negative_orders.sql
 ```
 
 ```toml
 [transform]
-default_namespace = "analytics"
 default_materialization = "table"
 
 # Optional: rebuild models on a schedule, by name or pattern.
@@ -51,9 +50,8 @@ For a table whose writer cannot declare that, such as an asset defined straight
 in the orchestrator, name it: `"raw.orders" = "my_asset"` under
 `[phlo_transform.sources]`.
 
-Discovery checks `PHLO_TRANSFORM_ROOT`, then `transforms/`,
-`workflows/transforms/`, and `phlo.toml` files under those trees. More than one
-workspace requires an explicit root.
+The folder with `phlo.toml` is usually the project's own. `PHLO_TRANSFORM_ROOT` names
+another one, which a project with more than one workspace needs.
 
 Each compiled model becomes one asset. The default asset key is the model's
 last dotted name segment, which matches a dbt model name and keeps asset keys

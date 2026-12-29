@@ -97,15 +97,15 @@ def _send_telemetry(root: Path) -> bool:
 
 
 def load_project() -> Project:
-    """Import the project's workflows in this process, with the project's environment."""
+    """Import the project's pipelines in this process, with the project's environment."""
     from phlo import telemetry
     from phlo.logging import setup_logging
-    from phlo.orchestrators.workflows import load_workflow_specs, workflows_folder
+    from phlo.orchestrators.pipelines import domains_folder, load_pipeline_specs
 
     root = load_environment()
     # The services of other orchestrators set this; `phlo logs` reads the journal.
     os.environ.setdefault("PHLO_RUN_JOURNAL", "true")
-    folder = workflows_folder(root)
+    folder = domains_folder(root)
     if folder.is_dir():
         # Git ignores this folder, and a fresh clone would keep no record of its first run.
         (root / ".phlo").mkdir(exist_ok=True)
@@ -113,7 +113,7 @@ def load_project() -> Project:
     setup_logging(force=_send_telemetry(root))
     # Steps run on threads, and only the main thread may set telemetry up.
     telemetry.configure_run_journal()
-    specs = load_workflow_specs(folder)
+    specs = load_pipeline_specs(folder)
     return Project.from_specs(specs.assets, specs.checks, specs.resources)
 
 

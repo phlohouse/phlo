@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from phlo.capabilities import WorkbookReaderSpec, WorkflowWizardContribution
-from phlo.capabilities.specs import WorkflowAuthoringSpec
+from phlo.capabilities import PipelineWizardContribution, WorkbookReaderSpec
+from phlo.capabilities.specs import PipelineAuthoringSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
 from phlo_stencil import authoring
@@ -31,10 +31,10 @@ class StencilProvider(ResourceProviderPlugin):
         """Return the reader that Observatory shows workbooks with."""
         return [WorkbookReaderSpec(name="stencil", provider=StencilWorkbookReader())]
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
         """Return the Excel choice of the Sources page."""
-        return authoring.get_workflow_wizard_contributions()
+        return authoring.get_pipeline_wizard_contributions()
 
-    def get_workflow_authoring_providers(self) -> list[WorkflowAuthoringSpec]:
+    def get_pipeline_authoring_providers(self) -> list[PipelineAuthoringSpec]:
         """Return the provider that writes the source."""
-        return authoring.get_workflow_authoring_providers()
+        return authoring.get_pipeline_authoring_providers()

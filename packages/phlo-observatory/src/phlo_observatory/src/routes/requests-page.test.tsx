@@ -29,7 +29,7 @@ import type {
 const now = '2026-10-10T12:00:00Z'
 const step = (more: Partial<RequestStep> = {}): RequestStep => ({
   number: 1,
-  action: 'asset_materialize',
+  action: 'asset_run',
   title: 'Load a table',
   target: 'bronze/orders',
   area: 'Tables',
@@ -67,7 +67,7 @@ const request = (more: Partial<AgentRequest> = {}): AgentRequest => ({
   ...more,
 })
 const action = (more: Partial<AgentAction>): AgentAction => ({
-  name: 'asset_materialize',
+  name: 'asset_run',
   title: 'Load a table',
   does: 'Loads a table.',
   area: 'Tables',
@@ -365,7 +365,7 @@ describe('What agents may do', () => {
     await userEvent.click(button('Save'))
     expect(vi.mocked(saveAgentLevels).mock.lastCall?.[0].data).toEqual({
       env: 'dev',
-      levels: { asset_materialize: 'auto' },
+      levels: { asset_run: 'auto' },
     })
     await waitFor(() => expect(screen.queryByText(/not saved/)).toBeNull())
     expect(invalidate).toHaveBeenCalled()

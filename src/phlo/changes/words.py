@@ -11,8 +11,9 @@ from phlo.changes.copy_of_project import with_change
 from phlo.changes.records import Change, ChangedFile
 from phlo.descriptions import FOLDER, read_descriptions
 from phlo.exceptions import PhloConfigError
+from phlo.project_layout import METRICS, is_part
 from phlo.semantic.compiler import check_metrics
-from phlo.semantic.definitions import SEMANTIC_DIRECTORY, load_semantic_layer
+from phlo.semantic.definitions import load_semantic_layer
 from phlo.semantic.errors import SemanticError
 from phlo.yaml_reader import load_yaml
 
@@ -36,7 +37,7 @@ def models_to_build(change: Change) -> list[str]:
 
 def only_for_phlo(file: ChangedFile) -> bool:
     """Whether only phlo reads the file, and reads it anew each time."""
-    return PurePosixPath(file.path).parts[0] in (FOLDER, SEMANTIC_DIRECTORY)
+    return PurePosixPath(file.path).parts[0] == FOLDER or is_part(file.path, METRICS)
 
 
 def turns_on_or_off(file: ChangedFile) -> bool:

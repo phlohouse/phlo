@@ -20,7 +20,7 @@ GRANT SELECT ON iceberg.bronze.* TO ROLE phlo_api_reader;
 GRANT SELECT ON iceberg.silver.* TO ROLE phlo_api_reader;
 GRANT SELECT ON iceberg.gold.* TO ROLE phlo_api_reader;
 
--- dagster: read/write access for workflow execution
+-- dagster: read/write access for pipeline execution
 CREATE ROLE phlo_dagster_writer;
 GRANT SELECT ON iceberg.*.* TO ROLE phlo_dagster_writer;
 GRANT INSERT ON iceberg.*.* TO ROLE phlo_dagster_writer;

@@ -106,7 +106,10 @@ const fileTable = (env, broken) => ({
   set_aside_count: 0,
   checks: broken ? [noCountry] : [],
   suggested: [{ ...noCountry, worth_it: true, seen: 200 }],
-  written: ['workflows/files/orders.yml', 'workflows/files/orders.py'],
+  written: [
+    'domains/files/ingest/orders.yml',
+    'domains/files/ingest/orders.py',
+  ],
   description: 'table: orders\n',
   is_sample: true,
   can_practise: !broken,

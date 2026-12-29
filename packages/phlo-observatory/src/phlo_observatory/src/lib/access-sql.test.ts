@@ -46,8 +46,8 @@ describe('SQL for a change of access', () => {
     const rule = (policy_id: string, resource_id_pattern: string) => ({
       policy_id,
       effect: 'allow',
-      action: 'dataset.query',
-      resource_type: 'dataset',
+      action: 'table.query',
+      resource_type: 'table',
       resource_id_pattern,
       principal_attribute_names: [],
       resource_attribute_names: [],

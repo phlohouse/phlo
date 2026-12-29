@@ -62,7 +62,7 @@ compose:
         HOST: 0.0.0.0
         PORT: 4000
         PYTHONUNBUFFERED: "1"
-        PHLO_WORKFLOWS_PATH: ${PHLO_WORKFLOWS_PATH:-${WORKFLOWS_PATH:-workflows}}
+        PHLO_DOMAINS_PATH: ${PHLO_DOMAINS_PATH:-${DOMAINS_PATH:-domains}}
         PHLO_API_EXTRAS: ${PHLO_API_EXTRAS-dagster,dlt,iceberg,nessie,trino}
         # The checks of who may do what follow these two, also when only the shell sets them.
         PHLO_ENVIRONMENT: ${PHLO_ENVIRONMENT:-development}
@@ -181,32 +181,16 @@ compose:
           target: /app/contracts/uploads
           bind:
               create_host_path: false
-        - type: bind
-          source: ../workflows/uploads
-          target: /app/workflows/uploads
-          bind:
-              create_host_path: false
         # Tables made from CSV files: their folder, and the description of each table.
         - type: bind
           source: ../inbox
           target: /app/inbox
           bind:
               create_host_path: false
+        # Every domain's folder: Observatory writes loads, checks, metrics and reports there.
         - type: bind
-          source: ../workflows/files
-          target: /app/workflows/files
-          bind:
-              create_host_path: false
-        # Sources page: reviewed source workflow files the installed ingestion
-        # packages write (workflow, schema contract and test).
-        - type: bind
-          source: ../workflows/ingestion
-          target: /app/workflows/ingestion
-          bind:
-              create_host_path: false
-        - type: bind
-          source: ../workflows/schemas
-          target: /app/workflows/schemas
+          source: ../domains
+          target: /app/domains
           bind:
               create_host_path: false
         - type: bind
@@ -237,11 +221,6 @@ compose:
           bind:
               create_host_path: false
         # Reports: the files, who saved each, and their builds, which go when a report is deleted.
-        - type: bind
-          source: ../reports
-          target: /app/reports
-          bind:
-              create_host_path: false
         - type: bind
           source: ../.phlo/report-saves
           target: /app/.phlo/report-saves

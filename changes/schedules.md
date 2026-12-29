@@ -6,7 +6,7 @@
 - phlo-dbos, phlo-airflow: `phlo backfill`, which only Dagster had
 
 ### Changed
-- phlo-dagster: with write-audit-publish, `phlo materialize` and `phlo backfill` load the project's files again when they changed. A run used the old code until someone restarted `dagster-code`
+- phlo-dagster: with write-audit-publish, `phlo run` and `phlo backfill` load the project's files again when they changed. A run used the old code until someone restarted `dagster-code`
 
 ### Fixed
 - phlo-dbos: when a load failed, models that do not read it were held back too, if they were built in one step with one that does

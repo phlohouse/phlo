@@ -32,7 +32,7 @@ def principal() -> Principal:
 
 @pytest.fixture()
 def resource() -> ResourceRef:
-    return ResourceRef(resource_type="dataset", resource_id="analytics.orders")
+    return ResourceRef(resource_type="table", resource_id="analytics.orders")
 
 
 @pytest.fixture()
@@ -56,13 +56,13 @@ def test_build_input_structure(
     resource: ResourceRef,
 ) -> None:
     ctx = DecisionContext(environment="prod", request_id="r1")
-    result = backend._build_input(principal, "dataset.read", resource, ctx)
+    result = backend._build_input(principal, "table.read", resource, ctx)
 
     assert result["principal"]["subject"] == "alice"
     assert result["principal"]["type"] == "user"
     assert result["principal"]["roles"] == ["analyst"]
-    assert result["action"] == "dataset.read"
-    assert result["resource"]["type"] == "dataset"
+    assert result["action"] == "table.read"
+    assert result["resource"]["type"] == "table"
     assert result["resource"]["id"] == "analytics.orders"
     assert result["context"]["environment"] == "prod"
     assert result["context"]["request_id"] == "r1"
@@ -91,7 +91,7 @@ def test_explain_decision_interprets_provider_results(
 ) -> None:
     monkeypatch.setattr(backend, "_evaluate", lambda _: evaluate_result)
 
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
 
     assert decision.allowed is expected_allowed
     if expected_reason_code is not None:
@@ -110,7 +110,7 @@ def test_explain_decision_connect_error(
         raise httpx.ConnectError("refused")
 
     monkeypatch.setattr(backend, "_evaluate", _raise)
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
     assert decision.allowed is False
     assert decision.reason_code == "backend_unavailable"
 
@@ -125,7 +125,7 @@ def test_explain_decision_timeout(
         raise httpx.TimeoutException("timed out")
 
     monkeypatch.setattr(backend, "_evaluate", _raise)
-    decision = backend.explain_decision(principal, "dataset.read", resource)
+    decision = backend.explain_decision(principal, "table.read", resource)
     assert decision.allowed is False
     assert decision.reason_code == "backend_unavailable"
 
@@ -137,10 +137,10 @@ def test_is_allowed_delegates_to_explain_decision(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(backend, "_evaluate", lambda _: {"result": True})
-    assert backend.is_allowed(principal, "dataset.read", resource) is True
+    assert backend.is_allowed(principal, "table.read", resource) is True
 
     monkeypatch.setattr(backend, "_evaluate", lambda _: {"result": False})
-    assert backend.is_allowed(principal, "dataset.read", resource) is False
+    assert backend.is_allowed(principal, "table.read", resource) is False
 
 
 def test_filter_resources(
@@ -148,9 +148,9 @@ def test_filter_resources(
     principal: Principal,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    r1 = ResourceRef(resource_type="dataset", resource_id="a")
-    r2 = ResourceRef(resource_type="dataset", resource_id="b")
-    r3 = ResourceRef(resource_type="dataset", resource_id="c")
+    r1 = ResourceRef(resource_type="table", resource_id="a")
+    r2 = ResourceRef(resource_type="table", resource_id="b")
+    r3 = ResourceRef(resource_type="table", resource_id="c")
 
     allowed_ids = {"a", "c"}
 
@@ -159,7 +159,7 @@ def test_filter_resources(
         return {"result": rid in allowed_ids}
 
     monkeypatch.setattr(backend, "_evaluate", fake_evaluate)
-    result = backend.filter_resources(principal, [r1, r2, r3], "dataset.read")
+    result = backend.filter_resources(principal, [r1, r2, r3], "table.read")
 
     assert len(result) == 2
     assert {r.resource_id for r in result} == {"a", "c"}

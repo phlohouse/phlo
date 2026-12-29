@@ -17,18 +17,18 @@ Registers the openmetadata service and wizard contributions via phlo.capabilitie
 from __future__ import annotations
 
 from phlo.capabilities import (
-    WorkflowContributionMode,
-    WorkflowWizardContribution,
-    WorkflowWizardField,
+    PipelineContributionMode,
+    PipelineWizardContribution,
+    PipelineWizardField,
 )
 from phlo.plugins import service_plugin_class
 
 
-def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
-    """Return provider-neutral workflow wizard contributions for OpenMetadata."""
+def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
+    """Return provider-neutral pipeline wizard contributions for OpenMetadata."""
 
     return [
-        WorkflowWizardContribution(
+        PipelineWizardContribution(
             id="openmetadata.catalog",
             package="phlo-openmetadata",
             stage="publish",
@@ -36,40 +36,40 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
             description="Create catalog metadata for generated tables, owners, tags, and lineage handoff.",
             required_capabilities=["metadata_catalog"],
             fields=[
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="service_name",
                     label="Service name",
                     required=True,
                     default="phlo",
                     description="OpenMetadata service that owns the generated table.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="database",
                     label="Database",
                     required=True,
                     default="warehouse",
                     description="Catalog database name.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="schema",
                     label="Schema",
                     required=True,
                     description="Catalog schema or namespace.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="owner",
                     label="Owner",
                     required=False,
                     description="Team or user owner to assign.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="tags",
                     label="Tags",
                     field_type="fields",
                     required=False,
                     description="One tag per line.",
                 ),
-                WorkflowWizardField(
+                PipelineWizardField(
                     name="description",
                     label="Description",
                     field_type="textarea",
@@ -77,8 +77,8 @@ def get_workflow_wizard_contributions() -> list[WorkflowWizardContribution]:
                     description="Human-readable catalog description.",
                 ),
             ],
-            modes={WorkflowContributionMode.PROPOSAL, WorkflowContributionMode.APPLY},
-            metadata={"generator": "phlo-api workflow wizard OpenMetadata scaffold"},
+            modes={PipelineContributionMode.PROPOSAL, PipelineContributionMode.APPLY},
+            metadata={"generator": "phlo-api pipeline wizard OpenMetadata scaffold"},
         )
     ]
 

@@ -10,7 +10,7 @@
 <text x="232" y="113" font-size="13" fill="#aeb2ba" text-anchor="start">pull request</text>
 <rect x="20" y="124" width="400" height="74" rx="8" fill="#241e39" stroke="#8a74cf" stroke-width="1.5"/>
 <text x="220" y="149.1" font-size="15" fill="#c9bbf7" text-anchor="middle" font-weight="600">CI</text>
-<text x="220" y="167.1" font-size="13" fill="#aeb2ba" text-anchor="middle">phlo test, phlo workflow check</text>
+<text x="220" y="167.1" font-size="13" fill="#aeb2ba" text-anchor="middle">phlo test, phlo pipeline check</text>
 <text x="220" y="184.1" font-size="13" fill="#aeb2ba" text-anchor="middle">and somebody reads the change</text>
 <path d="M220 198 L220 225" fill="none" stroke="#aeb2ba" stroke-width="2" stroke-linejoin="round"/>
 <polygon points="220.0,227.0 214.5,217.0 225.5,217.0" fill="#aeb2ba"/>

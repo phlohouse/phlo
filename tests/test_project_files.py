@@ -14,11 +14,11 @@ from phlo.project_files import ProjectFileRefused
 def root(tmp_path: Path) -> Path:
     for path, text in {
         "phlo.yaml": "name: shop\n",
-        "workflows/shop.py": "import phlo\n",
+        "domains/shop.py": "import phlo\n",
         "source/payments/2026-12-20.csv": "id\n1\n",
         ".env": "PASSWORD=x\n",
         ".phlo/secrets/.env": "PASSWORD=x\n",
-        "workflows/secrets.py": "PASSWORD = 'x'\n",
+        "domains/secrets.py": "PASSWORD = 'x'\n",
         "keys/server.pem": "x\n",
         "__pycache__/shop.py": "x\n",
     }.items():
@@ -32,12 +32,12 @@ def root(tmp_path: Path) -> Path:
 def test_the_nearest_files_come_first_and_secrets_not_at_all(root: Path) -> None:
     found = [one.path for one in project_files.list_folder(root)]
     assert found == [
+        "domains",
         "keys",
         "phlo.yaml",
         "source",
-        "workflows",
+        "domains/shop.py",
         "source/payments",
-        "workflows/shop.py",
         "source/payments/2026-12-20.csv",
     ]
     assert [one.path for one in project_files.list_folder(root, "source/", most=1)] == [
@@ -50,14 +50,14 @@ def test_the_nearest_files_come_first_and_secrets_not_at_all(root: Path) -> None
     [
         ".env",
         ".phlo/secrets/.env",
-        "workflows/secrets.py",
+        "domains/secrets.py",
         "keys/server.pem",
         "../shop.py",
         "/etc/hostname",
-        "workflows/../.env",
+        "domains/../.env",
         "outside/hostname",
         "nothing.py",
-        "workflows",
+        "domains",
         "a\\b.py",
     ],
 )
@@ -67,8 +67,8 @@ def test_what_a_page_may_not_open(root: Path, path: str) -> None:
 
 
 def test_only_text_of_a_sensible_size_opens(root: Path) -> None:
-    assert project_files.read_text(root, "./workflows/shop.py") == "import phlo\n"
-    assert project_files.read_if_there(root, "workflows/new.py") is None
+    assert project_files.read_text(root, "./domains/shop.py") == "import phlo\n"
+    assert project_files.read_if_there(root, "domains/new.py") is None
     (root / "long.csv").write_text("x" * (project_files.MAX_TEXT_BYTES + 1))
     (root / "shop.db").write_bytes(b"\xff\x00\xfe")
     for path, why in (("long.csv", "larger than"), ("shop.db", "not a text file")):

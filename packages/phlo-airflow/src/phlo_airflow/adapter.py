@@ -88,13 +88,13 @@ class AirflowOrchestratorAdapter(OrchestratorAdapterPlugin):
         """
         return frozenset({"airflow", SCHEDULER_SERVICE})
 
-    def load_user_workflows(self) -> None:
-        """Import the project's workflow modules so their decorators register specs."""
-        from phlo.orchestrators.workflows import load_workflow_specs
+    def load_user_pipelines(self) -> None:
+        """Import the project's pipeline modules so their decorators register specs."""
+        from phlo.orchestrators.pipelines import load_pipeline_specs
 
         from phlo_airflow.loader import project_paths
 
-        load_workflow_specs(project_paths()[1])
+        load_pipeline_specs(project_paths()[1])
 
     def get_evidence_profile_contributions(self) -> list[EvidenceProfileContributionSpec]:
         """A published batch needs its terminal event and the resources it wrote."""

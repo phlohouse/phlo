@@ -95,7 +95,7 @@ def test_initialize_runs_real_cli_and_persists_onboarding_and_upgrade_contract(
 
     project = yaml.safe_load((config.project_dir / "phlo.yaml").read_text())
     assert project["name"] == config.project_name
-    assert any((config.project_dir / "workflows").rglob("*.py"))
+    assert any((config.project_dir / "domains").rglob("*.py"))
     assert project["authentication"] == {"provider": "jwt"}
     for name in ("observatory", "oauth2-proxy", "dex", "gateway"):
         assert project["services"][name]["enabled"] is True

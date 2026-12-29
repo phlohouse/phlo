@@ -1,13 +1,13 @@
 # Delta Portability lakehouse
 
 The Delta Lake twin of the IoT telemetry example: identical pipeline shape,
-identical fixture arithmetic discipline, and provider-neutral workflow code -
+identical fixture arithmetic discipline, and provider-neutral pipeline code -
 with every table routed to `table_store: delta` instead of the blessed
 Iceberg stack. It exists to answer one question: how much of a Phlo lakehouse
 survives when the only thing that changes is the table store - and which
 guarantees are Iceberg-specific?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and a local device registry database. It does not depend on
 another example's runtime state.
 
@@ -88,15 +88,15 @@ scripts/generate_fixtures.py    deterministic fixtures: hourly NDJSON.gz, correc
 scripts/replay_server.py        REST replay server for the evolved batch
 scripts/seed_postgres.py        loads public.regions into the compose PostgreSQL source
 scripts/delta_history.py        version history + maintenance inspection via the provider API
-workflows/ingest/               DLT assets (readings, corrections, registry, regions) and schema-evolution helpers
-workflows/sources/postgres/     Sling replication stream for the regions lookup
-workflows/normalize/models/     stg_devices, stg_sites, stg_regions, telemetry_dedup (dedup + correction overlay)
-workflows/aggregate/models/     device_health_hourly, fleet_daily_summary
-workflows/publish/models/       device_health_current, site_daily_report (region-enriched)
-workflows/quality/              operational validators (sequence, duplicates, partition integrity, corrections)
-workflows/schemas/              Pandera contracts incl. the optional signal_quality_dbm field
-workflows/schedules/            four stopped Dagster schedules, no WAP job
-workflows/transforms/dbt/       one dbt project; model-paths span the three SQL stages
+domains/telemetry/ingest/               DLT assets (readings, corrections, registry, regions) and schema-evolution helpers
+domains/telemetry/ingest/postgres/     Sling replication stream for the regions lookup
+domains/telemetry/transform/normalize/     stg_devices, stg_sites, stg_regions, telemetry_dedup (dedup + correction overlay)
+domains/telemetry/transform/aggregate/     device_health_hourly, fleet_daily_summary
+domains/telemetry/transform/publish/       device_health_current, site_daily_report (region-enriched)
+domains/telemetry/checks/              operational validators (sequence, duplicates, partition integrity, corrections)
+domains/telemetry/schemas.py              Pandera contracts incl. the optional signal_quality_dbm field
+domains/telemetry/schedules/            four stopped Dagster schedules, no WAP job
+dbt/       one dbt project; model-paths span the three SQL stages
 tests/                          fast deterministic contract/failure/Delta-engine tests
 docker-compose.yml              PostgreSQL source for Sling (host port 10732, user/pass/db delta/delta/delta)
 ```
@@ -137,20 +137,20 @@ Materialize every asset in dependency order (references carry no partition;
 raw readings require one):
 
 ```bash
-uv run phlo materialize sling_delta_regions_snapshot
-uv run phlo materialize dlt_device_registry
-uv run phlo materialize dlt_site_directory
-uv run phlo materialize dlt_delta_regions
-uv run phlo materialize dlt_telemetry_readings --partition 2026-08-20
-uv run phlo materialize dlt_telemetry_corrections --partition 2026-08-20
-uv run phlo materialize stg_devices --partition 2026-08-20
-uv run phlo materialize stg_sites --partition 2026-08-20
-uv run phlo materialize stg_regions --partition 2026-08-20
-uv run phlo materialize telemetry_dedup --partition 2026-08-20
-uv run phlo materialize device_health_hourly --partition 2026-08-20
-uv run phlo materialize fleet_daily_summary --partition 2026-08-20
-uv run phlo materialize device_health_current --partition 2026-08-20
-uv run phlo materialize site_daily_report --partition 2026-08-20
+uv run phlo run sling_delta_regions_snapshot
+uv run phlo run dlt_device_registry
+uv run phlo run dlt_site_directory
+uv run phlo run dlt_delta_regions
+uv run phlo run dlt_telemetry_readings --partition 2026-08-20
+uv run phlo run dlt_telemetry_corrections --partition 2026-08-20
+uv run phlo run stg_devices --partition 2026-08-20
+uv run phlo run stg_sites --partition 2026-08-20
+uv run phlo run stg_regions --partition 2026-08-20
+uv run phlo run telemetry_dedup --partition 2026-08-20
+uv run phlo run device_health_hourly --partition 2026-08-20
+uv run phlo run fleet_daily_summary --partition 2026-08-20
+uv run phlo run device_health_current --partition 2026-08-20
+uv run phlo run site_daily_report --partition 2026-08-20
 ```
 
 There is no `.phlo/wap-reports/` step to wait for: writes land on main

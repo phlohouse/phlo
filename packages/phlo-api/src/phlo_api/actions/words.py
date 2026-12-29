@@ -47,7 +47,7 @@ CHANGES: dict[str, About] = {
     ),
     "v1_asset_audit_proposal_save": About("Save a quality check"),
     "v1_asset_backfill": About("Load past partitions"),
-    "v1_asset_materialize": About("Build a table"),
+    "v1_asset_run": About("Build a table"),
     "v1_dropped_table_restore": About("Bring back a dropped table"),
     "v1_job_launch": About("Start a job"),
     "v1_job_describe": About("Name a job, or say what it does"),
@@ -89,7 +89,7 @@ CHANGES: dict[str, About] = {
     "v1_workbooks_leave_out": About("Load without the workbooks that do not fit"),
     "v1_file_table_undo": About("Take back a table made from files", ends=True),
     "v1_sample_orders": About("Upload the sample orders"),
-    "v1_create_workflow": About("Write a new workflow"),
+    "v1_create_pipeline": About("Write a new pipeline"),
     # Branches and production
     "v1_branch_checks": About("Check a branch"),
     "v1_branch_create": About("Make a branch"),
@@ -190,7 +190,7 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_semantic_compile",
         "v1_semantic_query",
         "v1_validate_schema",
-        "v1_validate_workflow",
+        "v1_validate_pipeline",
         "v1_workbook_look",
     }
 )
@@ -346,7 +346,6 @@ AREAS: dict[str, str] = {
     "v1 changes": "Models",
     "v1 connect": "Access",
     "v1 data products": "Catalog",
-    "v1 datasets": "Catalog",
     "v1 descriptions": "Catalog",
     "v1 dropped tables": "Tables",
     "v1 file tables": "Files and sources",

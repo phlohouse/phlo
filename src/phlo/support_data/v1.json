@@ -484,7 +484,7 @@
       "scope": "outside_v1",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Apache Airflow as the orchestrator instead of Dagster, chosen with `phlo init --orchestrator airflow`: each asset (or provider group) becomes a DAG with its checks, schedule, partitions, retries and lineage, and `phlo materialize`/`phlo status` go through it. Write-Audit-Publish runs, approve= holds and the Observatory's run pages work on it.",
+      "reason": "Apache Airflow as the orchestrator instead of Dagster, chosen with `phlo init --orchestrator airflow`: each asset (or provider group) becomes a DAG with its checks, schedule, partitions, retries and lineage, and `phlo run`/`phlo status` go through it. Write-Audit-Publish runs, approve= holds and the Observatory's run pages work on it.",
       "evidence": [
         "packages/phlo-airflow/pyproject.toml",
         "packages/phlo-airflow/tests",

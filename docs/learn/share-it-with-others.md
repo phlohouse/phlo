@@ -12,7 +12,7 @@ Do the steps on your own computer. Chapter 5 shows how to put the result on the 
 
 The easy answer is to let everyone read `gold.fct_sales`. Do not do that. It is made for you: it has a row for every item, a customer version that needs explaining, and returned orders that you must remember to leave out. Two people will add it up in two ways. And you can never rename a column again, because you do not know who uses it.
 
-So make one table that is meant for others. It answers a question they really have, and it needs no explanation. Create `transforms/gold/daily_sales.sql`:
+So make one table that is meant for others. It answers a question they really have, and it needs no explanation. Create `domains/shop/transform/gold/daily_sales.sql`:
 
 ```sql
 -- @key sold_on, city, category
@@ -33,7 +33,7 @@ group by s.ordered_on, c.city, p.category
 Build it and look:
 
 ```bash
-uv run phlo materialize daily_sales
+uv run phlo run daily_sales
 uv run phlo duckdb query "select * from gold.daily_sales order by 1, 2, 3 limit 3"
 ```
 
@@ -79,11 +79,11 @@ A promise like this is called a **contract**. Phlo reads every file in `contract
 Now break the promise on purpose. In `daily_sales.sql`, change `c.city,` to `c.city as town,`, and change `city` to `town` in the first line. Then build it:
 
 ```bash
-uv run phlo materialize daily_sales
+uv run phlo run daily_sales
 ```
 
 ```text
-Did not materialize daily_sales
+Did not finish daily_sales
   daily_sales: PhloConfigError (PHLO-005): Nothing was built, because the transform workspace has errors: gold.daily_sales: contract column `city` is missing
 ```
 
@@ -116,7 +116,7 @@ The second part says which table goes there. `daily_sales_file` is a name that y
 Write the file and look at it:
 
 ```bash
-uv run phlo materialize daily_sales_file
+uv run phlo run daily_sales_file
 head -3 /tmp/finance/daily_sales_file/daily_sales.csv
 ```
 
@@ -161,7 +161,7 @@ The answer has the rows, and also the SQL that was used:
 
 Your numbers are a little different. In chapter 3 you also made and loaded the orders of your own yesterday, and those are not the same as ours.
 
-`sandbox` is the name that Phlo gives to a project with one environment. The numbers are text, so that no program rounds them on the way. If the rule for revenue changes, you change `semantic/shop.yml`, and the dashboard is right without anyone touching it.
+`sandbox` is the name that Phlo gives to a project with one environment. The numbers are text, so that no program rounds them on the way. If the rule for revenue changes, you change `domains/shop/metrics/shop.yml`, and the dashboard is right without anyone touching it.
 
 The API has no sign-in on a puddle and listens only on the machine itself. That is fine for a dashboard on the same server. Do not open the port to others. The end of this chapter says what to do then.
 

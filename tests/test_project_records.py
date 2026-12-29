@@ -9,7 +9,10 @@ import pytest
 
 from phlo.capabilities.settings import SettingsScope
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
-from phlo.dataset_state import DatasetStoreResolutionError, resolve_dataset_state_store
+from phlo.data_product_state import (
+    DataProductStoreResolutionError,
+    resolve_data_product_state_store,
+)
 from phlo.project_records import RECORDS, FileSettingsStore, ProjectRecordsUnavailable
 from phlo.schema_registry import FileSchemaRegistry, SchemaRegistry, project_schema_registry
 
@@ -17,7 +20,7 @@ from phlo.schema_registry import FileSchemaRegistry, SchemaRegistry, project_sch
 @pytest.fixture
 def puddle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     for name in (
-        "PHLO_DATASET_STATE_STORE",
+        "PHLO_DATA_PRODUCT_STATE_STORE",
         "PHLO_REGISTRY_DB_URL",
         "PHLO_LINEAGE_DB_URL",
         "DAGSTER_PG_DB_CONNECTION_STRING",
@@ -56,20 +59,20 @@ def test_a_damaged_records_file_is_reported_and_kept(puddle: Path) -> None:
     assert file.read_bytes().startswith(b"not a database")
 
 
-def test_dataset_states_are_in_the_folder_and_move_with_it(puddle: Path) -> None:
-    resolve_dataset_state_store(puddle).write_workflow_config(config={"owner": "sales"})
+def test_data_product_states_are_in_the_folder_and_move_with_it(puddle: Path) -> None:
+    resolve_data_product_state_store(puddle).write_review_config(config={"owner": "sales"})
     moved = puddle.with_name("moved")
     shutil.move(puddle, moved)
 
-    assert resolve_dataset_state_store(moved).workflow_config() == {"owner": "sales"}
+    assert resolve_data_product_state_store(moved).review_config() == {"owner": "sales"}
 
 
 def test_a_state_store_the_project_names_is_used_instead(puddle: Path) -> None:
     with (puddle / "phlo.yaml").open("a") as file:
-        file.write("capabilities:\n  defaults:\n    dataset_state_store: elsewhere\n")
+        file.write("capabilities:\n  defaults:\n    data_product_state_store: elsewhere\n")
 
-    with pytest.raises(DatasetStoreResolutionError):
-        resolve_dataset_state_store(puddle)
+    with pytest.raises(DataProductStoreResolutionError):
+        resolve_data_product_state_store(puddle)
 
 
 def test_schema_snapshots_are_kept_once_per_schema(puddle: Path) -> None:

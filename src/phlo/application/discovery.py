@@ -122,11 +122,12 @@ def _discovery_inputs(authentication: bool) -> tuple[Any, ...]:
     from phlo.config.layout import POLICIES_FILE, ROLES_FILE
     from phlo.config.project import _default_project_root
     from phlo.config.project_file import project_file_stamps
+    from phlo.project_layout import REPORTS, folders_of
 
     root = _default_project_root()
     stamps = []
     for path in (
-        *sorted((root / "reports").glob("*.*")),
+        *(file for folder in folders_of(root, REPORTS) for file in sorted(folder.glob("*.*"))),
         root / ".env",
         root / ".phlo" / ".env",
         root / ".phlo",

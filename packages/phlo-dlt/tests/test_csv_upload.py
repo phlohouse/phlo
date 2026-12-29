@@ -60,7 +60,7 @@ def test_authoring_is_immutable_and_only_writes_narrow_generated_paths(artifact)
     assert author_csv_upload(root, {"manifest": manifest}) == result
     assert result["files"] == [
         f"contracts/uploads/{manifest['upload_id']}.json",
-        f"workflows/uploads/{manifest['upload_id']}.py",
+        f"domains/uploads/ingest/{manifest['upload_id']}.py",
     ]
     changed = {**manifest, "review_version": 5}
     with pytest.raises(FileExistsError):

@@ -1,6 +1,6 @@
 """Read ``${NAME}`` references from the environment, then the project's secrets.
 
-The Fivetran API key and secret never sit in workflow code: a source names
+The Fivetran API key and secret never sit in pipeline code: a source names
 them as ``${NAME}`` references, ``${FIVETRAN_API_KEY}`` and
 ``${FIVETRAN_API_SECRET}`` unless it says otherwise, and phlo reads them when
 the run starts. Inside a phlo container the project's secrets are mounted as
@@ -68,7 +68,7 @@ class SecretLookup:
         if name is None:
             raise PhloConfigError(
                 message=f"{what} must be a secret reference such as ${{FIVETRAN_API_KEY}}",
-                suggestions=["Never put Fivetran credentials in workflow code"],
+                suggestions=["Never put Fivetran credentials in pipeline code"],
             )
         value = self.get(name)
         if value is None:

@@ -9,7 +9,7 @@ from typing import Any
 from phlo.capabilities import (
     AssetSpec,
     EvidenceProfileContributionSpec,
-    WorkflowWizardContribution,
+    PipelineWizardContribution,
 )
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
 from phlo.plugins.base.transformation_provider import ViewBuilder
@@ -18,7 +18,7 @@ from phlo_transform import __version__
 from phlo_transform.assets import build_transform_asset_specs
 from phlo_transform.cli_plugin import TransformCliPlugin
 from phlo_transform.evidence import evidence_profile_contributions
-from phlo_transform.wizard import get_workflow_wizard_contributions
+from phlo_transform.wizard import get_pipeline_wizard_contributions
 
 
 def _metadata() -> PluginMetadata:
@@ -73,11 +73,20 @@ class TransformProvider(TransformationProviderPlugin):
 
     def get_model_folders(self, project: Path) -> list[Path]:
         """Return the native workspace's folders of models and of their checks."""
+        from phlo.project_layout import CHECKS, TRANSFORM, folders_of, part_of
+
         from phlo_transform.settings import get_settings
         from phlo_transform.workspace import find_workspace
 
         workspace = find_workspace(project, get_settings(project))
-        return [workspace / "transforms", workspace / "tests"] if workspace else []
+        if workspace is None:
+            return []
+        of_domains = [
+            folder for part in (TRANSFORM, CHECKS) for folder in folders_of(workspace, part)
+        ]
+        # Where a query becomes a model before there is any.
+        new = workspace / part_of(None, TRANSFORM)
+        return [workspace / "transforms", workspace / "tests", new, *of_domains]
 
     def get_model_promotion(self) -> Any:
         """Return how a query becomes a native model."""
@@ -90,10 +99,10 @@ class TransformProvider(TransformationProviderPlugin):
 
         return TransformCliPlugin
 
-    def get_workflow_wizard_contributions(self) -> list[WorkflowWizardContribution]:
+    def get_pipeline_wizard_contributions(self) -> list[PipelineWizardContribution]:
         """Offer a Phlo Transform model as the wizard's transform stage."""
 
-        return get_workflow_wizard_contributions()
+        return get_pipeline_wizard_contributions()
 
 
 __all__ = ["TransformAssetProvider", "TransformProvider"]

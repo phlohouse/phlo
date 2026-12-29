@@ -13,7 +13,7 @@ from phlo.runs import journal, now
 from phlo.runs.render import render_view
 
 RUN = "b61e5e60aa"
-CARRY_ON = "phlo materialize --resume"
+CARRY_ON = "phlo run --resume"
 
 
 class _Orchestrator:

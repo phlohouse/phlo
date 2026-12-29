@@ -1,6 +1,7 @@
 /** The reports that someone may open: what each is called, whose it is and how new. */
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FileTextIcon, PlusIcon } from 'lucide-react'
+import { useDomains } from '@/components/phlo/domain'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { buttonVariants } from '@/components/ui/button'
@@ -8,6 +9,7 @@ import { Notice } from '@/components/ui/notice'
 import { Pane } from '@/components/ui/split'
 import { DataTable, rowLinkClass } from '@/components/ui/table'
 import { getReports } from '@/lib/data/api/reports'
+import { NO_DOMAIN } from '@/lib/domains'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, listed } from '@/lib/words'
@@ -87,6 +89,9 @@ function ReportsPage() {
   const zone = useTimeZone()
   useRefresh(30)
   const { items, unavailable } = list
+  const { groups } = useDomains(items, ({ domain }) => domain ?? NO_DOMAIN, {
+    noun: 'report',
+  })
   const mayWrite = list.can_write && !unavailable
   return (
     <>
@@ -107,7 +112,7 @@ function ReportsPage() {
             fills
             stacks
             columns={columns(env, zone, list.now)}
-            rows={items}
+            groups={groups}
             rowKey={({ name }) => name}
           />
         </Pane>

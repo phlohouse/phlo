@@ -51,7 +51,7 @@ def takes_factor(action: str, given: Mapping[str, Any]) -> bool:
     """Whether an action is refused without the second factor, besides those that are signed."""
     if action == "settings.set":
         return _names_it(given.get("changes"))
-    if action == "asset_materialize":
+    if action == "asset_run":
         return given.get("mode") == "full" and not given.get("dry_run")
     return action in {"admin_access_change", "table_rollback"}
 

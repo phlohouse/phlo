@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, orNotFound, phloApi } from './client'
 import { getAssetDetail } from './assets'
-import { runSchema } from './pipelines'
+import { runSchema } from './jobs'
 
 const statusSchema = z.enum(['open', 'acknowledged', 'resolved'])
 export const severitySchema = z.enum(['low', 'medium', 'high'])

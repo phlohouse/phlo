@@ -72,16 +72,16 @@ uv run phlo doctor
 
 for a in sling_commerce_products sling_commerce_config sling_commerce_orders \
          sling_commerce_order_lines sling_commerce_payments sling_commerce_customers;
-  do uv run phlo materialize $a; done
+  do uv run phlo run $a; done
 
 uv run python scripts/seed_postgres.py --stage update
 for a in sling_commerce_orders sling_commerce_order_lines sling_commerce_payments \
          sling_commerce_customers;
-  do uv run phlo materialize $a; done
+  do uv run phlo run $a; done
 
 # dependency order matters across WAP branches:
-uv run phlo materialize customer_dimension --partition 2026-07-20
-uv run phlo materialize order_lifecycle_facts --partition 2026-07-20
-uv run phlo materialize payment_reconciliation --partition 2026-07-20
-uv run phlo materialize daily_revenue_mart --partition 2026-07-20
+uv run phlo run customer_dimension --partition 2026-07-20
+uv run phlo run order_lifecycle_facts --partition 2026-07-20
+uv run phlo run payment_reconciliation --partition 2026-07-20
+uv run phlo run daily_revenue_mart --partition 2026-07-20
 ```

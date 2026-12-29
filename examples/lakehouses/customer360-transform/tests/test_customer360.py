@@ -11,29 +11,23 @@ import pytest
 from phlo_dlt import get_ingestion_assets
 from phlo_sling import get_sling_assets
 
-from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures
-from workflows.commerce import (
-    # reason: importing the module registers its ingestion assets with Phlo.
-    ingestion as commerce_ingestion,  # noqa: F401 - registers sling assets
-)
-from workflows.commerce.quality import (
+from domains.commerce import ingest as commerce_ingestion
+from domains.commerce.checks import (
     assert_order_totals_reconcile,
     assert_orders_reference_known_customers,
     canonicalize_series,
 )
-from workflows.marketing import (
-    # reason: importing the module registers its ingestion assets with Phlo.
-    ingestion as marketing_ingestion,  # noqa: F401 - registers dlt assets
-)
-from workflows.marketing.quality import (
+from domains.marketing import ingest as marketing_ingestion  # noqa: F401  # reason: registers dlt assets
+from domains.marketing.checks import (
     assert_consent_precedence_resolvable,
     assert_contacts_reference_known_identities,
 )
-from workflows.schedules import customer360 as customer360_schedules
+from domains.shared.schedules import customer360 as customer360_schedules
 
 # reason: importing the module registers its ingestion assets with Phlo.
-from workflows.support import ingestion as support_ingestion  # noqa: F401 - registers dlt assets
-from workflows.support.quality import assert_resolved_after_created
+from domains.support import ingest as support_ingestion  # noqa: F401  # reason: registers dlt assets
+from domains.support.checks import assert_resolved_after_created
+from scripts.generate_fixtures import build_update_set, generate, write_failure_fixtures
 
 
 @pytest.fixture(scope="module")
@@ -266,28 +260,32 @@ def test_contacts_reconcile_to_known_commerce_identities_and_orders_reconcile(
 # --- Multi-root dbt project --------------------------------------------------
 
 
-def _workflow_root() -> Path:
-    return Path(__file__).resolve().parents[1] / "workflows"
+def _domains_root() -> Path:
+    return Path(__file__).resolve().parents[1] / "domains"
 
 
 def test_multi_root_dbt_project_lists_every_domain_root() -> None:
-    project = (_workflow_root() / "transforms/dbt/dbt_project.yml").read_text(encoding="utf-8")
-    for root in ("../../commerce/models", "../../support/models", "../../marketing/models"):
+    project = (_domains_root().parent / "dbt/dbt_project.yml").read_text(encoding="utf-8")
+    for root in (
+        "../domains/commerce/transform",
+        "../domains/support/transform",
+        "../domains/marketing/transform",
+    ):
         assert root in project
 
 
 def test_every_domain_root_holds_sql_models_and_source_mappings() -> None:
-    root = _workflow_root()
+    root = _domains_root()
     expected_sources = {
-        "commerce/models/schema.yml": {"phlo_asset_key: sling_c360_customers"},
-        "support/models/schema.yml": {"phlo_asset_key: dlt_support_tickets"},
-        "marketing/models/schema.yml": {
+        "commerce/transform/schema.yml": {"phlo_asset_key: sling_c360_customers"},
+        "support/transform/schema.yml": {"phlo_asset_key: dlt_support_tickets"},
+        "marketing/transform/schema.yml": {
             "phlo_asset_key: dlt_marketing_contacts",
             "phlo_asset_key: dlt_consent_events",
         },
     }
     for domain in ("commerce", "support", "marketing"):
-        models = sorted((root / domain / "models").glob("*.sql"))
+        models = sorted((root / domain / "transform").glob("*.sql"))
         assert models, f"{domain} root owns no SQL models"
     for relative, fragments in expected_sources.items():
         text = (root / relative).read_text(encoding="utf-8")
@@ -296,33 +294,33 @@ def test_every_domain_root_holds_sql_models_and_source_mappings() -> None:
 
 
 def test_dbt_models_implement_identity_dimension_consent_and_engagement() -> None:
-    root = _workflow_root()
+    root = _domains_root()
 
-    resolution = (root / "commerce/models/identity_resolution.sql").read_text(encoding="utf-8")
+    resolution = (root / "commerce/transform/identity_resolution.sql").read_text(encoding="utf-8")
     assert "ref('stg_commerce_customers')" in resolution
     assert "ref('stg_support_tickets')" in resolution
     assert "ref('stg_marketing_contacts')" in resolution
     assert resolution.count("union all") == 3
     assert "min(observed_email) <> min(canonical_email) as is_variant" in resolution
 
-    dimension = (root / "commerce/models/customer_dimension.sql").read_text(encoding="utf-8")
+    dimension = (root / "commerce/transform/customer_dimension.sql").read_text(encoding="utf-8")
     assert "lead(valid_from) over (" in dimension
     assert "partition by d.canonical_email" in dimension
     assert "timestamp '9999-12-31 00:00:00'" in dimension
     assert "when next_valid_from is null then true" in dimension
 
-    consent = (root / "marketing/models/consent_current.sql").read_text(encoding="utf-8")
+    consent = (root / "marketing/transform/consent_current.sql").read_text(encoding="utf-8")
     assert "row_number() over (" in consent
     assert "order by occurred_at desc" in consent
     assert "where recency_rank = 1" in consent
 
-    safe = (root / "marketing/models/consent_safe_product.sql").read_text(encoding="utf-8")
+    safe = (root / "marketing/transform/consent_safe_product.sql").read_text(encoding="utf-8")
     assert "left join {{ ref('consent_current') }} cc" in safe
     assert "when cc.consent_status = 'granted' then true" in safe
     assert "'no consent record'" in safe
     assert "'consent revoked'" in safe
 
-    engagement = (root / "support/models/support_engagement.sql").read_text(encoding="utf-8")
+    engagement = (root / "support/transform/support_engagement.sql").read_text(encoding="utf-8")
     assert "left join {{ ref('stg_support_tickets') }} t" in engagement
     assert "group by d.canonical_email" in engagement
 

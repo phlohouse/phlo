@@ -10,15 +10,12 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | --- | --- |
 | `phlo.yaml` | The project's name and its [configuration](configuration.md). It can [include other files](configuration.md#split-phloyaml). |
 | `pyproject.toml` | The Python packages that the project uses, and the settings of its tests |
-| `workflows/ingestion/` | Your loads, written in Python |
-| `workflows/schemas/` | The columns and rules that rows must keep to |
-| `workflows/transforms/dbt/` | dbt models, if you use dbt |
-| `transforms/` and `phlo.toml` | SQL models and their settings, if you use Phlo Transform |
-| `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
-| `semantic/` | [Metrics](../guides/define-metrics.md), if you define any |
+| `domains/` | Your code, in [one folder for each domain](#the-folder-of-a-domain) |
+| `dbt/` | dbt models, if you use dbt |
+| `phlo.toml` | The settings of your SQL models, if you use Phlo Transform |
 | `stencils/` | [Where the values are](../guides/load-excel-workbooks.md) in the Excel workbooks that you load, if you load any |
-| `reports/` | [Reports](../guides/write-reports.md), if you write any |
-| `descriptions/` | [Who owns a table](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-dataset.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
+| `contracts/` | Promises about tables that other people use. With Phlo Transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
+| `descriptions/` | [Who owns a table](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
 | `plugins/` | Packages of your own that add to Phlo |
@@ -27,7 +24,34 @@ What each file in a Phlo project is for, which ones you edit, and which template
 | `AGENTS.md` | What a coding agent needs to know about the project |
 | `.env.example` | The names of the passwords that the services use, with no values. `phlo services init` makes the values. |
 
-Phlo finds every Python file below `workflows/`. You do not need to list them anywhere.
+Phlo finds every Python file below `domains/`. You do not need to list them anywhere.
+
+### The folder of a domain
+
+A domain is everything about one topic, such as sales. Its folder has a part for each kind of file, and you make only the parts that you need:
+
+| In `domains/sales/` | What it is for |
+| --- | --- |
+| `ingest/` | Your loads, written in Python |
+| `transform/` | SQL models, if you use Phlo Transform. A folder in it, such as `gold/`, is the [schema](sql-models.md#where-a-model-lives) of the tables. |
+| `checks/` | [Checks](quality-checks.md) in Python, and SQL tests of your models |
+| `metrics/` | [Metrics](../guides/define-metrics.md) |
+| `reports/` | [Reports](../guides/write-reports.md) |
+| `exports/` | [Files that you send to others](../guides/export-files.md) |
+| `schemas.py` | The columns and rules that rows must keep to |
+
+`ingest/` and `transform/` are the domain's pipeline. The rest is how you check and use its data. What several domains need goes in `domains/shared/`.
+
+Phlo sorts its lists by these domains, so a table loaded in `domains/sales/ingest/` is in the domain Sales. You can [say it differently](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in) for one table.
+
+If your project keeps its code in `workflows/`, Phlo can move it for you. The first command shows what would change, and the second changes it:
+
+```bash
+uv run phlo migrate domains
+uv run phlo migrate domains --write
+```
+
+It moves the files, and changes the imports, settings and commands that named the old places. No table gets another name.
 
 `uv.lock` appears the first time you run `uv run` or `uv add`. It records the exact version of every package, so put it in Git too.
 
@@ -53,7 +77,7 @@ A puddle runs without Docker, so it has no `docker-compose.yml`, unless you add 
 A template is what a new project starts with. Without `--template` you get `minimal`.
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init my-project --template csv-batch
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-project --template csv-batch
 ```
 
 | Template | Starts with |
@@ -70,7 +94,7 @@ uvx --python 3.14 --from "phlo[defaults]" phlo init my-project --template csv-ba
 This lists them with the packages that each one needs:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init --list-templates
+uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
 ```
 
 `--template` decides what is in the project. `--stack` decides what runs it: a puddle, a pond or a lake. See [Choose your stack](../guides/choose-your-stack.md).

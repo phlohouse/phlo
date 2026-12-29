@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from run_golden_path import GoldenPathRun
 
 PARTITION = "2025-01-15"
+# In a domain's folder; the two staging models are in transforms/, for no domain.
+MARTS = "domains/events/transform/marts"
 MART = "marts.events_summary"
 # data/events.csv of the csv-batch template, summarised by the model.
 EXPECTED_MART = [
@@ -122,7 +124,7 @@ def _setup_venv(run: GoldenPathRun) -> Path:
 def _write_workspace(project_dir: Path) -> None:
     """Add a phlo-transform model with two workspace tests over the ingested events."""
     _write_summary(project_dir, factor="")
-    write_file(project_dir / "transforms" / "marts" / "events_daily.sql", DAILY_SQL.lstrip())
+    write_file(project_dir / MARTS / "events_daily.sql", DAILY_SQL.lstrip())
     write_file(project_dir / "transforms" / "stg_events.sql", STAGING_SQL)
     write_file(project_dir / "transforms" / "events_by_name.sql", CHAINED_SQL)
     # A contract in a file of its own, and settings that phlo.toml includes.
@@ -143,7 +145,7 @@ def _write_workspace(project_dir: Path) -> None:
 def _write_summary(project_dir: Path, *, factor: str) -> None:
     """Write the summary mart over the first partition's events, scaled by ``factor``."""
     write_file(
-        project_dir / "transforms" / "marts" / "events_summary.sql",
+        project_dir / MARTS / "events_summary.sql",
         textwrap.dedent(SUMMARY_SQL.format(factor=factor, partition=PARTITION)).lstrip(),
     )
 
@@ -285,7 +287,7 @@ def _mart_rows(run: GoldenPathRun, env: str) -> list[dict[str, Any]]:
 
 
 def _materialize(run: GoldenPathRun, asset: str, *, partition: str | None = None) -> None:
-    command = ["materialize", asset]
+    command = ["run", asset]
     if partition:
         command.extend(["--partition", partition])
     run.phlo(command, timeout=1500)

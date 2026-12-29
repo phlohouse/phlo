@@ -29,13 +29,13 @@ metrics:
 
 @pytest.fixture
 def shop(tmp_path: Path) -> Path:
-    (tmp_path / "semantic").mkdir()
-    (tmp_path / "semantic/shop.yml").write_text(SHOP)
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "domains/shop/metrics/shop.yml").write_text(SHOP)
     return tmp_path
 
 
 def _written(root: Path, text: str) -> str:
-    (root / "semantic/shop.yml").write_text(text)
+    (root / "domains/shop/metrics/shop.yml").write_text(text)
     layer = load_semantic_layer(root)
     assert layer is not None
     return text
@@ -91,7 +91,7 @@ def test_metrics_go_in_the_model_that_reads_the_table(shop: Path) -> None:
             ],
         ),
     )
-    assert file.path == "semantic/shop.yml"
+    assert file.path == "domains/shop/metrics/shop.yml"
     text = _written(shop, file.content)
     assert "# What finance uses." in text
     layer = load_semantic_layer(shop)
@@ -107,14 +107,15 @@ def test_a_table_without_a_model_gets_one(tmp_path: Path) -> None:
             table="gold.stock",
             model="stock",
             description="What is on the shelves.",
+            domain="Shop",
             measures=[Measure(name="items", agg="sum", expr="quantity")],
             metrics=[
                 Metric.model_validate({"name": "items", "type": "simple", "measure": "items"})
             ],
         ),
     )
-    assert file.path == "semantic/stock.yml"
-    (tmp_path / "semantic").mkdir()
+    assert file.path == "domains/shop/metrics/stock.yml"
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
     (tmp_path / file.path).write_text(file.content)
     layer = load_semantic_layer(tmp_path)
     assert layer is not None

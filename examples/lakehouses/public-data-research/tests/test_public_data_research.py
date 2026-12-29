@@ -12,6 +12,24 @@ import pandera.errors as pa_errors
 import pytest
 from phlo_dlt import get_ingestion_assets
 
+from domains.research import schedules as research_schedules
+from domains.research.indicators.reconciliation import (
+    monthly_indicators,
+    normalize_observations,
+    rollup_reconciliation,
+    to_celsius,
+)
+from domains.research.ingest.civic_api.geo import parse_places_geojson
+from domains.research.ingest.civic_api.registry import fetch_places
+from domains.research.ingest.demographics.population import read_demographics_year
+from domains.research.ingest.weather_files.observations import read_month_archive
+from domains.research.ingest.weather_files.quality import assert_known_stations
+from domains.research.schemas import (
+    ObservationSchema,
+    PlaceRecordSchema,
+    PlacesGeoSchema,
+    RegionDemographicsSchema,
+)
 from scripts.civic_api import serve
 from scripts.generate_fixtures import (
     DRIFT_MONTH,
@@ -25,24 +43,6 @@ from scripts.generate_fixtures import (
     generate,
     observation_rows,
 )
-from workflows.research import schedules as research_schedules
-from workflows.research.indicators.reconciliation import (
-    monthly_indicators,
-    normalize_observations,
-    rollup_reconciliation,
-    to_celsius,
-)
-from workflows.schemas.contracts import (
-    ObservationSchema,
-    PlaceRecordSchema,
-    PlacesGeoSchema,
-    RegionDemographicsSchema,
-)
-from workflows.sources.civic_api.geo import parse_places_geojson
-from workflows.sources.civic_api.registry import fetch_places
-from workflows.sources.demographics.population import read_demographics_year
-from workflows.sources.weather_files.observations import read_month_archive
-from workflows.sources.weather_files.quality import assert_known_stations
 
 
 @pytest.fixture(scope="module")
@@ -262,10 +262,10 @@ def test_rollup_reconciliation_holds_for_every_station_year() -> None:
 
 
 def test_ingestion_assets_carry_differentiated_contracts() -> None:
-    import workflows.sources.civic_api.geo  # noqa: F401 - registration side effect
-    import workflows.sources.civic_api.registry  # noqa: F401 - registration side effect
-    import workflows.sources.demographics.population  # noqa: F401 - registration side effect
-    import workflows.sources.weather_files.observations  # noqa: F401 - registration side effect
+    import domains.research.ingest.civic_api.geo  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.civic_api.registry  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.demographics.population  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.weather_files.observations  # noqa: F401  # reason: registration side effect
 
     assets = {asset.key: asset for asset in get_ingestion_assets()}
     assert set(assets) == {
@@ -304,14 +304,14 @@ def test_ingestion_assets_carry_differentiated_contracts() -> None:
 
 
 def test_partition_specs_declare_mixed_temporal_grains() -> None:
-    import workflows.sources.civic_api.geo  # noqa: F401 - registration side effect
-    import workflows.sources.civic_api.registry  # noqa: F401 - registration side effect
-    import workflows.sources.demographics.population  # noqa: F401 - registration side effect
-    import workflows.sources.weather_files.observations  # noqa: F401 - registration side effect
-    from workflows.sources.civic_api.geo import places_geo
-    from workflows.sources.civic_api.registry import places_registry
-    from workflows.sources.demographics.population import region_demographics
-    from workflows.sources.weather_files.observations import weather_observations
+    import domains.research.ingest.civic_api.geo  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.civic_api.registry  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.demographics.population  # noqa: F401  # reason: registration side effect
+    import domains.research.ingest.weather_files.observations  # noqa: F401  # reason: registration side effect
+    from domains.research.ingest.civic_api.geo import places_geo
+    from domains.research.ingest.civic_api.registry import places_registry
+    from domains.research.ingest.demographics.population import region_demographics
+    from domains.research.ingest.weather_files.observations import weather_observations
 
     specs = {
         func.__name__: func._phlo_table_config.partition_spec  # type: ignore[attr-defined]
@@ -350,7 +350,7 @@ def test_schedules_have_distinct_cadences_and_default_to_stopped() -> None:
 
 
 def test_dbt_models_carry_expected_evidence() -> None:
-    models = Path(__file__).resolve().parents[1] / "workflows" / "research"
+    models = Path(__file__).resolve().parents[1] / "domains" / "research"
 
     places_sql = (models / "places/models/places.sql").read_text(encoding="utf-8")
     assert "upper(trim(name)) as place_name" in places_sql

@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from testcontainers.core.container import DockerContainer
 
-from phlo_api.api import v1_branch_workflows as branches
+from phlo_api.api import v1_branches as branches
 
 
 @pytest.mark.integration

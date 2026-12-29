@@ -10,28 +10,26 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
+from domains.claims import ingest as claims_ingestion
+from domains.claims.checks import (
+    assert_amount_reconciliation,
+    assert_service_dates_covered,
+    assert_versions_unique_and_advancing,
+)
+from domains.eligibility import ingest as eligibility_ingestion  # noqa: F401  # reason: registers assets
+from domains.eligibility.checks import assert_no_overlapping_periods
+from domains.providers.ingest import read_providers  # noqa: F401  # reason: registers assets
+from domains.shared.contracts.privacy import assert_curated_privacy, forbidden_curated_columns
+from domains.shared.contracts.schemas import (
+    ClaimSchema,
+    EligibilityPeriodSchema,
+    ProviderSchema,
+)
 from scripts.generate_fixtures import (
     build_claims,
     build_eligibility,
     build_providers,
     generate,
-)
-from workflows.claims import ingestion as claims_ingestion
-from workflows.claims.quality import (
-    assert_amount_reconciliation,
-    assert_service_dates_covered,
-    assert_versions_unique_and_advancing,
-)
-from workflows.eligibility import (
-    ingestion as eligibility_ingestion,  # noqa: F401 - registers assets
-)
-from workflows.eligibility.quality import assert_no_overlapping_periods
-from workflows.providers.ingestion import read_providers  # noqa: F401 - registers assets
-from workflows.shared.contracts.privacy import assert_curated_privacy, forbidden_curated_columns
-from workflows.shared.contracts.schemas import (
-    ClaimSchema,
-    EligibilityPeriodSchema,
-    ProviderSchema,
 )
 
 
@@ -154,7 +152,7 @@ def test_ingestion_assets_carry_regulated_contracts() -> None:
 
 
 def test_schedules_order_daily_arrival_before_downstream() -> None:
-    from workflows.schedules import healthcare
+    from domains.shared.schedules import healthcare
 
     registered = (
         healthcare.daily_arrival_schedule,
@@ -172,7 +170,7 @@ def test_schedules_order_daily_arrival_before_downstream() -> None:
 
 
 def test_dbt_models_implement_normalization_temporal_join_and_privacy() -> None:
-    root = Path(__file__).resolve().parents[1] / "workflows" / "transforms" / "dbt" / "models"
+    root = Path(__file__).resolve().parents[1] / "dbt" / "models"
 
     latest = (root / "claims_latest.sql").read_text(encoding="utf-8")
     assert "partition by claim_id order by version desc" in latest

@@ -4,7 +4,7 @@
 time it loads it: assets, checks, which assets run together, and the jobs its
 schedules and watches start. The Observatory lists assets and jobs from that and
 plans the launches people ask it for, although its process cannot import the
-project's workflows.
+project's pipelines.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Read ``${NAME}`` references from the environment, then the project's secrets.
 
-The Airbyte client id and secret never sit in workflow code: a connection
+The Airbyte client id and secret never sit in pipeline code: a connection
 names them as ``${NAME}`` references, ``${AIRBYTE_CLIENT_ID}`` and
 ``${AIRBYTE_CLIENT_SECRET}`` unless it says otherwise, and phlo reads them
 when the run starts. Inside a phlo container the project's secrets are mounted as
@@ -68,7 +68,7 @@ class SecretLookup:
         if name is None:
             raise PhloConfigError(
                 message=f"{what} must be a secret reference such as ${{AIRBYTE_CLIENT_ID}}",
-                suggestions=["Never put Airbyte credentials in workflow code"],
+                suggestions=["Never put Airbyte credentials in pipeline code"],
             )
         value = self.get(name)
         if value is None:

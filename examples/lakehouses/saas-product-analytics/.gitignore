@@ -1,6 +1,6 @@
 .venv/
 .phlo/
 generated-data/
-workflows/product_analytics/transforms/dbt/target/
-workflows/product_analytics/transforms/dbt/logs/
-workflows/product_analytics/transforms/dbt/profiles/.user.yml
+domains/product_analytics/transform/dbt/target/
+domains/product_analytics/transform/dbt/logs/
+domains/product_analytics/transform/dbt/profiles/.user.yml

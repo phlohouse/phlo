@@ -7,7 +7,7 @@ import {
   retriedTogether,
   retryReason,
 } from '@/lib/data/api/activity'
-import { retryRun } from '@/lib/data/api/pipelines'
+import { retryRun } from '@/lib/data/api/jobs'
 import { lookAtWork } from '@/lib/use-work'
 import { counted, number } from '@/lib/words'
 import { ActionButton } from '@/components/phlo/action-button'

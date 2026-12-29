@@ -25,8 +25,8 @@ RULE = {
     "policy_id": "read",
     "effect": "allow",
     "principal": {"roles": ["analyst"]},
-    "action": "dataset.read",
-    "resource": {"type": "dataset", "id_pattern": "sales.*"},
+    "action": "table.read",
+    "resource": {"type": "table", "id_pattern": "sales.*"},
 }
 SETTINGS = {
     "PHLO_REGULATED": "true",
@@ -47,7 +47,7 @@ class Surface:
 
     framework_type = "fastapi"
 
-    def __init__(self, active: object = True, action: str = "dataset.read", kind: str = "dataset"):
+    def __init__(self, active: object = True, action: str = "table.read", kind: str = "table"):
         self.active, self.operations = active, [{"action": action, "resource_type": kind}]
 
     def is_active(self, runtime: object) -> bool:
@@ -277,7 +277,7 @@ def test_a_rule_that_no_service_can_keep_stops_the_start(project):
 
     project.patch.setattr(validation, "COMPILER_REGISTRY", {"a": Never, "b": Never})
     assert project.wrong() == {
-        "backend_sync_status": "Actions without compiler support: dataset.read"
+        "backend_sync_status": "Actions without compiler support: table.read"
     }
 
 
@@ -287,7 +287,7 @@ def test_a_rule_that_no_service_can_keep_stops_the_start(project):
         (None, "phlo_api_adapter_registered"),
         (Surface(active=False), "phlo_api_adapter_active"),
         (Surface(active=RuntimeError("broken")), "phlo_api_adapter_active"),
-        (Surface(action="dataset.guess"), "canonical_taxonomy_supported"),
+        (Surface(action="table.guess"), "canonical_taxonomy_supported"),
         (Surface(kind="cupboard"), "canonical_taxonomy_supported"),
     ],
 )
@@ -297,8 +297,8 @@ def test_the_api_must_be_there_and_speak_the_known_words(project, surface, check
 
 
 def test_the_words_of_the_caller_come_before_those_of_the_api(project):
-    project.surface = Surface(action="dataset.guess", kind="cupboard")
-    assert project.wrong(surface_actions=["dataset.read"], surface_resource_types=["run"]) == {}
+    project.surface = Surface(action="table.guess", kind="cupboard")
+    assert project.wrong(surface_actions=["table.read"], surface_resource_types=["run"]) == {}
     both = project.wrong(surface_actions=["b.x", "a.x"], surface_resource_types=["shelf"])
     assert both == {
         "canonical_taxonomy_supported": (

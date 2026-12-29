@@ -10,7 +10,7 @@
 - phlo-api: one span for each request, without three more for its parts
 
 ### Fixed
-- phlo-dbos: runs started with `phlo materialize` in a project without containers now reach ClickStack. They sent nothing
+- phlo-dbos: runs started with `phlo run` in a project without containers now reach ClickStack. They sent nothing
 - phlo: each process of a project without containers has its own name in logs and traces. All were called `phlo`
 - phlo: a load without a quality schema in the `schemas` folder no longer gives a `schema_contract_refresh_failed` warning
 - phlo-otel: loads, models and publishes are counted once in the metrics, and not once more when they begin

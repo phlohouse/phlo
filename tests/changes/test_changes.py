@@ -57,13 +57,13 @@ def test_where_a_change_stands(root: Path) -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "workflows/ingestion/orders.sql",
-        "workflows/transforms/dbt/models/hook.py",
-        "workflows/transforms/dbt/models/../../../x.sql",
-        "workflows/transforms/dbt/models/.hidden/x.sql",
+        "domains/ingestion/orders.sql",
+        "dbt/models/hook.py",
+        "dbt/models/../../../x.sql",
+        "dbt/models/.hidden/x.sql",
         "/etc/x.sql",
         "phlo.yaml",
-        "workflows\\transforms\\dbt\\models\\x.sql",
+        "domains\\shop\\dbt\\models\\x.sql",
     ],
 )
 def test_a_change_can_only_write_the_models_text_files(root: Path, path: str) -> None:
@@ -90,7 +90,7 @@ def test_a_change_cannot_write_settings_that_phlo_yaml_includes(root: Path) -> N
 
 def test_a_link_cannot_lead_a_change_out_of_the_models(root: Path) -> None:
     (root / "secret").mkdir()
-    models = root / "workflows/transforms/dbt/models"
+    models = root / "dbt/models"
     (models / "out").symlink_to(root / "secret")
     (models / "file.sql").symlink_to(root / "secret/x.sql")
     # A try's copy keeps this link too, and would write into the project through it.
@@ -98,38 +98,38 @@ def test_a_link_cannot_lead_a_change_out_of_the_models(root: Path) -> None:
     (models / "inside").symlink_to(models / "more")
     for path in ("out/x.sql", "file.sql", "inside/x.sql"):
         with pytest.raises(PhloConfigError):
-            model_files.checked_path(root, f"workflows/transforms/dbt/models/{path}")
+            model_files.checked_path(root, f"dbt/models/{path}")
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
 def test_the_copy_has_the_change_and_shares_the_rest(root: Path) -> None:
-    (root / "workflows/__pycache__").mkdir()
+    (root / "domains/__pycache__").mkdir(parents=True)
     change = a_change(root)
     with copy_of_project.with_change(root, change) as copy:
         assert (copy / MODEL).read_text() == AFTER
         assert (copy / "phlo.yaml").is_symlink()
         (copy / ".phlo/seen").touch()
-        (copy / "workflows/made").touch()
-        assert not (copy / "workflows/__pycache__").exists()
+        (copy / "domains/made").touch()
+        assert not (copy / "domains/__pycache__").exists()
         said = copy_of_project.environment(
             root,
             copy,
             {
                 "HOME": "/root",
                 "PYTHONPATH": f"/x{os.pathsep}{root}",
-                "DBT": f"{root}/workflows/dbt",
+                "DBT": f"{root}/dbt",
             },
         )
         assert said == {
             "HOME": "/root",
             "PYTHONPATH": f"/x{os.pathsep}{copy}",
-            "DBT": f"{copy}/workflows/dbt",
+            "DBT": f"{copy}/dbt",
             "PHLO_PROJECT_PATH": str(copy),
         }
     assert not copy.exists()
     assert (root / MODEL).read_text() == BEFORE
     assert (root / ".phlo/seen").exists()
-    assert not (root / "workflows/made").exists()
+    assert not (root / "domains/made").exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs symbolic links")
@@ -149,7 +149,7 @@ def test_the_copy_can_read_settings_in_files_of_their_own(root: Path) -> None:
 
 
 def test_live_and_back_again(root: Path) -> None:
-    new = "workflows/transforms/dbt/models/queries/refunds.sql"
+    new = "dbt/models/queries/refunds.sql"
     change = a_change(
         root,
         ChangedFile(path=MODEL, before=BEFORE, content=AFTER),
@@ -251,7 +251,7 @@ def test_only_the_changed_files_are_committed(root: Path) -> None:
 
 
 def test_one_model_of_a_change_is_undone_and_the_rest_stays(root: Path) -> None:
-    folder = "workflows/transforms/dbt/models/queries"
+    folder = "dbt/models/queries"
     change = a_change(
         root,
         ChangedFile(path=MODEL, before=BEFORE, content=AFTER),

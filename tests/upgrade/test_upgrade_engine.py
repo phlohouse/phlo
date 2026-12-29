@@ -1645,3 +1645,71 @@ def test_a_stopped_stack_is_stopped_again_after_a_metadata_migration(project, ba
     assert engine.migrate_metadata_schema(ctx)["state"] == "applied"
     assert stack.running == set()
     assert world.call_keys()[-1] == "services stop"
+
+
+def _keep_code_as_before_domains(project: Path) -> dict[str, str]:
+    files = {
+        "workflows/__init__.py": "",
+        "workflows/schemas/shop.py": "class Orders:\n    pass\n",
+        "workflows/ingestion/shop/orders.py": "from workflows.schemas.shop import Orders\n",
+        "transforms/gold/daily_sales.sql": "select 1 as one\n",
+        "README.md": "Load it with `phlo materialize dlt_orders`.\n",
+    }
+    for name, text in files.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text)
+    return files
+
+
+def _code_in(project: Path) -> dict[str, str]:
+    return {
+        path.relative_to(project).as_posix(): path.read_text()
+        for path in project.rglob("*")
+        if path.suffix in {".py", ".sql", ".md"} and ".phlo" not in path.parts
+    }
+
+
+def test_an_upgrade_moves_the_code_into_domains_and_a_rollback_moves_it_back(
+    ctx, project, world
+) -> None:
+    before = _keep_code_as_before_domains(project)
+    plan = plan_upgrade(ctx)
+    assert _code_in(project) == before
+    moved_to = plan.domains["moves"]["workflows/ingestion/shop/orders.py"]
+    assert moved_to == "domains/shop/ingest/orders.py"
+    assert "README.md" in plan.domains["changed"]
+
+    apply_upgrade(ctx, plan.token)
+
+    after = _code_in(project)
+    assert after[moved_to] == "from domains.shop.schemas import Orders\n"
+    assert after["README.md"] == "Load it with `phlo run dlt_orders`.\n"
+    assert not (project / "workflows").exists()
+
+    rollback_upgrade(ctx, plan.token, confirm=plan.token)
+
+    assert _code_in(project) == before
+    assert not (project / "domains").exists()
+
+
+def test_code_that_changed_since_the_plan_is_not_moved(ctx, project) -> None:
+    _keep_code_as_before_domains(project)
+    plan = plan_upgrade(ctx)
+    (project / "workflows/ingestion/shop/items.py").write_text("ITEMS = 1\n")
+    before = _code_in(project)
+
+    with pytest.raises(UpgradeError, match="files changed since the plan"):
+        apply_upgrade(ctx, plan.token)
+
+    assert _code_in(project) == before
+
+
+def test_a_project_that_can_not_be_moved_blocks_the_plan(ctx, project) -> None:
+    _keep_code_as_before_domains(project)
+    taken = project / "domains/shop/ingest/orders.py"
+    taken.parent.mkdir(parents=True)
+    taken.write_text("OTHER = 1\n")
+
+    plan = plan_upgrade(ctx)
+
+    assert any("a folder for each domain" in blocker for blocker in plan.blockers)

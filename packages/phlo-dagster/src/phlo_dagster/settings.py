@@ -2,7 +2,7 @@
 
 This module defines the DagsterSettings class for configuring the
 Dagster adapter behavior. Settings control executor selection,
-workflow discovery paths, and service port configuration.
+pipeline discovery paths, and service port configuration.
 
 Configuration Sources:
     - Environment variables (PHLO_* prefix)
@@ -11,7 +11,7 @@ Configuration Sources:
 
 Key Settings:
     - dagster_port: Webserver port (default: 10006)
-    - workflows_path: User workflow discovery path (default: workflows)
+    - domains_path: User pipeline discovery path (default: pipelines)
     - phlo_force_in_process_executor: Force single-process execution
     - phlo_force_multiprocess_executor: Force multiprocess execution
     - phlo_host_platform: Override platform detection
@@ -36,10 +36,10 @@ Example:
     Environment configuration::
 
         PHLO_DAGSTER_PORT=3000
-        PHLO_WORKFLOWS_PATH=./custom_workflows
+        PHLO_DOMAINS_PATH=./custom_domains
 
 
-        Settings for the phlo_dagster workflows package, built on the shared phlo.config base/cache helpers.
+        Settings for the phlo_dagster pipelines package, built on the shared phlo.config base/cache helpers.
         Loaded within phlo_dagster by framework and CLI-log code through get_settings().
 """
 
@@ -59,10 +59,10 @@ class DagsterSettings(BaseConfig):
     """Dagster orchestration configuration."""
 
     dagster_port: int = Field(default=10006, description="Dagster webserver port")
-    workflows_path: str = Field(
-        default="workflows",
-        validation_alias=AliasChoices("PHLO_WORKFLOWS_PATH", "WORKFLOWS_PATH", "workflows_path"),
-        description="Folder with your workflows.",
+    domains_path: str = Field(
+        default="domains",
+        validation_alias=AliasChoices("PHLO_DOMAINS_PATH", "DOMAINS_PATH", "domains_path"),
+        description="Folder with your pipelines.",
     )
     phlo_force_in_process_executor: bool = Field(
         default=False, description="With true, all the steps of a run share one process."
@@ -108,7 +108,7 @@ class DagsterProcessSettings(ProcessOverrides):
     phlo_launched_by: str | None = Field(
         None,
         validation_alias="PHLO_LAUNCHED_BY",
-        description="Set by Phlo: who typed `phlo materialize`.",
+        description="Set by Phlo: who typed `phlo run`.",
     )
     phlo_auto_refresh_contracts: bool = Field(
         False,

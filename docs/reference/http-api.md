@@ -97,12 +97,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `PUT /api/v1/assets/{asset_id}/incident-policy` | Set who owns the incidents of one asset, and how fresh it must be. |
 | `GET /api/v1/assets/{asset_id}/materialization-estimate` | Say what a run of one asset would build, before you start it. |
 | `GET /api/v1/assets/{asset_id}/materializations` | List the successful builds of one asset. |
-| `POST /api/v1/assets/{asset_id}/materialize` | Start a run that builds one asset. |
 | `GET /api/v1/assets/{asset_id}/neighbors` | List what one asset is built from and what is built from it. |
 | `GET /api/v1/assets/{asset_id}/partitions` | List the asset's partition keys, newest first, from its environment's code location. |
 | `GET /api/v1/assets/{asset_id}/preview` | Read the first rows of one asset. |
 | `GET /api/v1/assets/{asset_id}/query-usage` | List the Trino queries that read one table. Queries that Trino did not report are missing. |
 | `POST /api/v1/assets/{asset_id}/row-count` | Count every row of one asset. |
+| `POST /api/v1/assets/{asset_id}/run` | Start a run that builds one asset. |
 | `GET /api/v1/assets/{asset_id}/runs` | List the runs that built one asset, newest first. |
 | `GET /api/v1/assets/{asset_id}/schema-diff` | Compare the table schema a run wrote with a later run's, or with the current schema. |
 | `GET /api/v1/assets/{asset_id}/usage` | List the times that this API showed rows of one asset. |
@@ -131,13 +131,13 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/authoring/doctor` | Run the same diagnostic engine as `phlo doctor --json`. |
+| `GET /api/v1/authoring/pipelines` | List pipeline Python files discovered in the project. |
+| `POST /api/v1/authoring/pipelines` | Write the files of a new pipeline. |
+| `POST /api/v1/authoring/pipelines/validate` | Check a pipeline file. |
 | `POST /api/v1/authoring/project/lint` | Check the project for common mistakes. |
 | `POST /api/v1/authoring/schemas/validate` | Check a schema file. |
 | `GET /api/v1/authoring/source-kinds` | List the kinds of source that the installed packages can load from. |
 | `GET /api/v1/authoring/templates` | List project starter templates. |
-| `GET /api/v1/authoring/workflows` | List workflow Python files discovered in the project. |
-| `POST /api/v1/authoring/workflows` | Write the files of a new workflow. |
-| `POST /api/v1/authoring/workflows/validate` | Check a workflow file. |
 
 ### backends
 
@@ -236,18 +236,13 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `GET /api/v1/data-products` | List the data products. A data product is a named collection of tables. |
 | `POST /api/v1/data-products` | Make a data product: a named collection of tables. |
+| `GET /api/v1/data-products/declared` | List the data products that the project's code declares. |
 | `GET /api/v1/data-products/{product_id}` | Read one data product. |
 | `PUT /api/v1/data-products/{product_id}` | Change one data product. |
 | `POST /api/v1/data-products/{product_id}/archive` | Put a data product away. You can restore it. |
 | `GET /api/v1/data-products/{product_id}/export` | Download the description of one data product. |
 | `POST /api/v1/data-products/{product_id}/reclaim` | Delete a data product that was put away. Its tables stay. |
 | `POST /api/v1/data-products/{product_id}/restore` | Bring back a data product that was put away. |
-
-### datasets
-
-| Request | What it does |
-| --- | --- |
-| `GET /api/v1/datasets` | List the datasets that the project declares. |
 
 ### descriptions
 
@@ -580,7 +575,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/reports/starter` | The text of a new report that shows the rows of one query. Saves nothing. |
 | `DELETE /api/v1/reports/{name}` | Delete a report and everything that was built of it. |
 | `GET /api/v1/reports/{name}` | One report, with the builds of it that you may open. |
-| `PUT /api/v1/reports/{name}` | Save a report as reports/<name>.md. It is then built with your access to its tables. |
+| `PUT /api/v1/reports/{name}` | Save a report, in the folder of the domain that its tables are in. It is then built with your access to its tables. |
 | `POST /api/v1/reports/{name}/build` | Build a report now, once the orchestrator knows about it. |
 | `GET /api/v1/reports/{name}/page` | What a build shows: the current one, or an older one by its id. |
 | `GET /api/v1/reports/{name}/pdf` | A build as a PDF: the one made with it, or else printed now. |
@@ -758,9 +753,9 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | --- | --- |
 | `GET /api/v1/workbooks` | The layouts that the project knows. |
 | `POST /api/v1/workbooks/look` | Read a workbook and draw it. Nothing is kept. |
-| `DELETE /api/v1/workbooks/{name}` | Take the tables back, with the layout and the workflow. The workbooks are kept. |
+| `DELETE /api/v1/workbooks/{name}` | Take the tables back, with the layout and the pipeline. The workbooks are kept. |
 | `GET /api/v1/workbooks/{name}` | One layout, with its workbooks and what is wrong with each. |
-| `POST /api/v1/workbooks/{name}` | Keep a new layout and its first workbook, and write the workflow that loads them. |
+| `POST /api/v1/workbooks/{name}` | Keep a new layout and its first workbook, and write the pipeline that loads them. |
 | `PUT /api/v1/workbooks/{name}` | Change where the values are. The workbooks are all read again on the next load. |
 | `POST /api/v1/workbooks/{name}/files` | Put a workbook in the layout's folder. It is read on the next load. |
 | `GET /api/v1/workbooks/{name}/files/{filename}` | A workbook of the folder, drawn, with its rows or with what is wrong with it. |
@@ -784,8 +779,8 @@ The 67 `/api/observatory` addresses were removed in `0.20.0` ([ADR 0053](../arch
 | `GET /api/observatory/assets/{asset_id}` | `GET /api/v1/assets/{asset_id}` | Requires `env`. |
 | `POST /api/observatory/assets/{asset_id}/backfill` | `POST /api/v1/assets/{asset_id}/backfill` | Requires `env`, `job_name` and an idempotency key. A live backfill requires `confirmed: true`. |
 | `GET /api/observatory/assets/{asset_id}/materializations` | `GET /api/v1/assets/{asset_id}/materializations` | Requires `env`. Returns a page with `items` and `next_cursor`. |
-| `POST /api/observatory/assets/{asset_id}/materialize` | `POST /api/v1/assets/{asset_id}/materialize` | Requires `env`, one of the asset's `job_name`s and an idempotency key. |
 | `GET /api/observatory/assets/{asset_id}/partitions` | `GET /api/v1/assets/{asset_id}/partitions` | Requires `env`. Returns a page with `items` and `next_cursor`. |
+| `POST /api/observatory/assets/{asset_id}/run` | `POST /api/v1/assets/{asset_id}/run` | Requires `env`, one of the asset's `job_name`s and an idempotency key. |
 | `GET /api/observatory/bi` | None |  |
 | `GET /api/observatory/branches` | `GET /api/v1/branches` |  |
 | `POST /api/observatory/branches/actions` | `POST /api/v1/branches`<br>`POST /api/v1/branches/{branch_name}/merge` | Each branch action has its own route under `/api/v1/branches`. |
@@ -797,7 +792,7 @@ The 67 `/api/observatory` addresses were removed in `0.20.0` ([ADR 0053](../arch
 | `GET /api/observatory/dataset-production` | None |  |
 | `GET /api/observatory/dataset-workflow/config` | None |  |
 | `PUT /api/observatory/dataset-workflow/config` | None |  |
-| `GET /api/observatory/datasets` | `GET /api/v1/datasets` | Lists project Dataset declarations. |
+| `GET /api/observatory/datasets` | `GET /api/v1/data-products/declared` | Lists the data products that the project's code declares. |
 | `GET /api/observatory/datasets/facets` | None |  |
 | `GET /api/observatory/datasets/publishing-readiness` | None |  |
 | `GET /api/observatory/datasets/{dataset_id}` | None |  |
@@ -850,12 +845,12 @@ The other 39 addresses without `/v1` were also removed. Each one is now under `/
 | Removed route | Replacement | Removed in |
 | --- | --- | --- |
 | `GET /api/authoring/doctor` | `GET /api/v1/authoring/doctor` | `0.20.0` |
+| `GET /api/authoring/pipelines` | `GET /api/v1/authoring/pipelines` | `0.20.0` |
+| `POST /api/authoring/pipelines` | `POST /api/v1/authoring/pipelines` | `0.20.0` |
+| `POST /api/authoring/pipelines/validate` | `POST /api/v1/authoring/pipelines/validate` | `0.20.0` |
 | `POST /api/authoring/project/lint` | `POST /api/v1/authoring/project/lint` | `0.20.0` |
 | `POST /api/authoring/schemas/validate` | `POST /api/v1/authoring/schemas/validate` | `0.20.0` |
 | `GET /api/authoring/templates` | `GET /api/v1/authoring/templates` | `0.20.0` |
-| `GET /api/authoring/workflows` | `GET /api/v1/authoring/workflows` | `0.20.0` |
-| `POST /api/authoring/workflows` | `POST /api/v1/authoring/workflows` | `0.20.0` |
-| `POST /api/authoring/workflows/validate` | `POST /api/v1/authoring/workflows/validate` | `0.20.0` |
 | `GET /api/backends` | `GET /api/v1/backends` | `0.20.0` |
 | `GET /api/backends/{name}` | `GET /api/v1/backends/{name}` | `0.20.0` |
 | `GET /api/config` | `GET /api/v1/config` | `0.20.0` |

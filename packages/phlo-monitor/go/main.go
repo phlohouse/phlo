@@ -1,5 +1,5 @@
 // phlo-monitor draws the screen of `phlo monitor`: services, assets,
-// pipelines and runs of a phlo lakehouse, live.
+// jobs and runs of a phlo lakehouse, live.
 //
 // phlo starts it with the command that feeds it after "--". The feed reads
 // the lakehouse and writes one JSON message a line; this program draws them

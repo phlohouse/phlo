@@ -33,8 +33,8 @@ from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_trino import cli as trino_cli
 from phlo_trino import resource as trino_resource
 from phlo_trino.sql_policy import require_governed_sql
-from test_v1_branch_workflows import _enable_branch_mutations, _passing_checks
-from test_v1_branch_workflows import branch_api as branch_api
+from test_v1_branches import _enable_branch_mutations, _passing_checks
+from test_v1_branches import branch_api as branch_api
 from test_v1_staging import _async, _candidate, _git, _signature
 from test_v1_staging import staging_api as staging_api
 
@@ -42,7 +42,7 @@ from phlo_api.api import (
     operation_controls,
     v1_admin_identity,
     v1_assets,
-    v1_branch_workflows,
+    v1_branches,
     v1_staging,
 )
 from phlo_api.errors import BackendUnavailableError
@@ -128,7 +128,7 @@ def test_changed_settings_revision_rejects_merge_before_signature(branch_api, mo
         store.put(SettingsScope.GLOBAL, ADMIN_SETTINGS_NAMESPACE, {"version": 2, "values": {}})
         return _passing_checks()
 
-    monkeypatch.setattr(v1_branch_workflows, "_premerge_checks", change_policy)
+    monkeypatch.setattr(v1_branches, "_premerge_checks", change_policy)
     monkeypatch.setattr(
         v1_admin_identity, "_consume_signature", lambda *_args: pytest.fail("signature consumed")
     )
@@ -220,9 +220,7 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
                 {"operator"} if active and subject == reviewer else None
             )
         )
-        monkeypatch.setattr(
-            v1_branch_workflows, "project_backend", lambda: SimpleNamespace(rbac=rbac)
-        )
+        monkeypatch.setattr(v1_branches, "project_backend", lambda: SimpleNamespace(rbac=rbac))
         review = SignatureRecord.from_request(
             replace(
                 expected,
@@ -236,9 +234,9 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
     monkeypatch.setattr(v1_admin_identity, "_authority", lambda: authority)
     monkeypatch.setattr(v1_admin_identity, "_action_audit", lambda **_kwargs: None)
     monkeypatch.setattr(
-        v1_branch_workflows, "_premerge_checks", lambda **_kwargs: _async(_passing_checks())
+        v1_branches, "_premerge_checks", lambda **_kwargs: _async(_passing_checks())
     )
-    original = v1_branch_workflows._nessie
+    original = v1_branches._nessie
 
     async def nessie(method, path, **kwargs):
         if "/diff/" in path:
@@ -253,7 +251,7 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
             }
         return await original(method, path, **kwargs)
 
-    monkeypatch.setattr(v1_branch_workflows, "_nessie", nessie)
+    monkeypatch.setattr(v1_branches, "_nessie", nessie)
     response = client.post(
         "/api/v1/branches/prod-feature/merge?env=prod",
         headers={"Idempotency-Key": "gold-merge"},
@@ -327,13 +325,13 @@ def test_gold_classification_uses_explicit_metadata_not_model_names(
         }
     }
     monkeypatch.setattr(v1_assets, "_graphql", lambda *_args: _async(response))
-    source = v1_branch_workflows.BranchReference(
+    source = v1_branches.BranchReference(
         env="prod", name="prod-feature", type="BRANCH", hash="p2", protected=False
     )
     target = source.model_copy(update={"name": "main", "hash": "p3"})
     request = Request({"type": "http", "query_string": b"env=prod"})
     assert (
-        asyncio.run(v1_branch_workflows._requires_independent_review(request, source, target))
+        asyncio.run(v1_branches._requires_independent_review(request, source, target))
         == want_review
     )
 
@@ -402,10 +400,10 @@ def test_ambiguous_selected_layers_stop_merge_before_signature(
         nodes[0]["repository"]["location"]["name"] = "stage_loc"
     inventory(nodes)
     monkeypatch.setattr(
-        v1_branch_workflows, "_premerge_checks", lambda **_kwargs: _async(_passing_checks())
+        v1_branches, "_premerge_checks", lambda **_kwargs: _async(_passing_checks())
     )
     monkeypatch.setattr(
-        v1_branch_workflows,
+        v1_branches,
         "_consume_independent_review",
         lambda *_args: pytest.fail("review consumed"),
     )
@@ -441,32 +439,32 @@ def test_review_uses_selected_definition_not_foreign_duplicate(
     inventory(
         [asset("models/events", [selected])], [asset("models/events", [foreign], "stage_loc")]
     )
-    source = v1_branch_workflows.BranchReference(
+    source = v1_branches.BranchReference(
         env="prod", name="prod-feature", type="BRANCH", hash="p2", protected=False
     )
     target = source.model_copy(update={"name": "main", "hash": "p3"})
     request = Request({"type": "http", "query_string": b"env=prod"})
     assert (
-        asyncio.run(v1_branch_workflows._requires_independent_review(request, source, target))
+        asyncio.run(v1_branches._requires_independent_review(request, source, target))
         == want_review
     )
 
 
 def test_review_rejects_truncated_diff_before_classification(branch_api, monkeypatch):
-    original = v1_branch_workflows._diff
+    original = v1_branches._diff
 
     async def truncated(*args):
         return (await original(*args)).model_copy(update={"truncated": True})
 
-    monkeypatch.setattr(v1_branch_workflows, "_diff", truncated)
+    monkeypatch.setattr(v1_branches, "_diff", truncated)
     monkeypatch.setattr(v1_assets, "_graphql", lambda *_args: pytest.fail("classification read"))
-    source = v1_branch_workflows.BranchReference(
+    source = v1_branches.BranchReference(
         env="prod", name="prod-feature", type="BRANCH", hash="p2", protected=False
     )
     target = source.model_copy(update={"name": "main", "hash": "p3"})
     request = Request({"type": "http", "query_string": b"env=prod"})
     with pytest.raises(BackendUnavailableError, match="complete branch diff"):
-        asyncio.run(v1_branch_workflows._requires_independent_review(request, source, target))
+        asyncio.run(v1_branches._requires_independent_review(request, source, target))
 
 
 def test_retention_prevents_capacity_deletion_and_keeps_every_segment(tmp_path, monkeypatch):
@@ -726,7 +724,7 @@ def test_catalog_providers_refuse_unprovable_automatic_review(monkeypatch):
     nessie = NessieResource("http://nessie.invalid")
     calls = []
     monkeypatch.setattr(nessie, "get_branch_hash", lambda name: calls.append(name))
-    with pytest.raises(IndependentReviewRequired, match="governed review workflow"):
+    with pytest.raises(IndependentReviewRequired, match="governed review pipeline"):
         nessie.merge_branch("pipeline-run-one")
     assert not calls
     store = SimpleNamespace(publication_lock=nullcontext, read_for_update=lambda: ([], 0))

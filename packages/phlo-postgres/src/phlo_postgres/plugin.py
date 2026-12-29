@@ -25,8 +25,8 @@ from phlo.capabilities import (
     BackendReadinessSpec,
     CapabilitySupport,
     CoordinationLockSpec,
-    DatasetEvidenceSourceSpec,
-    DatasetStateStoreSpec,
+    DataProductEvidenceSourceSpec,
+    DataProductStateStoreSpec,
     ExportDestinationSpec,
     GovernanceBackendSpec,
     OperationControlStoreSpec,
@@ -44,8 +44,8 @@ from phlo.plugins import (
 )
 
 from phlo_postgres.coordination import get_coordination_locks, get_operation_control_stores
-from phlo_postgres.dataset_evidence import get_dataset_evidence_sources
-from phlo_postgres.dataset_state_store import get_dataset_state_stores
+from phlo_postgres.data_product_evidence import get_data_product_evidence_sources
+from phlo_postgres.data_product_state_store import get_data_product_state_stores
 from phlo_postgres.publish_target import PostgresPublishTarget
 from phlo_postgres.resource import PostgresResource
 from phlo_postgres.settings_store import get_settings_stores
@@ -249,19 +249,19 @@ class PostgresResourceProvider(ResourceProviderPlugin):
         """
         return get_settings_stores()
 
-    def get_dataset_state_stores(self) -> list[DatasetStateStoreSpec]:
-        """Return dataset state store capability specs.
+    def get_data_product_state_stores(self) -> list[DataProductStateStoreSpec]:
+        """Return data product state store capability specs.
 
-        Wraps the provider-owned durable Dataset workflow store built on the
+        Wraps the provider-owned durable data product review store built on the
         transactional settings service; registered through the
-        ``dataset_state_store`` capability family so core never imports this
+        ``data_product_state_store`` capability family so core never imports this
         package.
         """
-        return get_dataset_state_stores()
+        return get_data_product_state_stores()
 
-    def get_dataset_evidence_sources(self) -> list[DatasetEvidenceSourceSpec]:
+    def get_data_product_evidence_sources(self) -> list[DataProductEvidenceSourceSpec]:
         """Return the check results that this database keeps for each table."""
-        return get_dataset_evidence_sources()
+        return get_data_product_evidence_sources()
 
     def get_coordination_locks(self) -> list[CoordinationLockSpec]:
         """Return the PostgreSQL ``coordination_lock`` capability spec."""

@@ -6,7 +6,7 @@ count recorded as evidence.
 
 ## The mechanism
 
-`workflows/retry/transient.py` injects a one-shot failure:
+`domains/batches/transient.py` injects a one-shot failure:
 
 - When armed (arm marker `.phlo/wap-lab/retry-arm`, or `PHLO_WAP_LAB_FAIL_ONCE=1`
   for in-process runs), attempt 1 raises `TransientSourceError`.

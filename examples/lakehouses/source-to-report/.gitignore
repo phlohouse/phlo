@@ -6,9 +6,9 @@ reports/
 data/raw/
 
 # dbt and Python state.
-workflows/transforms/dbt/target/
-workflows/transforms/dbt/logs/
-workflows/transforms/dbt/profiles/
+dbt/target/
+dbt/logs/
+dbt/profiles/
 .pytest_cache/
 .ruff_cache/
 __pycache__/
@@ -19,4 +19,4 @@ __pycache__/
 
 # dbt local state.
 config/dbt-profiles/.user.yml
-workflows/transforms/dbt/dbt_packages/
+dbt/dbt_packages/

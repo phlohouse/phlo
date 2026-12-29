@@ -1,7 +1,7 @@
 """End-to-end tests for the compliance plane.
 
 Chains audit events, signatures, governance, and evidence packs through full
-workflow scenarios using temporary directories; no external services are
+pipeline scenarios using temporary directories; no external services are
 required.
 """
 
@@ -119,7 +119,7 @@ class TestAuditChainIntegration:
                 event_type="authorization",
                 surface="phlo-api",
                 actor_subject=f"user{i}@example.com",
-                action="dataset.read",
+                action="table.read",
                 decision="allow",
             )
             sink.write(event)
@@ -133,7 +133,7 @@ class TestAuditChainIntegration:
 
 
 class TestSignatureIntegration:
-    """Integration test: signature workflow with audit."""
+    """Integration test: signature pipeline with audit."""
 
     def test_signature_produces_audit_event(self) -> None:
         """Signatures are recorded and produce audit events."""
@@ -148,7 +148,7 @@ class TestSignatureIntegration:
 
         service = SignatureService(
             config=SignatureServiceConfig(
-                critical_actions=frozenset(["dataset.publish"]),
+                critical_actions=frozenset(["table.publish"]),
                 step_up_challenge=_VerifiedStepUpChallenge(),
             ),
             audit_emitter=MockAuditEmitter(),
@@ -165,9 +165,9 @@ class TestSignatureIntegration:
         request = SignatureRequest(
             signer_subject="alice@example.com",
             meaning=SignatureMeaning.APPROVED,
-            action="dataset.publish",
-            record_type="dataset",
-            record_id="dataset-123",
+            action="table.publish",
+            record_type="table",
+            record_id="table-123",
             record_version="v1",
             justification="Approved for release",
         )
@@ -355,11 +355,11 @@ class TestEvidencePackIntegration:
         assert result["valid"] is False
 
 
-class TestFullComplianceWorkflow:
-    """End-to-end compliance workflow integration test."""
+class TestFullCompliancePipeline:
+    """End-to-end compliance pipeline integration test."""
 
-    def test_regulated_deployment_workflow(self, tmp_path) -> None:
-        """Complete workflow from manifest to evidence pack."""
+    def test_regulated_deployment_pipeline(self, tmp_path) -> None:
+        """Complete pipeline from manifest to evidence pack."""
         security = SecurityConfiguration(
             compliance_mode=ComplianceMode.REGULATED,
             regulated=True,
@@ -383,7 +383,7 @@ class TestFullComplianceWorkflow:
             event_type="authorization",
             surface="phlo-api",
             actor_subject="alice@example.com",
-            action="dataset.publish",
+            action="table.publish",
             decision="allow",
         )
         sink.write(event)

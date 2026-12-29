@@ -225,7 +225,7 @@ def test_why_keeps_the_recorded_cause_apart_from_guesses(tmp_path: Path) -> None
     assert [command for command, _ in answer.next_steps] == [
         "phlo logs --run bad-run",
         "phlo logs --run bad-run --diff",
-        "phlo materialize dlt_events",
+        "phlo run dlt_events",
     ]
     text = "\n".join(render_answer(answer))
     assert "Cause is the error the run recorded. Probably is a guess" in text
@@ -239,7 +239,7 @@ def test_why_names_a_partition_only_for_an_asset_that_has_one(tmp_path: Path) ->
     root = _project(tmp_path, [other, *_bad("bad-run", 9, 1200)])
 
     commands = [command for command, _ in explain(root, *find_subject(root, ASSET)).next_steps]
-    assert "phlo materialize dlt_events" in commands
+    assert "phlo run dlt_events" in commands
 
     events = [other, *_bad("bad-run", 9, 1200)]
     for event in events:
@@ -248,7 +248,7 @@ def test_why_names_a_partition_only_for_an_asset_that_has_one(tmp_path: Path) ->
     root = _project(tmp_path / "all", events)
 
     commands = [command for command, _ in explain(root, *find_subject(root, ASSET)).next_steps]
-    assert "phlo materialize dlt_events --partition 2026-12-20" in commands
+    assert "phlo run dlt_events --partition 2026-12-20" in commands
 
 
 def test_why_with_nothing_to_compare_makes_no_guess(tmp_path: Path) -> None:
@@ -318,7 +318,7 @@ def test_why_answers_for_the_named_asset_not_its_neighbour(tmp_path: Path) -> No
 
     # What to try again is what failed, not what ran first.
     whole = explain(root, *(find_subject(root, "last-failed") or ()))
-    assert whole.next_steps[-1] == ("phlo materialize dlt_orders", "try again")
+    assert whole.next_steps[-1] == ("phlo run dlt_orders", "try again")
 
 
 def test_a_run_that_did_more_is_still_a_baseline_for_one_asset(tmp_path: Path) -> None:

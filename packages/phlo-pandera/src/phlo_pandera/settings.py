@@ -14,7 +14,7 @@ class PanderaSettings(BaseSettings):
     schema_search_paths: Annotated[list[str] | None, NoDecode] = Field(
         None,
         validation_alias="PHLO_SCHEMA_SEARCH_PATHS",
-        description="Folders to look for schemas in, separated by commas. Without it, examples and workflows in the project.",
+        description="Folders to look for schemas in, separated by commas. Without it, examples and pipelines in the project.",
     )
 
     @field_validator("schema_search_paths", mode="before")

@@ -10,7 +10,7 @@
 
 ### Changed
 
-- phlo: `phlo services init` makes the folders `inbox` and `workflows/files`. For an older project, run `phlo services init --force` once.
+- phlo: `phlo services init` makes the folders `inbox` and `domains/files`. For an older project, run `phlo services init --force` once.
 - phlo: a new project's `.gitignore` leaves out `inbox/`, so that data files do not reach the repository.
 - phlo: messages about a CSV file that cannot be read name the row and say what is wrong with it.
 - Observatory: "Update now" offers only what the table can do, for example no older days for a table without days.

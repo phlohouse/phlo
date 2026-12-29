@@ -46,9 +46,9 @@ def {table}(partition_date: str):
 @pytest.fixture(scope="module")
 def project() -> Iterator[LiveProject]:
     with live_project("dlt", template="csv-batch", dev=True) as project:
-        project.write("workflows/ingestion/csv/orders.py", ASSET.format(table="orders", limit=60))
+        project.write("domains/csv/ingest/orders.py", ASSET.format(table="orders", limit=60))
         project.write(
-            "workflows/ingestion/csv/strict_orders.py",
+            "domains/csv/ingest/strict_orders.py",
             ASSET.format(table="strict_orders", limit=10),
         )
         project.start(ready_timeout=900)
@@ -62,7 +62,7 @@ def _tables(project: LiveProject) -> set[str]:
 
 def test_good_rows_load_and_bad_ones_are_kept_once(project: LiveProject) -> None:
     for _ in range(2):
-        project.phlo("materialize", "dlt_orders", "--partition", DAY, timeout=600)
+        project.phlo("run", "dlt_orders", "--partition", DAY, timeout=600)
 
     loaded = project.phlo_json("query", "select id, amount from raw.orders order by id")["rows"]
     assert loaded == [{"id": 1, "amount": 10.0}, {"id": 4, "amount": 2.5}]
@@ -75,9 +75,7 @@ def test_good_rows_load_and_bad_ones_are_kept_once(project: LiveProject) -> None
 
 
 def test_a_load_over_its_limit_publishes_nothing(project: LiveProject) -> None:
-    failed = project.phlo(
-        "materialize", "dlt_strict_orders", "--partition", DAY, timeout=600, check=False
-    )
+    failed = project.phlo("run", "dlt_strict_orders", "--partition", DAY, timeout=600, check=False)
 
     assert failed.returncode != 0
     assert "2 of 4 rows for raw.strict_orders were rejected" in failed.stdout + failed.stderr

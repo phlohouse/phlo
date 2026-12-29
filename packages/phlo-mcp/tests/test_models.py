@@ -38,13 +38,13 @@ def test_mcp_tools_resource_exposes_output_schema_and_required_scope() -> None:
 
 
 def test_http_status_errors_preserve_api_detail() -> None:
-    request = httpx.Request("POST", "http://test/api/v1/authoring/workflows")
+    request = httpx.Request("POST", "http://test/api/v1/authoring/pipelines")
     response = httpx.Response(
         409,
         json={
             "detail": {
-                "error": "workflow_already_exists",
-                "message": "Files already exist:\n  - workflows/ingestion/demo/orders.py",
+                "error": "pipeline_already_exists",
+                "message": "Files already exist:\n  - domains/demo/ingest/orders.py",
             }
         },
         request=request,
@@ -53,8 +53,8 @@ def test_http_status_errors_preserve_api_detail() -> None:
     error = map_httpx_error(httpx.HTTPStatusError("conflict", request=request, response=response))
 
     assert error.code == "phlo.api.conflict"
-    assert error.message == "Files already exist:\n  - workflows/ingestion/demo/orders.py"
-    assert error.hint == "workflow_already_exists"
+    assert error.message == "Files already exist:\n  - domains/demo/ingest/orders.py"
+    assert error.hint == "pipeline_already_exists"
 
 
 def test_a_refusal_for_every_agent_does_not_blame_the_environment() -> None:

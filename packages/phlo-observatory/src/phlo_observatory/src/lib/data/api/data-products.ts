@@ -1,4 +1,4 @@
-/** Draft collections reference canonical Dataset IDs without publishing or granting access. */
+/** The data products: named groups of tables, and tables that the code declares. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, orNotFound, phloApi } from './client'
@@ -6,7 +6,7 @@ import { readAllTables } from './tables'
 
 const canonicalSchema = z
   .object({
-    dataset_id: z.string(),
+    product_id: z.string(),
     table_id: z.string(),
     declared: z.boolean(),
     owner: z.string().nullable(),
@@ -21,6 +21,13 @@ const canonicalSchema = z
       .catchall(z.json()),
   })
   .catchall(z.json())
+const declaredSchema = canonicalSchema.extend({
+  asset_id: z.string().nullable(),
+  domain: z.string().nullish(),
+  review_state: z.string().nullable(),
+  approval_state: z.string().nullable(),
+})
+export type DeclaredProduct = z.infer<typeof declaredSchema>
 const productSchema = z.object({
   product_id: z.string(),
   env: environmentSchema,
@@ -28,14 +35,15 @@ const productSchema = z.object({
   purpose: z.string(),
   owner: z.string(),
   classifications: z.array(z.string()),
-  member_dataset_ids: z.array(z.string()),
+  member_table_ids: z.array(z.string()),
   version: z.number().int().positive(),
   status: z.enum(['draft', 'archived']),
   created_at: z.string(),
   updated_at: z.string(),
+  domain: z.string().nullish(),
   members: z.array(
     z.object({
-      dataset_id: z.string(),
+      table_id: z.string(),
       canonical: canonicalSchema.nullable(),
       reason: z.string().nullable(),
     }),
@@ -52,13 +60,13 @@ export const productInputSchema = z
     purpose: z.string().trim().min(1).max(4000),
     owner: z.string().trim().min(1).max(160),
     classifications: z.array(z.string().trim().min(1).max(160)).min(1).max(10),
-    member_dataset_ids: z
+    member_table_ids: z
       .array(z.string().min(1))
       .min(1)
       .max(50)
       .refine(
         (items) => new Set(items).size === items.length,
-        'Choose each Dataset once.',
+        'Choose each table once.',
       ),
   })
   .strict()
@@ -70,15 +78,24 @@ export const getDataProducts = createServerFn({ method: 'GET' })
     }),
   )
   .handler(async ({ data: { env, include_archived } }) => {
-    const [products, tables] = await Promise.all([
+    const [products, declared, tables] = await Promise.all([
       phloApi(
         `api/v1/data-products?env=${encodeURIComponent(env)}${include_archived ? '&include_archived=true' : ''}`,
         z.object({ env: environmentSchema, items: z.array(productSchema) }),
         { env },
       ),
+      phloApi(
+        `api/v1/data-products/declared?env=${encodeURIComponent(env)}`,
+        z.object({
+          env: environmentSchema,
+          items: z.array(declaredSchema),
+          truncated: z.boolean(),
+        }),
+        { env },
+      ),
       readAllTables(env),
     ])
-    return { ...products, tables }
+    return { ...products, declared, tables }
   })
 export const getDataProduct = createServerFn({ method: 'GET' })
   .validator(z.object({ env: environmentSchema, product_id: z.string() }))

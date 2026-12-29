@@ -259,8 +259,7 @@ def _step(name: str, function: Callable[..., Any], *args: Any, **options: Any) -
 def database_lost() -> None:
     """End this process: without its locks another one may take over its work."""
     print(
-        "Lost the run database. The launch stopped and can be carried on with: "
-        "phlo materialize --resume",
+        "Lost the run database. The launch stopped and can be carried on with: phlo run --resume",
         file=sys.stderr,
     )
     _leave(EXIT_INTERRUPTED)

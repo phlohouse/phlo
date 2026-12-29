@@ -56,7 +56,7 @@ uv run phlo kafka topics
 
 ## 2. Describe the load
 
-Save this as `workflows/ingestion/clicks.py`:
+Save this as `domains/clicks/ingest/clicks.py`:
 
 ```python
 from phlo_kafka.assets import phlo_kafka_consumer
@@ -80,7 +80,7 @@ phlo_kafka_consumer(
 ## 3. Run it
 
 ```bash
-uv run phlo materialize web.clicks
+uv run phlo run web.clicks
 uv run phlo query "SELECT * FROM raw.clicks LIMIT 5"
 ```
 

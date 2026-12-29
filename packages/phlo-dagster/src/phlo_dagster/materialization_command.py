@@ -14,7 +14,7 @@ from phlo.config.env import load_project_env
 from phlo.orchestrators.backfills import backfill_tags
 from phlo.plugins.compose.secret_env import with_secret_env
 
-# Who ran ``phlo materialize`` on the host, for the commit that publishes it.
+# Who ran ``phlo run`` on the host, for the commit that publishes it.
 # A host user name is self-declared, so it is kept apart from ``phlo/actor``,
 # which only an authenticated API launch sets.
 PHLO_LAUNCHED_BY_TAG = "phlo/launched_by"

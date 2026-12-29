@@ -42,7 +42,7 @@ The address looks like `postgresql://user:password@db.example.com:5432/lineage`.
 Phlo records lineage while a table is built, so a table shows up after its next run. Run your tables, for example:
 
 ```bash
-uv run phlo materialize --select "dlt_events+" --partition 2025-01-15
+uv run phlo run --select "dlt_events+" --partition 2025-01-15
 uv run phlo lineage status
 ```
 
@@ -93,7 +93,7 @@ With dbt, you can also ask where a column comes from. Phlo reads this from the m
 ```bash
 uv run phlo dbt compile
 uv run phlo lineage column import-dbt \
-  --manifest workflows/transforms/dbt/target/manifest.json
+  --manifest dbt/target/manifest.json
 uv run phlo lineage column upstream marts.fct_orders \
   --column revenue
 uv run phlo lineage column downstream silver.stg_orders \
@@ -116,4 +116,4 @@ uv run phlo transform explain analytics.totals
 | --- | --- |
 | `Total Assets: 0` | Run a table. Runs made before you added the package were not recorded. |
 | Still nothing on a puddle | Check the address: `uv run phlo secrets list` has to name `LINEAGE_DB_URL`. |
-| Something outside Phlo that reads a table is missing | Phlo cannot see it. Record it as a [consumer](govern-a-dataset.md). |
+| Something outside Phlo that reads a table is missing | Phlo cannot see it. Record it as a [consumer](govern-a-data-product.md). |

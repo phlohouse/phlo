@@ -11,12 +11,12 @@ write-audit-publish (WAP) lifecycle isolates every write on its own Nessie
 branch before promotion.
 
 This is an end-to-end result, not a direct provider demo. Every write described
-below was launched with `phlo materialize` or `phlo backfill`.
+below was launched with `phlo run` or `phlo backfill`.
 
 ## A standalone lakehouse
 
 The example is intentionally self-contained. It owns its Python environment,
-deterministic fixtures, workflow configuration, transformations, quality
+deterministic fixtures, pipeline configuration, transformations, quality
 checks, and local lakehouse services. After installing its dependencies, it can
 run without external data sources or credentials.
 
@@ -196,8 +196,8 @@ uv run phlo services init --force --no-dev
 uv run phlo services start --build
 uv run phlo doctor
 
-uv run phlo materialize product_dimension --partition 2025-01-01
-uv run phlo materialize sales_facts --partition 2025-01-01
+uv run phlo run product_dimension --partition 2025-01-01
+uv run phlo run sales_facts --partition 2025-01-01
 uv run phlo tables list
 ```
 

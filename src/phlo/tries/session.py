@@ -161,7 +161,7 @@ def stale_inputs(plan: TryPlan, assets: Iterable[AssetSpec]) -> list[str]:
             warnings.append(
                 f"The live {asset.key} is older than {', '.join(newer)}, which it reads, so some "
                 f"differences may come from new data and not from your change. Run "
-                f"`phlo materialize {asset.key}` with the unchanged model first to rule that out."
+                f"`phlo run {asset.key}` with the unchanged model first to rule that out."
             )
     return warnings
 

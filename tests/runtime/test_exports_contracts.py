@@ -1,4 +1,4 @@
-"""Exercise exports through the supported workflow discovery and Dagster adapter."""
+"""Exercise exports through the supported pipeline discovery and Dagster adapter."""
 
 import json
 import sys
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import dagster as dg
 import pytest
-from phlo_dagster.framework.discovery import discover_user_workflows
+from phlo_dagster.framework.discovery import discover_user_pipelines
 
 from phlo.capabilities.registry import CAPABILITY_FAMILIES, get_capability_registry
 from phlo.exports import resolve_export_manifest
@@ -17,7 +17,7 @@ from phlo.helpers.artifacts import verify_manifest_checksums
 def restore_discovery_state():
     registry = get_capability_registry()
     capabilities = {family: registry.list(family) for family in CAPABILITY_FAMILIES}
-    modules = {name: module for name, module in sys.modules.items() if name.startswith("workflows")}
+    modules = {name: module for name, module in sys.modules.items() if name.startswith("domains")}
     search_path = sys.path[:]
     yield
     registry.clear_all()
@@ -25,7 +25,7 @@ def restore_discovery_state():
         for spec in specs:
             registry.register(family, spec)
     for name in list(sys.modules):
-        if name.startswith("workflows"):
+        if name.startswith("domains"):
             sys.modules.pop(name)
     sys.modules.update(modules)
     sys.path[:] = search_path
@@ -33,11 +33,11 @@ def restore_discovery_state():
 
 @pytest.mark.parametrize("failure", ["writer", "missing"])
 def test_discovered_export_failure_and_retry(tmp_path, failure):
-    workflows = tmp_path / "workflows"
-    workflows.mkdir()
+    pipelines = tmp_path / "domains"
+    pipelines.mkdir()
     destination = tmp_path / "exports"
     attempts_path = tmp_path / "attempts.jsonl"
-    (workflows / "survey.py").write_text(
+    (pipelines / "survey.py").write_text(
         f"""
 import json
 from pathlib import Path
@@ -72,7 +72,7 @@ def survey(context):
 """,
         encoding="utf-8",
     )
-    definitions = discover_user_workflows(workflows, clear_registries=True)
+    definitions = discover_user_pipelines(pipelines, clear_registries=True)
     graph = definitions.resolve_asset_graph()
     assert dg.AssetKey("observed_stars") in graph.get(dg.AssetKey("survey")).parent_keys
     assets = [
@@ -120,5 +120,5 @@ def survey(context):
     assert all(verify_manifest_checksums(prior).values())
     assert len(list((destination / "survey/runs").iterdir())) == 2
     # Reloading imports registers the executable spec again after clearing.
-    reloaded = discover_user_workflows(workflows, clear_registries=True)
+    reloaded = discover_user_pipelines(pipelines, clear_registries=True)
     assert dg.AssetKey("survey") in reloaded.resolve_asset_graph().get_all_asset_keys()

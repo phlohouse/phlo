@@ -93,7 +93,7 @@ type asset struct {
 	Facts       []fact   `json:"facts"`
 }
 
-type pipelineRun struct {
+type jobRun struct {
 	RunID   string   `json:"run_id"`
 	Status  string   `json:"status"`
 	Created string   `json:"created_at"`
@@ -105,20 +105,20 @@ type schedule struct {
 	Status string `json:"status"`
 }
 
-type pipeline struct {
-	ID          string        `json:"id"`
-	Name        string        `json:"name"`
-	Description string        `json:"description"`
-	Owners      []string      `json:"owners"`
-	Assets      []string      `json:"assets"`
-	Schedules   []schedule    `json:"schedules"`
-	Runs        []pipelineRun `json:"runs"`
+type job struct {
+	ID          string     `json:"id"`
+	Name        string     `json:"name"`
+	Description string     `json:"description"`
+	Owners      []string   `json:"owners"`
+	Assets      []string   `json:"assets"`
+	Schedules   []schedule `json:"schedules"`
+	Runs        []jobRun   `json:"runs"`
 }
 
 type lakehouse struct {
-	Error     string     `json:"error"`
-	Assets    []asset    `json:"assets"`
-	Pipelines []pipeline `json:"pipelines"`
+	Error  string  `json:"error"`
+	Assets []asset `json:"assets"`
+	Jobs   []job   `json:"jobs"`
 }
 
 type run struct {

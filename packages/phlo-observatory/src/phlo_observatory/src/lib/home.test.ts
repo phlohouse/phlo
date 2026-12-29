@@ -174,7 +174,7 @@ describe('what to do about a reason', () => {
       'code',
       'error',
     ] as const) {
-      const fixes = fixesFor(reason({ kind, file: 'workflows/orders.py' }))
+      const fixes = fixesFor(reason({ kind, file: 'domains/orders.py' }))
       expect(fixes.filter((fix) => fix.run)).toHaveLength(1)
     }
   })
@@ -189,9 +189,9 @@ describe('what to do about a reason', () => {
 
   it('points at the line when phlo knows it', () => {
     const fixes = fixesFor(
-      reason({ kind: 'code', file: 'workflows/orders.py', line: 12 }),
+      reason({ kind: 'code', file: 'domains/orders.py', line: 12 }),
     )
-    expect(fixes[0]?.says).toContain('workflows/orders.py line 12')
+    expect(fixes[0]?.says).toContain('domains/orders.py line 12')
   })
 })
 

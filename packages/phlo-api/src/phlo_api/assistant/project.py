@@ -45,7 +45,7 @@ _AT_ONCE = 4
 _LONGEST_WORDS = 2000
 _YES = {"yes", "true", "1"}
 
-_PATH = {"type": "string", "description": "From the project's folder, such as workflows/shop.py"}
+_PATH = {"type": "string", "description": "From the project's folder, such as domains/shop.py"}
 _READS = (
     ModelTool(
         "list_files",

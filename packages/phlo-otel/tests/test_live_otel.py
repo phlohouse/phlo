@@ -23,7 +23,7 @@ def project() -> Iterator[LiveProject]:
     ) as project:
         project.add("clickstack")
         project.start(ready_timeout=900)
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

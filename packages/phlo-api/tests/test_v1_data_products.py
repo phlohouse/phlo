@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from phlo.dataset_projection import build_dataset_authority
+from phlo.data_product_projection import build_data_product_authority
 from phlo.governance.surface import GovernanceSurface
 from security_test_support import authenticated_client
 from starlette.requests import Request
@@ -24,7 +24,7 @@ def setup_products(monkeypatch, tmp_path):
         "PHLO_V1_ENVIRONMENTS",
         '{"sandbox":{"dagster_location":"sandbox","nessie_ref":"sandbox"},"prod":{"dagster_location":"prod","nessie_ref":"main"}}',
     )
-    authority = build_dataset_authority(str(tmp_path), surface=GovernanceSurface(tables={}))
+    authority = build_data_product_authority(str(tmp_path), surface=GovernanceSurface(tables={}))
     monkeypatch.setattr(products, "_authority", lambda: authority)
 
     async def assets(request, env):
@@ -41,7 +41,7 @@ def setup_products(monkeypatch, tmp_path):
         "purpose": "Synthetic fixture batch release evidence.",
         "owner": "QC Analytics",
         "classifications": ["internal"],
-        "member_dataset_ids": ["gold.batch_release_metrics", "silver.qc_results"],
+        "member_table_ids": ["gold.batch_release_metrics", "silver.qc_results"],
         "expected_version": 0,
     }
 
@@ -81,7 +81,7 @@ def test_invalid_members_and_duplicate_ids_never_write(setup_products):
         assert (
             client.post(
                 "/api/v1/data-products?env=sandbox",
-                json={**setup_products, "member_dataset_ids": members},
+                json={**setup_products, "member_table_ids": members},
             ).status_code
             == 422
         )
@@ -128,7 +128,7 @@ def test_atomic_cas_rejects_second_writer(setup_products, monkeypatch, action):
         expected_version = 2
 
     async def visible(*args):
-        return set(setup_products["member_dataset_ids"])
+        return set(setup_products["member_table_ids"])
 
     monkeypatch.setattr(products, "_visible_relations", visible)
     monkeypatch.setattr(
@@ -224,7 +224,7 @@ def test_removed_or_unauthorized_members_do_not_expose_canonical_metadata(
     )
     assert result["members"][0]["canonical"] is not None
     assert result["members"][1]["canonical"] is None
-    assert "not authorized" in result["members"][1]["reason"]
+    assert "may not see it" in result["members"][1]["reason"]
     inventory = authenticated_client("viewer").get("/api/v1/data-products?env=sandbox").json()
     assert inventory["items"][0]["members"][1]["canonical"] is None
 
@@ -257,7 +257,7 @@ def test_product_collection_and_membership_are_bounded(setup_products):
     record = {
         key: value
         for key, value in original.items()
-        if key not in {"members", "sharing_status", "sharing_reason"}
+        if key not in {"domain", "members", "sharing_status", "sharing_reason"}
     }
     records = [{**record, "product_id": f"product-{index}"} for index in range(500)]
     products.mutate_collection(
@@ -271,7 +271,7 @@ def test_product_collection_and_membership_are_bounded(setup_products):
     assert (
         client.post(
             "/api/v1/data-products?env=sandbox",
-            json={**setup_products, "member_dataset_ids": [f"gold.table_{i}" for i in range(51)]},
+            json={**setup_products, "member_table_ids": [f"gold.table_{i}" for i in range(51)]},
         ).status_code
         == 422
     )
@@ -500,7 +500,7 @@ def test_product_reclaim_preserves_canonical_members_and_identity_evidence(
     definition = {
         key: value
         for key, value in archived.items()
-        if key not in {"members", "sharing_status", "sharing_reason"}
+        if key not in {"domain", "members", "sharing_status", "sharing_reason"}
     }
     assert (
         tombstone["definition_sha256"]

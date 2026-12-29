@@ -116,7 +116,7 @@ def test_bundled_stack_harness_materialize_adds_partition(monkeypatch) -> None:
     result = harness.materialize("dlt_posts", partition_date="2025-01-01", stream_output=False)
 
     assert result == "ok"
-    assert captured["args"] == ["materialize", "dlt_posts", "--partition", "2025-01-01"]
+    assert captured["args"] == ["run", "dlt_posts", "--partition", "2025-01-01"]
     assert captured["kwargs"] == {
         "cwd": Path("/tmp/project"),
         "timeout": 1200,

@@ -33,17 +33,13 @@ def data_dir() -> Path:
 def dbt_dir() -> Path:
     """Return the dbt project directory."""
     override = os.environ.get("SOURCE_TO_REPORT_DBT")
-    return (
-        Path(override).expanduser().resolve()
-        if override
-        else project_dir() / "workflows" / "transforms" / "dbt"
-    )
+    return Path(override).expanduser().resolve() if override else project_dir() / "dbt"
 
 
 def local_dbt_profiles_dir() -> Path:
     """Return the dbt profile directory the local runner owns.
 
-    Kept outside ``workflows/transforms/dbt/profiles``: Phlo generates its
+    Kept outside ``dbt/profiles``: Phlo generates its
     Trino profile there on the full stack, and neither file may clobber the
     other.
     """

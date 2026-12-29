@@ -172,6 +172,15 @@ def _print_plan(plan: Any) -> None:
         if not plan.config["steps"]:
             click.echo("  no setting changes; only format_version is added")
         click.echo(plan.config["diff"], nl=False)
+    if plan.domains:
+        click.echo(
+            "A folder for each domain, in domains/ (see every line first: phlo migrate domains):"
+        )
+        for old, new in plan.domains["moves"].items():
+            click.echo(f"  {old} -> {new}")
+        for title in ("added", "changed", "removed"):
+            for path in plan.domains[title]:
+                click.echo(f"  {title}: {path}")
     if plan.stack_changes:
         click.echo("Generated files:")
         for change in plan.stack_changes:

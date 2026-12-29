@@ -41,7 +41,7 @@ def test_schema_generate_authorizes_before_loading_the_source(monkeypatch) -> No
 
     result = CliRunner().invoke(
         cli_schema_codegen.generate,
-        ["--from", "workflows.ingestion:asset", "--domain", "orders", "--overwrite"],
+        ["--from", "domains.ingestion:asset", "--domain", "orders", "--overwrite"],
     )
 
     assert result.exit_code == 1

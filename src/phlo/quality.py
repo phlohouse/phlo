@@ -302,7 +302,7 @@ def rules(
     """Build a quality decorator from provider-neutral rules."""
     constrained = any(rule.kind in {"grain", "reconcile_aggregate"} for rule in rules)
     if constrained and kwargs.get("query") is not None:
-        raise ValueError("Dataset constraints target named relations, not query overrides")
+        raise ValueError("Constraints target named relations, not query overrides")
     if constrained or isinstance(table, LogicalRelation):
         if kwargs.get("query") is None:
             select = partial(_select_all, table)

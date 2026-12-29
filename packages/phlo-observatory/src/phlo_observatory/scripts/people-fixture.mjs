@@ -139,13 +139,13 @@ export function peopleAnswers() {
       role(
         'analyst',
         ['analysts'],
-        [rule('*.read'), rule('dataset.query', 'dataset', 'sales.*')],
+        [rule('*.read'), rule('table.query', 'table', 'sales.*')],
       ),
       role(
         'developer',
         ['developers'],
-        ['*.read', 'dataset.query', 'run.execute', 'object.write'].map(
-          (action) => rule(action),
+        ['*.read', 'table.query', 'run.execute', 'object.write'].map((action) =>
+          rule(action),
         ),
       ),
       role('operator', ['operators'], [rule('*.read'), rule('run.execute')]),

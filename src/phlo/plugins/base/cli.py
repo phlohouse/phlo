@@ -23,7 +23,7 @@ class CliCommandPlugin(Plugin, ABC):
     """
 
     #: The orchestrator this plugin's commands drive (``dagster``, ``airflow``).
-    #: When two plugins offer one command name (``phlo materialize``), the
+    #: When two plugins offer one command name (``phlo run``), the
     #: plugin of the project's active orchestrator provides it.
     orchestrator: str | None = None
 

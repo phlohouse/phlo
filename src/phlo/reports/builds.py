@@ -21,20 +21,19 @@ from phlo.capabilities.load_history import NewestLoads
 from phlo.capabilities.registry import assets_read_through, get_capability_registry
 from phlo.capabilities.report_renderers import ReportInvalid, ReportOutline, ReportRenderer
 from phlo.capabilities.runtime import routing_from_context
-from phlo.capabilities.specs import WatchSpec
+from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA, WatchSpec
 from phlo.exceptions import PhloConfigError
 from phlo.exports import ExportContext, export, waits_for_run, was_released
 from phlo.logging import get_logger
 from phlo.project_files import digest
+from phlo.project_layout import SHARED, folder_of
 from phlo.reports.access import Person, builds_as, content_digest, person_now, read_save
 from phlo.reports.files import (
-    REPORTS,
     ReportFile,
     ReportRefused,
     ReportSettings,
     read_report,
-    report_names,
-    reports_folder,
+    report_files,
 )
 from phlo.reports.queries import AllowTables, queries_for
 from phlo.security.reader import reading_as
@@ -79,31 +78,38 @@ def renderer() -> ReportRenderer:
 
 def outline_of(root: Path, file: ReportFile) -> ReportOutline:
     """What a report says about itself. Raises ReportInvalid when it cannot be read."""
-    return renderer().outline(file.path, file.text, root=reports_folder(root))
+    return renderer().outline(file.path, file.text, root=file.path.parent)
 
 
 def register_report_assets(root: Path) -> None:
-    """Register one asset for each file in ``reports/``, once something draws them.
+    """Register one asset for each report, once something draws them.
 
     A report with a mistake in it still gets its asset, whose run says what is wrong.
     One report must not keep the rest of the project from loading.
     """
-    names = report_names(root)
-    if not names or installed_renderer() is None:
+    reports = report_files(root)
+    if not reports or installed_renderer() is None:
         return
     assets = {spec.key: spec for spec in get_capability_registry().list("asset")}
-    for name in names:
+    known: dict[str, Path] = {}
+    for file in reports:
+        name = file.stem
+        if (other := known.setdefault(name, file)) is not file:
+            raise PhloConfigError(
+                message=f"{file.relative_to(root)}: {other.relative_to(root)} has the same name",
+                suggestions=["Give one of the two reports another name"],
+            )
         existing = assets.get(asset_name(name))
         if existing is not None and existing.metadata.get("phlo/report") != name:
             raise PhloConfigError(
-                message=f"{REPORTS}/{name}.md: the project already has an asset called "
+                message=f"{file.relative_to(root)}: the project already has an asset called "
                 f"{asset_name(name)}",
                 suggestions=["Give the report's file another name"],
             )
-        _register(root, name)
+        _register(root, name, file)
 
 
-def _register(root: Path, name: str) -> None:
+def _register(root: Path, name: str, path: Path) -> None:
     settings, title, tables = ReportSettings(), name, set[str]()
     try:
         file = read_report(root, name)
@@ -130,7 +136,10 @@ def _register(root: Path, name: str) -> None:
         watch=None
         if settings.cron
         else WatchSpec(fn=lambda: pending(root, name), interval_seconds=_LOOK_EVERY),
-        metadata={"phlo/report": name},
+        metadata={
+            "phlo/report": name,
+            DOMAIN_FOLDER_METADATA: folder_of(path.relative_to(root)) or SHARED,
+        },
     )(write)
 
 
@@ -173,7 +182,7 @@ def build(root: Path, name: str, context: ExportContext) -> None:
         page = drawer.render(
             file.path,
             file.text,
-            root=reports_folder(root),
+            root=file.path.parent,
             values={},
             run=queries.run,
             sources=queries.sources,
@@ -223,7 +232,7 @@ def _allowed_to(root: Path, person: Person | None, env: str) -> AllowTables:
             if not allows_on_table(
                 backend,
                 principal,
-                CanonicalAction.DATASET_QUERY.value,
+                CanonicalAction.TABLE_QUERY.value,
                 DecisionContext(environment=env),
                 env=env,
                 table=table,

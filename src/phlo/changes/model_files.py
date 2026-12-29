@@ -11,14 +11,12 @@ from phlo.config.project_file import is_project_file
 from phlo.exceptions import PhloConfigError
 from phlo.installed_packages import entry_points
 from phlo.logging import get_logger
-from phlo.semantic.definitions import SEMANTIC_DIRECTORY
+from phlo.project_layout import METRICS, is_part
 
 logger = get_logger(__name__)
 
 # SQL and what describes it. Never Python: the host would run it.
 KINDS = frozenset({".sql", ".yml", ".yaml", ".md"})
-# Folders with only words and metrics, which a project has when it starts using them.
-_WORDS = (descriptions.FOLDER, SEMANTIC_DIRECTORY)
 
 
 def model_folders(root: Path) -> list[Path]:
@@ -69,7 +67,10 @@ def checked_path(root: Path, path: str) -> Path:
     # Not through a link: a try's copy keeps it, and would write where it leads.
     linked = any((root / part).is_symlink() for part in (plain, *plain.parents[:-1]))
     parent = target.parent.resolve()
-    words = plain.parts[0] in _WORDS and plain.suffix in {".yml", ".yaml"}
+    # Only words and metrics, whose folders a project has when it starts using them.
+    words = plain.suffix in {".yml", ".yaml"} and (
+        plain.parts[0] == descriptions.FOLDER or is_part(plain, METRICS)
+    )
     if linked or not (words or any(parent.is_relative_to(folder) for folder in folders)):
         shown = ", ".join(str(folder.relative_to(root.resolve())) for folder in folders)
         raise _refused(path, f"Models are in {shown}" if shown else "This project has no models")

@@ -15,11 +15,11 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(["dbt.adopt", "dbt.run"])
 READ_COMMANDS: frozenset[str] = frozenset(["dbt.compile", "dbt.portability", "dbt.test"])
 COMMAND_RESOURCE_MAP: dict[str, str] = {
     "dbt.adopt": "project",
-    "dbt.run": "dataset",
+    "dbt.run": "table",
 }
 COMMAND_ACTION_MAP: dict[str, str] = {
     "dbt.adopt": "project.create",
-    "dbt.run": "dataset.write",
+    "dbt.run": "table.write",
 }
 
 DbtSurfaceAdapter = cli_surface_adapter_class(

@@ -1,8 +1,8 @@
-/** Environment-scoped source inventory and project-scoped workflow authoring. */
+/** Environment-scoped source inventory and project-scoped pipeline authoring. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { environmentSchema, optionalRead, phloApi, query } from './client'
-import { jobsSchema } from './pipelines'
+import { jobsSchema } from './jobs'
 import { limitPlaceSchema, readAllTables } from './tables'
 
 const sourceSchema = z.object({
@@ -59,7 +59,7 @@ const sourceValueSchema = z.union([
   z.array(z.string().max(200)).max(100),
 ])
 /** Values for one installed source kind; the provider validates the rest. */
-export const sourceWorkflowInputSchema = z
+export const sourcePipelineInputSchema = z
   .object({
     contribution_id: z.string().min(1).max(200),
     provider: z.string().min(1).max(100),
@@ -72,9 +72,9 @@ export const sourceWorkflowInputSchema = z
       .catchall(sourceValueSchema),
   })
   .strict()
-export type SourceWorkflowInput = z.infer<typeof sourceWorkflowInputSchema>
-const workflowResultSchema = z.object({
-  workflow_type: z.string(),
+export type SourcePipelineInput = z.infer<typeof sourcePipelineInputSchema>
+const pipelineResultSchema = z.object({
+  pipeline_type: z.string(),
   provider: z.string(),
   domain: z.string(),
   table: z.string(),
@@ -85,7 +85,7 @@ const workflowResultSchema = z.object({
       validate: z
         .object({
           schemas: z.array(z.string()).default([]),
-          workflows: z.array(z.string()).default([]),
+          pipelines: z.array(z.string()).default([]),
         })
         .optional(),
     })
@@ -96,7 +96,7 @@ const validationSchema = z.object({
   valid: z.boolean(),
   errors: z.array(z.string()),
   warnings: z.array(z.string()).default([]),
-  workflow_path: z.string().nullable().optional(),
+  pipeline_path: z.string().nullable().optional(),
   schema_path: z.string().nullable().optional(),
 })
 
@@ -152,16 +152,16 @@ export const getSourceKinds = createServerFn({ method: 'GET' }).handler(
   async () => phloApi('api/v1/authoring/source-kinds', sourceKindPageSchema),
 )
 
-export const createSourceWorkflow = createServerFn({ method: 'POST' })
-  .validator(sourceWorkflowInputSchema)
+export const createSourcePipeline = createServerFn({ method: 'POST' })
+  .validator(sourcePipelineInputSchema)
   .handler(async ({ data }) => {
     const result = await phloApi(
-      'api/v1/authoring/workflows',
-      workflowResultSchema,
+      'api/v1/authoring/pipelines',
+      pipelineResultSchema,
       {
         method: 'POST',
         body: {
-          workflow_type: 'ingestion',
+          pipeline_type: 'ingestion',
           provider: data.provider,
           contribution_id: data.contribution_id,
           domain: data.values.domain,
@@ -184,10 +184,10 @@ export const createSourceWorkflow = createServerFn({ method: 'POST' })
           }),
         ),
       ),
-      ...(declared?.workflows ?? []).map((file) =>
+      ...(declared?.pipelines ?? []).map((file) =>
         validated(
           file,
-          phloApi('api/v1/authoring/workflows/validate', validationSchema, {
+          phloApi('api/v1/authoring/pipelines/validate', validationSchema, {
             method: 'POST',
             body: { path: file },
           }),

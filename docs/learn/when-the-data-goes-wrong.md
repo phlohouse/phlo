@@ -12,13 +12,13 @@ Two things go wrong on the same night. A clerk types a quantity of -1, and the p
 uv run python shop.py trade 2025-03-17
 uv run python shop.py trouble bad-item 2025-03-17
 uv run python shop.py trouble missing-payments 2025-03-17
-uv run phlo materialize --select "*" --partition 2025-03-17
+uv run phlo run --select "*" --partition 2025-03-17
 ```
 
 The run ends like this:
 
 ```text
-Did not materialize *
+Did not finish *
   dlt_order_items: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
   dlt_payments: FileNotFoundError: [Errno 2] No such file or directory: 'source/payments/2025-03-17.csv' (not retried: the same input fails the same way on every attempt)
   More: phlo logs --run 6fc7d0df
@@ -101,10 +101,10 @@ Repaired 1 items, and 1 payment files arrived.
 Now load the same day again:
 
 ```bash
-uv run phlo materialize --select "*" --partition 2025-03-17
+uv run phlo run --select "*" --partition 2025-03-17
 ```
 
-It ends with `Successfully materialized *`. You did not have to clean up first or remember which tables were done. Everything ran again, and what was already right came out the same. That is what loading without duplicates is for.
+It ends with `Successfully ran *`. You did not have to clean up first or remember which tables were done. Everything ran again, and what was already right came out the same. That is what loading without duplicates is for.
 
 ## 2. A file with everything twice
 
@@ -113,7 +113,7 @@ The payment company has fixed its problem a little too well. The next file holds
 ```bash
 uv run python shop.py trade 2025-03-18
 uv run python shop.py trouble sent-twice 2025-03-18
-uv run phlo materialize --select "*" --partition 2025-03-18
+uv run phlo run --select "*" --partition 2025-03-18
 ```
 
 Nothing fails. Count the payments of that day:
@@ -136,11 +136,11 @@ On Monday 17 March, a customer orders a kettle on a phone without a signal. The 
 ```bash
 uv run python shop.py trade 2025-03-19
 uv run python shop.py trouble late-order 2025-03-19
-uv run phlo materialize --select "*" --partition 2025-03-19
+uv run phlo run --select "*" --partition 2025-03-19
 ```
 
 ```text
-Did not materialize *
+Did not finish *
   order_items: order_items: payments_match_orders failed (test returned 1 row(s))
 ```
 
@@ -167,7 +167,7 @@ items
 
 The order is there and its items are not. Now look at the two times. It was *placed* on the 17th and reached the database on the 19th. The `orders` load asks what *changed* on the 19th and finds it. The `order_items` load asks what was *placed* on the 19th and does not. The 17th was loaded two days ago, and nobody will look at it again.
 
-So the data is right and your code is wrong. It worked for more than two weeks because nothing had come late yet. Change `order_items` in `workflows/ingestion/shop.py` to:
+So the data is right and your code is wrong. It worked for more than two weeks because nothing had come late yet. Change `order_items` in `domains/shop/ingest/shop.py` to:
 
 ```python
 @phlo.ingest.dlt(
@@ -190,7 +190,7 @@ def order_items(partition_date: str):
 Only the word after `date(orders.` is different, and the text that explains it. Load the day again, and look for the order:
 
 ```bash
-uv run phlo materialize --select "*" --partition 2025-03-19
+uv run phlo run --select "*" --partition 2025-03-19
 uv run phlo duckdb query "select ordered_on, order_id, amount from gold.fct_sales where order_id = 7799"
 ```
 
@@ -210,11 +210,11 @@ On Thursday the shop starts to record whether an order came from the website or 
 ```bash
 uv run python shop.py trade 2025-03-20
 uv run python shop.py trouble new-column 2025-03-20
-uv run phlo materialize --select "*" --partition 2025-03-20
+uv run phlo run --select "*" --partition 2025-03-20
 ```
 
 ```text
-Did not materialize *
+Did not finish *
   dlt_orders: ValueError: Unexpected columns for raw.orders: ['channel']; use schema_policy='additive' or explicitly opt into 'drop_extra' (not retried: the same input fails the same way on every attempt)
 ```
 
@@ -224,7 +224,7 @@ Phlo could have added the column by itself. It stops, because it cannot know wha
 - **Leave it out**, with `on_schema_change="discard_columns"`. The load works again and the column is ignored.
 - **Keep stopping**, and talk to the shop first.
 
-This column is harmless and useful, so keep it. Change `orders` in `workflows/ingestion/shop.py` to:
+This column is harmless and useful, so keep it. Change `orders` in `domains/shop/ingest/shop.py` to:
 
 ```python
 @phlo.ingest.dlt(
@@ -240,7 +240,7 @@ def orders(partition_date: str):
     return ask_shop("select * from orders where date(updated_at) = ?", partition_date)
 ```
 
-Then say what the column holds. Change `Order` in `workflows/ingestion/shop.py` to:
+Then say what the column holds. Change `Order` in `domains/shop/ingest/shop.py` to:
 
 ```python
 class Order(pa.DataFrameModel):
@@ -255,7 +255,7 @@ class Order(pa.DataFrameModel):
 Load the day again, and count:
 
 ```bash
-uv run phlo materialize --select "*" --partition 2025-03-20
+uv run phlo run --select "*" --partition 2025-03-20
 uv run phlo duckdb query "select channel, count(*) as orders from raw.orders group by channel"
 ```
 
@@ -276,7 +276,7 @@ The orders that were loaded before have no channel. That is what `nullable=True`
 
 The fifth problem is the most common one, and it is you. You want `channel` in your silver table, and `fct_sales` is built from that table. How do you know that you do not break it?
 
-Change `transforms/silver/orders.sql` to:
+Change `domains/shop/transform/silver/orders.sql` to:
 
 ```sql
 -- @key order_id
@@ -318,7 +318,7 @@ Your numbers are a little different again, but the three columns on the right sa
 Now build it:
 
 ```bash
-uv run phlo materialize orders
+uv run phlo run orders
 ```
 
 Try to break something as well. Add `where status = 'paid'` to the end of the file, run `phlo try run orders` again, and it says how many rows would disappear: 41 orders and 79 sales in our case. Then take the line out.

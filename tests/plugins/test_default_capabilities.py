@@ -105,7 +105,7 @@ def test_default_authorization_backend_matches_wildcard_resource_types() -> None
                 "policy_id": "table-reader",
                 "effect": "allow",
                 "principal": {"roles": ["analyst"]},
-                "action": "dataset.read",
+                "action": "table.read",
                 "resource": {
                     "type": "table_*",
                     "id_pattern": "analytics.*",
@@ -116,7 +116,7 @@ def test_default_authorization_backend_matches_wildcard_resource_types() -> None
 
     allowed = backend.is_allowed(
         principal=Principal(subject="alice", principal_type="user", roles=("analyst",)),
-        action="dataset.read",
+        action="table.read",
         resource=ResourceRef(resource_type="table_view", resource_id="analytics.orders"),
     )
 

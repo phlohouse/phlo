@@ -38,7 +38,7 @@ from phlo.helpers.artifacts import (
     verify_manifest_checksums,
 )
 from phlo.logging import get_logger
-from phlo.workflow_validation import cron_problems
+from phlo.pipeline_validation import cron_problems
 
 logger = get_logger(__name__)
 

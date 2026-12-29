@@ -1,4 +1,4 @@
-"""Disposable Trino/Nessie/Iceberg lakehouse and durable Dataset policy demo.
+"""Disposable Trino/Nessie/Iceberg lakehouse and durable data product policy demo.
 
 Run from the repository root with its locked development environment. All four
 containers and their data are disposable; no existing lakehouse is contacted.
@@ -23,17 +23,17 @@ import httpx
 from phlo import quality_rules
 from phlo.capabilities import AssetSpec
 from phlo.capabilities.registry import CapabilityRegistry
-from phlo.dataset import (
-    DatasetPolicy,
-    DatasetService,
+from phlo.data_product import (
+    DataProductPolicy,
+    DataProductService,
     EvidenceCondition,
     PolicyRule,
     StaticPolicySource,
     TransitionRequest,
-    candidate_dataset_id,
+    candidate_product_id,
 )
-from phlo.dataset_projection import RunReportQualityEvidenceSource
-from phlo.dataset_state import SettingsDatasetStateStore
+from phlo.data_product_projection import RunReportQualityEvidenceSource
+from phlo.data_product_state import SettingsDataProductStateStore
 from phlo.hooks import get_hook_bus
 from phlo.logging import bind_context, clear_context, get_logger
 from phlo.quality import rules
@@ -276,12 +276,12 @@ def demonstrate(resource: TrinoResource, directory: Path) -> dict:
         checks_by_table={"gold.summary": expected},
     )
     for severity in ("blocker", "warning"):
-        state = SettingsDatasetStateStore(PostgresSettingsStore(), f"constraints-{severity}")
-        service = DatasetService(
+        state = SettingsDataProductStateStore(PostgresSettingsStore(), f"constraints-{severity}")
+        service = DataProductService(
             store=state,
             evidence_source=evidence,
             policy_source=StaticPolicySource(
-                DatasetPolicy(
+                DataProductPolicy(
                     policy_version="constraints-v1",
                     rules=(
                         PolicyRule(
@@ -295,14 +295,14 @@ def demonstrate(resource: TrinoResource, directory: Path) -> dict:
                 )
             ),
         )
-        candidate_id = candidate_dataset_id("gold.summary")
+        candidate_id = candidate_product_id("gold.summary")
         for action in ("claim", "review", "promote"):
             assert (
                 service.transition(TransitionRequest(candidate_id, action, action)).status.value
                 == "committed"
             )
         outcome = service.transition(TransitionRequest("gold.summary", "publish", "publish"))
-        reopened = SettingsDatasetStateStore(PostgresSettingsStore(), f"constraints-{severity}")
+        reopened = SettingsDataProductStateStore(PostgresSettingsStore(), f"constraints-{severity}")
         observations[f"publication_{severity}"] = {
             "status": outcome.status.value,
             "state": reopened.load("gold.summary").current_state,

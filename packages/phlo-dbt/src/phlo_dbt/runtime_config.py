@@ -390,7 +390,7 @@ def resolve_dbt_profile_name(project_dir: Path) -> str:
     profile name when the file is missing or declares none.
 
     Example:
-        >>> profile = resolve_dbt_profile_name(Path("/app/workflows/transforms/dbt"))
+        >>> profile = resolve_dbt_profile_name(Path("/app/dbt"))
         >>> print(profile)
         phlo  # or the profile name from dbt_project.yml
     """

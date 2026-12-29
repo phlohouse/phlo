@@ -120,7 +120,7 @@ export function DraftLifecycleActions({
         <ReclaimAction
           identity={id}
           label="Reclaim draft definition"
-          description="Permanently remove this archived definition and free one retained-definition slot. A compact identity tombstone remains and this ID can never be reused. This does not delete datasets or provider data, or promise filesystem vacuum."
+          description="Permanently remove this archived definition and free one retained-definition slot. A compact identity tombstone remains and this ID can never be reused. This does not delete any table or its data."
           operation={`${prefix}_reclaim`}
           disabled={busy}
           onReclaim={async (reason) => {

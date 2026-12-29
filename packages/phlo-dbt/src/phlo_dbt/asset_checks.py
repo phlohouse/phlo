@@ -140,7 +140,7 @@ def dbt_asset_outcomes(
             first, *rest = reason.splitlines()
             advice = (
                 "If the columns of the file changed, replace the table with "
-                f"`phlo materialize {key} --full-refresh`"
+                f"`phlo run {key} --full-refresh`"
             )
             reason = "\n".join([f"{first} {advice}", *rest])
         outcomes[key] = [

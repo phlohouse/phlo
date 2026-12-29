@@ -8,7 +8,7 @@ different email spellings and one of them owns consent, can the lakehouse
 resolve one identity per person and refuse to publish anyone whose consent is
 not granted?
 
-The project owns its uv environment, deterministic fixtures, workflow
+The project owns its uv environment, deterministic fixtures, pipeline
 configuration, and a local commerce source database. It does not depend on
 another example's runtime state.
 
@@ -30,22 +30,22 @@ docker-compose.yml               commerce PostgreSQL source (port 10432)
 scripts/generate_fixtures.py     deterministic fixtures + labeled failures
 scripts/seed_postgres.py         load base/update state into the source DB
 scripts/support_api.py           replay HTTP server serving ticket payloads
-workflows/commerce/              sling ingestion.py, quality.py, models/
-workflows/support/               DLT ingestion.py, quality.py, models/
-workflows/marketing/             DLT ingestion.py, quality.py, models/
-workflows/schemas/               Pandera contracts shared by the domains
-workflows/schedules/             five stopped schedules across all domains
-workflows/transforms/dbt/        ONE central project; models live in the domains
+domains/commerce/              sling ingestion.py, quality.py, models/
+domains/support/               DLT ingestion.py, quality.py, models/
+domains/marketing/             DLT ingestion.py, quality.py, models/
+domains/shared/schemas.py               Pandera contracts shared by the domains
+domains/shared/schedules/             five stopped schedules across all domains
+dbt/        ONE central project; models live in the domains
 tests/                           fast deterministic contract/failure tests
 ```
 
 Each domain owns its models next to its ingestion code:
 
 ```text
-workflows/commerce/models    stg_commerce_customers, stg_commerce_orders,
+domains/commerce/transform    stg_commerce_customers, stg_commerce_orders,
                              identity_resolution, customer_dimension
-workflows/support/models     stg_support_tickets, support_engagement
-workflows/marketing/models   stg_marketing_contacts, stg_consent_events,
+domains/support/transform     stg_support_tickets, support_engagement
+domains/marketing/transform   stg_marketing_contacts, stg_consent_events,
                              consent_current, consent_safe_product
 ```
 
@@ -98,21 +98,21 @@ Materialize every asset in dependency order, waiting for each WAP report in
 `.phlo/wap-reports/` to reach `promoted` before launching dependents:
 
 ```bash
-uv run phlo materialize sling_c360_customers
-uv run phlo materialize sling_c360_orders
-uv run phlo materialize dlt_support_tickets
-uv run phlo materialize dlt_marketing_contacts
-uv run phlo materialize dlt_consent_events
-uv run phlo materialize stg_commerce_customers
-uv run phlo materialize stg_commerce_orders
-uv run phlo materialize stg_support_tickets
-uv run phlo materialize stg_marketing_contacts
-uv run phlo materialize stg_consent_events
-uv run phlo materialize identity_resolution
-uv run phlo materialize customer_dimension
-uv run phlo materialize consent_current
-uv run phlo materialize consent_safe_product
-uv run phlo materialize support_engagement
+uv run phlo run sling_c360_customers
+uv run phlo run sling_c360_orders
+uv run phlo run dlt_support_tickets
+uv run phlo run dlt_marketing_contacts
+uv run phlo run dlt_consent_events
+uv run phlo run stg_commerce_customers
+uv run phlo run stg_commerce_orders
+uv run phlo run stg_support_tickets
+uv run phlo run stg_marketing_contacts
+uv run phlo run stg_consent_events
+uv run phlo run identity_resolution
+uv run phlo run customer_dimension
+uv run phlo run consent_current
+uv run phlo run consent_safe_product
+uv run phlo run support_engagement
 ```
 
 The three DLT assets and both reference-scale merges opt out of partitioning

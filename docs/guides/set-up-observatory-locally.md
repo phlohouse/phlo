@@ -29,7 +29,7 @@ If Observatory is not ready within three minutes, the command fails and says wha
 
 Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action. To see two pages at once, hold `Alt` and click a link. The page opens [beside the one you are on](../reference/observatory-pages.md#open-pages-beside-each-other).
 
-Lists of tables have a heading for each domain, such as Shop or Diabetes. Click a heading to hide its tables, and click it again to show them. Phlo works out the domain of each table by itself, and [you can change it](govern-a-dataset.md#say-which-domain-a-table-is-in).
+Lists of tables have a heading for each domain, such as Shop or Diabetes. Click a heading to hide its tables, and click it again to show them. Phlo works out the domain of each table by itself, and [you can change it](govern-a-data-product.md#say-which-domain-a-table-is-in).
 
 On most pages, what you pick in a list opens beside it. Use the arrow buttons there to go to the next one. On a phone you see one of the two at a time.
 
@@ -74,7 +74,7 @@ Everything is in your project, so you can also work without the page:
 | Path | What it holds |
 | --- | --- |
 | `inbox/orders/` | The CSV files. Put new ones here. |
-| `workflows/files/orders.yml` | The columns, checks, owner and schedule. |
+| `domains/files/ingest/orders.yml` | The columns, checks, owner and schedule. |
 
 New projects leave `inbox/` out of version control, because it holds data. Commit the description, and [back up](back-up-and-restore.md) the files.
 

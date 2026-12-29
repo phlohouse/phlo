@@ -42,8 +42,8 @@ Two more things help:
 `unique_key` is required on every ingestion asset. By default, a row with a key that is already there replaces the old row, and other rows are added. The write is [one commit](transactions-and-concurrent-writes.md), so a run that fails halfway leaves nothing behind.
 
 ```bash
-uv run phlo materialize dlt_events --partition 2025-01-15
-uv run phlo materialize dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
+uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo query "SELECT count(*) FROM raw.events"
 ```
 

@@ -5,7 +5,7 @@ materializing the accounts stream:
 
     uv run python scripts/generate_fixtures.py
     uv run python scripts/seed_postgres.py
-    uv run phlo materialize sling_chmeta_tenants
+    uv run phlo run sling_chmeta_tenants
 """
 
 from __future__ import annotations

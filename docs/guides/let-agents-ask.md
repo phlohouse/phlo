@@ -53,7 +53,7 @@ Some actions always wait for a person, so you cannot choose **Runs at once** for
 Only an administrator can change this. phlo keeps the choices in `phlo.yaml`. You can also make them in a terminal:
 
 ```bash
-uv run phlo agents set asset_materialize=auto branch_delete=never
+uv run phlo agents set asset_run=auto branch_delete=never
 uv run phlo agents list
 ```
 
@@ -82,7 +82,7 @@ curl -X POST http://localhost:4000/api/v1/action-requests \
   -d '{
     "through": "nightly-check",
     "why": "The load of yesterday is missing.",
-    "steps": [{"action": "asset_materialize", "arguments": {"asset_id": "dlt_orders"}}]
+    "steps": [{"action": "asset_run", "arguments": {"asset_id": "dlt_orders"}}]
   }'
 ```
 

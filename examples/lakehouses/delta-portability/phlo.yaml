@@ -24,7 +24,7 @@ services:
 
 capabilities:
   defaults:
-    # Provider-neutral workflow code; flipping this single value (and removing
+    # Provider-neutral pipeline code; flipping this single value (and removing
     # phlo-delta) converts the project back to the blessed Iceberg stack.
     table_store: delta
     query_engine: trino

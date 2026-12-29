@@ -583,7 +583,7 @@ def test_a_tool_runs_in_a_container_beside_the_processes(project: Path, engine: 
 def test_a_command_gets_the_telemetry_settings_that_the_services_get(
     project: Path, engine: _Engine, services
 ) -> None:
-    """`phlo materialize` runs the assets itself here, and not in a service that has them."""
+    """`phlo run` runs the assets itself here, and not in a service that has them."""
     assert tool_containers.telemetry_environment(project) == {}
     assert _phlo("services", "add", "notes").exit_code == 0
     assert tool_containers.telemetry_environment(project) == {}

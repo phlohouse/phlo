@@ -65,7 +65,7 @@ _CAPABILITIES_DISCOVERED: ContextVar[bool] = ContextVar(
 
 # Set while one contract refresh runs: the native schemas found on its first
 # table, reused for the others. Discovery imports every schema module under the
-# project's workflows, which costs the same for each table.
+# project's pipelines, which costs the same for each table.
 _REFRESH_SCHEMAS: ContextVar[dict[str, Any] | None] = ContextVar(
     "schema_migrate_refresh_schemas", default=None
 )
@@ -997,7 +997,7 @@ def _find_native_schema(table_name: str, schema_class: str | None) -> Any:
         if schema_class in candidates:
             return candidates[schema_class]
 
-        # Support module-qualified references (e.g. workflows.schemas.demo.RawSchema)
+        # Support module-qualified references (e.g. domains.demo.schemas.RawSchema)
         short_name = schema_class.split(".")[-1]
         if short_name in candidates:
             return candidates[short_name]

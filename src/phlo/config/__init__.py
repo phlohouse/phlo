@@ -37,13 +37,13 @@ from phlo.config.env import (
     use_project_root,
 )
 from phlo.config.network import resolve_host, resolve_url
+from phlo.config.pipeline import PipelineSettingsError, pipeline_settings, settings
 from phlo.config.settings import Settings, _get_config, get_settings
-from phlo.config.workflow import WorkflowSettingsError, settings, workflow_settings
 
 __all__ = [
     "BaseConfig",
     "Settings",
-    "WorkflowSettingsError",
+    "PipelineSettingsError",
     "_get_config",
     "get_settings",
     "load_project_env",
@@ -56,5 +56,5 @@ __all__ = [
     "resolve_url",
     "settings",
     "use_project_root",
-    "workflow_settings",
+    "pipeline_settings",
 ]

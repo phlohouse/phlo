@@ -29,7 +29,7 @@ def _no_launching_user(monkeypatch):
 @pytest.fixture(autouse=True)
 def _launch_wap_in_process(monkeypatch):
     """Tests drive the WAP launcher itself, as it runs inside the stack network."""
-    monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)
+    monkeypatch.setattr("phlo_dagster.cli_run.in_stack_network", lambda: True)
 
 
 @pytest.fixture(autouse=True)
@@ -95,14 +95,14 @@ def _wap_selection_is_the_named_asset(monkeypatch):
     async def resolve(*, selection, **_kwargs):
         return WapSelection(keys=(selection,), partitioned_keys=(selection,))
 
-    for module in ("phlo_dagster.cli_materialize", "phlo_dagster.cli_backfill"):
+    for module in ("phlo_dagster.cli_run", "phlo_dagster.cli_backfill"):
         monkeypatch.setattr(f"{module}.resolve_wap_selection", resolve)
 
 
 @pytest.fixture(autouse=True)
 def _launchers_run_in_the_stack(monkeypatch):
     """CLI fakes model a launcher inside the stack network, unless a test says otherwise."""
-    monkeypatch.setattr("phlo_dagster.cli_materialize.in_stack_network", lambda: True)
+    monkeypatch.setattr("phlo_dagster.cli_run.in_stack_network", lambda: True)
 
 
 @pytest.fixture(autouse=True)

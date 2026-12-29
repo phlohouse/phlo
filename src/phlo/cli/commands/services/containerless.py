@@ -69,6 +69,7 @@ from phlo.plugins.compose.native import NativeProcessManager, forget_stopped, st
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
+from phlo.project_layout import refuse_old_layout
 from phlo.upgrade.engine import CommandResult
 
 if TYPE_CHECKING:
@@ -405,6 +406,7 @@ def start(
     runs once those answer, before the last steps of a tool's setup, which may ask the others.
     """
     root = Path.cwd()
+    refuse_old_layout(root)
     names = list(names)
     services = _selected(names or _enabled(root))
     tools = {service.name for service in containers_in(services)}

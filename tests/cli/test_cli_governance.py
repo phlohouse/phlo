@@ -1,7 +1,7 @@
-"""Governance CLI tests with isolated declarations and Dataset-store capabilities.
+"""Governance CLI tests with isolated declarations and data product-store capabilities.
 
 Each test starts from an empty global flow-declaration registry and
-without a durable Dataset-store provider, then restores prior capabilities.
+without a durable data product-store provider, then restores prior capabilities.
 Covers unsafe publishes failing with structured warnings, contract-governed
 publishes passing, read-model export, and clean errors for bad declaration modules.
 """
@@ -26,10 +26,10 @@ def _assert_ok_payload(payload: dict) -> None:
     assert payload["ok"] is True
     assert payload["warning_count"] == 0
     assert payload["warnings"] == []
-    # The canonical Dataset section is always present; without a durable
+    # The canonical data product section is always present; without a durable
     # state store it reports unavailability instead of failing the check.
-    assert payload["datasets"]["available"] is False
-    assert "No durable dataset state store is registered" in payload["datasets"]["reason"]
+    assert payload["data_products"]["available"] is False
+    assert "No durable data product state store is registered" in payload["data_products"]["reason"]
 
 
 @pytest.fixture(autouse=True)
@@ -39,17 +39,17 @@ def _isolate_governance_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     # Workspace collection can import the API app and register provider-owned
     # stores. These tests explicitly exercise the missing durable provider case.
     registry = get_capability_registry()
-    previous_stores = registry.list("dataset_state_store")
-    registry.clear("dataset_state_store")
-    monkeypatch.setenv("PHLO_DATASET_STATE_STORE", "durable")
+    previous_stores = registry.list("data_product_state_store")
+    registry.clear("data_product_state_store")
+    monkeypatch.setenv("PHLO_DATA_PRODUCT_STATE_STORE", "durable")
     phlo.clear_flow_declarations()
     try:
         yield
     finally:
         phlo.clear_flow_declarations()
-        registry.clear("dataset_state_store")
+        registry.clear("data_product_state_store")
         for store in previous_stores:
-            registry.register("dataset_state_store", store)
+            registry.register("data_product_state_store", store)
 
 
 def test_governance_check_fails_for_unsafe_publish() -> None:
@@ -108,8 +108,8 @@ def test_governance_export_emits_read_model() -> None:
 
 
 def test_governance_check_imports_declaration_module(tmp_path: Path) -> None:
-    workflow_file = tmp_path / "customer_health_flow.py"
-    workflow_file.write_text(
+    pipeline_file = tmp_path / "customer_health_flow.py"
+    pipeline_file.write_text(
         """
 import phlo
 
@@ -135,7 +135,7 @@ def customer_health_access():
 
     result = CliRunner().invoke(
         governance_group,
-        ["check", "--json", "--module", str(workflow_file)],
+        ["check", "--json", "--module", str(pipeline_file)],
     )
 
     assert result.exit_code == 0
@@ -147,8 +147,8 @@ def test_governance_check_with_module_clears_previous_declarations(tmp_path: Pat
     def leaked_publish() -> None:
         return None
 
-    workflow_file = tmp_path / "customer_health_flow.py"
-    workflow_file.write_text(
+    pipeline_file = tmp_path / "customer_health_flow.py"
+    pipeline_file.write_text(
         """
 import phlo
 
@@ -165,20 +165,20 @@ def customer_health_access():
 
     result = CliRunner().invoke(
         governance_group,
-        ["check", "--json", "--module", str(workflow_file)],
+        ["check", "--json", "--module", str(pipeline_file)],
     )
 
     assert result.exit_code == 0
     _assert_ok_payload(json.loads(result.output))
 
 
-def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, workflow: str) -> None:
+def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pipeline: str) -> None:
     (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows" / "governed_orders.py").write_text(workflow, encoding="utf-8")
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains" / "governed_orders.py").write_text(pipeline, encoding="utf-8")
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    monkeypatch.delenv("PHLO_WORKFLOWS_PATH", raising=False)
-    monkeypatch.delenv("WORKFLOWS_PATH", raising=False)
+    monkeypatch.delenv("PHLO_DOMAINS_PATH", raising=False)
+    monkeypatch.delenv("DOMAINS_PATH", raising=False)
 
 
 UNOWNED = """
@@ -190,7 +190,7 @@ def orders():
 """
 
 
-def test_governance_check_reads_the_projects_own_workflows(
+def test_governance_check_reads_the_projects_own_pipelines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _project(tmp_path, monkeypatch, UNOWNED)
@@ -201,10 +201,10 @@ def test_governance_check_reads_the_projects_own_workflows(
     assert "marts.orders is published but has no owner" in result.output
 
 
-def test_governance_check_fails_when_a_workflow_does_not_import(
+def test_governance_check_fails_when_a_pipeline_does_not_import(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _project(tmp_path, monkeypatch, "raise RuntimeError('broken workflow')\n")
+    _project(tmp_path, monkeypatch, "raise RuntimeError('broken pipeline')\n")
 
     result = CliRunner().invoke(governance_group, ["check"])
 
@@ -223,25 +223,25 @@ def test_governance_check_says_when_there_was_nothing_to_check(
     assert result.output.startswith("Nothing to check")
 
 
-def test_dataset_list_reads_the_projects_own_workflows(
+def test_data_product_list_reads_the_projects_own_pipelines(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _project(tmp_path, monkeypatch, UNOWNED)
 
-    result = CliRunner().invoke(cli, ["dataset", "list", "--store-mode", "memory", "--json"])
+    result = CliRunner().invoke(cli, ["products", "list", "--store-mode", "memory", "--json"])
 
     assert result.exit_code == 0, result.output
-    datasets = json.loads(result.output)["data"]["datasets"]
-    assert [dataset["table_id"] for dataset in datasets] == ["marts.orders"]
+    data_products = json.loads(result.output)["data"]["data_products"]
+    assert [data_product["table_id"] for data_product in data_products] == ["marts.orders"]
 
 
 def test_governance_check_bad_module_is_clean_error(tmp_path: Path) -> None:
-    workflow_file = tmp_path / "bad_flow.py"
-    workflow_file.write_text("def broken(:\n", encoding="utf-8")
+    pipeline_file = tmp_path / "bad_flow.py"
+    pipeline_file.write_text("def broken(:\n", encoding="utf-8")
 
     result = CliRunner().invoke(
         governance_group,
-        ["check", "--json", "--module", str(workflow_file)],
+        ["check", "--json", "--module", str(pipeline_file)],
     )
 
     assert result.exit_code == 1
@@ -250,10 +250,10 @@ def test_governance_check_bad_module_is_clean_error(tmp_path: Path) -> None:
 
 
 def test_governance_check_missing_module_is_clean_error() -> None:
-    result = CliRunner().invoke(governance_group, ["check", "--module", "no_such.workflow"])
+    result = CliRunner().invoke(governance_group, ["check", "--module", "no_such.pipeline"])
 
     assert result.exit_code == 1
-    assert "Could not load governance module: no_such.workflow" in result.output
+    assert "Could not load governance module: no_such.pipeline" in result.output
 
 
 def test_governance_group_is_registered_on_root_cli() -> None:

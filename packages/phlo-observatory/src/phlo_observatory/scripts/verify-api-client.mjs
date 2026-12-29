@@ -191,13 +191,13 @@ try {
     assert.doesNotMatch(preview, /fixture-only/)
     browser('open', `${base}/assets/raw%2F${asset}?env=${env}&tab=history`)
     browser('wait', '--text', 'In use now')
-    browser('open', `${base}/pipelines?env=${env}`)
+    browser('open', `${base}/jobs?env=${env}`)
     browser('wait', 'table[aria-label="Jobs"] tbody')
     assert.match(
       browser('get', 'text', 'table[aria-label="Jobs"]').text,
       /Selected tables/,
     )
-    browser('open', `${base}/pipelines/timeline?env=${env}`)
+    browser('open', `${base}/jobs/timeline?env=${env}`)
     browser('wait', '[aria-label="Timeline for Selected tables"]')
     const runLinks = browser(
       'eval',

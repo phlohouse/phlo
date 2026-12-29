@@ -21,7 +21,7 @@ it('tries a check that fits the column, and saves it in the project', async () =
   const user = userEvent.setup()
   const proposal = {
     proposal_id: 'a'.repeat(32),
-    file_path: 'workflows/quality/sales_not_null_item.py',
+    file_path: 'domains/sales_not_null_item/checks/sales_not_null_item.py',
     source: 'the source',
     can_save: true,
     can_open_pull_request: false,

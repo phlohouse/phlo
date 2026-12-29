@@ -65,7 +65,10 @@ export function fileTable(changes: Partial<FileTable> = {}): FileTable {
         seen: 299.1,
       },
     ],
-    written: ['workflows/files/orders.yml', 'workflows/files/orders.py'],
+    written: [
+      'domains/files/ingest/orders.yml',
+      'domains/files/ingest/orders.py',
+    ],
     description: 'table: orders\ncolumns:\n- name: country\n  type: string\n',
     is_sample: true,
     can_practise: true,

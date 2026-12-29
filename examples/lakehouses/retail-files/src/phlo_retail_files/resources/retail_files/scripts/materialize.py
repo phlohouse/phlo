@@ -1,16 +1,18 @@
+"""Builds the retail tables in a local DuckDB file, without the stack."""
+
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
 import duckdb
-from workflows.ingestion.retail.files import (
+from domains.retail.checks.retail import validate_retail
+from domains.retail.ingest.files import (
     read_historical_archive,
     read_inventory,
     read_reference,
     read_sales,
 )
-from workflows.quality.retail import validate_retail
 
 ROOT = Path(__file__).resolve().parents[1]
 

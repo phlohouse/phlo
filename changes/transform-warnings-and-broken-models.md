@@ -2,7 +2,7 @@
 - phlo-transform: `-- @warn` at the top of a test makes the rows that it finds a
   warning. The run passes, the models after it are built, and the check shows
   the warning
-- `phlo materialize` on DBOS prints a check that ran with its asset, failed, and
+- `phlo run` on DBOS prints a check that ran with its asset, failed, and
   does not block
 
 ### Fixed

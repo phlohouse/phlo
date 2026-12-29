@@ -27,8 +27,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-DBT_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "dbt"
-NATIVE_ROOT = PROJECT_ROOT / "workflows" / "transforms" / "native"
+DBT_ROOT = PROJECT_ROOT / "dbt"
+NATIVE_ROOT = PROJECT_ROOT / "transforms" / "native"
 MODEL_SCHEMA = "customer360"
 
 

@@ -23,8 +23,8 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "Build and run pipelines",
         (
             "dev",
-            "workflow",
-            "materialize",
+            "pipeline",
+            "run",
             "try",
             "backfill",
             "assets",
@@ -48,7 +48,7 @@ ROOT_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "lineage",
             "schema",
             "contracts",
-            "dataset",
+            "products",
             "semantic",
             "metrics",
         ),
@@ -169,7 +169,7 @@ class LazyPhloGroup(PhloGroup):
         others = [(name, text) for name, text in summaries.items() if name not in placed]
         format_command_rows(formatter, others, "More commands")
 
-    def materialize_commands(self) -> None:
+    def load_commands(self) -> None:
         """Load the full command contract without executing command callbacks."""
         with click.Context(self) as ctx, redirect_stdout(StringIO()):
             for name in list(self.lazy_commands):

@@ -27,7 +27,7 @@ Each step must finish within its budget on the documented host. A run over any b
 | --- | --- | --- |
 | `definitions_load_seconds` | 10 | Building the project's Dagster definitions in its code container, median of three cold loads |
 | `definitions_peak_rss_mib` | 512 | Peak memory of that process |
-| `ingest_seconds` | 90 | `phlo materialize` of one 1,000,000-row partition, including validation and the merge |
+| `ingest_seconds` | 90 | `phlo run` of one 1,000,000-row partition, including validation and the merge |
 | `reingest_seconds` | 90 | Materializing the same partition again; the row count must not change |
 | `small_assets_seconds` | 600 | One run that materializes all 100 small ingestion assets |
 | `dbt_build_seconds` | 150 | One run that builds all 200 dbt models |

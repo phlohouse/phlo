@@ -45,7 +45,7 @@ class TestDltSurfaceAdapter:
         assert_read_commands_allow_without_enforcement(DltSurfaceAdapter())
 
     def test_unknown_command_denied(self):
-        assert_unknown_command_denied(DltSurfaceAdapter(), "workflow.unknown")
+        assert_unknown_command_denied(DltSurfaceAdapter(), "pipeline.unknown")
 
 
 class TestMutationCommandMaps:
@@ -56,9 +56,9 @@ class TestMutationCommandMaps:
         overlap = READ_COMMANDS & MUTATION_COMMANDS
         assert overlap == set(), f"Commands in both sets: {overlap}"
 
-    def test_workflow_create_is_mutation(self):
-        """workflow.create is classified as mutation."""
-        assert "workflow.create" in MUTATION_COMMANDS
+    def test_pipeline_create_is_mutation(self):
+        """pipeline.create is classified as mutation."""
+        assert "pipeline.create" in MUTATION_COMMANDS
 
     def test_mutation_commands_have_resource_mapping(self):
         """All mutation commands have resource mappings."""
@@ -75,6 +75,6 @@ class TestEnforcement:
         with reset_surface_adapter_singleton(DltSurfaceAdapter):
             yield
 
-    def test_workflow_create_mutation_honors_policy_decision(self):
-        """workflow.create honors both policy outcomes through enforcement."""
-        assert_mutation_enforcement_allows_and_denies(DltSurfaceAdapter(), "workflow.create")
+    def test_pipeline_create_mutation_honors_policy_decision(self):
+        """pipeline.create honors both policy outcomes through enforcement."""
+        assert_mutation_enforcement_allows_and_denies(DltSurfaceAdapter(), "pipeline.create")

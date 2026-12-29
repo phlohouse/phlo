@@ -361,7 +361,7 @@ Raise `WorkbookInvalid` with a message for the person when the workbook or the l
 | `get_decorator()` | The decorator. |
 | `get_asset_retriever()` | A function that returns the assets it made. |
 | `ingestion_support` | Whether `pii` and `on_schema_change` work: `in_flight`, `staged` or `none`. The default is `none`, and Phlo then refuses the two options. |
-| `check_workflow(workflow)` | Looks for mistakes in a workflow file. An `error` makes the file invalid, a `warning` is shown. |
+| `check_pipeline(pipeline)` | Looks for mistakes in a pipeline file. An `error` makes the file invalid, a `warning` is shown. |
 | `build_row_asset(request)` | Makes an asset that loads rows from Python, for other packages to use. |
 
 Say which tables an asset writes in its `metadata`, with the schema: `"phlo/relation": "raw.orders"` for one table, or `"output_tables": ["raw.orders", "raw.customers"]` for several. Models that read those tables then run after it, whichever tool builds them, and checks on a table run with the asset that writes it.
@@ -427,7 +427,7 @@ Only the first is required.
 | Member | Meaning |
 | --- | --- |
 | `build_definitions(...)` | Turns Phlo's assets, checks and schedules into the orchestrator's own. |
-| `load_user_workflows()` | Imports the project's workflow files. |
+| `load_user_pipelines()` | Imports the project's pipeline files. |
 | `code_location` | The name under which it serves the assets. |
 | `exec_service_name()` | The container that commands run in, if there is one. |
 | `run_ref_tag_services` | The services that keep each run's branch. |
@@ -453,7 +453,7 @@ To add ready-made definitions, such as a Dagster sensor, to an existing orchestr
 | Member | Meaning |
 | --- | --- |
 | `get_definitions()` | The definitions to add, in the orchestrator's own form, such as Dagster's `Definitions`. |
-| `get_exports()` | Names to add to `phlo`, for people to use in their workflow files. Optional. |
+| `get_exports()` | Names to add to `phlo`, for people to use in their pipeline files. Optional. |
 | `clear_registries()` | Forgets what the plugin collected, for when the code is reloaded. Optional. |
 
 ## A place for secrets

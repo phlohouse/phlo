@@ -116,7 +116,7 @@ def project() -> Iterator[LiveProject]:
         project.start(ready_timeout=900)
         # phlo never creates the project's bucket; the user brings it.
         requests.post(_bucket_api(project), json={"name": BUCKET}, timeout=30).raise_for_status()
-        project.phlo("materialize", "--select", "*", timeout=900)
+        project.phlo("run", "--select", "*", timeout=900)
         yield project
 
 

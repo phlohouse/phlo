@@ -99,7 +99,7 @@ class TestPostgresCompiler:
         assert isinstance(compiler, PostgresCompiler)
 
     def test_table_grant_artifact(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
         artifacts = PostgresCompiler().compile(rbac, _ctx("postgres"))
 
         assert len(artifacts) == 1
@@ -108,7 +108,7 @@ class TestPostgresCompiler:
         assert artifact.metadata["scope"] == "table"
 
     def test_schema_wildcard_emits_usage_all_tables_and_defaults(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.write", "dataset", "analytics.*")])
+        rbac = _rbac([_policy("p1", "table.write", "table", "analytics.*")])
         artifacts = PostgresCompiler().compile(rbac, _ctx("postgres"))
         scopes = sorted(a.metadata["scope"] for a in artifacts)
 
@@ -130,8 +130,8 @@ class TestPostgresCompiler:
     def test_catch_all_uses_predefined_roles(self) -> None:
         rbac = _rbac(
             [
-                _policy("p1", "dataset.read", "dataset", "*"),
-                _policy("p2", "dataset.write", "dataset", "*"),
+                _policy("p1", "table.read", "table", "*"),
+                _policy("p2", "table.write", "table", "*"),
             ]
         )
         artifacts = PostgresCompiler().compile(rbac, _ctx("postgres"))
@@ -154,7 +154,7 @@ class TestPostgresCompiler:
 
     def test_deny_policy_rejected(self) -> None:
         rbac = _rbac(
-            [_policy("p1", "dataset.read", "dataset", "a.b", effect="deny")],
+            [_policy("p1", "table.read", "table", "a.b", effect="deny")],
         )
         with pytest.raises(ValueError, match="does not support canonical 'deny'"):
             PostgresCompiler().compile(rbac, _ctx("postgres"))
@@ -172,7 +172,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -200,7 +200,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -233,7 +233,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.*")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.*")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -264,7 +264,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.*")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.*")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -302,7 +302,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -323,7 +323,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -342,7 +342,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "*")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "*")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -361,7 +361,7 @@ class TestPostgresCompiler:
             ]
         )
         compiler = PostgresCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "analytics.orders")])
 
         result = compiler.verify(rbac, _ctx("postgres"))
 
@@ -389,7 +389,7 @@ class TestPostgresGovernanceBackend:
         """The tables of a lake are in its catalogue, and the first refused grant failed the rest."""
         from phlo_postgres.governance import PostgresGovernanceBackend
 
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "sales.*")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "sales.*")])
         elsewhere = PostgresCompiler(PostgresGovernanceBackend(postgres=cast(Any, _FakePostgres())))
         plan = elsewhere.plan(rbac, _ctx("postgres"))
         assert (plan.changes, len(plan.notes)) == ((), 1)
@@ -416,7 +416,7 @@ class TestPostgresGovernanceBackend:
         assert pg.rolled_back == 1
 
     def test_a_role_of_the_project_is_told_apart_from_other_postgres_roles(self) -> None:
-        policy = _policy("p1", "dataset.read", "dataset", "sales.orders", roles=("analyst",))
+        policy = _policy("p1", "table.read", "table", "sales.orders", roles=("analyst",))
         artifact = PostgresCompiler().compile(_rbac([policy]), _ctx("postgres"))[0]
         assert artifact.metadata["role"] == "phlo_analyst"
 
@@ -667,7 +667,7 @@ class _FakeMinioGovernanceBackend:
 @pytest.mark.parametrize("compiler", [PostgresCompiler, MinioCompiler])
 def test_unsafe_role_names_are_refused(compiler: type[PostgresCompiler | MinioCompiler]) -> None:
     rbac = _rbac(
-        [_policy("p1", "dataset.read", "dataset", "a.b", roles=("bad-role",))],
+        [_policy("p1", "table.read", "table", "a.b", roles=("bad-role",))],
         roles={"bad-role": {"inherits": []}},
     )
     with pytest.raises(ValueError, match="Unsafe role_name"):
@@ -675,7 +675,7 @@ def test_unsafe_role_names_are_refused(compiler: type[PostgresCompiler | MinioCo
 
 
 def test_postgres_takes_a_wildcard_only_for_the_table() -> None:
-    rbac = _rbac([_policy("p1", "dataset.read", "dataset", "analytics.*.events")])
+    rbac = _rbac([_policy("p1", "table.read", "table", "analytics.*.events")])
     with pytest.raises(ValueError, match="Wildcards only allowed in final segment"):
         PostgresCompiler().compile(rbac, _ctx("postgres"))
 
@@ -685,14 +685,14 @@ class TestMinioCompiler:
         assert COMPILER_REGISTRY["minio"] is MinioCompiler
         assert isinstance(get_compiler("minio"), MinioCompiler)
 
-    def test_dataset_read_policy_document(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+    def test_table_read_policy_document(self) -> None:
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         artifacts = MinioCompiler().compile(rbac, _ctx("minio"))
 
         assert len(artifacts) == 1
         artifact = artifacts[0]
         assert artifact.artifact_type == "policy_doc"
-        assert artifact.name == "phlo_phlo_analyst__lake_orders__dataset_read"
+        assert artifact.name == "phlo_phlo_analyst__lake_orders__table_read"
         document = json.loads(artifact.statement)
         assert document["Version"] == "2012-10-17"
         actions = {action for stmt in document["Statement"] for action in stmt["Action"]}
@@ -713,7 +713,7 @@ class TestMinioCompiler:
 
         context = CompilerContext(backend_name="minio", table_roots=roots)
         [artifact] = MinioCompiler().compile(
-            _rbac([_policy("p1", "dataset.read", "dataset", resource)]), context
+            _rbac([_policy("p1", "table.read", "table", resource)]), context
         )
         backend = MinioGovernanceBackend(runner=_PolicyMcRunner({}, {}))
         backend.apply_policy(
@@ -752,7 +752,7 @@ class TestMinioCompiler:
         from phlo_minio.governance import MinioGovernanceBackend
 
         artifact = MinioCompiler().compile(
-            _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")]), _ctx("minio")
+            _rbac([_policy("p1", "table.read", "table", "lake.orders")]), _ctx("minio")
         )[0]
         backend = MinioGovernanceBackend(runner=_PolicyMcRunner({}, {}))
         backend.apply_policy(
@@ -799,8 +799,8 @@ class TestMinioCompiler:
         # The user that joins to make it must not stay.
         assert all("user remove" in script and "group remove" in script for script in made)
 
-    def test_dataset_write_includes_put_and_delete(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.write", "dataset", "lake.orders")])
+    def test_table_write_includes_put_and_delete(self) -> None:
+        rbac = _rbac([_policy("p1", "table.write", "table", "lake.orders")])
         artifacts = MinioCompiler().compile(rbac, _ctx("minio"))
         document = json.loads(artifacts[0].statement)
         actions = {action for stmt in document["Statement"] for action in stmt["Action"]}
@@ -814,7 +814,7 @@ class TestMinioCompiler:
             MinioCompiler().compile(rbac_unknown, _ctx("minio"))
 
     def test_verify_round_trip(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         desired = MinioCompiler().compile(rbac, _ctx("minio"))
         backend = _FakeMinioGovernanceBackend(
             rows=[
@@ -834,7 +834,7 @@ class TestMinioCompiler:
     def test_verify_detects_drift(self) -> None:
         backend = _FakeMinioGovernanceBackend(rows=[])
         compiler = MinioCompiler(backend=cast(GovernanceBackend, backend))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
 
         result = compiler.verify(rbac, _ctx("minio"))
 
@@ -844,8 +844,8 @@ class TestMinioCompiler:
     def test_read_and_write_on_same_resource_do_not_collide(self) -> None:
         rbac = _rbac(
             [
-                _policy("p1", "dataset.read", "dataset", "lake.orders"),
-                _policy("p2", "dataset.write", "dataset", "lake.orders"),
+                _policy("p1", "table.read", "table", "lake.orders"),
+                _policy("p2", "table.write", "table", "lake.orders"),
             ]
         )
         artifacts = MinioCompiler().compile(rbac, _ctx("minio"))
@@ -853,8 +853,8 @@ class TestMinioCompiler:
 
         assert len(set(names)) == 2
         assert names == [
-            "phlo_phlo_analyst__lake_orders__dataset_read",
-            "phlo_phlo_analyst__lake_orders__dataset_write",
+            "phlo_phlo_analyst__lake_orders__table_read",
+            "phlo_phlo_analyst__lake_orders__table_write",
         ]
 
         backend = _FakeMinioGovernanceBackend(rows=[])
@@ -865,7 +865,7 @@ class TestMinioCompiler:
         assert creates == names
 
     def test_verify_flags_detached_document_as_mismatched(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         desired = MinioCompiler().compile(rbac, _ctx("minio"))
         backend = _FakeMinioGovernanceBackend(
             rows=[
@@ -889,7 +889,7 @@ class TestMinioCompiler:
         assert sequence == [("delete", desired[0].name), ("create", desired[0].name)]
 
     def test_verify_flags_stale_document_content_as_mismatched(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         desired = MinioCompiler().compile(rbac, _ctx("minio"))
         stale = json.loads(desired[0].statement)
         stale["Statement"][1]["Action"].append("s3:PutObject")
@@ -912,7 +912,7 @@ class TestMinioCompiler:
     def test_verify_tolerates_minio_reordered_action_list(self) -> None:
         """MinIO does not preserve Action order; a reordered document is
         still converged, not drift."""
-        rbac = _rbac([_policy("p1", "dataset.write", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.write", "table", "lake.orders")])
         desired = MinioCompiler().compile(rbac, _ctx("minio"))
         stored = json.loads(desired[0].statement)
         stored["Statement"][1]["Action"] = list(reversed(stored["Statement"][1]["Action"]))
@@ -937,7 +937,7 @@ class TestMinioCompiler:
                 raise RuntimeError("mc unreachable")
 
         compiler = MinioCompiler(backend=cast(GovernanceBackend, _FailingBackend()))
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
 
         with pytest.raises(RuntimeError, match="mc unreachable"):
             compiler.read_current_state(_ctx("minio"))
@@ -1354,17 +1354,17 @@ class TestNessieCompiler:
         assert "path" not in expression
         assert artifacts[0].statement.startswith("nessie.server.authorization.rules.")
 
-    def test_dataset_rule_scopes_path(self) -> None:
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+    def test_table_rule_scopes_path(self) -> None:
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         artifacts = NessieCompiler().compile(rbac, _ctx("nessie"))
         expression = artifacts[0].metadata["expression"]
 
         assert r"path.matches('^lake\.orders$')" in expression
 
-    def test_dataset_rule_escaped_path_does_not_overmatch(self) -> None:
+    def test_table_rule_escaped_path_does_not_overmatch(self) -> None:
         from phlo_nessie.governance import _evaluate_rule
 
-        rbac = _rbac([_policy("p1", "dataset.read", "dataset", "lake.orders")])
+        rbac = _rbac([_policy("p1", "table.read", "table", "lake.orders")])
         artifacts = NessieCompiler().compile(rbac, _ctx("nessie"))
         expression = artifacts[0].metadata["expression"]
 
@@ -1486,22 +1486,22 @@ class TestNessieGovernanceBackend:
         assert backend.check_access(
             principal="phlo_analyst",
             table_name="lake.orders",
-            action="dataset.read",
+            action="table.read",
         )
         assert not backend.check_access(
             principal="phlo_analyst",
             table_name="other.table",
-            action="dataset.read",
+            action="table.read",
         )
         assert not backend.check_access(
             principal="phlo_analyst",
             table_name="lake.orders",
-            action="dataset.write",
+            action="table.write",
         )
         assert not backend.check_access(
             principal="phlo_other",
             table_name="lake.orders",
-            action="dataset.read",
+            action="table.read",
         )
 
     def test_probe_requires_live_nessie(self, tmp_path) -> None:

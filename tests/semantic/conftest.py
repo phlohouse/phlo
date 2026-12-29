@@ -66,8 +66,8 @@ metrics:
 
 @pytest.fixture
 def shop_project(tmp_path: Path) -> Path:
-    (tmp_path / "semantic").mkdir()
-    (tmp_path / "semantic" / "shop.yml").write_text(SHOP)
+    (tmp_path / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "domains/shop/metrics" / "shop.yml").write_text(SHOP)
     return tmp_path
 
 

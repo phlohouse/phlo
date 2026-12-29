@@ -10,7 +10,7 @@ import {
   SearchIcon,
   WorkflowIcon,
 } from 'lucide-react'
-import { JobName } from '@/components/pipelines/job-name'
+import { JobName } from '@/components/jobs/job-name'
 import { AskButton } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
@@ -354,7 +354,7 @@ function RecentLink({ item, env }: { item: Recent; env: Env }) {
   if (item.kind === 'job')
     return (
       <Link
-        to="/pipelines/$jobName"
+        to="/jobs/$jobName"
         params={{ jobName: item.id }}
         search={{ env }}
         className={subCls}

@@ -1,4 +1,4 @@
-"""Change only local synthetic failure flags; never launches a workflow."""
+"""Change only local synthetic failure flags; never starts a run."""
 
 import argparse
 import json
@@ -19,7 +19,7 @@ def main() -> None:
         json.dumps({"bioreactor_schema_drift": enabled, "plate_schema_drift": enabled}, indent=2)
         + "\n"
     )
-    print(f"Saved {args.mode}; no workflow was launched.")
+    print(f"Saved {args.mode}; no pipeline was launched.")
 
 
 if __name__ == "__main__":

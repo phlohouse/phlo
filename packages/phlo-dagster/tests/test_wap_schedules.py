@@ -245,7 +245,7 @@ def test_a_launch_another_evaluation_is_preparing_is_not_launched_again(launcher
 def test_the_queued_launch_sensor_leaves_a_person_s_launch_to_their_command(launcher, monkeypatch):
     from phlo.orchestrators.wap.serial import WapLaunchQueue
 
-    # phlo materialize waiting in line holds a queue entry with no trigger.
+    # phlo run waiting in line holds a queue entry with no trigger.
     WapLaunchQueue(launcher.root).enqueue("manual-1", ["events"], joinable=False)
     monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
 

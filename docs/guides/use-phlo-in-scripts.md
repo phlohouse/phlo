@@ -57,7 +57,7 @@ A command without an answer of its own gives what it printed, in `data.output`. 
 With `--json`, an error is one line on stderr, and stdout stays empty. There is one exception. A command that has something to tell although it failed, such as which of ten loads went wrong, prints that on stdout as usual. So look at the exit code first:
 
 ```bash
-if ! uv run phlo materialize dlt_payments --partition 2025-03-03 --json > result.json; then
+if ! uv run phlo run dlt_payments --partition 2025-03-03 --json > result.json; then
   echo "The load failed"
   uv run phlo why last-failed
 fi

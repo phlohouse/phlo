@@ -148,7 +148,7 @@ class Hosted:
 ACTIONS = [
     {"name": name, "title": title, "area": "Tables", "looks": looks, "level": level}
     for name, title, looks, level in (
-        ("asset_materialize", "Build a table", False, "ask"),
+        ("asset_run", "Build a table", False, "ask"),
         ("moves.go", "Move to another stack", False, "never"),
         ("asset_runs", "List the runs of a table", True, "auto"),
     )
@@ -1073,7 +1073,7 @@ def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[
     reason = {
         "title": "The file a/2026-12-20.csv is not there",
         "detail": "No such file: 'a/2026-12-20.csv'",
-        "file": "workflows/shop.py",
+        "file": "domains/shop.py",
         "line": 35,
         "affected": ["payments"],
         "run_count": 4,
@@ -1090,7 +1090,7 @@ def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[
     found = ask(chat.answer, model, looks, text="What?", settings={"show_errors": True})
     assert found["steps"][0]["text"] == "What failed in the last week: 1 reason"
     for said in (
-        "No such file: 'a/2026-12-20.csv' It broke in workflows/shop.py, line 35.",
+        "No such file: 'a/2026-12-20.csv' It broke in domains/shop.py, line 35.",
         "It failed 4 runs of payments",
         "3 days or parts: 2026-12-20, 2026-12-21 and 1 later ones.",
     ):
@@ -1103,7 +1103,7 @@ def test_the_chat_hears_where_a_failure_is_and_which_days_it_left(ask: Callable[
     looks.answers["run-activity"]["reasons"] = [reason | {"line": None}]
     model = Model([(look,), "A file."])
     ask(chat.answer, model, looks, text="What?", settings={"show_errors": True})
-    assert "It broke in workflows/shop.py. It failed" in " ".join(model.seen.split())
+    assert "It broke in domains/shop.py. It failed" in " ".join(model.seen.split())
 
 
 # -- the project's files, and what the chat offers -----------------------------------------
@@ -1116,25 +1116,25 @@ LOAD = "import pandas as pd\n\n\ndef payments(day):\n    return pd.read_csv(day)
 @pytest.fixture
 def shop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Looks:
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-    (tmp_path / "workflows").mkdir()
-    (tmp_path / "workflows/shop.py").write_text(LOAD)
+    (tmp_path / "domains").mkdir()
+    (tmp_path / "domains/shop.py").write_text(LOAD)
     (tmp_path / "sales.sql").write_text("select 1 as id\n")
     looks = _lakehouse()
     looks.answers |= {
         "transform": {"models": [{"path": "sales.sql", "asset_id": "sales"}]},
         "project-files": {
-            "items": [{"path": "workflows/shop.py", "folder": False, "size": 9, "code": True}],
+            "items": [{"path": "domains/shop.py", "folder": False, "size": 9, "code": True}],
             "more": False,
         },
         "project-files/text": {
-            "path": "workflows/shop.py",
+            "path": "domains/shop.py",
             "code": True,
             "first_line": 1,
             "line_count": 5,
             "lines": LOAD.splitlines(),
         },
         "project-files/search": {
-            "items": [{"path": "workflows/shop.py", "line": 4, "text": "def payments(day):"}],
+            "items": [{"path": "domains/shop.py", "line": 4, "text": "def payments(day):"}],
             "more": False,
         },
     }
@@ -1201,13 +1201,13 @@ def test_the_chat_reads_code_and_the_page_says_so(ask: Callable[..., Any], shop:
         [
             _call("list_files", folder=""),
             _call("search_files", text="payments"),
-            _call("read_file", path="workflows/shop.py", first_line=""),
+            _call("read_file", path="domains/shop.py", first_line=""),
             "It reads a file.",
         ]
     )
     found = ask(chat.answer, model, shop, text="How is it loaded?", may=ALL)
-    assert "workflows/shop.py, lines 1 to 5 of 5:\nimport pandas" in _told(model)
-    assert "workflows/shop.py:4: def payments" in model.seen
+    assert "domains/shop.py, lines 1 to 5 of 5:\nimport pandas" in _told(model)
+    assert "domains/shop.py:4: def payments" in model.seen
     assert [step["kind"] for step in found["steps"]] == ["file", "search", "file"]
     assert {CODE, "the names of the project's files"} <= set(found["shown"])
 
@@ -1226,10 +1226,10 @@ def test_the_chat_reads_code_and_the_page_says_so(ask: Callable[..., Any], shop:
 def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks) -> None:
     model = Model(
         [
-            _edit("workflows/shop.py", "import pandas as pd\n", "import pandas as pd\nimport os\n"),
-            _edit("workflows/shop.py", "    return pd", "    print(day)\n    return pd"),
+            _edit("domains/shop.py", "import pandas as pd\n", "import pandas as pd\nimport os\n"),
+            _edit("domains/shop.py", "    return pd", "    print(day)\n    return pd"),
             _edit("sales.sql", "1 as id", "2 as id"),
-            _edit("workflows/new.py", "", "x = 1\n"),
+            _edit("domains/new.py", "", "x = 1\n"),
             "Here.",
         ]
     )
@@ -1240,9 +1240,9 @@ def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks
         ("request", "Change a file of the project"),
     ]
     changed, added = (one["steps"][0]["arguments"] for one in shop.asked_for)
-    assert changed["path"] == "workflows/shop.py"
+    assert changed["path"] == "domains/shop.py"
     assert "import os" in changed["content"] and "print(day)" in changed["content"]
-    assert added == {"path": "workflows/new.py", "content": "x = 1\n"}
+    assert added == {"path": "domains/new.py", "content": "x = 1\n"}
     assert found["offers"][1]["files"][0]["path"] == "sales.sql"
     # Only the ids of the requests stay with the answer, and what they are about.
     assert [offer.get("request") for offer in found["offers"]] == [f"{1:032}", None, f"{2:032}"]
@@ -1251,7 +1251,7 @@ def test_edits_of_one_file_become_one_offer(ask: Callable[..., Any], shop: Looks
 
 WRITES = {
     "action": "project_file_write",
-    "arguments": {"path": "workflows/shop.py", "content": "x = 1\n"},
+    "arguments": {"path": "domains/shop.py", "content": "x = 1\n"},
 }
 LISTS_FILES = {"action": "command_run", "arguments": {"command": "ls"}}
 
@@ -1271,7 +1271,7 @@ def test_a_file_that_is_there_can_be_changed_by_an_action(
 
 @pytest.mark.parametrize(
     "offered",
-    [_edit("workflows/shop.py", "import", "from"), _plan(WRITES), _plan(LISTS_FILES, WRITES)],
+    [_edit("domains/shop.py", "import", "from"), _plan(WRITES), _plan(LISTS_FILES, WRITES)],
 )
 def test_a_file_that_changed_during_the_answer_is_not_written_over(
     ask: Callable[..., Any], shop: Looks, tmp_path: Path, offered: tuple[ToolCall, ...]
@@ -1281,7 +1281,7 @@ def test_a_file_that_changed_during_the_answer_is_not_written_over(
             self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
         ) -> ModelAnswer:
             if self.asked:
-                (tmp_path / "workflows/shop.py").write_text("x = 2\n")
+                (tmp_path / "domains/shop.py").write_text("x = 2\n")
             return await super().ask(endpoint, question, on_text)
 
     found = ask(
@@ -1292,17 +1292,17 @@ def test_a_file_that_changed_during_the_answer_is_not_written_over(
         may=ALL,
     )
     assert (found["offers"], shop.asked_for) == ([], [])
-    assert "workflows/shop.py changed in the meantime." in found["said"]
+    assert "domains/shop.py changed in the meantime." in found["said"]
 
 
 @pytest.mark.parametrize(
     ("call", "why"),
     [
-        (_edit("workflows/shop.py", "nowhere", "x"), "0 times"),
-        (_edit("workflows/shop.py", "pd", "x"), "2 times"),
-        (_edit("workflows/shop.py", "", "x"), "is there already"),
-        (_edit("workflows/shop.py", "import", "import"), "changes nothing"),
-        (_edit("workflows/gone.py", "a", "b"), "There is no file"),
+        (_edit("domains/shop.py", "nowhere", "x"), "0 times"),
+        (_edit("domains/shop.py", "pd", "x"), "2 times"),
+        (_edit("domains/shop.py", "", "x"), "is there already"),
+        (_edit("domains/shop.py", "import", "import"), "changes nothing"),
+        (_edit("domains/gone.py", "a", "b"), "There is no file"),
         (_edit(".phlo/secrets/.env", "", "KEY=x"), "may hold secrets"),
         (_edit("../other/x.py", "", "x"), "not a path in this project"),
         (_edit("source/a.csv", "", "1"), "is data"),
@@ -1337,18 +1337,16 @@ def test_away_from_the_computer_only_models_can_change(
     ask: Callable[..., Any], shop: Looks
 ) -> None:
     may = Abilities(code=True, why_not_here="Open Observatory there.")
-    model = Model(
-        [_edit("workflows/shop.py", "day", "date"), _edit("sales.sql", "1", "2"), "Here."]
-    )
+    model = Model([_edit("domains/shop.py", "day", "date"), _edit("sales.sql", "1", "2"), "Here."])
     found = ask(chat.answer, model, shop, text="Change it", may=may)
     assert [offer["kind"] for offer in found["offers"]] == ["models"]
     assert "Open Observatory there." in model.asked[0].task
-    assert "workflows/shop.py is not the SQL of a model. Open Observatory there." in model.seen
+    assert "domains/shop.py is not the SQL of a model. Open Observatory there." in model.seen
 
 
 @pytest.mark.parametrize(
     ("said", "asked"),
-    [("", ""), ("/", ""), ("./workflows/", "workflows"), (".phlo", ".phlo"), ("../x", "../x")],
+    [("", ""), ("/", ""), ("./domains/", "domains"), (".phlo", ".phlo"), ("../x", "../x")],
 )
 def test_a_folder_is_looked_up_as_it_was_named(
     ask: Callable[..., Any], shop: Looks, monkeypatch: pytest.MonkeyPatch, said: str, asked: str
@@ -1459,7 +1457,7 @@ def test_the_chat_knows_what_phlo_can_do_from_the_start(ask: Callable[..., Any])
     model = Model(["Yes."])
     ask(chat.answer, model, _lakehouse(), text="?", settings=everything, may=Abilities(here=True))
     task = model.asked[0].task
-    assert "- asset_materialize: Build a table" in task
+    assert "- asset_run: Build a table" in task
     assert "- Tables: asset_runs" in task
     assert "- phlo backup: create, list\n- phlo status" in task
     assert "moves.go" not in task
@@ -1700,7 +1698,7 @@ def test_changes_to_models_go_live_once_all_is_said(
 
 def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> None:
     calls = [
-        _call("offer_command", command="phlo materialize sales", why=""),
+        _call("offer_command", command="phlo run sales", why=""),
         _call("take_back_offers"),
         _call("offer_command", command="python shop.py open", why=""),
     ]

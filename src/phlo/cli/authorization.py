@@ -24,7 +24,7 @@ Read commands (no authorization):
 - plugin list/info/search/check
 - authz validate/plan/verify
 - config/env/metrics
-- workflow (read-only operations)
+- pipeline (read-only operations)
 """
 
 from __future__ import annotations
@@ -83,8 +83,6 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "schema_migrate.scaffold_yaml_recent",
         "contracts.snapshot",
         "init",
-        "dataset.migrate_overlay_apply",
-        "dataset.migrate_overlay_discard",
         "operations.maintenance.apply",
         "retention.run",
         "storage.tidy",
@@ -125,6 +123,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "migrate.tables",
         "migrate.history",
         "migrate.stack",
+        "migrate.domains",
         "wap.approve",
         "wap.reject",
         "wap.discard",
@@ -160,7 +159,7 @@ READ_COMMANDS: frozenset[str] = frozenset(
         "config",
         "env",
         "metrics",
-        "workflow",
+        "pipeline",
         "backup.list",
         "backup.verify",
         "secrets.status",
@@ -207,8 +206,6 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "schema_migrate.scaffold_yaml_recent": "schema_migration",
     "contracts.snapshot": "schema_contract",
     "init": "project",
-    "dataset.migrate_overlay_apply": "dataset_workflow",
-    "dataset.migrate_overlay_discard": "dataset_workflow",
     "operations.maintenance.apply": "cli_command",
     "retention.run": "lakehouse",
     "storage.tidy": "lakehouse",
@@ -249,6 +246,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse",
     "migrate.history": "lakehouse",
     "migrate.stack": "lakehouse",
+    "migrate.domains": "lakehouse",
     "wap.approve": "lakehouse",
     "wap.reject": "lakehouse",
     "wap.discard": "lakehouse",
@@ -294,8 +292,6 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "schema_migrate.scaffold_yaml_recent": "schema_migration.scaffold",
     "contracts.snapshot": "schema_contract.snapshot",
     "init": "project.create",
-    "dataset.migrate_overlay_apply": "dataset_workflow.migrate_overlay.apply",
-    "dataset.migrate_overlay_discard": "dataset_workflow.migrate_overlay.discard",
     "operations.maintenance.apply": "operations.maintenance.apply",
     "retention.run": "lakehouse.retention",
     "storage.tidy": "lakehouse.tidy",
@@ -338,6 +334,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "migrate.tables": "lakehouse.migrate",
     "migrate.history": "lakehouse.migrate",
     "migrate.stack": "lakehouse.migrate",
+    "migrate.domains": "lakehouse.migrate",
     "wap.approve": "lakehouse.approve",
     "wap.reject": "lakehouse.approve",
     # Discarding unpublished staging data is decided by whoever may reject it.
@@ -584,7 +581,7 @@ def cli_surface_adapter_class(
     read_commands: frozenset[str] = frozenset(),
     command_resource_map: dict[str, str] | None = None,
     command_action_map: dict[str, str] | None = None,
-    default_resource_type: str = "dataset",
+    default_resource_type: str = "table",
     default_action_prefix: str = "cli",
     default_resource_prefix: str | None = None,
 ) -> type[CliSurfaceAdapter]:

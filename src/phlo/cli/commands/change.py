@@ -144,7 +144,7 @@ def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
             begun = datetime.now(UTC)
             try:
                 with steps.step(step.steps, f"Built {many}"):
-                    code, answer = _phlo("materialize", "--select", ",".join(step.assets))
+                    code, answer = _phlo("run", "--select", ",".join(step.assets))
                     if code:
                         raise PhloConfigError(
                             message=_errors(answer, "The tables could not be built")

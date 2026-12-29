@@ -1,6 +1,6 @@
 """A table made from the CSV files in one folder, described in one readable file.
 
-``workflows/files/<table>.yml`` says which folder, what each column is and what
+``domains/files/ingest/<table>.yml`` says which folder, what each column is and what
 must always be true. Every load reads all the files, checks every row, and only
 then writes, so the table always says exactly what the files say. The API and
 the ingestion package read the files through this module, so a page can show the
@@ -21,10 +21,11 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from phlo.operations.csv_upload import csv_value, inspect_csv_columns, parse_csv
+from phlo.project_layout import INGEST, part_of
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
-FOLDER = Path("workflows/files")
+FOLDER = part_of("files", INGEST)
 ROW_KEY = "source_row"
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_FILES = 2_000
@@ -82,7 +83,7 @@ class SetAside(BaseModel):
 
 
 class CsvTable(BaseModel):
-    """What ``workflows/files/<table>.yml`` holds."""
+    """What ``domains/files/ingest/<table>.yml`` holds."""
 
     model_config = ConfigDict(extra="forbid")
 

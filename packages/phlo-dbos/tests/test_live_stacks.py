@@ -72,9 +72,9 @@ def orders(partition_date: str):
 
 
 def _build(project: LiveProject) -> None:
-    project.write("transforms/gold/by_name.sql", MODEL)
+    project.write("domains/shared/transform/gold/by_name.sql", MODEL)
     project.write("phlo.toml", '[transform]\ndefault_materialization = "table"\n')
-    project.phlo("materialize", "+by_name", "--partition", DAY, timeout=900)
+    project.phlo("run", "+by_name", "--partition", DAY, timeout=900)
 
 
 def _rows(project: LiveProject, sql: str) -> list[dict[str, object]]:
@@ -84,11 +84,13 @@ def _rows(project: LiveProject, sql: str) -> list[dict[str, object]]:
 def _try_a_change(project: LiveProject) -> None:
     """``phlo try`` shows what an edited model would do and leaves the live lake alone."""
     history = project.phlo_json("status")
-    project.write("transforms/gold/by_name.sql", MODEL.replace("sum(value)", "sum(value) * 2"))
+    project.write(
+        "domains/shared/transform/gold/by_name.sql", MODEL.replace("sum(value)", "sum(value) * 2")
+    )
     try:
         tried = project.phlo_json("try", "run", "by_name", "--key", "name", timeout=900)["try"]
     finally:
-        project.write("transforms/gold/by_name.sql", MODEL)
+        project.write("domains/shared/transform/gold/by_name.sql", MODEL)
     assert tried["status"] == "success", tried
     [table] = tried["comparisons"]
     assert (table["table"], table["added"], table["removed"]) == ("gold.by_name", 0, 0)
@@ -107,13 +109,14 @@ def _deploys_and_goes_back(project: LiveProject) -> None:
         subprocess.run(command, cwd=project.directory, check=True, capture_output=True)
 
     def rows() -> list[object]:
-        project.phlo("materialize", "by_name", timeout=900)
+        project.phlo("run", "by_name", timeout=900)
         return [row["total"] for row in _rows(project, "select total from gold.by_name order by 1")]
 
     git("init", "--quiet")
     for tag, factor in (("v1", 1), ("v2", 3)):
         project.write(
-            "transforms/gold/by_name.sql", MODEL.replace("sum(value)", f"sum(value) * {factor}")
+            "domains/shared/transform/gold/by_name.sql",
+            MODEL.replace("sum(value)", f"sum(value) * {factor}"),
         )
         git("add", "--all")
         git("commit", "--quiet", "--message", tag)
@@ -131,7 +134,7 @@ def _deploys_and_goes_back(project: LiveProject) -> None:
 
 def _query(project: LiveProject) -> None:
     """``phlo query`` reads tables and metrics the same way on every stack."""
-    project.write("semantic/names.yml", METRICS)
+    project.write("domains/shop/metrics/names.yml", METRICS)
     sql = "select name, events, total from gold.by_name order by name"
     assert project.phlo_json("query", sql)["rows"] == ROWS
     assert {"table_schema": "gold", "table_name": "by_name"} in project.phlo_json(
@@ -145,9 +148,9 @@ def _query(project: LiveProject) -> None:
 
 def _keeps_rejected_rows(project: LiveProject) -> None:
     """Good rows load and bad ones are kept, once however often the day is loaded."""
-    project.write("workflows/ingestion/csv/orders.py", ORDERS)
+    project.write("domains/csv/ingest/orders.py", ORDERS)
     for _ in range(2):
-        project.phlo("materialize", "dlt_orders", "--partition", "2025-01-15", timeout=300)
+        project.phlo("run", "dlt_orders", "--partition", "2025-01-15", timeout=300)
     loaded = project.phlo_json("query", "select id from raw.orders order by id")["rows"]
     assert loaded == [{"id": 1}, {"id": 4}]
     kept = project.phlo_json("query", "select reasons from raw.orders_rejected")["rows"]
@@ -177,7 +180,7 @@ def _launch(api: str, query: dict[str, str], asset: str) -> str:
         f"{path}/materialization-estimate", params={**query, **wanted}, timeout=60
     ).json()
     launched = requests.post(
-        f"{path}/materialize",
+        f"{path}/run",
         params=query,
         json={
             **wanted,
@@ -336,7 +339,7 @@ def test_superset_charts_the_tables_of_a_puddle() -> None:
     ) as project:
         try:
             _build(project)
-            project.write("semantic/names.yml", METRICS)
+            project.write("domains/shop/metrics/names.yml", METRICS)
             # The API runs already, and does not know Superset yet.
             project.phlo("services", "add", "phlo-api", timeout=600)
             project.phlo("services", "add", "superset", timeout=1800)
@@ -389,7 +392,7 @@ def test_a_puddle_serves_chosen_tables_over_rest() -> None:
         try:
             _build(project)
             project.phlo("services", "add", "postgrest", timeout=600)
-            project.phlo("materialize", "names", timeout=600)
+            project.phlo("run", "names", timeout=600)
 
             def served() -> list[dict[str, object]]:
                 answer = requests.get(project.url("postgrest", "/names"), timeout=30)

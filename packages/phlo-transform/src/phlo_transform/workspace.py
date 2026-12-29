@@ -19,7 +19,8 @@ from phlo.capabilities.registry import assets_read_through
 from phlo.config.workspace_files import read_workspace_document
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
-from phlo.workflow_validation import cron_problems
+from phlo.pipeline_validation import cron_problems
+from phlo.project_layout import CHECKS, DOMAINS
 
 from phlo_transform.binary import find_binary, require_binary, run_json
 from phlo_transform.settings import TransformSettings
@@ -84,7 +85,7 @@ class WorkspaceModel:
 
     @property
     def group(self) -> str:
-        """Return the workflow or namespace that owns the model."""
+        """Return the pipeline or namespace that owns the model."""
 
         return self.namespace or "transform"
 
@@ -231,10 +232,15 @@ class TransformWorkspace:
         return self._tests_of.get(model_name, ())
 
     def test_sql(self, test: WorkspaceTest) -> str | None:
-        """Return the query in ``tests/`` behind a test, or None when phlo-transform wrote it."""
+        """Return the query behind a test, or None when phlo-transform wrote it."""
 
-        path = self.root / "tests" / f"{test.name.replace('.', '/')}.sql"
-        return path.read_text(encoding="utf-8") if path.is_file() else None
+        *folders, name = test.name.split(".")
+        places = [self.root.joinpath("tests", *folders)]
+        if folders:  # A domain's own check is named after it.
+            domain, *further = folders
+            places.append(self.root.joinpath(DOMAINS, domain, CHECKS, *further))
+        paths = (place / f"{name}.sql" for place in places)
+        return next((path.read_text(encoding="utf-8") for path in paths if path.is_file()), None)
 
 
 def _is_candidate(path: Path) -> bool:
@@ -245,11 +251,11 @@ def discover_workspaces(project_root: Path) -> list[Path]:
     """Return candidate workspace roots in deterministic precedence order."""
 
     candidates: list[Path] = []
-    for relative in (Path("transforms"), Path("workflows") / "transforms", Path()):
+    for relative in (Path("transforms"), Path()):
         marker = project_root / relative / WORKSPACE_MARKER
         if marker.is_file():
             candidates.append(marker.parent)
-    for pattern in ("workflows/**/" + WORKSPACE_MARKER, "transforms/**/" + WORKSPACE_MARKER):
+    for pattern in ("domains/**/" + WORKSPACE_MARKER, "transforms/**/" + WORKSPACE_MARKER):
         for marker in sorted(
             project_root.glob(pattern),
             key=lambda path: (len(path.parts), str(path)),

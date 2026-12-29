@@ -104,8 +104,8 @@ def test_required_audit_failure_fails_closed_for_allowed_mutation() -> None:
     with stubbed_enforcement_context(emitter=emitter):
         result = enforce(
             principal=AuthPrincipal(subject="operator", principal_type="user", groups=()),
-            action="dataset.delete",
-            resource=ResourceRef(resource_type="dataset", resource_id="orders"),
+            action="table.delete",
+            resource=ResourceRef(resource_type="table", resource_id="orders"),
             surface="phlo-api",
             require_durable_audit=True,
         )

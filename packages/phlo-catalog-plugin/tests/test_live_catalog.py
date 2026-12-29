@@ -18,12 +18,12 @@ from phlo_testing.live import LiveProject, live_project, wait_until
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 
-_WORKFLOW = "workflows/ingestion/csv/events.py"
+_PIPELINE = "domains/csv/ingest/events.py"
 
 
 def _declare(project: LiveProject) -> None:
     """Give the template asset an owner, a pii column and a docstring."""
-    path = project.directory / _WORKFLOW
+    path = project.directory / _PIPELINE
     source = path.read_text(encoding="utf-8")
     for line, addition in (
         ('    group="csv",\n', '    owner="data-team",\n    pii={"name": "hash"},\n'),
@@ -55,7 +55,7 @@ def project() -> Iterator[LiveProject]:
         _declare(project)
         project.add("catalog")
         project.start(ready_timeout=900)
-        project.phlo("materialize", "dlt_events", "--partition", "2025-01-15", timeout=900)
+        project.phlo("run", "dlt_events", "--partition", "2025-01-15", timeout=900)
         yield project
 
 

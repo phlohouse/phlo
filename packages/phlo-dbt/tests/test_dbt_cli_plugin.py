@@ -28,7 +28,7 @@ def test_dbt_cli_plugin_metadata() -> None:
 
 
 def test_dbt_run_uses_active_orchestrator_container_by_default(monkeypatch, tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")
@@ -100,16 +100,16 @@ def test_dbt_run_uses_active_orchestrator_container_by_default(monkeypatch, tmp_
                     "-m",
                     "phlo_dbt.exec_env",
                     "--project-dir",
-                    "/app/workflows/transforms/dbt",
+                    "/app/dbt",
                     "--target",
                     "dev",
                     "--",
                     "dbt",
                     "run",
                     "--project-dir",
-                    "/app/workflows/transforms/dbt",
+                    "/app/dbt",
                     "--profiles-dir",
-                    "/app/workflows/transforms/dbt/profiles",
+                    "/app/dbt/profiles",
                     "--target",
                     "dev",
                     "--select",
@@ -122,7 +122,7 @@ def test_dbt_run_uses_active_orchestrator_container_by_default(monkeypatch, tmp_
 
 
 def test_dbt_run_local_uses_host_dbt(monkeypatch, tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")
@@ -180,7 +180,7 @@ def test_dbt_run_local_uses_host_dbt(monkeypatch, tmp_path) -> None:
 
 
 def test_dbt_run_missing_project_is_actionable(monkeypatch, tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(
@@ -199,12 +199,12 @@ def test_dbt_run_missing_project_is_actionable(monkeypatch, tmp_path) -> None:
     assert result.exit_code != 0
     assert "Error: no dbt project found" in result.output
     assert f"Missing: {project_dir / 'dbt_project.yml'}" in result.output
-    assert "workflows/<name>/transforms/dbt" in result.output
-    assert "Run: phlo workflow create --help" in result.output
+    assert "domains/<name>/transform/dbt" in result.output
+    assert "Run: phlo pipeline create --help" in result.output
 
 
 def test_dbt_runs_here_when_the_orchestrator_has_no_container(monkeypatch, tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")
@@ -239,7 +239,7 @@ def test_dbt_runs_here_when_the_orchestrator_has_no_container(monkeypatch, tmp_p
 
 
 def test_dbt_run_joins_multiple_select_flags(monkeypatch, tmp_path) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")
@@ -298,7 +298,7 @@ def test_dbt_run_joins_multiple_select_flags(monkeypatch, tmp_path) -> None:
 def test_dbt_does_not_import_lineage_for_compile_or_failed_runs(
     monkeypatch, tmp_path, args, subprocess_exit
 ) -> None:
-    project_dir = tmp_path / "workflows" / "transforms" / "dbt"
+    project_dir = tmp_path / "dbt"
     profiles_dir = project_dir / "profiles"
     profiles_dir.mkdir(parents=True)
     (project_dir / "dbt_project.yml").write_text("name: demo\n", encoding="utf-8")

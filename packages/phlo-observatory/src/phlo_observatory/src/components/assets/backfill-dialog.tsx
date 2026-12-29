@@ -1,7 +1,7 @@
 /** Collects and validates an asset backfill request. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { useJobName } from '@/components/pipelines/job-name'
+import { useJobName } from '@/components/jobs/job-name'
 import { errorWords } from '@/lib/words'
 import { backfillAsset } from '@/lib/data/api/assets'
 import { Mono } from '@/components/phlo/status'

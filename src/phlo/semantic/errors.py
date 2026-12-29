@@ -8,7 +8,7 @@ class SemanticError(ValueError):
 
 
 class SemanticDefinitionError(SemanticError):
-    """A ``semantic/`` definition is invalid."""
+    """A definition of a metric is invalid."""
 
 
 class SemanticQueryError(SemanticError):

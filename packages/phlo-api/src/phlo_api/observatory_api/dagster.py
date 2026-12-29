@@ -84,7 +84,7 @@ def _inside(answer: Any, key: str) -> dict[str, Any]:
 
 
 async def reload_location(location: str) -> None:
-    """Load the project's workflow files again; what was written stays if that fails."""
+    """Load the project's pipeline files again; what was written stays if that fails."""
     try:
         value = await graphql_request(
             resolve_dagster_url(), _RELOAD, {"name": location}, timeout=60.0
@@ -434,7 +434,7 @@ async def _materialize_asset_details(
     }
 
 
-async def materialize_asset(
+async def run_asset(
     asset_key_path: str,
     payload: MaterializeAssetRequest,
 ) -> DagsterOperationResponse | dict[str, str]:
@@ -475,7 +475,7 @@ async def materialize_asset(
     if not payload.dry_run:
         if not has_permission:
             return DagsterOperationResponse(
-                operation="materialize_asset",
+                operation="run_asset",
                 dry_run=False,
                 accepted=False,
                 asset_key_path=asset_key_path,
@@ -486,7 +486,7 @@ async def materialize_asset(
             )
         if not payload.job_name:
             return DagsterOperationResponse(
-                operation="materialize_asset",
+                operation="run_asset",
                 dry_run=False,
                 accepted=False,
                 asset_key_path=asset_key_path,
@@ -512,7 +512,7 @@ async def materialize_asset(
         return DagsterOperationResponse(**result.to_dict())
 
     return DagsterOperationResponse(
-        operation="materialize_asset",
+        operation="run_asset",
         dry_run=True,
         accepted=has_permission,
         asset_key_path=asset_key_path,

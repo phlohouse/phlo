@@ -1,7 +1,7 @@
 """CLI authorization table for the phlo-pandera surface.
 
 Pandera exposes one durable mutation: ``schema generate`` writes or updates
-schema modules. The other schema and workflow validation commands are reads.
+schema modules. The other schema and pipeline validation commands are reads.
 The adapter is built once at import time and served through
 get_pandera_adapter().
 """

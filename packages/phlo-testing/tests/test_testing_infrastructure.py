@@ -441,8 +441,8 @@ class TestFixtureRecorder:
 class TestIntegration:
     """Integration tests combining multiple components."""
 
-    def test_full_workflow(self):
-        """Test complete workflow with all mocks."""
+    def test_full_pipeline(self):
+        """Test complete pipeline with all mocks."""
         # Create catalog
         catalog = MockIcebergCatalog()
 

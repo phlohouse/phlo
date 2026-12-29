@@ -59,10 +59,10 @@ from phlo.plugins.base.cli import CliCommandPlugin, cli_command_plugin_class
 from phlo.plugins.base.governance import GovernancePlugin
 from phlo.plugins.base.ingestion_provider import (
     ROW_ASSET_OPTIONS,
+    IngestionPipeline,
     IngestionProviderPlugin,
-    IngestionWorkflow,
+    PipelineFinding,
     RowAssetRequest,
-    WorkflowFinding,
     loads_python_rows,
 )
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin, OrchestratorExtensionPlugin
@@ -85,10 +85,10 @@ __all__ = [
     "QualityCheckPlugin",
     "QualityProviderPlugin",
     "IngestionProviderPlugin",
-    "IngestionWorkflow",
+    "IngestionPipeline",
     "ROW_ASSET_OPTIONS",
     "RowAssetRequest",
-    "WorkflowFinding",
+    "PipelineFinding",
     "loads_python_rows",
     "TransformationProviderPlugin",
     "ServicePlugin",

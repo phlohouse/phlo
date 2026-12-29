@@ -171,7 +171,7 @@ LANE_PATHS = {
         "src/phlo/cli/launcher_link.py",
         "src/phlo/capabilities/orchestrator_reads.py",
         "packages/phlo-dagster/src/phlo_dagster/adapter.py",
-        "packages/phlo-dagster/src/phlo_dagster/cli_materialize.py",
+        "packages/phlo-dagster/src/phlo_dagster/cli_run.py",
         "packages/phlo-airflow/src/phlo_airflow/read_model.py",
         "packages/phlo-airflow/src/phlo_airflow/runs.py",
         "packages/phlo-airflow/src/phlo_airflow/dags.py",

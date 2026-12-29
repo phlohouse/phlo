@@ -1,4 +1,4 @@
-/** Product declarations keep draft identity separate from Dataset publication and SQL execution. */
+/** Product declarations keep draft identity separate from data product publication and SQL execution. */
 import { describe, expect, it } from 'vitest'
 import { productInputSchema, productQuery } from './data-products'
 
@@ -9,7 +9,7 @@ const input = {
   purpose: 'Synthetic fixture release evidence.',
   owner: 'QC Analytics',
   classifications: ['internal'],
-  member_dataset_ids: ['gold.batch_release_metrics', 'silver.qc_results'],
+  member_table_ids: ['gold.batch_release_metrics', 'silver.qc_results'],
 }
 describe('data product boundaries', () => {
   it('accepts distinct members and rejects publication/access fields and duplicate membership', () => {
@@ -24,12 +24,11 @@ describe('data product boundaries', () => {
     expect(
       productInputSchema.safeParse({
         ...input,
-        member_dataset_ids: ['gold.one', 'gold.one'],
+        member_table_ids: ['gold.one', 'gold.one'],
       }).success,
     ).toBe(false)
     expect(
-      productInputSchema.safeParse({ ...input, member_dataset_ids: [] })
-        .success,
+      productInputSchema.safeParse({ ...input, member_table_ids: [] }).success,
     ).toBe(false)
     expect(
       productInputSchema.safeParse({ ...input, product_id: '../outside' })

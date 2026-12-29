@@ -44,7 +44,7 @@ def test_phlo_transform_project(tmp_path: Path, stack: str, extra: str) -> None:
     assert active_transformation_provider(project) == "transform"
     workspace = tomllib.loads((project / "phlo.toml").read_text())
     assert workspace["transform"]["default_materialization"] == "table"
-    assert (project / "transforms").is_dir()
+    assert not (project / "transforms").exists() and (project / "domains").is_dir()
 
 
 def test_dbt_is_the_default_on_lake(tmp_path: Path) -> None:

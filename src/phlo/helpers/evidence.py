@@ -1,6 +1,6 @@
-"""Evidence summary helpers for governed workflow outputs.
+"""Evidence summary helpers for governed pipeline outputs.
 
-EvidenceSummary is a frozen, JSON-serializable record of one workflow
+EvidenceSummary is a frozen, JSON-serializable record of one pipeline
 action's inputs, outputs, checks, lineage, artifacts, and decisions. A
 summary counts as passed only when every check payload reports passed.
 """
@@ -14,7 +14,7 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class EvidenceSummary:
-    """Serializable evidence summary for a workflow or publish action."""
+    """Serializable evidence summary for a pipeline or publish action."""
 
     name: str
     generated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
@@ -41,7 +41,7 @@ class EvidenceSummary:
         }
 
 
-def collect_workflow_evidence(
+def collect_pipeline_evidence(
     *,
     name: str,
     inputs: list[str] | None = None,
@@ -52,7 +52,7 @@ def collect_workflow_evidence(
     decisions: list[dict[str, Any]] | None = None,
     metadata: dict[str, Any] | None = None,
 ) -> EvidenceSummary:
-    """Build an evidence summary for a workflow action."""
+    """Build an evidence summary for a pipeline action."""
     return EvidenceSummary(
         name=name,
         inputs=inputs or [],

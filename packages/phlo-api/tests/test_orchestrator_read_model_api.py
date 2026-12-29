@@ -31,7 +31,7 @@ from phlo_api.api import (
     operation_controls,
     v1_asset_insights,
     v1_assets,
-    v1_branch_workflows,
+    v1_branches,
     v1_jobs,
 )
 from phlo_api.observatory_api import run_action_contract
@@ -172,7 +172,7 @@ class FakeReadModel:
 def airflowish(client, monkeypatch, tmp_path):
     http, *_ = client
     model = FakeReadModel()
-    for module in (v1_assets, v1_jobs, v1_asset_insights, v1_branch_workflows):
+    for module in (v1_assets, v1_jobs, v1_asset_insights, v1_branches):
         monkeypatch.setattr(module, "active_read_model", lambda: model)
 
     async def no_graphql(*args, **kwargs):
@@ -313,7 +313,7 @@ def test_an_asset_several_jobs_can_run_uses_the_first_of_them(airflowish, monkey
     async def main_branch(name):
         return {"name": name, "type": "BRANCH", "hash": "h1"}
 
-    monkeypatch.setattr(v1_branch_workflows, "_reference", main_branch)
+    monkeypatch.setattr(v1_branches, "_reference", main_branch)
     monkeypatch.setattr(model, "list_assets", assets)
     monkeypatch.setattr(model, "list_jobs", jobs)
     estimate = http.get("/api/v1/assets/orders/materialization-estimate?env=prod&mode=latest")
@@ -327,9 +327,9 @@ def test_a_table_store_without_branches_launches_on_its_live_tables(airflowish, 
     async def no_nessie(*_args, **_kwargs):
         raise AssertionError("a project without branches has no Nessie to ask")
 
-    monkeypatch.setattr(v1_branch_workflows, "_nessie", no_nessie)
+    monkeypatch.setattr(v1_branches, "_nessie", no_nessie)
     monkeypatch.setattr(
-        v1_branch_workflows,
+        v1_branches,
         "resolve_capability",
         lambda _kind: SimpleNamespace(support=SimpleNamespace(supports_refs=False)),
     )
@@ -339,7 +339,7 @@ def test_a_table_store_without_branches_launches_on_its_live_tables(airflowish, 
     assert estimate.status_code == 200, estimate.text
     assert (estimate.json()["nessie_ref"], estimate.json()["ref_hash"]) == ("main", None)
     launched = http.post(
-        "/api/v1/assets/orders/materialize?env=prod",
+        "/api/v1/assets/orders/run?env=prod",
         json={
             "idempotency_key": "no-branches",
             "mode": "latest",
@@ -424,7 +424,7 @@ def test_a_partition_that_is_not_there_is_refused(airflowish):
 
     def check(day: str, dry_run: bool = True):
         return http.post(
-            "/api/v1/assets/orders/materialize?env=prod",
+            "/api/v1/assets/orders/run?env=prod",
             json={
                 "idempotency_key": f"check-{day}-{dry_run}",
                 "job_name": "phlo_orders",

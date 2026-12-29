@@ -1,6 +1,6 @@
 """Turn a query into a dbt model of the project.
 
-The model belongs in ``workflows/transforms/dbt/models/queries/<name>.sql`` with
+The model belongs in ``dbt/models/queries/<name>.sql`` with
 a small ``.yml`` describing where it came from. Tables the SQL reads become
 ``ref()`` when dbt builds them and ``source()`` otherwise, so the model keeps its
 lineage and is built again when they change. A table that no dbt source declares gets

@@ -12,12 +12,12 @@ from pathlib import Path
 
 from phlo.capabilities import (
     NamespaceResolverSpec,
+    PipelineValidationSpec,
     SchemaDiscoverySpec,
-    WorkflowValidationSpec,
     clear_capabilities,
     register_capability,
 )
-from phlo.cli.commands import schema_migrate, workflow
+from phlo.cli.commands import pipeline, schema_migrate
 
 
 def test_core_does_not_import_provider_packages() -> None:
@@ -64,24 +64,24 @@ def test_cli_contract_helpers_accept_fake_providers(monkeypatch, tmp_path) -> No
         def resolve_namespace(self, table_name: str) -> str:
             return f"staging.{table_name}"
 
-    monkeypatch.setattr(workflow, "discover_capabilities", lambda: None)
+    monkeypatch.setattr(pipeline, "discover_capabilities", lambda: None)
     monkeypatch.setattr(schema_migrate, "discover_capabilities", lambda: None)
-    clear_capabilities("workflow_validation")
+    clear_capabilities("pipeline_validation")
     clear_capabilities("schema_discovery")
     clear_capabilities("namespace_resolver")
-    register_capability("workflow_validation", WorkflowValidationSpec("fake", FakeValidator()))
+    register_capability("pipeline_validation", PipelineValidationSpec("fake", FakeValidator()))
     register_capability("schema_discovery", SchemaDiscoverySpec("fake", FakeDiscovery()))
     register_capability(
         "namespace_resolver", NamespaceResolverSpec("fake", FakeNamespaceResolver())
     )
     try:
-        workflow._validate_schema_file(str(tmp_path / "schema.py"))
+        pipeline._validate_schema_file(str(tmp_path / "schema.py"))
         assert schema_migrate._find_native_schema("raw.orders", "OrdersSchema") is not None
         assert (
             schema_migrate._resolve_namespace_resolver().resolve_namespace("orders")
             == "staging.orders"
         )
     finally:
-        clear_capabilities("workflow_validation")
+        clear_capabilities("pipeline_validation")
         clear_capabilities("schema_discovery")
         clear_capabilities("namespace_resolver")

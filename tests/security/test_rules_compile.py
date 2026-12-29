@@ -22,8 +22,8 @@ def _warnings(monkeypatch: pytest.MonkeyPatch, resource: str | None) -> list[str
             "policy_id": "read",
             "effect": "allow",
             "principal": {"roles": ["analyst"]},
-            "action": "dataset.read",
-            "resource": {"type": "dataset", "id_pattern": resource},
+            "action": "table.read",
+            "resource": {"type": "table", "id_pattern": resource},
         }
         return CanonicalRBAC.from_configs(
             RolesConfig.from_dict({"version": 1, "roles": {"analyst": {"inherits": []}}}),

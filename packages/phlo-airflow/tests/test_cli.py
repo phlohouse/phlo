@@ -1,4 +1,4 @@
-"""``phlo materialize`` / ``phlo status`` on Airflow: the command they run and what they print."""
+"""``phlo run`` / ``phlo status`` on Airflow: the command they run and what they print."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
         "phlo.orchestrators.partition_keys.last_daily_partition_key", lambda: "2026-12-15"
     )
     calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
-    result = CliRunner().invoke(cli.materialize, ["orders"])
+    result = CliRunner().invoke(cli.run_assets, ["orders"])
     assert result.exit_code == 0, result.output
     assert calls["command"][:6] == [
         "exec",
@@ -63,14 +63,14 @@ def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
         "orders",
     ]
     assert calls["command"][6:8] == ["--partition", "2026-12-15"]
-    assert "Successfully materialized orders" in result.output
+    assert "Successfully ran orders" in result.output
 
 
 def test_range_and_flags_are_passed(scheduler, tmp_path, monkeypatch):
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     calls = scheduler([])
     result = CliRunner().invoke(
-        cli.materialize,
+        cli.run_assets,
         [
             "--select",
             "kind:dbt",
@@ -135,14 +135,14 @@ def test_failed_run_exits_non_zero_and_names_tasks(scheduler):
         ],
         returncode=1,
     )
-    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition"])
     assert result.exit_code == 1
     assert "phlo_orders failed (tasks: materialize)" in result.output
 
 
 def test_json_result(scheduler):
     scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
-    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition", "--json"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition", "--json"])
     payload = json.loads(result.output)
     assert payload["status"] == "success"
     assert payload["data"]["runs"][0]["dag_id"] == "phlo_orders"
@@ -150,14 +150,14 @@ def test_json_result(scheduler):
 
 def test_scheduler_down_is_reported(scheduler):
     scheduler(['service "airflow-scheduler" is not running'], returncode=1)
-    result = CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition"])
     assert result.exit_code != 0
     assert "airflow-scheduler is not available" in result.output
 
 
 def test_bad_tag_is_a_usage_error(scheduler):
     scheduler([])
-    result = CliRunner().invoke(cli.materialize, ["orders", "--tag", "nope"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--tag", "nope"])
     assert result.exit_code == 2
 
 
@@ -192,7 +192,7 @@ def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
         returncode=1,
     )
     monkeypatch.setattr(cli, "_cause_lines", lambda run_id: [f"  Cause: boom in {run_id}"])
-    result = CliRunner().invoke(cli.materialize, ["refunds", "--no-default-partition"])
+    result = CliRunner().invoke(cli.run_assets, ["refunds", "--no-default-partition"])
     assert "Cause: boom in manual__x" in result.output
 
 
@@ -214,12 +214,12 @@ def test_wait_reports_the_publication_commit(scheduler, output_json):
         [{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, PUBLISHED]
     )
     args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
-    result = CliRunner().invoke(cli.materialize, args)
+    result = CliRunner().invoke(cli.run_assets, args)
     assert result.exit_code == 0, result.output
     assert "--wait" in calls["command"]
     if output_json:
         payload = json.loads(result.output)
-        assert payload["reason_code"] == "materialization_published"
+        assert payload["reason_code"] == "run_published"
         assert payload["data"]["publication"]["commit_hash"] == "abc123"
     else:
         assert "Published orders to main at abc123" in result.output
@@ -236,7 +236,7 @@ def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
     }
     scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, blocked], 1)
     args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
-    result = CliRunner().invoke(cli.materialize, args)
+    result = CliRunner().invoke(cli.run_assets, args)
     assert result.exit_code == 1
     if output_json:
         assert json.loads(result.output)["reason_code"] == "approval_required"
@@ -248,7 +248,7 @@ def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
 def test_the_runner_is_told_who_launched(scheduler, monkeypatch):
     monkeypatch.setattr(cli, "_launched_by", lambda: "gareth")
     calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
-    CliRunner().invoke(cli.materialize, ["orders", "--no-default-partition"])
+    CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition"])
     command = calls["command"]
     assert command[command.index("--launched-by") + 1] == "gareth"
 
@@ -276,19 +276,19 @@ def test_the_runner_in_the_scheduler_is_linked_to_this_command(monkeypatch, tmp_
 
 def test_a_full_refresh_takes_no_partition(scheduler):
     calls = scheduler([])
-    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--full-refresh"])
     assert result.exit_code == 0, result.output
     assert "--full-refresh" in calls["command"] and "--partition" not in calls["command"]
 
-    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh", "-p", "2026-01-01"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--full-refresh", "-p", "2026-01-01"])
     assert result.exit_code == 2 and "rebuilds whole tables, not days" in result.output
 
-    result = CliRunner().invoke(cli.materialize, ["orders", "--full-refresh", "--dry-run"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--full-refresh", "--dry-run"])
     assert "Every table that orders selects is rebuilt from scratch" in result.output
 
 
 def test_materialize_refuses_an_asset_together_with_a_selection(scheduler):
     scheduler([])
-    result = CliRunner().invoke(cli.materialize, ["orders", "--select", "stg", "--dry-run"])
+    result = CliRunner().invoke(cli.run_assets, ["orders", "--select", "stg", "--dry-run"])
     assert result.exit_code == 2
     assert "Give ASSET_NAME or --select, not both." in result.output

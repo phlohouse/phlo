@@ -44,7 +44,7 @@ class AirbyteAssetProvider(AssetProviderPlugin):
 
 
 class AirbyteIngestionProvider(IngestionProviderPlugin):
-    """Expose the Airbyte connection decorator to workflow authoring."""
+    """Expose the Airbyte connection decorator to pipeline authoring."""
 
     @property
     def metadata(self) -> PluginMetadata:

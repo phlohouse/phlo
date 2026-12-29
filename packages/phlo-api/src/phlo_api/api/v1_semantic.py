@@ -1,21 +1,19 @@
 """The project's semantic layer over ``/api/v1/semantic``.
 
-Metrics and dimensions come from the project's ``semantic/*.yml``. A query
+Metrics and dimensions come from the project's ``domains/*/metrics/*.yml``. A query
 compiles to the selected (or named) query engine's dialect and runs through
 that engine's read-only path, exactly like a query typed into the Query page,
-so access policies, masking, budgets and audit apply. Without a ``semantic/``
-folder the catalogue says the layer is not configured and queries are refused.
+so access policies, masking, budgets and audit apply. Without any
+file there the catalogue says the layer is not configured and queries are refused.
 """
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
 from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from phlo.capabilities.read_only_query import (
-    ReadOnlyQueryEngine,
     ReadOnlyQueryInvalid,
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
@@ -31,7 +29,6 @@ from phlo.semantic.compiler import (
 )
 from phlo.semantic.definitions import Entity, SemanticLayer, project_semantic_layer
 from phlo.semantic.errors import SemanticError
-from phlo.semantic.rewrite import rewrite_query_sql as rewrite_project_sql
 from phlo.semantic.run import (
     MAX_ROW_LIMIT,
     SemanticEngine,
@@ -41,6 +38,7 @@ from phlo.semantic.sql import parse_semantic_sql
 from pydantic import Field
 
 from phlo_api.api.authentication import get_request_principal
+from phlo_api.api.known_domains import KnownDomains, known_domains, shared_by
 from phlo_api.api.operation_controls import audit_operation, project_root
 from phlo_api.api.v1 import _target
 from phlo_api.errors import BackendUnavailableError, NotFoundError, UnprocessableInputError
@@ -60,6 +58,8 @@ class SemanticDimensionView(WireModel):
 
 class SemanticMetricView(WireModel):
     name: str
+    # The domain that it belongs to, or null when its tables are in several.
+    domain: str | None = None
     type: Literal["simple", "ratio", "derived"]
     label: str | None = None
     description: str | None = None
@@ -75,6 +75,7 @@ class SemanticMeasureView(WireModel):
 
 class SemanticModelView(WireModel):
     name: str
+    domain: str | None = None
     table: str
     label: str | None = None
     description: str | None = None
@@ -137,7 +138,7 @@ def _require_layer() -> SemanticLayer:
     layer = _layer()
     if layer is None:
         raise NotFoundError(
-            "This project has no semantic layer. Define semantic models and metrics in semantic/*.yml."
+            "This project has no semantic layer. Define semantic models and metrics in domains/*/metrics/*.yml."
         )
     return layer
 
@@ -199,10 +200,12 @@ async def v1_semantic_catalog(request: Request, env: Environment) -> SemanticCat
         return SemanticCatalog(
             env=env, configured=False, files=[], models=[], metrics=[], dimensions=[]
         )
-    return catalog_of(layer, env)
+    return catalog_of(layer, env, await known_domains(request, env))
 
 
-def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
+def catalog_of(
+    layer: SemanticLayer, env: Environment, known: KnownDomains | None = None
+) -> SemanticCatalog:
     """What ``layer`` defines, and what each metric can be counted by."""
     references = available_dimensions(layer)
     resolved = {reference: resolve_dimension(layer, reference) for reference in references}
@@ -223,6 +226,11 @@ def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
         )
         for reference, item in resolved.items()
     ]
+    known = known or KnownDomains()
+    places = {
+        model.name: known.of_file(layer.model_sources.get(model.name, ""), [model.table])
+        for model in layer.models
+    }
     compiler = SemanticCompiler(layer)
     metrics = []
     for metric in layer.metrics:
@@ -244,6 +252,8 @@ def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
         metrics.append(
             SemanticMetricView(
                 name=metric.name,
+                domain=known.of_file(layer.metric_sources.get(metric.name, ""), [])
+                or shared_by(places.get(model) for model in models),
                 type=metric.type,
                 label=metric.label,
                 description=metric.description,
@@ -258,6 +268,7 @@ def catalog_of(layer: SemanticLayer, env: Environment) -> SemanticCatalog:
         models=[
             SemanticModelView(
                 name=model.name,
+                domain=places[model.name],
                 table=model.table,
                 label=model.label,
                 description=model.description,
@@ -355,10 +366,3 @@ async def v1_semantic_query(
         rows=result["rows"],
         has_more=result["has_more"],
     )
-
-
-async def rewrite_query_sql(
-    sql: str, engine: ReadOnlyQueryEngine, scope: str, allowed: Callable[[str], None]
-) -> str:
-    """Compile a semantic SELECT with this project's layer; other SQL is unchanged."""
-    return await rewrite_project_sql(sql, engine, scope, project_root(), allowed=allowed)

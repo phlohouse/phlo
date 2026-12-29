@@ -1,4 +1,4 @@
-"""Exercise persistent workflow reload, launching and daemon storage over real gRPC/Postgres.
+"""Exercise persistent pipeline reload, launching and daemon storage over real gRPC/Postgres.
 
 Each test that needs PostgreSQL owns a bounded container of it, so they can run side by side.
 """

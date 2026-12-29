@@ -34,7 +34,7 @@ const state: { access: AdminAccess; now: string; pick?: string } = {
                   {
                     policy_id: 'ask',
                     effect: 'allow',
-                    action: 'dataset.query',
+                    action: 'table.query',
                     resource_type: '*',
                     resource_id_pattern: '*',
                     principal_attribute_names: [],

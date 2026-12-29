@@ -37,7 +37,7 @@ def lakehouse(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _adopt(tmp_path: Path, **kwargs: object) -> tuple[Path, object]:
-    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    destination = tmp_path / "dbt"
     report = adopt_project(FIXTURE, destination, read="snowflake", write="trino", **kwargs)
     return destination, report
 
@@ -143,7 +143,7 @@ def test_cli_adopts_into_the_default_project_folder(lakehouse: Path) -> None:
     assert result.exit_code == 0, result.output
     payload = json.loads(result.stdout)["data"]
     assert payload["from"] == "snowflake" and payload["to"] == "trino"
-    assert (lakehouse / "workflows" / "transforms" / "dbt" / "dbt_project.yml").is_file()
+    assert (lakehouse / "dbt" / "dbt_project.yml").is_file()
 
 
 def test_cli_uses_the_lakehouse_dialect(lakehouse: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -378,7 +378,7 @@ def test_database_is_removed_from_config_in_any_position(
 def test_cli_note_names_a_destination_outside_the_lakehouse(
     lakehouse: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    existing = lakehouse / "workflows" / "transforms" / "dbt"
+    existing = lakehouse / "dbt"
     shutil.copytree(FIXTURE, existing)
     outside = tmp_path / "elsewhere"
     result = CliRunner().invoke(
@@ -386,7 +386,7 @@ def test_cli_note_names_a_destination_outside_the_lakehouse(
     )
     assert result.exit_code == 0, result.output
     notes = json.loads(result.stdout)["data"]["notes"]
-    assert any(f"DBT_PROJECT_DIRS=workflows/transforms/dbt,{outside.resolve()}" in n for n in notes)
+    assert any(f"DBT_PROJECT_DIRS=dbt,{outside.resolve()}" in n for n in notes)
 
 
 def test_a_model_that_would_replace_its_source_table_is_refused() -> None:
@@ -582,7 +582,7 @@ def test_cli_checks_clashes_in_the_federated_schema(
 ) -> None:
     from phlo_dbt import adopt as adopt_api
 
-    shutil.copytree(FIXTURE, lakehouse / "workflows" / "transforms" / "dbt")
+    shutil.copytree(FIXTURE, lakehouse / "dbt")
     seen: dict[str, object] = {}
     original = adopt_api.adopt_project
 
@@ -593,7 +593,7 @@ def test_cli_checks_clashes_in_the_federated_schema(
     monkeypatch.setattr(cli_adopt, "adopt_project", spy)
     result = CliRunner().invoke(
         cli_adopt.adopt_cmd,
-        [str(FIXTURE), "--into", "workflows/transforms/shop", "--to", "trino", "--json"],
+        [str(FIXTURE), "--into", "domains/shop/transform/dbt", "--to", "trino", "--json"],
     )
     assert result.exit_code == 0, result.output
     # Federation is not configured yet, so both possible schemas are checked.
@@ -603,9 +603,9 @@ def test_cli_checks_clashes_in_the_federated_schema(
 @pytest.mark.parametrize(
     ("activated", "shared", "expected"),
     [
-        (["workflows/transforms/dbt"], False, ["raw"]),
-        (["workflows/transforms/other", "workflows/transforms/dbt"], False, ["shop_raw"]),
-        (["workflows/transforms/other", "workflows/transforms/dbt"], True, ["raw"]),
+        (["dbt"], False, ["raw"]),
+        (["domains/other/transform/dbt", "dbt"], False, ["shop_raw"]),
+        (["domains/other/transform/dbt", "dbt"], True, ["raw"]),
     ],
 )
 def test_model_schemas_follow_the_runtime_federation(
@@ -625,7 +625,7 @@ def test_model_schemas_follow_the_runtime_federation(
         dbt_project_paths=[tmp_path / path for path in activated],
     )
     monkeypatch.setattr(dbt_settings, "get_settings", lambda: fake)
-    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    destination = tmp_path / "dbt"
     assert cli_adopt._model_schemas("shop", destination, others=False) == expected
 
 
@@ -659,7 +659,7 @@ def test_cli_portability_reports_hooks_in_config_and_yaml(
 
     from phlo_dbt import settings as dbt_settings
 
-    project = lakehouse / "workflows" / "transforms" / "dbt"
+    project = lakehouse / "dbt"
     shutil.copytree(FIXTURE, project)
     model = project / "models" / "marts" / "order_statuses.sql"
     model.write_text(
@@ -685,7 +685,7 @@ def test_a_failed_adoption_leaves_nothing_behind(
         raise AdoptError("seed properties could not be edited")
 
     monkeypatch.setattr(adopt_module, "_separate_models", broken)
-    destination = tmp_path / "workflows" / "transforms" / "dbt"
+    destination = tmp_path / "dbt"
     with pytest.raises(AdoptError):
         adopt_project(FIXTURE, destination, read="snowflake", write="trino", model_schema="raw")
     assert not destination.exists()

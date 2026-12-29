@@ -160,7 +160,7 @@ def show_hidden(policies: AccessPolicies | None, tables: Tables | None) -> Answe
 
 def _privileges(rule: PolicyRule) -> list[str]:
     """What a rule is called in SQL: SELECT and WRITE for tables, and otherwise its action."""
-    if not fnmatch.fnmatch("dataset", rule.resource_type):
+    if not fnmatch.fnmatch("table", rule.resource_type):
         return [rule.action]
     about_tables: list[str] = [
         privilege.upper()
@@ -171,7 +171,7 @@ def _privileges(rule: PolicyRule) -> list[str]:
 
 
 def _where(rule: PolicyRule) -> str:
-    kind = "" if rule.resource_type in {"*", "dataset"} else f"{rule.resource_type} "
+    kind = "" if rule.resource_type in {"*", "table"} else f"{rule.resource_type} "
     pattern = rule.resource_id_pattern
     if pattern.startswith("env="):
         env, _, rest = pattern.removeprefix("env=").partition("|")

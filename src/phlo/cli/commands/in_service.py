@@ -1,6 +1,6 @@
 """Run a phlo command inside the orchestrator's container.
 
-That container holds the project's credentials, its workflow code and the way
+That container holds the project's credentials, its pipeline code and the way
 to its services, so a command that reads or changes tables runs there.
 """
 

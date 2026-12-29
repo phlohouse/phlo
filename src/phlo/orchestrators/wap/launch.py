@@ -821,7 +821,7 @@ def verify_wap_execution(
             message="Write-Audit-Publish is on and this run was not started by phlo, so it "
             "has no staging branch to write to. Nothing was written.",
             suggestions=[
-                "Start the run with `phlo materialize <asset>` or from the Observatory; "
+                "Start the run with `phlo run <asset>` or from the Observatory; "
                 "a cron or watch on the asset starts its own runs.",
                 "Runs started in the orchestrator's own UI are refused while wap.enabled is true.",
             ],
@@ -856,7 +856,7 @@ def verify_wap_execution(
                     f"this is not the run WAP launch {logical_run_id} started (a "
                     "re-execution, or a run carrying its tags). Nothing was written.",
                     suggestions=[
-                        "Start a new run with `phlo materialize <asset>`; each WAP run "
+                        "Start a new run with `phlo run <asset>`; each WAP run "
                         "stages on a branch of its own."
                     ],
                 )

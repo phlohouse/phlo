@@ -17,7 +17,7 @@ local source database. It does not depend on another example's runtime state.
 |---|---|
 | Sources | Local PostgreSQL (`docker-compose.yml`, port 10332) seeded by `scripts/seed_postgres.py --stage base\|update`; a tiny replay HTTP server (`scripts/carrier_api.py`) serving per-carrier per-day event scans; one CSV file per warehouse |
 | Ingestion | One `phlo.ingest.sling` incremental stream (`updated_at` watermark); five `phlo.ingest.dlt` assets: two carrier feeds merging on `event_id` with different polling cadences, warehouse scans merging on `scan_id`, and two `partitioned=False` reference merges (carrier directory, SLA terms) |
-| Transforms | Repeated Python transform folders (`orders/transforms`, `carriers/transforms`, `warehouses/transforms`, `control_tower/transforms`) registering real Dagster assets discovered straight from workflow modules; results land in Iceberg through the `phlo_iceberg` helpers (`ensure_table` + `pandera_to_iceberg` + `merge_to_table`) |
+| Transforms | Repeated Python transform folders (`orders/transforms`, `carriers/transforms`, `warehouses/transforms`, `control_tower/transforms`) registering real Dagster assets discovered straight from pipeline modules; results land in Iceberg through the `phlo_iceberg` helpers (`ensure_table` + `pandera_to_iceberg` + `merge_to_table`) |
 | Convergence | Explicit cross-folder dependencies: the control-tower grid depends on orders, carriers, and warehouses outputs at once |
 | Quality | Blocking `quality_checks` gate unknown-carrier references at carrier ingestion; the orders status-regression gate runs in the first Python transform (Sling assets expose no quality hook - see Platform notes); canonical-state ordering rejects ambiguous timestamp ties; labeled failure fixtures each break exactly one invariant |
 | Orchestration | 20-minute order increments, hourly ATLAS vs four-hourly CORSAIR carrier polls, nightly reference refresh, daily marts, weekly WAP reconciliation; all schedules stopped |
@@ -29,16 +29,16 @@ local source database. It does not depend on another example's runtime state.
 scripts/generate_fixtures.py        deterministic fixtures: orders, carrier scans, warehouse CSVs, references, labeled failures
 scripts/carrier_api.py              replay HTTP server serving carrier scan fixtures
 scripts/seed_postgres.py            seeds the source PostgreSQL (--stage base|update)
-workflows/schemas/                  Pandera contracts (Series[datetime] temporal fields)
-workflows/orders/                   Sling replication of public.orders
-workflows/orders/transforms/        version collapse + status-regression gate -> order_current_state
-workflows/carriers/                 DLT carrier feeds + reference tables
-workflows/carriers/transforms/      feed unification, exception queue, coverage
-workflows/warehouses/               DLT warehouse scan CSVs
-workflows/warehouses/transforms/    dwell pairing, unclosed-scan anomalies
-workflows/control_tower/transforms/ cross-domain shipment grid
-workflows/control_tower/transforms/dbt/   central dbt project: canonical_shipment_state, transit_duration, sla_mart
-workflows/schedules/                six stopped Dagster schedules
+domains/shared/schemas.py                  Pandera contracts (Series[datetime] temporal fields)
+domains/orders/                   Sling replication of public.orders
+domains/orders/transform/        version collapse + status-regression gate -> order_current_state
+domains/carriers/                 DLT carrier feeds + reference tables
+domains/carriers/transform/      feed unification, exception queue, coverage
+domains/warehouses/               DLT warehouse scan CSVs
+domains/warehouses/transform/    dwell pairing, unclosed-scan anomalies
+domains/control_tower/transform/ cross-domain shipment grid
+domains/control_tower/transform/dbt/   central dbt project: canonical_shipment_state, transit_duration, sla_mart
+domains/shared/schedules/                six stopped Dagster schedules
 tests/                              fast deterministic contract/failure tests
 ```
 
@@ -47,7 +47,7 @@ tests/                              fast deterministic contract/failure tests
 The carriers and warehouses domains both naturally produce a per-shipment
 exception view, and both initially registered an asset named
 `shipment_exceptions`. Duplicate asset keys collide because the framework
-merges definitions from every workflow module. The name stays in the carriers
+merges definitions from every pipeline module. The name stays in the carriers
 domain - carrier-reported exceptions are the operational source of truth the
 control tower reacts to - while the warehouses view was renamed to
 `warehouse_scan_exceptions`. The resolution is documented in both modules'
@@ -88,19 +88,19 @@ uv run phlo doctor
 Materialize every asset in dependency order:
 
 ```bash
-uv run phlo materialize dlt_carrier_directory
-uv run phlo materialize dlt_sla_terms
-uv run phlo materialize sling_shipments_orders
-uv run phlo materialize dlt_carrier_events_atlas --partition 2026-08-10
-uv run phlo materialize dlt_carrier_events_corsair --partition 2026-08-10
-uv run phlo materialize dlt_warehouse_scans --partition 2026-08-10
-uv run phlo materialize order_current_state
-uv run phlo materialize carrier_events_unified
-uv run phlo materialize shipment_exceptions
-uv run phlo materialize carrier_coverage
-uv run phlo materialize warehouse_dwell
-uv run phlo materialize warehouse_scan_exceptions
-uv run phlo materialize control_tower_shipment_grid
+uv run phlo run dlt_carrier_directory
+uv run phlo run dlt_sla_terms
+uv run phlo run sling_shipments_orders
+uv run phlo run dlt_carrier_events_atlas --partition 2026-08-10
+uv run phlo run dlt_carrier_events_corsair --partition 2026-08-10
+uv run phlo run dlt_warehouse_scans --partition 2026-08-10
+uv run phlo run order_current_state
+uv run phlo run carrier_events_unified
+uv run phlo run shipment_exceptions
+uv run phlo run carrier_coverage
+uv run phlo run warehouse_dwell
+uv run phlo run warehouse_scan_exceptions
+uv run phlo run control_tower_shipment_grid
 uv run phlo dbt compile
 ```
 
@@ -108,7 +108,7 @@ Then prove incremental replication picks up exactly the delta:
 
 ```bash
 uv run python scripts/seed_postgres.py --stage update
-uv run phlo materialize sling_shipments_orders   # only rows newer than updated_at watermark
+uv run phlo run sling_shipments_orders   # only rows newer than updated_at watermark
 ```
 
 ## Expected results

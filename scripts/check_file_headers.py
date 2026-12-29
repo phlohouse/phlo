@@ -42,7 +42,7 @@ def has_header(path: Path) -> bool:
         return bool(lines[0].lstrip().startswith("#"))
     first = lines[1].lstrip() if len(lines) > 1 and lines[0].startswith("#!") else lines[0].lstrip()
     if path.suffix == ".sql":
-        return first.startswith("--")
+        return first.startswith(("--", "{#"))
     return first.startswith(("/*", "//"))
 
 

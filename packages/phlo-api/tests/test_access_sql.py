@@ -45,7 +45,7 @@ _POLICIES = """\
 version: 1
 policies:
 - {policy_id: admins, effect: allow, principal: {roles: [admin]}, action: '*', resource: {type: '*', id_pattern: '*'}}
-- {policy_id: analysts, effect: allow, principal: {roles: [analyst]}, action: dataset.query, resource: {type: '*', id_pattern: '*'}}
+- {policy_id: analysts, effect: allow, principal: {roles: [analyst]}, action: table.query, resource: {type: '*', id_pattern: '*'}}
 """
 
 

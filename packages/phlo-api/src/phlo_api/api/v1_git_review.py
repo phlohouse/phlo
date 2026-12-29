@@ -10,6 +10,7 @@ from typing import Literal, cast
 from urllib.parse import quote
 
 import httpx
+from phlo.project_layout import CHECKS, is_part
 from pydantic import Field
 
 from phlo_api.api.v1_audit_proposals import AssetAuditProposal
@@ -72,7 +73,7 @@ def project_git_review_config() -> GitReviewConfig:
 def _source_path(proposal: AssetAuditProposal) -> str:
     path = proposal.file_path
     if (
-        not path.startswith("workflows/quality/")
+        not is_part(path, CHECKS)
         or "\\" in path
         or any(part in {"", ".", ".."} for part in path.split("/"))
     ):

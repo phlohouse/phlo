@@ -19,7 +19,7 @@ part you replace.
 ┌──────────────────────────── domain pack ─────────────────────────────┐
 │ vocabulary   sources      extraction   contracts   dbt     analysis  │
 │ domain/__init__  domain/sources.py  domain/extraction.py            │
-│ workflows/schemas/*          workflows/transforms/dbt/*             │
+│ domains/*/schemas.py       dbt/*             │
 │ domain/analysis.py           domain/report.html.j2                  │
 └───────────────────────────────┬──────────────────────────────────────┘
                                 │ rows and tables
@@ -60,20 +60,20 @@ Write readers that return plain dictionaries. They may read a generated pull,
 a local file or an API. Raise a clear error when the input is missing. Do not
 validate here; the contract does that.
 
-### 3. Contracts — `workflows/schemas/monitoring.py`
+### 3. Contracts — `domains/monitoring/schemas.py`
 
 Write one Pandera model per raw table. Encode what must be true: unique ids,
 allowed values, ranges, a unit that matches the measure. These models are used
 by both the local runner and the orchestrator's validation check.
 
-### 4. Ingestion assets — `workflows/ingestion/monitoring.py`
+### 4. Ingestion assets — `domains/monitoring/ingest/monitoring.py`
 
 Wrap each reader in `@phlo.ingest.dlt` with a table name, unique key, owner,
 consumers and its contract. Keep the function a thin adapter: read, return a
 `dlt.resource`, done. If a source is disabled, say why in the module rather
 than failing at runtime.
 
-### 5. Evidence and marts — `workflows/transforms/dbt/`
+### 5. Evidence and marts — `dbt/`
 
 Point `models/sources.yml` at the raw tables. Build the smallest useful
 chain: staging (typed and limited), daily/monthly aggregates, and the mart

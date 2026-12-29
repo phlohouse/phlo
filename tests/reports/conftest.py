@@ -86,10 +86,12 @@ class Project:
         (self.root / "phlo.yaml").write_text(f"name: shop\n{text}", encoding="utf-8")
 
     def report(self, name: str, text: str, settings: str | None = None) -> None:
-        (self.root / "reports").mkdir(exist_ok=True)
-        (self.root / "reports" / f"{name}.md").write_text(text, encoding="utf-8")
+        (self.root / "domains/shared/reports").mkdir(parents=True, exist_ok=True)
+        (self.root / "domains/shared/reports" / f"{name}.md").write_text(text, encoding="utf-8")
         if settings is not None:
-            (self.root / "reports" / f"{name}.yml").write_text(settings, encoding="utf-8")
+            (self.root / "domains/shared/reports" / f"{name}.yml").write_text(
+                settings, encoding="utf-8"
+            )
 
     def table(self, relation: str) -> None:
         register_capability(

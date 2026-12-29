@@ -234,7 +234,7 @@ class TransformEvent(HookEvent):
         event = TransformEvent(
             event_type="transform.end",
             tool="dbt",
-            project_dir="/app/workflows/transforms/dbt",
+            project_dir="/app/dbt",
             target="prod",
             model_names=["stg_users", "dim_users"],
             status="success",

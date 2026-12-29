@@ -327,7 +327,7 @@ sections.test = false
 
 [publish]
 # ReleaseX creates version PRs only. Publication is owned by the build-once
-# release-promotion.yml workflow (ADR 0068), never ReleaseX's build/publish path.
+# release-promotion.yml pipeline (ADR 0068), never ReleaseX's build/publish path.
 enabled = false
 provider = "uv"
 repository = "pypi"

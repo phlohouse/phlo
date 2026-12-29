@@ -1,4 +1,4 @@
-"""``phlo materialize`` and ``phlo status`` when Airflow is the orchestrator.
+"""``phlo run`` and ``phlo status`` when Airflow is the orchestrator.
 
 Both run ``python -m phlo_airflow.runs`` in the ``airflow-scheduler``
 container, which has the project, Airflow's database and the credentials,
@@ -117,7 +117,7 @@ def _cause_lines(run_id: str) -> list[str]:
     return [*lines, hint]
 
 
-@click.command(cls=PhloCommand, help="Materialize assets by running their Airflow DAGs.")
+@click.command("run", cls=PhloCommand, help="Run assets, each in its Airflow DAG.")
 @click.argument("asset_name", required=False)
 @click.option(
     "-p",
@@ -164,7 +164,7 @@ def _cause_lines(run_id: str) -> list[str]:
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @starts_runs
-def materialize(
+def run_assets(
     asset_name: str | None,
     partition: str | None,
     partition_range: str | None,
@@ -279,7 +279,7 @@ def _run(
             )
         )
     elif returncode == 0:
-        click.echo(f"\nSuccessfully materialized {selection}")
+        click.echo(f"\nSuccessfully ran {selection}")
     else:
         _report_failed_runs(failed)
     if collector.outcome and not output_json:
@@ -308,8 +308,8 @@ backfill = backfill_command(_backfill)
 
 def _reason_code(returncode: int, outcome: dict[str, Any] | None) -> str:
     if outcome is not None:
-        return "materialization_published" if outcome.get("published") else outcome["reason_code"]
-    return "materialization_failed" if returncode else "materialization_completed"
+        return "run_published" if outcome.get("published") else outcome["reason_code"]
+    return "run_failed" if returncode else "run_completed"
 
 
 def _report_outcome(selection: str, outcome: dict[str, Any]) -> None:
@@ -404,7 +404,7 @@ def _show_dry_run(
                     "argv": command,
                 },
                 status="planned",
-                reason_code="materialization_planned",
+                reason_code="run_planned",
             )
         )
     else:
@@ -443,7 +443,7 @@ class _RunEvents:
 
     def _print(self, kind: str, record: dict[str, Any]) -> None:
         if kind == "plan":
-            click.echo(f"Materializing {self.selection} ({len(record['runs'])} run(s))...")
+            click.echo(f"Running {self.selection} ({len(record['runs'])} run(s))...")
             if record.get("full_refresh"):
                 assets = [asset for run in record["runs"] for asset in run["assets"]]
                 click.echo(f"Rebuilding from scratch: {', '.join(assets)}")

@@ -63,12 +63,12 @@ class TestCommandClassification:
     def test_resource_mapping(self) -> None:
         """Commands should map to correct resources."""
         for cmd in MUTATION_COMMANDS:
-            assert COMMAND_RESOURCE_MAP[cmd] == "dataset"
+            assert COMMAND_RESOURCE_MAP[cmd] == "table"
 
     def test_action_mapping(self) -> None:
         """Commands should map to correct actions."""
-        assert COMMAND_ACTION_MAP["postgres.query"] == "dataset.query"
-        assert COMMAND_ACTION_MAP["postgres.dump"] == "dataset.manage"
-        assert COMMAND_ACTION_MAP["postgres.restore"] == "dataset.manage"
-        assert COMMAND_ACTION_MAP["postgres.vacuum"] == "dataset.manage"
-        assert COMMAND_ACTION_MAP["postgres"] == "dataset.query"
+        assert COMMAND_ACTION_MAP["postgres.query"] == "table.query"
+        assert COMMAND_ACTION_MAP["postgres.dump"] == "table.manage"
+        assert COMMAND_ACTION_MAP["postgres.restore"] == "table.manage"
+        assert COMMAND_ACTION_MAP["postgres.vacuum"] == "table.manage"
+        assert COMMAND_ACTION_MAP["postgres"] == "table.query"

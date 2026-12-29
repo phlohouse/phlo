@@ -71,7 +71,7 @@ def run(
     _reset(output)
 
     def assets() -> tuple[tuple[object, type, str], ...]:
-        from workflows.ingestion.youtube import asset_specs
+        from domains.youtube.ingest.youtube import asset_specs
 
         return asset_specs()
 

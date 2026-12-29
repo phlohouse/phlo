@@ -517,7 +517,7 @@ def run_command(command: tuple[str, ...]) -> None:
     \b
     Examples:
       phlo host run -- phlo status
-      phlo host run -- phlo materialize dlt_orders --partition 2026-01-31
+      phlo host run -- phlo run dlt_orders --partition 2026-01-31
       phlo host run -- bash
     """
     project = awake()

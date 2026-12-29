@@ -1,3 +1,5 @@
+"""The product events are read, checked and modelled as the project says."""
+
 from __future__ import annotations
 
 import json
@@ -11,12 +13,12 @@ import pandas as pd
 import pytest
 from phlo_dlt import get_ingestion_assets
 
+from domains.product_analytics import schedules
+from domains.product_analytics.checks.events import validate_events, validate_freshness
+from domains.product_analytics.ingest.saas import normalize_event, read_paginated_events
+from domains.product_analytics.schemas.events import EventsSchema
 from scripts.generate_fixtures import generate
 from scripts.replay_server import ReplayHandler, serve
-from workflows.product_analytics import schedules
-from workflows.product_analytics.ingestion.saas import normalize_event, read_paginated_events
-from workflows.product_analytics.quality.events import validate_events, validate_freshness
-from workflows.product_analytics.schemas.events import EventsSchema
 
 
 def fixture(tmp_path: Path) -> Path:
@@ -112,7 +114,7 @@ def test_assets_and_schedules_have_differentiated_contracts() -> None:
 
 
 def test_models_preserve_order_and_optional_schema_field() -> None:
-    root = Path("workflows/product_analytics/transforms/dbt/models")
+    root = Path("domains/product_analytics/transform/dbt/models")
     flattened = (root / "flattened_events.sql").read_text(encoding="utf-8")
     sessions = (root / "sessions.sql").read_text(encoding="utf-8")
     assert "experiment_variant" in flattened

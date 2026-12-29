@@ -3,7 +3,7 @@
 - phlo: a command typed in a folder below the project stops and names the project's folder, instead of answering as if the project had no settings or tables
 - phlo: a name set twice in one block of `phlo.yaml` is an error; before, the last one won without a word
 - phlo: `phlo config validate` finds misspelled keys under `api`, `infrastructure` and `infrastructure.network`, a container naming pattern that cannot work, and a `format_version` that needs a newer phlo, and warns about a misspelled block
-- phlo: a workflow setting is no longer replaced by a shell variable that happens to have its name, such as `PATH` or `USER`; use `PHLO_SETTINGS__<NAME>`
+- phlo: a pipeline setting is no longer replaced by a shell variable that happens to have its name, such as `PATH` or `USER`; use `PHLO_SETTINGS__<NAME>`
 - phlo: `phlo secrets set` keeps a new project's secrets readable until you turn encryption on
 
 ### Fixed
@@ -16,7 +16,7 @@
 - phlo: `env:` gives `true`, lists and mappings as JSON, and leaves out a name without a value
 - phlo: `phlo init` makes a project that installs in folders called `My Shop`, `café`, `123` or like a package
 - phlo: `phlo services add` turns on again what the service needs, such as postgres for pgweb after `phlo services remove postgres`
-- phlo: `phlo workflow check` no longer fails on schema files and helpers beside the workflows
+- phlo: `phlo pipeline check` no longer fails on schema files and helpers beside the pipelines
 - phlo: a service, Docker or Podman that does not answer gives an error with what to do, and `| head` no longer ends in a traceback
 - phlo: `phlo services logs`, `restart` and `stop` name a service that the project does not have
 - phlo: `phlo backup schedule disable` and `phlo services boot disable` work on a computer without cron

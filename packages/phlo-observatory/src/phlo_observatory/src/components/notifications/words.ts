@@ -4,7 +4,7 @@ import { eventName } from '@/components/incidents/events'
 import { reasonStory } from '@/components/activity/reason'
 import type { AlertItem, NotificationItem } from '@/lib/data/api/notifications'
 import type { Env } from '@/lib/data/types'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 function alertLink(item: AlertItem, env: Env) {
   const search = { env }

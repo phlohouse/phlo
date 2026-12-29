@@ -6,7 +6,7 @@ import { runBars, stepTicks } from '@/lib/marks'
 import { isPast, isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { moment, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
-import { JobName, useJobName } from '@/components/pipelines/job-name'
+import { JobName, useJobName } from '@/components/jobs/job-name'
 import { are, counted, number, tableName, tablesAndFiles } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
@@ -36,7 +36,7 @@ import type * as React from 'react'
 import type { Fact } from '@/components/ui/facts'
 import type { ActivityRange, ReasonDetail } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
-import type { NameOfJob } from '@/components/pipelines/job-name'
+import type { NameOfJob } from '@/components/jobs/job-name'
 
 /** How to get to the ones around it, and back to the list. */
 export type Steps = {

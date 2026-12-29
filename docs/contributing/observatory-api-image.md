@@ -25,7 +25,7 @@ workspace installs such extras when the container starts.
 Install `phlo-dlt` in the Dagster code-location and run images too. The unlocked
 Dagster image installs it through `phlo[defaults]`. For a lock-aware project,
 declare `phlo-dlt` in the project's runtime dependencies, update its lockfile,
-and rebuild Dagster. API-only installation cannot register an uploaded workflow
+and rebuild Dagster. API-only installation cannot register an uploaded pipeline
 in another process.
 
 The Python `phlo-transform` provider is not the native engine. In a project
@@ -51,18 +51,19 @@ The build cannot validate a binary supplied only by a later runtime mount.
 Native model discovery also runs in the Dagster code location. Declare
 `phlo-transform` in that project's runtime dependencies, update its lockfile,
 and rebuild and reload the location. Give its runtime access to the approved
-GNU-compatible engine, `transforms/phlo.toml`, and the model source tree.
+GNU-compatible engine, `phlo.toml`, and the model source tree.
 Installing the API extra alone does not declare models in Dagster. Discovery
 and draft storage do not require a configured query endpoint; compilation and
 preview do.
 
-`phlo services init` and `start` prepare three private authoring directories:
-`.phlo/uploads`, `contracts/uploads`, and `workflows/uploads`. They also prepare `inbox` and `workflows/files`, which hold
-the CSV files of tables made in Observatory and the description of each table.
+`phlo services init` and `start` prepare two private authoring directories:
+`.phlo/uploads` and `contracts/uploads`. They also prepare `inbox`, which holds
+the CSV files of tables made in Observatory, and `domains`, which holds what
+Observatory writes: loads, models, checks, metrics and reports.
 Those two are project source, so anyone who can read the project can read them.
 The API mounts only these subtrees writable in addition to
 its existing state, audit, settings, and log directories. The project root and
-unrelated workflow and contract files remain read-only. Existing directory
+unrelated contract files remain read-only. Existing directory
 permissions and ownership are not changed. Symlinked authoring directories are
 rejected. Do not replace these mounts with a writable project-root mount.
 
@@ -72,7 +73,7 @@ bytes and generated definitions. If a remote code location runs as another
 identity, provision access explicitly rather than making uploads world-readable.
 Keep the same project-tree paths visible to its code-location and run containers.
 After destination preparation, Dagster must reload the configured location to
-discover `workflows/uploads/<id>.py` and its generated contract.
+discover `domains/uploads/ingest/<id>.py` and its generated contract.
 
 The API's candidate client connects to `trino:8080` inside Compose. Override
 `PHLO_API_TRINO_HOST` and `PHLO_API_TRINO_PORT` for a different internal primary
@@ -96,7 +97,7 @@ uv run --locked python scripts/verify_observatory_authoring_image.py \
 
 The probe creates a disposable project and uses the generated API mounts under
 the current UID. It retains and verifies two asymmetric CSV rows, authors the
-contract and workflow, saves and reads a native SQL draft, and rejects unrelated
+contract and pipeline, saves and reads a native SQL draft, and rejects unrelated
 definition writes. A second installed container reads the retained CSV and
 imports the generated ingestion module. To check your actual Dagster image's
 provider installation, add `--worker-image YOUR_DAGSTER_IMAGE`.
@@ -115,7 +116,7 @@ make this check pass.
 1. Upload `id,label` with rows `7,retained` and `19,synthetic` in **Data → Tables**.
    Verify the retained original bytes and review `id` as integer, `label` as
    string, with both non-nullable.
-2. Prepare a unique destination. Verify the immutable contract and workflow in
+2. Prepare a unique destination. Verify the immutable contract and pipeline in
    the shared project tree, and confirm the Dagster location reload succeeds.
 3. Plan the candidate load. Review and confirm its current recipe and plan hash.
    Wait for the isolated Dagster run to finish, then preview the candidate.

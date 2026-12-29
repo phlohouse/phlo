@@ -305,7 +305,7 @@ import numpy as np
 import phlo
 import pyarrow as pa
 
-from workflows.schemas.scale import ScaleEventSchema
+from domains.scale.schemas import ScaleEventSchema
 
 ROWS_PER_PARTITION = {workload.rows_per_partition}
 BATCH_ROWS = 100_000
@@ -356,7 +356,7 @@ from __future__ import annotations
 import dlt
 import phlo
 
-from workflows.schemas.scale import ScaleReferenceSchema
+from domains.scale.schemas import ScaleReferenceSchema
 
 
 @phlo.ingest.dlt(
@@ -471,15 +471,15 @@ if __name__ == "__main__":
 
 def write_workload(project_dir: Path, workload: Workload) -> None:
     """Write the schemas, ingestion assets, dbt project files and probe into a project."""
-    workflows = project_dir / "workflows"
+    pipelines = project_dir / "domains"
     write = _write_text
-    write(workflows / "schemas" / "scale.py", schema_module())
-    package = workflows / "ingestion" / "scale"
+    write(pipelines / "scale" / "schemas.py", schema_module())
+    package = pipelines / "scale" / "ingest"
     write(package / "__init__.py", '"""Scale benchmark ingestion assets."""\n')
     write(package / f"{EVENTS_TABLE}.py", events_module(workload))
     for index in range(workload.ingestion_assets):
         write(package / f"{small_asset_name(index)}.py", small_asset_module(index, workload))
-    models = workflows / "transforms" / "dbt" / "models" / "scale"
+    models = pipelines / "transforms" / "dbt" / "models" / "scale"
     write(models / "sources.yml", dbt_sources(workload))
     for index in range(workload.dbt_models):
         write(models / f"{dbt_model_name(index)}.sql", dbt_model(index, workload))
@@ -506,7 +506,7 @@ def parse_probe(output: str) -> dict[str, Any]:
 def recent_errors(project_dir: Path, limit: int = 5) -> list[str]:
     """Return the last error events from the project's structured logs.
 
-    ``phlo materialize`` keeps the run's output in these logs and prints only
+    ``phlo run`` keeps the run's output in these logs and prints only
     a short hint, so a failed step is reported with the errors behind it.
     """
     errors: list[str] = []
@@ -565,7 +565,7 @@ class Stack:
     def materialize(self, args: Sequence[str], *, timeout: int) -> float:
         """Materialize a selection and return its wall time."""
         started = time.perf_counter()
-        self.phlo(["materialize", *args], timeout=timeout)
+        self.phlo(["run", *args], timeout=timeout)
         return time.perf_counter() - started
 
 

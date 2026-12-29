@@ -87,8 +87,8 @@ def lake(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         v1_workbooks,
-        "create_workflow_with_provider",
-        lambda **asked: WorkbooksAuthoringProvider().create_workflow(
+        "create_pipeline_with_provider",
+        lambda **asked: WorkbooksAuthoringProvider().create_pipeline(
             project_root=asked["project_root"], request=asked
         ),
     )
@@ -152,7 +152,7 @@ def test_a_new_layout_writes_the_source_and_keeps_the_workbook(visits):
     view = ask(visits, "GET", "/visits")
     assert view["written"] == [
         "stencils/visits.stencil.yaml",
-        "workflows/ingestion/workbooks/visits.py",
+        "domains/workbooks/ingest/visits.py",
     ]
     assert [table["asset_id"] for table in view["tables"]] == [
         "files_visits",

@@ -24,26 +24,26 @@ import yaml
 from phlo_dbt.discovery import find_dbt_projects, get_dbt_project_dir
 from phlo_dlt import get_ingestion_assets
 
-from scripts.generate_fixtures import AGING_HORIZON, generate
-from workflows.finance.ingest import read_invoices  # noqa: F401 - registers assets
-from workflows.finance.quality import assert_amounts_positive, assert_known_deals_only
-from workflows.finance.schemas import InvoiceSchema
-from workflows.operations.ingest import read_incidents  # noqa: F401 - registers assets
-from workflows.operations.quality import (
+from domains.finance.checks import assert_amounts_positive, assert_known_deals_only
+from domains.finance.ingest import read_invoices  # noqa: F401  # reason: registers assets
+from domains.finance.schemas import InvoiceSchema
+from domains.operations.checks import (
     assert_resolution_consistency,
     assert_severity_vocabulary,
 )
-from workflows.operations.schemas import IncidentSchema
-from workflows.sales.ingest import read_deals  # noqa: F401 - registers assets
-from workflows.sales.quality import assert_deal_ids_unique, assert_stage_in_pipeline
-from workflows.sales.schemas import DealSchema
+from domains.operations.ingest import read_incidents  # noqa: F401  # reason: registers assets
+from domains.operations.schemas import IncidentSchema
+from domains.sales.checks import assert_deal_ids_unique, assert_stage_in_pipeline
+from domains.sales.ingest import read_deals  # noqa: F401  # reason: registers assets
+from domains.sales.schemas import DealSchema
+from scripts.generate_fixtures import AGING_HORIZON, generate
 
 EXAMPLE_ROOT = Path(__file__).resolve().parents[1]
 FINDINGS_PATH = EXAMPLE_ROOT / "FEDERATION_FINDINGS.md"
 DOMAIN_DBT_DIRS = {
-    "sales": EXAMPLE_ROOT / "workflows/sales/transforms/dbt",
-    "finance": EXAMPLE_ROOT / "workflows/finance/transforms/dbt",
-    "operations": EXAMPLE_ROOT / "workflows/operations/transforms/dbt",
+    "sales": EXAMPLE_ROOT / "domains/sales/transform/dbt",
+    "finance": EXAMPLE_ROOT / "domains/finance/transform/dbt",
+    "operations": EXAMPLE_ROOT / "domains/operations/transform/dbt",
 }
 
 
@@ -222,10 +222,10 @@ def test_ingestion_assets_carry_differentiated_contracts() -> None:
 
 
 def test_schedules_distinct_and_default_to_stopped() -> None:
-    from workflows.finance import schedules as finance_schedules
-    from workflows.operations import schedules as operations_schedules
-    from workflows.sales import schedules as sales_schedules
-    from workflows.schedules import federation
+    from domains.finance import schedules as finance_schedules
+    from domains.operations import schedules as operations_schedules
+    from domains.sales import schedules as sales_schedules
+    from domains.shared.schedules import federation
 
     registered = (
         sales_schedules.sales_domain_daily_schedule,
@@ -269,7 +269,7 @@ def test_default_activation_picks_first_lexicographic_project(
     """
     monkeypatch.delenv("DBT_PROJECT_DIR", raising=False)
     monkeypatch.chdir(EXAMPLE_ROOT)
-    assert get_dbt_project_dir() == EXAMPLE_ROOT / "workflows/finance/transforms/dbt"
+    assert get_dbt_project_dir() == EXAMPLE_ROOT / "domains/finance/transform/dbt"
 
 
 def test_explicit_activation_selects_exactly_one_project(
@@ -298,7 +298,7 @@ def test_probe_script_reports_the_boundary() -> None:
         assert relative.relative_to(EXAMPLE_ROOT).as_posix() in stdout
     assert "ACTIVE" in stdout
     assert "single-active-project" in stdout
-    assert "workflows/finance/transforms/dbt ACTIVE" in stdout
+    assert "domains/finance/transform/dbt ACTIVE" in stdout
 
 
 # ---------------------------------------------------------------------------
@@ -435,8 +435,8 @@ def test_cross_project_refs_resolve_through_no_single_manifest() -> None:
 def test_findings_file_records_verified_boundary_and_product_work() -> None:
     assert FINDINGS_PATH.exists(), "FEDERATION_FINDINGS.md must stay committed"
     text = FINDINGS_PATH.read_text("utf-8")
-    assert "workflows/finance/transforms/dbt" in text
-    assert "workflows/operations/transforms/dbt" in text
+    assert "domains/finance/transform/dbt" in text
+    assert "domains/operations/transform/dbt" in text
     lowered = text.lower()
     for topic in ("multi-manifest", "namespaced", "lineage", "unresolved"):
         assert topic in lowered, f"missing product-work topic: {topic}"
@@ -466,9 +466,9 @@ def test_multi_project_activation_builds_all_three_domains(monkeypatch) -> None:
         "DBT_PROJECT_DIRS",
         ",".join(
             [
-                "workflows/sales/transforms/dbt",
-                "workflows/finance/transforms/dbt",
-                "workflows/operations/transforms/dbt",
+                "domains/sales/transform/dbt",
+                "domains/finance/transform/dbt",
+                "domains/operations/transform/dbt",
             ]
         ),
     )

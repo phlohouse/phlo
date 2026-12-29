@@ -378,9 +378,7 @@ function Live({
       {failed ? (
         <Notice strip tone="bad">
           {sentence(step.said ?? 'Its tables were not built again.')}
-          <CommandLine
-            command={`phlo materialize --select ${step.assets.join(',')}`}
-          />
+          <CommandLine command={`phlo run --select ${step.assets.join(',')}`} />
         </Notice>
       ) : null}
       <LiveTables

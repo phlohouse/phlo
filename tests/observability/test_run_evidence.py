@@ -1863,9 +1863,9 @@ def test_observation_persists_provider_resources_and_catalog_change() -> None:
     "resource_identity",
     [
         None,
-        {"resource_type": "dataset", "resource_id": "raw.orders", "tenant": "other"},
+        {"resource_type": "table", "resource_id": "raw.orders", "tenant": "other"},
         {
-            "resource_type": "dataset",
+            "resource_type": "table",
             "resource_id": "raw.orders",
             "tenant": "project",
             "attributes": {"classification": 7},

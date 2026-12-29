@@ -118,7 +118,7 @@ function RunsPage() {
               }
               options={rangeOptions}
             />
-            <Link to="/pipelines" search={{ env }} className={buttonVariants()}>
+            <Link to="/jobs" search={{ env }} className={buttonVariants()}>
               <PlayIcon /> Run something
             </Link>
           </>

@@ -44,7 +44,7 @@ target-version = "py312"
 select = ["E", "F", "I"]
 
 [tool.setuptools.packages.find]
-include = ["scripts*", "workflows*"]
+include = ["scripts*", "domains*"]
 """
 
 
@@ -57,7 +57,7 @@ def _rendered_pyproject(project_name: str, contract: dict) -> str:
     dev = tuple(contract["rendered_dependencies"]["dev"])
     return _RENDERED_PYPROJECT.format(
         project_name=project_name,
-        description=f"{project_name} lakehouse workflows",
+        description=f"{project_name} lakehouse",
         dependencies=_rendered_requirement_lines(runtime, "    "),
         dev_dependencies=_rendered_requirement_lines(dev, "    "),
     )
@@ -81,8 +81,8 @@ class RetailFilesTemplate:
             "pyproject.toml",
             "README.md",
             ".gitignore",
-            "workflows/ingestion/retail/files.py",
-            "workflows/transforms/dbt/",
+            "domains/retail/ingest/files.py",
+            "dbt/",
             "scripts/generate_fixtures.py",
             "tests/test_retail_files.py",
             "data/",
@@ -94,7 +94,7 @@ class RetailFilesTemplate:
             "phlo services start --profile observability",
             "phlo doctor",
             "uv run python scripts/generate_fixtures.py --scale default",
-            "phlo materialize retail_wap_job --partition 2025-01-15",
+            "phlo run retail_wap_job --partition 2025-01-15",
         ),
     )
 

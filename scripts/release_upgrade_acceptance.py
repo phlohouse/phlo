@@ -302,6 +302,8 @@ def _installed(project: Path, env: dict[str, str]) -> str:
 
 
 def _materialize(project: Path, env: dict[str, str], partition: str) -> None:
+    # Releases before 0.21 keep the code in workflows/ and call the command differently.
+    command = "materialize" if (project / "workflows").is_dir() else "run"
     _run(
         [
             "uv",
@@ -309,7 +311,7 @@ def _materialize(project: Path, env: dict[str, str], partition: str) -> None:
             "--frozen",
             "--no-sync",
             "phlo",
-            "materialize",
+            command,
             "dlt_events",
             "--partition",
             partition,

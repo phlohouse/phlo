@@ -49,7 +49,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr("phlo.application.discovery.discover_capabilities", lambda: None)
     monkeypatch.setattr(
         "phlo.orchestrators.selection.get_active_orchestrator",
-        lambda: SimpleNamespace(load_user_workflows=lambda: None),
+        lambda: SimpleNamespace(load_user_pipelines=lambda: None),
     )
     (tmp_path / "phlo.yaml").write_text(
         yaml.safe_dump(

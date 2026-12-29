@@ -2,7 +2,7 @@
 
 ``phlo dbt adopt PATH`` copies a dbt project written for another warehouse
 (Snowflake, BigQuery, Databricks, Postgres, DuckDB) into the project's
-``workflows/transforms/dbt`` and makes it run on the lakehouse's query engine:
+``dbt`` and makes it run on the lakehouse's query engine:
 
 - the copy leaves out build output, installed packages and credentials
   (``target/``, ``dbt_packages/``, ``logs/``, ``profiles.yml``, ``.env``);

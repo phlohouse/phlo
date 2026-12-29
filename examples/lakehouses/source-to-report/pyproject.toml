@@ -35,11 +35,11 @@ source-to-report = "source_to_report.cli:main"
 youtube-insights = "source_to_report.youtube.runner:main"
 
 [project.entry-points."phlo.plugins.assets"]
-source_to_report = "workflows.plugin:SourceToReportAssets"
+source_to_report = "domains.youtube.ingest.plugin:SourceToReportAssets"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["source_to_report*", "workflows*"]
+include = ["source_to_report*", "domains*"]
 
 [tool.setuptools.package-data]
 "source_to_report.domain" = ["*.html.j2", "*.css"]
