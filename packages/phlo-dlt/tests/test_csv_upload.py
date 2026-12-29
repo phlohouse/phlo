@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import runpy
 from datetime import date
 from types import SimpleNamespace
 
@@ -67,6 +68,17 @@ def test_authoring_is_immutable_and_only_writes_narrow_generated_paths(artifact)
         author_csv_upload(root, {"manifest": changed})
     assert json.loads((root / result["files"][0]).read_text())["review_version"] == 4
     assert not (root / "pyproject.toml").exists()
+
+
+def test_the_file_that_authoring_writes_registers_its_load(artifact):
+    root, manifest = artifact
+    result = author_csv_upload(root, {"manifest": manifest})
+    clear_ingestion_assets()
+    try:
+        runpy.run_path(str(root / result["files"][1]))
+        assert [asset.key for asset in get_ingestion_assets()] == ["dlt_reviewed_upload"]
+    finally:
+        clear_ingestion_assets()
 
 
 def test_scoped_upload_registration_preserves_physical_relation_and_legacy_keys(artifact):
