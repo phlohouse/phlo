@@ -701,12 +701,13 @@ def look_at_an_empty_shop(reader: Reader) -> None:
 # A shop made with this phlo must still work after an update. It is the first that leaves
 # the packages it adds free to move on: with an older one, Observatory stays pinned to the
 # version it was added at. Move it on only when an update is meant to need more than UPDATE
-# does.
+# does: since then the project's code moved to a folder for each domain.
 OLDER_PHLO = "e7e2aa3d7a7172070ba5730beebc3a43d7328048"
 VERSION = re.compile(r'^(version = "\d+\.\d+\.)(\d+)"', re.M)
 UPDATE = """uv run phlo services stop
 uv lock --upgrade
 uv sync
+uv run phlo migrate domains --write
 uv run phlo services start"""
 
 
