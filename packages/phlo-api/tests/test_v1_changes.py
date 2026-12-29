@@ -176,6 +176,20 @@ def test_a_change_cannot_be_edited_into_more_than_its_record_holds(
     assert client.get(url).json()["contents"][0]["before"] == BEFORE
 
 
+def test_what_a_change_left_out_counts_towards_what_its_record_holds(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _queries_become_models(monkeypatch)
+    client = authenticated_client("operator")
+    aside = {"name": "repeat", "sql": "select 3 -- " + "x" * 100}
+    new = {"name": "weeks", "sql": "select 1 as id", "left_out": [aside]}
+    monkeypatch.setattr(records, "MAX_TEXT", 100)
+    refused = client.post("/api/v1/changes/new-model?env=dev", json=new)
+    assert refused.status_code == 422, refused.text
+    assert "too much for one change" in refused.text
+    assert client.get("/api/v1/changes?env=dev").json()["items"] == []
+
+
 def test_the_first_change_that_goes_live_drops_the_kept_lists(
     root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

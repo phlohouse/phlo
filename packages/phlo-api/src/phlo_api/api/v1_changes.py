@@ -714,8 +714,12 @@ def _audit(auth: dict[str, Any], what: str, change: Change, **said: Any) -> None
     )
 
 
-def _refuse_too_much(files: list[ChangedFile]) -> None:
-    """Refuse more than a change's record can hold: it could not be read again."""
+def _refuse_too_much(files: Sequence[ChangedFile], left_out: Sequence[LeftOut]) -> None:
+    """Refuse more than a change's record can hold: it could not be read again.
+
+    What it left out is in the same record.
+    """
+    files = [*files, *(file for item in left_out for file in item.files)]
     text = sum(len((file.before or "").encode()) + len(file.content.encode()) for file in files)
     if len(files) > records.MAX_FILES or text > records.MAX_TEXT:
         raise UnprocessableInputError("This is too much for one change. Make several of it.")
@@ -739,7 +743,7 @@ async def write_change(
     auth, person = require_scope(request, _WRITES), _person(request)
     enforce_rate_limit(auth["subject"], "changes.write")
     root = project_root()
-    _refuse_too_much(files)
+    _refuse_too_much(files, left_out)
 
     def write() -> dict[str, Any]:
         for file in files:
@@ -794,6 +798,7 @@ async def _add(
         fresh = [item for item in left_out if item.model not in known]
         # What was there already is never pushed out by what is new.
         change.left_out = [*kept, *fresh][: records.MAX_MODELS]
+        _refuse_too_much(change.files, change.left_out)
 
     return await _altered(request, change_id, "add", alter)
 
@@ -808,7 +813,7 @@ def _put_in(change: Change, models: list[str], files: list[ChangedFile]) -> None
     if len(change.models) + len(models) > records.MAX_MODELS:
         raise UnprocessableInputError(f"A change can hold {records.MAX_MODELS} models.")
     _name_files(change)
-    _refuse_too_much([*change.files, *files])
+    _refuse_too_much([*change.files, *files], change.left_out)
     change.also = [*change.also, *models]
     change.files = [*change.files, *files]
 
@@ -996,7 +1001,7 @@ async def v1_change_edit(
                 except PhloConfigError as exc:
                     raise ConflictError(_said(exc)) from exc
             file.content = (body.contents or {}).get(file.path, file.content)
-        _refuse_too_much(change.files)
+        _refuse_too_much(change.files, change.left_out)
         if body.note is not None:
             change.note = body.note.strip()
 

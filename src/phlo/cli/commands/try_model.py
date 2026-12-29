@@ -114,8 +114,7 @@ def _runs(record: TryRecord) -> list[str]:
         lines.append(line)
         if asset["error"]:
             lines.extend(f"      {part}" for part in asset["error"].strip().splitlines())
-        if asset["instead"]:
-            named = asset["instead"]
+        if named := asset.get("instead"):
             lines.append(f"      Did you mean {named['use']} instead of {named['column']}?")
         unsaid = [name for name in asset["failed_checks"] if name not in (asset["error"] or "")]
         lines.extend(f"      test failed: {check}" for check in unsaid)
