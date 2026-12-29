@@ -19,7 +19,6 @@ from phlo_ducklake import (
     plugin,
     resource,
     revisions,
-    sizes,
 )
 
 
@@ -93,23 +92,37 @@ def test_ducklake_revisions_timestamp_parsing() -> None:
     assert parsed == datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
 
 
-def test_ducklake_sizes_distinguishes_data_and_delete_files() -> None:
-    executed: list[str] = []
+def test_ducklake_sizes_distinguishes_data_and_delete_files(store: Any, tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
 
-    class FakeConn:
-        def execute(self, sql: str, *args: Any) -> Any:
-            executed.append(sql)
-            return SimpleNamespace(fetchall=list)
-
-    sizes.lake_size(
-        FakeConn(),
-        "__ducklake_metadata_lake",
-        cutoff=datetime(2026, 12, 1, tzinfo=UTC),
-        table_names=None,
+    schema = pa.schema([("id", pa.int64()), ("label", pa.string())])
+    store.ensure_table(table_name="raw.orders", schema=schema)
+    parquet_path = tmp_path / "orders.parquet"
+    pq.write_table(
+        pa.table(
+            {"id": list(range(50)), "label": [f"row-{i}" for i in range(50)]},
+            schema=schema,
+        ),
+        parquet_path,
     )
-    joined = "\n".join(executed)
-    assert "1 AS is_data FROM" in joined and "ducklake_data_file" in joined
-    assert "0 AS is_data FROM" in joined and "ducklake_delete_file" in joined
+    store.append_parquet(table_name="raw.orders", data_path=parquet_path)
+
+    before = store.lake_size(older_than_hours=24, table_names=["raw.orders"])
+    assert len(before.tables) == 1
+    before_tbl = before.tables[0]
+    assert before_tbl.table == "raw.orders"
+    assert before_tbl.files == 1
+    assert before_tbl.bytes > 0
+
+    # Deleting rows above the inlining threshold writes a delete file:
+    # bytes increase while active data-file count stays 1.
+    store.delete_rows(table_name="raw.orders", predicate="id < 20")
+    after = store.lake_size(older_than_hours=24, table_names=["raw.orders"])
+    assert len(after.tables) == 1
+    after_tbl = after.tables[0]
+    assert after_tbl.files == 1
+    assert after_tbl.bytes > before_tbl.bytes
 
 
 def test_ducklake_catalogue_move_unmake_drops_postgres_schema(
