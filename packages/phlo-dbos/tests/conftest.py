@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import ctypes
+import gc
 import logging
 import os
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from concurrent.futures import thread as executor
@@ -187,13 +189,26 @@ def leaving(monkeypatch) -> Iterator[type[Left]]:
                 outcome.set_exception(SystemExit())
     # And so would a launch that asks DBOS for ever how such a unit ended, or whoever follows it.
     followers = {thread for thread in threading.enumerate() if "(follow)" in thread.name}
-    for thread in (set(executor._threads_queues) | followers) - before:
-        if thread.is_alive() and thread.ident is not None:
-            ctypes.pythonapi.PyThreadState_SetAsyncExc(
-                ctypes.c_ulong(thread.ident), ctypes.py_object(SystemExit)
-            )
-    for thread in followers - before:
-        thread.join(timeout=5)
+    ending = (set(executor._threads_queues) | followers) - before
+    # Python loses an exception that reaches a thread inside a garbage collection callback,
+    # which Hypothesis has, and pytest then fails the test for it. So collect none meanwhile.
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        for thread in ending:
+            if thread.is_alive() and thread.ident is not None:
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(
+                    ctypes.c_ulong(thread.ident), ctypes.py_object(SystemExit)
+                )
+        for thread in followers - before:
+            thread.join(timeout=5)
+        # One that waits for work gets it only when Python ends, so do not wait for them all.
+        soon = time.monotonic() + 0.5
+        for thread in ending:
+            thread.join(timeout=max(0.0, soon - time.monotonic()))
+    finally:
+        if collecting:
+            gc.enable()
 
 
 class Branches:

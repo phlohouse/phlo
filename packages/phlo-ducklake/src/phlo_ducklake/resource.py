@@ -1513,6 +1513,13 @@ def _pair_columns(
                 suggestions=[f"Rename or drop the column {found[0]!r}, then roll back"],
             )
         if found is None:
+            taken = next((pair for pair in pairs if pair[1].lower() == column.lower()), None)
+            if taken is not None:
+                raise PhloConfigError(
+                    message=f"Column {column!r} was dropped since snapshot {version}, and "
+                    f"{taken[0]!r} has its name now, so the table cannot be rolled back to it",
+                    suggestions=[f"Give the column {taken[1]!r} another name, then roll back"],
+                )
             again.append((column, kind))
         pairs.append((column, found[0] if found else column))
     return pairs, again
