@@ -140,8 +140,13 @@ def trouble(kind: str, day: date) -> None:
             print(_late_order(database, day, file))
         elif kind == "bad-item":
             item = f"{_order_id(day, 1)}-1"
-            database.execute("update order_items set quantity = -1 where item_id = ?", (item,))
-            print(f"{day}  item {item} now has a quantity of -1")
+            database.execute(
+                "update order_items set quantity = -abs(quantity) where item_id = ?", (item,)
+            )
+            [(quantity,)] = database.execute(
+                "select quantity from order_items where item_id = ?", (item,)
+            )
+            print(f"{day}  item {item} now has a quantity of {quantity}")
         elif kind == "missing-payments":
             file.rename(file.with_suffix(".late"))
             print(f"{day}  the payment file did not arrive")
@@ -184,7 +189,9 @@ def repair() -> None:
     """Put right what the shop itself can: a bad quantity and a payment file that was late."""
     database = connect()
     with database:
-        fixed = database.execute("update order_items set quantity = 1 where quantity < 1").rowcount
+        fixed = database.execute(
+            "update order_items set quantity = -quantity where quantity < 1"
+        ).rowcount
     database.close()
     arrived = [file.rename(file.with_suffix(".csv")) for file in SOURCE.glob("payments/*.late")]
     print(f"Repaired {fixed} items, and {len(arrived)} payment files arrived.")

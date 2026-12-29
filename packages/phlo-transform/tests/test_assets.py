@@ -1115,6 +1115,54 @@ def test_a_broken_model_fails_with_its_readers_and_no_others(
     assert outcomes[-1].status == "failure" and ran == []
 
 
+def test_a_mistake_that_shows_only_in_the_run_stops_its_model_and_readers_alone(
+    tmp_path, monkeypatch, transform_settings, fake_workspace
+) -> None:
+    staging, orders = fake_workspace.models
+    broken = replace(staging, name="analytics.bad")
+    reader = replace(orders, name="analytics.on_bad", depends_on=("analytics.bad",))
+    workspace = replace(fake_workspace, models=(staging, orders, broken, reader))
+    monkeypatch.setattr(assets_module, "load_workspace", lambda *args, **kwargs: workspace)
+    refusal = {"severity": "error", "message": "unknown column `nme`", "path": "analytics.bad"}
+    ran: list[list[str]] = []
+
+    def answer(binary, args, **kwargs):
+        if args[0] != "run":
+            return {}, _invocation()
+        chosen = [arg for arg in args if arg.startswith("analytics.")]
+        ran.append(chosen)
+        if "analytics.bad" in chosen or "analytics.on_bad" in chosen:
+            found = {**refusal, "models": ["analytics.bad"]}
+            return {"blocked": True, "diagnostics": [found]}, _invocation(returncode=1)
+        models = [{"model": name, "status": "passed"} for name in chosen]
+        tests = [{"test": fake_workspace.tests[0].name, "status": "passed"}]
+        return {"status": "passed", "models": models, "tests": tests}, _invocation()
+
+    monkeypatch.setattr(assets_module, "run_json", answer)
+    specs = {spec.key: spec for spec in build_workspace_asset_specs(tmp_path, transform_settings)}
+    group = specs["bad"].run.group.fn
+
+    ended = {
+        key: next(item for item in items if isinstance(item, MaterializeResult))
+        for key, items in group(FakeRuntimeContext(), frozenset(specs)).outcomes.items()
+    }
+    assert {key: item.status for key, item in ended.items()} == {
+        "stg_orders": "success",
+        "orders": "success",
+        "bad": "failure",
+        "on_bad": "failure",
+    }
+    assert ended["bad"].metadata["error"] == "analytics.bad cannot be built: unknown column `nme`"
+    assert "analytics.on_bad reads analytics.bad" in ended["on_bad"].metadata["error"]
+    assert ran[1:] == [["analytics.stg_orders", "analytics.orders"]]
+
+    # Without one that can be built, it is the run that fails.
+    ran.clear()
+    with pytest.raises(PhloConfigError, match="unknown column `nme`"):
+        group(FakeRuntimeContext(), frozenset({"bad", "on_bad"}))
+    assert len(ran) == 1
+
+
 def test_a_test_of_a_source_is_a_check_of_the_first_model_that_reads_it(
     tmp_path, monkeypatch, transform_settings, fake_workspace
 ) -> None:
