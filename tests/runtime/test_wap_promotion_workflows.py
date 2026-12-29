@@ -611,8 +611,19 @@ def test_promote_wap_runs_terminalizes_failed_and_canceled_runs_and_settles_aban
     assert store.promoted == []
 
 
+@pytest.mark.parametrize(
+    ("approval_assets", "expected_required_by"),
+    [
+        (None, ["approval_policy_unavailable"]),
+        (frozenset({"marts/orders"}), ["asset:marts/orders"]),
+    ],
+)
 def test_promote_wap_runs_approval_gate_holds_run_and_unreadable_policy_fails_closed(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    approval_assets: frozenset[str] | None,
+    expected_required_by: list[str],
 ) -> None:
     transcript: list[str] = []
     catalog = _FakeCatalog({"main": "h-main-1", "pipeline-run-appr": "h-src-a"}, transcript)
@@ -622,21 +633,19 @@ def test_promote_wap_runs_approval_gate_holds_run_and_unreadable_policy_fails_cl
     run.asset_selection = ["marts/orders"]
     store = _FakeRunStore([run], {"phys-a": []}, transcript)
 
-    # Approval policy with None assets fails closed; explicit asset policy also holds the run.
-    for policy in (
-        wap_promotion.approval_policy(None),
-        wap_promotion.approval_policy(frozenset({"marts/orders"})),
-    ):
-        caplog.clear()
-        with caplog.at_level("INFO"):
-            wap_promotion.promote_wap_runs(store, cursor=None, approval_policy=policy)
-        assert "wap_run_processing_failed" not in caplog.text
-        assert "'blocked': 1" in caplog.text
-        assert catalog.branches["main"] == "h-main-1"
-        assert store.promoted == []
-        rep = evidence.read_report("appr")
-        assert rep is not None
-        assert rep["status"] in {"promotion_pending", "promotion_blocked"}
+    policy = wap_promotion.approval_policy(approval_assets)
+    with caplog.at_level("INFO"):
+        wap_promotion.promote_wap_runs(store, cursor=None, approval_policy=policy)
+
+    assert "wap_run_processing_failed" not in caplog.text
+    assert "'blocked': 1" in caplog.text
+    assert catalog.branches["main"] == "h-main-1"
+    assert store.promoted == []
+    rep = evidence.read_report("appr")
+    assert rep is not None
+    assert rep["status"] == "promotion_blocked"
+    assert rep["failure_reason"] == "approval_required"
+    assert rep["approval"]["required_by"] == expected_required_by
 
 
 def test_promote_wap_runs_settles_after_max_reconciliation_attempts(
