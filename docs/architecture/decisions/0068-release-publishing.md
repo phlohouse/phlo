@@ -56,7 +56,7 @@ reconciliation was red on 21 of 21 runs.
    and distributions. The publish job stays inline in that file, on
    `refs/heads/main`, in the `pypi` environment (amended 2026-12-29: a project
    that was new to PyPI uploads first, from its own `pypi-<project>` environment
-   in the same file). PyPI trusted publishers and the
+   in the same file, after the tag). PyPI trusted publishers and the
    cosign identity `…/release-promotion.yml@refs/heads/main` are bound to it.
 4. **Resume, never rebuild silently.** Every publish step first reads what is
    already public. A file or tag that exists with the tested digest is skipped.

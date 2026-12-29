@@ -41,10 +41,10 @@ continues only for the exact merge commit of that PR. Then it:
    amd64 (blocking) and arm64 (reported, never blocking). Its three parts (the
    core journey, the fresh Observatory install and the retained-volume upgrade)
    run on separate runners, and one job merges and validates their evidence;
-3. attests build provenance for the distributions;
-4. creates the `v<version>` tag on the release commit;
-5. uploads the distributions to PyPI through trusted publishing (the projects
-   with their own environment went first, right after the golden path);
+3. creates the `v<version>` tag on the release commit;
+4. uploads the projects that have their own environment to PyPI;
+5. attests build provenance for all the distributions, and uploads the rest of
+   them to PyPI through trusted publishing;
 6. tags each tested image digest with the version, then signs and verifies it
    with keyless cosign;
 7. publishes the GitHub release with the changelog section, `bom.json` and the

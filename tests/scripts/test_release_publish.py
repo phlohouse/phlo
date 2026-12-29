@@ -149,6 +149,25 @@ def test_tag_is_created_once_and_must_name_the_release_commit(tmp_path: Path) ->
         publish.publish_tag(release, Recorder(remote_tag="b" * 40))
 
 
+def test_the_tag_command_checks_the_tag_and_the_changelog_before_any_upload(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("## [phlo 0.19.0](x)\n")
+    command = ["tag", "--candidate", str(candidate(tmp_path)), "--changelog", str(changelog)]
+    runner = Recorder()
+    monkeypatch.setattr(publish, "run", runner)
+    assert publish.main(command) == 1
+    assert "no section for 0.19.1" in capsys.readouterr().err
+    assert not runner.ran("git", "push")
+    changelog.write_text("## [phlo 0.19.1](x)\n\n### Fixed\n- fix\n")
+    assert publish.main(command) == 0
+    assert len(runner.ran("git", "push")) == 1
+    monkeypatch.setattr(publish, "run", Recorder(remote_tag="b" * 40))
+    assert publish.main(command) == 1
+    assert "not release commit" in capsys.readouterr().err
+
+
 def test_annotated_tag_peels_to_commit_sha(tmp_path: Path) -> None:
     release = publish.Release(candidate(tmp_path))
     tag_obj = "c" * 40

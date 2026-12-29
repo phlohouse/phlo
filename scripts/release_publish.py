@@ -588,6 +588,11 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser(
         "own-environments", help="Print the projects that upload from their own environment."
     )
+    tag_command = commands.add_parser(
+        "tag", help="Create the release tag, or stop if it names another commit."
+    )
+    tag_command.add_argument("--candidate", type=Path, required=True)
+    tag_command.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
     project_command = commands.add_parser(
         "publish-project", help="Upload one project from its own environment."
     )
@@ -618,6 +623,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"release={'true' if selected else 'false'}")
         elif args.command == "own-environments":
             print(f"projects={json.dumps(own_environment_projects())}")
+        elif args.command == "tag":
+            release = Release(args.candidate)
+            # A changelog without this version stops the release here, before anything is public.
+            release_notes(release, args.changelog, args.candidate.parent / "release-notes.md")
+            publish_tag(release, run)
         elif args.command == "publish-project":
             publish_project(Release(args.candidate), args.project, run, pypi_files)
         else:

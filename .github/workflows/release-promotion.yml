@@ -91,8 +91,37 @@ jobs:
       sha: ${{ needs.select.outputs.sha }}
       rehearsal: false
 
-  publish-project:
+  # Before any upload: a tag that names another commit stops the whole release.
+  tag:
     needs: [select, security, build]
+    name: release / tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-tag-${{ needs.build.outputs.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: release-set-${{ needs.build.outputs.sha }}
+          path: candidate
+      - name: Create the release tag, or accept an identical one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh auth setup-git
+          python3 scripts/release_publish.py tag --candidate candidate
+
+  publish-project:
+    needs: [select, security, build, tag]
     name: release / publish ${{ matrix.project }}
     strategy:
       fail-fast: false
@@ -101,6 +130,9 @@ jobs:
     environment: pypi-${{ matrix.project }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Not the release-publish group: it holds one waiting job, so it would cancel the
+    # other projects. Two runs that overlap take turns on each project, and the second
+    # finds the first one's files public.
     concurrency:
       group: release-publish-${{ matrix.project }}
       cancel-in-progress: false
@@ -124,7 +156,7 @@ jobs:
         run: python3 scripts/release_publish.py publish-project --candidate candidate --project "$PROJECT"
 
   publish:
-    needs: [select, security, build, publish-project]
+    needs: [select, security, build, tag, publish-project]
     name: release / publish
     environment: pypi
     runs-on: ubuntu-latest
@@ -175,7 +207,7 @@ jobs:
 
   arm64:
     name: release / report arm64 smoke
-    needs: [select, security, build, publish-project, publish]
+    needs: [select, security, build, tag, publish-project, publish]
     # arm64 smoke never blocks a release (ADR 0068); a red one opens an issue.
     if: always() && needs.select.outputs.release == 'true'
     runs-on: ubuntu-latest
