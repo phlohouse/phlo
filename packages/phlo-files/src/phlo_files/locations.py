@@ -43,6 +43,8 @@ FSSPEC_SCHEMES = {
     "sftp": "sftp",
 }
 IMAP_SCHEMES = {"imap", "imaps"}
+# What Office keeps beside a document while somebody has it open.
+_LOCK_FILE = "~$"
 SUPPORTED_SCHEMES = sorted({*FSSPEC_SCHEMES, *IMAP_SCHEMES})
 
 # Short credential names accepted for each kind of location, mapped to dlt's.
@@ -319,7 +321,7 @@ class FsspecLocation:
             folders[:] = [name for name in folders if not name.startswith(".")]
             for name in names:
                 file = Path(folder) / name
-                if name.startswith(".") or not file.is_file():
+                if name.startswith((".", _LOCK_FILE)) or not file.is_file():
                     continue
                 details = file.stat()
                 modified = datetime.fromtimestamp(details.st_mtime, UTC)
@@ -341,6 +343,8 @@ class FsspecLocation:
             return
         for item in glob_files(self.fs, self.url, "**", fetch_file_info=True):
             modified = item.get("modification_date")
+            if str(item["file_name"]).startswith(_LOCK_FILE):
+                continue
             size = item.get("size_in_bytes")
             path = str(item["relative_path"])
             yield ListedFile(

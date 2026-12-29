@@ -31,7 +31,9 @@ class RowAssetRequest:
     engine's policies, WAP and evidence. ``table_schema`` is a pyarrow schema
     and every row is a mapping of its columns (``fn`` returns None when
     there is nothing to load); the table is upserted on
-    ``unique_key``. ``options`` takes the scheduling and policy arguments the
+    ``unique_key``. With ``replace``, the rows are the whole table: each load
+    takes the place of every row before it, and no rows (an empty iterable,
+    not None) leaves an empty table. ``options`` takes the scheduling and policy arguments the
     ``phlo.ingest`` decorators share: ``cron``, ``pii``, ``retention``,
     ``approve``, ``owner``, ``consumers``, ``sla``, ``freshness_hours``,
     ``layer``, ``namespace``, ``capabilities``, ``max_runtime_seconds``,
@@ -45,6 +47,7 @@ class RowAssetRequest:
     asset_key: str
     group: str
     description: str | None = None
+    replace: bool = False
     options: Mapping[str, Any] = field(default_factory=dict)
 
 

@@ -129,6 +129,7 @@ uv run phlo backfill --resume
 | --- | --- |
 | A CSV file you have | [Turn a file into a table](set-up-observatory-locally.md#turn-a-file-into-a-table) in Observatory, without code |
 | Files in a folder or bucket | [Load files](load-files.md) |
+| Excel workbooks with the same layout, such as forms | [Load Excel workbooks](load-excel-workbooks.md) |
 | A database | `@phlo.ingest.sling`, as in [Copy tables from another database](copy-tables-from-a-database.md). |
 | Fivetran or Airbyte | [Sync Fivetran connections](sync-fivetran-connections.md), [Sync Airbyte connections](sync-airbyte-connections.md) |
 | Anything Python can read | Return a list of dicts, a DataFrame, or a `dlt.resource` from the function above. |

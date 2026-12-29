@@ -15679,7 +15679,7 @@
     "entry_point_groups": 14,
     "entry_points": 70,
     "hook_event_types": 12,
-    "http_routes": 348,
+    "http_routes": 360,
     "python_api_names": 59
   },
   "entry_points": {
@@ -16147,6 +16147,18 @@
     "POST /api/v1/uploads/samples/orders",
     "GET /api/v1/wap/runs",
     "POST /api/v1/wap/runs/{logical_run_id}/approval",
+    "GET /api/v1/workbook-editor/{path}",
+    "GET /api/v1/workbooks",
+    "POST /api/v1/workbooks/look",
+    "DELETE /api/v1/workbooks/{name}",
+    "GET /api/v1/workbooks/{name}",
+    "POST /api/v1/workbooks/{name}",
+    "PUT /api/v1/workbooks/{name}",
+    "POST /api/v1/workbooks/{name}/files",
+    "GET /api/v1/workbooks/{name}/files/{filename}",
+    "GET /api/v1/workbooks/{name}/files/{filename}/content",
+    "POST /api/v1/workbooks/{name}/files/{filename}/set-aside",
+    "POST /api/v1/workbooks/{name}/load",
     "GET /health"
   ],
   "packages": [

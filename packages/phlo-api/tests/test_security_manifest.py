@@ -19,6 +19,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal, Principal
 from phlo.security.adapters import EnforcementResult
+from phlo.security.reader import Reader
 from starlette.requests import Request
 
 from phlo_api.main import app
@@ -600,6 +601,32 @@ def test_production_allowed_principal_reaches_handler(monkeypatch, tmp_path) -> 
     response = TestClient(app).get("/api/v1/config", headers={})
     assert response.status_code == 200
     assert response.json() == {"name": "development"}
+
+
+@pytest.mark.parametrize("part", ["page", "words", "pdf"])
+def test_a_report_is_opened_by_whoever_it_is_shared_with_and_no_role_is_needed(
+    monkeypatch, tmp_path, part
+) -> None:
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    (tmp_path / "phlo.yaml").write_text(
+        "name: shop\nenvironments: {prod: {dagster_location: prod, nessie_ref: main}}\n",
+        encoding="utf-8",
+    )
+
+    def ask(**claims) -> int:
+        nobody = AuthPrincipal("bo", "user", claims=claims)
+        _production_enforcement(monkeypatch, principal=nobody, backend=_Backend(allowed=False))
+        for module in ("api.operation_controls", "api.v1_reports"):
+            monkeypatch.setattr(f"phlo_api.{module}.get_request_principal", lambda _: nobody)
+        reader = Reader(frozenset({"bo"}), frozenset(), frozenset())
+        access = SimpleNamespace(may_give_access=lambda: False)
+        monkeypatch.setattr("phlo_api.api.v1_reports.reader_of", lambda _: reader)
+        monkeypatch.setattr("phlo_api.api.v1_reports.access_of", lambda *_: access)
+        return TestClient(app).get(f"/api/v1/reports/sales/{part}?env=prod").status_code
+
+    # The report's own list answers, and there is no such report.
+    assert ask() == 404
+    assert ask(scope="project:write") == 403
 
 
 def test_production_explicit_optional_authorization_starts_with_a_warning(monkeypatch) -> None:

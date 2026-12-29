@@ -36,6 +36,15 @@ const MoreKinds = () => (
   </>
 )
 
+const whatNext: Record<Exclude<SourceKind['flow'], 'fields'>, string> = {
+  'csv-table':
+    'You choose a file, look at its columns, and phlo makes a table of it.',
+  'file-upload':
+    'You choose a file and look at its columns. phlo makes a table of it on a branch, and others see it once someone merges that branch.',
+  workbooks:
+    'You choose one workbook and show phlo where its values are. phlo then loads every workbook with that layout.',
+}
+
 export function SourceKindPicker({
   kinds,
   onUpload,
@@ -118,11 +127,7 @@ export function SourceKindPicker({
             <SourceKindForm key={kind.id} kind={kind} />
           ) : (
             <Block title="What happens next">
-              <Said>
-                {flow === 'csv-table'
-                  ? 'You choose a file, look at its columns, and phlo makes a table of it.'
-                  : 'You choose a file and look at its columns. phlo makes a table of it on a branch, and others see it once someone merges that branch.'}
-              </Said>
+              <Said>{whatNext[flow]}</Said>
             </Block>
           )}
         </>

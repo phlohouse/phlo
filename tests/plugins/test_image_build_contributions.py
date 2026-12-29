@@ -274,6 +274,8 @@ def test_an_extended_image_of_a_release_is_built_again_when_something_is_added(
     assert one["image"].startswith("${COMPOSE_PROJECT_NAME:-phlo}/svc:")
     # Compose builds only an image that it does not have, so the name has to change.
     assert one["image"] != two["image"]
+    # A setting that a package reads in its build changes what is built too.
+    assert _generated(service, output, {"ENGINE_REF": "def456"})["image"] != two["image"]
 
 
 def test_an_image_without_phlo_is_pulled_whatever_phlo_is(tmp_path: Path) -> None:

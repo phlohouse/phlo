@@ -309,7 +309,7 @@ class DLTIngestionProvider(IngestionProviderPlugin):
             group=request.group,
             partitioned=False,
             allow_empty=True,  # The function says so itself, by returning None.
-            merge_strategy="merge",
+            merge_strategy="replace" if request.replace else "merge",
             validate=False,
             **dict(request.options),
         )

@@ -8,7 +8,7 @@ source-identity normalization that redacts query credentials.
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, ClassVar
 
 import dlt
 import pandas as pd
@@ -144,6 +144,40 @@ def test_replace_writes_all_of_the_load_over_the_table_at_once(tmp_path) -> None
 
     assert _replace(tmp_path, TableStoreStub()) == {"rows_inserted": 2, "rows_deleted": 5}
     assert written == [["alpha", "beta"]]
+
+
+@pytest.mark.parametrize(
+    ("declared", "policy"), [(("name", "shade"), "additive"), (("shade",), "strict")]
+)
+def test_a_replaced_table_gains_only_columns_that_are_declared(tmp_path, declared, policy) -> None:
+    class TableStoreStub:
+        support = SimpleNamespace(schema_policies=frozenset({"strict", "additive"}))
+        asked: ClassVar[list[str]] = []
+
+        def ensure_table(self, *, schema_policy, **_kwargs):
+            self.asked.append(schema_policy)
+
+        def overwrite_parquet(self, *, schema_policy, table_name, data_path, override_ref=None):
+            self.asked.append(schema_policy)
+            return {}
+
+    path = tmp_path / "load.parquet"
+    pd.DataFrame([{"name": "alpha"}]).to_parquet(path)
+    merge_to_table_store(
+        log=get_logger("test-replace"),
+        table_store=TableStoreStub(),
+        table_config=TableConfig(
+            table_name="entries",
+            table_schema=pa.schema([(name, pa.string()) for name in declared]),
+            validation_schema=None,
+            unique_key="name",
+            group_name="raw",
+        ),
+        parquet_paths=[path],
+        branch_name="main",
+        merge_strategy="replace",
+    )
+    assert TableStoreStub.asked == [policy, policy]
 
 
 def test_replace_is_refused_by_a_store_that_cannot_overwrite(tmp_path) -> None:

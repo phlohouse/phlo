@@ -66,8 +66,9 @@ from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
-from phlo.logging import get_logger
+from phlo.logging import get_logger, log_event
 from phlo.operations.arrow_types import conform_table, differing_widths
+from phlo.process_lock import lock_file
 
 from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.registry import TableConfig
@@ -406,6 +407,25 @@ def _staging_folder() -> Path:
     return owner / project / "dlt"
 
 
+@contextmanager
+def one_load_at_a_time(pipeline_name: str, log: Any) -> Generator[None]:
+    """Hold the staging folder of a pipeline, after a load that has it now is done.
+
+    Two runs can load the same table and partition at once, such as one that a
+    person started and one that a new file did. The first to finish would delete
+    the rows that the other still has to write, and the older rows could win.
+    """
+    locks = _staging_folder() / "locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    name = hashlib.sha256(pipeline_name.encode()).hexdigest()[:32]
+    with (locks / name).open("a+", encoding="utf-8") as handle:
+        if not lock_file(handle):
+            log_event(log, "info", "ingestion_waits_for_another_run", pipeline=pipeline_name)
+            while not lock_file(handle):
+                time.sleep(0.25)
+        yield
+
+
 def setup_dlt_pipeline(
     pipeline_name: str,
     dataset_name: str,
@@ -492,6 +512,25 @@ def extract_to_parquet(
         source_state=read_source_state(pipeline),
         discard=partial(_discard_staged, pipeline, staged.parquet_paths),
     )
+
+
+def with_no_rows(staged: DltStagingResult, store: Any, config: TableConfig) -> DltStagingResult:
+    """Stage a file with the table's columns and no rows, for a load that empties the table."""
+    import pyarrow.parquet as pq
+
+    schema = _table_schema_for_write(store, config)
+    arrow = schema if isinstance(schema, pa.Schema) else schema.as_arrow()
+    # phlo writes its own columns on every staged file, so this one starts without them.
+    own = {column.name for column in PHLO_LOAD_COLUMNS} if config.phlo_columns else set()
+    folder = Path(tempfile.mkdtemp(prefix="phlo-no-rows-"))
+    path = folder / "no-rows.parquet"
+    pq.write_table(pa.schema([f for f in arrow if f.name not in own]).empty_table(), str(path))
+
+    def discard() -> None:
+        shutil.rmtree(folder, ignore_errors=True)
+        staged.discard()
+
+    return replace(staged, parquet_paths=[path], discard=discard)
 
 
 def _discard_staged(pipeline: Any, parquet_paths: list[Path]) -> None:
@@ -1115,6 +1154,26 @@ def _can_replace(table_store: Any) -> bool:
     return method is not None and method is not TableStore.overwrite_parquet
 
 
+def _policy_for_write(
+    table_store: Any, table_config: TableConfig, merge_strategy: str, parquet_paths: list[Path]
+) -> str:
+    """Return the schema policy for a write; a replaced table follows its declaration.
+
+    Every row is written again, so a column added to the declared schema can be
+    added to the table. One that only the source has is still refused.
+    """
+    import pyarrow.parquet as pq
+
+    policies = getattr(getattr(table_store, "support", None), "schema_policies", frozenset())
+    policy = table_config.schema_policy
+    if merge_strategy != "replace" or policy != "strict" or "additive" not in policies:
+        return policy
+    declared = _table_schema_for_write(table_store, table_config)
+    names = {field.name for field in getattr(declared, "fields", declared)}
+    staged = {name for path in parquet_paths for name in pq.read_schema(path).names}
+    return "additive" if staged <= names else policy
+
+
 def _table_schema_for_write(table_store: Any, table_config: TableConfig) -> Any:
     """Return the declared table schema, or derive it from the validation schema."""
     if table_config.table_schema is not None:
@@ -1221,7 +1280,7 @@ def merge_to_table_store(
     policies = getattr(getattr(table_store, "support", None), "schema_policies", frozenset())
     policy_kwargs = schema_policy_kwargs(
         table_store,
-        table_config.schema_policy,
+        _policy_for_write(table_store, table_config, merge_strategy, parquet_paths),
         methods=(
             "ensure_table",
             _write_method(

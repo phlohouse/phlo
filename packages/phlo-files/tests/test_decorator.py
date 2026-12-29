@@ -5,55 +5,15 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-import dlt
 import phlo
 import pytest
 from phlo.capabilities.specs import MaterializeResult
-from phlo.config.env import use_project_root
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_files import decorator
-from phlo_files.decorator import clear_file_assets, get_file_assets, row_engine
-
-KEY = "k" * 64
-
-
-@pytest.fixture
-def lakehouse(project, monkeypatch):
-    from phlo_iceberg.resource import IcebergResource
-
-    warehouse = project / "warehouse"
-    warehouse.mkdir()
-    catalog = SqlCatalog(
-        "files", uri=f"sqlite:///{project / 'catalog.db'}", warehouse=warehouse.as_uri()
-    )
-    for module in ("tables", "resource", "catalog"):
-        monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
-    monkeypatch.setattr(
-        "phlo_dlt.decorator._resolve_table_store_capability",
-        lambda runtime: (IcebergResource(), "iceberg"),
-    )
-
-    def setup_pipeline(pipeline_name, dataset_name):
-        pipeline = dlt.pipeline(
-            pipeline_name=pipeline_name,
-            destination=dlt.destinations.filesystem(bucket_url=str(project / "bucket")),
-            dataset_name=dataset_name,
-            pipelines_dir=str(project / "pipelines"),
-        )
-        return pipeline, project / "pipelines" / pipeline_name
-
-    monkeypatch.setattr("phlo_dlt.dlt_helpers.setup_dlt_pipeline", setup_pipeline)
-    secrets = project / ".phlo" / "secrets"
-    secrets.mkdir(parents=True)
-    (secrets / ".env").write_text(f"PHLO_PII_HASH_KEY={KEY}\nINBOX=inbox\n")
-    clear_file_assets()
-    with use_project_root(project):
-        yield catalog
-    clear_file_assets()
-    catalog.engine.dispose()
+from phlo_files.decorator import get_file_assets, row_engine
 
 
 def run(key: str, tags: dict[str, str] | None = None) -> list:
@@ -207,7 +167,7 @@ def test_full_refresh_tag_reads_every_file_again(lakehouse):
         ({"location": ""}, "must not be empty"),
         ({"watch": 5}, "at least 10 seconds"),
         ({"max_file_bytes": 0}, "must be positive"),
-        ({"pii": {"nope": "drop"}}, "neither table"),
+        ({"pii": {"nope": "drop"}}, "none of the tables has"),
         ({"retention": {"column": "nope", "keep": "1d"}}, "neither table"),
         ({"parsers": {"*.x": "missing"}}, "No file parser named"),
         ({"engine": "sling"}, "cannot load rows"),

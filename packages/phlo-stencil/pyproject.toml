@@ -1,0 +1,55 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=77",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.20.0,<0.21",
+    "openpyxl>=3.1.5",
+    "phlo-files>=0.2.0,<0.3",
+    "pyarrow>=26.0.0,<27",
+    "pyyaml>=6.0",
+    "sheetmap>=0.2.0,<0.3",
+    "stencilpy[report]>=0.11.0,<0.12",
+]
+description = "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are"
+name = "phlo-stencil"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "Phlo Team"
+
+[project.entry-points."phlo.file_parsers"]
+stencil = "phlo_stencil.parser:StencilParser"
+
+[project.entry-points."phlo.plugins.resources"]
+stencil = "phlo_stencil.plugin:StencilProvider"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "Excel workbooks for Phlo: load the cells and tables of a workbook into typed tables."
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+line-length = 100
+target-version = "py312"
+
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

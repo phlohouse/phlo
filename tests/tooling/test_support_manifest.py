@@ -574,7 +574,7 @@ def test_observatory_run_report_evidence_binds_to_committed_implementation() -> 
     evidence = set(capability["evidence"])
 
     assert "packages/phlo-api/src/phlo_api/observatory_api/run_report.py" in evidence
-    assert "/reports" in capability["reason"]
+    assert "/runs/report" in capability["reason"]
     assert (
         "packages/phlo-observatory/src/phlo_observatory/src/routes/_app/runs/report.tsx" in evidence
     )

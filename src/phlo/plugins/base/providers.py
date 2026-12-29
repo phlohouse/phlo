@@ -48,6 +48,7 @@ from phlo.capabilities.specs import (
     SemanticSinkSpec,
     SqlWriteSpec,
     TableStoreSpec,
+    WorkbookReaderSpec,
 )
 from phlo.plugins.base.plugin import Plugin
 
@@ -175,6 +176,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_report_renderers(self) -> Iterable[ReportRendererSpec]:
         """Return report renderer capability specs (the format of ``reports/``) of this plugin."""
+        return []
+
+    def get_workbook_readers(self) -> Iterable[WorkbookReaderSpec]:
+        """Return workbook reader capability specs (layouts of spreadsheets) of this plugin."""
         return []
 
     def get_connection_types(self) -> Iterable[ConnectionTypeSpec]:

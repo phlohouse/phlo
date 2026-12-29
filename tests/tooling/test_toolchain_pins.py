@@ -193,7 +193,10 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
         *[
             {
                 "dependency": dependency,
-                "dependents": ["packages/phlo-api"],
+                "dependents": [
+                    "packages/phlo-api",
+                    *(["packages/phlo-stencil"] if dependency == "phlo-files" else []),
+                ],
                 "when": "dependency_selected",
                 "range": ">={version},<{next_minor}",
             }
@@ -207,6 +210,7 @@ def test_releasex_prepares_derived_workspace_versions_transactionally() -> None:
                 "phlo-files",
                 "phlo-fivetran",
                 "phlo-reports",
+                "phlo-stencil",
                 "phlo-snowflake",
                 "phlo-gcs",
                 "phlo-azure",

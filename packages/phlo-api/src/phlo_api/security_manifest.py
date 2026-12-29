@@ -549,12 +549,21 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     ),
     # A report's own list says who may open it, and they need no other right.
     *_specs(
-        ("v1_reports", "v1_report", "v1_report_page", "v1_report_words", "v1_report_pdf"),
+        ("v1_reports", "v1_report"),
         action=CanonicalAction.OBJECT_READ.value,
         resource_type="project",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
         any_signed_in=True,
+    ),
+    *_specs(
+        ("v1_report_page", "v1_report_words", "v1_report_pdf"),
+        action=CanonicalAction.OBJECT_READ.value,
+        resource_type="project",
+        resource_keys=("env",),
+        resource_sources=(("env", "query"),),
+        any_signed_in=True,
+        scope="lakehouse:read",
     ),
     # Beside these, each route asks what the caller may do with that report.
     *_specs(
@@ -696,6 +705,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_file_table_create",
             "v1_file_table_file",
             "v1_file_table_practice",
+            "v1_workbook_layout_create",
+            "v1_workbook_add",
+            # These show what is in a file of the project, or in one that was sent.
+            "v1_workbook_look",
+            "v1_workbook_file",
+            "v1_workbook_content",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,
         resource_type="project",
@@ -713,6 +728,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_csv_candidate_review",
             "v1_csv_candidate_handoff",
             "v1_loads",
+            "v1_workbook_layouts",
+            "v1_workbook_layout",
         ),
         action=CanonicalAction.DATASET_READ.value,
         resource_type="project",
@@ -723,6 +740,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_csv_candidate_reconcile",
             "v1_file_table_undo",
+            "v1_workbook_layout_undo",
         ),
         action=CanonicalAction.ASSET_MANAGE.value,
         resource_type="project",
@@ -732,6 +750,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
     *_specs(
         (
             "v1_file_table_load",
+            "v1_workbook_load",
             "v1_csv_candidate_plan",
             "v1_csv_candidate_load",
         ),
@@ -746,6 +765,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_file_table_schedule",
             "v1_file_table_expectation",
             "v1_file_table_set_aside",
+            "v1_workbook_layout_save",
+            "v1_workbook_set_aside",
         ),
         action=CanonicalAction.DATASET_WRITE.value,
         resource_type="project",
@@ -777,6 +798,12 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         ("v1_extensions", "v1_operations"),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",
+    ),
+    *_specs(
+        # Only the page itself, whose scripts cannot say which environment they are for.
+        ("v1_workbook_editor",),
+        action=CanonicalAction.DATASET_READ.value,
+        resource_type="project",
     ),
     *_specs(
         ("v1_extension_asset",),

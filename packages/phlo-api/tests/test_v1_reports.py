@@ -185,7 +185,6 @@ def desk(monkeypatch, tmp_path, data_access):
         monkeypatch.setattr(
             v1_reports, "get_request_principal", lambda _: AuthPrincipal(desk.who, "user")
         )
-        monkeypatch.setattr(v1_reports, "require_scope", lambda *_: None)
         monkeypatch.setattr(v1_reports, "access_of", lambda *_: Access())
         monkeypatch.setattr(
             v1_reports,

@@ -176,3 +176,45 @@ def samples() -> SimpleNamespace:
         eml=make_eml,
         zip=make_zip,
     )
+
+
+@pytest.fixture
+def lakehouse(project, monkeypatch):
+    """The project's own Iceberg catalogue, which dlt loads into."""
+    import dlt
+    from phlo.config.env import use_project_root
+    from phlo_iceberg.resource import IcebergResource
+    from pyiceberg.catalog.sql import SqlCatalog
+
+    from phlo_files.decorator import clear_file_assets
+
+    warehouse = project / "warehouse"
+    warehouse.mkdir()
+    catalog = SqlCatalog(
+        "files", uri=f"sqlite:///{project / 'catalog.db'}", warehouse=warehouse.as_uri()
+    )
+    for module in ("tables", "resource", "catalog"):
+        monkeypatch.setattr(f"phlo_iceberg.{module}.get_catalog", lambda ref: catalog)
+    monkeypatch.setattr(
+        "phlo_dlt.decorator._resolve_table_store_capability",
+        lambda runtime: (IcebergResource(), "iceberg"),
+    )
+
+    def setup_pipeline(pipeline_name, dataset_name):
+        pipeline = dlt.pipeline(
+            pipeline_name=pipeline_name,
+            destination=dlt.destinations.filesystem(bucket_url=str(project / "bucket")),
+            dataset_name=dataset_name,
+            pipelines_dir=str(project / "pipelines"),
+        )
+        return pipeline, project / "pipelines" / pipeline_name
+
+    monkeypatch.setattr("phlo_dlt.dlt_helpers.setup_dlt_pipeline", setup_pipeline)
+    secrets = project / ".phlo" / "secrets"
+    secrets.mkdir(parents=True)
+    (secrets / ".env").write_text(f"PHLO_PII_HASH_KEY={'k' * 64}\nINBOX=inbox\n")
+    clear_file_assets()
+    with use_project_root(project):
+        yield catalog
+    clear_file_assets()
+    catalog.engine.dispose()

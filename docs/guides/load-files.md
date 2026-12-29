@@ -2,6 +2,8 @@
 
 Phlo can read the files in a folder, a bucket, an SFTP site or a mailbox. It writes two tables: one lists every file, and the other holds the text and rows found inside them. When a file is added, changed or deleted, Phlo updates both tables by itself.
 
+Do all your Excel files have the same layout, such as a form? [Load Excel workbooks](load-excel-workbooks.md) turns their cells into typed columns.
+
 This guide adds a files source to a project, queries the result, and shows how to add a parser for a format phlo does not read.
 
 ## Before you start
@@ -184,11 +186,40 @@ Register it in that package's `pyproject.toml`, then add the package to your pro
 acme = "phlo_acme_files:PlateReaderParser"
 ```
 
-Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts` later, so slow work in the generator runs only once. When you change what the parser returns, change `version` too. The next run then reads the files it reads again.
+Make `parts` a generator, as here. Phlo asks for `metadata` first and for `parts` later, so slow work in the generator runs only once. When you change what the parser returns, change `version` too. The next run then reads that parser's files again.
+
+### Fill typed tables
+
+When every file has the same shape, a parser can also fill tables that have their own columns. List the tables in `tables`, and return the rows of each file:
+
+```python
+import pyarrow as pa
+from phlo_files import FileInfo, FilledTable, Parsed
+
+
+class PlateReaderParser:
+    name = "acme-plate"
+    version = "1"
+    extensions = frozenset({".apr"})
+    media_types = frozenset()
+    priority = 10
+    tables = (FilledTable("wells", pa.schema([("well", pa.string()), ("value", pa.float64())])),)
+
+    def parse(self, data: bytes, file: FileInfo) -> Parsed:
+        _, *wells = data.decode().splitlines()
+        rows = [row.split(",") for row in wells]
+        return Parsed(
+            tables={"wells": [{"well": well, "value": float(value)} for well, value in rows]}
+        )
+```
+
+To get these tables, name the parser in your source, as in `parsers={"*.apr": "acme-plate"}`. This parser fills `raw.wells`. Phlo adds which file each row came from.
+
+The table always matches the files in the folder, so Phlo writes the whole table at each load. If a file is wrong, raise an error that says why. The table then stays as it was until somebody corrects or removes the file. [Excel workbooks](load-excel-workbooks.md) are loaded this way.
 
 ## How changes are detected
 
-Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
+Phlo remembers each file's size, modified time and content in `.phlo/state/files/`, and skips a file that has not changed. It reads the file again if another parser, or another version of the parser, now reads it, or if you raised `max_file_bytes` above its size. Files and folders whose name starts with a dot are left out, and so are the `~$` files that Office makes while a document is open. Phlo updates this record only after the tables were written, so the next run after a failure tries the same files again.
 
 If the record is lost, run a full refresh. It reads every file again without creating duplicates. Refresh both tables, one after the other, with the names of your own assets:
 

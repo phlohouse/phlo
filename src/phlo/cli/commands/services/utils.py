@@ -970,8 +970,8 @@ def installed_authoring_providers() -> tuple[str, ...]:
     )
 
 
-def installed_report_renderers() -> tuple[str, ...]:
-    """Return the installed plugins that draw reports, which phlo-api has an extra for."""
+def installed_page_makers() -> tuple[str, ...]:
+    """Return the installed plugins that draw what the API shows, which it has an extra for."""
     from phlo.installed_packages import entry_points
 
     published = published_api_extras()
@@ -980,7 +980,8 @@ def installed_report_renderers() -> tuple[str, ...]:
         if entry_point.name not in published:
             continue
         try:
-            found = entry_point.load()().get_report_renderers()
+            plugin = entry_point.load()()
+            found = [*plugin.get_report_renderers(), *plugin.get_workbook_readers()]
         except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
             continue
         if found:
@@ -993,7 +994,7 @@ def installed_api_extras() -> tuple[str, ...]:
     return (
         *installed_query_engines(),
         *installed_authoring_providers(),
-        *installed_report_renderers(),
+        *installed_page_makers(),
     )
 
 

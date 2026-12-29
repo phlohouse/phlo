@@ -20,7 +20,7 @@ from phlo.descriptions import project_descriptions
 _WRITTEN_WHILE_RUNNING = frozenset(
     {"target", "logs", "dbt_packages", "__pycache__", "profiles.yml", ".user.yml", ".lock"}
 )
-_OTHERS_WITH_CODE = ("transforms", "contracts", "reports")
+_OTHERS_WITH_CODE = ("transforms", "contracts", "reports", "stencils")
 
 
 def project_files(root: Path, workflows: Path | None = None) -> dict[str, tuple[int, int]]:
