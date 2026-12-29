@@ -375,7 +375,7 @@ What readers can expect:
 
 ### `settings`
 
-Returns [your own settings](configuration.md#settings-and-pipelines) from `phlo.yaml`. A variable in the environment wins over the file.
+Returns [your own settings](configuration.md#settings) from `phlo.yaml`. A variable in the environment wins over the file.
 
 ```python
 settings = phlo.settings("sales")
