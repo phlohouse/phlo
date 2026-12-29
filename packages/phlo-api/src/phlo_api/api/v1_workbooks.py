@@ -814,7 +814,9 @@ async def v1_workbook_layout_undo(
         filled = _reader().tables(name, _text(layout)) if loaded and layout.problem is None else []
         own = {*(f"files_{table}" for table in filled), *([_source_asset(name)] if loaded else [])}
         removed = await _removed(request, env, own, target.nessie_ref)
-        kept = await asyncio.to_thread(_keep, [*_workbooks(name), *_left_out(name), layout.path], name)
+        kept = await asyncio.to_thread(
+            _keep, [*_workbooks(name), *_left_out(name), layout.path], name
+        )
         _module(name).unlink(missing_ok=True)
         await tables.reload_project(
             target.dagster_location, gone=_source_asset(name) if loaded else None
