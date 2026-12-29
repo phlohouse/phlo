@@ -44,7 +44,7 @@ def _init(project: Path, *options: str) -> tuple[list[str], dict, str]:
     return pyproject["project"]["dependencies"], config, result.output
 
 
-@pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
+@pytest.mark.parametrize("template", ["minimal", "csv-batch"])
 def test_puddle_runs_on_this_machine_without_services(tmp_path: Path, template: str) -> None:
     project = tmp_path / "proj"
     dependencies, config, output = _init(project, "--template", template, "--stack", "puddle")
@@ -62,7 +62,7 @@ def test_puddle_runs_on_this_machine_without_services(tmp_path: Path, template: 
     assert "phlo worker" in readme
 
 
-@pytest.mark.parametrize("template", ["minimal", "basic", "csv-batch"])
+@pytest.mark.parametrize("template", ["minimal", "csv-batch"])
 def test_pond_keeps_the_lake_in_services(tmp_path: Path, template: str) -> None:
     project = tmp_path / "proj"
     dependencies, config, output = _init(project, "--template", template, "--stack", "pond")
@@ -100,7 +100,7 @@ def test_init_describes_every_stack(tmp_path: Path) -> None:
     assert f"Stack: pond. {STACKS['pond'].description}" in output
 
 
-def test_each_stack_has_an_extra_and_defaults_is_the_default_one() -> None:
+def test_each_stack_has_an_extra_and_defaults_is_a_lake_on_dagster() -> None:
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     extras = pyproject["project"]["optional-dependencies"]
     for stack in STACKS.values():
@@ -110,28 +110,54 @@ def test_each_stack_has_an_extra_and_defaults_is_the_default_one() -> None:
     assert set(extras["defaults"]) == {*extras["lake"], *extras["dagster"]}
 
 
-def test_lake_is_the_default(tmp_path: Path) -> None:
-    project = tmp_path / "proj"
-    result = CliRunner().invoke(cli, ["init", str(project), "--template", "basic"])
-    assert result.exit_code == 0, result.output
-    assert '"phlo[defaults]"' in (project / "pyproject.toml").read_text()
-    config = yaml.safe_load((project / "phlo.yaml").read_text())
+def test_puddle_is_the_default(tmp_path: Path) -> None:
+    plain, chosen = tmp_path / "a" / "proj", tmp_path / "b" / "proj"
+    _init(plain, "--template", "csv-batch")
+    _init(chosen, "--template", "csv-batch", "--stack", "puddle")
+    written = {
+        path.relative_to(plain): path.read_bytes() for path in plain.rglob("*") if path.is_file()
+    }
+    assert Path("phlo.yaml") in written
+    for path, content in written.items():
+        assert (chosen / path).read_bytes() == content, path
+
+
+def test_lake_keeps_iceberg_and_dagster(tmp_path: Path) -> None:
+    dependencies, config, output = _init(tmp_path / "proj", "--stack", "lake")
+    assert "phlo[lake,dagster]" in dependencies
     assert config["capabilities"]["defaults"] == {"table_store": "iceberg", "query_engine": "trino"}
+    assert "phlo services start" in output
+
+
+def test_a_dbt_template_keeps_dbt_on_the_default_stack(tmp_path: Path) -> None:
+    """Its models are dbt models, which phlo-transform would not run."""
+    for template in ("basic", "dbt-medallion"):
+        dependencies, config, _ = _init(tmp_path / template, "--template", template)
+        assert "phlo[puddle,dbos]" in dependencies
+        assert config["env"] == {"PHLO_ORCHESTRATOR": "dbos"}
+
+
+def test_a_template_that_needs_services_makes_a_lake_unless_told_otherwise(tmp_path: Path) -> None:
+    dependencies, _, _ = _init(tmp_path / "own", "--template", "sling-replication")
+    assert "phlo[lake,dagster]" in dependencies
+    options = ("--template", "sling-replication", "--stack", "pond")
+    dependencies, _, _ = _init(tmp_path / "told", *options)
+    assert "phlo[pond,dbos,transform]" in dependencies
 
 
 def test_write_audit_publish_is_off_unless_chosen(tmp_path: Path) -> None:
-    _, config, output = _init(tmp_path / "plain")
+    _, config, output = _init(tmp_path / "plain", "--stack", "lake")
     assert "wap" not in config
     # Without a terminal nobody is asked, so the output says how to turn it on.
     assert "phlo settings set wap.enabled=true" in output
-    _, config, output = _init(tmp_path / "declined", "--no-wap")
+    _, config, output = _init(tmp_path / "declined", "--stack", "lake", "--no-wap")
     assert "wap" not in config and "wap.enabled" not in output
 
 
 @pytest.mark.parametrize("orchestrator", ["dagster", "airflow", "dbos"])
 def test_write_audit_publish_can_be_chosen(tmp_path: Path, orchestrator: str) -> None:
     options = ("--wap", "--orchestrator", orchestrator, "--template", "csv-batch")
-    _, config, output = _init(tmp_path / "proj", *options)
+    _, config, output = _init(tmp_path / "proj", "--stack", "lake", *options)
     assert ProjectConfig.model_validate(config).wap.enabled
     assert "Write-audit-publish is on" in output
 
@@ -142,14 +168,14 @@ def test_a_terminal_is_asked_on_a_stack_with_branches(
 ) -> None:
     monkeypatch.setattr(cli_main, "is_interactive", lambda: True)
     project = tmp_path / "proj"
-    result = CliRunner().invoke(cli, ["init", str(project)], input=answer)
+    result = CliRunner().invoke(cli, ["init", str(project), "--stack", "lake"], input=answer)
     assert result.exit_code == 0, result.output
     assert "Turn it on? [y/N]" in result.output
     config = yaml.safe_load((project / "phlo.yaml").read_text(encoding="utf-8"))
     assert config.get("wap", {}).get("enabled", False) is chosen
 
 
-@pytest.mark.parametrize("options", [("--stack", "puddle"), ("--stack", "pond"), ("--wap",)])
+@pytest.mark.parametrize("options", [(), ("--stack", "pond"), ("--stack", "lake", "--wap")])
 def test_nobody_is_asked_what_is_settled_already(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, options: tuple[str, ...]
 ) -> None:
@@ -291,7 +317,7 @@ def test_defaults_is_the_lake_stack_on_dagster() -> None:
     assert current_stack(text) is big
     moved = switch_extras(text, big, small)
     assert "phlo[puddle,dagster,files]" in moved
-    assert switch_extras(moved, small, big) == text
+    assert switch_extras(moved, small, big) == _pyproject("lake,dagster,files")
 
 
 def test_switching_providers_keeps_comments_and_other_choices() -> None:

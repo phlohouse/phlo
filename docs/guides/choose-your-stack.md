@@ -10,12 +10,12 @@ A stack is the set of programs that store your tables, run your queries and star
 | `pond` | A small team shares one machine | Yes |
 | `lake` | Many people and tools use the data at once | Yes |
 
-If you are not sure, start with a puddle. [One command](move-between-stacks.md) moves the project to a bigger stack later, with its tables. The code that loads and checks your data is the same on all three.
+`phlo init` makes a puddle unless you name another stack. If you are not sure, start there. [One command](move-between-stacks.md) moves the project to a bigger stack later, with its tables. The code that loads and checks your data is the same on all three.
 
-Name the stack when you create the project. Without `--stack`, you get a lake:
+To create a pond or a lake, name it with `--stack` when you create the project:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack pond
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack pond
 ```
 
 This is what each one contains:
@@ -30,22 +30,22 @@ This is what each one contains:
 | Runs loads and schedules | DBOS | DBOS | Dagster |
 | Observatory, Phlo's web page | [If you add it](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | Yes | Yes |
 
-Only a lake can check new data on a private copy before it publishes it, which Phlo calls [write-audit-publish](../concepts/write-audit-publish.md). If you need that, or people approving data before it is published, choose a lake. `phlo init` asks whether you want it, and leaves it off unless you say yes. In a script, pass `--wap`.
+Only a lake can check new data on a private copy before it publishes it, which Phlo calls [write-audit-publish](../concepts/write-audit-publish.md). If you need that, or people approving data before it is published, choose a lake. On a lake, `phlo init` asks whether you want it, and leaves it off unless you say yes. In a script, pass `--wap`.
 
 You can change two of these parts when you create the project, on any stack:
 
 - `--orchestrator dagster`, `airflow` or `dbos` chooses what runs your loads and schedules.
 - `--transform dbt` or `phlo-transform` chooses what builds your SQL models.
 
-[Run a puddle or a pond](run-a-puddle-or-pond.md) has the steps for the two smaller stacks. [Try Phlo in ten minutes](../getting-started/first-pipeline.md) uses a lake.
+[Try Phlo in ten minutes](../getting-started/first-pipeline.md) uses a puddle, and also has [the steps for a lake](../getting-started/first-pipeline.md#do-it-on-a-lake). [Run a puddle or a pond](run-a-puddle-or-pond.md) says more about the two smaller stacks.
 
 ## Start from an example
 
 A template gives the new project some example code. List the templates, then name one:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init demo --template csv-batch
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init demo --template csv-batch
 ```
 
 The template `online-shop` is the project of the [course](../learn/index.md).

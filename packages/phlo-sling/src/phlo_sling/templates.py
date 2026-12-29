@@ -19,6 +19,8 @@ class SlingReplicationTemplate:
         required_packages=("phlo", "phlo-sling"),
         generated_paths=("replication/sling.yaml",),
         next_steps=("phlo sling --help",),
+        # The starter replication writes to the project's PostgreSQL.
+        stack="lake",
     )
 
     def render(self, context: TemplateRenderContext) -> None:

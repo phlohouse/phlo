@@ -11,11 +11,11 @@ This is a preview. See [Limits](#limits).
 This makes a puddle, which needs no Docker:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init notes --stack puddle --template csv-batch
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init notes --template csv-batch
 cd notes
 uv sync
 uv run phlo run dlt_events
-uv run phlo duckdb query "select * from raw.events limit 10"
+uv run phlo query "select * from raw.events"
 ```
 
 ## Run assets
@@ -119,7 +119,7 @@ It needs no `sudo`. On Linux and macOS it adds a line to your own list of schedu
 A lake normally uses Dagster. To use DBOS there, name it when you create the project:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack lake --orchestrator dbos
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack lake --orchestrator dbos
 cd shop
 uv sync
 uv run phlo services init
@@ -207,7 +207,7 @@ DBOS does not know which days Dagster has loaded, so take that record along.
    | Stack | From | To |
    | --- | --- | --- |
    | Puddle | `phlo[puddle,dagster]` | `phlo[puddle,dbos]` |
-   | Lake | `phlo[defaults]` | `phlo[lake,dbos]` |
+   | Lake | `phlo[lake,dagster]`, or `phlo[defaults]` in an older project | `phlo[lake,dbos]` |
 
 3. In `phlo.yaml`, set the orchestrator. Leave out the `services:` part on a puddle:
 

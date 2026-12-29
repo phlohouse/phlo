@@ -359,6 +359,8 @@ def create_project(config: RunConfig) -> None:
             str(config.operator_bin),
             "init",
             str(config.project_dir),
+            "--stack",
+            "lake",
             "--template",
             "csv-batch",
         ),

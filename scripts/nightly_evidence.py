@@ -225,7 +225,7 @@ def wait_http(url: str, *, timeout: float = 180.0) -> None:
 def init_project(scratch: Path) -> Path:
     """Scaffold a minimal project and generate its .phlo service stack."""
     project = scratch / "nightly-evidence-project"
-    phlo("init", str(project), "--template", "csv-batch", cwd=REPO_ROOT)
+    phlo("init", str(project), "--stack", "lake", "--template", "csv-batch", cwd=REPO_ROOT)
     phlo("services", "init", cwd=project)
     return project
 

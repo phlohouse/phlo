@@ -96,6 +96,7 @@ class RetailFilesTemplate:
             "uv run python scripts/generate_fixtures.py --scale default",
             "phlo run retail_wap_job --partition 2025-01-15",
         ),
+        stack="lake",
     )
 
     def render(self, context: TemplateRenderContext) -> None:

@@ -8,7 +8,7 @@ This guide adds a files source to a project, queries the result, and shows how t
 
 ## Before you start
 
-- You need a project with its services running. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project).
+- You need a project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). On a pond or a lake, start its services first.
 - Add the files tool to the project:
 
   ```bash
@@ -37,7 +37,7 @@ mkdir -p inbox && cp ~/Downloads/*.pdf ~/Downloads/*.xlsx inbox/
 uv run phlo run --select "files_documents+"
 ```
 
-From now on Phlo checks the folder every minute and loads whatever changed. You do not need to run the command again.
+From now on Phlo checks the folder every minute and loads whatever changed. On a puddle, it does so while `uv run phlo worker` is running. You do not need to run the command again.
 
 ## 2. Query the tables
 

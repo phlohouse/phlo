@@ -29,14 +29,14 @@ Use it when other people or programs rely on the data and wrong rows would cause
 
 You may not need it for a project only you use. It has a cost: data appears up to a minute later, and a failed check needs someone to look at it.
 
-It needs a catalog with branches. The default stack, `lake`, has them in Nessie. A puddle or a pond, which use DuckLake, does not.
+It needs a catalog with branches. A [lake](../guides/choose-your-stack.md#pick-a-stack), the biggest of Phlo's three stacks, has such a catalog, called Nessie. A puddle and a pond use DuckLake, which has no branches.
 
 ## Turn it on
 
 It is off until you choose it. When the project's catalog has branches, `phlo init` asks whether you want it. You can also answer in the command:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --wap
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack lake --wap
 ```
 
 If you add such a catalog later, `phlo services add` and `phlo doctor` tell you that you can turn it on.

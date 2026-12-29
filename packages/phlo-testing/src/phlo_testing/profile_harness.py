@@ -1607,7 +1607,7 @@ def bootstrap_bundled_stack_harness(
 
     try:
         _run_repo_phlo(
-            ["init", project_name, "--template", "basic", "--force"],
+            ["init", project_name, "--stack", "lake", "--template", "basic", "--force"],
             cwd=target_project_dir.parent,
             timeout=120,
             stream_output=stream_output,

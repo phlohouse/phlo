@@ -17,7 +17,7 @@ pytestmark = pytest.mark.usefixtures("installed_once")
 
 @pytest.mark.parametrize(
     ("stack", "extra"),
-    [("lake", "phlo[defaults,transform]"), ("puddle", "phlo[puddle,dbos,transform]")],
+    [("lake", "phlo[lake,dagster,transform]"), ("puddle", "phlo[puddle,dbos,transform]")],
 )
 def test_phlo_transform_project(tmp_path: Path, stack: str, extra: str) -> None:
     project = tmp_path / "proj"
@@ -49,9 +49,9 @@ def test_phlo_transform_project(tmp_path: Path, stack: str, extra: str) -> None:
 
 def test_dbt_is_the_default_on_lake(tmp_path: Path) -> None:
     project = tmp_path / "proj"
-    result = CliRunner().invoke(cli, ["init", str(project)])
+    result = CliRunner().invoke(cli, ["init", str(project), "--stack", "lake"])
     assert result.exit_code == 0, result.output
-    assert '"phlo[defaults]"' in (project / "pyproject.toml").read_text()
+    assert '"phlo[lake,dagster]"' in (project / "pyproject.toml").read_text()
     assert not (project / "phlo.toml").exists()
     assert "env" not in yaml.safe_load((project / "phlo.yaml").read_text())
 

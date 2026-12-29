@@ -256,7 +256,7 @@ Check whether the table changed, and which assets read it:
 
 ```bash
 uv run phlo tables history raw.events
-uv run phlo trino query "SELECT count(*) FROM iceberg.raw.events"
+uv run phlo query "SELECT count(*) FROM raw.events"
 uv run phlo lineage inspect dlt_events --direction downstream
 ```
 
@@ -391,7 +391,7 @@ The list covers the last 7 days. [Turn alerts on](send-alerts.md#in-observatory)
 | A service is `unhealthy` or keeps restarting | `phlo logs --all <service> --lines 50`, then `phlo services restart --service <service>`. |
 | A partition is refused | Use `--partition YYYY-MM-DD`, with a date the asset covers. Leave it out for an asset that has no partitions. |
 | Validation failed | `phlo why` names the column and the rule. Fix the data or [the rule](add-quality-checks.md). |
-| `Catalog ... not found` in a query | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
+| `Catalog ... not found` in a query on a lake | Name the catalog: `iceberg.raw.events`, not `raw.events`. |
 | A schedule, or Dagster's own page, still uses the old code | `phlo services restart --service dagster-code`. `phlo run` always uses the new code. |
 | A new asset does not appear | `phlo doctor`, then `phlo logs --all dagster-code --lines 50` for an import error. |
 

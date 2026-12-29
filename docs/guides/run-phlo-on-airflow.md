@@ -1,20 +1,20 @@
 # Run phlo on Airflow
 
-Phlo normally uses Dagster to run your loads and schedules. This guide uses Apache Airflow instead. Phlo can start Airflow for you, or use one your team already has. Your own code stays the same.
+To run your loads and schedules, a lake uses Dagster, and a puddle or a pond uses DBOS. This guide uses Apache Airflow instead. Phlo can start Airflow for you, or use one your team already has. Your own code stays the same.
 
 This is a preview. See [Limits](#limits).
 
 ## Start a project on Airflow
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --orchestrator airflow
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack lake --orchestrator airflow
 cd shop
 uv sync
 uv run phlo services init
 uv run phlo services start
 ```
 
-To use DuckLake and DuckDB instead of Iceberg and Trino, add `--stack puddle` or `--stack pond`. [Choose your stack](choose-your-stack.md) says what they are.
+To use DuckLake and DuckDB instead of Iceberg and Trino, replace `--stack lake` with `--stack puddle` or `--stack pond`. [Choose your stack](choose-your-stack.md) says what they are.
 
 Open Airflow at `http://127.0.0.1:10016`. Phlo starts three services for it:
 
@@ -134,7 +134,7 @@ uv run phlo migrate history save
 
 Then switch the project to Airflow:
 
-1. In `pyproject.toml`, replace `phlo[defaults]` with `phlo[lake,airflow]`.
+1. In `pyproject.toml`, replace `phlo[lake,dagster]` with `phlo[lake,airflow]`. An older project may have `phlo[defaults]` there instead, which means the same. Replace that.
 2. In `phlo.yaml`, set `PHLO_ORCHESTRATOR: airflow` under `env:`.
 3. Install the packages and start the services again:
 

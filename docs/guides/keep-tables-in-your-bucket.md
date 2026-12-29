@@ -1,6 +1,6 @@
 # Keep tables in your own bucket
 
-By default Phlo runs its own file storage, MinIO, on your machine and keeps your tables there. This guide keeps them in a cloud bucket instead. Phlo only writes files into the bucket. It never creates or deletes the bucket itself.
+On a lake, Phlo runs its own file storage, MinIO, on your machine and keeps your tables there. This guide keeps them in a cloud bucket instead. Phlo only writes files into the bucket. It never creates or deletes the bucket itself.
 
 You can use Amazon S3, any service that works like S3, [Google Cloud Storage](#google-cloud-storage) or [Azure Storage](#azure-storage). The steps below are for S3.
 
@@ -10,12 +10,12 @@ Decide before you load data. [You cannot easily change it later](#change-buckets
 
 - A bucket. Give Phlo a folder in it that nothing else uses.
 - An access key that may list, read, write and delete files in that folder.
-- A project on the `lake` stack, which is what `phlo init` makes unless you choose another. For a puddle or a pond, follow [Keep the data in a bucket](run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) instead.
+- A project on the `lake` stack. Step 1 creates one. For a puddle or a pond, follow [Keep the data in a bucket](run-a-puddle-or-pond.md#keep-the-data-in-a-bucket) instead.
 
 ## 1. Create the project
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --stack lake --object-store s3://acme-lake/phlo --region eu-west-2
 cd my-lake
 uv sync
 uv run phlo secrets set S3_ACCESS_KEY_ID
@@ -77,7 +77,7 @@ Phlo's containers must be able to reach the address, so do not use `localhost`. 
 ## Google Cloud Storage
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --object-store gs://acme-lake/phlo
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --stack lake --object-store gs://acme-lake/phlo
 cd my-lake
 uv sync
 jq -c . service-account-key.json | uv run phlo secrets set GCS_SERVICE_ACCOUNT_KEY --stdin
@@ -111,7 +111,7 @@ What differs from S3:
 ## Azure Storage
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init my-lake --stack lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
 cd my-lake
 uv sync
 az storage account keys list --account-name acmedata --query '[0].value' -o tsv \

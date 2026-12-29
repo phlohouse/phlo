@@ -7485,7 +7485,7 @@
             "pond",
             "lake"
           ],
-          "default": "lake",
+          "default": null,
           "envvar": null,
           "help": "Data stack. puddle: One person on one machine, without Docker (DuckLake tables on disk, DuckDB). pond: A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB). lake: Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino).",
           "is_flag": false,
@@ -7544,7 +7544,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist.",
+          "help": "With --stack lake, keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -7576,7 +7576,7 @@
         {
           "default": null,
           "envvar": null,
-          "help": "Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie.",
+          "help": "Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie on a lake.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

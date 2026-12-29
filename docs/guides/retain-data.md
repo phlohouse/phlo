@@ -4,7 +4,7 @@ Phlo keeps every row until you say otherwise. This guide deletes rows once they 
 
 ## Before you start
 
-You need a table with a date or time column, and the services running. It works with Iceberg, DuckLake, Delta and ClickHouse tables.
+You need a table with a date or time column. On a pond or a lake, start the services first. It works with Iceberg, DuckLake, Delta and ClickHouse tables.
 
 ## 1. Set a retention policy
 
@@ -72,7 +72,9 @@ This changes nothing. It lists each table, the date before which rows would be d
 uv run phlo retention run
 ```
 
-From now on this also happens by itself every day at 03:17. Restart Dagster once so that it knows about it:
+From now on this also happens by itself every day at 03:17. On a puddle, that is while `uv run phlo worker` is running.
+
+On a lake, restart Dagster once so that it knows about it:
 
 ```bash
 uv run phlo services restart --service dagster-code
@@ -83,7 +85,7 @@ The job is called `phlo_retention` in Dagster. Each run shows how many rows it d
 ## 4. Verify
 
 ```bash
-uv run phlo trino query "SELECT count(*), min(event_ts) FROM iceberg.raw.events"
+uv run phlo query "SELECT count(*), min(event_ts) FROM raw.events"
 ```
 
 The oldest row should be newer than the date from step 2.

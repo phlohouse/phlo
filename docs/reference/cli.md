@@ -2930,17 +2930,17 @@ Creates a minimal project structure for using Phlo as an installable package.
 Users only need to maintain pipeline files, not the entire framework.
 
 Examples:
-    phlo init my-data-project          # Create new project directory
+    phlo init my-data-project          # A puddle: tables on this disk, no Docker
     phlo init . --force                # Initialize in current directory
     phlo init weather-pipeline --template csv-batch
-    phlo init notes --stack puddle     # Tables on this machine's disk, no Docker
     phlo init shop --stack pond        # One shared machine, few services
-    phlo init shop --transform phlo-transform  # SQL models without dbt
-    phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
-    phlo init shop --wap               # Check new data before anyone sees it
-    phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
-    phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
-    phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
+    phlo init shop --stack lake        # Many people and tools at once
+    phlo init shop --transform dbt     # SQL models in dbt
+    phlo init shop --stack lake --orchestrator airflow  # Run assets on Apache Airflow
+    phlo init shop --stack lake --wap  # Check new data before anyone sees it
+    phlo init shop --stack lake --object-store s3://acme-lake/phlo --region eu-west-2
+    phlo init shop --stack lake --object-store gs://acme-lake/phlo  # Google Cloud Storage
+    phlo init shop --stack lake --object-store abfss://lake@acme.dfs.core.windows.net/phlo
 ```
 
 ```console
@@ -2953,12 +2953,12 @@ Supports `--json`.
 | --- | --- | --- |
 | `PROJECT_NAME` |  |  |
 | `--template` `TEXT` | Project template to use. | `minimal` |
-| `--stack` `CHOICE` | Data stack. puddle: One person on one machine, without Docker (DuckLake tables on disk, DuckDB). pond: A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB). lake: Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino). One of `puddle`, `pond`, `lake`. | `lake` |
+| `--stack` `CHOICE` | Data stack. puddle: One person on one machine, without Docker (DuckLake tables on disk, DuckDB). pond: A small team sharing one machine (DuckLake in PostgreSQL and SeaweedFS, DuckDB). lake: Many people and tools at once (Iceberg tables, Nessie, MinIO, Trino). One of `puddle`, `pond`, `lake`. |  |
 | `--transform` `CHOICE` | SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace run by the Phlo Transform engine). One of `dbt`, `phlo-transform`. |  |
 | `--orchestrator` `CHOICE` | Orchestrator that runs the project's assets and schedules: dagster, airflow (Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle). One of `dagster`, `airflow`, `dbos`. |  |
-| `--object-store` `TEXT` | Keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
+| `--object-store` `TEXT` | With --stack lake, keep tables in your own bucket instead of the bundled MinIO, for example s3://acme-lake/phlo, gs://acme-lake/phlo or abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist. |  |
 | `--region` `TEXT` | Region of the --object-store bucket (S3), for example eu-west-2. |  |
-| `--wap`, `--no-wap` | Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie. |  |
+| `--wap`, `--no-wap` | Write-audit-publish: runs write to a private copy, which goes live when their checks pass. Needs a catalogue with branches, such as Nessie on a lake. |  |
 | `--force` | Initialize in non-empty directory. |  |
 | `--list-templates` | List available project templates and exit. |  |
 | `--json` | Emit machine-readable JSON. |  |

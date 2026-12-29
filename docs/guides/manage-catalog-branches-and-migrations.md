@@ -6,7 +6,7 @@ To change a table's columns, use [Evolve a schema](evolve-a-schema.md) instead.
 
 ## Try a change on a branch
 
-This needs the Nessie catalogue, which the default stack uses. A new branch copies no data. It starts as another name for the same tables, and stores only what you change.
+This needs the Nessie catalogue, which a lake uses. A new branch copies no data. It starts as another name for the same tables, and stores only what you change.
 
 ![The branches main and dev share file A. After two rows are deleted on dev, its table uses file C in place of file B, while main still has all six rows.](../images/branch-of-a-table.svg)
 

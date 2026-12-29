@@ -133,7 +133,7 @@ uv run phlo sling run \
   --mode full-refresh
 ```
 
-Sling can also read a list of copies from a file, called a *replication*. `uv run phlo init shop --template sling-replication` makes a project with an example in `replication/sling.yaml`:
+Sling can also read a list of copies from a file, called a *replication*. `uv run phlo init shop --template sling-replication` makes a project on the `lake` stack, with an example in `replication/sling.yaml`:
 
 ```bash
 uv run phlo sling run --replication replication/sling.yaml

@@ -30,7 +30,7 @@ from phlo.cli.lazy import COMMAND_LINE, LazyPhloGroup
 from phlo.cli.output import echo_json, is_interactive, json_envelope, json_option, user_error
 from phlo.cli.python_support import NEWEST_SUPPORTED
 from phlo.cli.templates.existing import put_project
-from phlo.cli.templates.models import TemplateRenderContext
+from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
 from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
 from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS, ProjectStack
@@ -486,13 +486,11 @@ def _display_created_structure(project_dir: Path, selected_template, notes: list
         click.echo(f"  {note}")
 
 
-def _render_next_steps(
-    selected_template, orchestrator: str = "dagster", stack: str = DEFAULT_STACK
-) -> list[str]:
+def _render_next_steps(selected_template, orchestrator: str, stack: str) -> list[str]:
     """Return the commands that take a new project from files to a running stack.
 
-    The generated pyproject depends on ``phlo[defaults]``, so ``uv sync`` installs
-    the service plugins and every later command runs in the project environment.
+    The generated pyproject depends on the stack's extras, so ``uv sync`` installs
+    its plugins and every later command runs in the project environment.
     """
     from phlo.cli.templates.stacks import runs_here
 
@@ -549,8 +547,8 @@ def _has_existing_content(project_dir: Path) -> bool:
 @click.option(
     "--stack",
     type=click.Choice(list(STACKS)),
-    default=DEFAULT_STACK,
-    show_default=True,
+    default=None,
+    show_default=DEFAULT_STACK,
     help=" ".join(
         ["Data stack.", *(f"{stack.name}: {stack.description}." for stack in STACKS.values())]
     ),
@@ -559,7 +557,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     "--transform",
     type=click.Choice(TRANSFORMS),
     default=None,
-    show_default="dbt on lake, phlo-transform on puddle and pond",
+    show_default="phlo-transform on puddle and pond, dbt on lake and in dbt templates",
     help=(
         "SQL transformation engine: dbt, or phlo-transform (a phlo.toml workspace "
         "run by the Phlo Transform engine)."
@@ -569,7 +567,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     "--orchestrator",
     type=click.Choice(ORCHESTRATORS),
     default=None,
-    show_default="dagster on lake, dbos on puddle and pond",
+    show_default="dbos on puddle and pond, dagster on lake",
     help=(
         "Orchestrator that runs the project's assets and schedules: dagster, airflow "
         "(Apache Airflow 3), or dbos (a library: no server, and no Docker on puddle)."
@@ -581,7 +579,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     metavar="URL",
     default=None,
     help=(
-        "Keep tables in your own bucket instead of the bundled MinIO, for example "
+        "With --stack lake, keep tables in your own bucket instead of the bundled MinIO, for example "
         "s3://acme-lake/phlo, gs://acme-lake/phlo or "
         "abfss://lake@acme.dfs.core.windows.net/phlo. The bucket must exist."
     ),
@@ -598,7 +596,7 @@ def _has_existing_content(project_dir: Path) -> bool:
     show_default="off; a terminal asks when the catalogue has branches",
     help=(
         "Write-audit-publish: runs write to a private copy, which goes live when their "
-        "checks pass. Needs a catalogue with branches, such as Nessie."
+        "checks pass. Needs a catalogue with branches, such as Nessie on a lake."
     ),
 )
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
@@ -608,7 +606,7 @@ def _has_existing_content(project_dir: Path) -> bool:
 def init(
     project_name: str | None,
     template: str,
-    stack: str,
+    stack: str | None,
     transform: str | None,
     orchestrator: str | None,
     object_store: str | None,
@@ -625,17 +623,17 @@ def init(
     Users only need to maintain pipeline files, not the entire framework.
 
     Examples:
-        phlo init my-data-project          # Create new project directory
+        phlo init my-data-project          # A puddle: tables on this disk, no Docker
         phlo init . --force                # Initialize in current directory
         phlo init weather-pipeline --template csv-batch
-        phlo init notes --stack puddle     # Tables on this machine's disk, no Docker
         phlo init shop --stack pond        # One shared machine, few services
-        phlo init shop --transform phlo-transform  # SQL models without dbt
-        phlo init shop --orchestrator airflow  # Run assets on Apache Airflow
-        phlo init shop --wap               # Check new data before anyone sees it
-        phlo init shop --object-store s3://acme-lake/phlo --region eu-west-2
-        phlo init shop --object-store gs://acme-lake/phlo   # Google Cloud Storage
-        phlo init shop --object-store abfss://lake@acme.dfs.core.windows.net/phlo  # Azure
+        phlo init shop --stack lake        # Many people and tools at once
+        phlo init shop --transform dbt     # SQL models in dbt
+        phlo init shop --stack lake --orchestrator airflow  # Run assets on Apache Airflow
+        phlo init shop --stack lake --wap  # Check new data before anyone sees it
+        phlo init shop --stack lake --object-store s3://acme-lake/phlo --region eu-west-2
+        phlo init shop --stack lake --object-store gs://acme-lake/phlo  # Google Cloud Storage
+        phlo init shop --stack lake --object-store abfss://lake@acme.dfs.core.windows.net/phlo
     """
     if list_templates:
         items = [
@@ -674,8 +672,10 @@ def init(
         if not output_json:
             click.echo(f"Creating new project: {project_dir}")
 
+    own = _template_choices(template)
+    stack = stack or own.stack or DEFAULT_STACK
     orchestrator = orchestrator or STACKS[stack].orchestrator
-    transform = transform or STACKS[stack].transform
+    transform = transform or own.transform or STACKS[stack].transform
     _check_object_store_options(stack, object_store, region)
     can_wap = wap is not False and _has_branches(STACKS[stack], needed=bool(wap))
 
@@ -762,13 +762,21 @@ def init(
         raise click.ClickException("could not initialize project") from e
 
 
+def _template_choices(name: str) -> TemplateMetadata:
+    """What the template needs where nobody chose; an unknown one is refused later."""
+    try:
+        return get_template(name).metadata
+    except KeyError:
+        return TemplateMetadata(name=name, description="")
+
+
 def _check_object_store_options(stack: str, object_store: str | None, region: str | None) -> None:
     """Refuse ``--region`` alone, and ``--object-store`` on a stack without one."""
     if region and not object_store:
         raise click.UsageError("--region needs --object-store")
-    if object_store and stack != DEFAULT_STACK:
+    if object_store and stack != "lake":
         raise click.UsageError(
-            f"--object-store needs the lake stack. The {stack} stack keeps tables in DuckLake; "
+            f"--object-store needs --stack lake. The {stack} stack keeps tables in DuckLake; "
             "docs/guides/run-a-puddle-or-pond.md says how to put its data in a bucket"
         )
 
@@ -780,7 +788,7 @@ def _has_branches(stack: ProjectStack, *, needed: bool) -> bool:
     found = stack_branches(stack)
     if needed and not found:
         raise click.UsageError(
-            "--wap needs a catalogue with branches, such as Nessie. "
+            "--wap needs a catalogue with branches, such as Nessie: add --stack lake. "
             f"The {stack.name} stack uses {stack.capabilities['catalog']}, which has none"
         )
     return found
@@ -825,12 +833,12 @@ def _create_project_structure(
     project_dir: Path,
     project_name: str,
     template: str,
-    stack: str = DEFAULT_STACK,
-    transform: str = "dbt",
+    stack: str,
+    transform: str,
     object_store: str | None = None,
     region: str | None = None,
     *,
-    orchestrator: str = "dagster",
+    orchestrator: str,
     wap: bool = False,
 ):
     """Resolve the named project template, validate its packages, apply stack and transform."""
@@ -861,7 +869,7 @@ def _create_project_structure(
         with_packages = " ".join(f"--with {package}" for package in missing)
         raise click.ClickException(
             f"Template '{template}' requires missing package(s): {', '.join(missing)}. "
-            f"Run it with: uvx --python {'.'.join(map(str, NEWEST_SUPPORTED))} --from 'phlo[defaults]' "
+            f"Run it with: uvx --python {'.'.join(map(str, NEWEST_SUPPORTED))} --from 'phlo[puddle]' "
             f"{with_packages} phlo init --template {template}"
         )
     selected_template.render(

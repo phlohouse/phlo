@@ -78,7 +78,7 @@ one of them.
 ### Job
 
 An orchestrator definition that selects a set of assets to execute together.
-In the default stack these are Dagster jobs, defined in pipeline modules or
+On a lake these are Dagster jobs, defined in pipeline modules or
 shipped by packages (for example the Iceberg maintenance jobs in
 `phlo-dagster`). `/api/v1/jobs` lists them, with the job name as
 each item's `id`.

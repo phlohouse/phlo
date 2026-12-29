@@ -6,7 +6,7 @@ For an API, [Load from an API](connect-your-first-api.md) is quicker: Phlo write
 
 ## Before you start
 
-You need a project with its services running. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+You need a project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). On a pond or a lake, start its services first.
 
 ## 1. Declare the schema
 
@@ -92,7 +92,7 @@ The command streams the run and ends with `Successfully ran dlt_users`. If it fa
 ```bash
 uv run phlo tables inspect raw.users
 uv run phlo tables history raw.users
-uv run phlo trino --catalog iceberg --execute "SELECT id, email, plan FROM raw.users LIMIT 10"
+uv run phlo query "SELECT id, email, plan FROM raw.users LIMIT 10"
 ```
 
 Besides your own columns, every row records where it came from:
@@ -138,7 +138,9 @@ uv run phlo backfill --resume
 
 ## How schedules run
 
-While the stack is running, Dagster starts the asset at the times in `cron`. A change to `cron` counts after `uv run phlo services restart --service dagster-code`. In the Dagster UI, look for `phlo_cron_automation_sensor`, which starts these runs.
+On a puddle, start `uv run phlo worker` and leave it running. It starts the asset at the times in `cron`, and picks up a change to `cron` by itself. A pond does the same in a service.
+
+On a lake, Dagster starts the asset while the services are running. A change to `cron` counts after `uv run phlo services restart --service dagster-code`. In the Dagster UI, look for `phlo_cron_automation_sensor`, which starts these runs.
 
 To run every load, model and export at the same time each day, set the time once in `phlo.yaml` and leave `cron` out of the code:
 

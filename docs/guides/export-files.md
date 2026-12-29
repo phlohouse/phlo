@@ -128,7 +128,7 @@ for artifact in manifest.artifacts:
 
 Call `resolve_export_manifest` once and read every file from the result. If you look up the current run again for each file, another run can publish in between and you read two halves of different sets.
 
-`artifact.uri` is the path where the export ran. In the default stack that is inside the container, under `/app`. From your own machine, read `manifest.json` in the run's folder instead, or [send the files](#4-store-the-passwords-of-the-destinations) to where they are needed.
+`artifact.uri` is the path of the file where the export ran. On a puddle, that is a path on your machine. On a pond or a lake, it is a path inside the container, under `/app`. From your own machine, read `manifest.json` in the run's folder instead, or [send the files](#4-store-the-passwords-of-the-destinations) to where they are needed.
 
 ## 4. Store the passwords of the destinations
 

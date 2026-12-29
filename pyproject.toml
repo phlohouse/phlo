@@ -171,7 +171,8 @@ airflow = ["phlo-airflow[runtime]>=0.1.0"]
 dbos = ["phlo-dbos>=0.1.0"]
 dagster = ["phlo-dagster>=0.3.2"]
 # The stacks `phlo init --stack` offers, each joined by one orchestrator:
-# phlo[puddle,dbos], phlo[lake,airflow]. phlo[defaults] is phlo[lake,dagster].
+# phlo[puddle,dbos], phlo[lake,airflow]. phlo[defaults] is phlo[lake,dagster], not
+# the stack `phlo init` starts on: that is a puddle.
 lake = [
     "phlo-monitor>=0.1.0",
     "phlo-alerting>=0.1.0",

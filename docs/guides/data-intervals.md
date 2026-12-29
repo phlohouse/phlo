@@ -4,7 +4,7 @@ Some sources can answer "which records changed between these two times?". If you
 
 ## Before you start
 
-- You have a project with its services running. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+- You have a project. If it is a pond or a lake, its services are running.
 - Each record in the source has a timestamp that includes a time zone, and an id that never changes. Phlo uses the id to update a row instead of adding it twice.
 
 ## 1. Add a source to practise on
@@ -87,14 +87,14 @@ The output shows each interval, two hours longer than the day because of the loo
 Order 102 was loaded twice and stored once, because rows merge on `id`:
 
 ```bash
-uv run phlo trino query "SELECT id, updated_at FROM iceberg.raw.orders ORDER BY id"
+uv run phlo query "SELECT id, updated_at FROM raw.orders ORDER BY id"
 ```
 
 ```text
-id,updated_at
-101,2025-01-14 09:30:00.000000 UTC
-102,2025-01-14 23:30:00.000000 UTC
-103,2025-01-15 00:00:00.000000 UTC
+id   updated_at
+101  2025-01-14 09:30:00+00:00
+102  2025-01-14 23:30:00+00:00
+103  2025-01-15 00:00:00+00:00
 ```
 
 ## 4. Watch a late record arrive
