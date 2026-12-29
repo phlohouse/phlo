@@ -130,6 +130,21 @@ it('goes to the mark that a problem is about', async () => {
   expect(screen.getByText('Make 0 tables')).toHaveProperty('disabled', true)
 })
 
+it('reads the workbook that someone opened on the sheet for a new kind', async () => {
+  const { says } = draw()
+  await screen.findByRole('button', { name: 'tube' })
+  says({
+    type: 'stencil:workbook',
+    filename: 'Rev5.xlsx',
+    workbook: new ArrayBuffer(8),
+  })
+  expect(screen.getByText(/The sheet shows Rev5.xlsx/)).toBeTruthy()
+  await waitFor(() => {
+    const { data } = lookAtWorkbook.mock.lastCall![0] as { data: FormData }
+    expect((data.get('file') as File).name).toBe('Rev5.xlsx')
+  })
+})
+
 it('says when the sheet shows another kind than the workbook that phlo reads', async () => {
   const { says } = draw()
   await screen.findByRole('button', { name: 'tube' })

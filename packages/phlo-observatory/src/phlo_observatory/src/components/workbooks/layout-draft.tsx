@@ -300,7 +300,9 @@ export function LayoutDraft({
   const [state, setState] = React.useState<EditorState | null>(null)
   const [beside, setBeside] = React.useState(true)
   const first = React.useRef<string>(undefined)
-  const seen = useLook(env, name, workbook, text)
+  // The one on the sheet, which someone can change to mark another kind of the form.
+  const [own, setOwn] = React.useState<File | null>(null)
+  const seen = useLook(env, name, own ?? workbook, text)
   // The first message only says that the workbook is open.
   const [changed, setChanged] = React.useState(false)
   const unsaved = () => changed && !saved.current
@@ -315,6 +317,7 @@ export function LayoutDraft({
     <>
       <PageHeader
         {...header}
+        meta={own ? `On ${own.name}` : header.meta}
         actions={
           <>
             <SheetButtons
@@ -334,6 +337,7 @@ export function LayoutDraft({
           workbook={workbook}
           start={start}
           onState={setState}
+          onWorkbook={setOwn}
           onChange={(next, shown) => {
             first.current ??= next
             setText(next)
@@ -350,6 +354,14 @@ export function LayoutDraft({
           >
             {above ? (
               <ListPad className="border-b border-line">{above}</ListPad>
+            ) : null}
+            {own ? (
+              <ListPad className="border-b border-line">
+                <Said>
+                  The sheet shows {own.name}. It is only here to mark the new
+                  kind, so add it on the page of the form after you save.
+                </Said>
+              </ListPad>
             ) : null}
             <Panel
               name={name}

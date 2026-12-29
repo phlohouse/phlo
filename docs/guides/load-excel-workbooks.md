@@ -54,7 +54,7 @@ Choose **Change the layout** on the form's page. After you save, Phlo reads ever
 - If you change the type of a column, the load fails, because Phlo does not change the type of an existing column. Drop the table and load again. To drop it, run `DROP TABLE raw.site_visit` on **Query**.
 - If you rename a table or take it out, the old one stays as it was. Drop it the same way when you no longer need it, or before you use its name again.
 
-A new edition of the form may put values in other places. If it does, open **Advanced** and choose **Add a kind**. Then give Phlo a workbook of the new edition. Each name moves to where its label is now. The line above the sheet counts the names to check. To tell which kind a workbook is, Phlo reads the cell that it recognises the form by. Both editions fill the same tables.
+A new edition of the form may put values in other places. If it does, open **Advanced** and choose **Add a kind**. Then give Phlo a workbook of the new edition. Each name moves to where its label is now. The line above the sheet counts the names to check. To tell which kind a workbook is, Phlo reads the cell that it recognises the form by. Both editions fill the same tables. After you save, choose **Add a workbook** to load the new one.
 
 **Take the tables back**, in the **...** menu, removes the tables and stops the loads. Phlo keeps the workbooks and the layout in `inbox/taken-back`.
 

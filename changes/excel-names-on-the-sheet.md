@@ -7,3 +7,7 @@
 ### Changed
 
 - phlo-stencil: now uses stencilpy 0.13. Its layouts can leave a column out (`C: null`). They can also say whether a table has headings (`header: true`).
+
+### Fixed
+
+- phlo-api: a workbook that was left out no longer comes back after a corrected one was copied into the folder by hand and then set aside.

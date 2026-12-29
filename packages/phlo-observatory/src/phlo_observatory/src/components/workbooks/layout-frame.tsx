@@ -12,6 +12,11 @@ const said = z.discriminatedUnion('type', [
     version: z.string().optional(),
   }),
   z.object({
+    type: z.literal('stencil:workbook'),
+    filename: z.string(),
+    workbook: z.instanceof(ArrayBuffer),
+  }),
+  z.object({
     type: z.literal('stencil:state'),
     canUndo: z.boolean(),
     advanced: z.boolean(),
@@ -45,6 +50,7 @@ export function LayoutFrame({
   workbook,
   start,
   onChange,
+  onWorkbook,
   onState,
 }: {
   ref: React.Ref<EditorHandle>
@@ -54,6 +60,8 @@ export function LayoutFrame({
   /** What the layout says so far. Nothing for a new one. */
   start?: string
   onChange: (text: string, kind?: string) => void
+  /** Someone opened a workbook of their own on the sheet, for another kind of the form. */
+  onWorkbook: (workbook: File) => void
   onState: (state: EditorState) => void
 }) {
   const frame = React.useRef<HTMLIFrameElement>(null)
@@ -63,6 +71,7 @@ export function LayoutFrame({
   // The frame keeps what someone marked, so it is opened once, with what was true then.
   const opened = React.useRef({ name, workbook, start, theme })
   const tell = React.useEffectEvent(onChange)
+  const tellWorkbook = React.useEffectEvent(onWorkbook)
   const tellState = React.useEffectEvent(onState)
   React.useImperativeHandle(ref, () => {
     const ask = (message: { type: string; [key: string]: unknown }) =>
@@ -82,6 +91,11 @@ export function LayoutFrame({
       if (!message.success) return
       if (message.data.type === 'stencil:change') {
         tell(message.data.schema, message.data.version)
+        return
+      }
+      if (message.data.type === 'stencil:workbook') {
+        const { workbook: data, filename } = message.data
+        tellWorkbook(new File([data], filename))
         return
       }
       if (message.data.type === 'stencil:state') {
