@@ -82,6 +82,7 @@ _WORKBOOKS = {
     "v1_workbook_add",
     "v1_workbook_load",
     "v1_workbook_set_aside",
+    "v1_workbooks_leave_out",
 }
 _CHANGES = {
     "v1_change_create",

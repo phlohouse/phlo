@@ -16,14 +16,24 @@ export function layoutNameProblem(name: string, taken: Array<string>) {
     : 'Start with a letter. Use small letters, numbers and _ only.'
 }
 
-/** The workbooks that keep the tables as they are, those with something wrong first. */
-export const byProblem = (files: Array<WorkbookFile>) => [
-  ...files.filter(({ problems }) => problems.length),
-  ...files.filter(({ problems }) => !problems.length),
-]
+/** The workbooks that stop the load, those it goes on without, and those that fit. */
+export const sorted = (files: Array<WorkbookFile>) => ({
+  wrong: files.filter((file) => !file.left_out && file.problems.length),
+  leftOut: files.filter((file) => file.left_out),
+  fit: files.filter((file) => !file.left_out && !file.problems.length),
+})
 
 export function layoutWords({ files, tables }: WorkbookLayout) {
-  const into = `${counted(files.length, 'workbook')} into ${counted(tables.length, 'table')}`
-  const wrong = files.filter(({ problems }) => problems.length).length
-  return wrong ? `${into}, ${wrong} to correct` : into
+  const into = `${counted(
+    files.filter((file) => !file.left_out).length,
+    'workbook',
+  )} into ${counted(tables.length, 'table')}`
+  const { wrong, leftOut } = sorted(files)
+  return [
+    into,
+    wrong.length && `${wrong.length} to correct`,
+    leftOut.length && `${leftOut.length} left out`,
+  ]
+    .filter(Boolean)
+    .join(', ')
 }

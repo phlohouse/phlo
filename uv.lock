@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12, <3.15"
 resolution-markers = [
     "python_full_version >= '3.14' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -7053,8 +7053,8 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
-    { name = "sheetmap", specifier = ">=0.2.0,<0.3" },
-    { name = "stencilpy", extras = ["report"], specifier = ">=0.11.0,<0.12" },
+    { name = "sheetmap", specifier = ">=0.3.0,<0.4" },
+    { name = "stencilpy", extras = ["report"], specifier = ">=0.12.0,<0.13" },
 ]
 provides-extras = ["dev"]
 
@@ -8787,16 +8787,16 @@ wheels = [
 
 [[package]]
 name = "sheetmap"
-version = "0.2.0"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openpyxl" },
     { name = "pillow" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b2/8d/a8d0133c6884f24894b1df6e609fab7018c73ee4b71e485573e01f0a0bdd/sheetmap-0.2.0.tar.gz", hash = "sha256:9edab203905c56024dc40d71ba007fc3f3d8d558bf6e80d9c497efb691c8a587", size = 44771, upload-time = "2026-12-28T23:05:40.114Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9e/12/bb6d2c2fb5f339bc79a6c77a7edc41f9c9930a678da9bd4d5cabd488a112/sheetmap-0.3.0.tar.gz", hash = "sha256:1bbebbfc20908a44d805b44197b0a87e27fda51a52f4c4621d904e0ec69078a7", size = 45781, upload-time = "2026-12-29T10:00:10.553Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3b/a2/eb468307df1ba890a292f8fdb1d0c8216d77b076248cd72748c79a008d2b/sheetmap-0.2.0-py3-none-any.whl", hash = "sha256:dd565fe5f717153c44d1735e7cbb9850590341bef874bd3db29147ebd292e672", size = 30602, upload-time = "2026-12-28T23:05:38.991Z" },
+    { url = "https://files.pythonhosted.org/packages/81/9d/cf472a68380a12ea03a1b841bdf93f1ba647104a91a3bfcb998c4e135e85/sheetmap-0.3.0-py3-none-any.whl", hash = "sha256:12a37b8f7897ca454eb898c4b1e28dd5622d1145d9b1dc378cde88f0eff82363", size = 31309, upload-time = "2026-12-29T10:00:09.223Z" },
 ]
 
 [[package]]
@@ -9136,16 +9136,16 @@ wheels = [
 
 [[package]]
 name = "stencilpy"
-version = "0.11.0"
+version = "0.12.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "openpyxl" },
     { name = "pydantic" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/22/03/f68288289d055c1381288d6f86ba26862b3920cf5019b6b40892c31d91fe/stencilpy-0.11.0.tar.gz", hash = "sha256:50376a1fb7d525080318446148adfa3736a706b4b4f9f349a3a2e7cff063ae70", size = 833138, upload-time = "2026-12-28T23:30:48.538Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/02/08/e07f7b98b10f12cc3447f114229fa151d4b581802a3a74d66a647f4631a3/stencilpy-0.12.0.tar.gz", hash = "sha256:3ee604568a0c66b9d6bb66fcc1ca10d648d7773a9b03b68a30d66034998f5721", size = 834705, upload-time = "2026-12-29T10:09:28.073Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/f2/d695a6ab20b9c3d475cdee625949dd9ef4122a44b6591c43e8860ac65ead/stencilpy-0.11.0-py3-none-any.whl", hash = "sha256:73e484997721a81a086f0ee3160b5891bb47d3e384f9403111872cc9c7862423", size = 825424, upload-time = "2026-12-28T23:30:46.689Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/3a/ccdaa0d5b651ae9df9cb370a46727101be50b8b4d42a733e3268f61d62e0/stencilpy-0.12.0-py3-none-any.whl", hash = "sha256:409429b7eb8e937dfb6dfea12e1b7f9db7b5753b890d3a9558d6fe10b61644b6", size = 826612, upload-time = "2026-12-29T10:09:26.3Z" },
 ]
 
 [package.optional-dependencies]

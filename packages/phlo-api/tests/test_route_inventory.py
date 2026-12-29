@@ -60,6 +60,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("DELETE", "/api/v1/workbooks/{name}"): "v1_manifest",
     ("POST", "/api/v1/workbooks/{name}/files"): "v1_manifest",
     ("POST", "/api/v1/workbooks/{name}/files/{filename}/set-aside"): "v1_manifest",
+    ("POST", "/api/v1/workbooks/{name}/leave-out"): "v1_manifest",
     ("POST", "/api/v1/workbooks/{name}/load"): "v1_manifest",
     ("PUT", "/api/v1/reports/{name}"): "v1_manifest",
     ("DELETE", "/api/v1/reports/{name}"): "v1_manifest",

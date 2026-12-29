@@ -68,6 +68,7 @@ const layoutSchema = layoutNameSchema.extend({
       byte_count: z.number(),
       modified_at: z.string(),
       problems: z.array(problemSchema),
+      left_out: z.boolean(),
     }),
   ),
   tables: z.array(z.object({ table: z.string(), asset_id: z.string() })),
@@ -250,6 +251,24 @@ export const setWorkbookAside = createServerFn({ method: 'POST' })
         `api/v1/workbooks/${data.name}/files/${encodeURIComponent(data.file)}/set-aside?${query({ env: data.env })}`,
         layoutSchema,
         { env: data.env, method: 'POST', timeoutMs: slow },
+      ),
+    ),
+  )
+
+/** Loads go on without these until they are corrected. */
+export const leaveWorkbooksOut = createServerFn({ method: 'POST' })
+  .validator(ofLayout.extend({ files: z.array(z.string()).min(1) }))
+  .handler(({ data }) =>
+    answered(
+      phloApi(
+        `api/v1/workbooks/${data.name}/leave-out?${query({ env: data.env })}`,
+        layoutSchema,
+        {
+          env: data.env,
+          method: 'POST',
+          body: { files: data.files },
+          timeoutMs: slow,
+        },
       ),
     ),
   )

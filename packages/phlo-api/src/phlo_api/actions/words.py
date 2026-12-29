@@ -86,6 +86,7 @@ CHANGES: dict[str, About] = {
     "v1_workbook_add": About("Add a workbook"),
     "v1_workbook_load": About("Load the tables of workbooks"),
     "v1_workbook_set_aside": About("Move a workbook out of its folder"),
+    "v1_workbooks_leave_out": About("Load without the workbooks that do not fit"),
     "v1_file_table_undo": About("Take back a table made from files", ends=True),
     "v1_sample_orders": About("Upload the sample orders"),
     "v1_create_workflow": About("Write a new workflow"),

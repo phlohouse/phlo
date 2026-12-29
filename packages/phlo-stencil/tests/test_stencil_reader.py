@@ -42,6 +42,22 @@ def test_draws_the_ranges_and_marks_the_wrong_one(
         assert 0 <= drawn.top < drawn.bottom <= sheet.height
 
 
+def test_only_the_wrong_cell_of_a_table_is_marked(
+    project: Path, workbook: Callable[..., bytes]
+) -> None:
+    data = workbook(results=[[101, "glucose", 5], [102, "sodium", "high"]])
+
+    reading = READER.read(data, root=project, draw=True)
+
+    message = "value: 'high' is not a number"
+    assert reading.problems == [WorkbookProblem("results", "C10", message)]
+    table, cell = (drawn for drawn in reading.sheets[0].ranges if drawn.label == "results")
+    assert (table.ref, table.problem) == ("A8:C", None)
+    assert (cell.ref, cell.problem) == ("C10", message)
+    assert table.left < cell.left < cell.right == table.right
+    assert table.top < cell.top < cell.bottom == table.bottom
+
+
 def test_an_edit_that_is_not_saved_yet_is_what_reads(
     project: Path, workbook: Callable[..., bytes], lab: str
 ) -> None:

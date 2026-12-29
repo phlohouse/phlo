@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (365)
+## Endpoints (366)
 
 ### action-availability
 
@@ -766,6 +766,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/workbooks/{name}/files/{filename}` | A workbook of the folder, drawn, with its rows or with what is wrong with it. |
 | `GET /api/v1/workbooks/{name}/files/{filename}/content` | The workbook itself, as it is in the folder. |
 | `POST /api/v1/workbooks/{name}/files/{filename}/set-aside` | Move a workbook out of the folder. Its rows go with the next load; the file is kept. |
+| `POST /api/v1/workbooks/{name}/leave-out` | Load without these workbooks until they are corrected. They stay on the layout's page. |
 | `POST /api/v1/workbooks/{name}/load` | Load the folder now, with what is built from it, once the orchestrator knows about it. |
 
 ## Legacy route replacements

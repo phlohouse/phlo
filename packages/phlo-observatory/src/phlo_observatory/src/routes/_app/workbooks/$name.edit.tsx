@@ -3,7 +3,7 @@ import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getWorkbookLayout, saveWorkbookLayout } from '@/lib/data/api/workbooks'
-import { byProblem } from '@/lib/workbooks'
+import { sorted } from '@/lib/workbooks'
 import { errorWords } from '@/lib/words'
 import { Quiet } from '@/components/file-tables/path'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -62,7 +62,8 @@ function EditLayout() {
   const layout = Route.useLoaderData()
   const { env, file } = Route.useSearch()
   const { name } = layout
-  const files = byProblem(layout.files)
+  const { wrong, leftOut, fit } = sorted(layout.files)
+  const files = [...wrong, ...leftOut, ...fit]
   const shown = files.find((item) => item.name === file) ?? files[0]
   const { stored, error: unread } = useStored(env, name, shown?.name)
   const saved = React.useRef(false)

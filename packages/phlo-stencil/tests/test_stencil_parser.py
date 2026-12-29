@@ -94,7 +94,7 @@ def test_a_workbook_that_does_not_fit_says_everything_that_is_wrong(project, wor
     assert "lab_report v1" in message
     assert "Batch ID (B2)" in message
     assert "'high' is not a number" in message
-    assert "record 1, value: 'lots' is not a number" in message
+    assert "(C9): value: 'lots' is not a number" in message
 
 
 def test_a_computed_value_of_another_type_is_an_error(project, workbook, lab):

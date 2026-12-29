@@ -173,6 +173,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/workbooks/{name}/files/{filename}",
         "/api/v1/workbooks/{name}/files/{filename}/content",
         "/api/v1/workbooks/{name}/files/{filename}/set-aside",
+        "/api/v1/workbooks/{name}/leave-out",
         "/api/v1/workbooks/{name}/load",
         "/api/v1/reports",
         "/api/v1/reports/people",
