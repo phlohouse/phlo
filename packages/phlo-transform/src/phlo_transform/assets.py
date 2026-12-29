@@ -8,6 +8,7 @@ in the engine plan do not emit unrequested asset results.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import replace
 from graphlib import TopologicalSorter
@@ -467,14 +468,35 @@ def _failure_detail(payload: dict[str, Any]) -> str:
     return ": " + "; ".join(reasons[:5]) if reasons else ""
 
 
-def _workspace_errors(payload: dict[str, Any]) -> PhloConfigError:
-    """The engine's refusal to run a workspace it cannot compile, which may be any model's fault."""
+class WorkspaceRefused(PhloConfigError):
+    """The engine's refusal to run a workspace it cannot compile, which may be any model's fault.
+
+    ``broken`` has what is wrong with each model, when nothing else is wrong.
+    """
+
+    broken: Mapping[str, str] = {}
+
+
+def _workspace_errors(payload: dict[str, Any]) -> WorkspaceRefused:
     found = reported_errors(payload)
-    return PhloConfigError(
+    refused = WorkspaceRefused(
         message="Nothing was built, because the transform workspace has errors: "
         + ("; ".join(found[:5]) or "the engine did not name them"),
         suggestions=["See them all: phlo transform plan"],
     )
+    errors = [
+        item
+        for item in payload.get("diagnostics") or ()
+        if isinstance(item, dict) and item.get("severity") == "error"
+    ]
+    # A mistake in a test, or in the project itself, is not one to go on without.
+    if not payload.get("error") and all(
+        item.get("models") and not item.get("test") for item in errors
+    ):
+        refused.broken = {
+            str(name): str(item.get("message")) for item in errors for name in item["models"]
+        }
+    return refused
 
 
 def adapter_args(
@@ -589,7 +611,8 @@ def _run_models(
     """Run selected models once, preserving node outcomes and invocation errors.
 
     The engine refuses a run that needs a model that it cannot build, so that model
-    and those that read it fail here, and the others run without them.
+    and those that read it fail here, and the others run without them. Some mistakes,
+    such as a column that is not there, show only once the engine sees the tables.
     """
     refused = {
         key: _model_results(
@@ -605,8 +628,28 @@ def _run_models(
     models = {key: model for key, model in models.items() if key not in refused}
     if refused and not models:
         return RunGroupResult(outcomes=refused)
-    result = _run_buildable(workspace, models, settings, runtime)
+    try:
+        result = _run_buildable(workspace, models, settings, runtime)
+    except WorkspaceRefused as refusal:
+        found = _with_problems(workspace, refusal.broken)
+        faulty = [model for model in models.values() if found.why_not_built(model.name)]
+        # What stops all of them is said once, as the run's own error.
+        if not faulty or len(faulty) == len(models):
+            raise
+        result = _run_models(found, models, settings, runtime)
     return replace(result, outcomes={**refused, **result.outcomes})
+
+
+def _with_problems(
+    workspace: TransformWorkspace, problems: Mapping[str, str]
+) -> TransformWorkspace:
+    return replace(
+        workspace,
+        models=tuple(
+            replace(model, problem=model.problem or problems.get(model.name))
+            for model in workspace.models
+        ),
+    )
 
 
 def _run_buildable(
