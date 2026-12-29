@@ -54,14 +54,6 @@ continues only for the exact merge commit of that PR. Then it:
 A typical release takes about an hour. Ordinary merges and tag pushes publish
 nothing.
 
-## After a release, point the docs at it
-
-The install commands in `README.md`, `docs/` and the website take phlo from
-GitHub while the docs describe more than the last release has. Once a release
-has caught up with them, take ` @ git+https://github.com/phlohouse/phlo` out of
-those commands and update "Use the last release" in
-`docs/getting-started/install.md`.
-
 ## Resume a failed release
 
 Every publish step first reads what is already public. A file or tag that

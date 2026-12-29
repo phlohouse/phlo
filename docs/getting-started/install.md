@@ -17,17 +17,17 @@ Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run
 There is nothing to install by hand. `uvx` downloads Phlo and runs it:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo --version
+uvx --python 3.14 --from "phlo[defaults]" phlo --version
 ```
 
-This command gets Phlo from GitHub. That is because these docs describe a newer version than the [last release](#use-the-last-release). The first run takes a few minutes, because Phlo has to download. Phlo supports Python 3.12 to 3.14. `--python 3.14` chooses one of these, because uv may otherwise use a newer Python that some of the packages do not support yet. If you do not have Python 3.14, uv downloads it.
+The first run takes a minute or two while it downloads. Phlo supports Python 3.12 to 3.14. `--python 3.14` chooses one of these, because uv may otherwise use a newer Python that some of the packages do not support yet. If you do not have Python 3.14, uv downloads it.
 
 ## How you run Phlo from here
 
 You use `uvx` once, to create a project. The project then has its own copy of Phlo, and you run every other command from the project directory with `uv run`:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lakehouse
+uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse
 cd my-lakehouse
 uv sync
 uv run phlo --help
@@ -49,24 +49,23 @@ Use `uv add`, not `uv pip install`. `uv add` records the package in `pyproject.t
 
 For a project with fewer packages than the default, replace `phlo[defaults]` in `pyproject.toml` with the ones you want. [Choose your stack](../guides/choose-your-stack.md) shows how, and [Packages](../reference/packages.md) lists them all.
 
-## Get a newer version
+## Use the newest version, before it is released
 
-A project that you create this way also gets Phlo from GitHub. A file in your project, `uv.lock`, records the exact version you have. The version on GitHub changes several times a day. Yours stays the same until you move to a later one. How you do that depends on your project:
+These docs describe the newest version of Phlo, and some of it may not be in a release yet. If Phlo does not know a command from these docs, this is the likely reason.
 
-- **In a project without containers**, run `uv run phlo upgrade packages`, or choose **Upgrade** under **Lakehouse**, **Upgrades** in Observatory. Phlo makes a backup and stops the services, which are the programs in your stack. It then gets the newest packages and starts the services again. If the upgrade fails, Phlo puts the old packages back.
-- **With Docker**, run `uv run phlo services stop`, `uv lock --upgrade` and `uv sync`. Then [review and apply the changes to the generated files](../reference/upgrade-details.md#review-generated-stack-changes) and start the services again with `uv run phlo services start`. The first start after each change of version takes a few minutes longer. This is because Docker runs each service from an image, which is a packaged copy of the program. The published images contain a released version, so Phlo builds the images of its own services from the version you have.
-
-Do not try to upgrade only `phlo` with the `--upgrade-package` option of uv. This does nothing, because the other Phlo packages stay at the version in `uv.lock`.
-
-## Use the last release
-
-The last release, 0.20.0, is older than these docs. It does not have puddle or pond, which are two stacks that these docs describe. It cannot run without Docker. It also gives some commands and folders different names. For example, it uses `phlo materialize` instead of `phlo run`, and `workflows/` instead of `domains/`. To use this release, leave the GitHub address out of the command:
+To use the newest version, let uv take Phlo from GitHub. Put the extras you need between the brackets, here the ones for a puddle:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse
+uvx --python 3.14 --from "phlo[puddle,dbos,transform] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack puddle
+cd shop
+uv sync
 ```
 
-Then read the docs [as they were for that release](https://github.com/phlohouse/phlo/tree/v0.20.0/docs).
+A project that you create this way gets Phlo from GitHub too, and `uv.lock` holds the exact version. To move to a later one in a project without containers, run `uv run phlo upgrade packages`, or choose **Upgrade** under **Lakehouse**, **Upgrades** in Observatory. It makes a backup, stops the services, gets the newest packages and starts the services again. If that fails, the old packages come back. With Docker, run `uv run phlo services stop`, `uv lock --upgrade` and `uv sync`. Then [review and apply the changes to the generated files](../reference/upgrade-details.md#review-generated-stack-changes) and start the services again with `uv run phlo services start`. Naming only `phlo` with `--upgrade-package` does nothing, because its other packages stay at the version in `uv.lock`.
+
+With Docker, the first start after each change of version takes some minutes longer. The published images hold a release, so Phlo builds the images of its own services from the version you have.
+
+Use a release for anything that matters. The version on GitHub changes several times a day.
 
 ## Use Podman instead of Docker
 
