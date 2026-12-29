@@ -21,7 +21,7 @@ from phlo.capabilities.support_status import support_status
 def _render_human(status: dict[str, Any]) -> str:
     manifest = status["manifest"]
     lines = [
-        "phlo Support Status",
+        "phlo support status",
         "",
         f"Compatible: {status['compatible']}",
         f"Production ready: {status['production_ready']}",

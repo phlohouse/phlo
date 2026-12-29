@@ -53,7 +53,7 @@ uv run phlo clickstack query "SELECT ServiceName, count() FROM default.otel_logs
 uv run phlo services add grafana
 ```
 
-This brings Prometheus, Loki and Alloy too, because Grafana shows what they collect. Grafana has two dashboards in the folder called phlo Lakehouse. They are made for a lake.
+This brings Prometheus, Loki and Alloy too, because Grafana shows what they collect. Grafana has two dashboards in the folder called phlo lakehouse. They are made for a lake.
 
 Open Grafana at `http://localhost:3003` and sign in as `admin`. This shows the password that phlo made for your project:
 

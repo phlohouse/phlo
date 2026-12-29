@@ -158,7 +158,7 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
 
     # Create test alert
     alert = Alert(
-        title="phlo Test Alert",
+        title="phlo test alert",
         message="This is a test alert from the phlo CLI. If you see this, alerts are working!",
         severity=AlertSeverity(severity),
         asset_name="phlo_test",

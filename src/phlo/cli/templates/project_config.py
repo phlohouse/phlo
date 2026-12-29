@@ -6,7 +6,7 @@ import json
 
 from phlo.yaml_writer import yaml_line
 
-PHLO_CONFIG_TEMPLATE = """# phlo Project Configuration
+PHLO_CONFIG_TEMPLATE = """# phlo project configuration
 # The phlo.yaml format; `phlo migrate config` rewrites older formats.
 format_version: 2
 name: {name}

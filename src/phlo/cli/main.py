@@ -662,7 +662,7 @@ def init(
         return
 
     if not output_json:
-        click.echo("phlo Project Initializer\n")
+        click.echo("New phlo project\n")
 
     # Determine project directory and metadata-safe project name
     if project_name is None or project_name == ".":

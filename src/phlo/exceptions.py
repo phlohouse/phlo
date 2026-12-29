@@ -1,5 +1,5 @@
 """
-phlo Exception Classes
+phlo exception classes
 
 Structured error classes with error codes, contextual messages, and suggestions.
 """

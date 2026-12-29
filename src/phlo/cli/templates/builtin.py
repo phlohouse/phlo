@@ -39,7 +39,7 @@ def _build_env_example_content() -> str:
     from phlo.plugins.discovery.services import ServiceDiscovery
 
     lines = [
-        "# phlo Local Secrets Template",
+        "# phlo local secrets Template",
         "# `phlo services init` generates these; change one with `phlo secrets set NAME`.",
         "",
     ]
@@ -220,7 +220,7 @@ phlo data pipelines for {project_name}.
 
 ## Documentation
 
-- [phlo Documentation](https://phlohouse.com/docs)
+- [phlo documentation](https://phlohouse.com/docs)
 - [Write a load in Python](https://phlohouse.com/docs/guides/ingest-data)
 """,
     )

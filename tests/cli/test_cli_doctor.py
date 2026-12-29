@@ -373,7 +373,7 @@ def test_doctor_security_exits_zero_even_when_it_warns(monkeypatch, tmp_path) ->
 
     assert result.exit_code == 0
     assert "WARN   network.published_on_all_interfaces" in result.output
-    assert "phlo Doctor" not in result.output
+    assert not result.output.startswith("phlo doctor\n")
 
 
 def test_doctor_security_strict_exits_non_zero_only_on_warnings(monkeypatch, tmp_path) -> None:

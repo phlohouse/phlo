@@ -64,7 +64,7 @@ class FakeHost:
         if args[0] == "init":
             project.mkdir(parents=True)
             (project / "phlo.yaml").write_text(
-                "# phlo Project Configuration\nname: lane\n", encoding="utf-8"
+                "# phlo project configuration\nname: lane\n", encoding="utf-8"
             )
         elif args[:2] == ["services", "init"]:
             self.services_init(project, phlo_dir, force="--force" in args)

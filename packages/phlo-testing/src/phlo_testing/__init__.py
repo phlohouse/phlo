@@ -1,5 +1,5 @@
 """
-phlo Testing Infrastructure
+phlo testing infrastructure
 
 Comprehensive testing module for validating phlo pipelines without Docker.
 Provides mock implementations of Iceberg, Trino, and DLT for fast, isolated tests.

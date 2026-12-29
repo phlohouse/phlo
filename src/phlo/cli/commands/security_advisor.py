@@ -564,7 +564,7 @@ def render_terminal(results: Sequence[AdvisorCheck]) -> str:
         AdvisorState.NOT_APPLICABLE: "n/a",
     }
     lines = [
-        "phlo Security Advisor (read-only: nothing is blocked or changed)",
+        "phlo security advisor (read-only: nothing is blocked or changed)",
         "",
         f"{'STATE':<6} {'CHECK':<40} MESSAGE",
     ]

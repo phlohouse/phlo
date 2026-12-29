@@ -112,7 +112,7 @@ def render_json(results: list[DiagnosticResult]) -> str:
 
 def render_terminal(results: list[DiagnosticResult]) -> str:
     """Render diagnostics as human-readable terminal text."""
-    lines = ["phlo Doctor", ""]
+    lines = ["phlo doctor", ""]
     groups = list(dict.fromkeys(result.group for result in results))
     for group in groups:
         lines.append(group)

@@ -1,5 +1,5 @@
 """
-phlo Plugin System
+phlo plugin system
 
 Enable community contributions through a plugin architecture.
 

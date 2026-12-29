@@ -1,5 +1,5 @@
 #!/bin/bash
-# phlo Dagster Entrypoint
+# phlo Dagster entry point
 # Syncs dependencies in dev mode before running the main command
 
 set -eo pipefail
