@@ -7,7 +7,7 @@ Keep a Phlo project's tables and staged files in an Azure storage container inst
 ```bash
 uv add "phlo[azure]"
 # or, for a new project
-phlo init my-lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
+phlo init my-lake --stack lake --object-store abfss://lake@acmedata.dfs.core.windows.net/phlo
 ```
 
 ## Configure

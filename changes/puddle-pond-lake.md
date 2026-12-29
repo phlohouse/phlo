@@ -8,8 +8,8 @@
   without Docker needs no Rust and no 15 to 20 minute build
 
 ### Changed
-- phlo: the stacks are called `puddle` (was `ducklake`), `pond` and `lake` (was `lakehouse`, still the
-  default), and `phlo init` says what each is for. A stack starts on its own orchestrator and SQL
+- phlo: the stacks are called `puddle` (was `ducklake`), `pond` and `lake` (was `lakehouse`),
+  and `phlo init` says what each is for. A stack starts on its own orchestrator and SQL
   engine: DBOS and phlo-transform on a puddle and a pond, Dagster and dbt on a lake
 - phlo: the extras are `phlo[puddle]`, `phlo[pond]` and `phlo[lake]`, with an orchestrator's extra
   beside them (`phlo[lake,dagster]`). `phlo[defaults]` still installs a lake on Dagster

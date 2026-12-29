@@ -73,9 +73,9 @@ def _requirement(package: str) -> str:
     A phlo installed from a git repository is newer than the one on PyPI, and may
     know things that one does not, so the project comes from that repository too.
     """
-    # A generated project runs the default stack, so it depends on phlo[defaults]
-    # rather than bare phlo; otherwise `uv sync` installs no service plugins.
-    name = "phlo[defaults]" if package == "phlo" else package
+    # Templates are written for a lake on Dagster, which apply_stack swaps for the chosen
+    # stack. With bare phlo, `uv sync` would install no plugins.
+    name = "phlo[lake,dagster]" if package == "phlo" else package
     try:
         source = git_install(package)
     except metadata.PackageNotFoundError:
@@ -182,7 +182,7 @@ Phlo data pipelines for {project_name}.
 
 ## Getting Started
 
-1. **Install project dependencies** (Phlo and the default stack's plugins):
+1. **Install project dependencies** (Phlo and the packages of its stack):
    ```bash
    uv sync
    ```

@@ -19,6 +19,9 @@ class TemplateMetadata:
     required_packages: tuple[str, ...] = ()
     generated_paths: tuple[str, ...] = ()
     next_steps: tuple[str, ...] = ()
+    # What the template is written for, where ``phlo init`` is given no choice. None: any.
+    stack: str | None = None
+    transform: str | None = None
 
 
 @dataclass(frozen=True)

@@ -149,7 +149,7 @@ What each mode does and does not do:
 - Kernels get no API credentials in any mode. In `lakehouse` they can reach the
   services, but not log in to them: MinIO, Nessie and Postgres need credentials
   the kernel does not have, and the Phlo API needs a token it does not have.
-  Trino in the default stack accepts any user name, so a kernel in `lakehouse`
+  Trino on a lake accepts any user name, so a kernel in `lakehouse`
   mode can run SQL there. Give notebook users only data you are content for them
   to read through Trino.
 - `lakehouse` allows Docker's DNS so service names resolve. That resolver also

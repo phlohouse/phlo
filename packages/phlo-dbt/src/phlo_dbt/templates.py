@@ -19,6 +19,7 @@ class BasicTemplate:
         name="basic",
         description="dbt-ready Phlo project",
         required_packages=("phlo", "phlo-dbt"),
+        transform="dbt",
         generated_paths=(
             "phlo.yaml",
             "pyproject.toml",
@@ -41,8 +42,9 @@ class DbtMedallionTemplate:
         name="dbt-medallion",
         description="Bronze/silver/gold dbt project",
         required_packages=("phlo", "phlo-dbt"),
+        transform="dbt",
         generated_paths=("dbt/models/silver/stg_events.sql",),
-        next_steps=("phlo dbt compile", "phlo run stg_events"),
+        next_steps=("phlo dbt compile", "phlo run +dim_events"),
     )
 
     def render(self, context: TemplateRenderContext) -> None:

@@ -31,7 +31,9 @@ To see all there is about sales, open one folder. Make only the parts that you n
 
 ## What each service does
 
-`phlo services start` runs these on your machine in containers. A container is a program packed together with everything it needs, so you do not install each one yourself.
+A new project is a puddle, the smallest of Phlo's three [stacks](../guides/choose-your-stack.md). It runs without any services: DBOS runs your code, DuckDB answers queries, and the tables are files in the project.
+
+A lake, the biggest stack, has a service for each job. `phlo services start` runs these on your machine in containers. A container is a program packed together with everything it needs, so you do not install each one yourself.
 
 | Service | Job |
 | --- | --- |
@@ -42,7 +44,7 @@ To see all there is about sales, open one folder. Make only the parts that you n
 | PostgreSQL | Stores the records of the other services. |
 | Observatory | Phlo's web page, where you look at tables, runs and checks. |
 
-This is the default set. You can [choose others](../guides/choose-your-stack.md), and your code stays the same.
+Your code is the same on every stack, and you can [swap each part](../guides/choose-your-stack.md#swap-one-part-of-a-stack).
 
 ## From code to table
 
@@ -61,7 +63,7 @@ def csv_events(partition_date: str): ...
 ```
 
 1. **Phlo reads your code.** It finds the function in `domains/` because of the line that starts with `@phlo`. It now knows of an *asset* called `dlt_events`. An asset is something Phlo can build, usually one table. Nothing has run yet.
-2. **You start a run**, with `phlo run dlt_events --partition 2025-01-15`, a click on **Materialize** in Dagster, or a schedule. To *materialise* is Dagster's word for to build. A *partition* is one slice of the data, here one day.
+2. **You start a run**, with `phlo run dlt_events --partition 2025-01-15`, a click in Observatory, or a schedule. A *partition* is one slice of the data, here one day.
 3. **Your function fetches the rows** for that day.
 4. **Phlo checks them** against `EventsSchema`. If they do not fit, the run stops and the table is not changed.
 5. **Phlo writes them** to the table `raw.events`. Rows with an `event_id` that is already there are updated, not added twice.
@@ -70,16 +72,16 @@ def csv_events(partition_date: str): ...
 You can then query the table:
 
 ```bash
-uv run phlo trino query "select * from iceberg.raw.events"
+uv run phlo query "select * from raw.events"
 ```
 
-A dbt model that reads `raw.events` is an asset too. Dagster knows that it depends on `dlt_events`, so it can build both in the right order.
+A SQL model that reads `raw.events` is an asset too. Phlo knows that it depends on `dlt_events`, so it can build both in the right order.
 
 ## Which commands to use
 
-Use `phlo run` to build things. It goes through Dagster, so the run is recorded.
+Use `phlo run` to build things. The run is recorded, so you can see later what happened.
 
-Commands such as `phlo dbt run` and `phlo sling run` skip Dagster. They are useful when you debug a query, but they leave no record.
+Commands such as `phlo dbt run` and `phlo sling run` do not make such a run. They are useful when you debug a query, but they leave no record.
 
 ## Settings and passwords
 

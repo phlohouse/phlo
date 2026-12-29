@@ -7,8 +7,9 @@ This page gets your machine ready and checks that Phlo runs. When you finish, [t
 You need:
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), which installs Phlo and the right Python for it.
-- Docker with Compose v2. On macOS, both Docker Desktop and Colima work. You can also [use Podman](#use-podman-instead-of-docker).
-- 8 GB of RAM and 20 GB of free disk space.
+- About 2 GB of free disk space.
+
+You do not need Docker. Phlo has three [stacks](../guides/choose-your-stack.md). A stack is the set of programs that store your tables, run your queries and start your loads. You start with the smallest one, a *puddle*, which runs completely on your machine. The two bigger ones, a *pond* and a *lake*, [need Docker or Podman](#use-docker-or-podman).
 
 Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run on Linux. On Windows, run it inside WSL 2 and keep your project in the Linux filesystem, for example `~/projects`. Containers are slow and unreliable with files under `/mnt/c`.
 
@@ -17,7 +18,7 @@ Phlo runs on Linux and macOS, on Intel and ARM machines. Its automated tests run
 There is nothing to install by hand. `uvx` downloads Phlo and runs it:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo --version
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo --version
 ```
 
 This command gets Phlo from GitHub. That is because these docs describe a newer version than the [last release](#use-the-last-release). The first run takes a few minutes, because Phlo has to download. Phlo supports Python 3.12 to 3.14. `--python 3.14` chooses one of these, because uv may otherwise use a newer Python that some of the packages do not support yet. If you do not have Python 3.14, uv downloads it.
@@ -27,7 +28,7 @@ This command gets Phlo from GitHub. That is because these docs describe a newer 
 You use `uvx` once, to create a project. The project then has its own copy of Phlo, and you run every other command from the project directory with `uv run`:
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init my-lakehouse
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init my-lakehouse
 cd my-lakehouse
 uv sync
 uv run phlo --help
@@ -35,7 +36,7 @@ uv run phlo --help
 
 You never have to activate a virtual environment.
 
-`phlo[defaults]` includes everything the default stack needs: Dagster, dlt, dbt, Pandera, Iceberg, Nessie, MinIO, Trino, PostgreSQL and Observatory.
+Here, `phlo init` makes a puddle. You can use `phlo[puddle]` in this command for every stack. `phlo init` writes the packages that your stack needs into `pyproject.toml`, and `uv sync` installs them.
 
 ## Add or remove packages
 
@@ -47,7 +48,7 @@ uv add phlo-clickhouse
 
 Use `uv add`, not `uv pip install`. `uv add` records the package in `pyproject.toml`. Without that record, the next `uv sync` removes the package.
 
-For a project with fewer packages than the default, replace `phlo[defaults]` in `pyproject.toml` with the ones you want. [Choose your stack](../guides/choose-your-stack.md) shows how, and [Packages](../reference/packages.md) lists them all.
+To use fewer packages than your stack includes, replace `phlo[...]` in `pyproject.toml` with the ones you want. [Choose your stack](../guides/choose-your-stack.md) shows how, and [Packages](../reference/packages.md) lists them all.
 
 ## Get a newer version
 
@@ -68,7 +69,11 @@ uvx --python 3.14 --from "phlo[defaults]" phlo init my-lakehouse
 
 Then read the docs [as they were for that release](https://github.com/phlohouse/phlo/tree/v0.20.0/docs).
 
-## Use Podman instead of Docker
+## Use Docker or Podman
+
+A pond, a lake, and [some tools on a puddle](../guides/add-a-tool.md#on-a-puddle) run in containers. A container is a packaged program that runs separately from the rest of your machine. To run containers, you need Docker with Compose v2, or Podman. On macOS, both Docker Desktop and Colima work. A lake needs 8 GB of RAM and 20 GB of free disk space.
+
+To use Podman instead of Docker:
 
 1. Install `docker-compose`. Podman needs it to start a stack of several containers.
 2. Start Podman. On Linux:
@@ -102,10 +107,10 @@ The setting in step 3 applies to one project. To use Podman for every project on
 
 ## Uninstall
 
-Phlo lives in your project, so removing the project removes Phlo. First stop the stack and delete its data, from the project directory:
+Phlo lives in your project, so removing the project removes Phlo. If your project has services (programs that Phlo keeps running), first stop them and delete their data. Run this in the project directory:
 
 ```bash
 uv run phlo services stop --volumes --yes
 ```
 
-Then delete the project directory.
+Then delete the project directory. On a puddle, this also deletes your tables.

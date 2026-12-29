@@ -7,7 +7,7 @@ Keep a Phlo project's tables and staged files in an Amazon S3 bucket, or in any 
 ```bash
 uv add "phlo[s3]"
 # or, for a new project
-phlo init my-lake --object-store s3://acme-lake/phlo --region eu-west-2
+phlo init my-lake --stack lake --object-store s3://acme-lake/phlo --region eu-west-2
 ```
 
 ## Configure

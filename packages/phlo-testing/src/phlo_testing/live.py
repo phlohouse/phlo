@@ -279,7 +279,7 @@ def live_project(
     label: str,
     *,
     template: str = "basic",
-    stack: str | None = None,
+    stack: str = "lake",
     dev: bool = False,
     init_args: Sequence[str] = (),
     init_options: Sequence[str] = (),
@@ -288,6 +288,9 @@ def live_project(
     services: bool = True,
 ) -> Generator[LiveProject, None, None]:
     """Create a fresh project, hand it to the test, then stop it and delete it.
+
+    The project is a lake unless the test names another ``stack``, because most live
+    tests need its services.
 
     ``dev`` mounts the source tree these tests run from into the Dagster
     containers, which a test needs when it materialises assets with code that
@@ -305,9 +308,7 @@ def live_project(
         raise RuntimeError("dev live projects need the phlo source tree")
     directory = _live_root() / f"live-{label}-{uuid.uuid4().hex[:6]}"
     project = LiveProject(directory=directory, phlo_source=source)
-    init = ["init", directory.name, "--template", template]
-    if stack:
-        init += ["--stack", stack]
+    init = ["init", directory.name, "--template", template, "--stack", stack]
     init += list(init_options)
     _run([sys.executable, "-m", "phlo", *init], cwd=directory.parent, timeout=COMMAND_TIMEOUT)
     if packages:

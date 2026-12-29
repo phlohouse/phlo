@@ -590,7 +590,11 @@ def verify(args: argparse.Namespace) -> dict[str, Any]:
         )
         env = external_environment()
         phlo = executable(environment, "phlo")
-        _run([str(phlo), "init", ".", "--template", "csv-batch", "--force"], cwd=consumer, env=env)
+        _run(
+            [str(phlo), "init", ".", "--stack", "lake", "--template", "csv-batch", "--force"],
+            cwd=consumer,
+            env=env,
+        )
         plugin_check = parse_phlo_json_command(
             [str(phlo), "plugin", "check", "--json"], cwd=consumer, env=env
         )

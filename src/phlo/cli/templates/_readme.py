@@ -35,9 +35,7 @@ SERVICES_README_COMMANDS = (
     "- `phlo services start` - Start the local stack",
     "- `phlo services status` - Check generated service state",
 )
-DAGSTER_README_LINE = (
-    "Dagster is available at http://localhost:10006 when the default stack is running."
-)
+DAGSTER_README_LINE = "Dagster is available at http://localhost:10006 when the stack is running."
 
 # The line of the project's tree about its SQL models, for each transformation engine.
 DBT_README_LINE = "├── dbt/               # The dbt project, when the project uses dbt"

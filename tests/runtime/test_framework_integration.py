@@ -197,7 +197,9 @@ def test_cli_init_command_structure(tmp_path):
 
     project_dir = Path(tmp_path) / "test-project"
 
-    _create_project_structure(project_dir, "test-project", "basic")
+    _create_project_structure(
+        project_dir, "test-project", "basic", "lake", "dbt", orchestrator="dagster"
+    )
 
     # Check that all expected files/directories exist
     assert (project_dir / "domains").is_dir()
@@ -213,7 +215,7 @@ def test_cli_init_command_structure(tmp_path):
     # Check pyproject.toml content
     pyproject_content = (project_dir / "pyproject.toml").read_text()
     assert 'name = "test-project"' in pyproject_content
-    assert '"phlo[defaults]"' in pyproject_content
+    assert '"phlo[lake,dagster]"' in pyproject_content
 
 
 def test_cli_init_minimal_template(tmp_path):
@@ -222,7 +224,9 @@ def test_cli_init_minimal_template(tmp_path):
 
     project_dir = Path(tmp_path) / "minimal-project"
 
-    _create_project_structure(project_dir, "minimal-project", "minimal")
+    _create_project_structure(
+        project_dir, "minimal-project", "minimal", "lake", "dbt", orchestrator="dagster"
+    )
 
     # It has a place for domains, and no dbt project
     assert (project_dir / "domains").is_dir()

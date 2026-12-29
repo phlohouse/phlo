@@ -198,8 +198,11 @@ def install_everything(lane: Lane) -> None:
 
 def create_project(lane: Lane) -> None:
     """``phlo init``, then the user's own note and setting in phlo.yaml."""
-    # The dbt-ready template: users of the default stack transform with dbt.
-    run([str(lane.phlo), "init", lane.project_name, "--template", "basic"], cwd=lane.root)
+    # The dbt-ready template: users of a lake transform with dbt.
+    run(
+        [str(lane.phlo), "init", lane.project_name, "--stack", "lake", "--template", "basic"],
+        cwd=lane.root,
+    )
     config = lane.project / "phlo.yaml"
     name, value = USER_SETTING
     config.write_text(

@@ -9,7 +9,7 @@ Adopting never changes, removes or repairs a row. If you do not have such a tabl
 ## Before you start
 
 - The table is an Iceberg table, and rows were only ever added to it.
-- Your project has `phlo-iceberg`. The default stack includes it.
+- Your project has `phlo-iceberg`. A lake includes it.
 - You can stop the programs that write to the table for a while.
 - Practise on a [branch](../guides/manage-catalog-branches-and-migrations.md), not on `main`. The examples use one called `migration`.
 

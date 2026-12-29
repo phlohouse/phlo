@@ -5,10 +5,10 @@ stack decides which ``phlo`` extra the project depends on, which capability
 providers and services its phlo.yaml selects, and which orchestrator and SQL
 transformation engine it starts with. Both of those can be swapped on any stack.
 
-The names say how much there is to run. ``puddle`` keeps DuckLake tables on
+The names say how much there is to run. ``puddle``, the default, keeps DuckLake tables on
 local disk and runs in phlo's own process, with no services. ``pond`` puts the
 same lake behind services several people can share: its catalogue in PostgreSQL
-and its files in SeaweedFS. ``lake``, the default, is Iceberg on MinIO with a
+and its files in SeaweedFS. ``lake`` is Iceberg on MinIO with a
 Nessie catalogue, queried by Trino.
 """
 
@@ -105,10 +105,12 @@ STACKS: dict[str, ProjectStack] = {
         branches=True,
     ),
 }
-DEFAULT_STACK = "lake"
-# phlo[defaults] is what a plain `phlo init` installs, in one word.
+DEFAULT_STACK = "puddle"
+# Templates are written for a lake on Dagster; apply_stack turns that into the chosen stack.
+_TEMPLATE_STACK = "lake"
+_TEMPLATE_EXTRAS = (_TEMPLATE_STACK, "dagster")
+# phlo[defaults] installs a lake on Dagster too. New projects name their stack instead.
 _DEFAULTS_EXTRA = "defaults"
-_DEFAULTS = (DEFAULT_STACK, "dagster")
 
 
 _PHLO_DEPENDENCY = re.compile(r"""(["'])phlo\[([^\]]*)\]([^"']*)\1""")
@@ -119,15 +121,15 @@ def _phlo_extras(pyproject: str) -> list[str]:
     match = _PHLO_DEPENDENCY.search(pyproject)
     names = [extra.strip() for extra in match.group(2).split(",")] if match else []
     return [
-        extra for name in names for extra in (_DEFAULTS if name == _DEFAULTS_EXTRA else (name,))
+        extra
+        for name in names
+        for extra in (_TEMPLATE_EXTRAS if name == _DEFAULTS_EXTRA else (name,))
     ]
 
 
 def _with_phlo_extras(pyproject: str, extras: Iterable[str]) -> str:
     """Return pyproject.toml text whose phlo dependency has ``extras``."""
     names = list(dict.fromkeys(extras))
-    if names[: len(_DEFAULTS)] == list(_DEFAULTS):
-        names = [_DEFAULTS_EXTRA, *names[len(_DEFAULTS) :]]
 
     def install(match: re.Match[str]) -> str:
         quote, version = match.group(1), match.group(3)
@@ -257,13 +259,17 @@ def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None
     pyproject = project_dir / "pyproject.toml"
     text = pyproject.read_text(encoding="utf-8")
     extras = _phlo_extras(text)
-    if current_stack(text) is not STACKS[DEFAULT_STACK]:
-        raise ValueError("The template's pyproject.toml does not depend on phlo[defaults]")
-    swapped = dict(zip(_DEFAULTS, (stack.name, orchestrator or stack.orchestrator), strict=True))
-    pyproject.write_text(
-        _with_phlo_extras(text, [swapped.get(extra, extra) for extra in extras]), encoding="utf-8"
+    if current_stack(text) is not STACKS[_TEMPLATE_STACK]:
+        raise ValueError("The template's pyproject.toml does not depend on phlo[lake,dagster]")
+    swapped = dict(
+        zip(_TEMPLATE_EXTRAS, (stack.name, orchestrator or stack.orchestrator), strict=True)
     )
-    if stack.name == DEFAULT_STACK:
+    chosen = [swapped.get(extra, extra) for extra in extras]
+    # An unchanged choice keeps the dependency as the template wrote it: a template may pin
+    # a release that has phlo[defaults] but not the newer stack extras.
+    if chosen != extras:
+        pyproject.write_text(_with_phlo_extras(text, chosen), encoding="utf-8")
+    if stack.name == _TEMPLATE_STACK:
         return
     config = project_dir / "phlo.yaml"
     text = config.read_text(encoding="utf-8")
@@ -398,7 +404,7 @@ def _rewrite_readme(readme: Path, orchestrator: str, stack: str) -> None:
     readme.write_text(text, encoding="utf-8")
 
 
-def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str = DEFAULT_STACK) -> None:
+def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str) -> None:
     """Select ``orchestrator`` in a project whose stack was applied with it."""
     if orchestrator == "dagster":
         return

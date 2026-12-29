@@ -876,9 +876,14 @@ PACKAGE_SCOPES = {
     "outside_v1": "outside v1",
 }
 
+# How a package's stacks read when they are none, or all three.
+COMES_WITH = {0: "none", 3: "every stack"}
+
 
 def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
     """Project the support manifest into a per-package status table for users."""
+    from phlo.cli.templates.stacks import STACKS
+
     manifest = json.loads((root / "registry/support/v1.json").read_text(encoding="utf-8"))
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     extras = pyproject["project"].get("optional-dependencies", {})
@@ -886,7 +891,17 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
     def requirement_names(requirements: Sequence[str]) -> set[str]:
         return {re.split(r"[\s\[<>=!~;]", item, maxsplit=1)[0] for item in requirements}
 
-    defaults = requirement_names(extras.get("defaults", []))
+    # What `phlo init` installs on each stack: its extra, and those of the orchestrator
+    # and the SQL engine it starts with.
+    installs = {
+        stack.name: {"phlo"}.union(
+            *(
+                requirement_names(extras.get(extra, []))
+                for extra in (stack.name, stack.orchestrator, stack.transform.removeprefix("phlo-"))
+            )
+        )
+        for stack in STACKS.values()
+    }
     versions = {item["name"]: item["version"] for item in manifest["release_set"]["packages"]}
     descriptions: dict[str, str] = {"phlo": "Core CLI, configuration, capabilities, and runtime"}
     for path in sorted((root / "packages").glob("*/pyproject.toml")):
@@ -905,11 +920,13 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
                 "scope": item["scope"],
                 "current_maturity": item["current_maturity"],
                 "version": versions.get(item["name"]),
-                "default_install": item["name"] == "phlo" or item["name"] in defaults,
+                "stacks": [
+                    name for name, installed in installs.items() if item["name"] in installed
+                ],
                 "description": descriptions.get(item["name"], ""),
             }
         )
-    packages.sort(key=lambda entry: (not entry["default_install"], entry["name"]))
+    packages.sort(key=lambda entry: (not entry["stacks"], entry["name"]))
     release = manifest["current_release"]
     data: dict[str, object] = {
         "schema_version": 1,
@@ -929,7 +946,7 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
         "The [support matrix](support-matrix.md) has the gates and blockers behind each status, and the "
         "[package reference](packages.md) explains what each package does and how to enable it.",
         "",
-        "**Default install** means `phlo[defaults]` installs the package, which is what `phlo init` uses. "
+        "**Comes with** names the [stacks](../guides/choose-your-stack.md) whose new projects have the package. "
         "**Part of** is the v1 scope: `core` packages are in the v1 core profile, `optional` packages are opt-in, "
         "and `outside v1` packages are not part of the v1 boundary. **Version** is the version in the current release set.",
         "",
@@ -947,13 +964,13 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
             "",
             meaning,
             "",
-            "| Package | What it provides | Default install | Part of | Version |",
+            "| Package | What it provides | Comes with | Part of | Version |",
             "| --- | --- | --- | --- | --- |",
         ]
         for entry in (entry for entry in packages if entry["status"] == status):
             lines.append(
                 f"| `{entry['name']}` | {cell(entry['description'])} | "
-                f"{'yes' if entry['default_install'] else 'no'} | "
+                f"{COMES_WITH.get(len(entry['stacks'])) or ', '.join(entry['stacks'])} | "
                 f"{PACKAGE_SCOPES.get(entry['scope'], entry['scope'])} | "
                 f"{cell(entry['version'] or 'unreleased')} |"
             )

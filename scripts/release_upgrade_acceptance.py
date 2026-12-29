@@ -383,6 +383,15 @@ def with_constraints(text: str, constraints: list[str]) -> str:
     return f"{text.rstrip()}\n\n[tool.uv]\n{line}"
 
 
+def _lake_options(version: str) -> list[str]:
+    """What makes ``phlo init`` of release ``version`` create a lake.
+
+    Through 0.20 a lake was the default and the stacks had other names.
+    """
+    major, minor = (int(part) for part in version.split(".")[:2])
+    return ["--stack", "lake"] if (major, minor) >= (0, 21) else []
+
+
 def create_previous_project(
     project: Path,
     previous_version: str,
@@ -410,6 +419,7 @@ def create_previous_project(
             str(golden.venv_executable(tools, "phlo")),
             "init",
             project.name,
+            *_lake_options(previous_version),
             "--template",
             "csv-batch",
         ],

@@ -2,19 +2,19 @@
 
 A dbt model is a SQL query that dbt saves as a table or view. This guide adds a first model to a project, runs it and reads the result.
 
-In Phlo you run models with `phlo run`, not with dbt's own commands. Each model appears in Dagster next to the table it reads, and dbt tests run as checks after it.
+In Phlo you run models with `phlo run`, not with dbt's own commands. Each model is an asset, next to the table it reads, and dbt tests run as checks after it.
 
 ## Before you start
 
-You need a project with its services running, and a table to read from. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [Phlo Transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+You need a project, and a table to read from. On a pond or a lake, start its services first. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [Phlo Transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. To switch one that you already have, set `PHLO_TRANSFORMATION_PROVIDER: dbt` under `env:` in `phlo.yaml`.
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
-To start a new project with sample dbt models already in it, use `phlo init --template dbt-medallion`.
+To start a new project with sample dbt models already in it, use `phlo init --template dbt-medallion`. This template uses dbt on every stack.
 
 ## 1. Add the dbt project
 
-If the project does not depend on `phlo[defaults]`, add `phlo-dbt` to it:
+Every stack includes the `phlo-dbt` package. If you chose the packages of your project yourself and left it out, add it:
 
 ```bash
 uv add phlo-dbt
@@ -94,7 +94,7 @@ The result is saved as the table `raw.event_summary`. To save every model in ano
 | `materialized='table'` | Saves the result as a table. |
 | `materialized='view'` | Saves only the query, which runs again each time someone reads it. |
 
-In Dagster the asset has the model's name, `event_summary`. Its group is the folder the file is in, `silver`.
+The asset has the model's name, `event_summary`. Its group is the folder the file is in, `silver`.
 
 ## 4. Add a dbt test
 
@@ -114,7 +114,7 @@ models:
 
 ## 5. Load the model into Dagster
 
-`phlo dbt compile` checks that dbt can read your files and works out how the models depend on each other. `phlo run` uses the result by itself. To see the models on Dagster's own pages too, and to use them in schedules, restart `dagster-code`:
+Only a project that runs on Dagster, as a lake does, needs this step. `phlo run` finds the model by itself. To see the models on Dagster's own pages too, and to use them in schedules, restart `dagster-code`:
 
 ```bash
 uv run phlo dbt compile
@@ -143,16 +143,16 @@ uv run phlo run countries --full-refresh
 
 Add `--dry-run` to see which tables it would replace. phlo refuses the rebuild if a selected asset does not support it. Loads from most sources do not, because their old rows may be gone at the source.
 
-The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to debug a query. They leave no record in Dagster, so nobody can later see what ran.
+The commands `phlo dbt run` and `phlo dbt test` also exist. Use them only to debug a query. They leave no record, so nobody can later see what ran.
 
 ## 7. Read the result
 
 ```bash
 uv run phlo tables list
-uv run phlo trino query "select event_id, name, value from iceberg.raw.event_summary limit 10"
+uv run phlo query "select event_id, name, value from raw.event_summary limit 10"
 ```
 
-You should see the rows of `events` with three columns. In Dagster, the run is green and both checks pass.
+You should see the rows of `events` with three columns. The output of the run shows that both checks passed.
 
 ## 8. Rebuild it every day
 

@@ -119,7 +119,7 @@ def test_init_defaults_to_minimal_template(tmp_path) -> None:
     assert (project_dir / "phlo.yaml").exists()
     assert (project_dir / "domains" / "__init__.py").exists()
     assert not (project_dir / "dbt" / "dbt_project.yml").exists()
-    assert _project_dependencies(project_dir) == ["phlo[defaults]"]
+    assert _project_dependencies(project_dir) == ["phlo[puddle,dbos,transform]"]
     # A capped range lets uv pick 3.12 to 3.14 when the machine's default is 3.15.
     pyproject = tomllib.loads((project_dir / "pyproject.toml").read_text())
     assert pyproject["project"]["requires-python"] == ">=3.12,<3.15"
@@ -293,7 +293,9 @@ def test_csv_batch_template_prints_metadata_next_steps(tmp_path) -> None:
 
 def test_csv_batch_init_prints_complete_onboarding_path(tmp_path) -> None:
     project_dir = tmp_path / "csv-demo"
-    result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "csv-batch"])
+    result = CliRunner().invoke(
+        cli, ["init", str(project_dir), "--stack", "lake", "--template", "csv-batch"]
+    )
 
     assert result.exit_code == 0, result.output
     assert f"cd {project_dir}" in result.output
@@ -318,7 +320,9 @@ def test_minimal_init_does_not_print_template_materialize_command(tmp_path) -> N
 
 def test_generated_readme_uses_current_onboarding_commands(tmp_path) -> None:
     project_dir = tmp_path / "demo"
-    result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", "minimal"])
+    result = CliRunner().invoke(
+        cli, ["init", str(project_dir), "--stack", "lake", "--template", "minimal"]
+    )
 
     assert result.exit_code == 0, result.output
     readme = (project_dir / "README.md").read_text()
@@ -347,11 +351,12 @@ def test_csv_batch_readme_includes_runnable_template_command(tmp_path) -> None:
 @pytest.mark.parametrize(
     ("template_name", "expected_dependencies"),
     [
-        ("minimal", ["phlo[defaults]"]),
-        ("basic", ["phlo[defaults]", "phlo-dbt"]),
-        ("csv-batch", ["phlo[defaults]", "phlo-dlt", "phlo-pandera"]),
-        ("api-ingestion", ["phlo[defaults]", "phlo-dlt", "phlo-pandera"]),
-        ("observability-demo", ["phlo[defaults]", "phlo-dlt", "phlo-pandera", "phlo-otel"]),
+        ("minimal", ["phlo[puddle,dbos,transform]"]),
+        ("basic", ["phlo[puddle,dbos]", "phlo-dbt"]),
+        ("csv-batch", ["phlo[puddle,dbos,transform]", "phlo-dlt", "phlo-pandera"]),
+        ("api-ingestion", ["phlo[puddle,dbos,transform]", "phlo-dlt", "phlo-pandera"]),
+        # Its stack is a lake: it shows ClickStack, which runs in Docker.
+        ("observability-demo", ["phlo[lake,dagster]", "phlo-dlt", "phlo-pandera", "phlo-otel"]),
     ],
 )
 def test_template_writes_required_packages_to_pyproject(
@@ -378,7 +383,9 @@ def test_template_pyproject_limits_setuptools_package_discovery(tmp_path) -> Non
 @pytest.mark.parametrize("template_name", ["minimal", "basic"])
 def test_existing_templates_print_metadata_next_steps(tmp_path, template_name: str) -> None:
     project_dir = tmp_path / template_name
-    result = CliRunner().invoke(cli, ["init", str(project_dir), "--template", template_name])
+    result = CliRunner().invoke(
+        cli, ["init", str(project_dir), "--stack", "lake", "--template", template_name]
+    )
 
     assert result.exit_code == 0, result.output
     assert "phlo services init" in result.output

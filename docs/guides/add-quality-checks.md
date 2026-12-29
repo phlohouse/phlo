@@ -11,7 +11,7 @@ Phlo can check new rows before it writes them, and check the table afterwards. T
 
 ## Before you start
 
-You need a project with at least one load in it. The examples check the table `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `id`, `name` and `value`. Put your own names in their place. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+You need a project with at least one load in it. The examples check the table `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `id`, `name` and `value`. Put your own names in their place.
 
 ## 1. Constrain the columns
 

@@ -9,7 +9,7 @@ To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. Se
 ## Before you start
 
 - Run the commands in the project's folder.
-- Start the services with `uv run phlo services start`.
+- On a pond or a lake, start the services with `uv run phlo services start`.
 - Commit your changes to git, because a tool changes `phlo.yaml`, and often `pyproject.toml` and `uv.lock`.
 
 ### On a puddle

@@ -93,7 +93,7 @@ OpenMetadata uses this: its catalog database and search index now live on the `o
    cp uv.lock uv.lock.before
    ```
 
-2. Change the Phlo package constraints in `pyproject.toml` as one reviewed set. The root extras define the intended bundles: `defaults` contains the supported default stack, `core-services` contains the service core, and `runtime` contains runtime libraries. `observe` and `openmetadata` are opt-in. Do not derive support from installability; check [`registry/support/v1.json`](../../registry/support/v1.json).
+2. Change the Phlo package constraints in `pyproject.toml` as one reviewed set. The root extras define the intended bundles: `defaults` contains a lake on Dagster, `core-services` contains the service core, and `runtime` contains runtime libraries. `observe` and `openmetadata` are opt-in. Do not derive support from installability; check [`registry/support/v1.json`](../../registry/support/v1.json).
 
 3. Resolve and install through the project's normal locked workflow.
 

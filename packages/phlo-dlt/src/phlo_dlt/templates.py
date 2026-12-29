@@ -156,6 +156,7 @@ class ObservabilityDemoTemplate:
         required_packages=("phlo", "phlo-dlt", "phlo-pandera", "phlo-otel"),
         generated_paths=("domains/observability/ingest/events.py",),
         next_steps=("phlo services init", "phlo services start --profile observability"),
+        stack="lake",
     )
 
     def render(self, context: TemplateRenderContext) -> None:

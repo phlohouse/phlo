@@ -7,7 +7,7 @@ Keep a Phlo project's tables and staged files in a Google Cloud Storage bucket i
 ```bash
 uv add "phlo[gcs]"
 # or, for a new project
-phlo init my-lake --object-store gs://acme-lake/phlo
+phlo init my-lake --stack lake --object-store gs://acme-lake/phlo
 ```
 
 ## Configure

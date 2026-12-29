@@ -5098,7 +5098,7 @@
             "pond",
             "lake"
           ],
-          "default": "lake",
+          "default": null,
           "envvar": null,
           "is_flag": false,
           "kind": "option",

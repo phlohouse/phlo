@@ -6,7 +6,7 @@ The envelope, its workload sizes and its budgets live in [`scale-envelope.json`]
 
 ## Host
 
-GitHub's `ubuntu-latest` runner: 4 vCPUs and 16 GiB of memory, with the default stack, a lake (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) running in Docker on the same host.
+GitHub's `ubuntu-latest` runner: 4 vCPUs and 16 GiB of memory, with a lake (Iceberg on MinIO, Nessie, Trino, PostgreSQL and Dagster) running in Docker on the same host.
 
 ## Workload
 

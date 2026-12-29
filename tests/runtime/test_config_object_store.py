@@ -106,10 +106,11 @@ def test_init_object_store_writes_the_block_and_the_provider_extra(tmp_path) -> 
     project = tmp_path / "shop"
     result = CliRunner().invoke(
         cli,
-        ["init", str(project), "--object-store", "s3://acme-lake/phlo", "--region", "eu-west-2"],
+        ["init", str(project), "--stack", "lake"]
+        + ["--object-store", "s3://acme-lake/phlo", "--region", "eu-west-2"],
     )
     assert result.exit_code == 0, result.output
-    assert '"phlo[defaults,s3]"' in (project / "pyproject.toml").read_text()
+    assert '"phlo[lake,dagster,s3]"' in (project / "pyproject.toml").read_text()
     config = yaml.safe_load((project / "phlo.yaml").read_text())
     assert config["object_store"] == {
         "provider": "s3",
@@ -122,11 +123,15 @@ def test_init_object_store_writes_the_block_and_the_provider_extra(tmp_path) -> 
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (["--object-store", "s3://acme-lake"], "--region is required"),
-        (["--object-store", "az://acme-lake"], "s3://, gs://"),
-        (["--object-store", "gs://acme-lake", "--region", "eu"], "--region does not apply"),
+        (["--stack", "lake", "--object-store", "s3://acme-lake"], "--region is required"),
+        (["--stack", "lake", "--object-store", "az://acme-lake"], "s3://, gs://"),
+        (
+            ["--stack", "lake", "--object-store", "gs://acme-lake", "--region", "eu"],
+            "--region does not apply",
+        ),
         (["--region", "eu-west-2"], "--region needs --object-store"),
-        (["--object-store", "s3://a", "--region", "r", "--stack", "puddle"], "lake stack"),
+        (["--object-store", "s3://a", "--region", "r", "--stack", "puddle"], "--stack lake"),
+        (["--object-store", "s3://a", "--region", "r"], "--stack lake"),
     ],
 )
 def test_init_object_store_refuses_incomplete_choices(tmp_path, args, message) -> None:
@@ -144,10 +149,10 @@ def test_init_object_store_on_google_cloud_storage(tmp_path) -> None:
 
     project = tmp_path / "shop"
     result = CliRunner().invoke(
-        cli, ["init", str(project), "--object-store", "gs://acme-lake/phlo"]
+        cli, ["init", str(project), "--stack", "lake", "--object-store", "gs://acme-lake/phlo"]
     )
     assert result.exit_code == 0, result.output
-    assert '"phlo[defaults,gcs]"' in (project / "pyproject.toml").read_text()
+    assert '"phlo[lake,dagster,gcs]"' in (project / "pyproject.toml").read_text()
     config = yaml.safe_load((project / "phlo.yaml").read_text())
     assert config["object_store"] == {"provider": "gcs", "location": "gs://acme-lake/phlo"}
     # The key is a JSON file: it goes in on standard input, on one line.

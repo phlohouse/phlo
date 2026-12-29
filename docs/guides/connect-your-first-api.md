@@ -4,7 +4,7 @@ This guide loads one day of New York City's public 311 service requests into a t
 
 ## Before you start
 
-You need a project with its services running (`uv run phlo services start`). If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). Run every command in its folder. On a puddle or a pond, [two commands differ](index.md#about-the-examples).
+You need a project. If you have none, [create one](../getting-started/first-pipeline.md#create-the-project). Run every command in its folder. On a pond or a lake, start its services first (`uv run phlo services start`).
 
 ## 1. Look at the API first
 
@@ -122,14 +122,15 @@ commit  raw.service_requests  on main  +10,110 -0 rows
 Ask the table a question:
 
 ```bash
-uv run phlo trino --catalog iceberg --execute \
+uv run phlo query \
   "SELECT complaint_type, count(*) AS requests FROM raw.service_requests GROUP BY 1 ORDER BY 2 DESC LIMIT 3"
 ```
 
 ```text
-"HEAT/HOT WATER","2228"
-"Illegal Parking","1468"
-"Noise - Residential","638"
+complaint_type       requests
+HEAT/HOT WATER       2228
+Illegal Parking      1468
+Noise - Residential  638
 ```
 
 The city corrects old records from time to time, so your counts can differ slightly.

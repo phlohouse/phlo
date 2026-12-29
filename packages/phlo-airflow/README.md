@@ -10,7 +10,7 @@ of their own. `phlo run` and `phlo status` start and read the runs.
 ## Start a project on Airflow
 
 ```bash
-phlo init shop --orchestrator airflow
+phlo init shop --stack lake --orchestrator airflow
 cd shop && uv sync
 phlo services init && phlo services start
 phlo run "+daily_revenue"

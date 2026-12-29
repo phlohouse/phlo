@@ -69,7 +69,7 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path,
 ) -> None:
-    """The documented init -> services init -> services start path stays wired together."""
+    """The lake's documented init -> services init -> services start path stays wired together."""
     from phlo.cli import main as main_module
     from phlo.cli.commands.services import init as init_module
     from phlo.cli.commands.services import start as start_module
@@ -122,7 +122,9 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     monkeypatch.setattr(start_module, "_run_service_hooks", lambda *args, **kwargs: None)
 
     runner = CliRunner()
-    init_result = runner.invoke(main_module.init, ["demo", "--template", "minimal"])
+    init_result = runner.invoke(
+        main_module.init, ["demo", "--stack", "lake", "--template", "minimal"]
+    )
     assert init_result.exit_code == 0, init_result.output
     assert "uv sync" in init_result.output
     assert "phlo services init" in init_result.output

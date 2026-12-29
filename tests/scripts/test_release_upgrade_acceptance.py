@@ -70,6 +70,14 @@ def test_repack_sets_a_local_version_and_pins_first_party_images(tmp_path) -> No
     assert not any(name.startswith("phlo_api-0.19.0.dist-info/") for name in files)
 
 
+@pytest.mark.parametrize(
+    ("version", "options"),
+    [("0.20.1", []), ("0.21.0", ["--stack", "lake"]), ("1.0.0", ["--stack", "lake"])],
+)
+def test_the_previous_project_is_a_lake_in_every_release(version: str, options: list[str]) -> None:
+    assert acceptance._lake_options(version) == options
+
+
 def test_an_unpinned_older_scaffold_stays_on_its_own_release() -> None:
     """Verify bare phlo packages are constrained to the release being upgraded from."""
     text = (

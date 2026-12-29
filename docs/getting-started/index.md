@@ -7,7 +7,7 @@ Phlo collects data from many places into tables that you can query with SQL. You
 | If you | Start with |
 | --- | --- |
 | have not built data pipelines before | [The course](../learn/index.md). It starts from an empty folder and explains each idea where you need it. You do not need to read anything else first, and you do not need Docker. |
-| have built them before, and want to see how Phlo works | [Install Phlo](install.md), then [try it in ten minutes](first-pipeline.md). You need Docker. |
+| have built them before, and want to see how Phlo works | [Install Phlo](install.md), then [try it in ten minutes](first-pipeline.md). You do not need Docker for this either. |
 | know Phlo, and have a job to do | [The how-to guides](../guides/index.md). Each one does one job. |
 | let a coding agent write the code | [Use Phlo with coding agents](coding-agents.md) |
 

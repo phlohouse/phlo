@@ -7,16 +7,19 @@ It is a supported alternative to dbt, on Trino and on DuckDB. It can also build 
 ## Start a project
 
 ```bash
-uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --transform phlo-transform
+uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop
 cd shop
 uv sync
+```
+
+This makes a puddle, which runs without Docker and queries with DuckDB. For a pond, add `--stack pond` to the `phlo init` command. For a lake, which uses Trino, add `--stack lake --transform phlo-transform`. A pond and a lake have services, so start those next. On a puddle, skip this step:
+
+```bash
 uv run phlo services init
 uv run phlo services start
 ```
 
-For a project that uses DuckDB and DuckLake instead of Trino, use `--stack puddle` or `--stack pond` in place of `--transform phlo-transform`.
-
-The first start builds two images on your machine, which takes a few minutes. A puddle has no services, so skip the last two commands there.
+The first start builds Docker images (packaged copies of the programs) on your machine, which takes a few minutes.
 
 To use Phlo Transform in a project you already have, add the package, create the `phlo.toml` file from step 1, and then switch over:
 
@@ -67,7 +70,7 @@ uv run phlo transform run --select analytics.orders
 
 This builds in your project's lakehouse. To build a model without changing its real table, use [`phlo try run`](try-a-model-change.md).
 
-## 3. Run them in Dagster
+## 3. Run them as assets
 
 ```bash
 uv run phlo run stg_orders
@@ -198,7 +201,7 @@ uv run phlo transform translate --from dbt --out transforms
 
 Your dbt files are not changed. If a source in your dbt `sources.yml` has a `phlo_asset_key` line because Phlo cannot know what writes it, [name that asset in `phlo.toml`](#a-table-that-phlo-cannot-place) too.
 
-A project can hold both. Choose which one runs, and restart Dagster:
+A project can hold both. Choose which one runs. If the project runs on Dagster, restart it too:
 
 ```bash
 uv run phlo transform use phlo-transform
@@ -206,7 +209,7 @@ uv run phlo services restart --service dagster-code
 uv run phlo transform status
 ```
 
-To go back, run `uv run phlo transform use dbt` and restart again. Assets keep their names in both directions, so schedules keep working. If `phlo.yaml` has a `PHLO_TRANSFORMATION_PROVIDER` line, change that line instead, because it counts first.
+To go back, run `uv run phlo transform use dbt` and restart Dagster again. Assets keep their names in both directions, so schedules keep working. If `phlo.yaml` has a `PHLO_TRANSFORMATION_PROVIDER` line, change that line instead, because it counts first.
 
 Before you rely on the new tables, compare them with the ones dbt built. The [Customer 360 transform example](../../examples/lakehouses/customer360-transform/) has a script that builds the same data with both and compares every table. In that example's folder, run:
 

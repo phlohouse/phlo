@@ -9,7 +9,7 @@ Both keep tables in DuckLake: the rows are Parquet files, and a small database, 
 1. Create the project and install its packages:
 
    ```bash
-   uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init notes --stack puddle --template csv-batch
+   uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init notes --template csv-batch
    cd notes
    uv sync
    ```
@@ -23,7 +23,7 @@ Both keep tables in DuckLake: the rows are Parquet files, and a small database, 
 3. Look at it:
 
    ```bash
-   uv run phlo duckdb query "select * from raw.events limit 10"
+   uv run phlo query "select * from raw.events"
    ```
 
 There are no services to start. The first load may take a little longer, because Phlo downloads the program that builds SQL models (about 100 MB).
@@ -101,7 +101,7 @@ When you remove the last tool of this kind, its container goes and the puddle ne
 1. Start Docker, then create the project:
 
    ```bash
-   uvx --python 3.14 --from "phlo[defaults] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack pond --template csv-batch
+   uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init shop --stack pond --template csv-batch
    cd shop
    uv sync
    ```
@@ -142,7 +142,7 @@ uv run phlo run "+by_name"
 ```bash
 uv run phlo tables list
 uv run phlo tables history raw.events
-uv run phlo duckdb query "select * from raw.events limit 10"
+uv run phlo query "select * from raw.events limit 10"
 ```
 
 You can also use the Query page in Observatory, and on a pond also notebooks. Both can [change tables](change-tables-with-sql.md) too.

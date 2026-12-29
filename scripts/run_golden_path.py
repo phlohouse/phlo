@@ -484,7 +484,7 @@ def _init_project(run: GoldenPathRun) -> None:
     """Steps 1-2: initialise the project, its virtualenv, and its services."""
     log_step("Step 1: Initialize Project")
     run_phlo(
-        ["init", run.project_name, "--template", "basic", "--force"],
+        ["init", run.project_name, "--stack", "lake", "--template", "basic", "--force"],
         cwd=run.project_dir.parent,
         timeout=120,
     )
