@@ -81,6 +81,62 @@ def edit(text: str, edits: Iterable[Put | Add]) -> str:
     return _checked(_spliced(text, splices), expected) if splices else text
 
 
+def put_deep(text: str, path: Sequence[str], value: Any) -> str:
+    """``text`` with ``value``, also a mapping, at ``path``, whose steps may not be there yet.
+
+    Only the lines of what changes are written again.
+    """
+    node = _composed(text) if text.strip() else None
+    expected = _apart(load_yaml(text) or {})
+    wanted = _with(expected, path, value)
+    lines = text.splitlines(keepends=True)
+    first = end = len(lines)
+    column = 0
+    rest = list(path)
+    known: Any = expected
+    while isinstance(node, yaml.MappingNode) and node.value and not node.flow_style:
+        column, first = _start(node).column, _last_line(node) + 1
+        end = first
+        pair = next((pair for pair in node.value if pair[0].value == rest[0]), None)
+        if pair is None:
+            break
+        first, end, node = _start(pair[0]).line, _last_line(pair[1]) + 1, pair[1]
+        known = known[rest[0]]
+        if len(rest) == 1:
+            break
+        rest = rest[1:]
+        if not (isinstance(node, yaml.MappingNode) and node.value and not node.flow_style):
+            # An empty or a one-line mapping: write it out with the value in it.
+            value = _with(known or {}, rest, value)
+            rest = [path[len(path) - len(rest) - 1]]
+            break
+    new = dump_yaml(_with({}, rest, value))
+    before = "".join(lines[:first])
+    if before and not before.endswith("\n"):
+        before += "\n"
+    changed = before + indent(new, " " * column) + "".join(lines[end:])
+    return _checked(changed, wanted)
+
+
+def _with(data: Mapping[str, Any], path: Sequence[str], value: Any) -> dict[str, Any]:
+    """``data`` with ``value`` at ``path``."""
+    if len(path) > 1:
+        value = _with(data.get(path[0]) or {}, path[1:], value)
+    return {**data, path[0]: value}
+
+
+def _last_line(node: yaml.Node) -> int:
+    """The number of the last line that the node has something on, counted from 0."""
+    if isinstance(node, yaml.CollectionNode) and not node.flow_style and node.value:
+        last = node.value[-1]
+        return _last_line(last[1] if isinstance(last, tuple) else last)
+    start, end = _start(node), node.end_mark
+    if end is None:
+        raise YamlNotEditable("The file does not say where its lines are.")
+    # A block of text ends at the start of the line after it.
+    return max(start.line, end.line - 1 if end.column == 0 else end.line)
+
+
 def _put(text: str, top: yaml.Node | None, one: Put, expected: Any) -> _Splice | None:
     *where, key = one.path
     value = one.value
@@ -214,4 +270,4 @@ def _checked(changed: str, expected: Any) -> str:
     return changed
 
 
-__all__ = ["Add", "Put", "YamlNotEditable", "add", "edit", "put"]
+__all__ = ["Add", "Put", "YamlNotEditable", "add", "edit", "put", "put_deep"]
