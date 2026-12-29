@@ -904,6 +904,29 @@ def test_under_wap_materialize_queues_a_wap_launch_per_planned_run(operations, m
     assert len(queue.queued()) == 2
 
 
+def test_under_wap_a_table_without_days_is_not_sealed_to_the_day(operations, monkeypatch):
+    """The run refuses a table that builds another part than its launch says."""
+    from phlo.orchestrators.wap.serial import WapLaunchQueue
+
+    http, _, _, nodes = operations
+    monkeypatch.setattr(v1_assets, "_wap_launches_queued", lambda: True)
+    summary = next(node for node in nodes if node["assetKey"]["path"][-1] == "summary")
+    summary["partitionDefinition"] = None
+    plan = estimate(http, write_ref=None).json()
+
+    result = http.post(
+        "/api/v1/assets/warehouse/orders/materialize?env=prod",
+        json=action(plan["plan_hash"], write_ref=None),
+    )
+
+    assert result.status_code == 200, result.text
+    queued = WapLaunchQueue(Path(os.environ["PHLO_PROJECT_PATH"])).queued()
+    assert len(queued) == 2
+    for launch in queued:
+        assert launch.assets == ("warehouse/orders", "warehouse/summary")
+        assert launch.launch["partitioned_keys"] == ["warehouse/orders"]
+
+
 def test_under_wap_backfill_queues_one_wap_launch_per_partition(operations, monkeypatch):
     from phlo.orchestrators.wap.serial import WapLaunchQueue
 
