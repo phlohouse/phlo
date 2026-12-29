@@ -262,6 +262,9 @@ class FakeBackups:
         self.restored.append(backup_id)
         self.fresh_restores.append(fresh_postgres)
 
+    def steps(self, *, running: bool) -> list[str]:
+        return ["Copy the databases", "Start the services"] if running else ["Copy the databases"]
+
     def reload(self, root: Path, backup_id: str, reload) -> dict:
         self.replaced.append(backup_id)
         if self.fail_replace:

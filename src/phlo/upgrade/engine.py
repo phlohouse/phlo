@@ -206,6 +206,10 @@ class Stack(Protocol):
 
 
 class Backups(Protocol):
+    def steps(self, *, running: bool) -> list[str]:
+        """What a page shows of making one, while the services run or not."""
+        ...
+
     def create(self, root: Path, reason: str) -> str: ...
 
     def restore(
@@ -921,8 +925,6 @@ _STEP_NAMES = {
 
 def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
     """The steps of an apply that goes well, in their order."""
-    from phlo.backup.engine import steps_of_backup
-
     names = [
         *(["hold"] if running and ctx.get_run_starters() else []),
         *("check", "backup"),
@@ -931,9 +933,10 @@ def _coming(ctx: UpgradeContext, plan: UpgradePlan, running: bool) -> list[str]:
         *(["config"] if plan.config else []),
         *("files", "migrate", "start", "verify"),
     ]
+    assert ctx.backups is not None
     found = [_STEP_NAMES[name] for name in names]
     after = names.index("backup") + 1
-    return [*found[:after], *steps_of_backup(running=running), *found[after:]]
+    return [*found[:after], *ctx.backups.steps(running=running), *found[after:]]
 
 
 class _Run:
@@ -1961,6 +1964,9 @@ class PhloBackups:
             progress=self.progress,
             **(options or {}),
         )
+
+    def steps(self, *, running: bool) -> list[str]:
+        return self._module().steps_of_backup(running=running)
 
     def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict[str, Any]:
         return reload.reload(root, backup_id, self.progress)

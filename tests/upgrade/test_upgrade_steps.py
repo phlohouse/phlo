@@ -113,6 +113,9 @@ class Backups(FakeBackups):
         self.said.append(f"  restore {backup_id}, options {options}")
         super().restore(root, backup_id, options=options)
 
+    def steps(self, *, running: bool) -> list[str]:
+        return ["Copy the databases", "Start the services"] if running else ["Copy the databases"]
+
     def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict:
         self.said.append(f"  reload {reload.service} from {backup_id}")
         return super().reload(root, backup_id, reload)

@@ -75,9 +75,12 @@ function Ticking({ from }: { from: number }) {
   return sentence(took(from + (more.from === from ? more.seconds : 0)))
 }
 
+const usually = (seconds: number) =>
+  seconds < 0.1 ? sentence(took(seconds)) : `About ${took(seconds)}`
+
 function timeOf({ state, seconds, usual_seconds: usual }: Step) {
   if (state === 'not_reached') return 'Not reached'
-  if (state === 'coming') return usual ? `About ${took(usual)}` : ''
+  if (state === 'coming') return usual ? usually(usual) : ''
   if (seconds === null) return ''
   return state === 'running' ? (
     <Ticking from={seconds} />
