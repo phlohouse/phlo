@@ -417,6 +417,7 @@ class ClickHouseResource(TableStore):
 
         ClickHouse keeps no table versions, so there is no revision.
         """
+        _refuse_ref(override_ref)
         columns = self.columns(table_name)
         if columns is None:
             return TableStateObservation(state="absent")
@@ -774,4 +775,5 @@ class ClickHouseResource(TableStore):
         override_ref: str | None = None,
     ) -> dict[str, Any]:
         """Report that there is no history to expire: ClickHouse keeps none."""
+        _refuse_ref(override_ref)
         return {"status": "noop", "snapshots_expired": 0, "detail": _RETENTION_HISTORY_DETAIL}

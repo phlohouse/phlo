@@ -216,12 +216,12 @@ _CLICKHOUSE_REFUSAL_OPERATIONS = (
     "restore_dropped_table",
     "count_rows_older_than",
     "delete_rows_older_than",
+    "observe_table_state",
+    "expire_history",
 )
 
 
-def test_clickhouse_override_ref_table_covers_every_refusing_method() -> None:
-    # observe_table_state and expire_history accept override_ref for protocol compatibility without refusing.
-    non_refusing = {"observe_table_state", "expire_history"}
+def test_clickhouse_override_ref_table_covers_every_method() -> None:
     methods_with_ref = {
         name
         for name, member in ClickHouseResource.__dict__.items()
@@ -229,7 +229,7 @@ def test_clickhouse_override_ref_table_covers_every_refusing_method() -> None:
         and not name.startswith("_")
         and "override_ref" in inspect.signature(member).parameters
     }
-    assert methods_with_ref - non_refusing == set(_CLICKHOUSE_REFUSAL_OPERATIONS)
+    assert methods_with_ref == set(_CLICKHOUSE_REFUSAL_OPERATIONS)
 
 
 @pytest.mark.parametrize("operation", _CLICKHOUSE_REFUSAL_OPERATIONS)
@@ -292,6 +292,10 @@ def test_clickhouse_override_ref_refuses_without_calling_client(
             resource.delete_rows_older_than(
                 table_name="raw.t", column="ts", cutoff=cutoff, override_ref="dev"
             )
+        elif operation == "observe_table_state":
+            resource.observe_table_state(table_name="raw.t", override_ref="dev")
+        elif operation == "expire_history":
+            resource.expire_history(table_name="raw.t", older_than_hours=24, override_ref="dev")
 
     assert transcript == []
 
