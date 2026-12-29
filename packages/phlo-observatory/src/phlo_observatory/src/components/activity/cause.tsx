@@ -7,14 +7,7 @@ import { isPast, isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { moment, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { JobName, useJobName } from '@/components/pipelines/job-name'
-import {
-  are,
-  counted,
-  number,
-  tableName,
-  tablesAndFiles,
-  teamName,
-} from '@/lib/words'
+import { are, counted, number, tableName, tablesAndFiles } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
 import { HeldTables } from '@/components/activity/held-tables'
@@ -225,9 +218,9 @@ function topFacts(
   zone: string,
   now: string,
 ): Array<Fact> {
-  const { stopped_count: stopped, recovered_count: loaded, teams } = reason
+  const { stopped_count: stopped, recovered_count: loaded, domains } = reason
   const files = filesIn(reason)
-  const [team, ...others] = teams
+  const [domain, ...others] = domains
   return [
     !reason.tables.length
       ? reason.jobs.length
@@ -248,12 +241,8 @@ function topFacts(
             ],
     ['Runs failed', number(reason.run_count)],
     [
-      'Teams',
-      !team
-        ? 'None'
-        : others.length
-          ? number(teams.length)
-          : teamName(team.team),
+      'Domains',
+      !domain ? 'None' : others.length ? number(domains.length) : domain.domain,
     ],
     [
       'Next try',

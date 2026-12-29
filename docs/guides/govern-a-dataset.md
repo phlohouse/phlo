@@ -97,7 +97,7 @@ In Observatory, at `http://localhost:3001`, open the table. It now shows the own
 
 ## Name an owner in Observatory
 
-You can also name a table's owner without changing any code. In Observatory, open the table and select **Choose an owner**. If the table already has an owner, select the pencil beside the name. Pick one of the suggested teams, type a name, or choose **Me**.
+You can also name a table's owner without changing any code. In Observatory, open the table and select **Choose an owner**. If the table already has an owner, select the pencil beside the name. Pick one of the suggested owners, type a name, or choose **Me**.
 
 Phlo saves the owner in your project, in the table's file in `descriptions/`:
 
@@ -109,6 +109,29 @@ owner: data-platform
 This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, Phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
 
 In the same way, you can [set when a table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it). You can also [say what it is](ask-phlo.md#descriptions-without-a-model).
+
+## Say which domain a table is in
+
+A domain is what a table is about, such as Shop or Diabetes. Observatory puts the tables of each domain under one heading, so that you can tell them apart. Phlo looks for a table's domain in these places, in this order, and uses the first one that it finds:
+
+1. The domain that somebody chose, in Observatory or on the command line.
+2. A `domain` that the code gives: under `meta` of a dbt model, or as a tag of an asset.
+3. The [`group` of the load](ingest-data.md), or the folder that a model is in. Names that only say how far the data has come, such as `gold` or `staging`, do not count.
+4. The domain of the tables it is built from. If those are in more than one domain, the table is listed under **No domain**.
+
+To change it in Observatory, open the table and select the pencil beside its domain. The tables built from it change too, unless they have a domain of their own. To remove your choice, choose **Let phlo find it**.
+
+You can do the same for several tables at once on the command line. Here two tables of a glucose monitor go in Diabetes:
+
+```bash
+uv run phlo assets domain Diabetes dlt_entries dlt_profiles
+uv run phlo assets list --domain Diabetes
+uv run phlo assets domain "" dlt_entries
+```
+
+The last command removes your choice, so that Phlo finds the domain again. Phlo saves your choice as `domain` in the table's file in `descriptions/`. If you [require a review](change-a-model.md#require-a-review), a new domain waits for one.
+
+A domain is only used to group tables. It does not change who owns them or who may see them.
 
 ## Group tables into a data product
 

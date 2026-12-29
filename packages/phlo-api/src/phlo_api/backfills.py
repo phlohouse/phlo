@@ -268,7 +268,7 @@ class Entry:
             tables=tables[:LISTED_TABLES],
             table_count=len(tables),
             file_count=scene.files(tables),
-            teams=scene.teams(asset for seen in self.runs for asset in seen.tables),
+            domains=scene.domains(asset for seen in self.runs for asset in seen.tables),
             partition=shown.partition if self.whole is None else None,
             reason_id=reason.id if reason else None,
             reason=reason.title if reason else None,

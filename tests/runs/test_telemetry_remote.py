@@ -184,7 +184,7 @@ _STEP_RUN = textwrap.dedent(
         with telemetry.observe("pipeline.step", category="pipeline"):
             telemetry.emit("test.step_event", category="application")
     started = time.monotonic()
-    telemetry.flush(2.0)
+    telemetry.flush(20.0)
     print(round(time.monotonic() - started, 2))
     """
 )
@@ -243,8 +243,9 @@ def test_a_silent_observer_does_not_hold_back_the_run_journal(
     )
 
     assert done.returncode == 0, done.stderr
-    # The journal's flush no longer waits out the observer's timeouts.
-    assert float(done.stdout.strip().splitlines()[-1]) < 1.5
+    # A flush that waits for the observer takes all of its 20 s. On its own the journal
+    # takes a fraction of one, and a busy machine may make that a second or two.
+    assert float(done.stdout.strip().splitlines()[-1]) < 10
     text = "".join(
         path.read_text() for path in (tmp_path / ".phlo" / "runs" / "journal").rglob("*.jsonl")
     )

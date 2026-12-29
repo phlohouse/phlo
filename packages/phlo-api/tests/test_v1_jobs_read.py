@@ -840,15 +840,15 @@ def test_job_metadata_uses_definitions_not_repository_names(api):
 
     monkeypatch.setattr(v1_jobs, "graphql_request", metadata)
     job = client.get("/api/v1/jobs?env=prod").json()["items"][0]
-    assert (job["domain"], job["owners"], job["source"], job["feeds_batch_release"]) == (
-        "telemetry",
+    assert (job["domains"], job["owners"], job["source"], job["feeds_batch_release"]) == (
+        ["Telemetry"],
         ["fleet-operations"],
         "sensor-stream",
         True,
     )
     monkeypatch.setattr(v1_jobs, "graphql_request", original)
     job = client.get("/api/v1/jobs?env=prod").json()["items"][0]
-    assert job["domain"] is None and job["source"] is None and job["owners"] == []
+    assert job["domains"] == [] and job["source"] is None and job["owners"] == []
 
 
 def test_a_job_goes_by_the_best_name_there_is(api, tmp_path):

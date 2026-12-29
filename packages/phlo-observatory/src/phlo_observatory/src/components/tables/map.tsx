@@ -1,18 +1,19 @@
 /** Draws what one table is built from and what is built from it. */
 import * as React from 'react'
 import { FileIcon, LayersIcon } from 'lucide-react'
+import { NO_DOMAIN } from '@/lib/domains'
 import { edgePath, layoutMap, mapColumns, nodeHeight } from '@/lib/map-layout'
 import { updatedWords } from '@/lib/table-words'
 import { cn } from '@/lib/utils'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import { counted, number, tableName } from '@/lib/words'
 import { KindMark } from '@/components/phlo/status'
 import { Button } from '@/components/ui/button'
 import type { MapNode, Placed } from '@/lib/map-layout'
 import type { MapGroup, MapTable, TableMap } from '@/lib/data/api/tables'
 
 export function groupName(group: MapGroup) {
-  if (group.kind === 'team') return teamName(group.team ?? 'No team')
-  if (group.kind === 'teams') return 'Other teams'
+  if (group.kind === 'domain') return group.domain ?? NO_DOMAIN
+  if (group.kind === 'domains') return 'Other domains'
   if (group.kind === 'files') return 'Exported files'
   if (group.kind === 'reports') return 'Reports'
   return `${number(group.count)} more`
@@ -30,9 +31,12 @@ function tableWords(table: MapTable, zone: string, now: string) {
   if (!table.state) return 'From outside'
   if (table.kind === 'file')
     return `File, ${updatedWords({ ...table, state: table.state }, zone, now)}`
-  if (table.state !== 'up_to_date' || !table.uses)
-    return `${teamName(table.team)}, ${updatedWords({ ...table, state: table.state }, zone, now)}`
-  return `Used ${counted(table.uses, 'time')}`
+  return [
+    ...(table.domain === NO_DOMAIN ? [] : [table.domain]),
+    table.state !== 'up_to_date' || !table.uses
+      ? updatedWords({ ...table, state: table.state }, zone, now)
+      : `used ${counted(table.uses, 'time')}`,
+  ].join(', ')
 }
 
 function NodeLabel({ node }: { node: MapNode }) {

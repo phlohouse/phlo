@@ -229,6 +229,7 @@ def _table(name: str, columns: Mapping[str, str | None], **more: Any) -> dict[st
         "dependencies": [],
         "downstream": [],
         "owner": None,
+        "domain": "Shop",
         "last_materialization_at": None,
         "row_count": None,
         **more,

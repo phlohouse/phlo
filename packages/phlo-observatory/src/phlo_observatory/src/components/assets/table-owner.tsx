@@ -1,11 +1,11 @@
 /** Who looks after a table, and the way to name someone where that shows. */
 import * as React from 'react'
 import { getRouteApi } from '@tanstack/react-router'
-import { PencilIcon } from 'lucide-react'
 import { saveDescriptions } from '@/lib/data/api/assistant'
 import { getTables } from '@/lib/data/api/tables'
-import { tableName, teamName } from '@/lib/words'
-import { SayDialog, SayForm } from '@/components/assets/say-form'
+import { ownerName, tableName } from '@/lib/words'
+import { Named } from '@/components/assets/named'
+import { SayForm } from '@/components/assets/say-form'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -28,13 +28,7 @@ export const OwnerOf = ({
 }: {
   env: Env
   about: TableAbout
-}) => (
-  <TableOwner
-    env={env}
-    table={table.asset_id}
-    owner={table.owned ? table.team : null}
-  />
-)
+}) => <TableOwner env={env} table={table.asset_id} owner={table.owner} />
 
 export function TableOwner({ env, table, owner }: OwnerProps) {
   return (
@@ -69,50 +63,31 @@ type NamedProps = {
 /** Who looks after something, and the way to name someone. */
 export function NamedOwner(props: NamedProps) {
   const { name, owner, canName } = props
-  const [open, setOpen] = React.useState(false)
   return (
-    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
-      {owner ? (
-        <span title={owner}>{teamName(owner)}</span>
-      ) : (
-        <span className="text-warn-ink">Nobody yet</span>
-      )}
-      {!canName ? null : owner ? (
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          className="-my-1"
-          aria-label={`Change the owner of ${name}`}
-          onClick={() => setOpen(true)}
-        >
-          <PencilIcon />
-        </Button>
-      ) : (
-        <Button
-          variant="link"
-          className="text-[length:inherit]"
-          onClick={() => setOpen(true)}
-        >
-          Choose an owner
-        </Button>
-      )}
-      <SayDialog open={open} onClose={() => setOpen(false)}>
-        <OwnerForm {...props} onClose={() => setOpen(false)} />
-      </SayDialog>
-    </span>
+    <Named
+      what="owner"
+      name={name}
+      value={owner ? <span title={owner}>{ownerName(owner)}</span> : null}
+      missing={<span className="text-warn-ink">Nobody yet</span>}
+      choose="Choose an owner"
+      canChange={canName}
+      form={(onClose) => <OwnerForm {...props} onClose={onClose} />}
+    />
   )
 }
 
-/** The teams that have tables, to choose from. Someone can still type while they load. */
-function useTeams(env: Env) {
-  const [teams, setTeams] = React.useState<Array<string>>([])
+/** Who looks after tables already, to choose from. Someone can still type while they load. */
+function useOwners(env: Env) {
+  const [owners, setOwners] = React.useState<Array<string>>([])
   React.useEffect(() => {
     let wanted = true
-    getTables({ data: { env, limit: 1 } }).then(
+    getTables({ data: { env, limit: 1000 } }).then(
       (page) => {
         if (wanted)
-          setTeams(
-            page.teams.map(({ team }) => team).filter((t) => t !== 'No team'),
+          setOwners(
+            [
+              ...new Set(page.items.flatMap((table) => table.owner ?? [])),
+            ].sort(),
           )
       },
       () => undefined,
@@ -121,7 +96,7 @@ function useTeams(env: Env) {
       wanted = false
     }
   }, [env])
-  return teams
+  return owners
 }
 
 function OwnerForm({
@@ -135,7 +110,7 @@ function OwnerForm({
 }: NamedProps & { onClose: () => void }) {
   const { me } = getRouteApi('/_app').useLoaderData()
   const myself = me.email ?? me.subject
-  const teams = useTeams(env)
+  const owners = useOwners(env)
   const list = React.useId()
   const [name, setName] = React.useState(owner ?? '')
   const wanted = name.trim()
@@ -174,8 +149,8 @@ function OwnerForm({
           ) : null}
         </span>
         <datalist id={list}>
-          {teams.map((team) => (
-            <option key={team} value={team} />
+          {owners.map((each) => (
+            <option key={each} value={each} />
           ))}
         </datalist>
         {note ? <FieldDescription>{note}</FieldDescription> : null}

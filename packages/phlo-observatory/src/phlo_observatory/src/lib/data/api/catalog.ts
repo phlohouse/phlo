@@ -33,10 +33,10 @@ export async function readReadable(env: string, role?: string | null) {
   ])
   return {
     schemas: catalogs.flatMap((catalog) => catalog.schemas),
-    known: listed.map(({ relation, asset_id, team, description, uses }) => ({
+    known: listed.map(({ relation, asset_id, domain, description, uses }) => ({
       relation,
       asset_id,
-      team,
+      domain,
       description,
       uses,
     })),

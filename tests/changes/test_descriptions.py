@@ -213,3 +213,16 @@ def test_off_is_true_or_false(tmp_path: Path, line: str) -> None:
     (tmp_path / "descriptions/a.yml").write_text(f"table: gold.sales\n{line}\n")
     with pytest.raises(PhloConfigError, match="a.yml is not right"):
         read_descriptions(tmp_path)
+
+
+def test_a_domain_is_named_and_taken_off(tmp_path: Path) -> None:
+    table = {"table": "gold.sales", "asset": "sales"}
+    assert _save(tmp_path, WordsFor(**table, domain="Shop")) == "table: gold.sales\ndomain: Shop\n"
+    _save(tmp_path, WordsFor(**table, owner="finance"))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.domain) == ("finance", "Shop")
+    _save(tmp_path, WordsFor(**table, domain=""))
+    found = described(tmp_path, "gold.sales")
+    assert found is not None
+    assert (found.owner, found.domain) == ("finance", None)

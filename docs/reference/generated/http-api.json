@@ -1439,7 +1439,7 @@
     },
     {
       "deprecated": false,
-      "description": "Say what a table and its columns are, who owns it and when it is late.",
+      "description": "Say what a table and its columns are, who owns it, its domain and when it is late.",
       "method": "POST",
       "operation_id": "v1_descriptions_save_api_v1_descriptions_post",
       "path": "/api/v1/descriptions",
@@ -3539,7 +3539,7 @@
     },
     {
       "deprecated": false,
-      "description": "Search every table by name, column and description, and narrow them by team and state.",
+      "description": "Search every table by name, column and description, and narrow them by domain and state.",
       "method": "GET",
       "operation_id": "v1_tables_api_v1_tables_get",
       "path": "/api/v1/tables",

@@ -24,10 +24,12 @@ import { UploadInventory } from '@/components/sources/upload-history'
 import { SourcePane, SourceRows } from '@/components/sources/source-list'
 import { WorkbookLayouts } from '@/components/sources/workbook-layouts'
 import { SourceKindPicker } from '@/components/sources/source-kinds'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
 import { ListPad, Split, usePicked } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
+import { useDomains } from '@/components/phlo/domain'
+import { NO_DOMAIN } from '@/lib/domains'
 import { useTimeZone } from '@/lib/time'
 import { number } from '@/lib/words'
 import type { SourceKind } from '@/lib/data/api/sources'
@@ -44,13 +46,11 @@ export const Route = createFileRoute('/_app/sources')({
       .regex(/^[a-f0-9]{32}$/)
       .optional()
       .catch(undefined),
-    cursor: z.string().optional().catch(undefined),
     /** The source beside the list. */
     pick: z.string().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({
     env: search.env,
-    cursor: search.cursor,
     upload: search.upload,
     tab: search.tab,
     archived: search.archived,
@@ -63,7 +63,7 @@ export const Route = createFileRoute('/_app/sources')({
         search: { env: deps.env, upload: deps.upload },
       })
     return {
-      ...(await getSources({ data: { env: deps.env, cursor: deps.cursor } })),
+      ...(await getSources({ data: { env: deps.env } })),
       kinds: await readSourceKinds(),
       loads:
         deps.tab === 'loads'
@@ -127,7 +127,7 @@ const shownViews: Array<View> = [
 ]
 
 function SourcesPage() {
-  const { env, items, next_cursor, kinds, upload } = Route.useLoaderData()
+  const { env, items, kinds, upload } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   if (search.tab === 'upload')
@@ -150,7 +150,7 @@ function SourcesPage() {
         />
       </>
     )
-  const connected = `${views.connected} ${number(items.length)}${next_cursor ? '+' : ''}`
+  const connected = `${views.connected} ${number(items.length)}`
   return (
     <>
       <PageHeader
@@ -242,10 +242,10 @@ function Shown({ view }: { view: View }) {
 
 function Connected() {
   const data = Route.useLoaderData()
-  const { pick, cursor } = Route.useSearch()
+  const { pick } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
-  const { env, items, jobs, observed_at: now, next_cursor: next } = data
+  const { env, items, jobs, observed_at: now } = data
   const show = (id: string | undefined, replace: boolean) =>
     void navigate({
       search: (previous) => ({ ...previous, pick: id }),
@@ -253,9 +253,14 @@ function Connected() {
       resetScroll: false,
     })
   const open = (id: string) => show(id, pick !== undefined)
-  const page = (to: string | undefined) =>
-    void navigate({ search: { env, tab: 'connected', cursor: to } })
-  const picking = usePicked(items, ({ id }) => id, pick, open)
+  const { rows, groups } = useDomains(
+    items,
+    (item) => item.domain ?? NO_DOMAIN,
+    {
+      isBehind: ({ freshness_status: status }) => status === 'stale',
+    },
+  )
+  const picking = usePicked(rows, ({ id }) => id, pick, open)
   return (
     <Split
       name="sources"
@@ -264,7 +269,7 @@ function Connected() {
       list={
         <>
           <SourceRows
-            rows={items}
+            groups={groups}
             zone={zone}
             now={now}
             picked={picking.id}
@@ -283,26 +288,6 @@ function Connected() {
               </>
             }
           />
-          {next || cursor ? (
-            <ListPad className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!cursor}
-                onClick={() => page(undefined)}
-              >
-                Back to the first
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!next}
-                onClick={() => page(next ?? undefined)}
-              >
-                Next
-              </Button>
-            </ListPad>
-          ) : null}
           {jobs.state === 'unavailable' ? (
             <ListPad>
               <Said tone="warn">The jobs could not be read. {jobs.error}</Said>

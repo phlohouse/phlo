@@ -49,7 +49,7 @@ const job = {
   description: 'Builds orders every day at 06:00 (UTC).' as string | null,
   described: false,
   repository_name: 'phlo',
-  domain: null,
+  domains: [],
   owners: [],
   source: null,
   feeds_batch_release: false,

@@ -1,6 +1,6 @@
-/** The tables someone can read in a query, sorted into the teams that look after them. */
+/** The tables someone can read in a query, sorted into their domains. */
+import { byDomain } from './domains'
 import { inSql } from './table-facts'
-import { teamName } from './words'
 import type { Readable } from './data/api/catalog'
 
 export type PickTable = {
@@ -10,7 +10,7 @@ export type PickTable = {
   name: string
   /** What phlo calls it. Tables that phlo does not know have none. */
   asset: string | null
-  team: string | null
+  domain: string | null
   description: string | null
   uses: number
 }
@@ -42,7 +42,7 @@ export function pickTables({
           schema: schema.name,
           name,
           asset: table?.asset_id ?? null,
-          team: table?.team ?? null,
+          domain: table?.domain ?? null,
           description: table?.description ?? null,
           uses: table?.uses ?? 0,
         }
@@ -51,14 +51,16 @@ export function pickTables({
     .sort(byName)
 }
 
-/** Teams first, then the schemas that hold what phlo does not know. */
+/** Domains first, then the schemas that hold what phlo does not know. */
 export function groupTables(tables: Array<PickTable>): Array<PickGroup> {
   const groups = new Map<string, PickGroup>()
   for (const table of tables) {
-    const key = table.team ? `team:${table.team}` : `schema:${table.schema}`
+    const key = table.domain
+      ? `domain:${table.domain}`
+      : `schema:${table.schema}`
     const group = groups.get(key) ?? {
       key,
-      title: table.team ? teamName(table.team) : table.schema,
+      title: table.domain ? table.domain : table.schema,
       tables: [],
     }
     group.tables.push(table)
@@ -67,7 +69,7 @@ export function groupTables(tables: Array<PickTable>): Array<PickGroup> {
   return [...groups.values()].sort(
     (a, b) =>
       Number(a.key.startsWith('schema:')) -
-        Number(b.key.startsWith('schema:')) || a.title.localeCompare(b.title),
+        Number(b.key.startsWith('schema:')) || byDomain(a.title, b.title),
   )
 }
 

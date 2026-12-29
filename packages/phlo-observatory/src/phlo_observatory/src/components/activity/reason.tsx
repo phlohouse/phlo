@@ -2,37 +2,30 @@
 import { missingWords, standingJobs } from '@/lib/reasons'
 import { formatJobLabel } from '@/lib/utils'
 import { quotedName } from '@/components/pipelines/job-name'
-import {
-  are,
-  counted,
-  listed,
-  tableName,
-  tablesAndFiles,
-  teamName,
-} from '@/lib/words'
+import { are, counted, listed, tableName, tablesAndFiles } from '@/lib/words'
 import type { FailureReason } from '@/lib/data/api/activity'
 import type { NameOfJob } from '@/components/pipelines/job-name'
 
 /** How many exported files a reason stops. */
-export const filesIn = ({ teams }: Pick<FailureReason, 'teams'>) =>
-  teams.reduce((sum, { files }) => sum + files, 0)
+export const filesIn = ({ domains }: Pick<FailureReason, 'domains'>) =>
+  domains.reduce((sum, { files }) => sum + files, 0)
 
-/** "38 tables in 3 teams", or the names when there are few. */
+/** "38 tables in 3 domains", or the names when there are few. */
 export function stoppedTables(
   reason: FailureReason,
   stopped: number,
   files = filesIn(reason),
   /** Whose tables to count. */
-  teams = reason.teams,
+  domains = reason.domains,
 ) {
-  const names = teams.flatMap((team) => team.names).toSorted()
+  const names = domains.flatMap((domain) => domain.names).toSorted()
   if (stopped <= 3 && names.length >= stopped)
     return listed(names.slice(0, stopped).map(tableName))
   const where =
-    teams.length > 1
-      ? ` in ${counted(teams.length, 'team')}`
-      : teams[0]
-        ? ` in ${teamName(teams[0].team)}`
+    domains.length > 1
+      ? ` in ${counted(domains.length, 'domain')}`
+      : domains[0]
+        ? ` in ${domains[0].domain}`
         : ''
   return `${tablesAndFiles(stopped, files)}${where}`
 }

@@ -164,7 +164,7 @@ describe('query workspace', () => {
       schema: 'silver',
       name: 'orders',
       asset: null,
-      team: null,
+      domain: null,
       description: null,
       uses: 0,
     }

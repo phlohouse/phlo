@@ -47,11 +47,11 @@ uv run phlo logs --run last
 
 Observatory shows the same. **Home** says whether you need to do anything. It groups failures by cause, because twenty red tables are often one problem. This is Home for a small shop on a phone, after one item was sold with a quantity of -1:
 
-![Observatory's Home page. One problem needs someone: 1 of 44 rows failed a check, and 5 tables in 3 teams are behind. Below are the tables behind for each team, a table without an owner, and the loads that come next.](../images/observatory-home.png)
+![Observatory's Home page. One problem needs someone: 1 of 43 rows failed a check, and 4 tables in Shop are behind. Below are the tables behind in each domain, and a list of things to do when you have a minute.](../images/observatory-home.png)
 
 Pick the problem to see what was wrong, whether your tables changed, and what you can do. On a wide screen this opens beside the list:
 
-![A problem in Observatory. 1 of 44 rows has a quantity that is not above zero, so nothing was written and the 5 tables show what they last loaded. It says what to do if the data is wrong or if it is right, and shows the lines of the log around the failure.](../images/observatory-failed-run.png)
+![A problem in Observatory. 1 of 43 rows has a quantity that is not above zero, so nothing was written and the 4 tables show what they last loaded. It says what to do if the data is wrong or if it is right, and shows the lines of the log around the failure.](../images/observatory-failed-run.png)
 
 ## Alerts that people read
 

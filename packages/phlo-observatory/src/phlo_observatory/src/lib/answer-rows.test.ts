@@ -31,7 +31,7 @@ const known = (sql: string, asset: string | null = sql): PickTable => ({
   schema: 'raw',
   name: sql,
   asset,
-  team: null,
+  domain: null,
   description: null,
   uses: 0,
 })

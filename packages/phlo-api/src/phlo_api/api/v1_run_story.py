@@ -12,6 +12,7 @@ from typing import Annotated, Literal
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Query, Request
+from phlo.domains import NO_DOMAIN
 from phlo.runs import journal, why
 from phlo.runs.causes import Reason, reason_for
 from phlo.runs.index import TableResult
@@ -21,7 +22,6 @@ from pydantic import AwareDatetime, Field
 
 from phlo_api.activity import (
     LISTED_TABLES,
-    NO_TEAM,
     STATES,
     USUAL_AT_LEAST,
     USUAL_RUNS,
@@ -31,6 +31,7 @@ from phlo_api.activity import (
     SeenRun,
     Table,
     count_files,
+    domain_order,
     history,
     inventory,
     is_gone,
@@ -65,7 +66,7 @@ class RunTable(WireModel):
     # False when it was deleted since, or got another name.
     in_project: bool
     kind: AssetKind
-    team: str
+    domain: str
     state: TableOutcome
     duration_seconds: float | None = Field(default=None, ge=0)
     attempts: int = Field(ge=0)
@@ -223,7 +224,7 @@ def _run_tables(
                 asset_id=asset,
                 in_project=not is_gone(known, run, asset),
                 kind=known[asset].kind if asset in known else "table",
-                team=known[asset].team if asset in known else NO_TEAM,
+                domain=known[asset].domain if asset in known else NO_DOMAIN,
                 state=state,
                 duration_seconds=_seconds(part.last.node.duration_ms) if part else None,
                 attempts=len(part.attempts) if part else 0,
@@ -299,7 +300,7 @@ async def v1_run_story(request: Request, run_id: str, env: Environment = Query()
             tables=names[:LISTED_TABLES],
             table_count=len(names),
             file_count=count_files(tables, names),
-            teams=sorted({table.team for table in listed}),
+            domains=sorted({table.domain for table in listed}, key=domain_order),
             partition=tree.partition,
             reason_id=reason.id if reason else None,
             reason=reason.title if reason else None,

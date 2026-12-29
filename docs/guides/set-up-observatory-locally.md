@@ -29,7 +29,7 @@ If Observatory is not ready within three minutes, the command fails and says wha
 
 Press `Ctrl+K` (`⌘K` on a Mac) to go straight to a table, a page or an action. To see two pages at once, hold `Alt` and click a link. The page opens [beside the one you are on](../reference/observatory-pages.md#open-pages-beside-each-other).
 
-A team is the `owner` you give a table. A table without one is counted under its `group`.
+Lists of tables have a heading for each domain, such as Shop or Diabetes. Click a heading to hide its tables, and click it again to show them. Phlo works out the domain of each table by itself, and [you can change it](govern-a-dataset.md#say-which-domain-a-table-is-in).
 
 On most pages, what you pick in a list opens beside it. Use the arrow buttons there to go to the next one. On a phone you see one of the two at a time.
 
@@ -37,9 +37,9 @@ The row of small marks next to a table or a service shows how it did lately, the
 
 ### Find a table
 
-Open **Data**. Type part of a name, a column or a description, or choose a team. Put the tables you use often in a list with **Add to a list**. Only you see your lists.
+Open **Data**. Type part of a name, a column or a description, or choose a domain. Put the tables you use often in a list with **Add to a list**. Only you see your lists.
 
-Pick a table to see it beside the list, and choose **Open** for its own page. It first says whether the table is up to date, whether it is right and who looks after it. The tabs hold the rest:
+Pick a table to see it beside the list, and choose **Open** for its own page. It first says whether the table is up to date, whether it is right, which domain it is in and who looks after it. The tabs hold the rest:
 
 | Tab | What it shows |
 | --- | --- |
@@ -147,7 +147,7 @@ This account is for one person on their own machine. For a team, connect your co
 
 On the Query page and in the SQL cells of notebooks you ask questions of your data, and you can [change tables](change-tables-with-sql.md) there too. Both work without any setup.
 
-The list on the left shows every table by the team that looks after it. Open a table to see its columns, and choose a column to see what it holds. Pick a row of an answer to see all its values beside it, and the rows like it. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
+The list on the left shows every table under its domain. Open a table to see its columns, and choose a column to see what it holds. Pick a row of an answer to see all its values beside it, and the rows like it. An answer shows at most 1,000 rows. **Add to a notebook** keeps a query with its answer, and **Download** saves the answer as a CSV file.
 
 With the default services, queries use a separate, read-only copy of Trino called `trino-preview`, so a heavy query does not slow down your loads. A query stops after 20 seconds, or when it has read 256 MB. In a project that uses DuckDB, queries run on DuckDB instead.
 

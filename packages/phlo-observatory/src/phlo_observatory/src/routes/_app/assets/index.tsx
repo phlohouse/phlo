@@ -13,13 +13,14 @@ import {
   tableStandingSchema,
   tablesPageSize,
 } from '@/lib/data/api/tables'
+import { NO_DOMAIN } from '@/lib/domains'
 import { exportWords } from '@/lib/exported'
 import { dropOf, droppedByName, updatedWords } from '@/lib/table-words'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
-import { counted, number, tableName, teamName } from '@/lib/words'
+import { counted, number, tableName } from '@/lib/words'
 import { SearchBox } from '@/components/activity/search-box'
 import { LoadMarks } from '@/components/assets/parts'
 import {
@@ -28,6 +29,7 @@ import {
   TableDialogs,
   TableTabs,
 } from '@/components/assets/view'
+import { DomainHeading, useDomains } from '@/components/phlo/domain'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { KindMark } from '@/components/phlo/status'
@@ -42,20 +44,22 @@ import { DataTable, RowButton } from '@/components/ui/table'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Segmented } from '@/components/ui/toggle-group'
 import type { TableDialog, TableView } from '@/components/assets/view'
-import type { Column } from '@/components/ui/table'
+import type { Column, Group } from '@/components/ui/table'
 import type { Dropped } from '@/lib/table-words'
 import type { Env } from '@/lib/data/types'
 import type { ListedTable, TableList, TablePage } from '@/lib/data/api/tables'
 
 const searchSchema = z.object({
   q: z.string().max(200).optional().catch(undefined),
-  team: z.string().optional().catch(undefined),
+  domain: z.string().optional().catch(undefined),
   list: z.string().optional().catch(undefined),
   state: tableStandingSchema.optional().catch(undefined),
   /** The exported files, and not the tables. */
   kind: z.literal('file').optional().catch(undefined),
   layer: layerNameSchema.optional().catch(undefined),
   sort: tableSortSchema.optional().catch(undefined),
+  /** The domain whose tables show, when there are too many to show all. */
+  open: z.string().optional().catch(undefined),
   page: z.number().int().min(1).optional().catch(undefined),
   /** The table beside the list, and the part of it that is open. */
   pick: z.string().optional().catch(undefined),
@@ -99,13 +103,42 @@ const sorts = [
   { value: 'updated', label: 'Updated last' },
 ] as const
 
-const narrowings = ['q', 'team', 'list', 'state', 'layer', 'kind'] as const
+const narrowings = ['q', 'domain', 'list', 'state', 'layer', 'kind'] as const
+
+/** The tables under their domains: all of them, or one domain's when they don't fit on a page. */
+function useTableGroups(files: boolean, onOpen: (domain: string) => void) {
+  const { tables, headings, open } = Route.useLoaderData()
+  const noun = files ? 'file' : 'table'
+  const own = useDomains(tables.items, (table) => table.domain, {
+    noun,
+    isBehind: (table) => behind.has(table.state),
+  })
+  if (!headings) return own
+  const groups = headings.map(
+    ({ domain, matched, tables: all, attention }) => ({
+      key: domain,
+      rows: domain === open ? tables.items : [],
+      title: (
+        <DomainHeading
+          name={domain}
+          count={matched}
+          noun={noun}
+          // How many of only some of its tables are behind is not known.
+          behind={matched === all ? attention : 0}
+          open={domain === open}
+          onToggle={() => onOpen(domain === open ? '' : domain)}
+        />
+      ),
+    }),
+  )
+  return { rows: tables.items, groups }
+}
 
 function TablesPage() {
   const { tables, lists } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { env, q, team, state, layer, kind, pick } = search
+  const { env, q, domain, state, layer, kind, pick } = search
   const list = lists?.find(({ id }) => id === search.list)
   const set = (next: TablesSearch, replace = true) =>
     void navigate({
@@ -118,7 +151,11 @@ function TablesPage() {
     set({ page: undefined, pick: undefined, ...next })
   // The first pick is a step of its own, so that Back on a phone shows the list again.
   const open = (id: string) => set({ pick: id }, pick !== undefined)
-  const picking = usePicked(tables.items, (table) => table.asset_id, pick, open)
+  const files = kind === 'file'
+  const { rows, groups } = useTableGroups(files, (shown) =>
+    set({ open: shown, page: undefined }),
+  )
+  const picking = usePicked(rows, (table) => table.asset_id, pick, open)
   const narrowed = narrowings.some((key) => search[key])
   const dropped = useDropped(env)
   // The first search waits for the columns to be read, and then finds more.
@@ -168,7 +205,7 @@ function TablesPage() {
           <>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line px-3 py-1.5">
               <SearchBox
-                key={`${team}:${search.list}`}
+                key={`${domain}:${search.list}`}
                 value={q ?? ''}
                 onChange={(text) => narrow({ q: text || undefined })}
                 placeholder="Search names, columns and descriptions"
@@ -176,13 +213,13 @@ function TablesPage() {
               />
               {kind ? null : (
                 <>
-                  <TeamSelect
+                  <DomainSelect
                     tables={tables}
                     lists={lists}
-                    team={team}
+                    domain={domain}
                     list={search.list}
                     onPick={(next) =>
-                      narrow({ team: undefined, list: undefined, ...next })
+                      narrow({ domain: undefined, list: undefined, ...next })
                     }
                   />
                   <Select
@@ -211,10 +248,11 @@ function TablesPage() {
                 searched names and descriptions for now.
               </Said>
             ) : null}
-            {tables.items.length ? (
+            {groups.some(({ title, rows: own }) => title || own.length) ? (
               <TableRows
                 tables={tables}
-                files={kind === 'file'}
+                groups={groups}
+                files={files}
                 dropped={dropped}
                 picked={picking.id}
                 onPick={open}
@@ -316,35 +354,35 @@ function Standing({
   )
 }
 
-function TeamSelect({
+function DomainSelect({
   tables,
   lists,
-  team,
+  domain,
   list,
   onPick,
 }: {
   tables: TablePage
   lists: Array<TableList> | null
-  team?: string
+  domain?: string
   list?: string
-  onPick: (search: { team?: string; list?: string }) => void
+  onPick: (search: { domain?: string; list?: string }) => void
 }) {
   return (
     <Select
-      aria-label="Team or list"
+      aria-label="Domain or list"
       className="w-[128px]"
-      value={list ? `list:${list}` : team ? `team:${team}` : ''}
+      value={list ? `list:${list}` : domain ? `domain:${domain}` : ''}
       onValueChange={(value) =>
         onPick({
-          team: value.startsWith('team:') ? value.slice(5) : undefined,
+          domain: value.startsWith('domain:') ? value.slice(5) : undefined,
           list: value.startsWith('list:') ? value.slice(5) : undefined,
         })
       }
       options={[
-        { value: '', label: 'Every team' },
-        ...tables.teams.map((row) => ({
-          value: `team:${row.team}`,
-          label: `${teamName(row.team)}, ${number(row.tables)}`,
+        { value: '', label: 'Every domain' },
+        ...tables.domains.map((row) => ({
+          value: `domain:${row.domain}`,
+          label: `${row.domain}, ${number(row.tables)}`,
         })),
         ...(lists ?? []).map((item) => ({
           value: `list:${item.id}`,
@@ -447,8 +485,20 @@ const fileColumns: typeof tableColumns = (...props) =>
     return []
   })
 
+/** "11 domains, 398 tables", or which of them show when they don't fit on a page. */
+function shownWords(tables: TablePage, groups: Array<Group<ListedTable>>) {
+  const { matched, offset, items } = tables
+  const named = groups.filter(({ key }) => key !== NO_DOMAIN).length
+  const domains = groups.length > 1 ? counted(named, 'domain') : ''
+  if (domains && matched <= tablesPageSize)
+    return `${domains}${matched ? `, ${counted(matched, 'table')}` : ''}`
+  const range = `${number(offset + 1)} to ${number(offset + items.length)} of ${number(matched)}`
+  return domains ? `${domains}, ${range} in ${items[0]?.domain}` : range
+}
+
 function TableRows({
   tables,
+  groups,
   files,
   dropped,
   picked,
@@ -456,6 +506,8 @@ function TableRows({
   onPage,
 }: {
   tables: TablePage
+  /** Under a heading for each domain. */
+  groups: Array<Group<ListedTable>>
   /** Every row is an exported file. */
   files: boolean
   dropped: Dropped
@@ -471,7 +523,7 @@ function TableRows({
       label={files ? 'Exported files' : 'Tables'}
       stacks
       fills
-      rows={tables.items}
+      groups={groups}
       rowKey={(table) => table.asset_id}
       isSelected={(table) => table.asset_id === picked}
       columns={(files ? fileColumns : tableColumns)(
@@ -483,10 +535,7 @@ function TableRows({
       )}
       footer={
         <>
-          <Said as="span">
-            {number(tables.offset + 1)} to {number(last)} of{' '}
-            {number(tables.matched)}
-          </Said>
+          <Said as="span">{shownWords(tables, groups)}</Said>
           {tables.matched > tablesPageSize ? (
             <span className="ml-auto flex gap-1.5">
               <Button

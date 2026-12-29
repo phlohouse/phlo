@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import { firstRows, groupTables, nearTables, pickTables } from './pick-tables'
 
-const known = (relation: string, team: string, uses = 0) => ({
+const known = (relation: string, domain: string, uses = 0) => ({
   relation,
   asset_id: `asset-${relation}`,
-  team,
+  domain,
   description: null,
   uses,
 })
@@ -34,11 +34,11 @@ describe('tables to pick from', () => {
     expect(firstRows(tables[1])).toContain('from raw."Order ""lines"""')
   })
 
-  it('puts teams first and the rest under their schema', () => {
+  it('puts domains first and the rest under their schema', () => {
     const groups = groupTables(tables)
     expect(groups.map((group) => group.key)).toEqual([
-      'team:finance',
-      'team:sales',
+      'domain:finance',
+      'domain:sales',
       'schema:raw',
     ])
     expect(groups[2].tables.map((table) => table.name)).toEqual([

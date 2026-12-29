@@ -8,7 +8,7 @@ const table = (asset: string, more: Partial<Table> = {}): Table => ({
   asset_id: asset,
   in_project: true,
   kind: 'table',
-  team: 'shop',
+  domain: 'Shop',
   state: 'worked',
   duration_seconds: 2,
   attempts: 1,

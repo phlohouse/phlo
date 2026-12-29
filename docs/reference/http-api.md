@@ -253,7 +253,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `POST /api/v1/descriptions` | Say what a table and its columns are, who owns it and when it is late. |
+| `POST /api/v1/descriptions` | Say what a table and its columns are, who owns it, its domain and when it is late. |
 
 ### dropped-tables
 
@@ -686,7 +686,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/tables` | Search every table by name, column and description, and narrow them by team and state. |
+| `GET /api/v1/tables` | Search every table by name, column and description, and narrow them by domain and state. |
 | `GET /api/v1/tables/about` | How one table is doing: whether it is up to date, what stopped it, and its latest runs. |
 | `GET /api/v1/tables/map` | What one table is built from and what is built from it, grouped so that it stays readable. |
 | `GET /api/v1/tables/{table_name}/access` | Describe the `access_policies` that protect a table and where each engine applies them. |

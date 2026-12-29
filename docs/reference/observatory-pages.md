@@ -26,8 +26,8 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Tables** | Find a table, look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
-| **Sources** | See where data comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table), or [load Excel workbooks](../guides/load-excel-workbooks.md) |
+| **Tables** | Find a table under its [domain](../guides/govern-a-dataset.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-dataset.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Sources** | See where the data of each domain comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table), or [load Excel workbooks](../guides/load-excel-workbooks.md) |
 | **Data products** | [Group tables](../guides/govern-a-dataset.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
 | **Reports** | Read, write and share [reports](../guides/write-reports.md). You add them first |
 | **Metrics** | Pick a number such as revenue, and what to split it by. [Make a metric](../guides/define-metrics.md#make-a-metric-in-observatory) there, or [in a file](../guides/define-metrics.md) |
@@ -63,7 +63,7 @@ On **Query**:
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
-| **Jobs and schedules** | See what starts by itself and when. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
+| **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
 
 A number beside **Runs** in the menu says how many runs are going.

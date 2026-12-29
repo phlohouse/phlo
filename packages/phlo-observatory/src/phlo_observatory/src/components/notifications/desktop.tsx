@@ -5,7 +5,7 @@ import { getNotifications } from '@/lib/data/api/notifications'
 import { showDesktopNotice, useDesktopNotices } from '@/lib/desktop-notices'
 import { newsSince } from '@/lib/news'
 import { remember, useRemembered } from '@/lib/remembered'
-import { useChosenTeams } from '@/lib/teams'
+import { useChosenDomains } from '@/lib/domains'
 import { readAgain, useRead } from '@/lib/use-read'
 import { counted } from '@/lib/words'
 import { CheckLine } from '@/components/ui/checkbox'
@@ -29,12 +29,12 @@ export function DesktopNotices({
 }) {
   const { state } = useDesktopNotices()
   const on = state === 'on'
-  const teams = useChosenTeams(env)
+  const domains = useChosenDomains(env)
   const router = useRouter()
   const nameOf = useJobName()
   const told = useRemembered(toldKey(env), asKeys)
   const unread = useRead(
-    ['news', env, teams],
+    ['news', env, domains],
     () =>
       getNotifications({
         data: {
@@ -42,7 +42,7 @@ export function DesktopNotices({
           limit: 20,
           unread_only: true,
           hidden: document.hidden,
-          ...(teams.length ? { teams: teams.slice(0, 100) } : {}),
+          ...(domains.length ? { domains: domains.slice(0, 100) } : {}),
         },
       }),
     on,

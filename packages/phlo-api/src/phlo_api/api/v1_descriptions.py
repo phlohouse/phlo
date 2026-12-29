@@ -1,4 +1,5 @@
-"""Say what a table, a job or a metric is, who looks after a table and when it is late.
+"""Say what a table, a job or a metric is, who looks after a table, which domain it is in
+and when it is late.
 
 The words go in the project's own files as a change (:mod:`phlo.changes`). When
 nobody has to review changes, and the person may put them live, that happens at
@@ -17,7 +18,14 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.changes import model_files
 from phlo.changes.records import ChangedFile
 from phlo.description_files import PlannedFile, WordsFor
-from phlo.descriptions import LONGEST_JOB_NAME, described, plan_job_words, plan_words
+from phlo.descriptions import (
+    LONGEST_DOMAIN,
+    LONGEST_JOB_NAME,
+    described,
+    plan_job_words,
+    plan_words,
+)
+from phlo.domains import NO_DOMAIN, same_domain
 from phlo.exceptions import PhloConfigError
 from phlo.semantic import edit as semantic_edit
 from phlo.semantic.definitions import Dimension, Measure, Metric
@@ -47,6 +55,8 @@ Words = Annotated[str, StringConstraints(max_length=2000, strip_whitespace=True)
 # As long as an owner can be elsewhere, such as a data product's.
 Owner = Annotated[str, StringConstraints(max_length=160, strip_whitespace=True)]
 
+Domain = Annotated[str, StringConstraints(max_length=LONGEST_DOMAIN, strip_whitespace=True)]
+
 
 class NewDescriptions(WireModel):
     """What to say about one table. An empty text takes the old one away, and so does 0."""
@@ -55,6 +65,8 @@ class NewDescriptions(WireModel):
     description: Words | None = None
     # A team, or a person by the name or email that they sign in with.
     owner: Owner | None = None
+    # What it is about, such as Shop. It wins over what phlo makes of its load or its inputs.
+    domain: Domain | None = None
     # After how many hours without a load it is late.
     freshness_hours: int | None = Field(default=None, ge=0, le=87_600, strict=True)
     columns: dict[str, Words] = Field(default_factory=dict, max_length=2000)
@@ -110,7 +122,7 @@ class SavedDescriptions(WireModel):
 async def v1_descriptions_save(
     request: Request, body: NewDescriptions, env: Environment = Query()
 ) -> SavedDescriptions:
-    """Say what a table and its columns are, who owns it and when it is late."""
+    """Say what a table and its columns are, who owns it, its domain and when it is late."""
     table = await _table(request, env, body.asset_id)
     words = _words_for(table, body)
     count = len(body.columns) + (body.description is not None)
@@ -119,6 +131,8 @@ async def v1_descriptions_save(
         notes.append(f"Describe {table.id}" + (f": {count} descriptions" if count > 1 else ""))
     if body.owner is not None:
         notes.append(f"Owner of {table.id}: {body.owner or 'nobody'}")
+    if body.domain is not None:
+        notes.append(f"Domain of {table.id}: {body.domain or 'as phlo finds it'}")
     if body.freshness_hours is not None:
         hours = f"after {body.freshness_hours} hours" if body.freshness_hours else "no limit"
         notes.append(f"When {table.id} is late: {hours}")
@@ -253,6 +267,15 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
             f"{table.id} has its owner, {table.owner}, where the table is defined. "
             "Name another here, or take it out there."
         )
+    if said.domain == "" and not (here and here.domain):
+        raise UnprocessableInputError(
+            f"Nobody set the domain of {table.id}. phlo has it from its load, or from the "
+            "tables it is made from. Name another one here."
+            if table.domain
+            else f"{table.id} has no domain."
+        )
+    if said.domain and same_domain(said.domain, NO_DOMAIN):
+        raise UnprocessableInputError("Leave the domain empty instead.")
     if said.freshness_hours == 0 and not (here and here.freshness_hours):
         raise UnprocessableInputError(
             f"The limit of {table.id} is not set here. Set another one, which then counts."
@@ -262,6 +285,7 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
     if (
         said.description is None
         and said.owner is None
+        and said.domain is None
         and said.freshness_hours is None
         and not said.columns
     ):
@@ -272,6 +296,7 @@ def _words_for(table: AssetDetail, said: NewDescriptions) -> WordsFor:
         model_file=_model_file(table),
         description=said.description,
         owner=said.owner,
+        domain=said.domain,
         freshness_hours=said.freshness_hours,
         columns=said.columns,
     )

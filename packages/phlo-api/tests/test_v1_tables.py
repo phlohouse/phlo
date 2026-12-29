@@ -28,11 +28,11 @@ lakehouse = activity_api.lakehouse
 
 
 def _table(
-    name: str, team: str, *built_from: str, says: str | None = None, **metadata: Any
+    name: str, domain: str, *built_from: str, says: str | None = None, **metadata: Any
 ) -> OrchestratorAsset:
     return OrchestratorAsset(
         key=(name,),
-        group=team,
+        group=domain,
         description=says,
         deps=tuple((parent,) for parent in built_from),
         metadata={"phlo/relation": f"shop.{name}", **metadata},
@@ -102,17 +102,18 @@ def _names(page: dict[str, Any]) -> list[str]:
     return [item["asset_id"] for item in page["items"]]
 
 
-def test_all_tables_are_counted_by_team_whatever_is_asked_for(tables) -> None:
-    page = _get(tables.http, "tables?team=shop&limit=2&sort=name")
+def test_all_tables_are_counted_by_domain_whatever_is_asked_for(tables) -> None:
+    page = _get(tables.http, "tables?domain=shop&limit=2&sort=name")
 
     assert (page["total"], page["matched"]) == (11, 3)
     assert _names(page) == ["customers", "orders"]
-    assert [(row["team"], row["tables"]) for row in page["teams"]] == [
-        ("finance", 6),
-        ("shop", 3),
-        ("marketing", 2),
-    ]
-    assert _names(_get(tables.http, "tables?team=shop&limit=2&sort=name&offset=2")) == [
+    # A search or a filter counts in every domain, so that the others can be opened too.
+    domains = [(row["domain"], row["tables"], row["matched"]) for row in page["domains"]]
+    assert domains == [("Finance", 6, 6), ("Marketing", 2, 2), ("Shop", 3, 3)]
+    page = _get(tables.http, "tables?domain=Shop&q=sales")
+    assert [row["matched"] for row in page["domains"]] == [0, 2, 0]
+    assert (page["matched"], page["items"]) == (0, [])
+    assert _names(_get(tables.http, "tables?domain=shop&limit=2&sort=name&offset=2")) == [
         "stg_orders"
     ]
 
@@ -239,17 +240,17 @@ def test_the_map_shows_the_nearest_tables_and_groups_the_rest(tables) -> None:
     assert len(direct["tables"]) == 4
     assert [(g["id"], g["count"]) for g in direct["groups"]] == [("direct", 2)]
     assert [(g["id"], g["count"]) for g in drawn["further"]["groups"]] == [
-        ("team:marketing", 2),
+        ("domain:Marketing", 2),
         ("reports", 1),
     ]
     edges = {(edge["source"], edge["target"]) for edge in drawn["edges"]}
     assert {
         ("orders", "stg_orders"),
         ("stg_orders", "direct"),
-        ("orders_by_0", "team:marketing"),
-        ("team:marketing", "reports"),
+        ("orders_by_0", "domain:Marketing"),
+        ("domain:Marketing", "reports"),
     } <= edges
-    assert drawn["teams"] == ["finance", "marketing"]
+    assert drawn["domains"] == ["Finance", "Marketing"]
 
 
 def test_the_map_goes_back_to_where_the_data_comes_from(tables) -> None:

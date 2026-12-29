@@ -798,9 +798,9 @@ export function startApiFixture({
       gone_count: 0,
       retrying_count: 0,
       never_loaded_count: 0,
-      teams: [
+      domains: [
         {
-          team: 'warehouse',
+          domain: 'Warehouse',
           count: 2,
           files: 0,
           names: ['bronze/orders', 'bronze/refunds'],
@@ -827,7 +827,7 @@ export function startApiFixture({
       tables: ['bronze/entries'],
       table_count: 1,
       file_count: 0,
-      teams: ['warehouse'],
+      domains: ['Warehouse'],
       partition: null,
       reason_id: null,
       reason: null,
@@ -862,9 +862,9 @@ export function startApiFixture({
         off: 0,
         without_owner: 0,
         without_description: 0,
-        teams: [
+        domains: [
           {
-            team: 'warehouse',
+            domain: 'Warehouse',
             tables,
             stopped: 2,
             late: 0,
@@ -874,9 +874,9 @@ export function startApiFixture({
         ],
       },
       reasons: [failure],
-      teams: [
+      domains: [
         {
-          team: 'warehouse',
+          domain: 'Warehouse',
           runs: 7,
           buckets,
         },
@@ -887,7 +887,7 @@ export function startApiFixture({
           tables: load.tables,
           table_count: 1,
           file_count: 0,
-          teams: load.teams,
+          domains: load.domains,
           started_at: failedAt,
           doing: null,
           backfill: load.backfill,
@@ -908,7 +908,7 @@ export function startApiFixture({
       tables: ['bronze/orders'],
       table_count: 1,
       file_count: 0,
-      teams: ['warehouse'],
+      domains: ['Warehouse'],
       partition: null,
       reason_id: reason.id,
       reason: reason.title,
@@ -1072,7 +1072,7 @@ export function startApiFixture({
         tables: ['bronze/orders', 'bronze/refunds'].map((asset_id) => ({
           asset_id,
           kind: 'table',
-          team: 'warehouse',
+          domain: 'Warehouse',
           state: 'failed',
           run_id: 'run-orders',
           failed_at: failedAt,
@@ -1098,7 +1098,7 @@ export function startApiFixture({
             asset_id: 'bronze/orders',
             in_project: true,
             kind: 'table',
-            team: 'warehouse',
+            domain: 'Warehouse',
             state: 'failed',
             duration_seconds: 31,
             attempts: 1,
@@ -1216,6 +1216,8 @@ export function startApiFixture({
             key: ['warehouse_orders'],
             description: null,
             compute_kind: 'dlt',
+            domain: 'Warehouse',
+            domain_said: false,
             relation: 'bronze.orders',
             last_materialization_at: null,
             last_run_id: null,
@@ -1246,6 +1248,7 @@ export function startApiFixture({
               'It loaded 12 rows for 2026-12-24. It usually loads 900 to 1,100.',
             severity: 'warning',
             asset_id: null,
+            domain: null,
             run_id: null,
             occurred_at: failedAt,
             times: 1,

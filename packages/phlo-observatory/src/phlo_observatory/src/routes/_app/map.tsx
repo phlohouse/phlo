@@ -7,9 +7,10 @@ import { WhatItIs } from '@/components/assets/said'
 import { getMapPage } from '@/lib/data/api/tables'
 import { mapColumns } from '@/lib/map-layout'
 import { updatedWords } from '@/lib/table-words'
+import { NO_DOMAIN } from '@/lib/domains'
 import { useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
-import { are, counted, number, tableName, teamName } from '@/lib/words'
+import { are, counted, number, tableName } from '@/lib/words'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { MapDrawing, groupName } from '@/components/tables/map'
@@ -295,7 +296,7 @@ function PickedTable({
                     ]
                   : [
                       ['Updated', updated],
-                      ['Team', teamName(table.team)],
+                      ['Domain', table.domain],
                       [
                         'Used',
                         <>{counted(table.uses, 'time')} in the last 7 days</>,
@@ -346,6 +347,9 @@ function PickedGroup({
   )
 }
 
+const tablesIn = (domain: string) =>
+  domain === NO_DOMAIN ? 'Tables' : `Tables in ${domain}`
+
 function IfItBroke({ map }: { map: TableMap }) {
   const name = tableName(map.centre.asset_id)
   const first = map.first_to_notice
@@ -358,9 +362,9 @@ function IfItBroke({ map }: { map: TableMap }) {
         {map.centre.kind === 'file'
           ? 'Whoever uses the file would keep the last one.'
           : first
-            ? `${map.teams.length === 1 ? `${teamName(map.teams[0] ?? '')} would` : `${number(map.teams.length)} teams would`} see old numbers. ${
+            ? `${map.domains.length === 1 ? tablesIn(map.domains[0]) : `Tables in ${counted(map.domains.length, 'domain')}`} would show old numbers. ${
                 first.uses
-                  ? `The first to notice would be ${teamName(first.team)}, in ${tableName(first.asset_id)}.`
+                  ? `People would notice it first in ${tableName(first.asset_id)}${map.domains.length > 1 ? `, in ${first.domain}` : ''}.`
                   : ''
               } ${files}`
             : files ||

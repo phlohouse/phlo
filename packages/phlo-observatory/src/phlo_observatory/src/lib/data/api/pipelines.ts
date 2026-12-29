@@ -24,7 +24,7 @@ const jobSchema = z.object({
   described: z.boolean(),
   repository_name: z.string(),
   description: z.string().nullable(),
-  domain: z.string().nullable(),
+  domains: z.array(z.string()),
   owners: z.array(z.string()),
   source: z.string().nullable(),
   feeds_batch_release: z.boolean(),

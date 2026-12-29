@@ -69,7 +69,7 @@ def _failure(run_id: str, asset: str, at: datetime, message: str) -> list[bytes]
 
 
 class Lakehouse:
-    """Six tables in two teams. Every run is one the orchestrator placed in ``prod``."""
+    """Six tables in two domains. Every run is one the orchestrator placed in ``prod``."""
 
     def __init__(self, model: Any, root: Any) -> None:
         self.runs: list[Any] = []
@@ -84,12 +84,12 @@ class Lakehouse:
     async def list_assets(self) -> list[OrchestratorAsset]:
         return [
             OrchestratorAsset(
-                key=(f"{team}_{number}",),
-                group=team,
-                metadata={"phlo/relation": f"raw.{team}_{number}"},
+                key=(f"{domain}_{number}",),
+                group=domain,
+                metadata={"phlo/relation": f"raw.{domain}_{number}"},
                 job_ids=("phlo_orders",),
             )
-            for team in ("shop", "finance")
+            for domain in ("shop", "finance")
             for number in range(3)
         ]
 
@@ -228,9 +228,9 @@ def test_one_source_that_is_down_is_one_reason(lakehouse) -> None:
         ("shop-db did not answer", 4, 4),
         ("The column clicks is missing", 1, 1),
     ]
-    assert found["reasons"][0]["teams"] == [
-        {"team": "shop", "count": 3, "files": 0, "names": ["shop_0", "shop_1", "shop_2"]},
-        {"team": "finance", "count": 1, "files": 0, "names": ["finance_0"]},
+    assert found["reasons"][0]["domains"] == [
+        {"domain": "Shop", "count": 3, "files": 0, "names": ["shop_0", "shop_1", "shop_2"]},
+        {"domain": "Finance", "count": 1, "files": 0, "names": ["finance_0"]},
     ]
     assert found["tables"]["stopped"] == 5
     assert found["complete"] is True
@@ -329,7 +329,7 @@ def test_what_is_no_longer_in_the_project_is_not_held_up(lakehouse) -> None:
     house.ran("old", "renamed", 30, failed=DOWN.format("0"))
     [reason] = _get(http, "run-activity")["reasons"]
     assert (reason["stopped_count"], reason["recovered_count"], reason["gone_count"]) == (0, 0, 1)
-    assert (reason["teams"], reason["affected"]) == ([], [])
+    assert (reason["domains"], reason["affected"]) == ([], [])
     detail = _get(http, f"run-activity/reasons/{reason['id']}")
     assert (detail["tables"], detail["retry_run_ids"]) == ([], [])
     [table] = _get(http, "runs/old/story")["tables"]
@@ -539,7 +539,7 @@ def test_a_failed_job_is_fixed_once_it_works(lakehouse) -> None:
     job("j0", 30, "FAILURE")
     [reason] = _get(http, "run-activity")["reasons"]
     assert reason["jobs"] == [{"job_id": "export", "state": "failed", "run_id": "j0"}]
-    assert (reason["stopped_count"], reason["affected"], reason["teams"]) == (0, [], [])
+    assert (reason["stopped_count"], reason["affected"], reason["domains"]) == (0, [], [])
     [run] = _get(http, f"run-activity/runs?reason={reason['id']}")["items"]
     assert (run["tables"], run["reason"]) == ([], reason["title"])
     assert _get(http, f"run-activity/reasons/{reason['id']}")["retry_run_ids"] == ["j0"]
@@ -592,10 +592,10 @@ def test_runs_are_counted_in_the_hour_they_started(lakehouse) -> None:
     house.ran("new", "shop_1", 0)
     found = _get(http, "run-activity")
     start = datetime.fromisoformat(found["buckets_since"])
-    [team] = found["teams"]
+    [domain] = found["domains"]
     counted = [
         start + timedelta(hours=place)
-        for place, bucket in enumerate(team["buckets"])
+        for place, bucket in enumerate(domain["buckets"])
         if bucket["runs"]
     ]
     assert counted == [
@@ -638,7 +638,7 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
         3,
     )
     assert (found["unusual"][0]["table_count"], len(found["unusual"][0]["tables"])) == (3, 3)
-    assert _get(http, "run-activity/logs?hours=6&team=finance")["entries"] == []
+    assert _get(http, "run-activity/logs?hours=6&domain=finance")["entries"] == []
 
 
 def test_an_error_that_a_run_got_over_is_unusual_and_every_count_follows_the_filters(
@@ -671,12 +671,12 @@ def test_a_search_counts_every_line_a_service_wrote() -> None:
         text="Connection refused",
         count=40,
         run_id=None,
-        teams=[],
+        domains=[],
     )
     said = v1_activity_logs._Said([], [entry], {"trino": Counter({at: 900})})
 
     found = v1_activity_logs._narrowed(
-        said, None, needle="refused", team=None, service=None, problems=False
+        said, None, needle="refused", domain=None, service=None, problems=False
     )
 
     assert found.written == {"trino": Counter({at: 40})}

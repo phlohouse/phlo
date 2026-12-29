@@ -1,4 +1,4 @@
-/** The Models page: every model with its team, and one model's file with what depends on it. */
+/** The Models page: every model with its domain, and one model's file with what depends on it. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { readChange, readChanges } from './changes'

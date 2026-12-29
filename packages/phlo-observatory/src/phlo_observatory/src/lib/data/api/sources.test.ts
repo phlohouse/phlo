@@ -39,6 +39,8 @@ describe('source authoring inputs', () => {
       relation: null,
       last_materialization_at: null,
       loaded_at: null,
+      domain: null,
+      domain_said: false,
       last_run_id: null,
     }
     const base = {
@@ -47,7 +49,7 @@ describe('source authoring inputs', () => {
       described: false,
       repository_name: 'repo',
       description: null,
-      domain: null,
+      domains: [],
       owners: [],
       source: null,
       feeds_batch_release: false,

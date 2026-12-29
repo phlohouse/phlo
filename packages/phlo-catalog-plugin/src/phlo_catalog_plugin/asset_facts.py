@@ -116,10 +116,15 @@ def registered_asset_facts() -> dict[str, AssetFacts]:
         from phlo.capabilities.registry import get_capability_registry
         from phlo.config.env import resolve_project_root
         from phlo.descriptions import described
+        from phlo.domains import domains_of_specs
 
-        found = facts_from_specs(get_capability_registry().list("asset"))
+        specs = list(get_capability_registry().list("asset"))
+        found = facts_from_specs(specs)
         root = resolve_project_root()
+        domains = domains_of_specs(root, specs)
         for facts in found.values():
+            if domain := domains.get(facts.asset_key):
+                facts.metadata["domain"] = domain
             # What a person named in Observatory wins over the code, there and here.
             said = described(root, facts.relation, facts.asset_key)
             if said is not None and said.owner:

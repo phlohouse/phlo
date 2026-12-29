@@ -10,7 +10,7 @@ const map = tableMap({
   ],
   direct: {
     tables: ['a', 'b', 'c'].map((asset_id) => onMap({ asset_id })),
-    groups: [{ id: 'g', kind: 'more', team: null, count: 90, names: [] }],
+    groups: [{ id: 'g', kind: 'more', domain: null, count: 90, names: [] }],
   },
   further: { tables: [onMap({ asset_id: 'last' })], groups: [] },
 })

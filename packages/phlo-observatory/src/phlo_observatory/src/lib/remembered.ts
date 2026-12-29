@@ -1,4 +1,4 @@
-/** Keeps small choices in this browser, such as your teams and what you had open. */
+/** Keeps small choices in this browser, such as your domains and what you had open. */
 import * as React from 'react'
 
 const changed = 'phlo:remembered'

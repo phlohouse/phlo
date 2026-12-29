@@ -83,7 +83,7 @@ export const runItem = (
     tables: ['orders'],
     table_count: 1,
     file_count: 0,
-    teams: [],
+    domains: [],
     partition: null,
     reason_id: null,
     reason: null,

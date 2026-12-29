@@ -110,7 +110,7 @@ You have a lakehouse with one table in it. Look at the code again, now that you 
 
 - **`payments`** is an ordinary function. It gets a day and returns the rows of that day.
 - **`Payment`** says what a row looks like: its columns and their types.
-- **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` and `owner` say where it belongs and which team to ask about it.
+- **`@phlo.ingest.dlt(...)`** makes it something that Phlo can run. It saves the rows in the table `raw.payments`. `group` says which domain the table is in, here the shop, and `owner` says which team to ask about it.
 
 A function like this is called an *asset*. Phlo names this one `dlt_payments`, after dlt, the library that saves the rows. To *materialise* an asset is to run it and save the result.
 

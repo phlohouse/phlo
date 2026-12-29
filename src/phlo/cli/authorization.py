@@ -14,7 +14,7 @@ Mutation commands (require authorization):
 - plugin create/install/update
 - authz sync/sql
 - change live/undo
-- assets off/on
+- assets off/on/domain
 - approved write/run
 - migrate run/write and schema migration write/apply commands
 - init
@@ -72,6 +72,7 @@ MUTATION_COMMANDS: frozenset[str] = frozenset(
         "change.undo",
         "assets.off",
         "assets.on",
+        "assets.domain",
         "approved.write",
         "approved.run",
         "migrate.decorators_2026_05",
@@ -195,6 +196,7 @@ COMMAND_RESOURCE_MAP: dict[str, str] = {
     "change.undo": "lakehouse",
     "assets.off": "lakehouse",
     "assets.on": "lakehouse",
+    "assets.domain": "lakehouse",
     "approved.write": "source_code",
     "approved.run": "infrastructure",
     "migrate.decorators_2026_05": "source_code",
@@ -281,6 +283,7 @@ COMMAND_ACTION_MAP: dict[str, str] = {
     "change.undo": "lakehouse.change",
     "assets.off": "lakehouse.change",
     "assets.on": "lakehouse.change",
+    "assets.domain": "lakehouse.change",
     "approved.write": "source_code.change",
     "approved.run": "infrastructure.command",
     "migrate.decorators_2026_05": "source_code.migrate",

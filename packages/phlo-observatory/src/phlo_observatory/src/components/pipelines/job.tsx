@@ -4,7 +4,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { getPipelineJob } from '@/lib/data/api/pipelines'
 import { useRead } from '@/lib/use-read'
 import { moment, span, useTimeZone } from '@/lib/time'
-import { counted, number, tableName } from '@/lib/words'
+import { counted, listed, number, tableName } from '@/lib/words'
 import { TableOwner } from '@/components/assets/table-owner'
 import { FewLines } from '@/components/activity/few-lines'
 import { stateLabel, stateMark } from '@/components/activity/run-list'
@@ -105,6 +105,7 @@ export function JobView({
           ],
           ['Usually takes', takes === null ? 'Not known' : span(takes)],
           ['Starts by itself', starts(page)],
+          ['Domain', listed(job.domains) || 'None'],
           ['Owner', <JobOwner key="owner" page={page} />],
         ]}
       />

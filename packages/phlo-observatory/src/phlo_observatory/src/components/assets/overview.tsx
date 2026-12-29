@@ -27,6 +27,7 @@ import {
 import { HiddenNotice, SampleRows } from '@/components/assets/rows'
 import { LateAfterOf } from '@/components/assets/late-after'
 import { WhatItIs } from '@/components/assets/said'
+import { TableDomain } from '@/components/assets/table-domain'
 import { OwnerOf } from '@/components/assets/table-owner'
 import { OldInputs } from '@/components/assets/turned-off'
 import { Mono, toneText } from '@/components/phlo/status'
@@ -97,6 +98,15 @@ const amounts = (asset: ApiAssetDetail) =>
     .filter(Boolean)
     .join(', ')
 
+const DomainOf = ({ env, asset }: { env: Env; asset: ApiAssetDetail }) => (
+  <TableDomain
+    env={env}
+    table={asset.id}
+    domain={asset.domain}
+    said={asset.domain_said}
+  />
+)
+
 /** Said where the rows would be of something that names no table. */
 export const unknownTable =
   'phlo doesn’t know which table in the lakehouse this is, so it can’t show its rows.'
@@ -166,6 +176,7 @@ export function OverviewPane(
             </React.Fragment>,
           ],
           ['Is it right?', <FactWords key="right" fact={right} />],
+          ['Domain', <DomainOf key="domain" env={env} asset={asset} />],
           ['Owner', <OwnerOf key="owner" env={env} about={about} />],
           ['Rows and size', amounts(asset) || 'Not known'],
         ]}
@@ -407,7 +418,7 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
       'Up to date?',
       <span key="fresh" className={says(fresh.tone)}>
         {fresh.words}
-        <span className="text-text-3">. {fresh.more}</span>{' '}
+        <span className="text-text-3">. {fresh.more}.</span>{' '}
         <LateAfterOf env={env} about={about} />
       </span>,
     ],
@@ -431,6 +442,7 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
       </span>,
     ],
     ['Right?', <FactWords key="right" fact={right} />],
+    ['Domain', <DomainOf key="domain" env={env} asset={asset} />],
     ['Owner', <OwnerOf key="owner" env={env} about={about} />],
     next ? ['Next load', moment(next, zone, now)] : null,
     ...details(asset, about.table.state !== 'never_loaded', env, props.jobs),

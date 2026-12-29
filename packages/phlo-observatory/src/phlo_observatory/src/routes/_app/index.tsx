@@ -12,14 +12,14 @@ import { homeTitle, homeView } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
-import { chooseTeams, useChosenTeams } from '@/lib/teams'
+import { chooseDomains, useChosenDomains } from '@/lib/domains'
 import { servicesNow, troubled } from '@/lib/services'
 import { linesOf, runningShort } from '@/lib/system-health'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
 import { useNarrow } from '@/lib/use-narrow'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
-import { are, counted, number, tableName, teamName } from '@/lib/words'
+import { are, counted, number, tableName } from '@/lib/words'
 import { CausePane } from '@/components/activity/cause'
 import { stoppedTables } from '@/components/activity/reason'
 import { BackfillPane } from '@/components/activity/backfill'
@@ -216,11 +216,11 @@ function NewProject({
 }
 
 /** Whose tables Home is about, as this browser remembers it. */
-function useTeams(env: Env, activity: Activity) {
-  const saved = useChosenTeams(env)
+function useDomains(env: Env, activity: Activity) {
+  const saved = useChosenDomains(env)
   const only = useRemembered(`phlo:only-mine:${env}`, (value) => value === true)
-  const known = activity.tables.teams.map((row) => row.team)
-  const chosen = saved.filter((team) => known.includes(team))
+  const known = activity.tables.domains.map((row) => row.domain)
+  const chosen = saved.filter((domain) => known.includes(domain))
   return {
     known,
     chosen,
@@ -281,28 +281,29 @@ function Home({
   const { onChange, question, asking } = useServiceChange(env, host, all)
   // What runs changes by the second, and the rest does not.
   useRefresh(activity.runs.running ? 10 : 30, !asking)
-  const teams = useTeams(env, activity)
-  const view = homeView(activity, teams.shown)
+  const domains = useDomains(env, activity)
+  const view = homeView(activity, domains.shown)
   const wrong = troubled(all)
   const down = wrong.filter(({ mark }) => mark === 'bad').length
   const short = health ? runningShort(health) : []
   const day = {
     env,
-    read: useDay(env, teams.shown),
+    read: useDay(env, domains.shown),
     view,
     activity,
     services: all,
     down,
     health,
     short,
-    teams: teams.shown,
+    domains: domains.shown,
     zone,
   }
   const running = activity.running.filter(
     (run) =>
-      !teams.shown || run.teams.some((team) => teams.shown?.includes(team)),
+      !domains.shown ||
+      run.domains.some((domain) => domains.shown?.includes(domain)),
   )
-  const fixed = teams.shown
+  const fixed = domains.shown
     ? []
     : activity.reasons.filter((reason) => !isStanding(reason))
   const open = (id: string | undefined) =>
@@ -374,16 +375,16 @@ function Home({
       <PageHeader
         title="Home"
         views={
-          teams.known.length > 1 ? (
+          domains.known.length > 1 ? (
             <Segmented
               aria-label="Whose tables to show"
-              value={teams.only ? 'mine' : 'everyone'}
+              value={domains.only ? 'mine' : 'everyone'}
               onValueChange={(value) =>
                 remember(`phlo:only-mine:${env}`, value === 'mine')
               }
               options={[
                 { value: 'everyone', label: 'Everyone' },
-                { value: 'mine', label: 'My teams' },
+                { value: 'mine', label: 'My domains' },
               ]}
             />
           ) : null
@@ -412,13 +413,13 @@ function Home({
         side="slim"
         list={
           <>
-            {teams.only ? (
+            {domains.only ? (
               <ListPad className="border-b border-line">
-                <TeamChoice
+                <DomainChoice
                   env={env}
-                  known={teams.known}
-                  chosen={teams.chosen}
-                  open={!teams.chosen.length}
+                  known={domains.known}
+                  chosen={domains.chosen}
+                  open={!domains.chosen.length}
                 />
               </ListPad>
             ) : null}
@@ -500,7 +501,7 @@ function Home({
               env={env}
               view={view}
               tables={activity.tables}
-              teams={teams.shown}
+              domains={domains.shown}
               helperRuns={host?.helper.running ?? false}
             />
             <ComingUp env={env} upcoming={upcoming} zone={zone} />
@@ -679,7 +680,7 @@ function Over({
 }
 
 function ProblemLine({
-  problem: { reason, stopped, files, teams, jobs },
+  problem: { reason, stopped, files, domains, jobs },
   activity,
   zone,
   ...line
@@ -687,7 +688,7 @@ function ProblemLine({
   const now = activity.observed_at
   const what = [
     stopped
-      ? `${stoppedTables(reason, stopped, files, teams)} ${are(stopped)} behind`
+      ? `${stoppedTables(reason, stopped, files, domains)} ${are(stopped)} behind`
       : '',
     jobs.length ? `${counted(jobs.length, 'job')} stopped` : '',
   ].filter(Boolean)
@@ -794,7 +795,7 @@ function approvalSays(run: Held) {
     : 'New data is ready and checked.'
 }
 
-const shownTeams = 8
+const shownDomains = 8
 
 function TeamsBehind({ env, view }: { env: Env; view: HomeView }) {
   const behind = view.rows
@@ -803,37 +804,37 @@ function TeamsBehind({ env, view }: { env: Env; view: HomeView }) {
     .sort((a, b) => b.behind - a.behind)
   if (!behind.length) return null
   const calm = view.rows.length - behind.length
-  const more = behind.length - shownTeams
+  const more = behind.length - shownDomains
   return (
     <>
-      <ListStrip title="Tables behind, by team">
+      <ListStrip title="Tables behind, by domain">
         {number(view.stopped + view.late)} of {number(view.total)}
       </ListStrip>
-      <Lines label="Tables behind, by team" lined>
-        {behind.slice(0, shownTeams).map((row) => (
+      <Lines label="Tables behind, by domain" lined>
+        {behind.slice(0, shownDomains).map((row) => (
           <Line
-            key={row.team}
+            key={row.domain}
             aside={`${number(row.behind)} of ${number(row.tables)}`}
           >
             <Link
               to="/assets"
-              search={{ env, team: row.team, state: 'attention' }}
-              title={row.team}
+              search={{ env, domain: row.domain, state: 'attention' }}
+              title={row.domain}
               className="text-foreground hover:text-link"
             >
-              {teamName(row.team)}
+              {row.domain}
             </Link>
           </Line>
         ))}
         {more > 0 ? (
           <Line>
             <Link to="/assets" search={{ env, state: 'attention' }}>
-              {counted(more, 'more team')}
+              {counted(more, 'more domain')}
             </Link>
           </Line>
         ) : calm ? (
           <Line aside="None">
-            The other {calm === 1 ? 'team' : `${number(calm)} teams`}
+            The other {calm === 1 ? 'domain' : `${number(calm)} domains`}
           </Line>
         ) : null}
       </Lines>
@@ -904,7 +905,7 @@ function ComingUp({
   )
 }
 
-function TeamChoice({
+function DomainChoice({
   env,
   known,
   chosen,
@@ -921,29 +922,29 @@ function TeamChoice({
       open={open || undefined}
       title={
         chosen.length
-          ? `Your teams: ${chosen.map(teamName).join(', ')}`
-          : 'Choose your teams. This browser remembers them.'
+          ? `Your domains: ${chosen.join(', ')}`
+          : 'Choose your domains. This browser remembers them.'
       }
       framed
     >
       <div className="mt-3 flex flex-wrap gap-2">
-        {names.map((team) => {
-          const on = chosen.includes(team)
+        {names.map((domain) => {
+          const on = chosen.includes(domain)
           return (
             <Button
               variant="chip"
-              key={team}
+              key={domain}
               aria-pressed={on}
               onClick={() =>
-                chooseTeams(
+                chooseDomains(
                   env,
                   on
-                    ? chosen.filter((item) => item !== team)
-                    : [...chosen, team],
+                    ? chosen.filter((item) => item !== domain)
+                    : [...chosen, domain],
                 )
               }
             >
-              {teamName(team)}
+              {domain}
             </Button>
           )
         })}

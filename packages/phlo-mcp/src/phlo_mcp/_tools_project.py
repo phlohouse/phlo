@@ -75,7 +75,7 @@ def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:
     def search_assets(
         query: str, env: Environment, limit: int = 20, cursor: str | None = None
     ) -> dict[str, Any]:
-        """Search assets by ID, description, group, owner, or source."""
+        """Search assets by ID, description, group, owner, domain, or source."""
         payload = client.search_assets(query, env, limit=limit, cursor=cursor)
         return {"api_base_url": client.api_base_url, "query": query, "payload": payload}
 

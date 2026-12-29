@@ -52,7 +52,7 @@ const show = (at: number, onPick = vi.fn()) => {
           schema: 'raw',
           name: 'orders',
           asset: 'dlt_orders',
-          team: 'sales',
+          domain: 'Sales',
           description: null,
           uses: 1,
         },
@@ -69,7 +69,7 @@ describe('one row of an answer', () => {
     const { container, onPick } = show(0)
     expect(screen.getByText('Row 1 of 3, from raw.orders')).toBeTruthy()
     expect(screen.getByText('About this table')).toBeTruthy()
-    expect(await screen.findByText('Sales')).toBeTruthy()
+    expect(await screen.findAllByText('Sales')).toHaveLength(2)
     expect(screen.getByRole('img', { name: /How total spreads/ })).toBeTruthy()
     expect(await axe(container)).toHaveProperty('violations', [])
     const user = userEvent.setup()

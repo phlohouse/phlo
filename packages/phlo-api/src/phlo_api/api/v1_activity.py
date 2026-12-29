@@ -1,4 +1,4 @@
-"""What a lakehouse has been doing: runs by outcome, by team and hour, and by why they failed.
+"""What a lakehouse has been doing: runs by outcome, by domain and hour, and by why they failed.
 
 A single broken source can fail dozens of tables at once. These routes answer
 the questions someone has when that happens, for a lakehouse of any size: how
@@ -74,8 +74,8 @@ _FAR_AHEAD = timedelta(days=366)
 _MOST_TURNS = 60
 
 
-class TeamTables(WireModel):
-    team: str
+class DomainTables(WireModel):
+    domain: str
     tables: int = Field(ge=0)
     stopped: int = Field(ge=0)
     late: int = Field(ge=0)
@@ -93,14 +93,14 @@ class TableCounts(WireModel):
     off: int = Field(ge=0)
     without_owner: int = Field(ge=0)
     without_description: int = Field(ge=0)
-    teams: list[TeamTables]
+    domains: list[DomainTables]
 
 
 class StandingTable(WireModel):
     asset_id: str
-    team: str
+    domain: str
     state: TableStanding
-    owned: bool
+    owner: str | None
 
 
 class StandingTables(WireModel):
@@ -119,8 +119,8 @@ class RunCounts(WireModel):
     cancelled: int = Field(ge=0)
 
 
-class TeamActivity(WireModel):
-    team: str
+class DomainActivity(WireModel):
+    domain: str
     runs: int = Field(ge=0)
     buckets: list[ActivityBucket]
 
@@ -132,7 +132,7 @@ class RunningRun(WireModel):
     # Those of them that are exported files, and not tables.
     file_count: int = Field(ge=0)
     started_at: AwareDatetime
-    teams: list[str]
+    domains: list[str]
     doing: str | None
     # Set when it is a whole backfill. ``run_id`` is then the run it is on.
     backfill: BackfillProgress | None
@@ -154,7 +154,7 @@ class Activity(WireModel):
     buckets: list[ActivityBucket]
     tables: TableCounts
     reasons: list[FailureReason]
-    teams: list[TeamActivity]
+    domains: list[DomainActivity]
     running: list[RunningRun]
 
 
@@ -188,20 +188,20 @@ class ActivityRunPage(WireModel):
 
 
 def _table_counts(scene: Scene) -> TableCounts:
-    teams: dict[str, Counter[str]] = defaultdict(Counter)
+    domains: dict[str, Counter[str]] = defaultdict(Counter)
     tables = scene.only_tables()
     for asset, table in tables.items():
-        teams[table.team][scene.standing(asset)] += 1
+        domains[table.domain][scene.standing(asset)] += 1
     rows = [
-        TeamTables(
-            team=team,
+        DomainTables(
+            domain=domain,
             tables=states.total(),
             stopped=states["stopped"],
             late=states["late"],
             never_loaded=states["never_loaded"],
             off=states["off"],
         )
-        for team, states in teams.items()
+        for domain, states in domains.items()
     ]
     return TableCounts(
         total=len(tables),
@@ -211,33 +211,33 @@ def _table_counts(scene: Scene) -> TableCounts:
         off=sum(row.off for row in rows),
         without_owner=sum(not table.owned for table in tables.values()),
         without_description=sum(not table.described for table in tables.values()),
-        teams=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.team)),
+        domains=sorted(rows, key=lambda row: (-row.stopped, -row.late, row.domain)),
     )
 
 
-def _team_activity(scene: Scene, listed: list[Entry], columns: Grid) -> list[TeamActivity]:
+def _domain_activity(scene: Scene, listed: list[Entry], columns: Grid) -> list[DomainActivity]:
     grid: dict[str, list[list[int]]] = defaultdict(lambda: [[0, 0] for _ in range(columns.count)])
     totals: Counter[str] = Counter()
     for entry in listed:
         bucket = columns.column(entry.created_at)
         bad = entry.runs if entry.whole is None else entry.failed
         failed = (
-            set(scene.teams(asset for seen in bad for asset in seen.reasons))
+            set(scene.domains(asset for seen in bad for asset in seen.reasons))
             if entry.state == "failed"
             else set()
         )
-        for team in scene.teams(asset for seen in entry.runs for asset in seen.tables):
-            totals[team] += 1
-            grid[team][bucket][0] += 1
-            if team in failed:
-                grid[team][bucket][1] += 1
+        for domain in scene.domains(asset for seen in entry.runs for asset in seen.tables):
+            totals[domain] += 1
+            grid[domain][bucket][0] += 1
+            if domain in failed:
+                grid[domain][bucket][1] += 1
     return [
-        TeamActivity(
-            team=team,
+        DomainActivity(
+            domain=domain,
             runs=total,
-            buckets=[ActivityBucket(runs=runs, failed=failed) for runs, failed in grid[team]],
+            buckets=[ActivityBucket(runs=runs, failed=failed) for runs, failed in grid[domain]],
         )
-        for team, total in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
+        for domain, total in sorted(totals.items(), key=lambda item: (-item[1], item[0]))
     ]
 
 
@@ -262,7 +262,7 @@ def _running(scene: Scene, listed: list[Entry]) -> list[RunningRun]:
                 tables=run.tables,
                 table_count=run.table_count,
                 file_count=run.file_count,
-                teams=run.teams,
+                domains=run.domains,
                 started_at=started,
                 doing=seen.record.doing if seen.record else None,
                 backfill=run.backfill,
@@ -303,7 +303,7 @@ async def v1_activity(request: Request, env: Environment = Query(), hours: Hours
         buckets=columns.count_runs((entry.created_at, entry.state == "failed") for entry in listed),
         tables=_table_counts(scene),
         reasons=[reason for reason, _ in failure_reasons(scene)],
-        teams=_team_activity(scene, listed, columns),
+        domains=_domain_activity(scene, listed, columns),
         running=_running(scene, listed),
     )
 
@@ -315,20 +315,20 @@ async def v1_activity_tables(
     state: TableStanding | None = None,
     owned: bool | None = None,
     described: bool | None = None,
-    team: Annotated[list[str] | None, Query(max_length=100)] = None,
+    domain: Annotated[list[str] | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=5000)] = 1000,
 ) -> StandingTables:
     """List the tables that Observatory's Home page counts."""
-    allowed = frozenset({"env", "state", "owned", "described", "team", "limit"})
+    allowed = frozenset({"env", "state", "owned", "described", "domain", "limit"})
     target = _target(request, env, allowed_query=allowed)
     scene = await read_scene(request, env, target, 24, allowed)
     found = [
-        StandingTable(asset_id=asset, team=table.team, state=standing, owned=table.owned)
+        StandingTable(asset_id=asset, domain=table.domain, state=standing, owner=table.owner)
         for asset, table in sorted(scene.only_tables().items())
         if (standing := scene.standing(asset)) == (state or standing)
         and (owned is None or table.owned == owned)
         and (described is None or table.described == described)
-        and (not team or table.team in team)
+        and (not domain or any(scene.is_in(one, [asset]) for one in domain))
     ]
     return StandingTables(env=env, total=len(found), items=found[:limit])
 
@@ -340,7 +340,7 @@ def _reason_table(
     return ReasonTable(
         asset_id=asset,
         kind=scene.kind(asset),
-        team=scene.team(asset),
+        domain=scene.domain(asset),
         state=stop.state,
         run_id=stop.seen.run.run_id,
         failed_at=stop.seen.moment,
@@ -566,7 +566,7 @@ async def v1_activity_runs(
     env: Environment = Query(),
     hours: Hours = 24,
     state: RunState | None = None,
-    team: Annotated[str | None, Query(max_length=512)] = None,
+    domain: Annotated[str | None, Query(max_length=512)] = None,
     reason: Annotated[str | None, Query(max_length=64)] = None,
     q: Annotated[str | None, Query(max_length=512)] = None,
     subject: Annotated[
@@ -584,7 +584,7 @@ async def v1_activity_runs(
             "env",
             "hours",
             "state",
-            "team",
+            "domain",
             "reason",
             "q",
             "subject",
@@ -601,7 +601,7 @@ async def v1_activity_runs(
 
     def wanted(seen: SeenRun) -> bool:
         return (
-            (team is None or team in scene.teams(seen.tables))
+            (domain is None or scene.is_in(domain, seen.tables))
             and (reason is None or any(item.id == reason for item in seen.why))
             and (subject is None or subject == seen.run.job_id or subject in seen.tables)
             and (

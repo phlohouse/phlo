@@ -47,8 +47,9 @@ const listedTableSchema = z.object({
   asset_id: z.string(),
   kind: assetKindSchema,
   relation: z.string().nullable(),
-  team: z.string(),
-  owned: z.boolean(),
+  /** "No domain" when it is in none. */
+  domain: z.string(),
+  owner: z.string().nullable(),
   description: z.string().nullable(),
   layer: layerSchema,
   state: tableStateSchema,
@@ -85,8 +86,14 @@ export const tablePageSchema = z.object({
   off: count,
   /** Exported files, which none of the other numbers count. */
   files: count,
-  teams: z.array(
-    z.object({ team: z.string(), tables: count, attention: count }),
+  domains: z.array(
+    z.object({
+      domain: z.string(),
+      tables: count,
+      attention: count,
+      /** Those that were asked for, whichever domain was asked for. */
+      matched: count,
+    }),
   ),
   layers: z.array(z.object({ layer: layerNameSchema, tables: count })),
   matched: count,
@@ -110,7 +117,7 @@ const mapTableSchema = z.object({
   asset_id: z.string(),
   kind: assetKindSchema,
   inside: z.boolean(),
-  team: z.string(),
+  domain: z.string(),
   description: z.string().nullable(),
   layer: layerSchema,
   state: tableStateSchema.nullable(),
@@ -119,8 +126,8 @@ const mapTableSchema = z.object({
 })
 const mapGroupSchema = z.object({
   id: z.string(),
-  kind: z.enum(['more', 'team', 'teams', 'files', 'reports']),
-  team: z.string().nullable(),
+  kind: z.enum(['more', 'domain', 'domains', 'files', 'reports']),
+  domain: z.string().nullable(),
   count,
   names: z.array(z.string()),
 })
@@ -141,7 +148,7 @@ export const tableMapSchema = z.object({
   depends: count,
   /** How many exported files are made from the centre. */
   files: count,
-  teams: z.array(z.string()),
+  domains: z.array(z.string()),
   first_to_notice: mapTableSchema.nullable(),
 })
 
@@ -184,7 +191,7 @@ const tablesFilter = z.object({
   q: z.string().max(200).optional(),
   /** Without it, both tables and exported files are found. */
   kind: assetKindSchema.optional(),
-  team: z.string().optional(),
+  domain: z.string().optional(),
   state: tableStandingSchema.optional(),
   layer: layerNameSchema.optional(),
   list: z.string().optional(),
@@ -262,14 +269,32 @@ export const getTables = createServerFn({ method: 'GET' })
   .validator(tablesFilter)
   .handler(({ data }) => readTables(data))
 
+/** A page of tables. When there are more than fit on one, it is a page of one of the domains. */
 export const getTablesPage = createServerFn({ method: 'GET' })
-  .validator(tablesFilter)
-  .handler(async ({ data }) => {
-    const [tables, lists] = await Promise.all([
-      readTables({ ...data, limit: tablesPageSize }),
-      readLists(data.env),
+  .validator(
+    tablesFilter.extend({
+      /** The domain to show the tables of. An empty one shows none. */
+      open: z.string().optional(),
+    }),
+  )
+  .handler(async ({ data: { open, ...filter } }) => {
+    const [all, lists] = await Promise.all([
+      readTables({ ...filter, limit: tablesPageSize }),
+      readLists(filter.env),
     ])
-    return { tables, lists }
+    const headings = all.domains.filter(({ matched }) => matched)
+    if (
+      filter.domain !== undefined ||
+      headings.length < 2 ||
+      all.matched <= tablesPageSize
+    )
+      return { tables: all, lists, headings: null, open: null }
+    const known = headings.find(({ domain }) => domain === open)
+    const domain = open === '' ? '' : (known ?? headings[0]).domain
+    const tables = domain
+      ? await readTables({ ...filter, domain, limit: tablesPageSize })
+      : { ...all, items: [], matched: 0, offset: 0 }
+    return { tables, lists, headings, open: domain }
   })
 
 export const getTableLists = createServerFn({ method: 'GET' })

@@ -19,6 +19,8 @@ const incidentSchema = z.object({
   incident_id: z.string(),
   title: z.string(),
   asset_id: z.string(),
+  /** Of the table, where it is about one. */
+  domain: z.string().nullable(),
   actor: z.string(),
   /** Their email address, or their id where phlo knows no other name. */
   actor_name: z.string(),
@@ -35,6 +37,7 @@ const alertSchema = z.object({
   message: z.string(),
   severity: z.string(),
   asset_id: z.string().nullable(),
+  domain: z.string().nullable(),
   run_id: z.string().nullable(),
   /** The last time, and how often in the last week. */
   occurred_at: z.string(),
@@ -72,8 +75,8 @@ export const getNotifications = createServerFn({ method: 'GET' })
       view: viewSchema.default('for_you'),
       after: z.string().optional(),
       unread_only: z.boolean().optional(),
-      /** The teams that someone chose as theirs. */
-      teams: z.array(z.string()).max(100).optional(),
+      /** The domains that someone chose as theirs. */
+      domains: z.array(z.string()).max(100).optional(),
       limit: z.number().int().min(1).max(100).default(100),
       /** The page is out of sight, so this is not a visit. */
       hidden: z.boolean().optional(),
@@ -87,7 +90,7 @@ export const getNotifications = createServerFn({ method: 'GET' })
       ...(data.after ? { after: data.after } : {}),
       ...(data.unread_only ? { unread_only: 'true' } : {}),
     })
-    for (const team of data.teams ?? []) params.append('team', team)
+    for (const domain of data.domains ?? []) params.append('domain', domain)
     return phloApi(`/api/v1/notifications?${params}`, pageSchema, {
       env: data.env,
       ...(data.hidden ? { headers: { 'phlo-nobody-looks': '1' } } : {}),

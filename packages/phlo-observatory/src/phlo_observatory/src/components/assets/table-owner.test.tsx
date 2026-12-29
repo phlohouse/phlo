@@ -53,7 +53,7 @@ it('names a team, and closes once it is live', async () => {
   await press('Choose an owner')
   expect(await axe(document.body)).toHaveProperty('violations', [])
   await waitFor(() =>
-    expect(document.querySelector('option[value="finance"]')).toBeTruthy(),
+    expect(document.querySelector('option[value="Sales"]')).toBeTruthy(),
   )
   await userEvent.type(screen.getByLabelText('Owner'), ' finance {Enter}')
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

@@ -40,9 +40,9 @@ export const settingsFiles = (paths: Array<string>) =>
 export const sentence = (words: string) =>
   words.charAt(0).toUpperCase() + words.slice(1)
 
-/** "Shop": team names as headings. A user name such as dev_user stays as it is. */
-export const teamName = (team: string) =>
-  /[^\p{L}\s-]/u.test(team) ? team : sentence(team)
+/** "Sales": who owns something. A user name such as dev_user stays as it is. */
+export const ownerName = (owner: string) =>
+  /[^\p{L}\s-]/u.test(owner) ? owner : sentence(owner)
 
 const stageNames: Record<string, string> = {
   extract: 'Read the source',
@@ -52,7 +52,7 @@ const stageNames: Record<string, string> = {
 }
 /** What a run does with one table, step by step. */
 export const stageName = (name: string) =>
-  stageNames[name] ?? teamName(name.replaceAll('_', ' '))
+  stageNames[name] ?? sentence(name.replaceAll('_', ' '))
 
 const megabyte = 1024 ** 2
 

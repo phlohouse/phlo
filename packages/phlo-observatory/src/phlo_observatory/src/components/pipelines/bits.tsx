@@ -1,6 +1,7 @@
 /** What the jobs list and the run timeline share: the address, the filters and the switch between them. */
 import { Link } from '@tanstack/react-router'
 import { z } from 'zod'
+import { NO_DOMAIN } from '@/lib/domains'
 import { cn } from '@/lib/utils'
 import { number } from '@/lib/words'
 import { SearchBox } from '@/components/activity/search-box'
@@ -13,6 +14,7 @@ export const jobStates = ['failed', 'worked', 'other', 'never'] as const
 export const pipelineSearchSchema = z.object({
   q: z.string().optional().catch(undefined),
   last: z.enum(jobStates).optional().catch(undefined),
+  domain: z.string().optional().catch(undefined),
   owner: z.string().optional().catch(undefined),
   source: z.string().optional().catch(undefined),
   saved: z.enum(['mine', 'release']).optional().catch(undefined),
@@ -26,7 +28,7 @@ const stateWords = {
   never: 'Never ran',
 }
 
-/** The value that finds the jobs with no owner or no source. */
+/** The value that finds the jobs with no domain, no owner or no source. */
 export const NOT_SAID = 'none'
 
 const choices = (names: Array<string | null>, every: string, none: string) => {
@@ -50,6 +52,11 @@ export function JobFilters({
   search: PipelineSearch
   onPick: (next: PipelineSearch) => void
 }) {
+  const domains = choices(
+    jobs.flatMap((job) => (job.domains.length ? job.domains : [null])),
+    'Every domain',
+    NO_DOMAIN,
+  )
   const owners = choices(
     jobs.flatMap((job) => (job.owners.length ? job.owners : [null])),
     'Every owner',
@@ -81,6 +88,15 @@ export function JobFilters({
           })),
         ]}
       />
+      {domains.length > 2 || search.domain ? (
+        <Select
+          aria-label="Domain"
+          className="w-[142px]"
+          value={search.domain ?? ''}
+          onValueChange={(domain) => onPick({ domain: domain || undefined })}
+          options={domains}
+        />
+      ) : null}
       {owners.length > 2 || search.owner ? (
         <Select
           aria-label="Owner"

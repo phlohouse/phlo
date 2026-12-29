@@ -200,7 +200,7 @@ beforeEach(() => {
         duration_seconds: 38,
         tables: ['steady'],
         table_count: 1,
-        teams: ['sales'],
+        domains: ['Sales'],
       },
     ],
     next_cursor: null,

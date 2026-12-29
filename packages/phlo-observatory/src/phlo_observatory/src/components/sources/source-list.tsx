@@ -7,6 +7,7 @@ import { JobName } from '@/components/pipelines/job-name'
 import { tableName } from '@/lib/words'
 import { LateAfter } from '@/components/assets/late-after'
 import { WhatItIs } from '@/components/assets/said'
+import { TableDomain } from '@/components/assets/table-domain'
 import { TableOwner } from '@/components/assets/table-owner'
 import { StateMark } from '@/components/ui/marks'
 import { buttonVariants } from '@/components/ui/button'
@@ -16,7 +17,7 @@ import { Block, Line, Lines, PickHeader } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import type { Steps } from '@/components/activity/cause'
 import type { MarkTone } from '@/components/ui/marks'
-import type { Column } from '@/components/ui/table'
+import type { Column, Group } from '@/components/ui/table'
 import type { Source, getSources } from '@/lib/data/api/sources'
 
 type Jobs = Awaited<ReturnType<typeof getSources>>['jobs']
@@ -96,14 +97,15 @@ const columns = (
 ]
 
 export function SourceRows({
-  rows,
+  groups,
   zone,
   now,
   picked,
   onPick,
   empty,
 }: {
-  rows: Array<Source>
+  /** Under a heading for each domain. */
+  groups: Array<Group<Source>>
   zone: string
   now: string
   picked: string | undefined
@@ -115,7 +117,7 @@ export function SourceRows({
       label="Sources"
       frameless
       stacks
-      rows={rows}
+      groups={groups}
       rowKey={({ id }) => id}
       isSelected={({ id }) => id === picked}
       columns={columns(zone, now, picked, onPick)}
@@ -190,6 +192,16 @@ export function SourcePane({
                 missing={source.freshness_reason === 'missing_sla'}
               />
             </React.Fragment>,
+          ],
+          [
+            'Domain',
+            <TableDomain
+              key="domain"
+              env={env}
+              table={source.id}
+              domain={source.domain}
+              said={source.domain_said}
+            />,
           ],
           [
             'Owner',

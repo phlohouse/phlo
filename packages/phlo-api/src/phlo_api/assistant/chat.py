@@ -545,7 +545,7 @@ async def about_table(asking: Asking, asset: str) -> str:
     lines = [
         f"table {table['relation'] or table['id']}: {table['description'] or 'no description'}",
         columns,
-        f"Owner: {table['owner'] or 'nobody'}. Last loaded: "
+        f"Domain: {table['domain'] or 'none'}. Owner: {table['owner'] or 'nobody'}. Last loaded: "
         f"{table['last_materialization_at'] or 'never'}."
         + (f" Rows: {rows}." if rows is not None else ""),
         f"Built from: {', '.join('/'.join(key) for key in table['dependencies']) or 'no other table'}.",

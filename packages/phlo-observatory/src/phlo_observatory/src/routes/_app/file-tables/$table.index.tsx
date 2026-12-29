@@ -354,7 +354,7 @@ function About({
               env={env}
               table={file.asset_id}
               // Someone can have named another since the file was read.
-              owner={about?.table.owned ? about.table.team : file.owner}
+              owner={about?.table.owner ?? file.owner}
             />,
           ],
           [

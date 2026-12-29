@@ -340,6 +340,7 @@ class DbtSpecTranslator:
                     for key in (
                         "phlo/layer",
                         "owner",
+                        "domain",
                         "source_name",
                         "consumers",
                         "sla",

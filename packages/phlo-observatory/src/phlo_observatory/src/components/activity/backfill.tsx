@@ -16,15 +16,7 @@ import { getBackfill } from '@/lib/data/api/activity'
 import { moment, span, useTimeZone, whenWords } from '@/lib/time'
 import { stopLoad } from '@/lib/stop-work'
 import { useRead } from '@/lib/use-read'
-import {
-  are,
-  counted,
-  listed,
-  number,
-  sentence,
-  tableName,
-  teamName,
-} from '@/lib/words'
+import { are, counted, listed, number, sentence, tableName } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
 import {
@@ -284,7 +276,7 @@ export function loadFacts(load: Backfill, zone: string): Array<Fact> {
         ]
       : progress.cancelled
         ? ['Not loaded', partsWords(progress, progress.cancelled)]
-        : ['Team', run.teams.length ? listed(run.teams.map(teamName)) : 'None'],
+        : ['Domain', run.domains.length ? listed(run.domains) : 'None'],
     going
       ? [
           'Time left',

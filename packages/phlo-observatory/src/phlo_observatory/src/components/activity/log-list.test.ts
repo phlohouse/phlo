@@ -14,7 +14,7 @@ const item = (subject: string, text: string) => ({
   tables: [] as Array<string>,
   table_count: 0,
   file_count: 0,
-  teams: [],
+  domains: [],
 })
 const rows = (...unusual: Array<ReturnType<typeof item>>) =>
   unusualRows({ unusual } as unknown as ActivityLogs)

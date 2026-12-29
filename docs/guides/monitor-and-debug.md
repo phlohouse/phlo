@@ -378,7 +378,7 @@ It needs macOS or Linux, and the helper.
 In [Observatory](set-up-observatory-locally.md), the bell at the top of the menu shows a red dot when a load has failed and you have not read about it. Click the bell to see the list. **See what to check** opens a page that shows the cause and the tables held up by it, with a button to run them again.
 
 - Each reason for failure has one entry. If a source is down and stops 40 tables, you still see only one.
-- **For you** shows failed loads for the tables you own and the tables nobody owns. If you own no tables, it shows every failed load. If you have chosen teams on **Home**, it shows failed loads for those teams' tables and your own.
+- **For you** shows failed loads for the tables you own and the tables nobody owns. If you own no tables, it shows every failed load. If you have chosen domains on **Home**, it shows failed loads for the tables in those domains, and for your own tables.
 - After you mark an entry as read, it stays read while the load keeps failing for the same reason. It becomes unread again if the load works and then fails again, or after about a week of failing.
 - When the tables load again, the entry tells you so, and the red dot goes away by itself unless something else is unread.
 

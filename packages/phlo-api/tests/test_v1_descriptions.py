@@ -112,6 +112,35 @@ def test_an_owner_is_named_where_the_table_shows(host: Path) -> None:
     assert _say(authenticated_client("viewer"), owner="mine").status_code == 403
 
 
+def test_a_domain_is_said_where_the_table_shows(host: Path) -> None:
+    client = authenticated_client("admin")
+    detail = f"/api/v1/assets/{MODEL}?env=dev"
+    [node] = asyncio.run(v1_assets._read_asset_nodes("phlo"))
+    node["groupName"] = "gold"
+    v1_assets.forget_assets()
+    assert client.get(detail).json()["domain"] is None
+    assert "has no domain" in _say(client, domain="").text
+    node["groupName"] = "customer_care"
+    v1_assets.forget_assets()
+    assert client.get(detail).json()["domain"] == "Customer care"
+    assert "Nobody set the domain" in _say(client, domain="").text
+    assert _say(client, domain="No domain").status_code == 422
+
+    saved = _say(client, domain=" Health ")
+    assert saved.status_code == 200, saved.text
+    table = client.get(detail).json()
+    assert (table["domain"], table["domain_said"]) == ("Health", True)
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (False, f"Domain of {MODEL}: Health")
+    # A search for the domain finds it, and says it.
+    [found] = client.get("/api/v1/search?env=dev&kind=asset&q=health").json()["items"]
+    assert (found["id"], found["domain"]) == (MODEL, "Health")
+
+    assert _say(client, domain="").status_code == 200
+    assert client.get(detail).json()["domain"] == "Customer care"
+    assert _say(authenticated_client("viewer"), domain="Mine").status_code == 403
+
+
 def test_when_a_table_is_late_is_set_where_it_shows(
     host: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

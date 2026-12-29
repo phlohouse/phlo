@@ -1,7 +1,7 @@
-/** Every model by team, for picking one. Those someone is changing come first. */
+/** Every model by domain, for picking one. Those someone is changing come first. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { isOpen, modelTeams } from '@/lib/models'
+import { isOpen, modelDomains } from '@/lib/models'
 import { remember, useRemembered } from '@/lib/remembered'
 import { counted } from '@/lib/words'
 import { Dot, LayerSwatch } from '@/components/phlo/status'
@@ -92,7 +92,9 @@ export function ModelList({
         [picked, ...lately.filter((name) => name !== picked)].slice(0, 5),
       )
   }, [env, picked, lately])
-  const teams = React.useMemo(() => modelTeams(models), [models])
+  const domains = React.useMemo(() => modelDomains(models), [models])
+  // Few enough to see at a glance, so their domains start open.
+  const few = models.length <= 20
   const unfinished = changes.filter(isOpen)
   const others = new Set(
     unfinished.filter(({ mine }) => !mine).flatMap(modelsOf),
@@ -149,18 +151,18 @@ export function ModelList({
             {near.map(line)}
           </Listed>
           <Listed title="All models">
-            {teams.length === 1 || models.length <= 12
-              ? teams.flatMap(({ items }) => items.map(line))
-              : teams.map(({ team, items }) => (
+            {domains.length === 1
+              ? domains.flatMap(({ items }) => items.map(line))
+              : domains.map(({ domain, items }) => (
                   <ListedGroup
-                    key={team}
-                    title={team}
+                    key={domain}
+                    title={domain}
                     count={items.length}
-                    open={open.has(team)}
+                    open={open.has(domain) !== few}
                     onToggle={() =>
                       setOpen((before) => {
                         const after = new Set(before)
-                        if (!after.delete(team)) after.add(team)
+                        if (!after.delete(domain)) after.add(domain)
                         return after
                       })
                     }

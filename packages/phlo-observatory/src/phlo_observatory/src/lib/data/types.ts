@@ -147,7 +147,7 @@ export interface Member {
   initials: string
   name: string
   note?: string
-  team: string
+  domain: string
   role: Role
   canSign: 'yes' | 'no' | 'setup'
   lastActive: string

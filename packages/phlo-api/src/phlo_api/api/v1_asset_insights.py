@@ -89,6 +89,7 @@ class AssetGraphNode(WireModel):
     key: list[str]
     description: str | None
     group_name: str | None
+    domain: str | None = None
     compute_kind: str | None
     layer: Literal["bronze", "silver", "gold"] | None
     is_source: bool
@@ -519,6 +520,7 @@ async def v1_asset_neighbors(
             key=item.key,
             description=item.description,
             group_name=item.group_name,
+            domain=item.domain,
             compute_kind=item.compute_kind,
             layer=item.layer,
             is_source=item.is_source,

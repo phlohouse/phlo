@@ -104,6 +104,10 @@ async function widenList() {
 async function findTable() {
   await browser('open', `${base}/assets?env=staging`)
   await browser('wait', '--text', 'All 402')
+  // There are too many for one page, so one domain is open at a time.
+  await browser('wait', '--text', '3 domains, 1 to 100 of 134 in Finance')
+  await browser('find', 'role', 'button', 'click', '--name', 'Sales 134 tables')
+  await browser('wait', '--text', 'of 134 in Sales')
   await capture('01e-tables')
   await browser(
     'fill',
@@ -112,7 +116,7 @@ async function findTable() {
   )
   await browser('wait', '--fn', `location.search.includes('q=orders_7')`)
   // The address changes before the list does, and the table moves up when that shrinks.
-  await browser('wait', '--text', '1 to 11 of 11')
+  await browser('wait', '--text', '3 domains, 11 tables')
   await browser(
     'find',
     'role',

@@ -220,12 +220,12 @@ def test_a_run_that_the_orchestrator_does_not_stop_is_not_counted_as_stopped(lak
     assert (answer["stopped"], answer["problem"]) == (0, "The orchestrator did not stop it.")
 
 
-def test_a_team_has_one_run_for_a_whole_backfill(lakehouse) -> None:
+def test_a_domain_has_one_run_for_a_whole_backfill(lakehouse) -> None:
     http, house = lakehouse
     _half_done(house)
-    teams = {team["team"]: team for team in _get(http, "run-activity")["teams"]}
-    assert {team["runs"] for team in teams.values()} == {1}
-    assert sum(bucket["runs"] for bucket in teams["shop"]["buckets"]) == 1
+    domains = {domain["domain"]: domain for domain in _get(http, "run-activity")["domains"]}
+    assert {domain["runs"] for domain in domains.values()} == {1}
+    assert sum(bucket["runs"] for bucket in domains["Shop"]["buckets"]) == 1
 
 
 def test_a_backfill_whose_command_ended_is_not_running_for_ever(lakehouse) -> None:

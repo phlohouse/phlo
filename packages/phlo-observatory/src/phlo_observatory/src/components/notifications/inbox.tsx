@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { useChosenTeams } from '@/lib/teams'
+import { useChosenDomains } from '@/lib/domains'
 import { useRead } from '@/lib/use-read'
 import { getAlerts, getHostJobs } from '@/lib/data/api/host'
 import { AlertsDialog } from '@/components/host/alerts'
@@ -37,12 +37,12 @@ const views: Array<{ value: NotificationView; label: string }> = [
   { value: 'all', label: 'All' },
 ]
 
-/** `teams` only says something when there are some. */
-const asked = (teams: Array<string>) =>
-  teams.length ? { teams: teams.slice(0, 100) } : {}
+/** `domains` only says something when there are some. */
+const asked = (domains: Array<string>) =>
+  domains.length ? { domains: domains.slice(0, 100) } : {}
 
 function useNotificationInbox(env: string) {
-  const teams = useChosenTeams(env)
+  const domains = useChosenDomains(env)
   const [view, setView] = React.useState<NotificationView>('for_you')
   const [unreadOnly, setUnreadOnly] = React.useState(false)
   const [cursors, setCursors] = React.useState<Array<string>>([])
@@ -69,7 +69,7 @@ function useNotificationInbox(env: string) {
         view,
         ...(after ? { after } : {}),
         ...(unreadOnly ? { unread_only: true } : {}),
-        ...asked(teams),
+        ...asked(domains),
       },
     })
       .then((value) => {
@@ -89,7 +89,7 @@ function useNotificationInbox(env: string) {
     return () => {
       active = false
     }
-  }, [env, view, revision, after, unreadOnly, teams])
+  }, [env, view, revision, after, unreadOnly, domains])
   async function mark(ids: Array<string>) {
     if (!ids.length || pending) return
     setPending(true)
@@ -205,7 +205,7 @@ function NotificationList({
           </Heading>
           <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
-              ? 'What goes wrong shows here: for your tables, or for all of them if you own none and chose no teams on Home. So does what happens to incidents that you own.'
+              ? 'What goes wrong shows here: for your tables, or for all of them if you own none and chose no domains on Home. So does what happens to incidents that you own.'
               : view === 'watching'
                 ? 'Follow an incident to see here what happens to it.'
                 : 'Nothing went wrong, and nothing has happened to an incident that you may see.'}
@@ -432,12 +432,12 @@ export function NotificationsButton({
   const [open, setOpen] = React.useState(false)
   // Asks again once someone closes the list, because they may have read some.
   const [looked, setLooked] = React.useState(0)
-  const teams = useChosenTeams(env)
+  const domains = useChosenDomains(env)
   const news = useRead(
-    ['unread', env, teams, looked],
+    ['unread', env, domains, looked],
     () =>
       getNotifications({
-        data: { env, limit: 1, unread_only: true, ...asked(teams) },
+        data: { env, limit: 1, unread_only: true, ...asked(domains) },
       }),
     true,
     { every: 60_000 },

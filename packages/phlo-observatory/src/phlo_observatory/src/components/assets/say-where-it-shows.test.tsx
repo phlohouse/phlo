@@ -26,7 +26,7 @@ vi.mock('@/lib/data/api/assistant', async (original) => ({
 }))
 vi.mock('@/lib/data/api/tables', async (original) => ({
   ...(await original()),
-  getTables: () => Promise.resolve({ teams: [] }),
+  getTables: () => Promise.resolve({ items: [], domains: [] }),
 }))
 vi.mock('@/lib/data/api/incidents', async (original) => ({
   ...(await original()),
