@@ -95,7 +95,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Choose what agents may do without a person | [`agents`](#agents) | [Let an agent work](../guides/let-agents-ask.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
 | Open a terminal from Observatory | [`terminal`](#terminal) | [Monitor and debug](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
-| Give your own pipelines settings | [`settings`, `pipelines`](#settings-and-pipelines) | |
+| Give your own pipelines settings | [`settings`](#settings) | |
 | Name several environments, such as staging and production | [`environments`](#environments) | |
 
 ## Project
