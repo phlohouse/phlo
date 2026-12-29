@@ -86,6 +86,8 @@ LANE_PATHS = {
         "src/phlo/cli/python_support.py",
         "src/phlo/cli/templates/builtin.py",
         "src/phlo/cli/templates/online_shop/**",
+        # It moves an older shop to today's folders.
+        "src/phlo/codemods/**",
         "pyproject.toml",
         "packages/*/pyproject.toml",
         "packages/*/setup.py",
@@ -139,7 +141,7 @@ LANE_PATHS = {
         "security/container-waivers.yml",
         "relx.toml",
         "registry/support/**",
-        # Only this lane upgrades a project of the last release that containers have written in.
+        # This lane upgrades a project of the last release that containers have written in.
         "src/phlo/codemods/**",
         "src/phlo/upgrade/**",
         "**Dockerfile*",

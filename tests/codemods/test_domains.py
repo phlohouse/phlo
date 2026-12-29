@@ -292,6 +292,35 @@ def test_files_that_only_root_can_change_are_named_before_anything_moves(
     assert _files(root) == set(SHOP)
 
 
+def test_a_locked_folder_that_only_gets_a_new_file_is_named_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path, {"workflows/ingestion/shop/orders.py": _load("orders", "shop")})
+    (root / "domains/shop/ingest").mkdir(parents=True)
+    monkeypatch.setattr(os, "access", lambda path, _mode: Path(path) != root / "domains")
+    with pytest.raises(PhloConfigError, match=r"change domains\n"):
+        plan(root)
+
+
+def test_a_file_that_cannot_be_read_never_moves_as_if_it_were_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path, SHOP | {"notes.md": "workflows/"})
+    secret = {root / "notes.md"}
+    read = Path.read_bytes
+
+    def refused(path: Path) -> bytes:
+        if path in secret:
+            raise PermissionError(path)
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    assert "notes.md is not yours to read. Check it for the old folders." in plan(root).notes
+    secret.add(root / "workflows/schemas/shop.py")
+    with pytest.raises(PhloConfigError, match="You may not change workflows/schemas/shop.py"):
+        plan(root)
+
+
 def test_compiled_files_of_a_container_do_not_stop_the_move(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

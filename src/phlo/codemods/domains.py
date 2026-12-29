@@ -230,6 +230,7 @@ class _Planner:
         self.result = Plan(root)
         self.files = sorted(_files(root))
         self.texts: dict[str, str] = {}
+        self.unreadable: set[str] = set()
         # Which domain each table is in, by ``schema.table`` and by its own name.
         self.tables: dict[str, set[str]] = {}
         self.known: set[str] = set()
@@ -257,6 +258,9 @@ class _Planner:
         if path not in self.texts:
             try:
                 self.texts[path] = (self.root / path).read_bytes().decode()
+            except PermissionError:
+                self.texts[path] = ""
+                self.unreadable.add(path)
             except (OSError, UnicodeDecodeError):
                 self.texts[path] = ""
         return self.texts[path]
@@ -548,8 +552,14 @@ class _Planner:
         planned = self.result
         gone = [*planned.moves, *planned.dropped]
         written = [edit.was_at for edit in planned.edits if edit.was_at not in planned.moves]
-        folders = {_folder_there(self.root, path) for path in (*gone, *planned.moves.values())}
+        new = [*planned.moves.values(), *planned.created]
+        folders = {_folder_there(self.root, path) for path in (*gone, *new)}
         locked = [path for path in written if not os.access(self.root / path, os.W_OK)]
+        locked += self.unreadable.intersection(gone)
+        planned.notes += [
+            f"{path} is not yours to read. Check it for the old folders."
+            for path in sorted(self.unreadable.difference(gone))
+        ]
         locked += [
             folder.relative_to(self.root).as_posix()
             for folder in folders
