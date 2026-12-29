@@ -106,6 +106,20 @@ def test_a_rollback_refuses_a_column_that_is_another_type_now(orders: DuckLakeRe
     assert _sql(orders, "SELECT id, discount, qty FROM lake.raw.orders") == [(1, 7, "many")]
 
 
+def test_a_rollback_refuses_a_column_whose_name_another_one_has_now(
+    orders: DuckLakeResource,
+) -> None:
+    before = _now(orders)
+    _sql(
+        orders,
+        "ALTER TABLE lake.raw.orders DROP COLUMN qty",
+        "ALTER TABLE lake.raw.orders RENAME COLUMN discount TO qty",
+    )
+    with pytest.raises(PhloConfigError, match="'qty' was dropped .* 'discount' has its name now"):
+        orders.rollback_to_snapshot(table_name="raw.orders", snapshot_id=before)
+    assert _sql(orders, "SELECT id, qty FROM lake.raw.orders") == [(1, 7)]
+
+
 def test_a_rollback_goes_past_a_drop_that_was_undone(orders: DuckLakeResource) -> None:
     before = _now(orders)
     _sql(

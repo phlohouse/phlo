@@ -252,6 +252,10 @@ class TableHistoryMachine(RuleBasedStateMachine):
             other = free.get(old.name)
             if old.number in numbers:
                 into[old.number] = old.number
+            elif other is None and now.named(old.name) is not None:
+                # A column of then that is still there was given this one's name.
+                self._refused(back, PhloConfigError)
+                return
             elif other is None:
                 new = self._column(old.name, old.kind)
                 returned.append(new)

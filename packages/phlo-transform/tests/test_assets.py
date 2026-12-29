@@ -1159,8 +1159,10 @@ def test_a_mistake_that_shows_only_in_the_run_stops_its_model_and_readers_alone(
 
     # Without one that can be built, it is the run that fails.
     ran.clear()
-    with pytest.raises(PhloConfigError, match="unknown column `nme`"):
+    with pytest.raises(PhloConfigError, match="unknown column `nme`") as refused:
         group(FakeRuntimeContext(), frozenset({"bad", "on_bad"}))
+    # The name that the guides show and explain.
+    assert str(refused.value).startswith("PhloConfigError (PHLO-005): Nothing was built")
     assert len(ran) == 1
 
     # Nor when something else is wrong as well, which must not go unsaid.

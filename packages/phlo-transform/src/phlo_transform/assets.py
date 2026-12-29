@@ -468,18 +468,22 @@ def _failure_detail(payload: dict[str, Any]) -> str:
     return ": " + "; ".join(reasons[:5]) if reasons else ""
 
 
-class WorkspaceRefused(PhloConfigError):
+class _WorkspaceRefused(Exception):
     """The engine's refusal to run a workspace it cannot compile, which may be any model's fault.
 
-    ``broken`` has what is wrong with each model, when nothing else is wrong.
+    ``error`` is what a person is told. ``broken`` has what is wrong with each model, when
+    nothing else is wrong.
     """
 
-    broken: Mapping[str, str] = {}
+    def __init__(self, error: PhloConfigError, broken: Mapping[str, str]) -> None:
+        super().__init__(str(error))
+        self.error = error
+        self.broken = broken
 
 
-def _workspace_errors(payload: dict[str, Any]) -> WorkspaceRefused:
+def _workspace_errors(payload: dict[str, Any]) -> _WorkspaceRefused:
     found = reported_errors(payload)
-    refused = WorkspaceRefused(
+    error = PhloConfigError(
         message="Nothing was built, because the transform workspace has errors: "
         + ("; ".join(found[:5]) or "the engine did not name them"),
         suggestions=["See them all: phlo transform plan"],
@@ -489,14 +493,13 @@ def _workspace_errors(payload: dict[str, Any]) -> WorkspaceRefused:
         for item in payload.get("diagnostics") or ()
         if isinstance(item, dict) and item.get("severity") == "error"
     ]
+    broken: dict[str, str] = {}
     # A mistake in a test, or in the project itself, is not one to go on without.
     if not payload.get("error") and all(
         item.get("models") and not item.get("test") for item in errors
     ):
-        refused.broken = {
-            str(name): str(item.get("message")) for item in errors for name in item["models"]
-        }
-    return refused
+        broken = {str(name): str(item.get("message")) for item in errors for name in item["models"]}
+    return _WorkspaceRefused(error, broken)
 
 
 def adapter_args(
@@ -630,12 +633,12 @@ def _run_models(
         return RunGroupResult(outcomes=refused)
     try:
         result = _run_buildable(workspace, models, settings, runtime)
-    except WorkspaceRefused as refusal:
+    except _WorkspaceRefused as refusal:
         found = _with_problems(workspace, refusal.broken)
         faulty = [model for model in models.values() if found.why_not_built(model.name)]
         # What stops all of them is said once, as the run's own error.
         if not faulty or len(faulty) == len(models):
-            raise
+            raise refusal.error from None
         result = _run_models(found, models, settings, runtime)
     return replace(result, outcomes={**refused, **result.outcomes})
 

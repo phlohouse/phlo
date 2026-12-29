@@ -196,7 +196,7 @@ def _init_project(run: GoldenPathRun) -> None:
     for name in ENGINE_SERVICES:
         if name in services:
             _expect(
-                "image" not in services[name] and "build" in services[name],
+                "build" in services[name] and services[name].get("pull_policy") == "never",
                 f"{name} would pull its published image, which has no phlo-transform engine",
             )
             # Copying the pinned engine image needs no compile: the argument is empty.
