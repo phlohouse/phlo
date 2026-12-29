@@ -143,6 +143,7 @@ function One({
         name="work"
         side="slim"
         picked={false}
+        stacks
         list={
           <>
             <ListStrip title="Steps">{sofar(job)}</ListStrip>

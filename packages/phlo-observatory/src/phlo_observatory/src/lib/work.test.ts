@@ -13,6 +13,7 @@ import {
 import { going, jobItem, later, now, runItem, start } from './work.fixture'
 import type { HostJob } from './data/api/host'
 import type { WorkItem } from './data/api/work'
+import type { Seen } from './work'
 import type { Run } from './work.fixture'
 
 const said = (item: WorkItem) => {
@@ -170,7 +171,7 @@ describe('runs', () => {
 })
 
 describe('what stays in the bar', () => {
-  const seen = { since: start, ids: [] }
+  const seen: Seen = { since: start, ids: [] }
   const ids = (items: Array<WorkItem>, looked = seen) =>
     inTheBar({ items }, looked).map(({ id }) => id)
   const failed = over('failed', { id: 'bad', details: { a: 1 } })
@@ -192,6 +193,14 @@ describe('what stays in the bar', () => {
       'last',
       'bad',
     ])
+  })
+
+  it('does not go back to an older result once the last was looked at', () => {
+    const before = over('done', { id: 'before', finished_at: now })
+    const last = over('done', { id: 'last', details: { b: 1 } })
+    expect(
+      ids([last, before, failed], { since: start, ids: ['last'] }),
+    ).toEqual(['bad'])
   })
 
   it('forgets a failure once the same worked', () => {

@@ -39,6 +39,7 @@ export function Split({
   list,
   detail,
   picked,
+  stacks = false,
   side = 'list',
   from = 'lg',
 }: {
@@ -49,6 +50,8 @@ export function Split({
   detail?: React.ReactNode
   /** Someone picked it, so a small screen shows it instead of the list. */
   picked: boolean
+  /** The two belong together, so a small screen shows them below each other. */
+  stacks?: boolean
   /**
    * Which of the two keeps its width while the other takes the rest. A `slim` list does not
    * grow on a wide screen, for a page with a lot to show beside it.
@@ -62,7 +65,10 @@ export function Split({
   return (
     <div
       className={cn(
-        'grid min-h-0 flex-1',
+        'min-h-0 flex-1',
+        stacks
+          ? 'flex flex-col overflow-y-auto @two/page:grid @two/page:overflow-hidden'
+          : 'grid',
         detail && [usual[side], last ? both.last : both.first],
         from === 'xl' &&
           last &&
@@ -76,9 +82,10 @@ export function Split({
     >
       <div
         className={cn(
-          'min-h-0 min-w-0 flex-col overflow-y-auto',
+          'min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
+          stacks ? 'shrink-0' : 'min-h-0 overflow-y-auto',
           detail && both.line,
-          picked && detail ? cn('hidden', both.shows) : 'flex',
+          picked && detail && !stacks ? cn('hidden', both.shows) : 'flex',
         )}
       >
         {list}
@@ -94,8 +101,11 @@ export function Split({
       {detail ? (
         <div
           className={cn(
-            '@container min-h-0 min-w-0 flex-col overflow-y-auto',
-            picked ? 'flex' : cn('hidden', both.shows),
+            '@container min-w-0 flex-col @two/page:min-h-0 @two/page:overflow-y-auto',
+            stacks
+              ? 'shrink-0 border-line @max-two/page:border-t'
+              : 'min-h-0 overflow-y-auto',
+            picked || stacks ? 'flex' : cn('hidden', both.shows),
           )}
         >
           {detail}

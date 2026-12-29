@@ -491,13 +491,15 @@ const subject = ({ what, run, job }: WorkItem) =>
  */
 export function inTheBar({ items }: Pick<Work, 'items'>, seen: Seen) {
   const going = items.filter(({ over }) => !over)
-  const results = items.filter((item, at) => {
-    const end = endOf(item)
-    return (
+  const ended = items.filter(
+    (item) =>
       item.over &&
       item.mine &&
-      end !== null &&
-      Date.parse(end) > Date.parse(seen.since) &&
+      Date.parse(endOf(item) ?? '') > Date.parse(seen.since),
+  )
+  const results = ended.filter((item) => {
+    const at = items.indexOf(item)
+    return (
       !seen.ids.includes(item.id) &&
       !items.slice(0, at).some((newer) => subject(newer) === subject(item))
     )
@@ -507,10 +509,13 @@ export function inTheBar({ items }: Pick<Work, 'items'>, seen: Seen) {
       (job ? jobState(job) : run && runStates[run.state]) === 'failed',
   )
   if (going.length) return [...going, ...bad]
-  const last = results.toSorted((a, b) =>
+  // One from before the last says nothing new, also once the last was looked at.
+  const last = ended.toSorted((a, b) =>
     (endOf(b) ?? '').localeCompare(endOf(a) ?? ''),
   )[0]
-  return last ? [last, ...bad.filter(({ id }) => id !== last.id)] : []
+  return results.includes(last)
+    ? [last, ...bad.filter(({ id }) => id !== last.id)]
+    : bad
 }
 
 /** A name that people know, and not the number that a sign-in service gives someone. */

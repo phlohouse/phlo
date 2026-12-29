@@ -2391,6 +2391,7 @@ def test_latest_and_all_backfills_are_environment_pinned_and_bounded(client, mon
         "environment": "prod",
         "phlo/ref": "main",
         "phlo/job": "orders_job",
+        "phlo/actor": "alice",
         "phlo/selection": "latest",
     }
     assert provider_calls[1][1]["repository_location_name"] == "testing_jobs"
