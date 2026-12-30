@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from scripts import check_job_times
+SPEC = importlib.util.spec_from_file_location(
+    "check_job_times", Path(__file__).resolve().parents[2] / "scripts/check_job_times.py"
+)
+assert SPEC and SPEC.loader
+check_job_times = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(check_job_times)
 
 LIMITS = {"tests": 100, "lint": 50}
 

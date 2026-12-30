@@ -55,10 +55,11 @@ def locked_dependency_probe():
     return {"packaging": Version("24.0").public}
 """
 
+# The project locks a released phlo-dagster, from before its workflows were called pipelines.
 DISCOVERY_SCRIPT = """\\
-from phlo_dagster.framework.discovery import discover_user_pipelines
+from phlo_dagster.framework.discovery import discover_user_workflows
 
-defs = discover_user_pipelines("/app/domains", clear_registries=True)
+defs = discover_user_workflows("/app/domains", clear_registries=True)
 keys = sorted(key.to_user_string() for key in defs.resolve_all_asset_keys())
 print("ASSET_KEYS:", keys)
 assert "locked_dependency_probe" in keys, keys
