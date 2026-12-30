@@ -23,7 +23,7 @@ For what phlo cannot see, such as a number that finance says is wrong:
 Two boxes do something more:
 
 - One tells the people who look after quality, by email. For that, set `PHLO_ALERT_EMAIL_SMTP_HOST` to your mail server and `PHLO_ALERT_QA_EMAIL_RECIPIENTS` to their addresses. [All settings](../reference/settings.md) lists both. Without them, or if you may not send alerts, phlo still makes the incident. Its page then says why nobody was told, and has **Try again**.
-- The other pauses the schedules of the gold tables that are built from these, so the mistake does not travel further. The page of the incident names the schedules, or says that there was nothing to pause.
+- The other pauses the schedules of the gold tables that are built from these, so the mistake does not travel further. The page of the incident names the schedules, or says that there was nothing to pause. They start again when the incident is resolved, or when you choose **Start the schedules again** on its page. A schedule that was already paused, or that somebody paused by hand since, stays paused. So does one that another open incident still needs paused.
 
 ## Work on it
 

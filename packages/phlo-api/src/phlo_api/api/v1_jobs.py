@@ -25,8 +25,10 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_SCHEDULE_TOGGLE,
     OrchestratorActionRefused,
 )
+from phlo.config_schema import EnvironmentTarget
 from phlo.descriptions import DescribedJob, project_jobs
 from phlo.domains import domain_name
+from phlo.logging import get_logger
 from phlo.orchestrators.backfills import BACKFILL_TAGS
 from phlo.orchestrators.job_names import JOB_NAME_TAG, SELECTED_TABLES, SELECTED_TABLES_ABOUT
 from pydantic import AwareDatetime, Field
@@ -49,6 +51,7 @@ from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, ProviderActionResult, RunStatus, WireModel
 
+logger = get_logger(__name__)
 router = APIRouter(tags=["v1 jobs and runs"])
 Limit = Annotated[int, Query(ge=1, le=100)]
 _INVENTORY_LIMIT = 500
@@ -1750,6 +1753,25 @@ async def v1_schedule_action(
     env: Environment = Query(),
 ) -> ActionResult:
     """Turn a schedule on or off."""
+    from phlo_api.incidents import let_go_of_schedule
+
+    result = await _act_on_schedule(request, schedule_id, action, payload, env)
+    try:
+        await asyncio.to_thread(let_go_of_schedule, env, schedule_id)
+    except BackendUnavailableError:
+        # The schedule has changed already, so the answer can't say that it failed.
+        logger.warning("incident_schedule_hold_not_released", schedule_id=schedule_id)
+    return result
+
+
+async def _act_on_schedule(
+    request: Request,
+    schedule_id: str,
+    action: Literal["pause", "resume"],
+    payload: ScheduleActionRequest,
+    env: Environment,
+) -> ActionResult:
+    """Turn a schedule on or off, for a person or for an incident."""
     auth = operation_controls.require_scope(request, "lakehouse:operate")
     operation_controls.enforce_rate_limit(auth["subject"], f"schedule_{action}")
     _require_single_replica_actions()
@@ -2109,6 +2131,24 @@ async def preflight_incident_pause(
     return sorted(targets, key=lambda item: (item["repository_name"], item["schedule_id"]))
 
 
+def _incident_schedule_key(
+    incident_id: str, effect_id: str, scope: EnvironmentTarget, target: dict[str, Any]
+) -> str:
+    return hashlib.sha256(
+        json.dumps(
+            [
+                incident_id,
+                effect_id,
+                target["env"],
+                scope.dagster_location,
+                scope.nessie_ref,
+                target["repository_name"],
+                target["schedule_id"],
+            ]
+        ).encode()
+    ).hexdigest()
+
+
 async def pause_incident_downstream(
     request: Request,
     *,
@@ -2116,8 +2156,12 @@ async def pause_incident_downstream(
     incident_id: str,
     effect_id: str,
     targets: list[dict[str, Any]],
+    on_paused: Callable[[dict[str, Any]], None] | None = None,
 ) -> list[dict[str, Any]]:
-    """Retry only authorized persisted targets, returning confirmed per-schedule outcomes."""
+    """Retry only authorized persisted targets, returning confirmed per-schedule outcomes.
+
+    ``on_paused`` hears of each schedule that ran until this stopped it.
+    """
     from phlo_api.api.operation_controls import require_scope
     from phlo_api.errors import PhloApiError
 
@@ -2126,6 +2170,11 @@ async def pause_incident_downstream(
     scope = _target(request, env, allowed_query=frozenset({"env"}))
     if not incident_id or not effect_id:
         raise HTTPException(status_code=422, detail="Incident effect identity is required.")
+
+    async def _hold(target: dict[str, Any]) -> None:
+        if on_paused is not None:
+            await asyncio.to_thread(on_paused, target)
+
     outcomes: list[dict[str, Any]] = []
     for persisted in targets:
         outcome = {
@@ -2161,20 +2210,8 @@ async def pause_incident_downstream(
             if matches[0]["expected_status"] == "STOPPED":
                 outcomes.append({**outcome, "status": "already_paused"})
                 continue
-            key = hashlib.sha256(
-                json.dumps(
-                    [
-                        incident_id,
-                        effect_id,
-                        env,
-                        scope.dagster_location,
-                        scope.nessie_ref,
-                        persisted["repository_name"],
-                        persisted["schedule_id"],
-                    ]
-                ).encode()
-            ).hexdigest()
-            result = await v1_schedule_action(
+            key = _incident_schedule_key(incident_id, effect_id, scope, persisted)
+            result = await _act_on_schedule(
                 request,
                 persisted["schedule_id"],
                 "pause",
@@ -2187,9 +2224,14 @@ async def pause_incident_downstream(
             )
             if result.status != "accepted" or result.result.get("schedule_status") != "STOPPED":
                 raise BackendUnavailableError("Dagster did not confirm the schedule pause.")
-            confirmed = await preflight_incident_pause(
-                request, env=env, asset_ids=persisted["affected_asset_ids"]
-            )
+            try:
+                confirmed = await preflight_incident_pause(
+                    request, env=env, asset_ids=persisted["affected_asset_ids"]
+                )
+            except (HTTPException, PhloApiError):
+                # The orchestrator took the pause, so it is this incident's to undo.
+                await _hold(persisted)
+                raise
             if not any(
                 item["schedule_id"] == persisted["schedule_id"]
                 and item["repository_name"] == persisted["repository_name"]
@@ -2199,7 +2241,64 @@ async def pause_incident_downstream(
                 raise ConflictError(
                     "Schedule is not paused after the action; effect remains unconfirmed."
                 )
+            await _hold(persisted)
             outcomes.append({**outcome, "status": "paused"})
         except (HTTPException, PhloApiError, KeyError, TypeError, ValueError) as exc:
             outcomes.append({**outcome, "status": "failed", "error": str(exc)})
+    return outcomes
+
+
+async def resume_incident_schedules(
+    request: Request,
+    *,
+    env: Environment,
+    incident_id: str,
+    effect_id: str,
+    targets: list[dict[str, Any]],
+) -> list[Literal["started", "running", "gone", "failed"]]:
+    """Start schedules that an incident stopped, with one outcome for each, in their order."""
+    from phlo_api.errors import PhloApiError
+
+    if not targets:
+        return []
+    operation_controls.require_scope(request, "lakehouse:operate")
+    _require_single_replica_actions()
+    scope = _target(request, env, allowed_query=frozenset({"env"}))
+    repositories = _repositories(await _jobs_inventory(), scope.dagster_location)
+    states = {
+        (repo["name"], schedule["name"]): _state_status(schedule, "scheduleState")
+        for repo in repositories
+        for schedule in _inventory(repo, "schedules")
+    }
+    outcomes: list[Literal["started", "running", "gone", "failed"]] = []
+    for target in targets:
+        if target["location"] != scope.dagster_location:
+            outcomes.append("gone")
+            continue
+        status = states.get((target["repository_name"], target["schedule_id"]))
+        if status != "STOPPED":
+            outcomes.append(
+                "gone" if status is None else "running" if status == "RUNNING" else "failed"
+            )
+            continue
+        try:
+            result = await _act_on_schedule(
+                request,
+                target["schedule_id"],
+                "resume",
+                ScheduleActionRequest(
+                    idempotency_key=_incident_schedule_key(incident_id, effect_id, scope, target),
+                    expected_status="STOPPED",
+                    confirmed=True,
+                ),
+                env,
+            )
+        except (HTTPException, PhloApiError):
+            logger.warning(
+                "incident_schedule_restart_failed", schedule_id=target["schedule_id"], exc_info=True
+            )
+            outcomes.append("failed")
+        else:
+            running = result.result.get("schedule_status") == "RUNNING"
+            outcomes.append("started" if running else "failed")
     return outcomes
