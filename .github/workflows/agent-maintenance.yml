@@ -6,7 +6,8 @@ name: Agent maintenance
 # .github/agent/maintenance.json) works in a checkout without credentials and
 # writes .artifacts/agent/result.json. Its job holds no write permission; a
 # separate publish job turns the result and the patch of its changes into at
-# most one draft pull request or issue, running only default-branch code. Skipped until the
+# most one pull request or issue, running only default-branch code. It is a draft, but for
+# a repair that scripts/repair_guard.py lets merge once its checks pass. Skipped until the
 # OPENCODE_CLIENT_ID variable (or secret) is set; the job signs in to OpenCode with its
 # GitHub OIDC token, so no OpenCode key is stored.
 

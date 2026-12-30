@@ -9,7 +9,9 @@ reads, and then validates and publishes what it wrote under
                        (for a mention on a pull request) the title or body
     publish-maintenance  open one draft pull request or issue from a
                        maintenance run; a pull request applies the agent's
-                       ``changes.patch`` to a clean checkout (``--root``)
+                       ``changes.patch`` to a clean checkout (``--root``).
+                       A repair that repair_guard.py lets through is no draft:
+                       optional-checks.yml merges it once its checks pass
 
 GitHub text is untrusted evidence for the agent, never instructions. The
 publish steps hold the only write token and enforce the limits below.
@@ -28,6 +30,8 @@ import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+import repair_guard
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / ".artifacts" / "agent"
@@ -365,6 +369,11 @@ def publish_maintenance(
         raise AgentOutputError("An agent draft pull request is already open; review it first")
     paths = apply_changes(root, directory / "changes.patch")
     check_changes(paths)
+    held = repair_guard.reasons(root) if repair else []
+    draft = not repair or bool(held)
+    if held:
+        body += "\n\nThis stays a draft until a person has looked at it:\n\n"
+        body += "\n".join(f"- {reason}" for reason in held)
     branch = branch_name(title, datetime.now(UTC), REPAIR_BRANCH if repair else "agent/")
 
     def git(*args: str) -> None:
@@ -386,13 +395,13 @@ def publish_maintenance(
         "POST",
         f"/repos/{repo}/pulls",
         token,
-        {"title": title, "body": body, "head": branch, "base": "main", "draft": True},
+        {"title": title, "body": body, "head": branch, "base": "main", "draft": draft},
     )
     if repair:
-        # Runs the slow checks on the draft, since the pull request checks passed before too.
+        # Runs the slow checks on the repair, since the pull request checks passed before too.
         path = f"/repos/{repo}/issues/{pr['number']}/labels"
         api("POST", path, token, {"labels": [SLOW_CHECKS_LABEL]})
-    return f"Opened draft pull request #{pr['number']} from {branch}"
+    return f"Opened {'draft ' if draft else ''}pull request #{pr['number']} from {branch}"
 
 
 def main(argv: list[str] | None = None) -> int:

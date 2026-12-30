@@ -8,7 +8,7 @@ plan (`opencode-go/deepseek-v4.1-flash`).
 | --- | --- | --- |
 | `agent-review.yml` | A pull request is opened, reopened or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request; one triage comment and labels per issue; a reply, and a title or description change when asked |
 | `agent-maintenance.yml` | Mondays 07:30 UTC, or a manual run with scope `all` or `security` | At most one draft pull request on an `agent/*` branch, or one issue |
-| `agent-maintenance.yml`, scope `repair` | The slow checks on `main` fail in a job that passed or did not run the time before | At most one draft pull request on an `agent/repair-*` branch, which runs the slow checks |
+| `agent-maintenance.yml`, scope `repair` | The slow checks on `main` fail in a job that passed or did not run the time before | At most one pull request on an `agent/repair-*` branch, which runs the slow checks and then merges, or stays a draft |
 
 The agent's instructions are the skills in `.agents/skills/`:
 `phlo-reviewing-github-events`, `phlo-upstream-sync`, `phlo-repo-health` and
@@ -42,8 +42,13 @@ writes:
   files, and a new draft while an `agent/*` draft is still open. A repair and
   the weekly draft do not wait for each other.
 - A repair reads the failed jobs' logs and the titles of the merges from files
-  that an earlier step wrote. Its draft is a proposal: a person or a thread
-  reviews it, marks it ready and merges it.
+  that an earlier step wrote. It merges by itself once its slow checks and the
+  required ones pass, but only when the publish job's `scripts/repair_guard.py`
+  finds that it cannot have removed or weakened a test. That allows product code,
+  documentation, lock files, new Python test files, and new tests in existing
+  ones. A changed or deleted test, anything that tests or checks use, tool
+  settings and comments that silence a check make it a draft that says why, and
+  a person decides. To hold any other repair, turn it into a draft.
 - Comments only start a run when they begin with `@phlo-agent` and come from
   an owner, member or collaborator. Pull requests from forks are skipped.
 

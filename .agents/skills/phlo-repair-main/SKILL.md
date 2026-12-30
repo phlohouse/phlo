@@ -1,6 +1,6 @@
 ---
 name: phlo-repair-main
-description: Find why the slow checks failed on phlo's main branch and propose one verified fix as a draft pull request. Use when a maintenance run has the scope repair.
+description: Find why the slow checks failed on phlo's main branch and propose one verified fix as a pull request. Use when a maintenance run has the scope repair.
 ---
 
 # Repair main
@@ -44,7 +44,11 @@ already. Titles follow Conventional Commits. The body names the failed job, the
 cause with the merge that brought it, the fix, and each command you ran with its
 outcome, also those that failed. With `none`, say in `body` what you found; it
 goes to the summary of the run. Leave the changed files in the working tree. The
-workflow opens a draft and runs the slow checks on it. It refuses changes under
+workflow opens a pull request and runs the slow checks on it. A repair of product
+code, or one that only adds tests, merges by itself when they pass, so be sure of
+it. One that changes or removes a test, a check or its settings, or silences a
+check, stays a draft for a person. Never avoid that by hiding what a change does:
+when a test is wrong, change it openly. The workflow refuses changes under
 `.github/`, `.agents/`, `.devcontainer/` and `security/`, so when the fix belongs
 there, write `none` and describe it. One result covers one cause: with several,
 repair the one that stops the most jobs and name the others.

@@ -16,7 +16,7 @@ Run commands from the repository root unless the skill names another directory.
 | [phlo-reviewing-github-events](phlo-reviewing-github-events/SKILL.md) | Pull request review, issue triage, and `@phlo-agent` requests |
 | [phlo-upstream-sync](phlo-upstream-sync/SKILL.md) | Dependency advisories and upstream compatibility in scheduled maintenance |
 | [phlo-repo-health](phlo-repo-health/SKILL.md) | Grounded repository drift findings in scheduled maintenance |
-| [phlo-repair-main](phlo-repair-main/SKILL.md) | A draft fix when the slow checks break on `main` |
+| [phlo-repair-main](phlo-repair-main/SKILL.md) | A fix when the slow checks break on `main`; it merges by itself, or stays a draft when it touches a test |
 
 The [contribution guide](../../CONTRIBUTING.md),
 [engineering map](../../docs/contributing/engineering-map.md), and
