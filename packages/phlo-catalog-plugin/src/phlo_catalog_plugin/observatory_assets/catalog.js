@@ -3,7 +3,7 @@
  *
  * Self-contained React UI served dynamically by phlo-api at
  * /api/v1/extensions/catalog/assets/catalog.js and mounted inside
- * Observatory's generic /extensions/$name host route.
+ * Observatory's page for the pages of packages.
  */
 
 const STYLES = `

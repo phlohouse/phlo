@@ -2,6 +2,7 @@
 /** "Search or do" offers only what can be done in this project. */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { WithBranches } from '@/lib/branches-page.fixture'
 import { ActionAvailabilityProvider } from './action-availability'
 import { CommandPaletteProvider } from './command-palette'
 import type * as React from 'react'
@@ -33,7 +34,7 @@ vi.mock('@/lib/data/api/incidents', () => ({
 afterEach(cleanup)
 
 it.each([true, false])(
-  'offers a new branch when tables have branches: %s',
+  'offers a new branch when this person may make one: %s',
   async (allowed) => {
     render(
       <ActionAvailabilityProvider
@@ -47,12 +48,32 @@ it.each([true, false])(
           Page
         </CommandPaletteProvider>
       </ActionAvailabilityProvider>,
+      { wrapper: WithBranches },
     )
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(await screen.findByText('New incident')).toBeTruthy()
     expect(screen.queryByText('New branch') !== null).toBe(allowed)
   },
 )
+
+it('offers no new branch where no package brings the Branches page', async () => {
+  render(
+    <ActionAvailabilityProvider
+      env="sandbox"
+      initial={{
+        env: 'sandbox',
+        actions: { v1_branch_create: { allowed: true, reason: null } },
+      }}
+    >
+      <CommandPaletteProvider env="sandbox" menu={[]}>
+        Page
+      </CommandPaletteProvider>
+    </ActionAvailabilityProvider>,
+  )
+  fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+  expect(await screen.findByText('New incident')).toBeTruthy()
+  expect(screen.queryByText('New branch')).toBeNull()
+})
 
 const build = [
   {

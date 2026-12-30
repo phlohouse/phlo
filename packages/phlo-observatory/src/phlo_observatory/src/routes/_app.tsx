@@ -14,6 +14,8 @@ import { environmentSearchSchema, isAway, query } from '@/lib/data/api/client'
 import { AwayPage, AwayStrip } from '@/components/phlo/away'
 import { RunsProvider } from '@/components/activity/runs'
 import { JobNamesProvider } from '@/components/jobs/job-name'
+import { InstalledExtensions } from '@/lib/added-pages'
+import { CapabilityPages } from '@/lib/capability-pages'
 import { navAreas } from '@/components/phlo/nav-items'
 import { navBadges } from '@/components/phlo/nav-badges'
 import { Sidebar } from '@/components/phlo/sidebar'
@@ -121,6 +123,8 @@ export const Route = createFileRoute('/_app')({
       projectZone: discovery.timezone,
       // Whether refusals and changes go into the audit log.
       audited: discovery.audited,
+      // The pages that are there because something installed can fill them.
+      capabilityPages: discovery.capability_pages,
     }
   },
   loaderDeps: ({ search }) => ({ env: search.env }),
@@ -139,19 +143,9 @@ function AppLayout() {
 }
 
 function Shell() {
-  const { away } = Route.useRouteContext()
-  const {
-    env,
-    me,
-    services,
-    availability,
-    extensions = [],
-    workspaceFeatures,
-    disabledExtensions = [],
-  } = Route.useLoaderData()
-  const enabledExtensions = extensions.filter(
-    (ext) => !disabledExtensions.includes(ext.name),
-  )
+  const { away, capabilityPages } = Route.useRouteContext()
+  const { env, me, services, availability, extensions, workspaceFeatures } =
+    Route.useLoaderData()
   const actor = JSON.stringify([me.principal_type, me.subject])
   React.useEffect(() => {
     // Nobody is known yet, so nobody else's work can be told from theirs.
@@ -165,29 +159,36 @@ function Shell() {
     }
   }, [actor, me.subject])
   const menu = React.useMemo(
-    () => navAreas(workspaceFeatures, enabledExtensions),
-    // Read again only when the workspace itself was read again.
-    [workspaceFeatures, extensions, disabledExtensions],
+    () => navAreas(workspaceFeatures, extensions, capabilityPages),
+    [workspaceFeatures, extensions, capabilityPages],
   )
   const owner = JSON.stringify([env, actor])
   const tools = useWebPages(services)
 
   return (
-    <ActionAvailabilityProvider key={owner} env={env} initial={availability}>
-      <PanesProvider env={env} owner={owner}>
-        <AssistantProvider env={env} away={away}>
-          <TerminalsProvider role={me.role}>
-            <JobNamesProvider env={env}>
-              <RunsProvider env={env}>
-                <CommandPaletteProvider env={env} menu={menu} tools={tools}>
-                  <Frame env={env} menu={menu} tools={tools} />
-                </CommandPaletteProvider>
-              </RunsProvider>
-            </JobNamesProvider>
-          </TerminalsProvider>
-        </AssistantProvider>
-      </PanesProvider>
-    </ActionAvailabilityProvider>
+    <InstalledExtensions value={extensions}>
+      <CapabilityPages value={capabilityPages}>
+        <ActionAvailabilityProvider
+          key={owner}
+          env={env}
+          initial={availability}
+        >
+          <PanesProvider env={env} owner={owner}>
+            <AssistantProvider env={env} away={away}>
+              <TerminalsProvider role={me.role}>
+                <JobNamesProvider env={env}>
+                  <RunsProvider env={env}>
+                    <CommandPaletteProvider env={env} menu={menu} tools={tools}>
+                      <Frame env={env} menu={menu} tools={tools} />
+                    </CommandPaletteProvider>
+                  </RunsProvider>
+                </JobNamesProvider>
+              </TerminalsProvider>
+            </AssistantProvider>
+          </PanesProvider>
+        </ActionAvailabilityProvider>
+      </CapabilityPages>
+    </InstalledExtensions>
   )
 }
 

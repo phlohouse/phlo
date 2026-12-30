@@ -72,7 +72,7 @@ def test_branch_history_and_diff_use_nessie_v2_paging_contract(
             response.raise_for_status()
             head_hash = response.json()["targetBranch"]["hash"]
 
-        monkeypatch.setattr(branches, "project_env_value", lambda _name: base_url)
+        monkeypatch.setenv("NESSIE_URL", base_url)
         monkeypatch.setenv(
             "PHLO_V1_ENVIRONMENTS",
             json.dumps({"prod": {"dagster_location": "unused", "nessie_ref": "main"}}),

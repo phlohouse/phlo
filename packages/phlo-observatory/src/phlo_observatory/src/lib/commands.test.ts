@@ -22,7 +22,7 @@ test.each([
   ],
   ['phlo secrets use --help', 'secrets.vaults', {}],
   ['phlo services ports', 'services.ports', {}],
-  ['phlo packages search ingestion', 'sources.search', {}],
+  ['phlo packages search vault', 'packages.search', { word: 'vault' }],
   [
     'phlo services upgrade --auth --output upgrade-plan.json',
     'sign_in.plan',

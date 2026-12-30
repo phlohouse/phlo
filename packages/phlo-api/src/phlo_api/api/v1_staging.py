@@ -1,4 +1,4 @@
-"""Opt-in staging inspection and promotion backed by Git, Nessie, and Dagster."""
+"""Opt-in staging inspection and promotion backed by Git, the tables' branches, and jobs."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
-from urllib.parse import quote
 
 from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
+from phlo.capabilities.table_branches import BranchPoint
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from phlo.config.project import load_project_model
 from phlo.logging import get_logger
@@ -31,10 +31,11 @@ from phlo_api.api.operation_controls import (
     replay_or_execute_async,
     require_scope,
 )
-from phlo_api.api.v1_branches import BranchReference, _nessie, _reference, run_check
-from phlo_api.errors import BackendUnavailableError, BadGatewayError
+from phlo_api.api.v1_branches import BranchReference, run_check
+from phlo_api.errors import BackendUnavailableError
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.settings import get_deployment_settings, get_process_settings
+from phlo_api.table_branches import branch_point, require_branches, told
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 staging"])
@@ -51,6 +52,7 @@ _DENIED_PARTS = {
     "build",
 }
 _PROMOTION_LOCK = asyncio.Lock()
+_MOST_TABLES = 1_000
 StagingEnvironment = Annotated[Environment, Query()]
 
 
@@ -251,31 +253,11 @@ async def _git(path: Path, *args: str) -> str:
     return stdout.decode()
 
 
-async def _copy_inventory(ref: str, head: str) -> list[str]:
-    payload = await _nessie(
-        "GET",
-        f"/api/v2/trees/{quote(ref, safe='')}@{head}/entries",
-        params={"maxRecords": 1001},
-    )
-    if not isinstance(payload, dict) or not isinstance(payload.get("entries"), list):
-        raise BackendUnavailableError("Nessie copy inventory is unavailable.")
-    if payload.get("hasMore") or len(payload["entries"]) > 1000:
-        raise BackendUnavailableError("Nessie copy inventory exceeds its supported bound.")
-    tables = []
-    for item in payload["entries"]:
-        if not isinstance(item, dict):
-            raise BadGatewayError("Nessie returned an invalid inventory entry.")
-        if item.get("type") == "ICEBERG_TABLE":
-            name = item.get("name")
-            elements = name.get("elements") if isinstance(name, dict) else None
-            if (
-                not isinstance(elements, list)
-                or not elements
-                or any(not isinstance(part, str) for part in elements)
-            ):
-                raise BadGatewayError("Nessie returned an invalid table name.")
-            tables.append(".".join(elements))
-    return sorted(tables)
+async def _copy_inventory(at: BranchPoint) -> list[str]:
+    found = await told(require_branches().tables(at, limit=_MOST_TABLES))
+    if not found.complete:
+        raise BackendUnavailableError("Too many tables are on a branch to compare them from here.")
+    return sorted(item.name for item in found.items if item.is_table)
 
 
 async def _release_signing_config(prod: Path) -> None:
@@ -375,11 +357,9 @@ async def _state() -> dict[str, Any]:
             raise HTTPException(
                 422, f"Staging holds a link, which cannot go live from here: {value}"
             )
-    prod_nessie, staging_nessie = await asyncio.gather(
-        _reference(prod_ref), _reference(staging_ref)
-    )
-    if not prod_nessie or not staging_nessie:
-        raise HTTPException(503, "Configured Nessie references are unavailable.")
+    live, tested = await asyncio.gather(branch_point(prod_ref), branch_point(staging_ref))
+    if not live or not tested:
+        raise HTTPException(503, "The branches that the project's settings name are not there.")
     targets = v1._targets()
     source, target = _promotion_environments()
     repositories = v1_jobs._repositories(
@@ -389,8 +369,7 @@ async def _state() -> dict[str, Any]:
         await v1_jobs._jobs_inventory(), targets[target].dagster_location
     )
     prod_tables, staging_tables = await asyncio.gather(
-        _copy_inventory(prod_ref, prod_nessie["hash"]),
-        _copy_inventory(staging_ref, staging_nessie["hash"]),
+        _copy_inventory(live), _copy_inventory(tested)
     )
     state = {
         "env": source,
@@ -399,9 +378,9 @@ async def _state() -> dict[str, Any]:
         "prod_git_revision": prod_head,
         "staging_git_revision": staging_head,
         "prod_ref": prod_ref,
-        "prod_hash": prod_nessie["hash"],
+        "prod_hash": live.revision,
         "staging_ref": staging_ref,
-        "staging_hash": staging_nessie["hash"],
+        "staging_hash": tested.revision,
         "dagster_location": location,
         "staging_location": targets[source].dagster_location,
         "code_paths": paths,
@@ -585,7 +564,7 @@ def _check_run_readiness(
         "environment": state["env"],
         "phlo/ref": state["staging_ref"],
         "phlo/code_version": state["staging_git_revision"],
-        "phlo/nessie_hash": state["staging_hash"],
+        "phlo/staging_revision": state["staging_hash"],
         "phlo/promotion_candidate": state["candidate_id"],
     }
     location = row.get("repositoryOrigin")
@@ -693,7 +672,7 @@ async def checks(
                     job_name=name,
                     additional_tags={
                         "phlo/code_version": state["staging_git_revision"],
-                        "phlo/nessie_hash": state["staging_hash"],
+                        "phlo/staging_revision": state["staging_hash"],
                         "phlo/promotion_candidate": state["candidate_id"],
                     },
                     timeout_seconds=90,
@@ -738,6 +717,7 @@ async def resync(
     """Bring staging back in line with production."""
     auth = require_scope(request, "lakehouse:operate")
     _promotion_target(request, env)
+    branches = require_branches("move")
     _, _, prod_ref, staging_ref, _ = _configured()
     target = _operation_target(
         auth["subject"], "staging.resync", payload.model_dump(), idempotency_key
@@ -746,29 +726,23 @@ async def resync(
     async def execute() -> dict[str, Any]:
         async with _PROMOTION_LOCK:
             with before_change():
-                prod, staging = await asyncio.gather(_reference(prod_ref), _reference(staging_ref))
+                live, tested = await asyncio.gather(
+                    branch_point(prod_ref), branch_point(staging_ref)
+                )
                 if (
-                    not prod
-                    or not staging
-                    or prod["hash"] != payload.expected_prod_hash
-                    or staging["hash"] != payload.expected_staging_hash
+                    not live
+                    or not tested
+                    or live.revision != payload.expected_prod_hash
+                    or tested.revision != payload.expected_staging_hash
                 ):
-                    raise HTTPException(409, "Nessie reference changed; reload and retry.")
-            await _nessie(
-                "PUT",
-                f"/api/v1/trees/branch/{quote(staging_ref, safe='')}",
-                params={"expectedHash": staging["hash"]},
-                body={"type": "BRANCH", "name": staging_ref, "hash": prod["hash"]},
-            )
-            observed = await _reference(staging_ref)
-            if not observed or observed["hash"] != prod["hash"]:
-                raise BackendUnavailableError("Nessie resync outcome is unknown.")
+                    raise HTTPException(409, "A branch changed; reload and retry.")
+            await told(branches.move(tested, live.revision))
         return {
             "env": env,
             "operation": "staging.resync",
             "status": "succeeded",
             "staging_ref": staging_ref,
-            "resulting_hash": prod["hash"],
+            "resulting_hash": live.revision,
         }
 
     return await replay_or_execute_async(

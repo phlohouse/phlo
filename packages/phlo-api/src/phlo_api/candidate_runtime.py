@@ -9,12 +9,14 @@ from importlib import import_module
 from typing import Any, Literal
 from urllib.parse import quote
 
+from phlo.capabilities.table_branches import BranchPoint, TablePin
 from phlo.config_schema import EnvironmentId
 from pydantic import TypeAdapter, ValidationError
 
 from phlo_api.api.operation_controls import project_root
 from phlo_api.errors import BackendUnavailableError, ConflictError
 from phlo_api.observatory_api.observatory_durable_state import load_collection, mutate_collection
+from phlo_api.table_branches import branch_point, require_branches, told
 from phlo_api.table_revisions import table_revision_store
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -85,21 +87,11 @@ def preflight_candidate() -> None:
         ) from exc
 
 
-async def _nessie(method: str, path: str, **kwargs: Any) -> Any:
-    from phlo_api.api.v1_branches import _nessie as request
-
-    return await request(method, path, **kwargs)
-
-
-async def _reference(ref: str) -> dict[str, Any]:
-    response = await _nessie("GET", f"/api/v1/trees/tree/{quote(ref, safe='')}")
-    if (
-        not isinstance(response, dict)
-        or response.get("name") != ref
-        or response.get("type") != "BRANCH"
-    ):
+async def _reference(ref: str) -> BranchPoint:
+    point = await branch_point(ref)
+    if point is None or point.kind != "BRANCH":
         raise ConflictError("The reference of the private copy is not the expected branch.")
-    return response
+    return point
 
 
 def _records() -> list[dict[str, Any]]:
@@ -186,7 +178,7 @@ async def provision_candidate(
         )
         return existing
     source = await _reference(base_ref)
-    if require_current_base and source.get("hash") != base_hash:
+    if require_current_base and source.revision != base_hash:
         raise ConflictError("The base branch changed before preparation of the private copy.")
     ref = f"{env}-{kind}-{operation_id}"
     record = {
@@ -206,15 +198,11 @@ async def provision_candidate(
 
     _mutate(reserve)
     try:
-        created = await _nessie(
-            "POST",
-            "/api/v2/trees",
-            params={"name": ref, "type": "branch"},
-            body={"type": "BRANCH", "name": base_ref, "hash": base_hash},
+        created = await told(
+            require_branches("create").create(ref, BranchPoint(base_ref, base_hash))
         )
-        created = created.get("reference", created) if isinstance(created, dict) else {}
-        if created.get("name") != ref or created.get("hash") != base_hash:
-            raise ConflictError("Nessie did not attest the requested fork of the private copy.")
+        if created.name != ref or created.revision != base_hash:
+            raise ConflictError("The catalogue did not make the fork that was asked for.")
         catalog = await asyncio.to_thread(
             _provider().create_catalog, project_root(), operation_id, ref
         )
@@ -258,14 +246,10 @@ async def verify_candidate(
     reference, base = await asyncio.gather(
         _reference(record["candidate_ref"]), _reference(record["base_ref"])
     )
-    head = reference.get("hash")
-    if (
-        not isinstance(head, str)
-        or not head
-        or (expected_hash is not None and head != expected_hash)
-    ):
+    head = reference.revision
+    if expected_hash is not None and head != expected_hash:
         raise ConflictError("The branch of the private copy changed from the expected revision.")
-    if require_current_base and base.get("hash") != record["base_hash"]:
+    if require_current_base and base.revision != record["base_hash"]:
         raise ConflictError(
             "The original base branch changed; evidence of the private copy needs review."
         )
@@ -292,13 +276,13 @@ async def candidate_evidence(
     try:
         _stored(binding)
         base = await _reference(binding["base_ref"])
-        evidence["current_base_hash"] = base.get("hash")
+        evidence["current_base_hash"] = base.revision
         evidence["observed_candidate_hash"] = await verify_candidate(
             binding, expected_hash=expected_hash, require_current_base=False
         )
     except Exception:
         return evidence
-    stale = require_current_base and base.get("hash") != binding["base_hash"]
+    stale = require_current_base and base.revision != binding["base_hash"]
     evidence.update(
         stale=stale,
         eligible_for_release=not stale and expected_hash is not None,
@@ -333,7 +317,7 @@ async def reconcile_candidate(*, operation_id: str, actor: str, env: str) -> dic
     )
     reference = await _reference(record["candidate_ref"])
     if record["state"] != "ready":
-        if reference.get("hash") != record["base_hash"]:
+        if reference.revision != record["base_hash"]:
             raise ConflictError("An uncertain preparation has subsequent writes; it stays fenced.")
 
         def resolve(items):
@@ -365,15 +349,15 @@ def release_handoff(
     }
 
 
-def _table_observation(ref: str, relation: str, content: dict[str, Any]) -> dict[str, Any]:
+def _table_observation(ref: str, relation: str, pin: TablePin) -> dict[str, Any]:
     from phlo_api.table_revisions import load_table
 
     table = load_table(tuple(relation.split(".")), ref)
     snapshot = table.current_snapshot()
     if (
-        table.metadata_location != content.get("metadataLocation")
+        table.metadata_location != pin.metadata_location
         or snapshot is None
-        or snapshot.snapshot_id != content.get("snapshotId")
+        or snapshot.snapshot_id != pin.snapshot_id
     ):
         raise ConflictError(
             "The table metadata of the private copy no longer matches the pinned reference."
@@ -407,13 +391,9 @@ async def preview_candidate(
     head = await verify_candidate(
         binding, expected_hash=expected_hash, require_current_base=require_current_base
     )
-    from phlo_api.branch_schema_resolution import _content
-
-    content = await _content(_nessie, record["candidate_ref"], head, relation)
-    if content.get("type") != "ICEBERG_TABLE":
-        raise ConflictError("The result of the private copy is not an Iceberg table.")
+    pin = await told(require_branches().pin(BranchPoint(record["candidate_ref"], head), relation))
     observation = await asyncio.to_thread(
-        _table_observation, record["candidate_ref"], relation, content
+        _table_observation, record["candidate_ref"], relation, pin
     )
     if expected_snapshot_id is not None and str(observation["snapshot_id"]) != str(
         expected_snapshot_id

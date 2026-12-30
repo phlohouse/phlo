@@ -32,6 +32,7 @@ import { Listed } from '@/components/ui/listed'
 import { Said } from '@/components/ui/notice'
 import { SideList } from '@/components/ui/side'
 import { Split } from '@/components/ui/split'
+import { requirePage, useCan, useCapabilityPage } from '@/lib/capability-pages'
 import type { Naming } from '@/components/query/name-dialog'
 import type { PickTable } from '@/lib/pick-tables'
 import type { QueryResult, SavedScope } from '@/lib/data/api/query'
@@ -51,7 +52,10 @@ export const Route = createFileRoute('/_app/query')({
     query: z.string().max(64).optional(),
   }),
   loaderDeps: ({ search: { env, sql, query } }) => ({ env, sql, query }),
-  loader: ({ deps: { env } }) => getQueryWorkspace({ data: { env } }),
+  loader: ({ deps: { env }, context }) => {
+    requirePage('query', context)
+    return getQueryWorkspace({ data: { env } })
+  },
   head: () => ({ meta: [{ title: 'Query · phlo' }] }),
   pendingComponent: PageSkeleton,
   errorComponent: QueryUnavailable,
@@ -317,7 +321,8 @@ function Workspace({
   savedId?: string
 }) {
   const { env } = Route.useSearch()
-  const { workspaceFeatures } = appRoute.useLoaderData()
+  const hasNotebooks = Boolean(useCapabilityPage('notebooks'))
+  const canMakeModels = useCan('models')('create')
   const engine = data.engines.at(0)
   const engineName = engineTitle(engine)
   const pickable = React.useMemo(
@@ -442,19 +447,13 @@ function Workspace({
               <KeepBar
                 queries={queries}
                 onNotebook={
-                  workspaceFeatures?.notebooks === false
-                    ? undefined
-                    : () => setDialog('notebook')
+                  hasNotebooks ? () => setDialog('notebook') : undefined
                 }
                 onReport={
                   makeReport &&
                   (() => makeReport({ title: tab.name, sql: answered }))
                 }
-                onTable={
-                  workspaceFeatures?.transform === false
-                    ? undefined
-                    : () => setDialog('table')
-                }
+                onTable={canMakeModels ? () => setDialog('table') : undefined}
               />
             </section>
           }

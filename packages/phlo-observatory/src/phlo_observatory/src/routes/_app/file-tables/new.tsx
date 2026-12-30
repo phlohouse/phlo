@@ -2,6 +2,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getCsvUploadForNavigation } from '@/lib/data/api/uploads'
+import { requireKind } from '@/lib/source-kinds'
 import { StepOf } from '@/components/file-tables/path'
 import { ReadFile } from '@/components/file-tables/read-file'
 import { Start } from '@/components/file-tables/start'
@@ -18,6 +19,7 @@ export const Route = createFileRoute('/_app/file-tables/new')({
   }),
   loaderDeps: ({ search }) => ({ env: search.env, upload: search.upload }),
   loader: async ({ deps: { env, upload } }) => {
+    await requireKind('csv-table')
     if (!upload) return { env, upload: null }
     const kept = await getCsvUploadForNavigation({
       data: { env, upload_id: upload },

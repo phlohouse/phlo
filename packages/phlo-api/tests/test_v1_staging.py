@@ -13,9 +13,11 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthPrincipal
+from phlo.capabilities.table_branches import BranchPoint
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
+from phlo_nessie.table_branches import NessieBranches
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_admin_identity, v1_branches, v1_staging
@@ -108,9 +110,9 @@ def staging_api(
     }
     remote_calls: list[tuple[str, str, Any, Any]] = []
 
-    async def reference(name: str) -> dict[str, str] | None:
+    async def reference(name: str) -> BranchPoint | None:
         value = refs.get(name)
-        return dict(value) if value else None
+        return BranchPoint(name, value["hash"], "BRANCH") if value else None
 
     async def nessie(method: str, path: str, *, params=None, body=None, **_kwargs):
         remote_calls.append((method, path, params, body))
@@ -124,6 +126,8 @@ def staging_api(
             assert params == {"expectedHash": refs["candidate"]["hash"]}
             refs["candidate"]["hash"] = body["hash"]
             return dict(refs["candidate"])
+        if method == "GET":
+            return dict(refs[path.rsplit("/", 1)[1]])
         raise AssertionError(f"unexpected Nessie call: {method} {path}")
 
     jobs = {
@@ -151,8 +155,8 @@ def staging_api(
             }
         }
     }
-    monkeypatch.setattr(v1_staging, "_reference", reference)
-    monkeypatch.setattr(v1_staging, "_nessie", nessie)
+    monkeypatch.setattr(v1_staging, "branch_point", reference)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
     monkeypatch.setattr(v1_staging.v1_jobs, "_graphql", lambda *_args, **_kwargs: _async(jobs))
     monkeypatch.setattr(v1_staging, "resolve_dagster_url", lambda: "http://dagster.invalid")
     monkeypatch.setattr(
@@ -188,7 +192,7 @@ def _check_row(
         "environment": "staging",
         "phlo/ref": state["staging_ref"],
         "phlo/code_version": state["staging_git_revision"],
-        "phlo/nessie_hash": state["staging_hash"],
+        "phlo/staging_revision": state["staging_hash"],
         "phlo/promotion_candidate": state["candidate_id"],
         **tags,
     }
@@ -419,7 +423,7 @@ def test_check_launch_pins_all_evidence_and_replays_without_running_twice(
         call["additional_tags"]
         == {
             "phlo/code_version": state["staging_git_revision"],
-            "phlo/nessie_hash": state["staging_hash"],
+            "phlo/staging_revision": state["staging_hash"],
             "phlo/promotion_candidate": state["candidate_id"],
         }
         for call in calls
@@ -482,7 +486,7 @@ def test_check_evidence_requires_latest_exact_location_ref_code_hash_and_candida
         [_check_row(state, name) for name in ("tests", "contracts", "audits")],
         [_check_row(state, "tests", **{"phlo/ref": "wrong"})],
         [_check_row(state, "tests", **{"phlo/code_version": "wrong"})],
-        [_check_row(state, "tests", **{"phlo/nessie_hash": "wrong"})],
+        [_check_row(state, "tests", **{"phlo/staging_revision": "wrong"})],
         [_check_row(state, "tests", **{"phlo/promotion_candidate": "0" * 64})],
         [wrong_location],
     ]

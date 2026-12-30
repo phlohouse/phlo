@@ -1,6 +1,6 @@
 /** Records schema choices from observed branches and revision-bound field differences. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
+import { BranchesLink } from '@/components/branches/branches-link'
 import {
   getBranchSchemaDiff,
   getBranchDetail as loadBranchDetail,
@@ -227,11 +227,11 @@ function SchemaBranchSelection({
       </div>
       {!context.source && context.refs ? (
         <p className="m-0 text-[13px]">
-          {env} has no branch to compare with.{' '}
-          <Link to="/branches" search={{ env, dialog: 'new-branch' }}>
+          {env} has no branch to compare with.
+          <BranchesLink search={{ env, dialog: 'new-branch' }}>
+            {' '}
             Make one
-          </Link>
-          .
+          </BranchesLink>
         </p>
       ) : null}
       {context.detail ? (
@@ -439,13 +439,12 @@ function SchemaDecisionWorkspace({
             </div>
           </Fold>
         ) : null}
-        <Link
-          to="/branches"
+        <BranchesLink
           search={{ env, branch: context.source || undefined }}
           className="self-start"
         >
           Check and merge the branch
-        </Link>
+        </BranchesLink>
       </div>
     </Block>
   )

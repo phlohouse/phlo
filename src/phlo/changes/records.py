@@ -256,6 +256,17 @@ def everything(root: Path) -> list[Change]:
     return sorted(found, key=lambda change: change.updated_at, reverse=True)
 
 
+def there_are_any(root: Path) -> bool:
+    """Whether anyone ever kept a change here, without reading them."""
+    with (
+        contextlib.suppress(OSError),
+        held_folder(root, WRITTEN) as (base, folder),
+        os.scandir(base if folder is None else folder) as entries,
+    ):
+        return any(entry.name.endswith(".json") for entry in entries)
+    return False
+
+
 # -- what the host did ------------------------------------------------------------------
 
 

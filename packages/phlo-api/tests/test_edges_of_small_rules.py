@@ -14,14 +14,13 @@ import pytest
 from fastapi import HTTPException
 from phlo.exceptions import PhloError
 
-from phlo_api import access_sql, branch_schema_resolution, incidents
+from phlo_api import access_sql, incidents
 from phlo_api.actions import commands
 from phlo_api.api import v1_assets
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
     ConflictError,
-    UnprocessableInputError,
 )
 from phlo_api.observatory_api import observatory_services
 
@@ -147,30 +146,6 @@ def test_a_cursor_of_something_else_is_refused(changed: dict[str, Any]) -> None:
     with pytest.raises(HTTPException) as refused:
         incidents._decode_cursor(_cursor(**changed), "prod", "incidents")
     assert refused.value.status_code == 400
-
-
-@pytest.mark.parametrize("answer", [{}, {"hash": ""}, {"hash": 5}, {"name": "other"}])
-def test_a_temporary_branch_that_nessie_did_not_make_is_not_used(answer: dict[str, Any]) -> None:
-    async def nessie(_method: str, _path: str, *, params: Any, body: Any) -> dict[str, Any]:
-        assert body == {"type": "BRANCH", "name": "main", "hash": "aa"}
-        made = {"type": "BRANCH", "name": params["name"], "hash": "bb"}
-        if "hash" not in answer and "name" not in answer:
-            del made["hash"]
-        return {"reference": {**made, **answer}}
-
-    with pytest.raises(ConflictError):
-        asyncio.run(
-            branch_schema_resolution._create_temporary_ref(
-                ref="main", ref_hash="aa", nessie_request=nessie
-            )
-        )
-
-
-@pytest.mark.parametrize("key", ["", "gold.", ".orders", "gold..orders"])
-def test_a_key_with_an_empty_part_is_refused(key: str) -> None:
-    assert branch_schema_resolution._key_parts("gold.orders") == ("gold", "orders")
-    with pytest.raises(UnprocessableInputError):
-        branch_schema_resolution._key_parts(key)
 
 
 @pytest.mark.parametrize(

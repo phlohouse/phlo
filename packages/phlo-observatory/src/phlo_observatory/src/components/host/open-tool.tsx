@@ -67,7 +67,7 @@ export function OpenTool({ tool, env }: { tool: Tool; env: Env }) {
       href={`${tool.page}${tool.page.includes('?') ? '&' : '?'}env=${env}`}
       className={buttonVariants()}
     >
-      {tool.only_package ? 'Add a source' : `Open ${tool.title}`}
+      {tool.page.startsWith('/sources') ? 'Add a source' : `Open ${tool.title}`}
     </a>
   )
 }

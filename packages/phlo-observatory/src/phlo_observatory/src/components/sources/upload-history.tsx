@@ -41,12 +41,15 @@ export function UploadInventory({
   total,
   archived,
   branches,
+  tables,
   onArchived,
   onReclaimed,
 }: {
   env: string
   /** A file can be loaded on a branch of its own. */
   branches: boolean
+  /** Whether a package can make a table of a file. */
+  tables: boolean
   items: Array<CsvUploadSummary>
   total: number
   archived: boolean
@@ -93,6 +96,7 @@ export function UploadInventory({
             key={picking.row.upload_id}
             env={env}
             branches={branches}
+            tables={tables}
             upload={picking.row}
             zone={zone}
             onReclaimed={onReclaimed}
@@ -163,6 +167,7 @@ const uploadColumns = (
 function UploadPane({
   env,
   branches,
+  tables,
   upload,
   zone,
   onReclaimed,
@@ -170,6 +175,8 @@ function UploadPane({
 }: Steps & {
   env: string
   branches: boolean
+  /** Whether a package can make a table of a file. */
+  tables: boolean
   upload: CsvUploadSummary
   zone: string
   onReclaimed: () => void
@@ -193,7 +200,7 @@ function UploadPane({
                   Load on a branch
                 </Link>
               ) : null}
-              {upload.archived_at ? null : (
+              {upload.archived_at || !tables ? null : (
                 <Link
                   to="/file-tables/new"
                   search={{ env, upload: upload.upload_id }}

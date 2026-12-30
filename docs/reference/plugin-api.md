@@ -143,6 +143,7 @@ Each method returns a list. Write only those that you need.
 | Give assets an object to work with | `get_resources` |
 | Store tables | `get_table_stores` |
 | Keep the list of tables | `get_catalogs`, `get_catalog_scanners` |
+| Keep branches of tables | [`get_catalogs`](#keep-branches-of-tables) |
 | Run queries | `get_query_engines` |
 | Run people's queries safely | `get_read_only_queries` |
 | Run the changes that people write in SQL | `get_sql_writers` |
@@ -157,9 +158,9 @@ Each method returns a list. Write only those that you need.
 | Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
 | Draw reports | [`get_report_renderers`](#draw-reports) |
 | Read workbooks that share a layout | [`get_workbook_readers`](#read-workbooks) |
-| Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
+| Send alerts | [`get_alert_destinations`](#a-place-for-alerts), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
-| Keep secrets | `get_secret_backends` |
+| Keep secrets | [`get_secret_backends`](#a-vault-for-secrets) |
 | Decide who someone is | `get_authentication_providers` |
 | Decide what they may do | `get_authorization_policy_backends`, `get_governance_backends` |
 | Run quality rules | `get_quality_backends` |
@@ -204,6 +205,19 @@ A package that keeps descriptions of tables in files of its own, as dbt does, ca
 
 A provider that also has the methods of `InstallsItself` works on a machine of [`phlo host add`](../guides/run-a-puddle-on-fly.md), which starts with nothing. `bring` installs the network's program there and runs it, `join` adds the machine to somebody's network by a link that they open, and `stop` ends the program. phlo never calls them on a person's own computer.
 
+### A place for alerts
+
+`get_alert_destinations` adds a place that alerts can go. Return an `AlertDestinationSpec` with a provider that has `match`, `check` and `send`. With two more methods, people can pick the place by name:
+
+- `place()` returns an `AlertPlace`: what the place is called, and an `AlertField` for each thing to fill in. A field with the kind `password` is never shown again.
+- `address(values)` makes the URL that `send` takes. Raise `ValueError` with a sentence for people when something is wrong, and do not repeat what they typed.
+
+The place is then in Observatory's **Settings**, under **Alerts**, and in `phlo alerts places`. Without these methods it works too, but people have to write the URL themselves. The types are in [`phlo.capabilities.alerts`](../../src/phlo/capabilities/alerts.py), and `phlo-alerting` has five examples.
+
+### A vault for secrets
+
+`get_secret_backends` adds a place to keep a project's secrets. List the vaults that it works with in the `metadata` of its `SecretBackendSpec`, as `compatible`: `{"compatible": ["OpenBao", "HashiCorp Vault"]}`. The page **Passwords and keys** names them. It does not mention vaults when no installed package can use one.
+
 ### Which package is used
 
 If two installed packages can do the same job, phlo chooses like this:
@@ -241,6 +255,7 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 | `TableHistoryStore` | `table_snapshots` | The versions under **History** on a table's page |
 | `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
 | `MovableFilesStore` | `files_home`, `plan_files_move` | [`phlo storage use`](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket): where the files of the tables are, and moving them to a bucket or back |
+| `MovableCatalogueStore` | `catalogue_services`, `catalogue_home`, `plan_catalogue_move` | [`phlo storage use NAME`](../guides/run-a-puddle-or-pond.md#keep-the-catalogue-in-motherduck) and a button on the Storage page for each service that `catalogue_services` returns. Each has its name, what an access token is and what changes |
 | `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md), and [bringing back one table from a backup](../guides/back-up-and-restore.md#bring-back-one-table) |
 | `OutsideTableStore` | `outside_backup` | Saying where the tables are when that is outside the project, so that no backup has them |
 | `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |
@@ -333,6 +348,24 @@ A method that fails raises `HostError`, with a `hint` that says what to do. `phl
 | `starter(title, sql)` | The text of a new report based on one query. |
 
 When the text is wrong, raise `ReportInvalid` with a message for the author. A project uses one renderer.
+
+### Keep branches of tables
+
+A branch is a copy of all tables to work in. A catalogue that has them, such as Nessie, gets Observatory's **Branches** page and the [branch routes](http-api.md) of the API.
+
+Give the provider in your `CatalogSpec` a method `table_branches()`. It returns an object that follows `TableBranches` in `phlo.capabilities.table_branches`:
+
+| Part | Meaning |
+| --- | --- |
+| `title` | What people call the product. Observatory shows it |
+| `actions` | What it can do besides being read: `create`, `delete`, `move`, `update`, `merge` and `compare_columns`. Observatory has no button for the rest, and the API refuses it |
+| `points()`, `point()` | The branches and tags |
+| `history()`, `tables()`, `changes()`, `pin()` | What is on a branch |
+| One method for each action | phlo calls only those that `actions` lists |
+
+A method that cannot answer raises one of the errors in the same module, such as `BranchMoved` when somebody changed the branch meanwhile. The message is for people, so say in it what happened.
+
+The project's table store must also write to a branch: its spec needs `supports_refs=True` in `CapabilitySupport`. A project has one catalogue, so these are always the branches of the selected one.
 
 ### Read workbooks
 
@@ -492,4 +525,78 @@ Some services, such as PostgreSQL, cannot read the files written by their previo
 
 ## Observatory pages
 
-A package can store settings and files for an Observatory page through the API, in the `phlo.plugins.observatory` group. Observatory does not show such pages yet, so do not build one.
+There are two ways to get a page in Observatory.
+
+### Fill a page that is there
+
+Observatory has one page for a capability that several packages can provide. When your package fills it, the page appears and shows what your product can do. You write no code for a browser.
+
+| Page | It is there when |
+| --- | --- |
+| **Branches** | The catalogue [keeps branches](#keep-branches-of-tables) |
+| **Staging** | The catalogue keeps branches, and one environment feeds another |
+| **Checked first** | `wap.enabled` is on |
+| **Query** | The project's query engine has a `read_only_query` provider of the same name |
+| **Notebooks** | The service that runs their cells is there (`PHLO_NOTEBOOK_KERNELS`) |
+| **Reports** | A `report_renderer` is installed |
+| **Models** | A transformation provider returns a folder of this project from `get_model_folders()`. **Make it a table** on an answer also needs `get_model_promotion()` |
+| **Changes** | The project has Models, or somebody changed a description or a metric in Observatory |
+
+To show something that only your product has, add it to the page in a slot. A slot is a named place for a React component:
+
+| Slot | Where | What the component gets |
+| --- | --- | --- |
+| `branches.detail.actions` | Beside the buttons of a branch | `env`, `branch`, `target` |
+| `branches.detail.panels` | Between the checks of a branch and its commits | `env`, `branch`, `target` |
+| `asset.detail.actions` | Beside the buttons of a table | `env`, `asset` |
+| `sources.tabs` | A tab of its own on **Sources** | `env` |
+
+A slot for tabs also needs `tab`, which has the `name` of the tab in the address, its `title`, and a `button` for the top of the page if you want one.
+
+### Bring a page of your own
+
+A package can also bring a whole page. The page is in the menu while the package is installed, and an administrator can switch it off in **Settings**.
+
+Register an `ObservatoryExtensionPlugin` in the group `phlo.plugins.observatory`. Its `manifest` lists the pages and slots, and its `asset_root` is the folder with their JavaScript:
+
+```python
+ObservatoryExtensionUI(
+    routes=[ObservatoryExtensionRoute(path="/pruning", module="/orchard.js", export="PruningPage")],
+    nav=[ObservatoryExtensionNavItem(title="Pruning", to="/pruning", area="build")],
+    slots=[
+        ObservatoryExtensionSlot(
+            slot_id="branches.detail.actions", module="/orchard.js", export="PruneButton"
+        )
+    ],
+)
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The address of the page. It also gets every address below that one. Observatory's own pages come first, so choose an address that it does not use |
+| `module` | The JavaScript file in `asset_root` |
+| `export` | The React component in that file |
+| `whole_page` | `True` when the component draws its own heading. Otherwise Observatory puts the title above it |
+| `title` | What the page is called, when it is not in the menu |
+| `under` | The page of the menu that such a page belongs to, such as `/sources` |
+| `area` | Where the menu shows it: `data`, `build`, `runs` or `lakehouse` |
+
+Observatory lists a page in the menu only when a route has the same address as the menu entry. The component gets `env`, `path` (the part of the address below its own) and `search`. While it runs, `globalThis.__phloReact` is React, and `globalThis.__phloApiFetch(path)` asks the API as the person who is signed in.
+
+Everyone who is signed in can load the page's files, so put no secret in them. Get data from the API, which checks each person's permissions.
+
+[`phlo-observatory-example`](../../packages/phlo-observatory-example/README.md) is a small package that you can copy.
+
+If your page is where people add a source, give the source's pipeline contribution `metadata={"browser_flow": "page", "page": "/pruning/new", "next": "What happens there."}`. **Add a source** then lists it and opens your page.
+
+#### Use the parts of Observatory
+
+A page can use Observatory's own buttons, tables and dialogs, so that it looks the same as the rest. That needs a build, which works in this repository only. [`phlo-stencil`](../../packages/phlo-stencil/README.md) does it:
+
+1. Write the page in TypeScript in `packages/<name>/observatory_ui`, and export its components from `pages.tsx`.
+2. Import the parts from `@phlo/observatory`. [`extension-kit.ts`](../../packages/phlo-observatory/src/phlo_observatory/src/lib/extension-kit.ts) lists them. You can import `react`, `@tanstack/react-router` and `zod` too. Observatory gives the page all of these while it runs, so they are not in your file.
+3. Ask the API with `askApi`, in `observatory_ui/api.ts`. List every address you use in the `api` field of `ObservatoryExtensionUI`, such as `api=["/api/v1/workbooks"]`. That also covers the addresses below it. Observatory passes on no others.
+4. Run `npm run extensions` in Observatory's folder. It writes `observatory_assets/pages.js` in your Python code. Commit that file, and add `observatory_assets/*` to the `package-data` in your `pyproject.toml`.
+5. Put tests beside the page. `npm test` runs them. With an `observatory_ui/smoke.mjs`, the browser test opens the page too.
+
+`npm run extensions -- --check` fails when the built file is out of date. CI runs it.

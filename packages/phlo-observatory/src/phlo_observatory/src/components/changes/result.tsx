@@ -22,6 +22,7 @@ import { Notice } from '@/components/ui/notice'
 import { Block, PickHeader } from '@/components/ui/split'
 import { StepList } from '@/components/ui/step-list'
 import { DataTable } from '@/components/ui/table'
+import { IfPage } from '@/components/phlo/if-page'
 import type { FileFrom, NewTable } from '@/lib/data/api/after-live'
 import type {
   Change,
@@ -266,15 +267,17 @@ function LiveTables({
                   Open
                 </Link>
                 {relations.has(item.model) ? (
-                  <Link
-                    to="/query"
-                    search={{
-                      env,
-                      sql: select(relations.get(item.model) ?? ''),
-                    }}
-                  >
-                    Query it
-                  </Link>
+                  <IfPage name="query">
+                    <Link
+                      to="/query"
+                      search={{
+                        env,
+                        sql: select(relations.get(item.model) ?? ''),
+                      }}
+                    >
+                      Query it
+                    </Link>
+                  </IfPage>
                 ) : null}
                 {several ? (
                   <ActionButton
@@ -360,14 +363,16 @@ function Live({
         onBack={onBack}
         actions={
           toQuery.length && !failed ? (
-            <Link
-              to="/query"
-              search={{ env, sql: selects(toQuery) }}
-              className={buttonVariants()}
-            >
-              Query the {fresh.length ? 'new ' : ''}
-              {toQuery.length === 1 ? 'table' : 'tables'}
-            </Link>
+            <IfPage name="query">
+              <Link
+                to="/query"
+                search={{ env, sql: selects(toQuery) }}
+                className={buttonVariants()}
+              >
+                Query the {fresh.length ? 'new ' : ''}
+                {toQuery.length === 1 ? 'table' : 'tables'}
+              </Link>
+            </IfPage>
           ) : null
         }
       >

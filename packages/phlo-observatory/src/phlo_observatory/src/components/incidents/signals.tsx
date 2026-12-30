@@ -1,11 +1,13 @@
 /** What was measured when phlo noticed an incident, first on the page about it. */
 import { Link } from '@tanstack/react-router'
+import { BranchesLink } from '@/components/branches/branches-link'
 import { dayAndClock, span } from '@/lib/time'
 import { counted, number, sentence } from '@/lib/words'
 import { FactStrip, Facts } from '@/components/ui/facts'
 import { ColumnBars } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import { AuditRows, incidentFailureSql } from './audit-rows'
 import { evidenceObject, incidentEvidenceNumber } from './evidence'
 import type { getIncidentDetail } from '@/lib/data/api/incidents'
@@ -90,9 +92,11 @@ function CheckSignals({
         <Block
           title="The rows that fail"
           aside={
-            <Link to="/query" search={{ env, sql: all }}>
-              Look in the table
-            </Link>
+            <IfPage name="query">
+              <Link to="/query" search={{ env, sql: all }}>
+                Look in the table
+              </Link>
+            </IfPage>
           }
         >
           <Said>
@@ -184,9 +188,9 @@ function MergeSignals({ env, evidence, incident }: SignalProps) {
     <Block
       title="A branch that could not be merged"
       aside={
-        <Link to="/branches" search={{ env, branch: from }}>
+        <BranchesLink search={{ env, branch: from }}>
           Open the branch
-        </Link>
+        </BranchesLink>
       }
     >
       <Facts

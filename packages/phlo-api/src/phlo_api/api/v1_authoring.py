@@ -56,7 +56,11 @@ class SourceKindView(WireModel):
     package: str
     label: str
     description: str
-    flow: Literal["csv-table", "workbooks", "file-upload", "fields"]
+    flow: Literal["csv-table", "workbooks", "page", "file-upload", "fields"]
+    # Where someone goes on with it, when its package brings a page for that.
+    page: str | None
+    # What happens there, in a sentence or two.
+    next: str | None
     provider: str | None
     fields: list[SourceKindField]
 

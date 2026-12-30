@@ -49,6 +49,7 @@ from phlo_api.assistant import (
     failures,
     metric_ideas,
     model_ideas,
+    pages,
     sql,
     tidying,
     work,
@@ -965,7 +966,9 @@ def test_the_chat_opens_a_page(
     path: str | None,
     there: dict[str, Any],
     opens: tuple[str | None, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(pages, "has_capability_page", lambda page: True)
     looks = _lakehouse()
     if path:
         # What is not there for this person has no page either.
@@ -1008,6 +1011,23 @@ def test_pages_open_beside_each_other_with_tabs_and_filters(ask: Callable[..., A
     assert "can't open with tab" in heard[3]
 
 
+def test_the_chat_opens_branches_only_where_the_tables_have_them(
+    ask: Callable[..., Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def opened(brought: bool) -> tuple[list[str], str]:
+        monkeypatch.setattr(
+            pages, "has_capability_page", lambda page: brought and page == "branches"
+        )
+        model = Model([(_open("branches"),), "There."])
+        found = ask(chat.answer, model, _lakehouse(), text="Show me the branches")
+        return [one["page"] for one in found["pages"]], model.asked[1].turns[-1].text
+
+    assert opened(True)[0] == ["branches"]
+    shown, heard = opened(False)
+    assert shown == []
+    assert "This project has no page Branches." in heard
+
+
 def test_an_answer_has_room_for_some_pages(ask: Callable[..., Any]) -> None:
     calls = tuple(_open("logs", show=f"q=line {number}") for number in range(13))
     model = Model([calls, "Here."])
@@ -1018,8 +1038,8 @@ def test_an_answer_has_room_for_some_pages(ask: Callable[..., Any]) -> None:
 
 def test_the_chat_knows_which_pages_are_open(ask: Callable[..., Any]) -> None:
     model = Model(["Both."])
-    pages = ["/runs?state=failed", "/logs"]
-    found = ask(chat.answer, model, _lakehouse(), text="Compare", about={"open": pages})
+    there = ["/runs?state=failed", "/logs"]
+    found = ask(chat.answer, model, _lakehouse(), text="Compare", about={"open": there})
     said = model.asked[0].turns[-1].text
     assert said.startswith("Compare")
     assert "- /runs?state=failed\n- /logs" in said

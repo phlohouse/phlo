@@ -16,18 +16,20 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from phlo.capabilities.interfaces import AuthenticatedSession
+from phlo.capabilities.table_branches import BranchActionName
 from phlo.compliance.signatures.step_up import project_challenge, what_signing_needs
 
 from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.operation_controls import require_scope
 from phlo_api.api.v1 import _target
-from phlo_api.api.v1_branches import _check_job_names, _require_branch_actions
+from phlo_api.api.v1_branches import _check_job_names, require_branch_action
 from phlo_api.api.v1_jobs import _require_single_replica_actions
 from phlo_api.api.v1_query import _workspace
 from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
+from phlo_api.table_branches import require_branches
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
@@ -63,13 +65,14 @@ _CSV = {
     "v1_csv_candidate_preview",
 }
 _JOBS = {"v1_job_launch", "v1_run_cancel", "v1_run_retry"}
-_BRANCHES = {
-    "v1_branch_create",
-    "v1_branch_delete",
-    "v1_branch_rebase",
-    "v1_branch_checks",
-    "v1_branch_trial_merge",
-    "v1_branch_merge",
+# What each needs from whoever keeps the branches. The checks only read a branch.
+_BRANCHES: dict[str, BranchActionName | None] = {
+    "v1_branch_create": "create",
+    "v1_branch_delete": "delete",
+    "v1_branch_rebase": "update",
+    "v1_branch_checks": None,
+    "v1_branch_trial_merge": "merge",
+    "v1_branch_merge": "merge",
 }
 _WAP = {"v1_wap_approval"}
 _STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}
@@ -104,7 +107,7 @@ _OPERATIONS = (
     _QUERY
     | _CSV
     | _JOBS
-    | _BRANCHES
+    | _BRANCHES.keys()
     | _WAP
     | _STAGING
     | _CHANGES
@@ -225,12 +228,14 @@ def _local_prerequisites(
         _require_signing(request)
     if operation == "v1_staging_promote":
         require_scope(request, "project:write")
-    if operation in _JOBS | _BRANCHES | _WAP | (_STAGING - {"v1_staging_promote"}):
+    if operation in _JOBS | _BRANCHES.keys() | _WAP | (_STAGING - {"v1_staging_promote"}):
         require_scope(request, "lakehouse:operate")
+    if operation in _STAGING:
+        require_branches("move" if operation == "v1_staging_resync" else None)
     if operation in _JOBS:
         _require_single_replica_actions()
     if operation in _BRANCHES:
-        _require_branch_actions()
+        require_branch_action(_BRANCHES[operation])
         if operation in {"v1_branch_checks", "v1_branch_trial_merge", "v1_branch_merge"}:
             _check_job_names(env)
     if operation in _CSV:

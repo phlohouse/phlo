@@ -30,4 +30,7 @@ def test_example_extension_assets_present() -> None:
     """Ensure extension static assets are packaged."""
     plugin = ExampleObservatoryExtension()
 
-    assert plugin.asset_root.joinpath("example.js").is_file()
+    code = plugin.asset_root.joinpath("example.js").read_text(encoding="utf-8")
+    ui = plugin.manifest.ui
+    for part in (*ui.routes, *ui.slots, *ui.settings):
+        assert f"export function {part.export}(" in code

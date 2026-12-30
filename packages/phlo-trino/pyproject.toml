@@ -27,9 +27,6 @@ name = "phlo Team"
 [project.entry-points."phlo.plugins.cli"]
 trino = "phlo_trino.cli_plugin:TrinoCliPlugin"
 
-[project.entry-points."phlo.plugins.observatory"]
-trino = "phlo_trino.observatory_plugin:TrinoObservatoryExtension"
-
 [project.entry-points."phlo.plugins.resources"]
 trino = "phlo_trino.plugin:TrinoResourceProvider"
 
@@ -43,7 +40,6 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-observatory = ["phlo-observatory>=0.1.0"]
 postgres = ["phlo-postgres>=0.1.0"]
 
 [project.readme]
@@ -74,7 +70,6 @@ phlo_trino = [
     "catalog/*.properties",
     "tls/*",
     "tls/catalog/*",
-    "observatory_assets/*",
     "preview/*",
     "preview/catalog/*",
     "usage/*",

@@ -11,6 +11,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { brokenFileTable, fileTable } from '@/lib/file-table.fixture'
+import { WithInstalled } from '@/lib/installed-pages.fixture'
 import { ReadFile } from '@/components/file-tables/read-file'
 import { Start } from '@/components/file-tables/start'
 import { choose } from '@/test/choose'
@@ -61,7 +62,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
     useRouteContext: () => ({ projectZone: 'Asia/Tokyo' }),
   }),
   getRouteApi: () => ({
-    useLoaderData: () => ({ me: { subject: 'sam' }, workspaceFeatures: null }),
+    useLoaderData: () => ({ me: { subject: 'sam' } }),
   }),
   useNavigate: () => state.navigate,
   useRouter: () => ({ invalidate: vi.fn() }),
@@ -125,6 +126,7 @@ function open(route: { options: { component?: unknown } }, data: object) {
     <main>
       <Page />
     </main>,
+    { wrapper: WithInstalled },
   )
 }
 
@@ -166,6 +168,13 @@ describe('Start', () => {
       to: '/file-tables/new',
       search: { upload: 'b'.repeat(32) },
     })
+  })
+
+  it('has no way to begin with a file where no package can take one', () => {
+    render(<Start env="prod" files={false} />)
+    expect(screen.queryByText('Upload a file')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Load the sample' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'See the sources' })).toBeTruthy()
   })
 
   it('says why it cannot take a file', () => {

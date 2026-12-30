@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
 import { Block } from '@/components/ui/split'
 import { Said } from '@/components/ui/notice'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Column } from '@/components/ui/table'
 import type { QueryResult, QuerySession } from '@/lib/data/api/query'
 
@@ -221,9 +222,11 @@ export function AuditRows({
         aside={
           <>
             {result?.rows.length ? howMany(result) : null}
-            <Link to="/query" search={{ env, sql }}>
-              Open in Query
-            </Link>
+            <IfPage name="query">
+              <Link to="/query" search={{ env, sql }}>
+                Open in Query
+              </Link>
+            </IfPage>
             <Button
               variant="link"
               disabled={pending}

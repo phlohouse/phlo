@@ -36,6 +36,7 @@ from typing import Any
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from fastapi.responses import FileResponse
 from phlo.logging import get_logger
+from phlo.plugins.observatory_settings import StorageUnavailableError, get_operational_settings
 
 try:
     from phlo.plugins.observatory import discover_observatory_extensions
@@ -85,6 +86,16 @@ def _load_extensions() -> list[Any]:
         _cache_timestamp = now
 
     return extensions
+
+
+def switched_off() -> frozenset[str]:
+    """The extensions that an administrator switched off, as far as anyone can tell."""
+    try:
+        names = get_operational_settings().disabled_extensions
+    except StorageUnavailableError:
+        # Which pages are in the menu protects nothing, so they stay.
+        return frozenset()
+    return frozenset(filter(None, map(str.strip, names.split(","))))
 
 
 def extension_assets_base_path(name: str) -> str:

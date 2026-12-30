@@ -166,15 +166,7 @@ const app: Array<AppSetting> = [
     unit: 'years',
     placeholder: 'Always',
   }),
-  page('query', 'Query', 'Ask questions in SQL.'),
-  page('notebooks', 'Notebooks', 'SQL and Python in one document.'),
-  page('transform', 'Models', 'Change the SQL behind a table.'),
   page('metrics', 'Metrics', 'Numbers with one agreed meaning.'),
-  page(
-    'reports',
-    'Reports',
-    'Pages with text, charts and tables, for people you choose.',
-  ),
   page('dataProducts', 'Data products', 'Tables that belong together.'),
 ]
 

@@ -11,6 +11,7 @@ import { counted } from '@/lib/words'
 import { Said } from '@/components/ui/notice'
 import { CheckLine } from '@/components/ui/checkbox'
 import { Fold } from '@/components/ui/fold'
+import { IfPage } from '@/components/phlo/if-page'
 import type { QuerySession } from '@/lib/data/api/query'
 import type { MetricModel } from '@/lib/data/api/metrics'
 
@@ -134,13 +135,15 @@ export function MetricModelPreview({
                 {sql}
               </pre>
             </Fold>
-            <ActionButton
-              variant="outline"
-              className="self-start"
-              render={<Link to="/query" search={{ env, sql }} />}
-            >
-              Open in Query
-            </ActionButton>
+            <IfPage name="query">
+              <ActionButton
+                variant="outline"
+                className="self-start"
+                render={<Link to="/query" search={{ env, sql }} />}
+              >
+                Open in Query
+              </ActionButton>
+            </IfPage>
           </>
         ) : null}
       </div>

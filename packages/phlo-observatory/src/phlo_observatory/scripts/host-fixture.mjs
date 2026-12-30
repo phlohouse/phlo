@@ -337,6 +337,7 @@ export function hostAnswers() {
       readable: true,
       problem: null,
       key_file: '/home/sam/.config/sops/age/keys.txt',
+      vaults: ['OpenBao'],
     },
     secrets: [secret('POSTGRES_PASSWORD', { changed_in: ['postgres'] })],
     blockers: [],
@@ -387,7 +388,20 @@ export function hostAnswers() {
     ),
   ]
   const home = { ...inProject }
-  const catalogue = { service: null, database: null }
+  const catalogue = {
+    service: null,
+    database: null,
+    services: [
+      {
+        name: 'motherduck',
+        title: 'MotherDuck',
+        token_help: 'Make one with read and write access in MotherDuck.',
+        token_url: 'https://app.motherduck.com/settings/tokens',
+        changes: ['Queries take some seconds longer.'],
+        stays: ['DuckDB answers on this computer, as before.'],
+      },
+    ],
+  }
   const lake = {
     problem: null,
     keep_days: 7,
@@ -430,6 +444,11 @@ export function hostAnswers() {
       ],
     }),
     'secrets.look': () => secrets,
+    'alerts.look': () => ({
+      places: [
+        { name: 'observatory', label: 'Here in Observatory', fields: [] },
+      ],
+    }),
     'moves.look': () => moves,
     'backups.look': () => backups,
     'upgrades.look': () => upgrades,
@@ -462,12 +481,12 @@ export function hostAnswers() {
         in_project: false,
       }),
     'storage.use.here': () => Object.assign(home, inProject),
-    'storage.use.motherduck': ({ database }) =>
+    'storage.use.catalogue': ({ service, database }) =>
       Object.assign(catalogue, {
-        service: 'motherduck',
+        service,
         database: database ?? 'shop',
       }),
-    'storage.use.motherduck.back': () =>
+    'storage.use.catalogue.back': () =>
       Object.assign(catalogue, { service: null, database: null }),
     'storage.tidy': ({ tables }) =>
       lake.tables

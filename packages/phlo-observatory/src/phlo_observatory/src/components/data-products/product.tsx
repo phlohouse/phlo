@@ -13,6 +13,7 @@ import { Fold } from '@/components/ui/fold'
 import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Block, ListPad, PickHeader } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import { NewProduct } from './new-product'
 import type { Steps } from '@/components/activity/cause'
 import type { MarkTone } from '@/components/ui/marks'
@@ -82,13 +83,15 @@ export function ProductView({
               </Link>
             )}
             {members.length ? (
-              <Link
-                to="/query"
-                search={{ env, sql: productQuery(members[0].table_id) }}
-                className={quiet}
-              >
-                Query it
-              </Link>
+              <IfPage name="query">
+                <Link
+                  to="/query"
+                  search={{ env, sql: productQuery(members[0].table_id) }}
+                  className={quiet}
+                >
+                  Query it
+                </Link>
+              </IfPage>
             ) : null}
             {archived ? null : (
               <ActionButton

@@ -1,0 +1,338 @@
+/** A workbook becomes tables: one that phlo knows the layout of, or a new one to mark. */
+import {
+  ActionButton,
+  Button,
+  InOrder,
+  Input,
+  Notice,
+  PageBody,
+  PageHeader,
+  PageSkeleton,
+  PageTitle,
+  Pane,
+  PickFile,
+  Quiet,
+  cn,
+  counted,
+  errorWords,
+  fileProblem,
+} from '@phlo/observatory'
+import * as React from 'react'
+import { FileSpreadsheetIcon } from 'lucide-react'
+import {
+  addWorkbook,
+  createWorkbookLayout,
+  excel,
+  getWorkbookLayouts,
+  lookAtWorkbook,
+} from './api'
+import { useOnce } from './use-once'
+import { NoLayout } from './none'
+import { layoutName, layoutNameProblem, layouts } from './words'
+import { LayoutDraft } from './layout-draft'
+import { useWorkbooks } from './use-workbooks'
+import { WorkbookLooked } from './workbook-look'
+import type { PageProps } from './words'
+import type { WorkbookLook } from './api'
+
+type Chosen = { file: File; look: WorkbookLook }
+
+export function NewWorkbooks({ env }: PageProps) {
+  // Only the names, so that a new one is not taken. The API looks at that too.
+  const { value: known, error: unread } = useOnce(() => getWorkbookLayouts(env))
+  const [chosen, setChosen] = React.useState<Chosen | null>(null)
+  const [fresh, setFresh] = React.useState(false)
+  const [reading, setReading] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const pick = async (file: File) => {
+    setReading(true)
+    setError(null)
+    try {
+      const answer = await lookAtWorkbook({ env, file })
+      if (answer.state === 'refused') setError(answer.message)
+      else {
+        setFresh(answer.data.layout === null)
+        setChosen({ file, look: answer.data })
+      }
+    } catch (reason) {
+      setError(errorWords(reason))
+    } finally {
+      setReading(false)
+    }
+  }
+  const again = () => setChosen(null)
+  if (unread) return <NoLayout env={env} error={unread} />
+  if (!known) return <PageSkeleton />
+  if (!chosen)
+    return (
+      <>
+        <PageHeader crumbs={[layouts]} title="Choose a workbook" />
+        <PageBody>
+          <Choose
+            reading={reading}
+            error={error}
+            onProblem={setError}
+            onPick={(file) => void pick(file)}
+          />
+        </PageBody>
+      </>
+    )
+  if (fresh)
+    return (
+      <Mark
+        env={env}
+        file={chosen.file}
+        taken={known.items.map(({ name }) => name)}
+        onAgain={again}
+      />
+    )
+  return (
+    <Known
+      env={env}
+      {...chosen}
+      onAgain={again}
+      onFresh={() => setFresh(true)}
+    />
+  )
+}
+
+function Choose({
+  reading,
+  error,
+  onPick,
+  onProblem,
+}: {
+  reading: boolean
+  error: string | null
+  onPick: (file: File) => void
+  onProblem: (problem: string | null) => void
+}) {
+  const [over, setOver] = React.useState(false)
+  const dropped = (event: React.DragEvent) => {
+    event.preventDefault()
+    setOver(false)
+    const file = event.dataTransfer.files[0]
+    if (!file || reading) return
+    const problem = fileProblem(file, excel)
+    onProblem(problem)
+    if (!problem) onPick(file)
+  }
+  return (
+    <>
+      <PageTitle title="Load a form that people fill in with Excel">
+        Show phlo where the values are in one workbook. It then reads every
+        workbook with the same layout.
+      </PageTitle>
+      <div
+        role="group"
+        aria-label="Choose a workbook"
+        onDragOver={(event) => {
+          event.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={dropped}
+        className={cn(
+          'flex flex-col items-center gap-3 rounded-xl border border-dashed px-4 py-10 text-center',
+          over ? 'border-primary bg-primary-soft' : 'border-border-strong',
+        )}
+      >
+        <FileSpreadsheetIcon
+          className="size-6 text-muted-foreground"
+          aria-hidden
+        />
+        <PickFile
+          kind={excel}
+          disabled={reading}
+          onProblem={onProblem}
+          onPick={onPick}
+        >
+          {reading ? 'Reading it…' : 'Choose a workbook'}
+        </PickFile>
+        <Quiet>
+          Or drop one here. An .xlsx or .xlsm file of up to 10 MB. Nothing is
+          saved yet.
+        </Quiet>
+      </div>
+      <Notice tone="bad">{error}</Notice>
+      <div className="text-[13px]">
+        <InOrder
+          items={[
+            {
+              title: 'phlo marks what it recognises',
+              more: 'You correct the names on the sheet, and mark what it missed.',
+            },
+            {
+              title: 'phlo makes a table of the single values',
+              more: 'It has one row for each workbook. Each table on the sheet becomes a table of its own.',
+            },
+            {
+              title: 'You put more workbooks in the same folder',
+              more: 'One that has something missing loads nothing until it is corrected, and phlo shows where.',
+            },
+          ]}
+        />
+      </div>
+    </>
+  )
+}
+
+/** A workbook that one of the project's layouts reads. */
+function Known({
+  env,
+  file,
+  look,
+  onAgain,
+  onFresh,
+}: {
+  env: string
+  file: File
+  look: WorkbookLook
+  onAgain: () => void
+  onFresh: () => void
+}) {
+  const { doing, error, load } = useWorkbooks(env)
+  const { problems } = look
+  const name = look.layout ?? ''
+  return (
+    <>
+      <PageHeader
+        crumbs={[layouts]}
+        title={file.name}
+        actions={
+          <>
+            <Button variant="outline" onClick={onAgain}>
+              Choose another
+            </Button>
+            <Button
+              variant={problems.length ? 'default' : 'outline'}
+              onClick={onFresh}
+            >
+              Mark it as a new layout
+            </Button>
+            {problems.length ? null : (
+              <ActionButton
+                operation="v1_workbook_add"
+                disabled={doing !== null}
+                onClick={() =>
+                  void load(name, () =>
+                    addWorkbook({ env, name, file, replace: false }),
+                  )
+                }
+              >
+                {doing ? 'Loading it…' : 'Add and load it'}
+              </ActionButton>
+            )}
+          </>
+        }
+      />
+      <Notice tone="bad" strip className="border-t-0">
+        {error}
+      </Notice>
+      <Notice
+        tone={problems.length ? 'warn' : 'ok'}
+        strip
+        className="border-t-0"
+      >
+        {problems.length
+          ? `This looks like a workbook for ${name}, but it does not fit. Correct it in Excel and choose it again, or show phlo that its layout is another one.`
+          : `phlo knows this layout. It goes with the other workbooks for ${name}.`}
+      </Notice>
+      <Pane>
+        <WorkbookLooked look={look} />
+      </Pane>
+    </>
+  )
+}
+
+const doingWords = {
+  change: 'Making the tables…',
+  load: 'Starting the load…',
+}
+
+/** A layout that phlo does not know yet. */
+function Mark({
+  env,
+  file,
+  taken,
+  onAgain,
+}: {
+  env: string
+  file: File
+  taken: Array<string>
+  onAgain: () => void
+}) {
+  const [name, setName] = React.useState(() => layoutName(file.name))
+  const saved = React.useRef(false)
+  const { doing, error, setError, load } = useWorkbooks(env)
+  const wrongName = layoutNameProblem(name, taken)
+  const make = (text: string) =>
+    void load(
+      name,
+      () => createWorkbookLayout({ env, name, file, text }),
+      () => {
+        saved.current = true
+      },
+    )
+  return (
+    <LayoutDraft
+      env={env}
+      // Its tables begin with its name, so a wrong one is not tried.
+      name={wrongName ? layoutName(file.name) : name}
+      workbook={file}
+      saved={saved}
+      header={{
+        crumbs: [layouts],
+        title: file.name,
+      }}
+      actions={({ text, fits, tables }) => (
+        <>
+          <Button variant="outline" disabled={doing !== null} onClick={onAgain}>
+            Choose another
+          </Button>
+          <ActionButton
+            operation="v1_workbook_layout_create"
+            disabled={doing !== null || wrongName !== null || !fits}
+            onClick={() => {
+              if (text !== null) make(text)
+            }}
+          >
+            {doing
+              ? doingWords[doing]
+              : tables
+                ? `Make ${counted(tables, 'table')}`
+                : 'Make the tables'}
+          </ActionButton>
+        </>
+      )}
+      above={
+        <div className="flex flex-col gap-1.5">
+          <label className="flex items-center gap-3">
+            <span className="shrink-0 text-muted-foreground">
+              Call this form
+            </span>
+            <Input
+              value={name}
+              className="min-w-0 flex-1 font-mono"
+              aria-invalid={wrongName !== null}
+              aria-describedby="layout-name-help"
+              disabled={doing !== null}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setError(null)
+                setName(event.target.value)
+              }}
+            />
+          </label>
+          {wrongName || doing ? (
+            <Quiet id="layout-name-help">
+              {wrongName ?? 'This takes a few seconds the first time.'}
+            </Quiet>
+          ) : null}
+          <Notice tone="bad">{error}</Notice>
+        </div>
+      }
+    />
+  )
+}

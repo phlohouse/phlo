@@ -35,7 +35,7 @@ from rich.console import Console
 from rich.table import Table
 
 from phlo_alerting import AlertSeverity
-from phlo_alerting.cli_switch import alerts_off, alerts_on
+from phlo_alerting.cli_switch import alerts_off, alerts_on, alerts_places
 from phlo_alerting.manager import get_alert_manager
 
 console = Console()
@@ -78,6 +78,7 @@ def alerts_group():
 
 alerts_group.add_command(alerts_on)
 alerts_group.add_command(alerts_off)
+alerts_group.add_command(alerts_places)
 
 
 @alerts_group.command(name="test")

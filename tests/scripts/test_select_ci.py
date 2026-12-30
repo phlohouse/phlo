@@ -58,6 +58,7 @@ def test_observatory_metadata_selects_frontend() -> None:
     assert select({"packages/phlo-observatory/pyproject.toml"})["frontend"] is True
     page = "packages/phlo-catalog-plugin/src/phlo_catalog_plugin/observatory_assets/catalog.js"
     assert select({page})["frontend"] is True
+    assert select({"packages/phlo-stencil/observatory_ui/pages.tsx"})["frontend"] is True
 
 
 def test_release_notes_do_not_select_the_documentation_checks() -> None:

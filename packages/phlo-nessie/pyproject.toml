@@ -32,9 +32,6 @@ iceberg_dev = "phlo_nessie.adapters.trino:TrinoNessieIcebergDevCatalogPlugin"
 [project.entry-points."phlo.plugins.cli"]
 nessie = "phlo_nessie.cli_plugin:NessieCliPlugin"
 
-[project.entry-points."phlo.plugins.observatory"]
-nessie = "phlo_nessie.observatory_plugin:NessieObservatoryExtension"
-
 [project.entry-points."phlo.plugins.resources"]
 nessie = "phlo_nessie.resource_provider:NessieResourceProvider"
 
@@ -47,7 +44,6 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-observatory = ["phlo-observatory>=0.1.0"]
 trino = ["phlo-trino>=0.1.0"]
 
 [project.readme]
@@ -67,7 +63,6 @@ include-package-data = true
 phlo_nessie = [
     "service.yaml",
     "reader-service.yaml",
-    "observatory_assets/*",
 ]
 
 [tool.setuptools.package-dir]

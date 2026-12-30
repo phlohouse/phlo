@@ -3,7 +3,8 @@
 Each class implements :class:`phlo.capabilities.alerts.AlertDestination` and
 is exposed by :class:`phlo_alerting.resource_provider.AlertingResourceProvider`
 as an ``alert_destination`` capability. Other packages can add more
-destinations the same way; the most specific match for a URL wins.
+destinations the same way; the most specific match for a URL wins. Each also says how
+people pick it and what they fill in, which Observatory asks for (``AlertPlaceToPick``).
 
 URL forms:
 
@@ -22,16 +23,18 @@ Errors never repeat the URL, which usually holds a credential.
 
 from __future__ import annotations
 
+import re
 import smtplib
 import ssl
+from collections.abc import Mapping
 from email.message import EmailMessage
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import requests
 from phlo.alerts import OBSERVATORY
 from phlo.alerts.inbox import keep
-from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
+from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent, AlertField, AlertPlace
 
 from phlo_alerting.destinations.slack import as_it_is
 
@@ -77,6 +80,12 @@ class ObservatoryDestination:
     def label(self, _url: str) -> str:
         return "Observatory"
 
+    def place(self) -> AlertPlace:
+        return AlertPlace("Here in Observatory")
+
+    def address(self, _values: Mapping[str, str]) -> str:
+        return OBSERVATORY
+
     def send(self, url: str, event: AlertEvent) -> None:
         try:
             keep(event)
@@ -94,6 +103,26 @@ class WebhookDestination:
         if not urlsplit(url).hostname:
             raise ValueError("a webhook URL needs a host")
 
+    def place(self) -> AlertPlace:
+        return AlertPlace(
+            "Another web address",
+            (
+                AlertField(
+                    "link",
+                    "Address",
+                    kind="link",
+                    placeholder="https://example.com/hook",
+                    help="phlo posts each alert there as JSON.",
+                ),
+            ),
+        )
+
+    def address(self, values: Mapping[str, str]) -> str:
+        url = values.get("link", "").strip()
+        if self.match(url) == 0:
+            raise ValueError("the address starts with https:// or http://")
+        return url
+
     def send(self, url: str, event: AlertEvent) -> None:
         _post(url, event.as_payload())
 
@@ -110,6 +139,29 @@ class SlackDestination:
             raise ValueError(
                 "a Slack incoming webhook URL looks like https://hooks.slack.com/services/..."
             )
+
+    def place(self) -> AlertPlace:
+        return AlertPlace(
+            "A Slack channel",
+            (
+                AlertField(
+                    "link",
+                    "The channel’s webhook",
+                    kind="link",
+                    placeholder="https://hooks.slack.com/services/…",
+                    help="Slack makes one for a channel. Anyone who has it can post there, so "
+                    "phlo keeps it with the project’s secrets.",
+                    help_url="https://api.slack.com/messaging/webhooks",
+                ),
+            ),
+        )
+
+    def address(self, values: Mapping[str, str]) -> str:
+        url = values.get("link", "").strip()
+        if self.match(url) == 0:
+            raise ValueError("a Slack webhook starts with https://hooks.slack.com/")
+        self.check(url)
+        return url
 
     def send(self, url: str, event: AlertEvent) -> None:
         payload = {
@@ -139,6 +191,27 @@ class PagerDutyDestination:
     def label(self, _url: str) -> str:
         """What to call the address in output: the rest of it is the key."""
         return "pagerduty://..."
+
+    def place(self) -> AlertPlace:
+        return AlertPlace(
+            "PagerDuty",
+            (
+                AlertField(
+                    "key",
+                    "Integration key",
+                    kind="password",
+                    help="Add the integration “Events API V2” to a service in PagerDuty. It "
+                    "shows the key.",
+                    help_url="https://support.pagerduty.com/main/docs/services-and-integrations",
+                ),
+            ),
+        )
+
+    def address(self, values: Mapping[str, str]) -> str:
+        key = values.get("key", "").strip()
+        if not key:
+            raise ValueError("PagerDuty needs an integration key")
+        return f"pagerduty://{quote(key, safe='')}"
 
     def send(self, url: str, event: AlertEvent) -> None:
         recovered = event.kind in ("service_recovered", "computer_recovered")
@@ -200,6 +273,50 @@ class EmailDestination:
             raise ValueError("an SMTP URL needs recipients: add ?to=ops@example.com")
         if settings["user"] and not settings["password"]:
             raise ValueError("an SMTP URL with a user needs a password")
+
+    def place(self) -> AlertPlace:
+        return AlertPlace(
+            "Email",
+            (
+                AlertField(
+                    "to",
+                    "Send to",
+                    kind="emails",
+                    placeholder="you@example.com",
+                    help="For several people, put a comma between them.",
+                ),
+                AlertField("server", "Mail server", placeholder="mail.example.com"),
+                AlertField("port", "Port", kind="port", default="587"),
+                AlertField("user", "User name", required=False),
+                AlertField(
+                    "password",
+                    "Password",
+                    kind="password",
+                    required=False,
+                    help="Your mail provider’s help pages have these, often under “SMTP”. phlo "
+                    "keeps the password with the project’s other secrets.",
+                ),
+            ),
+        )
+
+    def address(self, values: Mapping[str, str]) -> str:
+        to = [address.strip() for address in values.get("to", "").split(",") if address.strip()]
+        server, port = values.get("server", "").strip(), values.get("port", "").strip()
+        user = values.get("user", "").strip()
+        if not to or not all(re.fullmatch(r"[^\s@]+@[^\s@]+", address) for address in to):
+            raise ValueError("an email needs whole addresses, with commas between them")
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", server):
+            raise ValueError("the mail server is a name such as mail.example.com")
+        if not re.fullmatch(r"[0-9]{1,5}", port) or not 0 < int(port) < 65536:
+            raise ValueError("the port is a number up to 65535")
+        who = f"{quote(user, safe='')}:{quote(values.get('password', ''), safe='')}@"
+        # 465 is the port that is encrypted from the start; the others change over.
+        url = (
+            f"{'smtps' if port == '465' else 'smtp'}://{who if user else ''}{server}:{port}"
+            f"?to={','.join(quote(address, safe='') for address in to)}"
+        )
+        self.check(url)
+        return url
 
     def send(self, url: str, event: AlertEvent) -> None:
         settings = self._settings(url)

@@ -12,6 +12,8 @@ import pytest
 from fastapi import HTTPException
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
+from phlo.capabilities.table_branches import BranchResult
+from phlo_nessie.table_branches import NessieBranches
 from test_v1_branches import _enable_branch_mutations, _passing_checks
 from test_v1_branches import branch_api as branch_api
 
@@ -36,7 +38,7 @@ class Api:
     def __init__(self, client: Any, calls: Any, monkeypatch: pytest.MonkeyPatch) -> None:
         self.client, self.calls = client, calls
         self.changes: list[Callable[[str, str, Any], Any]] = []
-        nessie = branches._nessie
+        nessie = NessieBranches._ask
 
         async def answer(method: str, path: str, **more: Any) -> Any:
             said = await nessie(method, path, **more)
@@ -44,7 +46,7 @@ class Api:
                 said = change(method, path, said)
             return said
 
-        monkeypatch.setattr(branches, "_nessie", answer)
+        monkeypatch.setattr(NessieBranches, "_ask", staticmethod(answer))
 
     def answers(self, ending: str, said: Any, method: str = "GET") -> None:
         """Say this for a path that holds ``ending``."""
@@ -178,6 +180,23 @@ def test_a_branch_without_commits_of_its_own_is_moved_forward(api: Api) -> None:
     )
     assert _changes(api) == ["PUT /api/v1/trees/branch/prod-feature"]
     assert api.heads() == {**HEADS, "prod-feature": "p3"}
+
+
+def test_a_provider_that_cannot_move_a_branch_is_asked_to_update_it(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Any] = []
+
+    async def update(_self: Any, branch: Any, onto: Any, *, revisions: Any, scratch: str) -> Any:
+        asked.append((branch.name, onto.name, list(revisions)))
+        return BranchResult(succeeded=True, applied=False)
+
+    monkeypatch.setattr(NessieBranches, "actions", frozenset({"update"}))
+    monkeypatch.setattr(NessieBranches, "update", update)
+    body = _rebase(target="main", expected_target_hash="p3")
+    api.ask("POST", "/prod-feature/rebase", body)
+    assert asked == [("prod-feature", "main", [])]
+    assert _changes(api) == []
 
 
 @pytest.mark.parametrize(
@@ -317,7 +336,9 @@ def test_a_branch_that_moved_during_its_checks_is_not_merged(
     api: Api, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def checks(**_more: Any) -> list[BranchCheck]:
-        await branches._nessie("PUT", "/api/v1/trees/branch/main", params={}, body={"hash": "p9"})
+        await NessieBranches._ask(
+            "PUT", "/api/v1/trees/branch/main", params={}, body={"hash": "p9"}
+        )
         return _passing_checks()
 
     monkeypatch.setattr(branches, "_premerge_checks", checks)

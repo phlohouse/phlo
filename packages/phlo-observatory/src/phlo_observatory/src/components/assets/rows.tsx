@@ -19,6 +19,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { DataTable, rowNumber } from '@/components/ui/table'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Column as TableColumn } from '@/components/ui/table'
 import type { HiddenColumns } from '@/lib/table-facts'
 import type {
@@ -273,16 +274,18 @@ export function DataTab({
               ? ` of ${asset.row_count.toLocaleString('en-GB')}`
               : ''}
         </Said>
-        <Link
-          to="/query"
-          search={() => ({ env: data.env, sql: data.sql })}
-          className={cn(
-            buttonVariants({ variant: 'outline' }),
-            '@min-[40rem]/page:ml-auto',
-          )}
-        >
-          Open as a query
-        </Link>
+        <IfPage name="query">
+          <Link
+            to="/query"
+            search={() => ({ env: data.env, sql: data.sql })}
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              '@min-[40rem]/page:ml-auto',
+            )}
+          >
+            Open as a query
+          </Link>
+        </IfPage>
       </div>
       {error && !open ? (
         <Said tone="bad">{error} These are the rows from before.</Said>

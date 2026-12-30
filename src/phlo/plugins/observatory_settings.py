@@ -195,6 +195,12 @@ def _reset_memory_service() -> None:
 
 ADMIN_SETTINGS_NAMESPACE = "phlo.identity.admin-settings"
 OPERATIONAL_SETTINGS_PREFIX = "observatory.settings."
+# Whoever saved any setting before has these stored too. What is installed decides now
+# whether those pages are there, and a leftover must not make every other setting unreadable.
+_NO_LONGER_SETTINGS = frozenset(
+    f"{OPERATIONAL_SETTINGS_PREFIX}features.{page}"
+    for page in ("notebooks", "query", "reports", "transform")
+)
 
 
 class OperationalSettings(BaseModel):
@@ -233,13 +239,9 @@ class OperationalSettings(BaseModel):
     sign_release_tags: bool = Field(False, alias="audit.sign_release_tags", strict=True)
     second_gold_reviewer: bool = Field(False, alias="audit.second_gold_reviewer", strict=True)
     retention_years: int | None = Field(None, alias="audit.retention_years", ge=1, le=100)
-    # Which pages are in Observatory's menu, and the extensions switched off (ids with commas).
-    show_notebooks: bool = Field(True, alias="features.notebooks", strict=True)
+    # Which of its own pages are in Observatory's menu, and the extensions switched off (ids with commas).
     show_data_products: bool = Field(True, alias="features.data_products", strict=True)
     show_metrics: bool = Field(True, alias="features.metrics", strict=True)
-    show_query: bool = Field(True, alias="features.query", strict=True)
-    show_reports: bool = Field(True, alias="features.reports", strict=True)
-    show_transform: bool = Field(True, alias="features.transform", strict=True)
     disabled_extensions: str = Field("", alias="extensions.disabled", max_length=4000)
 
     @property
@@ -300,7 +302,7 @@ def parse_operational_settings(values: dict[str, Any]) -> OperationalSettings:
         {
             key.removeprefix(OPERATIONAL_SETTINGS_PREFIX): value
             for key, value in values.items()
-            if key.startswith(OPERATIONAL_SETTINGS_PREFIX)
+            if key.startswith(OPERATIONAL_SETTINGS_PREFIX) and key not in _NO_LONGER_SETTINGS
         }
     )
 

@@ -32,6 +32,7 @@ from phlo.capabilities.interfaces import (
     BucketAddress,
     CatalogueHome,
     CatalogueMove,
+    CatalogueService,
     DroppedTable,
     EngineAttachment,
     FilesHome,
@@ -936,6 +937,10 @@ class DuckLakeResource:
         return files_move.plan_files_move(self.settings, bucket)
 
     # -- Where the catalogue is (MovableCatalogueStore) --------------------
+
+    def catalogue_services(self) -> tuple[CatalogueService, ...]:
+        """The services that can keep the catalogue."""
+        return catalogue_move.SERVICES
 
     def catalogue_home(self) -> CatalogueHome | None:
         """Where the catalogue is, when a service keeps it."""

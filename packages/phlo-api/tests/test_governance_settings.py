@@ -29,6 +29,7 @@ from phlo_dagster import wap_sensors as dagster_wap_sensors
 from phlo_iceberg import tables
 from phlo_iceberg.resource import IcebergResource
 from phlo_nessie.resource import NessieResource
+from phlo_nessie.table_branches import NessieBranches
 from phlo_polaris.promotion import PolarisSnapshotPromotionCatalog
 from phlo_trino import cli as trino_cli
 from phlo_trino import resource as trino_resource
@@ -236,7 +237,7 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
     monkeypatch.setattr(
         v1_branches, "_premerge_checks", lambda **_kwargs: _async(_passing_checks())
     )
-    original = v1_branches._nessie
+    original = NessieBranches._ask
 
     async def nessie(method, path, **kwargs):
         if "/diff/" in path:
@@ -251,7 +252,7 @@ def test_gold_review_toggle_validates_and_consumes_both_signatures(
             }
         return await original(method, path, **kwargs)
 
-    monkeypatch.setattr(v1_branches, "_nessie", nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
     response = client.post(
         "/api/v1/branches/prod-feature/merge?env=prod",
         headers={"Idempotency-Key": "gold-merge"},

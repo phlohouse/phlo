@@ -63,6 +63,7 @@ import { Notice, Said } from '@/components/ui/notice'
 import { Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Kbd } from '@/components/ui/separator'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Kept } from '@/components/ask/pages'
 import type { Ask, AskAbout, ChatParts } from '@/lib/data/api/assistant'
 import type { Asking } from '@/lib/use-ask'
@@ -783,13 +784,15 @@ function QueryBlock({
         </Notice>
       ) : null}
       <div className="flex items-center gap-1.5 border-t border-line px-2 py-1.5">
-        <Link
-          to="/query"
-          search={{ env, sql }}
-          className={buttonVariants({ size: 'sm' })}
-        >
-          Open in Query
-        </Link>
+        <IfPage name="query">
+          <Link
+            to="/query"
+            search={{ env, sql }}
+            className={buttonVariants({ size: 'sm' })}
+          >
+            Open in Query
+          </Link>
+        </IfPage>
         <CopyButton text={sql} />
       </div>
     </div>

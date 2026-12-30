@@ -3,7 +3,9 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { InstalledExtensions } from '@/lib/added-pages'
 import { SourceKindPicker } from './source-kinds'
+import type { InstalledExtension } from '@/lib/data/api/extensions'
 import type { SourceKind } from '@/lib/data/api/sources'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -20,6 +22,8 @@ const kind = (id: string, flow: SourceKind['flow']): SourceKind => ({
   label: `Kind ${id}`,
   description: `${id} source`,
   flow,
+  page: null,
+  next: null,
   provider: flow === 'fields' ? 'example' : null,
   fields: [],
 })
@@ -46,10 +50,43 @@ describe('source kind picker', () => {
     // Where to get the kinds that are not here.
     expect(screen.getByRole('link', { name: 'Tools' })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Choose a file' }))
-    expect(onUpload).toHaveBeenCalledExactlyOnceWith('file-upload')
+    expect(onUpload).toHaveBeenCalledExactlyOnceWith(
+      kind('upload', 'file-upload'),
+    )
     await userEvent.click(options[1])
     expect(screen.getByRole('heading', { name: 'Kind rest' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy()
+  })
+  it('offers what goes on at the page of a package, while that page is there', () => {
+    const forms = {
+      ...kind('forms', 'page'),
+      page: '/forms/new',
+      next: 'You choose a form.',
+    }
+    const brings = (enabled: boolean): InstalledExtension => ({
+      name: 'forms',
+      assets_base_path: '',
+      enabled,
+      manifest: {
+        name: 'forms',
+        version: '1',
+        ui: {
+          routes: [{ path: '/forms', module: '/forms.js', whole_page: true }],
+        },
+      },
+    })
+    const picker = (enabled: boolean) => (
+      <InstalledExtensions value={[brings(enabled)]}>
+        <SourceKindPicker
+          kinds={{ state: 'available', data: { items: [forms] } }}
+          onUpload={vi.fn()}
+        />
+      </InstalledExtensions>
+    )
+    const { rerender } = render(picker(true))
+    expect(screen.getByText('You choose a form.')).toBeTruthy()
+    rerender(picker(false))
+    expect(screen.queryByText('Kind forms')).toBeNull()
   })
   it('says how to add a package when none is installed', () => {
     render(
