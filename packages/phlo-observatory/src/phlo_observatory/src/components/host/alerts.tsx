@@ -222,7 +222,9 @@ export function AlertsDialog({
   onClose: () => void
 }) {
   const router = useRouter()
-  const { look, offered } = useOffered(env, does === 'on', alerts)
+  // As it was when this opened. Once it is done, the place that was picked must not leave the list.
+  const [before] = React.useState(alerts)
+  const { look, offered } = useOffered(env, does === 'on', before)
   const [picked, setPicked] = React.useState<string>()
   const [typed, setTyped] = React.useState<AlertValues>({})
   const place = offered?.find(({ name }) => name === picked) ?? offered?.[0]

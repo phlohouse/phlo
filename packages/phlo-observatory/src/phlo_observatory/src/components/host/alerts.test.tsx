@@ -105,6 +105,20 @@ it('asks what a package needs for its place, and sends that only', async () => {
   })
 })
 
+it('keeps the place that was picked when alerts turn out to go there', async () => {
+  const page = show(off)
+  await start()
+  await choose('A carrier pigeon')
+  page.rerender(
+    <AlertsSetting
+      env="prod"
+      alerts={{ ...off, on: true, away: true }}
+      helperRuns
+    />,
+  )
+  expect(screen.getByLabelText('Its loft')).toBeTruthy()
+})
+
 it('says so when nothing installed can send alerts, or nobody can tell', async () => {
   api.getAlertPlaces.mockResolvedValue(seen([]))
   show(off)
