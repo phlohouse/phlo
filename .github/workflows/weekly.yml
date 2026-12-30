@@ -1,0 +1,51 @@
+name: Weekly
+
+# Runs the two longest checks in full: the course as a reader does it, and every
+# Write-Audit-Publish path on Dagster (with and without TLS), Airflow and DBOS.
+# Pull requests test the same code with unit tests. A release runs both again
+# before it publishes (release-promotion.yml), and the label `slow-checks` runs them
+# on a pull request that can break them.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 0"
+
+permissions:
+  contents: read
+
+jobs:
+  course:
+    name: weekly / course
+    uses: ./.github/workflows/course.yml
+
+  wap-matrix:
+    name: weekly / WAP matrix
+    uses: ./.github/workflows/wap-matrix.yml
+
+  report:
+    name: weekly / report schedule result
+    needs: [course, wap-matrix]
+    # Same rule as the nightly: a red scheduled run opens or updates the issue;
+    # a green scheduled run, or a green manual run on main, closes it.
+    if: >-
+      always() && (
+        (github.event_name == 'schedule' &&
+          (needs.course.result != 'success' || needs.wap-matrix.result != 'success')) ||
+        (needs.course.result == 'success' && needs.wap-matrix.result == 'success' && (github.event_name == 'schedule' ||
+          (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/report-red-run
+        with:
+          title: "ci: weekly course and WAP checks are failing"
+          outcome: ${{ needs.course.result == 'success' && needs.wap-matrix.result == 'success' && 'green' || 'red' }}
+          github-token: ${{ github.token }}

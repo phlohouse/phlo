@@ -36,7 +36,9 @@ continues only for the exact merge commit of that PR. Then it:
 
 1. runs the release-mode dependency assessment (`security.yml`), and in
    parallel builds the sdists, wheels and images once (`release-build.yml`),
-   staging any package whose version is already on PyPI from PyPI's bytes;
+   staging any package whose version is already on PyPI from PyPI's bytes. Beside them
+   it runs the course and the WAP matrix, which otherwise run weekly, on the commit of
+   `main` that the release was made from;
 2. pins them into `bom.json` and runs the artifact golden path against them on
    amd64 (blocking) and arm64 (reported, never blocking). Its three parts (the
    core journey, the fresh Observatory install and the retained-volume upgrade)

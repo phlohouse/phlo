@@ -84,10 +84,15 @@ Merge when `pr / required` passes; turn on auto-merge when you open the pull req
 - It runs only the lanes those changes can break. `LANE_PATHS` in
   `scripts/select_optional_lanes.py` lists them. **Live packages** runs the
   packages whose code or live test changed, four at a time, or all of them when the shared
-  harness changes. **WAP matrix** runs Dagster, and Airflow or DBOS when their
-  package changes. **Course** does the course on phlohouse.com from an empty
-  folder, as a reader does (`scripts/run_course.py`). **Release build** is the
-  [release rehearsal](#release-rehearsal) on amd64, without its signing.
+  harness changes. **Release build** is the
+  [release rehearsal](#release-rehearsal) on amd64, without its signing. After a merge
+  it runs only when a Dockerfile, a service file or the image build changed; the
+  nightly rehearsal finds what other changes break in it.
+- The two longest checks don't run after a merge. **Weekly** (`weekly.yml`) runs them
+  in full, and a release runs them before it publishes. **Course** does the course on
+  phlohouse.com from an empty folder, as a reader does (`scripts/run_course.py`).
+  **WAP matrix** publishes data in every way a lakehouse does, on Dagster, Airflow and
+  DBOS. Unit tests cover the same code on every pull request.
 - It starts when no pull request or merge queue entry is running its required
   checks, or after an hour, and never while a release is publishing. The lanes run
   in five rounds of up to three lanes, so the next pull request finds free runners.
@@ -98,11 +103,12 @@ Merge when `pr / required` passes; turn on auto-merge when you open the pull req
   [maintenance agent](agent-automation.md) also gets its log, and may open a draft
   pull request with a fix. Review that like any other: it is a proposal.
 
-To run the same lanes before a risky change merges, add the label `slow-checks` to
+To run every lane that a risky change can break before it merges, the weekly ones and
+the whole release build included, add the label `slow-checks` to
 its pull request and wait for them before you turn on auto-merge. They start once
 `pr / required` has passed; if it fails, they don't, because the fix brings a new
 run. ReleaseX's pull request always runs them. To run one lane in full for a branch,
-start its workflow by hand. Nightly runs every lane in full, TLS included.
+start its workflow by hand. Nightly runs all the other lanes in full.
 
 The ReleaseX PR is updated once a day instead of after every merge, and the
 agent reviews a PR when it opens instead of on every push. When several PRs are
@@ -128,7 +134,7 @@ environments.
 | Merge queue | Full unit tests, quality, containers, integration, and frontend on the exact prospective merge SHA (batched up to 5 PRs), unless a complete broad green PR run tested the identical tree; then only dependency risk and container policy run. |
 | Main and beta | Authenticate and reuse full queue evidence. Run the full fallback only when evidence cannot be reused. |
 | After a merge | Workspace line/branch coverage floors (`coverage.yml`), installed-provider Docker verification (`provider-artifacts.yml`), the slow live-stack lanes, and the release build that the merged changes can break. A red run opens an issue. |
-| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability, the course and the release rehearsal with image scans. Weekly: mutation report. Red scheduled runs open a tracking issue. |
+| Scheduled maintenance | Nightly: full integration, the source golden path, Python 3.13 and 3.14, Windows portability and the release rehearsal with image scans. Weekly: the course, the WAP matrix and the mutation report. Red scheduled runs open a tracking issue. |
 | Release Rehearsal | On the ReleaseX PR and nightly: build the distributions and images once and run the artifact golden path against them. Publishes nothing. |
 | Release | On the ReleaseX merge commit: the release-mode dependency assessment, the same build and smoke, then publish the tested bytes. |
 
@@ -299,10 +305,11 @@ without publishing anything. It builds the distributions and images exactly as
 the release does, pins them in a BOM under `rehearsal-<sha>` image tags, and
 runs the artifact golden path against those bytes. The upgrade baseline is the
 latest published release. It runs on the ReleaseX PR and nightly on main.
-Optional checks runs the same build after a merge that changes release machinery:
-release workflows and scripts, Dockerfiles, the `service.yaml` files of the default
-services, Airflow and DBOS, `relx.toml`, the support manifest and the local actions
-those workflows use.
+Optional checks runs the same build after a merge that changes an image: Dockerfiles,
+the `service.yaml` files of the default services, Airflow and DBOS, and the workflows
+that build images. With the label `slow-checks`, a pull request also runs it for release
+workflows and scripts, `relx.toml`, the support manifest, upgrades and the local
+actions that those workflows use.
 
 A rehearsal BOM records `"rehearsal": true`, and publishing refuses it. The
 amd64 golden path must pass. On the PR and after a merge it runs on amd64 only;
@@ -321,10 +328,11 @@ Nightly also compares the median time of each pull request job with its limit in
 `.github/job-time-limits.json` (`scripts/check_job_times.py`). Runners differ too much
 for a single run to count. Lower a limit when its job has become faster.
 
-Scheduled Nightly, Release Rehearsal and mutation test failures also open, or
+Scheduled Nightly, Weekly, Release Rehearsal and mutation test failures also open, or
 comment on, one issue per workflow (`ci: nightly is failing`,
 `ci: nightly release rehearsal is failing`,
-`ci: weekly mutation tests are failing`), assigned to the maintainer. The
+`ci: weekly mutation tests are failing`,
+`ci: weekly course and WAP checks are failing`), assigned to the maintainer. The
 next green scheduled run, or a green manual run on `main`, closes the issue
 with a link to that run; nobody closes it by hand.
 

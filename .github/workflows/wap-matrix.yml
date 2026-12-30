@@ -5,12 +5,16 @@ name: WAP matrix
 # retries, approval, overlapping runs, cron, watch, backfill, and recovery
 # from interrupted, dead or unprepared launches) on a fresh
 # `phlo init` lakehouse, on Dagster (with and without TLS), Airflow and DBOS.
-# Nightly runs all of it, and is the only run with TLS. Optional checks
-# runs Dagster when WAP itself changed, and Airflow or DBOS when theirs did.
+# Weekly and a release run all of it, TLS included. The label `slow-checks` on a pull
+# request runs Dagster when WAP itself changed, and Airflow or DBOS when theirs did.
 
 on:
   workflow_call:
     inputs:
+      ref:
+        description: Commit to check. Empty checks the one that started the run.
+        type: string
+        default: ""
       base:
         description: Commit to compare with to run only what changed. Empty runs everything.
         type: string
@@ -43,6 +47,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
       - name: Select the matrix entries to run
         id: select
         env:
@@ -66,6 +71,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - uses: ./.github/actions/docker-mirror
         with:

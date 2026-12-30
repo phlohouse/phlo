@@ -4,12 +4,18 @@ name: Course
 # chapters, in an empty folder, with phlo installed the way the first command
 # says and a newest Python that phlo does not support yet. The runner is also the
 # server of chapter 5. Each time a reader would look at Observatory, every page of it
-# is used in a browser. Only here is phlo installed from a Git repository. Nightly calls
-# it, and so do pull requests that change the pages or what such an install builds. The
-# extra chapter needs accounts at real services, so it runs only when a person asks for it.
+# is used in a browser. Only here is phlo installed from a Git repository. Weekly calls
+# it, and so do a release and the label `slow-checks` on a pull request that changes the
+# pages or what such an install builds. The extra chapter needs accounts at real
+# services, so it runs only when a person asks for it.
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: Commit to check. Empty checks the one that started the run.
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       published:
@@ -39,6 +45,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          ref: ${{ inputs.ref }}
 
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:

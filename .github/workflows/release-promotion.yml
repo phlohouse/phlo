@@ -46,6 +46,7 @@ jobs:
       release: ${{ steps.select.outputs.release }}
       sha: ${{ steps.select.outputs.sha }}
       projects: ${{ steps.select.outputs.projects }}
+      parent: ${{ steps.parent.outputs.sha }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -67,6 +68,19 @@ jobs:
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           python3 scripts/release_publish.py own-environments >> "$GITHUB_OUTPUT"
+      # The release commit names images that only publishing creates, so the checks that
+      # start a lakehouse from its service files use the commit it was made from.
+      - name: Find the commit that this release was made from
+        id: parent
+        if: steps.select.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.select.outputs.sha }}
+        run: |
+          set -euo pipefail
+          parent="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.parents[0].sha')"
+          [[ "$parent" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$parent" >> "$GITHUB_OUTPUT"
 
   security:
     needs: select
@@ -91,9 +105,24 @@ jobs:
       sha: ${{ needs.select.outputs.sha }}
       rehearsal: false
 
+  # These run weekly on main, so a release proves them again.
+  course:
+    needs: select
+    if: needs.select.outputs.release == 'true'
+    uses: ./.github/workflows/course.yml
+    with:
+      ref: ${{ needs.select.outputs.parent }}
+
+  wap-matrix:
+    needs: select
+    if: needs.select.outputs.release == 'true'
+    uses: ./.github/workflows/wap-matrix.yml
+    with:
+      ref: ${{ needs.select.outputs.parent }}
+
   # Before any upload: a tag that names another commit stops the whole release.
   tag:
-    needs: [select, security, build]
+    needs: [select, security, build, course, wap-matrix]
     name: release / tag
     runs-on: ubuntu-latest
     timeout-minutes: 10

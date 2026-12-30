@@ -8,7 +8,7 @@ name: Optional checks
 # again until it passes. A red run opens the issue "ci: main is broken",
 # which names the failed jobs and the merges, and the next green run closes it.
 #
-# The label `slow-checks` runs the same lanes on a pull request before it merges.
+# The label `slow-checks` runs every lane that a pull request can break before it merges.
 # ReleaseX's pull request always runs them, because merging it publishes.
 # An automatic repair of main carries the label. When its lanes pass it merges by itself,
 # unless scripts/repair_guard.py made it a draft for a person to look at.
@@ -16,8 +16,9 @@ name: Optional checks
 # GitHub runs 20 jobs at a time for the whole organisation, in the order they
 # were asked for, so the lanes start when no pull request or merge queue entry
 # needs a runner, and run in rounds of about six jobs.
-# scripts/select_optional_lanes.py lists the changes that start each lane;
-# Nightly runs all of them on main.
+# scripts/select_optional_lanes.py lists the changes that start each lane.
+# The course and the WAP matrix run weekly instead of after a merge, and the
+# release build only when an image changed; Nightly runs all the other lanes.
 
 on:
   push:
@@ -65,11 +66,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          # ReleaseX's pull request has a rehearsal of its own, and a fork can't push images.
+          # ReleaseX's pull request has a rehearsal of its own, and the release runs the
+          # weekly checks before it publishes. A fork can't push images.
           SKIP: >-
-            ${{ github.event_name == 'pull_request'
-            && (github.head_ref == 'relx/release/monorepo/main-release-set'
-            || github.event.pull_request.head.repo.full_name != github.repository)
+            ${{ github.head_ref == 'relx/release/monorepo/main-release-set'
+            && 'release-build course wap-matrix'
+            || github.event_name == 'pull_request'
+            && github.event.pull_request.head.repo.full_name != github.repository
             && 'release-build' || '' }}
         run: |
           set -euo pipefail
@@ -83,7 +86,7 @@ jobs:
             outputs="base=$(git rev-parse 'HEAD^1')"
             lanes="$(python3 scripts/select_optional_lanes.py lanes --base "${outputs#base=}")"
           fi
-          lanes="$(jq -c --arg skip "$SKIP" '. - [$skip]' <<< "$lanes")"
+          lanes="$(jq -c --arg skip "$SKIP" '. - ($skip | split(" "))' <<< "$lanes")"
           printf '%s\nlanes=%s\n' "$outputs" "$lanes" | tee -a "$GITHUB_OUTPUT"
 
   # One job waits for all lanes, so waiting takes one runner.
@@ -172,7 +175,7 @@ jobs:
       contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix') }}
     uses: ./.github/workflows/wap-matrix.yml
     with:
-      base: ${{ needs.select.outputs.bases && fromJSON(needs.select.outputs.bases)['wap-matrix'] || needs.select.outputs.base }}
+      base: ${{ needs.select.outputs.base }}
 
   # Round 3. A lane that failed or was not selected does not stop it.
   live-packages:

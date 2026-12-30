@@ -46,6 +46,8 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
         "select",
         "security",
         "build",
+        "course",
+        "wap-matrix",
         "tag",
         "publish-project",
         "publish",
@@ -54,7 +56,7 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
     assert jobs["select"]["if"] == (
         "github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'"
     )
-    select = jobs["select"]["steps"][-1]["run"]
+    select = next(step for step in jobs["select"]["steps"] if step.get("id") == "select")["run"]
     assert "release_publish.py select" in select and "--require" in select
     assert jobs["build"]["uses"] == "./.github/workflows/release-build.yml"
     assert jobs["build"]["with"]["rehearsal"] is False
