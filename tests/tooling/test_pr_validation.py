@@ -26,7 +26,7 @@ def workflow(name):
 def test_security_base_handles_branch_creation_without_changing_real_bases(
     tmp_path, base, expected
 ):
-    steps = workflow("pr.yml")["jobs"]["changes"]["steps"]
+    steps = workflow("pr.yml")["jobs"]["introduced"]["steps"]
     step = next(step for step in steps if step.get("id") == "base")
     output = tmp_path / "output"
     head = "b" * 40
@@ -50,6 +50,7 @@ def test_one_pr_orchestrator_and_no_candidate_duplication() -> None:
     assert set(pr.get("on") or pr[True]) == {"pull_request", "merge_group", "workflow_call"}
     assert pr["jobs"]["required"]["needs"] == [
         "changes",
+        "introduced",
         "ci",
         "integration",
         "containers",
@@ -72,6 +73,7 @@ def test_required_gate_executes_fail_closed(bad_result) -> None:
     step = workflow("pr.yml")["jobs"]["required"]["steps"][0]
     for lane in (
         "CHANGES",
+        "INTRODUCED",
         "CI",
         "CONTAINERS",
         "INTEGRATION",
@@ -229,7 +231,7 @@ def test_pr_selection_fetches_exact_endpoints_from_a_shallow_merge(tmp_path, mis
     job = workflow("pr.yml")["jobs"]["changes"]
     assert job["steps"][0]["with"] == {
         "persist-credentials": False,
-        "fetch-depth": 0,
+        "fetch-depth": "${{ github.event_name == 'merge_group' && '0' || '1' }}",
         "filter": "blob:none",
     }
     step = _select_step(job)

@@ -222,7 +222,7 @@ jobs:
       - name: Install dependencies
         id: observatory_install
         # npm's own report blocks nothing, and since 30 December 2026 it spends more than a
-        # minute on one advisory about ESLint. `pr / changed lanes` checks new dependencies.
+        # minute on one advisory about ESLint. `pr / commits and dependencies` checks those.
         run: npm ci --no-audit
 
       - name: Wait for the API

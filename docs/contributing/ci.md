@@ -50,8 +50,9 @@ without runner starvation:
 
 - Every job waits for a runner of its own, so each link in a chain of jobs adds
   one queue wait. `pr / required` waits for at most three in a row, and a test
-  holds it there. Commit identity and introduced dependency risk run inside
-  `pr / changed lanes`, and workflow checks share `quality / source and file contracts`.
+  holds it there. Every lane waits for `pr / changed lanes`, so that job only
+  selects them; commit identity and introduced dependency risk run beside it in
+  `pr / commits and dependencies`. Workflow checks share `quality / source and file contracts`.
 - Pull requests run unit tests for only the affected packages and their reverse
   dependents without `--cov-branch` overhead; the merge queue runs the full
   non-integration unit suite across four shards and the two parallel integration
@@ -115,7 +116,7 @@ environments.
 | Quality and contracts | File hooks, workflow hardening and Python lint, format, types and reference checks share one job. It also checks Markdown links, diagrams, decision records and release notes on every pull request. [phlohouse/website](https://github.com/phlohouse/website) builds phlohouse.com/docs from `docs/` on `main`. |
 | Behaviour | Pull requests run affected packages' non-integration tests across four shards (`scripts/ci_shard.py`) without coverage overhead; the merge queue runs the full non-integration suite across four shards. Post-merge (`coverage.yml`) and Nightly enforce workspace line/branch coverage floors across four module-preserving shards plus PostgreSQL coverage. Nightly also runs each package's tests alone. Observatory runs in its own Node job using pinned agent-browser with the runner's preinstalled Google Chrome. |
 | Integration and portability | Storage/query contracts and API/operations run in two parallel Linux jobs. Pull requests whose diff does not touch `packages/phlo-minio/` or `.github/actions/build-minio-image/` pull the pinned `phlo-minio` image; MinIO changes and merge-queue runs build MinIO from checked-in sources. Windows launcher and shared-layout checks run nightly in one native Windows job. |
-| Artifact and dependency safety | Installed-provider wheel and Docker verification (`provider-artifacts.yml`) runs post-merge and nightly. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency risk and commit identity run inside `pr / changed lanes`. |
+| Artifact and dependency safety | Installed-provider wheel and Docker verification (`provider-artifacts.yml`) runs post-merge and nightly. Container waiver, Dockerfile lint and generated Compose checks share one job. Dependency risk and commit identity run in `pr / commits and dependencies`. |
 
 | Stage | Scope |
 | --- | --- |
@@ -230,9 +231,9 @@ and merges that produce a different SHA.
 
 ## Queue throughput
 
-Lane selection, commit identity, and dependency-risk checks share `pr / changed lanes`,
-which uses `fetch-depth: 0` with `filter: blob:none` to retain commit ancestry
-without downloading historical file blobs. For pull requests, it fetches the exact
+Commit identity, dependency risk and, in the merge queue, lane selection use
+`fetch-depth: 0` with `filter: blob:none` to retain commit ancestry without
+downloading historical file blobs. For pull requests, lane selection fetches the exact
 event base and head commits before comparing their trees; it does not assume the
 event base is the test merge's first parent. Queue and full-fallback runs select
 the complete contract without fetching comparison commits. Unit tests and coverage

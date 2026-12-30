@@ -109,7 +109,8 @@ def _missing(history, path):
     "workflow,job,depth",
     [
         ("ci.yml", "python-quality", 0),
-        ("pr.yml", "changes", 0),
+        ("pr.yml", "changes", "${{ github.event_name == 'merge_group' && '0' || '1' }}"),
+        ("pr.yml", "introduced", 0),
         (
             "container-security.yml",
             "checks",
