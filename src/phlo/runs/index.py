@@ -40,9 +40,16 @@ class TableResult:
     duration_ms: float | None = None
     # How many rows it wrote, where the load said so.
     rows: int | None = None
-    # How many different checks of it passed, and how many did not.
-    checks_passed: int = 0
-    checks_failed: int = 0
+    # Its checks in the run by name, and whether each passed.
+    checks: Mapping[str, bool] = field(default_factory=dict)
+
+    @property
+    def checks_passed(self) -> int:
+        return sum(self.checks.values())
+
+    @property
+    def checks_failed(self) -> int:
+        return sum(not passed for passed in self.checks.values())
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,8 +114,7 @@ def _record(run_id: str, events: Sequence[Mapping[str, Any]], now: datetime) -> 
             part.status,
             part.last.node.duration_ms,
             rows.get(asset),
-            checks_passed=sum(checked.get(asset, {}).values()),
-            checks_failed=sum(not passed for passed in checked.get(asset, {}).values()),
+            checks=checked.get(asset, {}),
         )
         for step in tree.steps
         for asset in step.assets

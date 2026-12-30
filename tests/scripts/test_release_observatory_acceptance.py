@@ -290,7 +290,7 @@ def test_http_request_handles_json_denials_and_redacts_errors(observatory):
         ("query_preview", "empty"),
         ("query_preview", "unprobed"),
         ("orchestration", "configured"),
-        ("incidents", "unavailable"),
+        ("problems", "unavailable"),
         ("query_usage", "disabled"),
     ],
 )
@@ -298,7 +298,7 @@ def test_readiness_separates_mandatory_health_from_preview_configuration(
     capability, state, observatory, monkeypatch
 ):
     capabilities = {
-        name: [{"state": "ready"}] for name in ("orchestration", "incidents", "query_usage")
+        name: [{"state": "ready"}] for name in ("orchestration", "problems", "query_usage")
     }
     capabilities["query_preview"] = [{"state": "configured", "reason_code": "backend_reachable"}]
     capabilities[capability] = (
@@ -336,7 +336,7 @@ def test_database_outage_requires_db_failure_not_configured_preview(
                 "reason_code": "backend_unavailable" if outage else "ready",
             }
         ]
-        for name in ("incidents", "query_usage")
+        for name in ("problems", "query_usage")
     }
     capabilities.update(
         {"orchestration": [{"state": "ready"}], "query_preview": [{"state": "configured"}]}

@@ -120,16 +120,6 @@ class DagsterProcessSettings(ProcessOverrides):
         validation_alias="PHLO_CONTRACT_REFRESH_SELECTION",
         description="The assets whose contracts phlo refreshes by itself, written as for --select.",
     )
-    phlo_dagster_incident_location_env_map: str | None = Field(
-        None,
-        validation_alias="PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP",
-        description="Which environment each Dagster code location belongs to, as JSON, for reporting failed runs.",
-    )
-    phlo_incident_api_url: str | None = Field(
-        None,
-        validation_alias="PHLO_INCIDENT_API_URL",
-        description="Address to which Dagster reports failed runs, so that they become incidents.",
-    )
     phlo_observatory_maintenance_execute: bool = Field(
         False,
         validation_alias="PHLO_OBSERVATORY_MAINTENANCE_EXECUTE",

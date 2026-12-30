@@ -363,7 +363,7 @@ class DagsterOrchestratorAdapter(OrchestratorAdapterPlugin):
         return "phlo_dagster.framework.definitions"
 
     def looks_after_tables(self) -> bool:
-        """Its sensors do: for incidents, maintenance and alerts."""
+        """Its sensors do: for maintenance and alerts."""
         return True
 
     def get_orchestrator_launchers(self) -> list[OrchestratorLauncherSpec]:

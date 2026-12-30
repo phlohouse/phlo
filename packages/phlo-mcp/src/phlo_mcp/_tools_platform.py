@@ -84,7 +84,7 @@ def _register_platform_tools(
     @mcp.tool()
     @trace_tool
     def get_operation_context(operation_id: str) -> dict[str, Any]:
-        """Get stable operation, trace, log, metric, and incident context."""
+        """Get stable operation, trace, log and metric context."""
         with tracer.start_as_current_span("phlo.observability.operation_context"):
             payload = client.get_operation_context(operation_id)
             return {

@@ -22,7 +22,7 @@ from phlo.capabilities.sql_write import SqlChangeResult
 from phlo.security.access_policy import parse_access_policies
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata
 
-from phlo_api import checks_after_change, data_changes, incidents, sql_access
+from phlo_api import checks_after_change, data_changes, query_history, sql_access
 from phlo_api.api import v1_assets, v1_notebooks, v1_query
 from phlo_api.errors import BackendUnavailableError, ConflictError, PhloApiError, error_envelope
 from phlo_api.notebook_runner import CellWork, run_cell
@@ -387,7 +387,7 @@ def test_a_change_that_could_not_be_kept_is_still_made(client, monkeypatch):
         api_database_url = "postgresql://db"
 
     monkeypatch.setattr(v1_query, "get_process_settings", Settings)
-    monkeypatch.setattr(incidents, "persist_query_execution", full)
+    monkeypatch.setattr(query_history, "persist_query_execution", full)
     result = _run(client, "DELETE FROM gold.a")
     assert (result["status"], result["evidence_available"]) == ("completed", False)
 
@@ -399,7 +399,9 @@ def test_a_kept_change_shows_what_it_did(client, monkeypatch):
         api_database_url = "postgresql://db"
 
     monkeypatch.setattr(v1_query, "get_process_settings", Settings)
-    monkeypatch.setattr(incidents, "persist_query_execution", lambda **values: kept.update(values))
+    monkeypatch.setattr(
+        query_history, "persist_query_execution", lambda **values: kept.update(values)
+    )
     before = _run(client, "DELETE FROM gold.daily")
     record = {
         "nessie_ref": "main",
@@ -408,7 +410,7 @@ def test_a_kept_change_shows_what_it_did(client, monkeypatch):
         "completed_at": datetime.fromisoformat(before["updated_at"]),
         "engine": "example",
     }
-    monkeypatch.setattr(incidents, "load_query_execution", lambda *_args: record)
+    monkeypatch.setattr(query_history, "load_query_execution", lambda *_args: record)
     v1_query._QUERY_SESSIONS.clear()
     after = client.get(f"/api/v1/queries/{before['id']}?env=prod").json()
     for field in ("said", "warning", "change", "result"):

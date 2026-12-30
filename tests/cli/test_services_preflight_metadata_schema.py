@@ -107,7 +107,7 @@ def test_each_dashboard_request_gets_the_time_left_before_the_deadline(
                 "env": "dev",
                 "capabilities": {
                     "orchestration": [{"state": "ready"}],
-                    "incidents": [{"state": "ready"}],
+                    "problems": [{"state": "ready"}],
                 },
             },
             {"env": "dev"},

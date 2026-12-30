@@ -356,7 +356,7 @@ def where(services: dict[str, object]) -> object:
         return error.message
 
 
-READY = {"orchestration": [{"state": "ready"}], "incidents": [{"state": "ready"}]}
+READY = {"orchestration": [{"state": "ready"}], "problems": [{"state": "ready"}]}
 ANSWERS = {
     "/api/v1/me": {"subject": "dev_user"},
     "/api/v1/environments": {"default_environment": "sandbox"},
@@ -422,7 +422,7 @@ def test_one_look_at_observatory(options: dict[str, object], found: object) -> N
     assert looked(**options) == found
 
 
-@pytest.mark.parametrize("missing", ["orchestration", "incidents"])
+@pytest.mark.parametrize("missing", ["orchestration", "problems"])
 @pytest.mark.parametrize("state", [[], [{"state": "ready"}, {"state": "down"}]])
 def test_observatory_waits_for_each_part(missing: str, state: list[dict[str, str]]) -> None:
     readiness = {"env": "sandbox", "capabilities": {**READY, missing: state}}

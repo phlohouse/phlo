@@ -195,11 +195,21 @@ def _reset_memory_service() -> None:
 
 ADMIN_SETTINGS_NAMESPACE = "phlo.identity.admin-settings"
 OPERATIONAL_SETTINGS_PREFIX = "observatory.settings."
-# Whoever saved any setting before has these stored too. What is installed decides now
-# whether those pages are there, and a leftover must not make every other setting unreadable.
+# Whoever saved any setting before has these stored too, and a leftover must not make every
+# other setting unreadable. What is installed decides now whether those pages are there, and
+# phlo finds what is late by itself.
 _NO_LONGER_SETTINGS = frozenset(
-    f"{OPERATIONAL_SETTINGS_PREFIX}features.{page}"
-    for page in ("notebooks", "query", "reports", "transform")
+    f"{OPERATIONAL_SETTINGS_PREFIX}{setting}"
+    for setting in (
+        "features.notebooks",
+        "features.query",
+        "features.reports",
+        "features.transform",
+        "freshness.open_incident_on_breach",
+        "freshness.hold_downstream",
+        "alerts.notify_owners",
+        "alerts.notify_consumers",
+    )
 )
 
 
@@ -215,14 +225,8 @@ class OperationalSettings(BaseModel):
     bronze_minutes: int | None = Field(None, alias="freshness.bronze_minutes", ge=1, le=525600)
     silver_minutes: int | None = Field(None, alias="freshness.silver_minutes", ge=1, le=525600)
     gold_minutes: int | None = Field(None, alias="freshness.gold_minutes", ge=1, le=525600)
-    open_incident_on_breach: bool = Field(
-        False, alias="freshness.open_incident_on_breach", strict=True
-    )
-    hold_downstream: bool = Field(False, alias="freshness.hold_downstream", strict=True)
     chat_channel: str = Field("", alias="alerts.chat_channel", max_length=120)
     email_digest: str = Field("", alias="alerts.email_digest", max_length=80)
-    notify_owners: bool = Field(False, alias="alerts.notify_owners", strict=True)
-    notify_consumers: bool = Field(False, alias="alerts.notify_consumers", strict=True)
     target_file_size_mb: int | None = Field(
         None, alias="maintenance.target_file_size_mb", ge=1, le=4096
     )

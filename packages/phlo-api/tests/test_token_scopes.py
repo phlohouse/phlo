@@ -179,7 +179,7 @@ def test_a_configuration_shows_no_secret() -> None:
 
 def test_a_nul_character_in_an_address_is_the_callers_mistake() -> None:
     client = authenticated_client("viewer")
-    assert client.get("/api/v1/incidents/a%00b?env=prod").status_code == 400
+    assert client.get("/api/v1/problems/a%00b?env=prod").status_code == 400
     assert client.get("/api/v1/assets?env=prod&find=a%00b").status_code == 400
 
 

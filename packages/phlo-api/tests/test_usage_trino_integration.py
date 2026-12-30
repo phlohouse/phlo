@@ -338,7 +338,7 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events, data
     from phlo.capabilities import AuthPrincipal
     from testcontainers.community.postgres import PostgresContainer
 
-    from phlo_api import incidents, usage
+    from phlo_api import database, usage
     from phlo_api.api import v1_query
     from phlo_api.errors import PhloApiError, error_envelope
 
@@ -407,7 +407,7 @@ def _workspace_acceptance(monkeypatch, tmp_path, port, descriptors, events, data
 
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
-        incidents.initialize_incidents()
+        database.initialize_database()
         usage.initialize_usage()
         ids = {}
         v1_query._QUERY_SESSIONS.clear()

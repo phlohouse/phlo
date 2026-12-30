@@ -167,6 +167,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_branch_diff",
             "v1_branch_schema_diff",
             "v1_branch_compare",
+            "v1_branch_merge_decisions",
             "v1_wap_runs",
         ),
         action=CanonicalAction.CATALOG_READ.value,
@@ -182,6 +183,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_branch_checks",
             "v1_branch_trial_merge",
             "v1_branch_merge",
+            "v1_branch_merge_decide",
             "v1_wap_approval",
         ),
         action=CanonicalAction.CATALOG_MANAGE.value,
@@ -962,78 +964,53 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         scope="project:write",
     ),
     *_specs(
-        (
-            "list_incidents",
-            "incident_stats",
-            "activity",
-            "v1_notifications",
-            "v1_notifications_read",
-        ),
+        ("v1_problems", "v1_problem_people", "v1_notifications", "v1_notifications_read"),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
     *_specs(
+        ("v1_problem", "v1_problem_schedules"),
+        action=CanonicalAction.RUN_READ.value,
+        resource_type="run",
+        resource_keys=("env", "problem_id"),
+        resource_sources=(("env", "query"), ("problem_id", "path")),
+    ),
+    *_specs(
+        # Whoever sees a problem can help with it.
         (
-            "incident_detail",
-            "incident_timeline",
-            "list_schema_decisions",
-            "v1_incident_subscription",
+            "v1_problem_take",
+            "v1_problem_let_go",
+            "v1_problem_watch",
+            "v1_problem_note",
+            "v1_problem_note_delete",
+            "v1_problem_check",
+            "v1_problem_solve",
+            "v1_problem_reopen",
         ),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
-        resource_keys=("env", "incident_id"),
-        resource_sources=(("env", "query"), ("incident_id", "path")),
+        resource_keys=("env", "problem_id"),
+        resource_sources=(("env", "query"), ("problem_id", "path")),
+        # A token that names its scopes, and only reads, must not write for its owner.
+        scope="project:write",
     ),
     *_specs(
-        ("create_incident",),
-        action=CanonicalAction.ASSET_MANAGE.value,
+        ("v1_problem_pause", "v1_problem_start"),
+        action=CanonicalAction.RUN_MANAGE.value,
+        resource_type="run",
+        resource_keys=("env", "problem_id"),
+        resource_sources=(("env", "query"), ("problem_id", "path")),
+    ),
+    *_specs(
+        # Whoever may read a table may say that something is wrong with it.
+        ("v1_problem_report",),
+        action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env", "asset_id"),
         resource_sources=(("env", "query"), ("asset_id", "body")),
-    ),
-    *_specs(
-        ("update_incident", "subscribe_incident", "create_schema_decision"),
-        action=CanonicalAction.RUN_MANAGE.value,
-        resource_type="run",
-        resource_keys=("env", "incident_id"),
-        resource_sources=(("env", "query"), ("incident_id", "path")),
-    ),
-    *_specs(
-        ("list_follow_ups",),
-        action=CanonicalAction.RUN_READ.value,
-        resource_type="run",
-        resource_keys=("env", "incident_id"),
-        resource_sources=(("env", "query"), ("incident_id", "path")),
-    ),
-    *_specs(
-        ("create_follow_up", "update_follow_up"),
-        action=CanonicalAction.RUN_MANAGE.value,
-        resource_type="run",
-        resource_keys=("env", "incident_id"),
-        resource_sources=(("env", "query"), ("incident_id", "path")),
-    ),
-    *_specs(
-        ("list_asset_incident_policies",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("env",),
-        resource_sources=(("env", "query"),),
-    ),
-    *_specs(
-        ("get_asset_incident_policy",),
-        action=CanonicalAction.ASSET_READ.value,
-        resource_type="asset",
-        resource_keys=("env", "asset_id"),
-        resource_sources=(("env", "query"), ("asset_id", "path")),
-    ),
-    *_specs(
-        ("put_asset_incident_policy",),
-        action=CanonicalAction.ASSET_MANAGE.value,
-        resource_type="asset",
-        resource_keys=("env", "asset_id"),
-        resource_sources=(("env", "query"), ("asset_id", "path")),
+        scope="project:write",
     ),
     *_specs(
         (
@@ -1483,26 +1460,6 @@ def _enforce_scoped_run_report_service_identity(
 
 
 _READ_ONLY_ACTION_SUFFIXES = (".read", ".query")
-_INCIDENT_ROUTE_NAMES = frozenset(
-    {
-        "list_incidents",
-        "incident_stats",
-        "incident_detail",
-        "incident_timeline",
-        "list_schema_decisions",
-        "activity",
-        "create_incident",
-        "update_incident",
-        "subscribe_incident",
-        "create_schema_decision",
-        "list_follow_ups",
-        "create_follow_up",
-        "update_follow_up",
-        "get_asset_incident_policy",
-        "list_asset_incident_policies",
-        "put_asset_incident_policy",
-    }
-)
 
 
 # What a tool such as Superset asks: which tables there are, and their rows.
@@ -1527,7 +1484,7 @@ def needed_scope(spec: OperationSpec) -> str | None:
 
 
 def _is_v1_operation(operation_name: str) -> bool:
-    return operation_name.startswith("v1_") or operation_name in _INCIDENT_ROUTE_NAMES
+    return operation_name.startswith("v1_")
 
 
 def _requires_durable_audit(action: str) -> bool:

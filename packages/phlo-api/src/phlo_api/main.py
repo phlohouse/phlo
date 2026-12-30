@@ -79,10 +79,10 @@ async def _lifespan(application: FastAPI):
         initialize_operation_controls()
         store.initialize()
         if get_process_settings().api_database_url:
-            from phlo_api.incidents import initialize_incidents
+            from phlo_api.database import initialize_database
             from phlo_api.usage import initialize_usage
 
-            initialize_incidents()
+            initialize_database()
             initialize_usage()
         application.state.run_evidence_store = store
         scheduler = _notebook_scheduler()
@@ -176,7 +176,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_run_story", "/api/v1"),
     ("phlo_api.api.v1_backfills", "/api/v1"),
     ("phlo_api.api.v1_query", "/api/v1"),
-    ("phlo_api.incidents", "/api/v1"),
+    ("phlo_api.api.v1_problems", "/api/v1"),
     ("phlo_api.notifications", "/api/v1"),
     # Registered before v1_assets: its /assets/{asset_id:path} route would
     # otherwise capture these asset sub-resources.

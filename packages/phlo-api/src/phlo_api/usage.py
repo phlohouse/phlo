@@ -168,9 +168,9 @@ def _transaction() -> Generator[Any, None, None]:
 
 def initialize_usage() -> None:
     """Bring the query-usage tables up to date; they are part of the API's schema."""
-    from phlo_api.incidents import initialize_incidents
+    from phlo_api.database import initialize_database
 
-    initialize_incidents()
+    initialize_database()
 
 
 def _completed_event(

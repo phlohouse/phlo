@@ -220,7 +220,6 @@ def test_append_operation_adds_stable_observability_identifiers(tmp_path: Path) 
             "trace_id": "trace-123",
             "log_id": "log-456",
             "metric_id": "metric-789",
-            "incident_id": "incident-001",
         },
     )
 
@@ -238,7 +237,6 @@ def test_append_operation_adds_stable_observability_identifiers(tmp_path: Path) 
     assert recorded.metadata["observability_contract"]["trace_ids"] == ["trace-123"]
     assert recorded.metadata["observability_contract"]["log_ids"] == ["log-456"]
     assert recorded.metadata["observability_contract"]["metric_ids"] == ["metric-789"]
-    assert recorded.metadata["observability_contract"]["incident_ids"] == ["incident-001"]
 
 
 def test_build_operation_observability_context_is_agent_readable() -> None:
@@ -255,7 +253,6 @@ def test_build_operation_observability_context_is_agent_readable() -> None:
                 "trace_ids": ["trace-123"],
                 "log_ids": ["log-456"],
                 "metric_ids": ["metric-789"],
-                "incident_ids": ["incident-001"],
             },
             "message": "Validation failed",
         },
@@ -270,8 +267,5 @@ def test_build_operation_observability_context_is_agent_readable() -> None:
         "trace_ids": ["trace-123"],
         "log_ids": ["log-456"],
         "metric_ids": ["metric-789"],
-        "incident_ids": ["incident-001"],
     }
-    assert context["incident"]["status"] == "open"
-    assert context["incident"]["severity"] == "error"
     assert context["retention"]["history_limit"] == 200

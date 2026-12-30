@@ -69,7 +69,7 @@ from phlo_api.v1_contract import WireModel
 router = APIRouter(tags=["v1 admin identity"])
 
 SignedAction = Literal[
-    "incident.resolve",
+    "problem.solve",
     "branch.merge",
     "staging.promote",
     "asset.audit.publish",
@@ -163,7 +163,7 @@ class ServiceAccountCreated(WireModel):
 class SignatureCreate(WireModel):
     action: SignedAction
     target_type: Literal[
-        "incident",
+        "problem",
         "branch",
         "promotion",
         "asset_contract",

@@ -45,7 +45,7 @@ def test_readiness_distinguishes_missing_configuration_location_and_outage(
     assert body["correlation_id"] == response.headers["x-request-id"] == "readiness-proof"
     checks = body["capabilities"]
     assert checks["orchestration"][0]["state"] == "ready"
-    assert checks["incidents"][0]["reason_code"] == "configuration_missing"
+    assert checks["problems"][0]["reason_code"] == "configuration_missing"
     assert checks["query_preview"][0]["reason_code"] == "intentionally_disabled"
     assert (
         client.get("/api/v1/readiness?env=staging").json()["capabilities"]["orchestration"][0][
@@ -229,7 +229,7 @@ def test_storage_schema_outage_and_recovery_without_api_restart(readiness_client
         path = "/api/v1/readiness?env=prod"
         missing = client.get(path)
         assert missing.status_code == 200
-        assert missing.json()["capabilities"]["incidents"][0]["reason_code"] == "schema_missing"
+        assert missing.json()["capabilities"]["problems"][0]["reason_code"] == "schema_missing"
         connection = psycopg2.connect(dsn)
         try:
             with connection, connection.cursor() as cursor:
@@ -239,31 +239,32 @@ def test_storage_schema_outage_and_recovery_without_api_restart(readiness_client
                     "002_query_usage.sql",
                     "003_incident_query_parity.sql",
                     "006_people.sql",
+                    "009_problems.sql",
                 ):
                     cursor.execute((sql_dir / name).read_text(encoding="utf-8"))
                 cursor.execute(
-                    "INSERT INTO phlo.incident (incident_id,env,asset_id,kind,title,status) VALUES ('proof','prod','bronze/orders','schema','Proof','open')"
+                    "INSERT INTO phlo.problem (problem_id,env,kind,about,title,began_at,last_at) VALUES ('proof','prod','report','proof','Proof',now(),now())"
                 )
             ready = client.get(path).json()["capabilities"]
-            assert ready["incidents"][0]["state"] == "ready"
+            assert ready["problems"][0]["state"] == "ready"
             assert ready["query_usage"][0]["state"] == "ready"
             with connection, connection.cursor() as cursor:
-                cursor.execute("SELECT incident_id, title FROM phlo.incident")
+                cursor.execute("SELECT problem_id, title FROM phlo.problem")
                 assert cursor.fetchall() == [("proof", "Proof")]
                 cursor.execute("DROP TABLE phlo.asset_query_usage")
             partial = client.get(path).json()["capabilities"]
-            assert partial["incidents"][0]["state"] == "ready"
+            assert partial["problems"][0]["state"] == "ready"
             assert partial["query_usage"][0]["reason_code"] == "schema_missing"
             monkeypatch.setenv(
                 "PHLO_RUN_EVIDENCE_DB_URL", "postgresql://private:secret@127.0.0.1:1/missing"
             )
             unavailable = client.get(path)
-            incident_check = unavailable.json()["capabilities"]["incidents"][0]
-            assert incident_check["reason_code"] == "backend_unavailable"
-            assert incident_check["remediation"]
+            problem_check = unavailable.json()["capabilities"]["problems"][0]
+            assert problem_check["reason_code"] == "backend_unavailable"
+            assert problem_check["remediation"]
             assert "secret" not in unavailable.text
             assert "postgresql" not in unavailable.text
             monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", dsn)
-            assert client.get(path).json()["capabilities"]["incidents"][0]["state"] == "ready"
+            assert client.get(path).json()["capabilities"]["problems"][0]["state"] == "ready"
         finally:
             connection.close()

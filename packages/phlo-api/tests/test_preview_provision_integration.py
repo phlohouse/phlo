@@ -28,7 +28,7 @@ from trino.auth import BasicAuthentication
 from trino.dbapi import connect
 from trino.exceptions import TrinoQueryError
 
-from phlo_api import incidents
+from phlo_api import database
 from phlo_api.api import v1_query
 from phlo_api.observatory_api.v1_preview import execute_preview
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
@@ -449,7 +449,7 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(
                     )
                     monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_REPLICA", "1")
                     monkeypatch.setenv("PHLO_V1_QUERY_SINGLE_PROCESS", "1")
-                    incidents.initialize_incidents()
+                    database.initialize_database()
                     # The Query page uses the selected engine; this project selects Trino.
                     monkeypatch.setattr(
                         v1_query,

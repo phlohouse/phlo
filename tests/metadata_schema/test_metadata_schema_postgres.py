@@ -291,7 +291,7 @@ def test_new_databases_run_offline_steps_but_pre_ledger_ones_wait(dsn: str) -> N
 def test_api_tables_from_before_the_ledger_need_the_offline_environment_step(
     dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from phlo_api import incidents
+    from phlo_api import database
     from phlo_api.metadata_schema import API
 
     monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", dsn)
@@ -308,20 +308,21 @@ def test_api_tables_from_before_the_ledger_need_the_offline_environment_step(
             "CHECK (env IN ('prod', 'staging'))"
         )
     with pytest.raises(MigrationRequired, match="phlo-api migration 5"):
-        incidents.initialize_incidents()
+        database.initialize_database()
 
     runner = CliRunner()
     applied = runner.invoke(metadata_schema_main, ["--apply", "--backup-confirmed", "--json"])
     assert applied.exit_code == 0, applied.output
-    incidents.initialize_incidents()
+    database.initialize_database()
     with psycopg2.connect(dsn) as connection, connection.cursor() as cursor:
+        # Any environment that the project names can be written about now.
         cursor.execute(
-            "INSERT INTO phlo.incident (incident_id, env, asset_id, kind, title, status) "
-            "VALUES ('new', 'sandbox', 'orders', 'quality', 'New', 'open')"
+            "INSERT INTO phlo.problem (problem_id, env, kind, about, title, began_at, last_at) "
+            "VALUES ('new', 'sandbox', 'report', 'new', 'New', now(), now())"
         )
-        cursor.execute("SELECT incident_id FROM phlo.incident ORDER BY incident_id")
-        assert cursor.fetchall() == [("kept",), ("new",)]
-    assert _rows(dsn, "phlo-api")[-1] == (9, "incident_restart", "applied")
+        cursor.execute("SELECT to_regclass('phlo.incident'), to_regclass('phlo.api_command')")
+        assert cursor.fetchone() == (None, "phlo.api_command")
+    assert _rows(dsn, "phlo-api")[-1] == (10, "problems", "applied")
 
 
 def test_search_path_tables_an_earlier_release_put_in_public_are_kept(dsn: str) -> None:

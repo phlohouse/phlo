@@ -158,10 +158,7 @@ def test_when_a_table_is_late_is_set_where_it_shows(
     assert limit() == (6 * 3600, "code")
     assert "not set here" in _say(client, freshness_hours=0).text
 
-    # It wins over the code, and over a limit kept for one environment.
-    monkeypatch.setattr(
-        v1_assets, "_freshness_policy_inputs", lambda *_: ({MODEL.replace(".", "/"): 60}, None)
-    )
+    # It wins over the code.
     saved = _say(client, freshness_hours=26)
     assert saved.status_code == 200, saved.text
     assert limit() == (26 * 3600, "descriptions")

@@ -52,7 +52,6 @@ from phlo_dagster.framework import assembly
 from phlo_dagster.framework.asset_check_inventory import add_asset_check_inventory
 from phlo_dagster.framework.discovery import discover_user_pipelines
 from phlo_dagster.framework.schema_contracts import maybe_refresh_contracts
-from phlo_dagster.incident_sensor import phlo_incident_signal_sensor
 from phlo_dagster.run_end import noting_run_end
 from phlo_dagster.settings import get_settings
 from phlo_dagster.step_threads import step_thread_executor
@@ -278,7 +277,6 @@ def build_definitions(
         user_defs = dg.Definitions()
     dagster_defs = assembly.collect_dagster_extension_definitions()
     definitions_to_merge = [user_defs]
-    definitions_to_merge.append(dg.Definitions(sensors=[phlo_incident_signal_sensor]))
     from phlo_dagster.alerts_sensor import phlo_alerts_sensor
 
     # Also while alerts are off, so that turning them on needs no restart.

@@ -264,12 +264,11 @@ def test_the_key_that_makes_an_action_happen_once() -> None:
 
 def test_a_merge_notes_who_signed_and_reviewed_it() -> None:
     def noted(**given: Any) -> dict[str, str]:
-        blank = {"signature_id": "s1", "reviewer_subject": None, "incident_id": None}
+        blank = {"signature_id": "s1", "reviewer_subject": None}
         return branches._merge_properties(SimpleNamespace(**blank | given))
 
     assert noted() == {"phlo.signature_id": "s1"}
-    assert noted(reviewer_subject="bob", incident_id="i1") == {
+    assert noted(reviewer_subject="bob") == {
         "phlo.signature_id": "s1",
         "phlo.reviewed_by": "bob",
-        "phlo.incident_id": "i1",
     }

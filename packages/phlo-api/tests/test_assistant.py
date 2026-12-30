@@ -954,7 +954,7 @@ def _open(page: str, of: str = "", now: str = "", show: str = "") -> ToolCall:
         ),
         ("runs", "abcdef123456", "runs/abcdef123456", {"run_id": "r"}, ("r", "run abcdef12")),
         ("changes", "7", "changes/7", {"id": "7"}, ("7", "change 7")),
-        ("incidents", "9", "incidents/9", {"id": "9", "title": "No file"}, ("9", "No file")),
+        ("problems", "9", "problems/9", {"id": "9", "title": "No file"}, ("9", "No file")),
         ("jobs", "daily", "jobs/daily", {"id": "daily"}, ("daily", "the job daily")),
         ("notebooks", "a/b.ipynb", "notebooks/content", {}, ("a/b.ipynb", "b.ipynb")),
     ],

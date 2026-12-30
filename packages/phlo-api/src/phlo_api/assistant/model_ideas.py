@@ -20,7 +20,7 @@ from phlo_api.assistant.asking import TEXT, Asking, answer_shape, many, read_sql
 from phlo_api.assistant.schema_text import KnownTable, known_tables, pick_tables
 from phlo_api.assistant.sql import looked_over, schema_words, tables_named
 from phlo_api.errors import BackendUnavailableError
-from phlo_api.incidents import statements_by_person
+from phlo_api.query_history import statements_by_person
 
 _LOOKED_BACK = timedelta(days=30)
 # Asked less often than this, a query is no habit yet.

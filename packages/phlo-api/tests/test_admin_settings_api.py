@@ -159,8 +159,8 @@ def test_nobody_changes_or_signs_anything_without_signing_in(page, monkeypatch) 
 
 
 _SIGNATURE = {
-    "action": "incident.resolve",
-    "target_type": "incident",
+    "action": "problem.solve",
+    "target_type": "problem",
     "target_id": "i",
     "target_version": "1",
     "justification": "Looked at it",
@@ -202,8 +202,8 @@ def _expected(**changes: Any) -> Any:
     return admin._expected_signature(
         **{
             "actor": "admin-id",
-            "action": "incident.resolve",
-            "target_type": "incident",
+            "action": "problem.solve",
+            "target_type": "problem",
             "target_id": "i",
             "target_version": "1",
         }

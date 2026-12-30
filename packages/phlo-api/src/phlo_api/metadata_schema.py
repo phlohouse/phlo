@@ -8,7 +8,7 @@ from phlo_api.migrations import configurable_environments_ready
 
 API = SchemaComponent(
     name="phlo-api",
-    existing=tables_exist("phlo.incident", "phlo.query_usage_event"),
+    existing=tables_exist("phlo.query_execution", "phlo.incident", "phlo.query_usage_event"),
     steps=(
         sql_step(__file__, 1, "001_incidents.sql", name="incidents"),
         sql_step(__file__, 2, "002_query_usage.sql", name="query_usage"),
@@ -27,6 +27,7 @@ API = SchemaComponent(
         sql_step(__file__, 7, "006_people.sql", name="people"),
         sql_step(__file__, 8, "007_failed_load_read.sql", name="failed_load_read"),
         sql_step(__file__, 9, "008_incident_restart.sql", name="incident_restart"),
+        sql_step(__file__, 10, "009_problems.sql", name="problems"),
     ),
 )
 

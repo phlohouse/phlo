@@ -12,7 +12,7 @@ import pytest
 import test_v1_run_activity as activity_api
 from phlo.capabilities.alerts import AlertEvent
 
-from phlo_api import activity, incidents, notifications
+from phlo_api import activity, database, notifications
 from phlo_api.errors import BackendUnavailableError
 
 DOWN = activity_api.DOWN
@@ -29,8 +29,8 @@ def inbox(lakehouse, monkeypatch):
     someone = SimpleNamespace(
         subject="u-1", email="ana@example.com", principal_type="user", groups=()
     )
-    monkeypatch.setattr(incidents, "get_request_principal", lambda _: someone)
-    monkeypatch.setattr(notifications, "_notification_candidates", lambda *_: [])
+    monkeypatch.setattr(database, "get_request_principal", lambda _: someone)
+    monkeypatch.setattr(notifications, "_problem_events", lambda *_, **__: [])
     monkeypatch.setattr(notifications, "_read_until", lambda *_: read)
     monkeypatch.setattr(notifications.inbox, "kept", lambda _root: [])
 
@@ -259,7 +259,7 @@ def test_what_someone_turned_off_is_no_news_until_it_is_on_again(
     assert inbox.show()["unread"] == 3
 
 
-def test_incidents_still_show_when_the_runs_cannot_be_read(inbox, raised, monkeypatch) -> None:
+def test_alerts_still_show_when_the_runs_cannot_be_read(inbox, raised, monkeypatch) -> None:
     async def away(*_: Any) -> None:
         raise BackendUnavailableError("The orchestrator is away.")
 
@@ -271,7 +271,7 @@ def test_incidents_still_show_when_the_runs_cannot_be_read(inbox, raised, monkey
 
 
 def test_nothing_is_read_for_someone_who_is_not_signed_in(inbox, monkeypatch) -> None:
-    monkeypatch.setattr(incidents, "get_request_principal", lambda _: None)
+    monkeypatch.setattr(database, "get_request_principal", lambda _: None)
 
     async def never(*_: Any) -> None:
         pytest.fail("runs were read before the caller was known")

@@ -538,24 +538,18 @@ async def _read_inventory(
         asset.id: _column_names(node, target.nessie_ref)
         for asset, node in zip(assets, nodes, strict=True)
     }
-    try:
-        policies, defaults = await run_sync(v1_assets._freshness_policy_inputs, request, env)
-    except BackendUnavailableError:
-        # How often each table should load is declared with it. Limits changed in Observatory are
-        # in a database that may be down, and what failed must be readable then most of all.
-        logger.warning("freshness_limits_unavailable", exc_info=True)
-        policies, defaults = {}, None
+    defaults = await run_sync(v1_assets._freshness_defaults)
     moment = datetime.now(UTC)
     feeds: dict[str, list[str]] = defaultdict(list)
     for asset in assets:
         for parent in asset.dependencies:
             feeds["/".join(parent)].append(asset.id)
-    limits = {asset.id: v1_assets.freshness_limit(asset, policies, defaults) for asset in assets}
+    limits = {asset.id: v1_assets.freshness_limit(asset, defaults) for asset in assets}
     return {
         asset.id: Table(
             domain=asset.domain or NO_DOMAIN,
             owner=asset.owner,
-            late=v1_assets._freshness_state(asset, policies, defaults, moment)[0] == "stale",
+            late=v1_assets._freshness_state(asset, defaults, moment)[0] == "stale",
             # Some engines keep no history an environment can be shown; the
             # table's own latest snapshot also says that it has been loaded.
             loaded=(asset.last_materialization_at or asset.freshness_observed_at) is not None,

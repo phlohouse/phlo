@@ -146,19 +146,19 @@ def test_shared_query_history_is_durable_bounded_ref_scoped_and_keeps_results_pr
 
     from testcontainers.community.postgres import PostgresContainer
 
-    from phlo_api import incidents
+    from phlo_api import database, query_history
 
     client, _ = query_api
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
-        incidents.initialize_incidents()
+        database.initialize_database()
         for query_id, actor, env, ref in (
             ("prod-1", "alice", "prod", "main"),
             ("staging-1", "bob", "staging", "candidate"),
             ("old-ref", "alice", "prod", "previous"),
             ("prod-2", "bob", "prod", "main"),
         ):
-            incidents.persist_query_execution(
+            query_history.persist_query_execution(
                 query_id=query_id,
                 actor=actor,
                 env=env,
@@ -1074,7 +1074,7 @@ def test_the_query_routes_answer_looks(query_api):
 
 
 def test_an_answer_that_could_not_be_kept_is_still_shown(query_api, monkeypatch):
-    from phlo_api import incidents
+    from phlo_api import query_history
 
     client, _ = query_api
 
@@ -1085,7 +1085,7 @@ def test_an_answer_that_could_not_be_kept_is_still_shown(query_api, monkeypatch)
         raise OSError("disk full")
 
     monkeypatch.setattr(v1_query, "get_process_settings", Settings)
-    monkeypatch.setattr(incidents, "persist_query_execution", full)
+    monkeypatch.setattr(query_history, "persist_query_execution", full)
     asked = client.post("/api/v1/queries?env=prod", json={"sql": "SELECT id FROM a.b"})
     result = _wait_for_result(client, asked.json()["id"])
     assert (result["status"], result["evidence_available"]) == ("completed", False)

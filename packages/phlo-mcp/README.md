@@ -27,7 +27,7 @@ uv pip install -e packages/phlo-mcp
 | See branches, held runs and access | `list_branches`, `diff_branch`, `list_checked_runs`, `get_table_access` |
 | Find tables that were dropped | `list_dropped_tables` |
 | Read SQL models and their changes | `list_models`, `get_model_source`, `list_model_changes`, `get_model_change` |
-| Follow incidents and schedules | `list_incidents`, `get_incident`, `list_schedules` |
+| Follow problems and schedules | `list_problems`, `get_problem`, `list_schedules` |
 | Check the platform | `get_platform_health`, `get_service_status`, `get_recent_alerts`, `get_dashboard_links`, `get_logs_query_link`, `get_metrics_query_link`, `list_operations`, `get_operation_context`, `run_doctor`, `lint_project` |
 | Read traces | `get_run_trace_spans`, `get_trace_spans`, `render_trace_spans_tree`, `get_asset_materialization_trace`, `render_materialization_trace_tree`, `render_run_trace_tree` |
 
@@ -135,7 +135,7 @@ Resource URIs are read-only and deterministic so MCP clients can attach phlo
 runtime context without invoking parameterized tools.
 `phlo://runtime/operations/{operation_id}` returns the same v1 operation
 observability contract exposed by `phlo-api`, including stable operation, trace,
-log, metric, and incident identifiers.
+log and metric identifiers.
 
 When real spans are available, rendered trees include:
 - span kind

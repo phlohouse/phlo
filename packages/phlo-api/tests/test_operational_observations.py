@@ -15,13 +15,13 @@ from phlo.infrastructure.utils import stack_name
 from phlo.plugins import observatory_settings as storage
 from phlo.plugins.compose.native import forget_stopped, note_stopped
 from phlo_alerting import alert_sink, manager
-from phlo_alerting.manager import Alert, AlertDestination, AlertManager
+from phlo_alerting.manager import AlertManager
 from phlo_nessie import event_source as nessie_events
 from pydantic import ValidationError
 
 from phlo_api.api import v1, v1_assets
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
-from phlo_api.observatory_api import observatory_services, settings
+from phlo_api.observatory_api import observatory_services
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth
 from phlo_api.observatory_api.service_payloads import DockerInspectContainer
 from phlo_api.v1_contract import EnvironmentTarget, ServiceSnapshot
@@ -63,76 +63,6 @@ def test_current_revision_and_strict_validation(saved_settings):
     saved_settings({"maintenance.orphan_cleanup": "whenever"})
     with pytest.raises(storage.StorageCorruptionError):
         storage.get_operational_settings()
-
-
-class ControlledDestination(AlertDestination):
-    def __init__(self, confirmed=True):
-        self.confirmed = confirmed
-        self.calls = []
-
-    def send(self, alert):
-        self.calls.append(alert)
-        return self.confirmed
-
-
-def test_notification_routes_confirm_all_and_retry_only_unconfirmed(saved_settings, monkeypatch):
-    monkeypatch.setenv(
-        "PHLO_V1_ENVIRONMENTS",
-        json.dumps({"staging": {"dagster_location": "code", "nessie_ref": "candidate"}}),
-    )
-    saved_settings({"alerts.notify_owners": True, "alerts.notify_consumers": True})
-    registry = AlertManager()
-    qa = ControlledDestination()
-    owner = ControlledDestination(False)
-    consumer = ControlledDestination()
-    for name, destination in (
-        ("qa_email", qa),
-        ("owner:qa-owner", owner),
-        ("consumer:raw/readings", consumer),
-    ):
-        registry.register_destination(name, destination)
-    monkeypatch.setattr(manager, "_alert_manager", registry)
-    routes = {
-        name: alert_sink.AlertManagerSink([destination])
-        for name, destination in (
-            ("qa", "qa_email"),
-            ("owner:qa-owner", "owner:qa-owner"),
-            ("consumer:raw/readings", "consumer:raw/readings"),
-        )
-    }
-    monkeypatch.setattr(
-        settings,
-        "resolve_capability",
-        lambda kind, name: SimpleNamespace(provider=routes[name]) if name in routes else None,
-    )
-    settings.preflight_incident_notification(notify_qa=True)
-    payload = {
-        "env": "staging",
-        "incident_id": "inc-9",
-        "effect_id": "eff-17",
-        "severity": "high",
-        "owner": "qa-owner",
-        "asset_ids": ["raw/readings"],
-        "notify_qa": True,
-    }
-    with pytest.raises(settings.NotificationDeliveryError):
-        settings.send_incident_notification(None, **payload)
-    assert len(qa.calls) == 1 and len(owner.calls) == 1 and not consumer.calls
-    owner.confirmed = True
-    assert settings.send_incident_notification(None, **payload) is True
-    assert len(qa.calls) == 1 and len(owner.calls) == 2 and len(consumer.calls) == 1
-    assert settings.send_incident_notification(None, **payload) is True
-    assert len(owner.calls) == 2
-    actual = qa.calls[0]
-    assert actual.run_id == "staging:eff-17"
-    assert actual.error_message == "incident-effect:staging:eff-17"
-    assert json.loads(actual.message) == payload
-    assert actual.severity.value == "error"
-    routes.clear()
-    with pytest.raises(settings.NotificationUnavailableError):
-        settings.preflight_incident_notification(notify_qa=True)
-    # Explicit routes must never receive general hook notifications.
-    assert registry.send(Alert(title="other", message="other")) is False
 
 
 def test_alert_adapter_consumes_chat_without_mutating_provider(saved_settings, monkeypatch):
@@ -192,13 +122,12 @@ def test_freshness_precedence_boundaries_future_and_missing():
     assets = [
         asset("default", now - timedelta(minutes=10), layer="bronze"),
         asset("declared", now - timedelta(seconds=61), sla=60),
-        asset("override", now - timedelta(seconds=61), sla=600),
         asset("missing", sla=60),
         asset("unclassified", now),
         asset("future", now + timedelta(seconds=1), sla=60),
     ]
-    counts = v1_assets._count_freshness(assets, {"override": 60}, defaults, now)
-    assert counts.model_dump() == {"fresh": 1, "stale": 2, "unknown": 3}
+    counts = v1_assets._count_freshness(assets, defaults, now)
+    assert counts.model_dump() == {"fresh": 1, "stale": 1, "unknown": 3}
     node = {
         "assetKey": {"path": ["reading"]},
         "groupName": "registry",
@@ -236,12 +165,12 @@ def test_snapshot_freshness_is_separate_from_failed_or_missing_materialization()
 
     # Both assets have no materialization evidence; freshness comes only from
     # the snapshot observation, so a missing/failed run cannot inherit it.
-    assert v1_assets._count_freshness([snapshot], {}, None, now).model_dump() == {
+    assert v1_assets._count_freshness([snapshot], None, now).model_dump() == {
         "fresh": 1,
         "stale": 0,
         "unknown": 0,
     }
-    assert v1_assets._count_freshness([failed_run], {}, None, now).stale == 1
+    assert v1_assets._count_freshness([failed_run], None, now).stale == 1
 
 
 def test_snapshot_freshness_rejects_future_invalid_and_missing_evidence():
@@ -262,9 +191,9 @@ def test_snapshot_freshness_rejects_future_invalid_and_missing_evidence():
         asset("no-snapshot", sla=60, freshness_source=None, freshness_reason="no_observation"),
     ]
     assert [
-        v1_assets._apply_asset_freshness(item, {}, None, now).freshness_reason for item in assets
+        v1_assets._apply_asset_freshness(item, None, now).freshness_reason for item in assets
     ] == ["future_observation", "invalid_observation", "no_observation"]
-    assert v1_assets._count_freshness(assets, {}, None, now).unknown == 3
+    assert v1_assets._count_freshness(assets, None, now).unknown == 3
 
 
 def test_aggregate_snapshot_reads_are_bounded_and_leave_the_remainder_unknown(monkeypatch):
@@ -293,7 +222,7 @@ def test_aggregate_snapshot_reads_are_bounded_and_leave_the_remainder_unknown(mo
     assert enriched[0].freshness_source == "iceberg_snapshot"
     assert enriched[1].freshness_source is None
     assert enriched[1].freshness_reason == "catalog_unavailable"
-    assert v1_assets._count_freshness(enriched, {}, None, now).model_dump() == {
+    assert v1_assets._count_freshness(enriched, None, now).model_dump() == {
         "fresh": 1,
         "stale": 0,
         "unknown": 1,

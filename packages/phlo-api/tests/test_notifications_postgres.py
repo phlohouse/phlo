@@ -7,8 +7,24 @@ import pytest
 from starlette.requests import Request
 from testcontainers.community.postgres import PostgresContainer
 
-from phlo_api import incidents, notifications
+from phlo_api import database, notifications
 from phlo_api.activity import FailureReason
+
+
+def _problem(cur, identity, env="prod", taker=None):
+    cur.execute(
+        "INSERT INTO phlo.problem(problem_id,env,kind,about,title,asset_ids,taker,began_at,last_at)"
+        " VALUES (%s,%s,'report',%s,'Wrong',jsonb_build_array(%s::text),%s,now(),now())",
+        (identity, env, identity, identity, taker),
+    )
+
+
+def _event(cur, identity, problem, env="prod", at=None):
+    cur.execute(
+        "INSERT INTO phlo.problem_event(event_id,problem_id,env,actor,kind,occurred_at)"
+        " VALUES (%s,%s,%s,'sam','noted',coalesce(%s,now()))",
+        (identity, problem, env, at),
+    )
 
 
 def _listed(request, env, view, limit, after=None, *, unread_only=False, loads=()):
@@ -21,7 +37,7 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
         subject = {"value": "alice"}
         monkeypatch.setattr(
-            incidents,
+            database,
             "get_request_principal",
             lambda request: SimpleNamespace(
                 subject=subject["value"],
@@ -29,27 +45,20 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
                 email=f"{subject['value']}@example.com",
             ),
         )
-        monkeypatch.setattr(notifications, "_visible", lambda request, incident_id: True)
-        incidents.initialize_incidents()
-        incidents.initialize_incidents()
-        with incidents._transaction() as connection, connection.cursor() as cur:
+        database.initialize_database()
+        database.initialize_database()
+        with database.transaction() as connection, connection.cursor() as cur:
             for identity, env, owner in [
                 ("assigned", "prod", "alice"),
                 ("watched", "prod", "bob"),
                 ("other", "staging", "alice"),
             ]:
-                cur.execute(
-                    "INSERT INTO phlo.incident(incident_id,env,asset_id,kind,title,status,owner) VALUES (%s,%s,%s,'audit','Real incident','open',%s)",
-                    (identity, env, identity, owner),
-                )
-                cur.execute(
-                    "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload) VALUES (%s,%s,%s,'sensor','signal','{}')",
-                    (f"event-{identity}", identity, env),
-                )
+                _problem(cur, identity, env, owner)
+                _event(cur, f"event-{identity}", identity, env)
             cur.execute(
-                "INSERT INTO phlo.incident_subscription(env,incident_id,subject) VALUES ('prod','watched','alice')"
+                "INSERT INTO phlo.problem_watcher(env,problem_id,subject) VALUES ('prod','watched','alice')"
             )
-            cur.execute("INSERT INTO phlo.person(subject,name) VALUES ('sensor','sam@example.com')")
+            cur.execute("INSERT INTO phlo.person(subject,name) VALUES ('sam','sam@example.com')")
         request = Request(
             {
                 "type": "http",
@@ -69,21 +78,17 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
         assert [item.id for item in assigned.items] == ["event-assigned"]
         assert [item.id for item in watching.items] == ["event-watched"]
         assert [(item.actor, item.actor_name) for item in watching.items] == [
-            ("sensor", "sam@example.com")
+            ("sam", "sam@example.com")
         ]
         notifications.v1_notifications_read(
             request, notifications.NotificationReadInput(event_ids=["event-assigned"]), "prod"
         )
-        incidents.initialize_incidents()
+        database.initialize_database()
         assert _listed(request, "prod", "for_you", 100).items[0].read
         subject["value"] = "bob"
         bob = _listed(request, "prod", "all", 100)
         assert all(not item.read for item in bob.items)
-        assert (
-            notifications.v1_incident_subscription(request, "watched", "prod").subscribed is False
-        )
         subject["value"] = "alice"
-        assert notifications.v1_incident_subscription(request, "watched", "prod").subscribed is True
         with pytest.raises(Exception) as denied:
             notifications.v1_notifications_read(
                 request, notifications.NotificationReadInput(event_ids=["event-other"]), "prod"
@@ -92,26 +97,20 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
 
 
 @pytest.mark.integration
-def test_notification_backlog_keysets_unread_filter_and_denied_scan_continuation(monkeypatch):
+def test_a_long_list_goes_on_where_it_stopped(monkeypatch):
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
         actor = SimpleNamespace(subject="alice", principal_type="user", email="alice@example.com")
-        monkeypatch.setattr(incidents, "get_request_principal", lambda request: actor)
-        monkeypatch.setattr(
-            notifications, "_visible", lambda request, incident_id: incident_id != "hidden"
-        )
-        incidents.initialize_incidents()
-        with incidents._transaction() as connection, connection.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO phlo.incident(incident_id,env,asset_id,kind,title,status,owner) VALUES (%s,'prod',%s,'audit',%s,'open','alice')",
-                [("visible", "asset", "Visible"), ("hidden", "secret", "Private")],
-            )
-            cur.executemany(
-                "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload,occurred_at) VALUES (%s,'visible','prod','sensor','signal','{}',now())",
-                [(f"event-{index:03d}",) for index in range(150)],
-            )
+        monkeypatch.setattr(database, "get_request_principal", lambda request: actor)
+        database.initialize_database()
+        with database.transaction() as connection, connection.cursor() as cur:
+            _problem(cur, "one", taker="alice")
+            cur.execute("SELECT now()")
+            [at] = cur.fetchone()
+            for index in range(150):
+                _event(cur, f"event-{index:03d}", "one", at=at)
             cur.execute(
-                "INSERT INTO phlo.incident_notification_read(env,subject,event_id) SELECT 'prod','alice',event_id FROM phlo.incident_event ORDER BY event_id DESC LIMIT 100"
+                "INSERT INTO phlo.problem_event_read(env,subject,event_id) SELECT 'prod','alice',event_id FROM phlo.problem_event ORDER BY event_id DESC LIMIT 100"
             )
         request = Request(
             {
@@ -162,17 +161,6 @@ def test_notification_backlog_keysets_unread_filter_and_denied_scan_continuation
         assert invalid_actor.value.status_code == 400
         actor.subject = "alice"
 
-        with incidents._transaction() as connection, connection.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload,occurred_at) VALUES (%s,'hidden','prod','sensor','signal','{}',now()+interval '1 minute')",
-                [(f"hidden-{index:03d}",) for index in range(201)],
-            )
-        denied_page = _listed(request, "prod", "all", 100)
-        assert denied_page.items == [] and denied_page.next_cursor and denied_page.truncated
-        visible_page = _listed(request, "prod", "all", 100, denied_page.next_cursor)
-        assert len(visible_page.items) == 100
-        assert all(item.incident_id == "visible" for item in visible_page.items)
-
 
 def _load(began, last, *, standing=True, reason_id="0123456789ab"):
     reason = FailureReason(
@@ -214,20 +202,13 @@ def test_a_failed_load_is_read_until_it_starts_to_fail_anew(monkeypatch):
     with PostgresContainer("postgres:18-alpine", password="test") as postgres:
         monkeypatch.setenv("PHLO_RUN_EVIDENCE_DB_URL", postgres.get_connection_url(driver=None))
         actor = SimpleNamespace(subject="alice", principal_type="user", email="alice@example.com")
-        monkeypatch.setattr(incidents, "get_request_principal", lambda request: actor)
-        monkeypatch.setattr(notifications, "_visible", lambda request, incident_id: True)
-        incidents.initialize_incidents()
+        monkeypatch.setattr(database, "get_request_principal", lambda request: actor)
+        database.initialize_database()
         now = datetime.now(UTC)
-        with incidents._transaction() as connection, connection.cursor() as cur:
-            cur.execute(
-                "INSERT INTO phlo.incident(incident_id,env,asset_id,kind,title,status,owner)"
-                " VALUES ('one','prod','orders','audit','Wrong','open','alice')"
-            )
-            cur.executemany(
-                "INSERT INTO phlo.incident_event(event_id,incident_id,env,actor,kind,payload,occurred_at)"
-                " VALUES (%s,'one','prod','sensor','signal','{}',%s)",
-                [("newer", now - timedelta(hours=1)), ("older", now - timedelta(hours=3))],
-            )
+        with database.transaction() as connection, connection.cursor() as cur:
+            _problem(cur, "one", taker="alice")
+            _event(cur, "newer", "one", at=now - timedelta(hours=1))
+            _event(cur, "older", "one", at=now - timedelta(hours=3))
             cur.execute(
                 "INSERT INTO phlo.failed_load_read VALUES ('prod','alice','ffffffffffff',%s)",
                 (now - timedelta(days=40),),
@@ -287,6 +268,6 @@ def test_a_failed_load_is_read_until_it_starts_to_fail_anew(monkeypatch):
         assert item(again).read
         actor.subject = "bob"
         assert not item(load).read
-        with incidents._transaction() as connection, connection.cursor() as cur:
+        with database.transaction() as connection, connection.cursor() as cur:
             cur.execute("SELECT reason_id FROM phlo.failed_load_read")
             assert cur.fetchall() == [("0123456789ab",)]

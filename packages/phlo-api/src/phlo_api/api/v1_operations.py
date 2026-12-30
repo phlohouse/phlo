@@ -55,14 +55,6 @@ class OperationIdentifiers(WireModel):
     trace_ids: list[str]
     log_ids: list[str]
     metric_ids: list[str]
-    incident_ids: list[str]
-
-
-class OperationIncident(BaseModel):
-    status: Literal["open", "resolved"]
-    severity: str
-    message: str | None
-    incident_ids: list[str]
 
 
 class OperationRetention(WireModel):
@@ -74,7 +66,6 @@ class OperationAgentContext(BaseModel):
     schema_version: Literal["phlo.operation_observability.v1"]
     operation: OperationSummary
     identifiers: OperationIdentifiers
-    incident: OperationIncident
     retention: OperationRetention
     metadata: dict[str, Any]
     related: list[ObservatoryResourceRef]

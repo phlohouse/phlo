@@ -28,7 +28,6 @@ from phlo_api import security_manifest
 from phlo_api.api import v1, v1_assets
 from phlo_api.api.v1_audit_proposals import AssetAuditProposalRequest, generate_check_file
 from phlo_api.api.v1_git_review import AssetAuditDraftPullRequest
-from phlo_api.incidents import IncidentStatsResponse
 from phlo_api.main import app
 from phlo_api.v1_contract import EnvironmentTarget, ServiceSnapshot
 
@@ -100,9 +99,9 @@ def client(monkeypatch):
     monkeypatch.setattr(security_manifest, "get_request_principal", lambda request: auth)
     monkeypatch.setattr(v1_assets, "get_request_principal", lambda request: auth)
     monkeypatch.setattr(v1, "get_request_principal", lambda request: auth)
-    from phlo_api import incidents
+    from phlo_api import database
 
-    monkeypatch.setattr(incidents, "get_request_principal", lambda request: auth)
+    monkeypatch.setattr(database, "get_request_principal", lambda request: auth)
     monkeypatch.setattr(
         security_manifest,
         "resolve_request_principal",
@@ -248,57 +247,25 @@ def test_identity_and_environment_scoped_services(client):
         assert ("service.read", f"env={env}", env) in decisions
 
 
-def test_incident_routes_are_enforced_even_when_legacy_authorization_is_optional(client):
+def test_problems_and_reports_need_a_yes_for_their_environment(client):
     http, decisions, _, _, backend = client
+    report = {"asset_id": "orders", "title": "Refunds look doubled"}
+    key = {"Idempotency-Key": "one-report"}
     backend.explain_decision = lambda principal, action, resource, context: AuthorizationDecision(
         allowed=False, reason_code="explicit_deny"
     )
-    denied = http.get("/api/v1/incidents?env=prod")
-    assert denied.status_code == 403
-    assert http.get("/api/v1/incident-policies?env=prod").status_code == 403
+    assert http.get("/api/v1/problems?env=prod").status_code == 403
+    assert http.post("/api/v1/problems?env=prod", json=report, headers=key).status_code == 403
 
     backend.explain_decision = lambda principal, action, resource, context: (
         decisions.append((action, resource.resource_id, context.environment))
         or AuthorizationDecision(allowed=True, reason_code="explicit_allow")
     )
-    unavailable = http.get("/api/v1/assets/orders/incident-policy?env=staging")
-    assert unavailable.status_code == 503
-    assert ("asset.read", "env=staging|asset_id=orders", "staging") in decisions
-    unavailable_policies = http.get("/api/v1/incident-policies?env=prod")
-    assert unavailable_policies.status_code == 503
-    assert ("asset.read", "env=prod", "prod") in decisions
-
-
-def test_incident_signal_write_requires_asset_policy_for_selected_environment(client):
-    http, decisions, _, _, backend = client
-    payload = {
-        "asset_id": "warehouse.orders",
-        "kind": "failed_check",
-        "title": "Orders check failed",
-        "evidence": {"check_name": "orders.pk", "dagster_run_id": "run-1"},
-        "evidence_id": "dagster-check:prod-location:73",
-    }
-    backend.explain_decision = lambda principal, action, resource, context: AuthorizationDecision(
-        allowed=False, reason_code="explicit_deny"
-    )
-    denied = http.post(
-        "/api/v1/incidents?env=prod",
-        json=payload,
-        headers={"Idempotency-Key": payload["evidence_id"]},
-    )
-    assert denied.status_code == 403
-
-    backend.explain_decision = lambda principal, action, resource, context: (
-        decisions.append((action, resource.resource_id, context.environment))
-        or AuthorizationDecision(allowed=True, reason_code="explicit_allow")
-    )
-    unavailable = http.post(
-        "/api/v1/incidents?env=staging",
-        json=payload,
-        headers={"Idempotency-Key": payload["evidence_id"]},
-    )
-    assert unavailable.status_code == 503
-    assert ("asset.manage", "env=staging|asset_id=warehouse.orders", "staging") in decisions
+    decisions.clear()
+    # Who may read a table may say that something is wrong with it.
+    answer = http.post("/api/v1/problems?env=staging", json=report, headers=key)
+    assert answer.status_code == 503
+    assert {(action, env) for action, _, env in decisions} == {("asset.read", "staging")}
 
 
 def test_invalid_selection_missing_identity_policy_and_mapping_fail_closed(client):
@@ -562,8 +529,6 @@ def test_overview_inventory_excludes_uncorrelated_legacy_history_before_validati
     client, monkeypatch
 ):
 
-    from phlo_api import incidents
-
     http, *_ = client
     old_runs = [
         {"runId": f"legacy-{index}", "status": "SUCCESS", "tags": [], "repositoryOrigin": None}
@@ -609,16 +574,6 @@ def test_overview_inventory_excludes_uncorrelated_legacy_history_before_validati
         return []
 
     monkeypatch.setattr(v1_assets, "_assets", empty_assets)
-    monkeypatch.setattr(
-        incidents,
-        "incident_stats",
-        lambda _request, env: IncidentStatsResponse(env=env, counts={}),
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda *_args, **_kwargs: SimpleNamespace(items=[], next_cursor=None),
-    )
     monkeypatch.setattr(v1_assets, "get_operational_settings", lambda: None)
     overview = http.get("/api/v1/overview?env=prod")
     assert overview.status_code == 200, overview.text
@@ -826,9 +781,6 @@ def test_assets_are_location_scoped_paginated_and_authorized(client, monkeypatch
 
 @pytest.mark.parametrize("path", ["assets", "overview", "sources", "layers"])
 def test_missing_code_location_is_unavailable_not_an_empty_inventory(client, monkeypatch, path):
-    from types import SimpleNamespace
-
-    from phlo_api import incidents
 
     http, *_ = client
     response = _asset_inventory_response([])
@@ -843,14 +795,6 @@ def test_missing_code_location_is_unavailable_not_an_empty_inventory(client, mon
         return response
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
-    monkeypatch.setattr(
-        incidents, "incident_stats", lambda request, env: IncidentStatsResponse(env=env, counts={})
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda *args, **kwargs: SimpleNamespace(items=[], next_cursor=None),
-    )
     missing = http.get(f"/api/v1/{path}?env=prod")
     assert missing.status_code == 503, missing.text
     # An existing, successfully loaded empty location is still a valid empty workspace.
@@ -947,8 +891,6 @@ def test_sources_include_declared_ingestion_without_disabling_materialization(
 def test_shared_asset_key_preserves_verified_repository_history(client, monkeypatch):
     from types import SimpleNamespace
 
-    from phlo_api import incidents
-
     http, _, _, _, _ = client
     nodes = [
         {
@@ -1028,14 +970,9 @@ def test_shared_asset_key_preserves_verified_repository_history(client, monkeypa
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     monkeypatch.setattr(
-        incidents, "incident_stats", lambda request, env: IncidentStatsResponse(env=env, counts={})
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda request, env, limit, cursor: SimpleNamespace(
-            items=[{"asset_id": "orders", "freshness_sla_seconds": 60}], next_cursor=None
-        ),
+        v1_assets,
+        "get_operational_settings",
+        lambda: SimpleNamespace(freshness_sla_seconds=lambda layer: 60),
     )
     response = http.get("/api/v1/assets?env=prod")
     assert response.status_code == 200
@@ -1083,8 +1020,6 @@ def test_asset_and_overview_require_location_success_and_unpartitioned_evidence(
 ):
     from types import SimpleNamespace
 
-    from phlo_api import incidents
-
     http, *_ = client
     current_location = "production_jobs" if env == "prod" else "testing_jobs"
     observed_at = datetime.now(UTC).replace(microsecond=0)
@@ -1130,16 +1065,9 @@ def test_asset_and_overview_require_location_success_and_unpartitioned_evidence(
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     monkeypatch.setattr(
-        incidents,
-        "incident_stats",
-        lambda request, selected: IncidentStatsResponse(env=selected, counts={}),
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda request, selected, limit, cursor: SimpleNamespace(
-            items=[{"asset_id": "orders", "freshness_sla_seconds": 60}], next_cursor=None
-        ),
+        v1_assets,
+        "get_operational_settings",
+        lambda: SimpleNamespace(freshness_sla_seconds=lambda layer: 60),
     )
 
     listed = http.get(f"/api/v1/assets?env={env}")
@@ -2592,9 +2520,6 @@ def test_latest_backfill_fails_closed_on_empty_oversized_or_wrong_location(
 def test_check_definitions_require_repository_local_uniqueness_proof(
     client, monkeypatch, local_checks, foreign_checks, available
 ):
-    from types import SimpleNamespace
-
-    from phlo_api import incidents
 
     http, *_ = client
     nodes = [
@@ -2636,14 +2561,6 @@ def test_check_definitions_require_repository_local_uniqueness_proof(
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     monkeypatch.setattr(v1, "_runs", lambda *args: asyncio.sleep(0, result={}))
-    monkeypatch.setattr(
-        incidents, "incident_stats", lambda request, env: IncidentStatsResponse(env=env, counts={})
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda *args, **kwargs: SimpleNamespace(items=[], next_cursor=None),
-    )
     direct = http.get("/api/v1/assets/shared/checks?env=prod")
     assert direct.status_code == (200 if available else 503), direct.text
     overview = http.get("/api/v1/overview?env=prod")
@@ -2848,7 +2765,6 @@ def test_local_check_export_resolves_duplicate_repository_keys_and_scopes_histor
     client, monkeypatch
 ):
     import hashlib
-    from types import SimpleNamespace
 
     http, *_ = client
     key = ["shared"]
@@ -2935,19 +2851,7 @@ def test_local_check_export_resolves_duplicate_repository_keys_and_scopes_histor
         raise AssertionError("unexpected Dagster query")
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
-    from phlo_api import incidents
-
     monkeypatch.setattr(v1, "_runs", lambda *args: asyncio.sleep(0, result={}))
-    monkeypatch.setattr(
-        incidents,
-        "incident_stats",
-        lambda request, env: IncidentStatsResponse(env=env, counts={"open": 0}),
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda *args, **kwargs: SimpleNamespace(items=[], next_cursor=None),
-    )
     prod = http.get("/api/v1/assets/shared/checks?env=prod")
     staging = http.get("/api/v1/assets/shared/checks?env=staging")
     assert prod.status_code == staging.status_code == 200, (
@@ -3167,7 +3071,7 @@ def test_asset_run_history_uses_asset_selection_location_and_feed_cursor(client,
     assert http.get("/api/v1/assets/warehouse/orders/runs?env=prod").status_code == 503
 
 
-def test_overview_uses_incident_and_explicit_sla_evidence(client, monkeypatch):
+def test_overview_counts_problems_and_late_tables(client, monkeypatch):
     from types import SimpleNamespace
 
     http, _, _, _, _ = client
@@ -3209,27 +3113,19 @@ def test_overview_uses_incident_and_explicit_sla_evidence(client, monkeypatch):
             )
         return _asset_inventory_response(nodes)
 
-    from phlo_api import incidents
-
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     monkeypatch.setattr(
-        incidents,
-        "incident_stats",
-        lambda request, env: IncidentStatsResponse(env=env, counts={"open": 2}),
+        v1_assets,
+        "get_operational_settings",
+        lambda: SimpleNamespace(freshness_sla_seconds=lambda layer: 60),
     )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda request, env, limit, cursor: SimpleNamespace(
-            items=[{"asset_id": "orders", "freshness_sla_seconds": 60}], next_cursor=None
-        ),
-    )
+    monkeypatch.setattr("phlo_api.api.v1_assets.open_problems", lambda env: {"load": 2})
     response = http.get("/api/v1/overview?env=prod")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["asset_count"] == 2
     assert body["materialized_asset_count"] == 1
-    assert body["incident_counts"] == {"open": 2}
+    assert body["open_problems"] == {"load": 2}
     assert body["freshness_counts"] == {"fresh": 0, "stale": 1, "unknown": 1}
     assert body["run_status_counts"] == {"STARTED": 1}
     assert body["run_history_truncated"] is False
@@ -3244,7 +3140,6 @@ def test_overview_uses_incident_and_explicit_sla_evidence(client, monkeypatch):
 def test_overview_check_counts_are_location_scoped_and_exclude_runless(
     client, monkeypatch, tmp_path
 ):
-    from types import SimpleNamespace
 
     http, *_ = client
     nodes = [
@@ -3339,21 +3234,10 @@ def test_overview_check_counts_are_location_scoped_and_exclude_runless(
             }
         raise AssertionError("unexpected Dagster query")
 
-    from phlo_api import incidents
     from phlo_api.api import v1
 
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
     monkeypatch.setattr(v1, "_runs", lambda location, ref: asyncio.sleep(0, result={}))
-    monkeypatch.setattr(
-        incidents,
-        "incident_stats",
-        lambda request, env: IncidentStatsResponse(env=env, counts={"open": 0}),
-    )
-    monkeypatch.setattr(
-        incidents,
-        "list_asset_incident_policies",
-        lambda request, env, limit, cursor: SimpleNamespace(items=[], next_cursor=None),
-    )
 
     response = http.get("/api/v1/overview?env=prod")
     assert response.status_code == 200, response.text

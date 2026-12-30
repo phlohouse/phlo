@@ -185,7 +185,6 @@ def test_operation_agent_context_returns_versioned_investigation_context(observa
     assert body["schema_version"] == "phlo.operation_observability.v1"
     assert body["operation"]["id"] == "ns/op-1"
     assert body["identifiers"]["trace_ids"] == ["trace-ns/op-1"]
-    assert body["incident"]["status"] == "open"
     assert body["logs"] == [] and body["related"] == []
     missing = client.get("/api/v1/operations/absent/agent-context")
     assert missing.status_code == 404

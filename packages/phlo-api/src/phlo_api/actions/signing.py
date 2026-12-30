@@ -71,13 +71,15 @@ async def _promote(request: Request, given: Arguments) -> _ToSign:
     )
 
 
-async def _resolve(_request: Request, given: Arguments) -> _ToSign:
+async def _solve(request: Request, given: Arguments) -> _ToSign:
+    problem = await _problem(request, given)
     return _ToSign(
-        "incident.resolve",
-        "incident",
-        f"{given['env']}:{given['incident_id']}",
-        str(given.get("version") or ""),
+        "problem.solve", "problem", f"{given['env']}:{given['problem_id']}", problem["version"]
     )
+
+
+async def _problem(request: Request, given: Arguments) -> dict[str, Any]:
+    return await _read(request, "problem", {name: given[name] for name in ("env", "problem_id")})
 
 
 async def _publish_check(request: Request, given: Arguments) -> _ToSign:
@@ -101,7 +103,7 @@ async def _proposal(request: Request, given: Arguments) -> dict[str, Any]:
 _SIGNS: dict[str, tuple[Callable[[Request, Arguments], Awaitable[_ToSign]], str | None]] = {
     "branch_merge": (_merge, "message"),
     "staging_promote": (_promote, "justification"),
-    "update_incident": (_resolve, "comment"),
+    "problem_solve": (_solve, "what_it_was"),
     "asset_audit_proposal_pull_request": (_publish_check, None),
 }
 SIGNED_ACTIONS = frozenset(_SIGNS)
@@ -111,8 +113,9 @@ async def words_to_sign(request: Request, action: Action, given: Arguments) -> s
     """The words that a signature would carry, or None when it takes no signature."""
     if action.name not in _SIGNS:
         return None
-    if action.name == "update_incident" and given.get("status") != "resolved":
-        return None
+    if action.name == "problem_solve":
+        problem = await _problem(request, given)
+        return str(given.get("what_it_was") or "") if problem["signature_needed"] else None
     if action.name == "asset_audit_proposal_pull_request":
         proposal = await _proposal(request, given)
         return "I replace the check." if proposal["previous_source_digest"] else None

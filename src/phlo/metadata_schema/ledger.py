@@ -1,6 +1,6 @@
 """Versioned, forward-only migrations for the tables phlo keeps in Postgres.
 
-phlo's services keep their own state (run evidence, incidents, operation
+phlo's services keep their own state (run evidence, problems, operation
 controls, lineage, settings and so on) in the stack's Postgres database. Each
 owner declares that state as a :class:`SchemaComponent`: an ordered list of
 numbered SQL :class:`Step` objects. One ledger table,

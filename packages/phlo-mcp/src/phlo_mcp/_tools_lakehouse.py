@@ -1,4 +1,4 @@
-"""Register tools for jobs, schedules, held runs, branches, incidents, table history and models.
+"""Register tools for jobs, schedules, held runs, branches, problems, table history and models.
 
 Each reads the same API route as Observatory. ``_tools_actions`` changes them.
 """
@@ -6,7 +6,7 @@ Each reads the same API route as Observatory. ``_tools_actions`` changes them.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from mcp.server.mcpserver import MCPServer
@@ -106,25 +106,26 @@ def _register_record_tools(
 ) -> None:
     @mcp.tool()
     @trace_tool
-    def list_incidents(
+    def list_problems(
         env: Environment,
-        limit: Annotated[int, Field(ge=1, le=100)] = 50,
-        cursor: str | None = None,
+        state: Literal["open", "over", "all"] = "open",
+        table: Annotated[str | None, Field(description="Only problems with this asset.")] = None,
+        limit: Annotated[int, Field(ge=1, le=500)] = 100,
+        after: str | None = None,
     ) -> dict[str, Any]:
-        """List incidents, newest first, with their status, severity and owner."""
-        with tracer.start_as_current_span("phlo.incidents.list"):
-            return answer(client.read("/api/v1/incidents", env, limit=limit, cursor=cursor))
+        """List what needs someone, newest first: failed loads, failed checks, late tables, reports."""
+        with tracer.start_as_current_span("phlo.problems.list"):
+            path = "/api/v1/problems"
+            return answer(
+                client.read(path, env, state=state, asset=table, limit=limit, after=after)
+            )
 
     @mcp.tool()
     @trace_tool
-    def get_incident(env: Environment, incident_id: str) -> dict[str, Any]:
-        """Get one incident and everything that happened on it."""
-        with tracer.start_as_current_span("phlo.incidents.get"):
-            path = f"/api/v1/incidents/{_part(incident_id)}"
-            incident = client.read(path, env)
-            if "error" in incident:
-                return answer(incident)
-            return answer({"incident": incident, "timeline": client.read(f"{path}/timeline", env)})
+    def get_problem(env: Environment, problem_id: str) -> dict[str, Any]:
+        """Get one problem: its tables, who is on it, its notes, and how the same was solved before."""
+        with tracer.start_as_current_span("phlo.problems.get"):
+            return answer(client.read(f"/api/v1/problems/{_part(problem_id)}", env))
 
     @mcp.tool()
     @trace_tool
