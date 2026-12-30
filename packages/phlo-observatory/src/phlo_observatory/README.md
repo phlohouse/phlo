@@ -44,7 +44,7 @@ npm test
 npm run build
 npm run typecheck
 npm run lint
-npx prettier --check .
+npm run format -- --check
 ```
 
 For live contract and isolation checks, run the following command from this

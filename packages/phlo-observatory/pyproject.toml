@@ -49,6 +49,7 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_observatory = [
     "service.yaml",
+    "bunfig.toml",
     "Dockerfile",
     "README.md",
     "components.json",
@@ -58,7 +59,6 @@ phlo_observatory = [
     "prettier.config.js",
     "tsconfig.json",
     "vite.config.ts",
-    "vitest.config.ts",
     "public/**",
     "src/**",
     "scripts/**",
