@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -365,8 +367,9 @@ def test_effect_authority_failures_recovery_and_concurrent_delivery(incident_db,
     assert len(deliveries) == 3
 
 
-@pytest.mark.integration
-def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, monkeypatch):
+@pytest.fixture
+def schedules(incident_db, monkeypatch):
+    """Two code locations whose gold table is built by the schedule "daily"."""
     from phlo_api.api import v1_assets, v1_jobs
 
     monkeypatch.setenv(
@@ -385,7 +388,9 @@ def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, 
     ):
         monkeypatch.setenv(gate, "1")
     state = {"prod_loc": "RUNNING", "stage_loc": "RUNNING"}
-    mutations = []
+    mutations: list[str] = []
+    started: list[str] = []
+    broken: list[bool] = []
 
     async def graphql(url, query, variables=None):
         if "V1Jobs" in query:
@@ -468,6 +473,19 @@ def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, 
                     }
                 }
             }
+        if "V1ScheduleStart" in query:
+            started.append(variables["scheduleSelector"]["scheduleName"])
+            if broken:
+                return {"data": {"startSchedule": {"__typename": "PythonError", "message": "no"}}}
+            state["prod_loc"] = "RUNNING"
+            return {
+                "data": {
+                    "startSchedule": {
+                        "__typename": "ScheduleStateResult",
+                        "scheduleState": {"status": "RUNNING"},
+                    }
+                }
+            }
         assert "V1ScheduleStop" in query
         mutations.append(variables["scheduleId"])
         state["prod_loc"] = "STOPPED"
@@ -482,6 +500,12 @@ def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, 
 
     monkeypatch.setattr(v1_jobs, "graphql_request", graphql)
     monkeypatch.setattr(v1_assets, "graphql_request", graphql)
+    return SimpleNamespace(state=state, mutations=mutations, started=started, broken=broken)
+
+
+@pytest.mark.integration
+def test_pause_outbox_uses_scoped_graph_and_real_schedule_consumer(incident_db, schedules):
+    state, mutations = schedules.state, schedules.mutations
     created = create(pause_downstream=True)
     assert created.effects[0].status == "delivered"
     assert created.effects[0].schedules == ["daily"]
@@ -539,3 +563,184 @@ def test_an_alert_with_nowhere_to_go_does_not_stop_the_incident(incident_db):
         if_match=str(created.version),
     )
     assert [(item.status, item.attempts) for item in again.effects] == [("delivered", 1)]
+
+
+def change(incident, subject="alice", **fields):
+    version = str(incidents.incident_detail(request(), incident.id, "prod").version)
+    return incidents.update_incident(
+        request(subject),
+        incident.id,
+        incidents.IncidentUpdate(**fields),
+        f"change-{incident.id}-{version}",
+        "prod",
+        version,
+    )
+
+
+def resolve(incident, monkeypatch, subject="alice"):
+    from phlo.identity.authority import IdentityAuthority
+
+    from phlo_api.api import v1_admin_identity
+
+    monkeypatch.setattr(IdentityAuthority, "__init__", lambda self: None)
+    monkeypatch.setattr(IdentityAuthority, "consume_signature", lambda *_: True)
+    monkeypatch.setattr(v1_admin_identity, "_audit", lambda *_: None)
+    change(incident, subject, status="acknowledged")
+    return change(incident, subject, status="resolved", signature_id="signed", comment="Solved.")
+
+
+def by_hand(action, expected):
+    from phlo_api.api import v1_jobs
+
+    asyncio.run(
+        v1_jobs.v1_schedule_action(
+            request("carol"),
+            "daily",
+            action,
+            v1_jobs.ScheduleActionRequest(
+                idempotency_key=f"carol-{action}", expected_status=expected, confirmed=True
+            ),
+            "prod",
+        )
+    )
+
+
+def resumes(incident):
+    effects = incidents.incident_detail(request(), incident.id, "prod").effects
+    return [(item.status, item.schedules) for item in effects if item.kind == "resume"]
+
+
+@pytest.mark.integration
+def test_resolving_starts_the_schedules_that_the_incident_paused(schedules, monkeypatch):
+    created = create(pause_downstream=True)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    # Whoever solves it need not be who paused them.
+    solved = resolve(created, monkeypatch, "bob")
+    assert schedules.state["prod_loc"] == "RUNNING"
+    assert schedules.started == ["daily"]
+    assert [(item.kind, item.status) for item in solved.effects] == [
+        ("pause", "delivered"),
+        ("resume", "delivered"),
+    ]
+    assert resumes(created) == [("delivered", ["daily"])]
+    schedules.state["prod_loc"] = "STOPPED"
+    change(created, comment="One more thing.")
+    assert schedules.started == ["daily"]
+
+
+@pytest.mark.integration
+def test_ending_the_pause_starts_them_without_resolving(schedules):
+    created = create(pause_downstream=True)
+    ended = change(created, pause_downstream=False)
+    assert (ended.status, schedules.state["prod_loc"]) == ("open", "RUNNING")
+    change(created, pause_downstream=True)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    change(created, pause_downstream=False)
+    assert schedules.state["prod_loc"] == "RUNNING"
+
+
+@pytest.mark.integration
+def test_new_evidence_that_asks_for_the_pause_brings_it_back(schedules):
+    def signal(number):
+        body = incidents.IncidentInput(
+            asset_id="bronze/orders",
+            kind="late",
+            title="Orders are late",
+            evidence={},
+            evidence_id=f"check:{number}",
+            pause_downstream=True,
+        )
+        return incidents.create_incident(request(), body, f"signal-{number}", "prod")
+
+    first = signal(1)
+    change(first, pause_downstream=False)
+    assert schedules.state["prod_loc"] == "RUNNING"
+    second = signal(2)
+    assert (second.id, second.pause_downstream) == (first.id, True)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    assert {item.status for item in second.effects} == {"delivered"}
+    change(second, pause_downstream=False)
+    assert schedules.state["prod_loc"] == "RUNNING"
+
+
+@pytest.mark.integration
+def test_a_schedule_that_was_paused_before_the_incident_stays_paused(schedules, monkeypatch):
+    schedules.state["prod_loc"] = "STOPPED"
+    created = create(pause_downstream=True)
+    resolve(created, monkeypatch)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    assert resumes(created) == []
+
+
+@pytest.mark.integration
+def test_a_schedule_that_somebody_paused_since_stays_paused(schedules, monkeypatch):
+    created = create(pause_downstream=True)
+    by_hand("resume", "STOPPED")
+    by_hand("pause", "RUNNING")
+    resolve(created, monkeypatch)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    assert resumes(created) == []
+
+
+@pytest.mark.integration
+def test_the_last_of_two_incidents_starts_the_schedule(schedules, monkeypatch):
+    first = create(pause_downstream=True)
+    second = create(subject="bob", pause_downstream=True)
+    resolve(first, monkeypatch)
+    assert schedules.state["prod_loc"] == "STOPPED"
+    assert resumes(first) == [("delivered", [])]
+    resolve(second, monkeypatch, "bob")
+    assert schedules.state["prod_loc"] == "RUNNING"
+    assert resumes(second) == [("delivered", ["daily"])]
+
+
+@pytest.mark.integration
+def test_a_start_that_may_not_be_made_waits_for_somebody_who_may(
+    incident_db, schedules, monkeypatch
+):
+    created = create(pause_downstream=True)
+
+    def allow(policies):
+        register_capability(
+            "authorization_policy_backend",
+            AuthorizationPolicyBackendSpec(
+                name="parity", provider=DefaultAuthorizationPolicyBackend(policies=policies)
+            ),
+        )
+
+    allow([policy for policy in incident_db if policy["action"] != "run.manage"])
+    refused = resolve(created, monkeypatch, "bob")
+    assert refused.effects[-1].error == "Your account may not start these schedules."
+    assert schedules.state["prod_loc"] == "STOPPED"
+    allow(incident_db)
+    change(created, "carol", retry_effects=True)
+    assert schedules.state["prod_loc"] == "RUNNING"
+    assert resumes(created) == [("delivered", ["daily"])]
+
+
+@pytest.mark.integration
+def test_a_failed_start_is_told_and_a_solved_incident_pauses_nothing(schedules, monkeypatch):
+    created = create(pause_downstream=True)
+    schedules.broken.append(True)
+    solved = resolve(created, monkeypatch)
+    assert solved.effects[-1].status == "failed"
+    assert "start it by hand" in solved.effects[-1].error
+    # Started by hand since, so trying again has nothing left to do, and no pause comes back.
+    schedules.state["prod_loc"] = "RUNNING"
+    with incidents._transaction() as connection, connection.cursor() as cur:
+        cur.execute("UPDATE phlo.incident_effect SET status='failed' WHERE kind='pause'")
+    change(created, retry_effects=True)
+    assert schedules.state["prod_loc"] == "RUNNING"
+    assert len(schedules.mutations) == 1
+    assert resumes(created) == [("delivered", [])]
+
+
+@pytest.mark.integration
+def test_an_incident_is_not_solved_while_its_pause_is_at_work(schedules, monkeypatch):
+    created = create(pause_downstream=True)
+    with incidents._transaction() as connection, connection.cursor() as cur:
+        cur.execute("UPDATE phlo.incident_effect SET status='delivering',updated_at=now()")
+    with pytest.raises(HTTPException) as error:
+        resolve(created, monkeypatch)
+    assert error.value.status_code == 409
+    assert "still pausing" in error.value.detail

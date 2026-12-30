@@ -252,7 +252,9 @@ export function IncidentPane({
         >
           {effect.kind === 'pause'
             ? 'phlo could not pause the tables that use it.'
-            : 'phlo could not tell anyone about it.'}{' '}
+            : effect.kind === 'resume'
+              ? 'phlo could not start every schedule that it paused.'
+              : 'phlo could not tell anyone about it.'}{' '}
           {effect.error}
         </Said>
       ))}

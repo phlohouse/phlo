@@ -12,7 +12,7 @@ const names: Record<string, string> = {
   schema_decision: 'Columns decided',
   query_evidence: 'Query kept with it',
   subscription: 'Followed',
-  effect_delivery: 'phlo told people or paused schedules',
+  effect_delivery: 'phlo told people, or paused or started schedules',
   follow_up_created: 'Added to what is left to do',
   follow_up_updated: 'Changed in what is left to do',
 }
@@ -31,6 +31,10 @@ const deliveries = {
     failed: 'The schedules of the tables that use it could not be paused',
     waits: 'phlo is pausing the schedules of the tables that use it',
   },
+  resume: {
+    failed: 'Not every schedule that it paused could be started again',
+    waits: 'phlo is starting the schedules that it paused',
+  },
 }
 
 const paused = (schedules: Array<string>, nameOf: NameOfJob) =>
@@ -38,9 +42,14 @@ const paused = (schedules: Array<string>, nameOf: NameOfJob) =>
     ? `Paused: ${listed(schedules.map((id) => quotedName(nameOf(id))))}`
     : 'There was nothing to pause: no gold table with a schedule is built from it'
 
-/** How something went that phlo was asked to do. `schedules` are those that a pause is for. */
+const started = (schedules: Array<string>, nameOf: NameOfJob) =>
+  schedules.length
+    ? `Started again: ${listed(schedules.map((id) => quotedName(nameOf(id))))}`
+    : 'No schedule was started: each one ran already, or another incident keeps it paused'
+
+/** How something went that phlo was asked to do, with the schedules that it is about. */
 export function deliveryWords(
-  kind: 'notification' | 'pause',
+  kind: keyof typeof deliveries,
   status: string,
   schedules: Array<string>,
   nameOf: NameOfJob = formatJobLabel,
@@ -48,16 +57,18 @@ export function deliveryWords(
   if (status !== 'delivered' && status !== 'failed')
     return deliveries[kind].waits
   if (status === 'failed') return deliveries[kind].failed
+  if (kind === 'notification') return deliveries.notification.delivered
   return kind === 'pause'
     ? paused(schedules, nameOf)
-    : deliveries.notification.delivered
+    : started(schedules, nameOf)
 }
 
 function delivery(
   { effect, status, schedules, error }: Record<string, unknown>,
   nameOf?: NameOfJob,
 ) {
-  if (effect !== 'notification' && effect !== 'pause') return undefined
+  if (effect !== 'notification' && effect !== 'pause' && effect !== 'resume')
+    return undefined
   return {
     title: deliveryWords(
       effect,

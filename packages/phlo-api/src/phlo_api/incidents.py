@@ -9,6 +9,7 @@ import json
 from collections.abc import Generator
 from contextlib import asynccontextmanager, contextmanager, suppress
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Any, Literal
 from uuid import uuid4
 
@@ -21,7 +22,9 @@ from phlo.logging import get_logger
 from phlo.run_evidence.redaction import redact_payload
 from pydantic import Field, field_validator
 
+from phlo_api import incident_pauses
 from phlo_api.api.authentication import get_request_principal, name_of
+from phlo_api.api.operation_controls import require_scope
 from phlo_api.errors import BackendUnavailableError, PhloApiError
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -160,11 +163,11 @@ class SchemaDecisionPage(WireModel):
 
 class IncidentEffect(WireModel):
     id: str
-    kind: Literal["notification", "pause"]
+    kind: Literal["notification", "pause", "resume"]
     status: Literal["pending", "delivering", "delivered", "failed"]
     attempts: int
     error: str | None
-    # The schedules that a pause is for. None for a notification.
+    # The schedules that a pause is for, or that were started again. None for a notification.
     schedules: list[str] | None
 
 
@@ -724,7 +727,8 @@ def _forget_refused(cur: Any, env: Environment, actor: str, incident_id: str) ->
     """Drop what was refused, so that it is checked anew, and say which kinds they were."""
     cur.execute(
         """DELETE FROM phlo.incident_effect
-           WHERE env=%s AND incident_id=%s AND actor=%s AND payload ? 'refused' RETURNING kind""",
+           WHERE env=%s AND incident_id=%s AND (actor=%s OR kind='resume')
+             AND payload ? 'refused' RETURNING kind""",
         (env, incident_id, actor),
     )
     return {kind for (kind,) in cur.fetchall()}
@@ -788,12 +792,49 @@ def recover_incident_notifications() -> None:
         dispatch_incident_effects(None, env=env, incident_id=incident_id)
 
 
+def _hold_schedule(env: Environment, effect_id: str, target: dict[str, Any]) -> None:
+    with _transaction() as connection, connection.cursor() as cur:
+        incident_pauses.hold(cur, env, effect_id, target)
+
+
+def let_go_of_schedule(env: Environment, schedule_id: str) -> None:
+    """Leave a schedule that somebody changed by hand to them."""
+    if not get_process_settings().api_database_url:
+        return  # Without a database there are no incidents.
+    with _transaction() as connection, connection.cursor() as cur:
+        incident_pauses.let_go(cur, env, schedule_id)
+
+
+def _start_again(request: Request, env: Environment, incident_id: str, effect_id: str) -> list[str]:
+    """Start what the incident still holds, and return the schedules started so far."""
+    from phlo_api.api.v1_jobs import resume_incident_schedules
+
+    with _transaction() as connection, connection.cursor() as cur:
+        taken = incident_pauses.take(cur, env, incident_id)
+    targets = [target for _, target in taken]
+    for target in targets:
+        _authorize(request, "run.manage", "run", target["schedule_id"])
+    outcomes = asyncio.run(
+        resume_incident_schedules(
+            request, env=env, incident_id=incident_id, effect_id=effect_id, targets=targets
+        )
+    )
+    with _transaction() as connection, connection.cursor() as cur:
+        started = incident_pauses.finish(
+            cur, env, effect_id, list(zip(taken, outcomes, strict=True))
+        )
+    if "failed" in outcomes:
+        raise RuntimeError("Not every schedule was started again.")
+    return started
+
+
 def dispatch_incident_effects(
     request: Request | None, *, env: Environment, incident_id: str
 ) -> None:
     """Claim durable attempts, then deliver outside the transaction. Retries are at-least-once.
 
-    User retries are restricted to the initiating actor. A trusted notification worker may
+    User retries are restricted to the initiating actor, except that whoever may start the
+    schedules can start them again. A pause waits for nothing once its incident is over. A trusted notification worker may
     pass no request to deliver already authorized notification effects, never pipeline controls.
     A stale delivering attempt may have reached the sink;
     its retry retains effect identity but cannot promise exactly-once external delivery.
@@ -801,17 +842,23 @@ def dispatch_incident_effects(
     actor = _actor(request) if request is not None else None
     with _transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            """UPDATE phlo.incident_effect SET status='delivering',attempts=attempts+1,updated_at=now()
-               WHERE env=%s AND incident_id=%s AND (actor=%s OR (%s IS NULL AND kind='notification'))
+            """UPDATE phlo.incident_effect e
+               SET status='delivering',attempts=attempts+1,updated_at=now()
+               WHERE env=%s AND incident_id=%s
+                 AND CASE WHEN %s THEN kind='notification' ELSE actor=%s OR kind='resume' END
+                 AND (kind='notification' OR (kind='pause') = (
+                     SELECT i.pause_downstream AND i.status<>'resolved' FROM phlo.incident i
+                     WHERE i.env=e.env AND i.incident_id=e.incident_id))
                  AND NOT (payload ? 'refused')
                  AND (status IN ('pending','failed') OR
                       (status='delivering' AND updated_at < now()-interval '5 minutes'))
                RETURNING effect_id,kind,payload,actor,attempts""",
-            (env, incident_id, actor, actor),
+            (env, incident_id, actor is None, actor),
         )
         attempts = cur.fetchall()
     for effect_id, kind, payload, initiating_actor, attempt_number in attempts:
         status, error = "delivered", None
+        schedules = [item["schedule_id"] for item in payload.get("targets", [])]
         try:
             if kind == "notification":
                 from phlo_api.observatory_api.settings import send_incident_notification
@@ -827,6 +874,9 @@ def dispatch_incident_effects(
                 )
                 if not confirmed:
                     raise RuntimeError("Notification delivery was not confirmed.")
+            elif kind == "resume":
+                assert request is not None  # No-request workers can only claim notifications.
+                schedules = _start_again(request, env, incident_id, effect_id)
             else:
                 from phlo_api.api.v1_jobs import pause_incident_downstream
 
@@ -840,6 +890,7 @@ def dispatch_incident_effects(
                         incident_id=incident_id,
                         effect_id=effect_id,
                         targets=payload["targets"],
+                        on_paused=partial(_hold_schedule, env, effect_id),
                     )
                 )
                 if {result["schedule_id"] for result in results} != {
@@ -851,7 +902,9 @@ def dispatch_incident_effects(
         except Exception:
             status, error = (
                 "failed",
-                "Delivery failed or is unconfirmed. Retry may repeat external delivery.",
+                "Not every schedule is known to run again. Try again, or start it by hand."
+                if kind == "resume"
+                else "Delivery failed or is unconfirmed. Retry may repeat external delivery.",
             )
         with _transaction() as connection, connection.cursor() as cur:
             cur.execute(
@@ -871,7 +924,7 @@ def dispatch_incident_effects(
                         "effect": kind,
                         "status": status,
                         "error": error,
-                        "schedules": [item["schedule_id"] for item in payload.get("targets", [])],
+                        "schedules": schedules,
                     },
                 )
 
@@ -879,7 +932,9 @@ def dispatch_incident_effects(
 def _effect_status(cur: Any, incident_id: str, env: Environment) -> list[IncidentEffect]:
     cur.execute(
         """SELECT effect_id,kind,status,attempts,error,
-                  CASE WHEN kind='pause' THEN COALESCE(payload->'targets','[]') END
+                  CASE WHEN kind='resume' AND status='delivered'
+                       THEN COALESCE(payload->'started','[]')
+                       WHEN kind<>'notification' THEN COALESCE(payload->'targets','[]') END
            FROM phlo.incident_effect
            WHERE incident_id=%s AND env=%s ORDER BY updated_at,effect_id""",
         (incident_id, env),
@@ -896,10 +951,9 @@ def _effect_status(cur: Any, incident_id: str, env: Environment) -> list[Inciden
 
 
 def _deliver_and_view(request: Request, env: Environment, view: IncidentView) -> IncidentView:
-    if view.notify_qa or view.pause_downstream:
-        dispatch_incident_effects(request, env=env, incident_id=view.id)
-        with _transaction() as connection, connection.cursor() as cur:
-            view.effects = _effect_status(cur, view.id, env)
+    dispatch_incident_effects(request, env=env, incident_id=view.id)
+    with _transaction() as connection, connection.cursor() as cur:
+        view.effects = _effect_status(cur, view.id, env)
     return view
 
 
@@ -998,7 +1052,9 @@ def create_incident(
                     severity,owner,asset_ids,description,notify_qa,pause_downstream,origin)
                VALUES (%s,%s,%s,%s,%s,'open',%s,%s,%s,%s,%s,%s,%s)
                ON CONFLICT(env,asset_id,kind) WHERE origin='signal'
-               DO UPDATE SET updated_at=now() RETURNING incident_id,status""",
+               DO UPDATE SET updated_at=now(),pause_downstream=EXCLUDED.pause_downstream
+                 OR (incident.pause_downstream AND incident.status<>'resolved')
+               RETURNING incident_id,status""",
             (
                 incident_id,
                 env,
@@ -1248,6 +1304,43 @@ def _validate_incident_update(body: IncidentUpdate, if_match: str | None) -> int
     return int(if_match)
 
 
+def _keeps_pause(
+    cur: Any,
+    env: Environment,
+    incident_id: str,
+    body: IncidentUpdate,
+    status: IncidentStatus,
+    paused: bool,
+) -> bool:
+    """Say whether the incident asks for its pause after this change."""
+    wanted = paused if body.pause_downstream is None else body.pause_downstream
+    if wanted and (body.status or status) != "resolved":
+        return True
+    incident_pauses.refuse_while_pausing(cur, env, incident_id)
+    return False
+
+
+def _restart_wanted(
+    cur: Any, request: Request, env: Environment, view: IncidentView
+) -> dict[str, dict[str, Any]]:
+    """What to start again now that the incident asks for no pause."""
+    if view.pause_downstream and view.status != "resolved":
+        return {}
+    targets = incident_pauses.to_restart(cur, env, view.id)
+    if not targets:
+        return {}
+    try:
+        require_scope(request, "lakehouse:operate")
+        for target in targets:
+            _authorize(request, "run.manage", "run", target["schedule_id"])
+    except HTTPException as exc:
+        if exc.status_code != 403:
+            raise
+        refused = "Your account may not start these schedules."
+        return {"resume": {"targets": targets, "refused": refused}}
+    return {"resume": {"targets": targets}}
+
+
 @router.patch("/incidents/{incident_id}", response_model=IncidentView)
 def update_incident(
     request: Request,
@@ -1297,13 +1390,14 @@ def update_incident(
         if body.asset_ids is not None:
             for asset in asset_ids:
                 _authorize(request, "asset.manage", "asset", asset)
+        wants_pause = _keeps_pause(cur, env, incident_id, body, old[0], old[7])
         again = _forget_refused(cur, env, actor, incident_id) if body.retry_effects else set()
         effects = _preflight_effects(
             request,
             env,
             asset_ids=asset_ids,
             notify_qa=body.notify_qa is True or "notification" in again,
-            pause_downstream=body.pause_downstream is True or "pause" in again,
+            pause_downstream=wants_pause and (body.pause_downstream is True or "pause" in again),
         )
         if body.query_id is not None:
             inserted = _pin_query(cur, request, incident_id, env, body.query_id)
@@ -1422,6 +1516,7 @@ def update_incident(
             (incident_id,),
         )
         view = _row(cur.fetchone())
+        effects |= _restart_wanted(cur, request, env, view)
         _enqueue_effects(cur, env, actor, view, effects)
         result = view.model_dump(mode="json")
         _store_idempotent_result(cur, env, actor, action_target, idempotency_key, result)
