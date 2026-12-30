@@ -72,6 +72,30 @@ def _tools(text: str) -> dict:
     return {name: value for name, value in tools.items() if name != "uv"}
 
 
+def _plain(node: ast.AST, *, annotation: bool = False) -> bool:
+    """Whether Python can evaluate this without running code that the file brings along."""
+    if isinstance(node, ast.Constant | ast.Name | ast.expr_context):
+        return True
+    if isinstance(node, ast.Attribute | ast.Call):
+        named = node.func if isinstance(node, ast.Call) else node
+        if not re.fullmatch(r"pytest(\.\w+)+", ast.unparse(named)):
+            return False
+        if isinstance(node, ast.Attribute):
+            return True
+        if not re.match(r"pytest\.(param$|fixture$|mark\.)", ast.unparse(named)):
+            return False
+        values = [*node.args, *(keyword.value for keyword in node.keywords)]
+        return all(_plain(value) for value in values)
+    kinds = ast.Tuple | ast.List | ast.Set | ast.Dict
+    if annotation:
+        kinds |= ast.Subscript | ast.BinOp | ast.BitOr
+    if isinstance(node, ast.UnaryOp):
+        return isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant)
+    return isinstance(node, kinds) and all(
+        _plain(child, annotation=annotation) for child in ast.iter_child_nodes(node)
+    )
+
+
 def _runs_code(node: ast.stmt) -> bool:
     """Whether a statement of a test file does more than import, name a constant or define.
 
@@ -80,15 +104,20 @@ def _runs_code(node: ast.stmt) -> bool:
     if isinstance(node, ast.Import | ast.ImportFrom):
         return False
     if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-        marks = ("pytest.mark.",) if node.name.startswith("test_") else ("pytest.fixture",)
-        defaults = [*node.args.defaults, *filter(None, node.args.kw_defaults)]
-        return any(
-            not ast.unparse(decorator).startswith(marks) for decorator in node.decorator_list
-        ) or any(isinstance(part, ast.Call) for value in defaults for part in ast.walk(value))
-    # The text at the top, and constants.
-    return not isinstance(node, ast.Expr | ast.Assign | ast.AnnAssign) or any(
-        isinstance(part, ast.Call | ast.Attribute | ast.Subscript) for part in ast.walk(node)
-    )
+        if node.type_params:
+            return True
+        mark = r"pytest\.mark\." if node.name.startswith("test_") else r"pytest\.fixture\b"
+        arguments = [part for part in ast.walk(node.args) if isinstance(part, ast.arg)]
+        annotations = [node.returns, *(argument.annotation for argument in arguments)]
+        return not (
+            all(re.match(mark, ast.unparse(part)) and _plain(part) for part in node.decorator_list)
+            and all(_plain(part) for part in (*node.args.defaults, *node.args.kw_defaults) if part)
+            and all(_plain(part, annotation=True) for part in annotations if part)
+        )
+    if isinstance(node, ast.Assign):
+        return not (all(isinstance(to, ast.Name) for to in node.targets) and _plain(node.value))
+    # What is left to allow is the text at the top.
+    return not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
 
 
 def unsafe(new: str) -> str | None:

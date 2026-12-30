@@ -45,8 +45,9 @@ writes:
   that an earlier step wrote. It merges by itself once its slow checks and the
   required ones pass, but only when the publish job's `scripts/repair_guard.py`
   finds that it cannot have removed or weakened a test. That allows product code,
-  documentation, lock files, new Python test files, and new tests in existing
-  ones. A changed or deleted test, anything that tests or checks use, tool
+  documentation, lock files, new Python test files that only import, name
+  constants and define functions, and new tests in existing ones. None of these
+  tests may run code while pytest collects them. A changed or deleted test, anything that tests or checks use, tool
   settings and comments that silence a check make it a draft that says why, and
   a person decides. To hold any other repair, turn it into a draft.
 - Comments only start a run when they begin with `@phlo-agent` and come from
