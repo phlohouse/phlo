@@ -67,10 +67,12 @@ def _asset_inventory_response(
     }
 
 
-def _pages(*names: str) -> list[dict[str, object]]:
+def _of_nessie(answer) -> list[str]:
     """The pages that Nessie fills, the one catalogue with branches that tests install."""
     actions = ["compare_columns", "create", "delete", "merge", "move", "update"]
-    return [{"page": name, "provider": "Nessie", "actions": actions} for name in names]
+    found = [page for page in answer.json()["capability_pages"] if page["provider"] == "Nessie"]
+    assert all(page["actions"] == actions for page in found)
+    return [page["page"] for page in found]
 
 
 @pytest.fixture
@@ -211,12 +213,13 @@ def test_identity_and_environment_scoped_services(client):
         "promotion_source_environment": "staging",
         "timezone": "UTC",
         "audited": False,
-        "capability_pages": _pages("branches", "staging"),
+        "capability_pages": environments.json()["capability_pages"],
         "items": [
             {"env": "prod", "status": "available"},
             {"env": "staging", "status": "available"},
         ],
     }
+    assert _of_nessie(environments) == ["branches", "staging"]
     for env, ref in (("prod", "main"), ("staging", "candidate")):
         response = http.get(f"/api/v1/services?env={env}")
         assert response.status_code == 200, response.text
@@ -391,12 +394,13 @@ def test_missing_sources_do_not_report_healthy_or_empty(client):
         "promotion_source_environment": "staging",
         "timezone": "UTC",
         "audited": False,
-        "capability_pages": _pages("branches", "staging"),
+        "capability_pages": response.json()["capability_pages"],
         "items": [
             {"env": "prod", "status": "unavailable"},
             {"env": "staging", "status": "unavailable"},
         ],
     }
+    assert _of_nessie(response) == ["branches", "staging"]
     for env in ("prod", "staging"):
         response = http.get(f"/api/v1/services?env={env}")
         assert {item["id"]: item["status"] for item in response.json()["items"]}[
@@ -445,8 +449,9 @@ def test_single_configured_environment_keeps_unavailable_default_and_denies_unkn
         "promotion_source_environment": None,
         "timezone": "UTC",
         "audited": False,
-        "capability_pages": _pages("branches"),
+        "capability_pages": response.json()["capability_pages"],
     }
+    assert _of_nessie(response) == ["branches"]
     assert set(http.get("/api/v1/me").json()["permissions"]) == {"sandbox"}
     assert http.get("/api/v1/services?env=prod").status_code == 422
     assert http.get("/api/v1/services?env=sandbox").status_code == 200

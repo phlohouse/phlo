@@ -1,6 +1,6 @@
 /** Questions that a new table can answer, with the answer and how it was worked out. */
 import * as React from 'react'
-import { Link, createFileRoute, getRouteApi } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { getFileTable } from '@/lib/data/api/file-tables'
 import { saveQuery } from '@/lib/data/api/query'
 import { dateWords, questionsFor } from '@/lib/file-tables'
@@ -22,6 +22,7 @@ import { SideList, SidePanel } from '@/components/ui/side'
 import { Notice, Said } from '@/components/ui/notice'
 import { FactGrid } from '@/components/ui/facts'
 import { Mono } from '@/components/phlo/status'
+import { useCapabilityPage } from '@/lib/capability-pages'
 import type { Question } from '@/lib/file-tables'
 import type { FileTable } from '@/lib/data/api/file-tables'
 import type { Env } from '@/lib/data/types'
@@ -42,8 +43,8 @@ export const Route = createFileRoute('/_app/file-tables/$table/ask')({
 
 function AskPage() {
   const { env, file, relation, about } = Route.useLoaderData()
-  const { workspaceFeatures } = getRouteApi('/_app').useLoaderData()
-  const can = workspaceFeatures?.query !== false
+  const can = Boolean(useCapabilityPage('query'))
+  const notebooks = Boolean(useCapabilityPage('notebooks'))
   return (
     <>
       <PageHeader
@@ -55,19 +56,14 @@ function AskPage() {
         actions={<StepOf step={3} />}
       />
       {relation && about?.table.updated_at && can ? (
-        <Ask
-          env={env}
-          file={file}
-          relation={relation}
-          notebooks={workspaceFeatures?.notebooks !== false}
-        />
+        <Ask env={env} file={file} relation={relation} notebooks={notebooks} />
       ) : (
         <EmptyState
           className="m-6"
           title={
             can
               ? 'There is nothing to ask yet'
-              : 'Questions are turned off here'
+              : 'Nothing here can answer questions'
           }
           action={
             <Link
@@ -81,7 +77,7 @@ function AskPage() {
         >
           {can
             ? 'The table has to load first.'
-            : 'An administrator can turn the query page on in Settings.'}
+            : 'That takes a query engine, and this project has none.'}
         </EmptyState>
       )}
     </>

@@ -3,7 +3,6 @@ import * as React from 'react'
 import {
   Link,
   createFileRoute,
-  getRouteApi,
   useNavigate,
   useRouter,
 } from '@tanstack/react-router'
@@ -61,6 +60,7 @@ import { Skeleton } from '@/components/ui/separator'
 import { Notice, Said } from '@/components/ui/notice'
 import { Heading } from '@/components/ui/heading'
 import { Facts } from '@/components/ui/facts'
+import { useCapabilityPage } from '@/lib/capability-pages'
 import type { RunStory } from '@/lib/data/api/activity'
 import type { FileTable, FileTablePage } from '@/lib/data/api/file-tables'
 import type { Later } from '@/components/file-tables/later'
@@ -389,14 +389,11 @@ function Loaded({
   story: RunStory | null
   rows: Later<AssetPreview> | null
 }) {
-  const { workspaceFeatures } = getRouteApi('/_app').useLoaderData()
+  const canAsk = Boolean(useCapabilityPage('query'))
   const { file, about, rows: tableRows, relation } = page
   const took = story?.run.duration_seconds
   const only = file.files.length === 1 && !file.schedule
-  const kinds =
-    relation && workspaceFeatures?.query !== false
-      ? countByKind(file, relation)
-      : null
+  const kinds = relation && canAsk ? countByKind(file, relation) : null
   const updated = about?.table.updated_at
   return (
     <WithNext

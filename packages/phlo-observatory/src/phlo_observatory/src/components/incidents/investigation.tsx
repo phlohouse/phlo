@@ -10,6 +10,7 @@ import { StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
 import { DataTable } from '@/components/ui/table'
+import { IfPage } from '@/components/phlo/if-page'
 import { incidentEvidence } from './evidence'
 import { IncidentSignals } from './signals'
 import type { AssetSchemaHistory } from '@/lib/data/api/assets'
@@ -258,11 +259,15 @@ export function Investigation({
           </div>
         ) : (
           <Said>
-            None yet. When you ask something on the{' '}
-            <Link to="/query" search={{ env }}>
-              Query page
-            </Link>
-            , you can keep the question with this incident.
+            None yet.
+            <IfPage name="query">
+              {' '}
+              When you ask something on the{' '}
+              <Link to="/query" search={{ env }}>
+                Query page
+              </Link>
+              , you can keep the question with this incident.
+            </IfPage>
           </Said>
         )}
       </Block>

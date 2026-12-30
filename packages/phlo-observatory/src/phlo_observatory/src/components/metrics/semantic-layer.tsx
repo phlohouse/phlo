@@ -17,6 +17,7 @@ import { Select } from '@/components/ui/select'
 import { Input, Textarea } from '@/components/ui/input'
 import { Labelled } from '@/components/ui/field'
 import { Fold } from '@/components/ui/fold'
+import { IfPage } from '@/components/phlo/if-page'
 import type { SemanticCatalog, SemanticResult } from '@/lib/data/api/semantic'
 
 const GRAINS = ['', 'day', 'week', 'month', 'quarter', 'year'] as const
@@ -294,20 +295,22 @@ export function SemanticLayerView({
           >
             {busy ? 'Running…' : 'Run'}
           </ActionButton>
-          <ActionButton
-            variant="outline"
-            render={
-              <Link
-                to="/query"
-                search={{
-                  env,
-                  sql: semanticSql(metrics, chosen, where, orderBy, limit),
-                }}
-              />
-            }
-          >
-            Open in Query
-          </ActionButton>
+          <IfPage name="query">
+            <ActionButton
+              variant="outline"
+              render={
+                <Link
+                  to="/query"
+                  search={{
+                    env,
+                    sql: semanticSql(metrics, chosen, where, orderBy, limit),
+                  }}
+                />
+              }
+            >
+              Open in Query
+            </ActionButton>
+          </IfPage>
           {!permission.allowed ? (
             <span className="text-xs text-muted-foreground">
               {permission.reason}

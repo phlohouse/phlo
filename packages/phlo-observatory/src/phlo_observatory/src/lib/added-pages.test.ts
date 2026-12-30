@@ -6,14 +6,7 @@ import { branchesPage } from './branches-page.fixture'
 import { requirePage } from './capability-pages'
 import type { InstalledExtension } from './data/api/extensions'
 
-const features = {
-  query: true,
-  notebooks: true,
-  transform: true,
-  metrics: true,
-  dataProducts: true,
-  reports: true,
-}
+const features = { metrics: true, dataProducts: true }
 const orchard: InstalledExtension = {
   name: 'orchard',
   assets_base_path: '/api/v1/extensions/orchard/assets',
@@ -42,6 +35,18 @@ describe('the pages for what a project can do', () => {
   it('has Branches only where something provides them', () => {
     expect(labels(features, [], [])).not.toContain('Branches')
     expect(labels(features, [], [branchesPage])).toContain('Branches')
+  })
+
+  it.each([
+    ['query', 'Query'],
+    ['notebooks', 'Notebooks'],
+    ['reports', 'Reports'],
+    ['models', 'Models'],
+    ['changes', 'Changes'],
+  ] as const)('has %s only where something fills it', (page, label) => {
+    const filled = { page, provider: 'Made up', actions: [] }
+    expect(labels(features, [], [branchesPage])).not.toContain(label)
+    expect(labels(features, [], [filled])).toContain(label)
   })
 
   it('has Checked first only where runs are', () => {

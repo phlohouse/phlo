@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { branchAnswer, branchPages } from './branches-fixture.mjs'
+import { installedPages } from './installed-fixture.mjs'
 import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
@@ -730,7 +731,12 @@ export function startApiFixture({
   const requestAnswer = requestAnswers()
   const terminalAnswer = terminalAnswers()
   // Branches are there only when something keeps them.
-  const controls = { delayMs: 0, overrides: new Map(), branches: false }
+  const controls = {
+    delayMs: 0,
+    overrides: new Map(),
+    branches: false,
+    bare: false,
+  }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
     const env = url.searchParams.get('env') ?? 'prod'
@@ -974,7 +980,10 @@ export function startApiFixture({
         promotion_source_environment: null,
         timezone: 'UTC',
         audited: false,
-        capability_pages: controls.branches ? branchPages : [],
+        capability_pages: [
+          ...(controls.bare ? [] : installedPages),
+          ...(controls.branches ? branchPages : []),
+        ],
       },
       '/api/v1/me': {
         subject: 'browser-smoke',

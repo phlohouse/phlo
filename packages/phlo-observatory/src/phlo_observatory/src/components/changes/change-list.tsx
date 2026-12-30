@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/menu'
 import { Said } from '@/components/ui/notice'
 import { ListPad, ListStrip, PickLine, PickLines } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Moves } from '@/components/changes/use-moves'
 import type { Change, ChangeTry, TriedTable } from '@/lib/data/api/changes'
 import type { Env } from '@/lib/data/types'
@@ -28,32 +29,36 @@ const shownTables = 12
 function AddModel({ env, change }: { env: Env; change: Change }) {
   const go = () => setInto(env, change.id)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        className={buttonVariants({ variant: 'outline', size: 'sm' })}
-      >
-        <PlusIcon /> Add a model
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuItem
-          render={<Link to="/models" search={{ env }} onClick={go} />}
+    <IfPage name="models">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
-          Change one that is there
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          render={<Link to="/query" search={{ env }} onClick={go} />}
-        >
-          Write a new one as a query
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          render={
-            <Link to="/models" search={{ env, ideas: true }} onClick={go} />
-          }
-        >
-          Pick one that phlo suggests
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <PlusIcon /> Add a model
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            render={<Link to="/models" search={{ env }} onClick={go} />}
+          >
+            Change one that is there
+          </DropdownMenuItem>
+          <IfPage name="query">
+            <DropdownMenuItem
+              render={<Link to="/query" search={{ env }} onClick={go} />}
+            >
+              Write a new one as a query
+            </DropdownMenuItem>
+          </IfPage>
+          <DropdownMenuItem
+            render={
+              <Link to="/models" search={{ env, ideas: true }} onClick={go} />
+            }
+          >
+            Pick one that phlo suggests
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </IfPage>
   )
 }
 

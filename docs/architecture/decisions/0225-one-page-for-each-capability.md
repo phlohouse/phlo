@@ -26,7 +26,10 @@ The Branches page also held the runs that are checked first. Those are part of p
 4. A catalogue keeps branches when its provider has `table_branches()`, as `phlo.capabilities.table_branches` describes it. All that phlo-api knew about Nessie's branches is in `phlo-nessie` now.
 5. A package can add to such a page in named places, called slots. So a product shows what only it has, without a page of its own.
 6. A page that only one package could ever fill comes from that package. It chooses its address and its area in the menu. Observatory's own pages win over an address that both have. Everyone who is signed in gets these pages, because a page's code holds no data, and what it shows it asks from the API as that person.
-7. **Branches**, **Staging** and **Checked first** are the first pages for a capability. Checked first is under **Runs**, and is there when `wap.enabled` is on.
+7. **Branches**, **Staging**, **Checked first**, **Query**, **Notebooks**, **Reports**, **Models** and **Changes** are pages for a capability. Checked first is under **Runs**, and is there when `wap.enabled` is on.
+8. Notebooks is there when something runs its cells. A SQL cell runs there too, so a query engine alone does not bring the page.
+9. Changes is there with Models, and also once somebody changed a description or a metric. phlo keeps those as changes in every project, and a link to one has to open.
+10. The settings that switched Query, Notebooks, Reports and Models off are gone. What is installed decides, and a second switch would let the two disagree.
 
 A project has one catalogue, so it has one provider of branches, and the page has no choice between two.
 
@@ -35,7 +38,8 @@ A project has one catalogue, so it has one provider of branches, and the page ha
 - Another catalogue with branches gets the whole page by implementing one interface, and brings no code for a browser.
 - What the interface lacks, the page cannot show for any provider. A slot covers what only one product has.
 - Settings and answers of the API still say `nessie_ref` and `hash`. These names stay until the API itself changes.
-- Reports, Query, Notebooks, Models and Changes are still switched by a setting, and the pages for Excel workbooks are still in Observatory. They should follow the same rule.
+- The pages for Excel workbooks are still in Observatory. They should follow the same rule.
+- Nobody can hide Query, Notebooks, Reports or Models while something fills them. Permissions still decide who may use them.
 
 ## Alternatives considered
 

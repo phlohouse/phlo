@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any
+from typing import Any, get_args
 from urllib.parse import quote
 
 from anyio import to_thread
@@ -12,6 +12,7 @@ from phlo.capabilities.model_providers import ModelTool
 from phlo_api.assistant.asking import answer_shape
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.capability_pages import has_capability_page
+from phlo_api.v1_contract import CapabilityPageName
 
 # A large screen has room for about this many, and Observatory opens as many as it has room for.
 _MOST = 12
@@ -50,7 +51,7 @@ PAGES: Mapping[str, str] = {
     "settings": "Settings",
 }
 # These are there only when something installed fills them.
-_OF_A_CAPABILITY = frozenset({"branches", "checked_first"})
+_OF_A_CAPABILITY = frozenset(get_args(CapabilityPageName))
 _OF_A_TABLE = frozenset({"tables", "models", "map"})
 # What the address of a page can say about how it opens. No values means any words.
 _OF_ONE: Mapping[str, Mapping[str, tuple[str, ...]]] = {

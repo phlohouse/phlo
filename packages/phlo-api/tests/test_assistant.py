@@ -966,7 +966,9 @@ def test_the_chat_opens_a_page(
     path: str | None,
     there: dict[str, Any],
     opens: tuple[str | None, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(pages, "has_capability_page", lambda page: True)
     looks = _lakehouse()
     if path:
         # What is not there for this person has no page either.

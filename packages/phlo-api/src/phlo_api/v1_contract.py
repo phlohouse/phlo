@@ -67,10 +67,22 @@ class EnvironmentAvailability(WireModel):
     status: Literal["available", "unavailable"]
 
 
+CapabilityPageName = Literal[
+    "branches",
+    "staging",
+    "checked_first",
+    "reports",
+    "query",
+    "notebooks",
+    "models",
+    "changes",
+]
+
+
 class CapabilityPage(WireModel):
     """A page that is there because an installed package can fill it."""
 
-    page: Literal["branches", "staging", "checked_first"]
+    page: CapabilityPageName
     # What people call the product that fills it, where one does.
     provider: str | None = None
     # What it can do there. The page has no button for the rest.

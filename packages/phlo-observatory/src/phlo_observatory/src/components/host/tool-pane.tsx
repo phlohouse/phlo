@@ -105,7 +105,7 @@ function Facts({ tool }: { tool: Tool }) {
           'Where it opens',
           tool.only_package
             ? tool.page
-              ? 'In these pages, under Sources'
+              ? `In these pages, under ${tool.page.startsWith('/sources') ? 'Sources' : tool.title}`
               : 'In the project’s pipelines and settings'
             : tool.page
               ? 'In these pages'

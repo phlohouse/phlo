@@ -515,13 +515,18 @@ There are two ways to get a page in Observatory.
 
 ### Fill a page that is there
 
-Observatory has one page for a capability that several packages can provide. When your package is the selected provider, the page appears and shows your product's name and what it can do. You write no code for a browser.
+Observatory has one page for a capability that several packages can provide. When your package fills it, the page appears and shows what your product can do. You write no code for a browser.
 
 | Page | It is there when |
 | --- | --- |
 | **Branches** | The catalogue [keeps branches](#keep-branches-of-tables) |
 | **Staging** | The catalogue keeps branches, and one environment feeds another |
 | **Checked first** | `wap.enabled` is on |
+| **Query** | The project's query engine has a `read_only_query` provider of the same name |
+| **Notebooks** | The service that runs their cells is there (`PHLO_NOTEBOOK_KERNELS`) |
+| **Reports** | A `report_renderer` is installed |
+| **Models** | A transformation provider returns a folder of this project from `get_model_folders()`. **Make it a table** on an answer also needs `get_model_promotion()` |
+| **Changes** | The project has Models, or somebody changed a description or a metric in Observatory |
 
 To show something that only your product has, add it to the page in a slot. A slot is a named place for a React component:
 

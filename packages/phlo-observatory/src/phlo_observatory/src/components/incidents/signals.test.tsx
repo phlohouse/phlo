@@ -3,6 +3,7 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WithBranches } from '@/lib/branches-page.fixture'
+import { WithInstalled } from '@/lib/installed-pages.fixture'
 import { IncidentSignals } from './signals'
 import type { ComponentProps } from 'react'
 
@@ -55,6 +56,7 @@ describe('incident investigation signals', () => {
           },
         })}
       />,
+      { wrapper: WithInstalled },
     )
     expect(screen.getByText('37 of 96')).toBeTruthy()
     expect(

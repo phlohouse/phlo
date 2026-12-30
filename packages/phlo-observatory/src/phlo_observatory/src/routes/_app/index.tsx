@@ -54,6 +54,7 @@ import {
   usePicked,
 } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Steps } from '@/components/activity/cause'
 import type { HomeView, Problem } from '@/lib/home'
 import type { Activity, FailureReason, Upcoming } from '@/lib/data/api/activity'
@@ -97,7 +98,7 @@ export const Route = createFileRoute('/_app/')({
 })
 
 function HomePage() {
-  const { env, activity, services, health, workspaceFeatures } =
+  const { env, activity, services, health } =
     getRouteApi('/_app').useLoaderData()
   const { host } = Route.useLoaderData()
   const { ask } = Route.useSearch()
@@ -139,7 +140,6 @@ function HomePage() {
           activity={activity}
           services={services}
           health={health}
-          canAsk={workspaceFeatures?.query !== false}
         />
       )}
       {alerts}
@@ -264,13 +264,11 @@ function Home({
   activity,
   services,
   health,
-  canAsk,
 }: {
   env: Env
   activity: Activity
   services: Services | null
   health: HostHealth | null
-  canAsk: boolean
 }) {
   const { approvals, upcoming, seen, host } = Route.useLoaderData()
   const { pick } = Route.useSearch()
@@ -392,7 +390,7 @@ function Home({
         meta={homeTitle(view, down, short)}
         actions={
           <>
-            {canAsk ? (
+            <IfPage name="query">
               <Link
                 to="/query"
                 search={{ env }}
@@ -400,7 +398,7 @@ function Home({
               >
                 <SquareTerminalIcon /> Write a query
               </Link>
-            ) : null}
+            </IfPage>
             <Link to="/sources" search={{ env }} className={buttonVariants()}>
               <PlusIcon /> Add data
             </Link>

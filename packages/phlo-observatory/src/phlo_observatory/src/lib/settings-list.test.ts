@@ -131,14 +131,14 @@ describe('the list of settings', () => {
     const extensions = [{ name: 'phlo-extra', title: 'Extra' }]
     const draft = {
       'sla.gold': '60',
-      'features.query': false,
+      'features.metrics': false,
       'extensions.phlo-extra': false,
       'wap.enabled': false,
     }
     expect(withDraft(emptySettings, extensions, draft)).toEqual({
       ...emptySettings,
       sla: { ...emptySettings.sla, gold: '60' },
-      features: { ...emptySettings.features, query: false },
+      features: { ...emptySettings.features, metrics: false },
       disabledExtensions: ['phlo-extra'],
     })
   })

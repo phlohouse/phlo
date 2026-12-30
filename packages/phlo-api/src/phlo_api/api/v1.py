@@ -7,6 +7,7 @@ import json
 import os
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
@@ -727,7 +728,9 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
             "promotion_source_environment": source,
             "timezone": project_timezone().key,
             "audited": audit_enabled(),
-            "capability_pages": capability_pages(promotes=source is not None),
+            "capability_pages": await run_sync(
+                partial(capability_pages, promotes=source is not None)
+            ),
         }
     )
 

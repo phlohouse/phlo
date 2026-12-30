@@ -7,6 +7,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { FactStrip } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
 import { Block, PickHeader } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Steps } from '@/components/activity/cause'
 import type { DeclaredProduct } from '@/lib/data/api/data-products'
 import type { ListedTable } from '@/lib/data/api/tables'
@@ -54,13 +55,15 @@ export function DeclaredView({
                 Open the table
               </Link>
             ) : null}
-            <Link
-              to="/query"
-              search={{ env, sql: productQuery(table?.relation ?? id) }}
-              className={quiet}
-            >
-              Query it
-            </Link>
+            <IfPage name="query">
+              <Link
+                to="/query"
+                search={{ env, sql: productQuery(table?.relation ?? id) }}
+                className={quiet}
+              >
+                Query it
+              </Link>
+            </IfPage>
           </>
         }
       >

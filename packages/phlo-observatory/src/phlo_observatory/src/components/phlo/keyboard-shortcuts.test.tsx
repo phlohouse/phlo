@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WithInstalled } from '@/lib/installed-pages.fixture'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
 
 const navigate = vi.hoisted(() => vi.fn())
@@ -14,7 +15,7 @@ afterEach(() => {
 
 describe('keyboard shortcut navigation', () => {
   it('uses a two-key sequence and retains the selected environment', () => {
-    render(<KeyboardShortcuts env="sandbox" />)
+    render(<KeyboardShortcuts env="sandbox" />, { wrapper: WithInstalled })
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'q' })
     expect(navigate).toHaveBeenCalledWith({
@@ -25,6 +26,12 @@ describe('keyboard shortcut navigation', () => {
     fireEvent.keyDown(window, { key: 'a' })
     expect(navigate).not.toHaveBeenCalled()
   })
+  it('has no shortcut to a page that is not there', () => {
+    render(<KeyboardShortcuts env="sandbox" />)
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'q' })
+    expect(navigate).not.toHaveBeenCalled()
+  })
   it('does not navigate while typing in form fields or SQL editors', () => {
     render(
       <>
@@ -32,6 +39,7 @@ describe('keyboard shortcut navigation', () => {
         <input aria-label="Form field" />
         <div role="textbox" contentEditable aria-label="SQL editor" />
       </>,
+      { wrapper: WithInstalled },
     )
     for (const name of ['Form field', 'SQL editor']) {
       const input = screen.getByRole('textbox', { name })

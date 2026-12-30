@@ -44,6 +44,7 @@ import {
   Split,
   usePicked,
 } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import type { TableParts } from '@/components/assets/parts'
 import type { Fact as NamedFact } from '@/components/ui/facts'
 import type { Fact } from '@/lib/table-facts'
@@ -532,14 +533,15 @@ function details(
     transform?.path
       ? [
           'Written in',
-          <Link
-            key="path"
-            to="/models"
-            search={{ env, model: asset.id }}
-            className="font-mono text-xs break-all"
-          >
-            {transform.path}
-          </Link>,
+          <IfPage key="path" name="models" otherwise={transform.path}>
+            <Link
+              to="/models"
+              search={{ env, model: asset.id }}
+              className="font-mono text-xs break-all"
+            >
+              {transform.path}
+            </Link>
+          </IfPage>,
         ]
       : null,
     named.length

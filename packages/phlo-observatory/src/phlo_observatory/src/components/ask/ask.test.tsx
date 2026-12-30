@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
+import { WithInstalled } from '@/lib/installed-pages.fixture'
 import { onePane } from '@/lib/panes/arrangement'
 import { PanesContext } from '@/lib/panes/context'
 import { forgetReads } from '@/lib/use-read'
@@ -596,7 +597,7 @@ describe('the chat', () => {
 
   it('takes the page along, and links what it names', async () => {
     api.askAssistant.mockResolvedValue(answer)
-    const { container } = render(<ChatPanel />)
+    const { container } = render(<ChatPanel />, { wrapper: WithInstalled })
     await say('Who uses it?{Enter}')
     const link = await screen.findByRole('link', { name: 'gold.daily' })
     expect(link.getAttribute('href')).toBe('/assets/daily?env=prod')

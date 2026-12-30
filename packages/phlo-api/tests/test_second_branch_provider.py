@@ -49,13 +49,13 @@ def _pages(client: TestClient) -> dict[str, dict[str, object]]:
 
 
 def test_the_page_names_the_product_and_what_it_can_do(shop) -> None:
-    assert _pages(authenticated_client("operator")) == {
-        "branches": {
-            "page": "branches",
-            "provider": "Orchard",
-            "actions": ["create", "delete", "merge"],
-        }
+    found = _pages(authenticated_client("operator"))
+    assert found["branches"] == {
+        "page": "branches",
+        "provider": "Orchard",
+        "actions": ["create", "delete", "merge"],
     }
+    assert "staging" not in found
     assert has_capability_page("branches")
 
 

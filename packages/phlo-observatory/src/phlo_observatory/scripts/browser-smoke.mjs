@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { startApiFixture } from './api-fixture.mjs'
+import { installedPages } from './installed-fixture.mjs'
 import { uploadId } from './file-table-fixture.mjs'
 
 const session = `smoke-${process.pid}`
@@ -215,6 +216,31 @@ async function openCapabilityPage() {
   )
   await capture('01f3-page-of-a-capability')
   fixture.controls.branches = false
+  await withNothingInstalled()
+}
+
+/** Without an engine, a transformer or something that draws reports, nothing leads to their pages. */
+async function withNothingInstalled() {
+  const pages = ['query', 'notebooks', 'reports', 'models', 'changes']
+  const leadThere = `JSON.stringify(${JSON.stringify(pages)}.filter((page) => document.querySelector('a[href^="/' + page + '"]')))`
+  const links = async () =>
+    JSON.parse((await browser('eval', leadThere)).result)
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+  assert.deepEqual(await links(), pages)
+
+  fixture.controls.bare = true
+  for (const path of ['', 'assets/raw.orders']) {
+    await browser('open', `${base}/${path}?env=staging`)
+    await browser('wait', '[data-check="menu"] a[href^="/terminal"]')
+    assert.deepEqual(await links(), [])
+  }
+  await capture('01f4-nothing-installed')
+  for (const page of pages) {
+    await browser('open', `${base}/${page}?env=staging`)
+    await browser('wait', '--text', 'There is no page here')
+  }
+  fixture.controls.bare = false
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
@@ -724,7 +750,7 @@ try {
       default_environment: 'staging',
       timezone: 'UTC',
       audited: false,
-      capability_pages: [],
+      capability_pages: installedPages,
     },
   })
   await browser('open', `${base}/`)

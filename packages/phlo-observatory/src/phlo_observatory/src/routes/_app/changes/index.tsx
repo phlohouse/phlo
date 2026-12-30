@@ -12,13 +12,18 @@ import { buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
 import { Pane } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
+import { IfPage } from '@/components/phlo/if-page'
+import { requirePage } from '@/lib/capability-pages'
 
 export const Route = createFileRoute('/_app/changes/')({
   validateSearch: z.object({
     show: z.enum(['open', 'finished']).default('open').catch('open'),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ deps }) => getChanges({ data: deps }),
+  loader: ({ deps, context }) => {
+    requirePage('changes', context)
+    return getChanges({ data: deps })
+  },
   head: () => ({ meta: [{ title: 'Changes · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: ChangesPage,
@@ -61,13 +66,15 @@ function ChangesPage() {
           />
         }
         actions={
-          <Link
-            to="/models"
-            search={{ env }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            Change a model
-          </Link>
+          <IfPage name="models">
+            <Link
+              to="/models"
+              search={{ env }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Change a model
+            </Link>
+          </IfPage>
         }
       />
       <Pane>

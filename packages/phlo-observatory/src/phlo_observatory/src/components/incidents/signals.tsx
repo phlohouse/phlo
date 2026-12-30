@@ -7,6 +7,7 @@ import { FactStrip, Facts } from '@/components/ui/facts'
 import { ColumnBars } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { IfPage } from '@/components/phlo/if-page'
 import { AuditRows, incidentFailureSql } from './audit-rows'
 import { evidenceObject, incidentEvidenceNumber } from './evidence'
 import type { getIncidentDetail } from '@/lib/data/api/incidents'
@@ -91,9 +92,11 @@ function CheckSignals({
         <Block
           title="The rows that fail"
           aside={
-            <Link to="/query" search={{ env, sql: all }}>
-              Look in the table
-            </Link>
+            <IfPage name="query">
+              <Link to="/query" search={{ env, sql: all }}>
+                Look in the table
+              </Link>
+            </IfPage>
           }
         >
           <Said>

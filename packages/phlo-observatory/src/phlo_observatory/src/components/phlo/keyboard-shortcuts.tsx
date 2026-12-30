@@ -25,13 +25,14 @@ import type { Env } from '@/lib/data/types'
 const destinations = {
   h: { to: '/', label: 'Home' },
   t: { to: '/assets', label: 'Tables' },
-  q: { to: '/query', label: 'Query' },
   r: { to: '/runs', label: 'Runs' },
   l: { to: '/logs', label: 'Logs' },
   i: { to: '/incidents', label: 'Incidents' },
   j: { to: '/jobs', label: 'Jobs and schedules' },
   s: { to: '/settings', label: 'Settings' },
 } as const
+/** Only where a query engine answers. */
+const query = { q: { to: '/query', label: 'Query' } } as const
 /** Only where the tables have branches. */
 const branches = { b: { to: '/branches', label: 'Branches' } } as const
 /** Only where there is a model to ask. */
@@ -67,16 +68,18 @@ function inPanes(panes: Panes | null, key: string) {
 export function KeyboardShortcuts({ env }: { env: Env }) {
   const navigate = useNavigate()
   const { shows } = useAssistant()
+  const hasQuery = Boolean(useCapabilityPage('query'))
   const hasBranches = Boolean(useCapabilityPage('branches'))
   const { askBeside } = useCommandPalette()
   const panes = usePanes()
   const places = React.useMemo(
     (): Record<string, { to: string; label: string }> => ({
       ...destinations,
+      ...(hasQuery ? query : {}),
       ...(hasBranches ? branches : {}),
       ...(shows ? ask : {}),
     }),
-    [shows, hasBranches],
+    [shows, hasQuery, hasBranches],
   )
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')

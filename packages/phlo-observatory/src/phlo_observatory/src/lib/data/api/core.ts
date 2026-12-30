@@ -111,7 +111,16 @@ export const getEnvironments = createServerFn({ method: 'GET' })
             audited: z.boolean(),
             capability_pages: z.array(
               z.object({
-                page: z.enum(['branches', 'staging', 'checked_first']),
+                page: z.enum([
+                  'branches',
+                  'staging',
+                  'checked_first',
+                  'reports',
+                  'query',
+                  'notebooks',
+                  'models',
+                  'changes',
+                ]),
                 provider: z.string().nullable(),
                 actions: z.array(z.string()),
               }),

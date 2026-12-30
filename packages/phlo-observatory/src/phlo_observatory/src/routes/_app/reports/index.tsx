@@ -13,16 +13,20 @@ import { NO_DOMAIN } from '@/lib/domains'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, listed } from '@/lib/words'
+import { requirePage } from '@/lib/capability-pages'
 import type { ReportList, ReportSummary } from '@/lib/data/api/reports'
 import type { Column } from '@/components/ui/table'
 import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/reports/')({
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: async ({ deps }) => ({
-    ...(await getReports({ data: deps })),
-    now: new Date().toISOString(),
-  }),
+  loader: async ({ deps, context }) => {
+    requirePage('reports', context)
+    return {
+      ...(await getReports({ data: deps })),
+      now: new Date().toISOString(),
+    }
+  },
   head: () => ({ meta: [{ title: 'Reports · phlo' }] }),
   pendingComponent: PageSkeleton,
   component: ReportsPage,
@@ -141,21 +145,8 @@ function None({
   const icon = <FileTextIcon className="size-3" />
   if (unavailable)
     return (
-      <EmptyState
-        icon={icon}
-        title="Add Reports to this lakehouse first"
-        action={
-          <Link
-            to="/tools"
-            search={{ env, pick: 'reports' }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
-            See it under Tools
-          </Link>
-        }
-      >
-        Reports are pages with text, charts and tables that update after your
-        tables load, for the people you choose.
+      <EmptyState icon={icon} title="Reports can’t be drawn now">
+        {unavailable}
       </EmptyState>
     )
   return (
