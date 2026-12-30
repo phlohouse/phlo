@@ -262,7 +262,7 @@ def test_keyed_materialize_requires_durable_store_before_contacting_dagster(monk
 def test_launch_materialize_posts_asset_selection(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         captured["url"] = url
         captured["json"] = json
         return httpx.Response(
@@ -304,7 +304,7 @@ def test_launch_backfill_uses_native_all_partitions_and_pins_repository(monkeypa
     captured: dict[str, object] = {}
 
     # reason: Match AsyncClient.post's mock call shape; only the captured request is asserted.
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         captured["json"] = json
         return httpx.Response(
             200,
@@ -371,7 +371,7 @@ def test_launch_backfill_rejects_unbounded_or_ambiguous_selection() -> None:
 
 
 def test_get_run_status_reads_dagster_run(monkeypatch) -> None:
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         assert "RunStatus" in json["query"]
         assert json["variables"] == {"runId": "run-1"}
         return httpx.Response(
@@ -397,7 +397,7 @@ def test_get_run_status_reads_dagster_run(monkeypatch) -> None:
 
 
 def test_launch_materialize_exposes_graphql_errors_from_http_500(monkeypatch) -> None:
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         return httpx.Response(
             500,
             request=httpx.Request("POST", url),
@@ -419,7 +419,7 @@ def test_launch_materialize_exposes_graphql_errors_from_http_500(monkeypatch) ->
 def test_launch_materialize_uses_the_explicit_user_access_token(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         captured["headers"] = headers
         return httpx.Response(
             200,
@@ -464,7 +464,7 @@ def test_launch_materialize_uses_the_explicit_user_access_token(monkeypatch) -> 
 def test_retry_advances_logical_attempt_or_requires_new_wap_binding(monkeypatch, wap) -> None:
     payloads: list[dict[str, object]] = []
 
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         if "RunStatus" in json["query"]:
             return httpx.Response(
                 200,
@@ -559,7 +559,7 @@ def test_wap_materialize_reconciles_a_lost_response_without_a_duplicate_launch(
     launch_calls = 0
     lookup_filters: list[dict[str, object]] = []
 
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         nonlocal accepted_run, launch_calls
         if "ExistingMaterializationRun" in json["query"]:
             lookup_filters.append(json["variables"]["filter"])
@@ -603,7 +603,7 @@ def test_wap_materialize_reconciles_a_lost_response_without_a_duplicate_launch(
 
 
 def test_terminate_maps_dagster_error(monkeypatch) -> None:
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         return httpx.Response(
             200,
             request=httpx.Request("POST", url),
@@ -627,7 +627,7 @@ def test_terminate_maps_dagster_error(monkeypatch) -> None:
 
 
 def test_list_partitions_uses_asset_node_partition_dimensions(monkeypatch) -> None:
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         return httpx.Response(
             200,
             request=httpx.Request("POST", url),
@@ -733,7 +733,7 @@ def test_launch_materialize_never_injects_console_level(monkeypatch) -> None:
     replacing it."""
     captured: list[dict[str, object]] = []
 
-    async def fake_post(self, url, json=None, headers=None):  # noqa: ANN001, ANN202, ARG001
+    async def fake_post(self, url, json=None, headers=None):
         captured.append(json)
         return httpx.Response(
             200,

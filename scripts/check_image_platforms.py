@@ -28,7 +28,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # reason: container_security is importable only after the scripts directory is on sys.path.
-from container_security import ENV_IMAGE_PATTERN  # noqa: E402
+from container_security import ENV_IMAGE_PATTERN
 
 REQUIRED_PLATFORMS = ("linux/amd64", "linux/arm64")
 FROM_PATTERN = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(?P<image>\S+)", re.IGNORECASE)

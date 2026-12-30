@@ -42,7 +42,7 @@ def failed_rows(sql: str | None, root: Path, *, limit: int = SHOWN_ROWS) -> list
         # An orchestrator may call this from inside its own event loop.
         with ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(asyncio.run, _read(sql, root, limit)).result()
-    except Exception as exc:  # noqa: BLE001  # reason: rows are extra; the failure itself is already reported
+    except Exception as exc:  # reason: rows are extra; the failure itself is already reported
         logger.info("failed_rows_not_read", reason=str(exc))
         return []
 

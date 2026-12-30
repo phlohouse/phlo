@@ -42,7 +42,7 @@ def export_from_old_stack(root: Path, move_id: str, *, history: bool) -> dict[st
             directory = folder / EXPORT_FOLDER / f"{index:05d}"
             directory.mkdir(parents=True)
             describe(export_checked(store, name, directory), directory)
-        except Exception as exc:  # noqa: BLE001  # reason: report every table that fails
+        except Exception as exc:  # reason: report every table that fails
             result.state, result.message = "failed", str(exc) or type(exc).__name__
         results.append(result)
     return _write_result(folder, {"tables": [asdict(result) for result in results]})
@@ -68,7 +68,7 @@ def import_into_new_stack(root: Path, move_id: str, *, replace: bool) -> dict[st
                 verify_values=True,
                 scratch=directory,
             )
-        except Exception as exc:  # noqa: BLE001  # reason: report every table that fails
+        except Exception as exc:  # reason: report every table that fails
             result.state, result.message = "failed", str(exc) or type(exc).__name__
         results.append(result)
         # The export is the lakehouse's third copy: it goes as soon as it is loaded.

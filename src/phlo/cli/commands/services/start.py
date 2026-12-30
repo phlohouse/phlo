@@ -16,7 +16,7 @@ from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
 from time import sleep as _readiness_sleep
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 from uuid import uuid4
 
 import click
@@ -85,9 +85,6 @@ from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.project_layout import refuse_old_layout
 from phlo.yaml_reader import load_yaml
-
-if TYPE_CHECKING:
-    pass
 
 logger = get_logger(__name__)
 
@@ -487,7 +484,7 @@ def _generate_missing_secrets(
             rf"^{re.escape(name)}=[ \t]*$",
             lambda _, line=f"{name}={value}": line,
             text,
-            flags=re.M,
+            flags=re.MULTILINE,
         )
         if not count:
             appended.append(f"{name}={value}")

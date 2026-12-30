@@ -100,7 +100,7 @@ def test_observer_http_round_trip() -> None:
         deadline = time.monotonic() + 10
         while True:
             # reason: the address is the observer that whoever runs this test named.
-            with urlopen(f"{base_url}/v1/events?{query}", timeout=10) as response:  # noqa: S310
+            with urlopen(f"{base_url}/v1/events?{query}", timeout=10) as response:
                 payload: dict[str, Any] = json.load(response)
             names = {event["event"] for event in payload["items"]}
             if expected <= names or time.monotonic() > deadline:

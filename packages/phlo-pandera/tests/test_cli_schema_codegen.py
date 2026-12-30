@@ -22,7 +22,7 @@ def test_schema_generate_authorizes_before_loading_the_source(monkeypatch) -> No
     """A denied durable generation must not execute the supplied source reference."""
     authorization_call: tuple[tuple[object, ...], dict[str, object]] | None = None
 
-    def deny_before_side_effect(*args, **kwargs) -> None:  # noqa: ANN002, ANN003
+    def deny_before_side_effect(*args, **kwargs) -> None:
         nonlocal authorization_call
         authorization_call = (args, kwargs)
         raise SystemExit(1)

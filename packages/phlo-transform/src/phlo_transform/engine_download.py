@@ -69,14 +69,16 @@ class _Registry:
         self.base = f"https://{host}/v2/{self.name}"
         token_url = f"https://{host}/token?scope=repository:{self.name}:pull"
         # reason: the address is built from the pinned image name, not from input.
-        with urlopen(token_url, timeout=_TIMEOUT_SECONDS) as response:  # noqa: S310
+        with urlopen(token_url, timeout=_TIMEOUT_SECONDS) as response:
             self.token = str(json.load(response)["token"])
 
     def _open(self, path: str) -> Any:
-        request = Request(f"{self.base}/{path}", headers={"Accept": _MANIFEST_TYPES})  # noqa: S310 # reason: https, built from the pinned image name
+        request = Request(
+            f"{self.base}/{path}", headers={"Accept": _MANIFEST_TYPES}
+        )  # reason: https, built from the pinned image name
         # Blobs redirect to storage that refuses a request with a foreign token.
         request.add_unredirected_header("Authorization", f"Bearer {self.token}")
-        return urlopen(request, timeout=_TIMEOUT_SECONDS)  # noqa: S310 # reason: https, as above
+        return urlopen(request, timeout=_TIMEOUT_SECONDS)  # reason: https, as above
 
     def manifest(self, digest: str) -> dict[str, Any]:
         with self._open(f"manifests/{digest}") as response:

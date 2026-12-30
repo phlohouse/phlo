@@ -30,12 +30,14 @@ _FLOAT_TOLERANCES = {
 # Digits after the first one that rows without a key are compared on, for the same reason.
 _FLOAT_DIGITS = {"double": 11, "float8": 11, "real": 5, "float": 5, "float4": 5}
 # A double inside a list, a struct or a map, such as `array(double)` or `STRUCT(a DOUBLE)`.
-_INNER_DOUBLE = re.compile(r"\b(?:double(?: precision)?|float8)\b(?=\s*(?:[\[\],)]|$))", re.I)
+_INNER_DOUBLE = re.compile(
+    r"\b(?:double(?: precision)?|float8)\b(?=\s*(?:[\[\],)]|$))", re.IGNORECASE
+)
 # Types whose values can be matched as text, which a key with empty values needs.
 _AS_TEXT = re.compile(
     r"(?:var)?char|text|string|(?:tiny|small|big|huge|u\w*)?int(?:eger)?|decimal|numeric|bool|date"
     r"|time|uuid",
-    re.I,
+    re.IGNORECASE,
 )
 
 

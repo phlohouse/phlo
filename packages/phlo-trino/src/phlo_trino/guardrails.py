@@ -35,7 +35,9 @@ _PERCENT = re.compile(r"(\d+(?:\.\d+)?)%")
 _USER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@-]*")
 _BYTES = {"B": 1, "kB": 1024, "MB": 1024**2, "GB": 1024**3, "TB": 1024**4, "PB": 1024**5}
 _HEAP_ENTRY = re.compile(r"^-Xmx(\d+)([kKmMgG])$", re.MULTILINE)
-_HEADROOM = re.compile(r"^memory\.heap-headroom-per-node=(\d+(?:\.\d+)?)(B|kB|MB|GB|TB|PB)$", re.M)
+_HEADROOM = re.compile(
+    r"^memory\.heap-headroom-per-node=(\d+(?:\.\d+)?)(B|kB|MB|GB|TB|PB)$", re.MULTILINE
+)
 
 
 def _duration(value: str) -> str:

@@ -190,7 +190,7 @@ def _completed_event(
     ):
         raise ValueError
     try:
-        occurred_at = datetime.fromisoformat(event["endTime"].replace("Z", "+00:00"))
+        occurred_at = datetime.fromisoformat(event["endTime"])
     except (KeyError, AttributeError, TypeError, ValueError) as exc:
         raise ValueError from exc
     if occurred_at.tzinfo is None or occurred_at > datetime.now(UTC) + timedelta(minutes=5):

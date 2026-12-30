@@ -192,7 +192,7 @@ def _notification_candidates(
                     {filters[view]}
                     {"AND r.event_id IS NULL" if unread_only else ""}
                     {continuation}
-                ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT %s""",  # noqa: S608 # Reason: Static view fragments only; identity, scope and limit remain bound.
+                ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT %s""",  # Reason: Static view fragments only; identity, scope and limit remain bound.
             params,
         )
         return cur.fetchall()

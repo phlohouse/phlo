@@ -67,7 +67,7 @@ def lake_columns(dialect: str) -> dict[str, dict[str, str]]:
         if engine.engine.sql_dialect != dialect:
             return {}
         return asyncio.run(list_columns(engine.engine, engine.scope))
-    except Exception:  # noqa: BLE001  # reason: only some of the findings depend on this
+    except Exception:  # reason: only some of the findings depend on this
         logger.info("sql_check_without_column_types", exc_info=True)
         return {}
 

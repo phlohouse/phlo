@@ -29,14 +29,14 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 # reason: imported after the script directory is put on sys.path above.
-from golden_path_common import (  # noqa: E402
+from golden_path_common import (
     project_env_paths,
     read_project_env,
     secrets_exec_prefix,
 )
 
 # reason: this repo import follows the script-directory path setup above.
-from phlo.exceptions import redact_sensitive_text  # noqa: E402
+from phlo.exceptions import redact_sensitive_text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 

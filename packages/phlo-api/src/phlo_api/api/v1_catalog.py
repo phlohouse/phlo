@@ -305,7 +305,7 @@ async def _proxy(request: Request, subpath: str) -> Response:
                 method=request.method,
                 url=target_url,
                 headers=headers,
-                content=body if body else None,
+                content=body or None,
             )
     except httpx.HTTPError:
         return JSONResponse(

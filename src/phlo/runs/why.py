@@ -98,7 +98,7 @@ def _failing_since(root: Path, tree: RunTree, asset: str | None) -> tuple[str, i
 
 def _local(moment: str) -> str:
     try:
-        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(moment)
     except ValueError:
         return moment or "an unknown time"
     return parsed.astimezone().strftime("%Y-%m-%d %H:%M")
@@ -106,7 +106,7 @@ def _local(moment: str) -> str:
 
 def _clock(moment: str) -> str:
     try:
-        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(moment)
     except ValueError:
         return moment
     return parsed.astimezone().strftime("%H:%M:%S")

@@ -113,7 +113,7 @@ class Poll:
         def target() -> None:
             try:
                 self.change = look()
-            except BaseException as error:  # noqa: BLE001  # reason: whoever asked reads it
+            except BaseException as error:  # reason: whoever asked reads it
                 self.error = error
 
         self._thread = _CallThread(target=target, name=name, daemon=True)
@@ -154,7 +154,7 @@ class Calls:
             try:
                 try:
                     result["value"] = context.run(call)
-                except BaseException as error:  # noqa: BLE001  # reason: raised again by the caller
+                except BaseException as error:  # reason: raised again by the caller
                     result["error"] = error
             except Interrupted:  # the interrupt landed just after the call ended
                 pass

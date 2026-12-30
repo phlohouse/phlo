@@ -30,7 +30,7 @@ from typing import Any, NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from golden_path_common import (  # noqa: E402
+from golden_path_common import (
     apply_env_updates,
     check_port_in_use,
     cleanup_phlo_containers,

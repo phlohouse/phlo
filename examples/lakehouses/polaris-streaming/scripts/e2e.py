@@ -63,7 +63,7 @@ def _use_boot_root_credentials() -> None:
         matches = re.findall(
             r"realm: POLARIS root principal credentials: (\S+)", logs.stdout + logs.stderr
         )
-    except Exception as exc:  # noqa: BLE001 - diagnostics only, never fatal
+    except Exception as exc:  # reason: diagnostics only, never fatal
         print(f"  root-creds parse skipped: {exc}")
         return
     if matches:

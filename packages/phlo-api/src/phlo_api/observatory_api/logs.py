@@ -336,8 +336,8 @@ async def fetch_log_entries(
     """
     try:
         query = LogQuery(
-            start=datetime.fromisoformat(start.replace("Z", "+00:00")),
-            end=datetime.fromisoformat(end.replace("Z", "+00:00")),
+            start=datetime.fromisoformat(start),
+            end=datetime.fromisoformat(end),
             run_id=run_id,
             asset_key=asset_key,
             job_name=job,
@@ -379,12 +379,8 @@ async def fetch_run_log_entries(
         raise HTTPException(status_code=400, detail=_INVALID_REGEX_ERROR)
 
     try:
-        end = datetime.fromisoformat(until.replace("Z", "+00:00")) if until else datetime.now(UTC)
-        start = (
-            datetime.fromisoformat(since.replace("Z", "+00:00"))
-            if since
-            else end - timedelta(hours=24)
-        )
+        end = datetime.fromisoformat(until) if until else datetime.now(UTC)
+        start = datetime.fromisoformat(since) if since else end - timedelta(hours=24)
     except ValueError as exc:
         raise BadInputError("Invalid since or until timestamp.") from exc
 

@@ -282,7 +282,7 @@ def test_numbers_fit_a_decimal_that_holds_every_digit(source, values, stored):
     "source,values",
     [
         (pa.decimal128(38, 9), [Decimal("1.005")]),
-        (pa.decimal128(38, 9), [Decimal("123456789")]),
+        (pa.decimal128(38, 9), [Decimal(123456789)]),
         (pa.int64(), [123456789]),
         (pa.float64(), [1.005]),
         (pa.float32(), [1.005]),

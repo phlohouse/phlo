@@ -60,7 +60,7 @@ def test_phlo_error_formats_minimal_message_without_optional_sections() -> None:
 
 def test_the_guide_explains_every_code_and_no_other() -> None:
     page = Path(__file__).parents[2] / "docs/guides/troubleshoot-errors.md"
-    sections = re.findall(r"^## (PHLO-\d{3})$", page.read_text(), re.M)
+    sections = re.findall(r"^## (PHLO-\d{3})$", page.read_text(), re.MULTILINE)
     assert sections == [code.value for code in PhloErrorCode]
 
 

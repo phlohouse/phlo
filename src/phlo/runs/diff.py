@@ -234,8 +234,7 @@ def _measure_name(measure: str) -> str:
     if measure == "duration_ms":
         return "took"
     for suffix in ("_ms", "_seconds", "_bytes"):
-        if measure.endswith(suffix):
-            measure = measure[: -len(suffix)]
+        measure = measure.removesuffix(suffix)
     return measure.replace("_", " ")
 
 

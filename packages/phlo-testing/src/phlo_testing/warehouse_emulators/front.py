@@ -105,7 +105,7 @@ class Front(BaseHTTPRequestHandler):
         headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_HEADERS}
         headers["Host"] = target.netloc
         headers["Content-Length"] = str(len(body))
-        connection.request(self.command, self.path, body=body if body else None, headers=headers)
+        connection.request(self.command, self.path, body=body or None, headers=headers)
         response = connection.getresponse()
         payload = response.read()
         passed = {
@@ -143,7 +143,7 @@ def _databricks_oidc(host: str, path: str) -> str:
 # BigQuery INFORMATION_SCHEMA, answered from the emulator's tables API.
 
 _INFO_VIEW = re.compile(
-    r"(?:`?([\w-]+)`?\.)?(?:`?([\w-]+)`?\.)?`?INFORMATION_SCHEMA`?\.`?(\w+)`?", re.I
+    r"(?:`?([\w-]+)`?\.)?(?:`?([\w-]+)`?\.)?`?INFORMATION_SCHEMA`?\.`?(\w+)`?", re.IGNORECASE
 )
 _VIEW_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "SCHEMATA": [("catalog_name", "STRING"), ("schema_name", "STRING")],

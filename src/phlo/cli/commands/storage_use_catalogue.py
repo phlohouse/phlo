@@ -252,7 +252,7 @@ def _carry_out(service: CatalogueService, root: Path, move: CatalogueMove) -> in
             raise
         try:
             move.finish()
-        except Exception as exc:  # noqa: BLE001  # reason: the move itself is done and works
+        except Exception as exc:  # reason: the move itself is done and works
             logger.warning("catalogue_move_clean_up_failed", error=str(exc))
             click.echo(
                 f"{service.title} may still have the bucket's keys: take them out in its settings."
@@ -263,6 +263,6 @@ def _carry_out(service: CatalogueService, root: Path, move: CatalogueMove) -> in
 def _abandon(move: CatalogueMove) -> None:
     try:
         move.abandon()
-    except Exception as exc:  # noqa: BLE001  # reason: what stopped the move is what to report
+    except Exception as exc:  # reason: what stopped the move is what to report
         logger.warning("catalogue_move_not_undone", error=str(exc))
         click.echo(f"What was copied to {move.target} could not be removed again.")

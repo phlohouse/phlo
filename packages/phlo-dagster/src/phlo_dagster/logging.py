@@ -55,7 +55,7 @@ from phlo.logging import bind_context, clear_context, get_logger
 
 try:
     from dagster import AssetExecutionContext, OpExecutionContext
-except Exception as exc:  # noqa: BLE001 - optional dependency
+except Exception as exc:  # reason: optional dependency
     raise ImportError("Dagster is required for phlo_dagster.logging") from exc
 
 T = TypeVar("T")

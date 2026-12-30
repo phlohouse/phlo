@@ -42,7 +42,7 @@ def _created(row: dict[str, Any]) -> datetime | None:
     if not raw:
         return None
     try:
-        moment = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(str(raw))
     except ValueError:
         return None
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)

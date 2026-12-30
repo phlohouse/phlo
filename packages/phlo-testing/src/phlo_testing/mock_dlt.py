@@ -121,7 +121,7 @@ class MockDLTSource:
 
     def __iter__(self) -> Iterator[dict[str, Any]]:
         """Yield every record from every resource in insertion order."""
-        for _resource_name, data in self.resources.items():
+        for data in self.resources.values():
             yield from data
 
     def for_each(self, func: Any) -> None:

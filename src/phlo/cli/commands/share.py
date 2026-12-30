@@ -607,7 +607,7 @@ def _undo(steps: list[Callable[[], object]]) -> bool:
     for step in reversed(steps):
         try:
             step()
-        except Exception as exc:  # noqa: BLE001  # reason: the other steps still have to be undone
+        except Exception as exc:  # reason: the other steps still have to be undone
             get_logger(__name__).warning("share_undo_failed", error=str(exc))
             whole = False
     return whole

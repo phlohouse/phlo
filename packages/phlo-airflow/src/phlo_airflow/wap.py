@@ -192,7 +192,7 @@ class TaskSdkApi:
 
         try:
             state = RuntimeTaskInstance.get_dagrun_state(dag_id=dag_id, run_id=run_id)
-        except Exception:  # noqa: BLE001  # reason: an unknown run reads as not finished
+        except Exception:  # reason: an unknown run reads as not finished
             logger.warning("airflow_wap_run_state_unavailable", dag_id=dag_id, run_id=run_id)
             return None
         return str(getattr(state, "value", state) or "") or None

@@ -97,7 +97,7 @@ class _Runtime:
     def partition_key(self) -> str | None:
         return self._partition_key
 
-    class logger:  # noqa: N801 - attribute namespace stub
+    class logger:  # reason: attribute namespace stub
         def info(self, *args, **kwargs) -> None: ...
 
         debug = info

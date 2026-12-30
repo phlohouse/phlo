@@ -86,7 +86,7 @@ def _emit_pipeline_run(context: Any, dagster_status: Any) -> None:
             ended_at = _ts(getattr(stats, "end_time", None))
             if started_at and ended_at:
                 duration_ms = (ended_at - started_at).total_seconds() * 1000.0
-        except Exception:  # noqa: BLE001 - timing is best-effort
+        except Exception:  # reason: timing is best-effort
             pass
 
         attributes: dict[str, Any] = {
@@ -121,7 +121,7 @@ def _emit_pipeline_run(context: Any, dagster_status: Any) -> None:
             ended_at=ended_at,
             duration_ms=duration_ms,
         )
-    except Exception:  # noqa: BLE001 - telemetry must never fail a sensor tick
+    except Exception:  # reason: telemetry must never fail a sensor tick
         logger.debug("observe_run_status_emit_failed", exc_info=True)
 
 

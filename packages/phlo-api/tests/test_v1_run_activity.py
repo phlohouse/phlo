@@ -633,7 +633,7 @@ def test_lines_that_say_the_same_thing_are_counted(lakehouse) -> None:
     found = _get(http, "run-activity/logs?hours=6")
     [asking] = [entry for entry in found["entries"] if entry["text"].startswith("asking")]
     assert (asking["count"], asking["source_count"]) == (3, 3)
-    assert [(item["subject"], item["count"]) for item in found["unusual"]][0] == (
+    assert next((item["subject"], item["count"]) for item in found["unusual"]) == (
         "shop-db did not answer",
         3,
     )

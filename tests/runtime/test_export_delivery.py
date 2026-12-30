@@ -195,7 +195,7 @@ def execute(run_id: str = "run-1"):
         tags={},
         partition_key=None,
     )
-    return list(spec.run.fn(runtime))[0]
+    return next(iter(spec.run.fn(runtime)))
 
 
 def declare(tmp_path: Path, calls: list[str], deliver_to: list[str]) -> None:
@@ -463,7 +463,7 @@ def execute_in_wap_run(logical_run_id: str = "cron-abc"):
         tags={"phlo/wap_binding": "binding"},
         partition_key=None,
     )
-    return list(spec.run.fn(runtime))[0]
+    return next(iter(spec.run.fn(runtime)))
 
 
 def test_an_export_in_a_wap_run_is_held_until_the_run_is_published(project):

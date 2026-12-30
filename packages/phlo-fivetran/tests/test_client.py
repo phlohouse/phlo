@@ -82,7 +82,7 @@ def test_sync_starts_one_and_waits_for_it(fake_fivetran, fast_client):
     evidence = fast_client().sync("sf_conn", timeout_seconds=60)
     assert fake_fivetran.posted("/sync") == [{"force": False}]
     assert evidence.triggered and not evidence.joined_running_sync
-    assert evidence.connection.succeeded_at > datetime.fromisoformat(before.replace("Z", "+00:00"))
+    assert evidence.connection.succeeded_at > datetime.fromisoformat(before)
     metadata = evidence.metadata()
     assert metadata["fivetran_connection_id"] == "sf_conn"
     assert metadata["fivetran_dashboard_url"].endswith("/connections/sf_conn")

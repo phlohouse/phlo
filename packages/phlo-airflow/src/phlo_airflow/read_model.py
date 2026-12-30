@@ -107,7 +107,7 @@ def _time(value: Any) -> datetime | None:
     if not isinstance(value, str):
         raise OrchestratorInvalid("Airflow returned an invalid timestamp.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError as exc:
         raise OrchestratorInvalid("Airflow returned an invalid timestamp.") from exc
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)

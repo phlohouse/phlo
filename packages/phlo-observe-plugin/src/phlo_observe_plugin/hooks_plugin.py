@@ -96,7 +96,7 @@ def _error_info(message: str | None) -> Any:
     try:
         models = importlib.import_module("observe_core.models")
         return models.ErrorInfo(message=str(message))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return message
 
 
@@ -108,7 +108,7 @@ def _entities(**roles: tuple[Callable[..., Any], tuple[Any, ...] | None]) -> dic
             continue
         try:
             out[role] = str(builder(*args))
-        except Exception:  # noqa: BLE001 - skip unbuildable identifiers
+        except Exception:  # reason: skip unbuildable identifiers
             continue
     return out
 
@@ -116,7 +116,7 @@ def _entities(**roles: tuple[Callable[..., Any], tuple[Any, ...] | None]) -> dic
 def _identifiers() -> Any:
     try:
         return importlib.import_module("observe_core.identifiers")
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
