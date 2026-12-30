@@ -8,7 +8,6 @@ import {
 import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
 import { getSources } from '@/lib/data/api/sources'
-import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
 import { AddedTabPage, useAddedTabs } from '@/components/phlo/extension-slots'

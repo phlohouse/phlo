@@ -27,7 +27,7 @@ def test_the_package_registers_its_pages_with_code_for_each() -> None:
 def test_the_browser_test_goes_by_the_same_manifest() -> None:
     node = shutil.which("node")
     if node is None:
-        pytest.skip("Node is not installed")
+        pytest.skip("Node is not installed")  # reason: the built page can only be loaded by Node
     script = (
         f"import {{ extension }} from {json.dumps((_UI / 'smoke.mjs').as_uri())};"
         "console.log(JSON.stringify(extension.manifest))"
