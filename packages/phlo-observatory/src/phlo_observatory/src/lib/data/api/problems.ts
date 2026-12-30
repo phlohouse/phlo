@@ -234,6 +234,19 @@ export const getChangesBefore = createServerFn({ method: 'GET' })
     ),
   )
 
+/** What changed in the code of one table in the last week, line by line. */
+export const getChangesOf = createServerFn({ method: 'GET' })
+  .validator(
+    z.object({ env: environmentSchema, asset: z.string().min(1).max(500) }),
+  )
+  .handler(({ data: { env, asset } }) =>
+    phloApi(
+      `/api/v1/problems/changes?${query({ env, asset, lines: true })}`,
+      changesSchema,
+      { env, timeoutMs: 30_000 },
+    ),
+  )
+
 /** Everyone who can take a problem over. */
 export const getProblemPeople = createServerFn({ method: 'GET' })
   .validator(z.object({ env: environmentSchema }))

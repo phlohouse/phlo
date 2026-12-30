@@ -230,6 +230,26 @@ def test_an_offer_waits_with_the_problem(ask: Ask) -> None:
     assert (kept["kind"], kept["files"][0]["content"]) == ("models", MAKES.replace("sum", "max"))
 
 
+@pytest.mark.parametrize("ahead", [False, True])
+def test_what_agents_may_do_at_once_still_waits_for_the_button(ask: Ask, ahead: bool) -> None:
+    @dataclass
+    class Lets(Shop):
+        """A project that lets agents do it, unless a request has to wait."""
+
+        async def post(self, path: str, body: Mapping[str, Any], *, key: str | None = None) -> Any:
+            now = await super().post(path, body, key=key)
+            return {**now, "by_itself": not body["wait"]} if path == "action-requests" else now
+
+    shop = Lets(_shop().answers)
+    shop.answers["actions/table_list_create"] = {"takes": {"properties": {"env": {}}}}
+    model = talking.Model([talking._plan(talking.LIST), _says()])
+    found = ask(look_into, model, shop, problem_id="p1", approve_all=ahead)
+    # Handed over once, for a person to decide.
+    assert [asked["wait"] for asked in shop.asked_for] == [True]
+    assert len(found["offers"]) == 1
+    assert "so it was done" not in model.seen
+
+
 def test_it_cannot_use_what_only_a_chat_has(ask: Ask) -> None:
     web = ToolCall("c1", "open_page", {"page": "home", "of": "", "how": "", "show": ""})
     model = talking.Model([(web,), _says()])
@@ -394,3 +414,21 @@ def test_another_look_is_a_fresh_one_unless_someone_answers_the_last(
     model = talking.Model([_says()])
     ask(look_into, model, _shop(finding=found), problem_id="p1", text=text)
     assert ("The server moved." in model.seen) == bool(text)
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_what_is_made_of_a_private_find_is_private_too(ask: Ask, allowed: bool) -> None:
+    found = {
+        "headline": "Glasgow is 366.",
+        "why": "",
+        "evidence": [],
+        "needs": "Is that right?",
+        "at": "2026-12-28T17:00:00Z",
+        "only_you": True,
+        "ask": None,
+    }
+    model, shop = talking.Model([_says()]), _shop(finding=found)
+    settings = {"show_rows": allowed}
+    ask(look_into, model, shop, problem_id="p1", text="No, 183", settings=settings)
+    assert ("Glasgow is 366." in model.seen) == allowed
+    assert shop.kept[0][1]["only_me"] is allowed

@@ -63,6 +63,8 @@ class Asking:
     # What earlier questions of the same chat were, oldest first.
     earlier: Sequence[ModelTurn] = ()
     may: Abilities = Abilities()
+    # Whether all that is offered waits for a button, also what the project lets agents do at once.
+    waits: bool = False
     said: str = ""
     read: int = 0
     wrote: int = 0
@@ -81,7 +83,7 @@ class Asking:
     @property
     def approved_ahead(self) -> bool:
         """Whether the person has all actions done without looking at each first."""
-        return self.given.get("approve_all") is True
+        return self.given.get("approve_all") is True and not self.waits
 
     async def doing(self, what: str) -> None:
         """Say what is happening now."""
