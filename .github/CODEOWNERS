@@ -29,6 +29,8 @@
 /packages/phlo-fivetran/ @iamgp
 /packages/phlo-reports/ @iamgp
 /packages/phlo-stencil/ @iamgp
+/packages/phlo-github/ @iamgp
+/packages/phlo-jira/ @iamgp
 /packages/phlo-snowflake/ @iamgp
 /packages/phlo-bigquery/ @iamgp
 /packages/phlo-databricks/ @iamgp

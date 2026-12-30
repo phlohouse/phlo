@@ -160,6 +160,7 @@ Each method returns a list. Write only those that you need.
 | Read workbooks that share a layout | [`get_workbook_readers`](#read-workbooks) |
 | Send alerts | [`get_alert_destinations`](#a-place-for-alerts), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
+| Make issues in a tracker | [`get_issue_trackers`](#a-place-for-issues) |
 | Keep secrets | [`get_secret_backends`](#a-vault-for-secrets) |
 | Decide who someone is | `get_authentication_providers` |
 | Decide what they may do | `get_authorization_policy_backends`, `get_governance_backends` |
@@ -213,6 +214,20 @@ A provider that also has the methods of `InstallsItself` works on a machine of [
 - `address(values)` makes the URL that `send` takes. Raise `ValueError` with a sentence for people when something is wrong, and do not repeat what they typed.
 
 The place is then in Observatory's **Settings**, under **Alerts**, and in `phlo alerts places`. Without these methods it works too, but people have to write the URL themselves. The types are in [`phlo.capabilities.alerts`](../../src/phlo/capabilities/alerts.py), and `phlo-alerting` has five examples.
+
+### A place for issues
+
+`get_issue_trackers` adds a tool where a team keeps its work, as an `IssueTrackerSpec`. Observatory then shows **Create issue** on each problem, and people can ask for something new on the page of a table. Its provider follows `IssueTracker` in [`phlo.capabilities.issue_trackers`](../../src/phlo/capabilities/issue_trackers.py):
+
+| Part | Meaning |
+| --- | --- |
+| `title` | What people call the product |
+| `readers` | One sentence that says who can read an issue. People see it before they make one |
+| `setup(root)` | What is still missing, as an `IssueSetup` with a sentence and the names of the secrets to set. `None` when it is ready |
+| `places(root)` | The `IssuePlace`s that an issue can go to, such as repositories, with the likeliest first |
+| `create(root, place, title, text)` | Makes the issue and returns a `MadeIssue`, with what people call it and its address. The text is Markdown |
+
+When something goes wrong, raise `IssueTrackerError` with a sentence for people. If `create` doesn't know whether the issue was made, say so, so that nobody makes it twice. A project can have several trackers, and people choose between them. `phlo-github` and `phlo-jira` are examples.
 
 ### A vault for secrets
 
@@ -362,6 +377,8 @@ Give the provider in your `CatalogSpec` a method `table_branches()`. It returns 
 | `points()`, `point()` | The branches and tags |
 | `history()`, `tables()`, `changes()`, `pin()` | What is on a branch |
 | One method for each action | phlo calls only those that `actions` lists |
+
+`compare_columns` returns a `TableDifference`: the columns that differ, and whether both branches still have the same rows. If the rows differ, a choice of columns cannot bring the table together, so Observatory does not offer one.
 
 A method that cannot answer raises one of the errors in the same module, such as `BranchMoved` when somebody changed the branch meanwhile. The message is for people, so say in it what happened.
 

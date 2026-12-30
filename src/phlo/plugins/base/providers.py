@@ -26,6 +26,7 @@ from phlo.capabilities.specs import (
     EventSourceSpec,
     ExportDestinationSpec,
     GovernanceBackendSpec,
+    IssueTrackerSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
@@ -180,6 +181,10 @@ class ResourceProviderPlugin(Plugin, ABC):
 
     def get_workbook_readers(self) -> Iterable[WorkbookReaderSpec]:
         """Return workbook reader capability specs (layouts of spreadsheets) of this plugin."""
+        return []
+
+    def get_issue_trackers(self) -> Iterable[IssueTrackerSpec]:
+        """Return issue tracker capability specs (GitHub Issues, Jira, ...) of this plugin."""
         return []
 
     def get_connection_types(self) -> Iterable[ConnectionTypeSpec]:

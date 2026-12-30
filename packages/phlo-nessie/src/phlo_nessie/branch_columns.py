@@ -23,6 +23,7 @@ from phlo.capabilities.table_branches import (
     BranchRefused,
     ColumnChoice,
     ColumnDifference,
+    TableDifference,
 )
 
 _MOST_DIFFERENCES = 500
@@ -129,8 +130,8 @@ def _columns_at(ref: str, table: str, content: Mapping[str, Any]) -> dict[str, d
 
 async def column_differences(
     branches: Nessie, source: BranchPoint, target: BranchPoint, table: str
-) -> Sequence[ColumnDifference]:
-    """The columns that differ, unless a table moved on while it was read."""
+) -> TableDifference:
+    """How the table differs, unless it moved on while it was read."""
     _parts(table)
     on_source, on_target = await asyncio.gather(
         branches.content(source, table), branches.content(target, table)
@@ -154,7 +155,12 @@ async def column_differences(
     found = [column for column in both if column.source != column.target]
     if len(found) > _MOST_DIFFERENCES:
         raise BranchesUnavailable("Schema differences exceed the 500-column decision limit.")
-    return found
+    return TableDifference(tuple(found), _same_rows(on_source, on_target))
+
+
+def _same_rows(source: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
+    snapshot = source.get("snapshotId")
+    return isinstance(snapshot, int) and snapshot == target.get("snapshotId")
 
 
 def _require_same_data(table: str, source: Mapping[str, Any], target: Mapping[str, Any]) -> None:
@@ -166,10 +172,11 @@ def _require_same_data(table: str, source: Mapping[str, Any], target: Mapping[st
         or source["id"] != target.get("id")
     ):
         raise BranchMoved(f"Iceberg content IDs differ for {table}.")
-    if not isinstance(source.get("snapshotId"), int) or source["snapshotId"] != target.get(
-        "snapshotId"
-    ):
-        raise BranchMoved(f"Iceberg data snapshots differ for {table}.")
+    if not _same_rows(source, target):
+        raise BranchMoved(
+            f"{table} has different rows on the two branches, so a choice of columns "
+            "can't bring them together."
+        )
 
 
 def _require_same_identities(

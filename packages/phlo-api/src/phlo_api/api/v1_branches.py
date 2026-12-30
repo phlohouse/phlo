@@ -142,6 +142,8 @@ class BranchSchemaComparison(WireModel):
     target_hash: str
     table_key: str
     columns: list[BranchSchemaColumn]
+    # Whether the rows are the same. Only then can a merge take the columns that somebody chose.
+    same_rows: bool
 
 
 class BranchComparison(WireModel):
@@ -1102,7 +1104,7 @@ async def v1_branch_schema_diff(
     target = await _scoped_reference(target_ref, env, configured, branch_only=True)
     if source.hash != source_hash or target.hash != target_hash:
         raise ConflictError("Branch heads changed. Refresh the comparison before choosing columns.")
-    columns = await told(
+    found = await told(
         require_branches("compare_columns").compare_columns(
             source.point(), target.point(), table_key
         )
@@ -1114,7 +1116,8 @@ async def v1_branch_schema_diff(
         source_hash=source.hash,
         target_hash=target.hash,
         table_key=table_key,
-        columns=[BranchSchemaColumn.model_validate(asdict(column)) for column in columns],
+        columns=[BranchSchemaColumn.model_validate(asdict(column)) for column in found.columns],
+        same_rows=found.same_rows,
     )
 
 

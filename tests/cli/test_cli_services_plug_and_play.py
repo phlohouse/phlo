@@ -86,7 +86,7 @@ def test_notebooks_keep_the_default_providers(monkeypatch: pytest.MonkeyPatch) -
     """Verify adding notebooks does not drop the default API providers."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     result = apply_notebook_defaults([API, KERNELS], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},notebooks"
 
@@ -95,7 +95,7 @@ def test_installed_query_engines_reach_the_api_image(monkeypatch: pytest.MonkeyP
     """Verify a second installed engine (DuckDB next to Trino) gets its API extra."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ("duckdb", "trino"))
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     result = apply_notebook_defaults([API], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},duckdb"
 
@@ -104,7 +104,7 @@ def test_installed_authoring_providers_reach_the_api_image(monkeypatch: pytest.M
     """An installed ingestion package's source kinds reach the Sources page."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt", "sling"))
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     result = apply_notebook_defaults([API], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},dlt,sling"
 
@@ -120,7 +120,7 @@ def test_a_service_the_api_has_an_extra_for_reaches_the_api_image(
     """Running ClickStack gives the API its provider; an unrelated service adds nothing."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     clickstack = _service("clickstack")
     hasura = _service("hasura")
 
@@ -139,7 +139,7 @@ def test_an_installed_profile_service_brings_its_extra_only_once_enabled(
     """Installed profile services are all rendered; only the enabled ones run."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ())
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     clickstack = replace(_service("clickstack"), profile="observability")
 
     idle = apply_notebook_defaults([API, KERNELS, clickstack], {}, {"services": {}})
@@ -158,7 +158,7 @@ def test_the_orchestrator_and_object_store_services_bring_their_extras(
     """Dagster and MinIO reach the API image as services, not from a list in phlo."""
     monkeypatch.setattr(utils_module, "installed_query_engines", lambda: ())
     monkeypatch.setattr(utils_module, "installed_authoring_providers", lambda: ("dlt",))
-    monkeypatch.setattr(utils_module, "installed_page_makers", lambda: ())
+    monkeypatch.setattr(utils_module, "installed_api_plugins", lambda: ())
     result = apply_notebook_defaults([API, DAGSTER, _service("minio")], {})
     assert result["PHLO_API_EXTRAS"] == f"{DEFAULT_API_EXTRAS},dlt,dagster,minio"
 

@@ -30,6 +30,7 @@ Capability Types:
     - ``export_destination``: Where ``@phlo.export`` sets are delivered (buckets, SFTP, tables)
     - ``report_renderer``: Draws the project's ``reports/`` as pages
     - ``workbook_reader``: Reads and draws spreadsheets by the layouts that the project keeps
+    - ``issue_tracker``: Makes issues where the team keeps its work (GitHub Issues, Jira)
     - ``quality_backend``: Data quality validation
     - ``schema_migrator``: Schema evolution management
     - ``maintenance_read_model``: Maintenance status tracking
@@ -304,6 +305,7 @@ from phlo.capabilities.specs import (
     FieldSpec,
     FreshnessLimitSpec,
     GovernanceBackendSpec,
+    IssueTrackerSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
@@ -471,6 +473,7 @@ __all__ = [
     "FieldSpec",
     "get_telemetry_path",
     "GovernanceBackendSpec",
+    "IssueTrackerSpec",
     "LineageSinkSpec",
     "LogoutResult",
     "LakeCopyStore",

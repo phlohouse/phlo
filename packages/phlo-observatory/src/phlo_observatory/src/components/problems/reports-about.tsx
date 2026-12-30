@@ -9,10 +9,31 @@ import { ReportMark, nameOf } from '@/components/problems/people'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
+import type { Asked } from '@/components/problems/dialogs'
 import type { Problem } from '@/lib/data/api/problems'
 import type { Env } from '@/lib/data/types'
 
 const appRoute = getRouteApi('/_app')
+
+/** What this person just asked for, with where it went. */
+export const AskedFor = ({
+  asked,
+  table,
+}: {
+  asked: Asked | undefined
+  table: string
+}) =>
+  asked?.table === table ? (
+    <Notice strip tone="ok">
+      <span className="[overflow-wrap:anywhere]">
+        You asked for something new: “{asked.title}”. See{' '}
+        <a href={asked.issue.url} target="_blank" rel="noreferrer">
+          {asked.issue.label}
+        </a>{' '}
+        in {asked.issue.tracker}.
+      </span>
+    </Notice>
+  ) : null
 
 export function ReportsAbout({ env, table }: { env: Env; table: string }) {
   const { problems } = appRoute.useLoaderData()

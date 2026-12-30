@@ -146,6 +146,14 @@ CHANGES: dict[str, About] = {
     "v1_problem_note": About("Write a note on a problem"),
     "v1_problem_note_delete": About("Take out a note"),
     "v1_problem_check": About("Run a failing check again"),
+    "v1_problem_issue_create": About(
+        "Make an issue about a problem",
+        always_asks=True,
+    ),
+    "v1_issue_create": About(
+        "Ask for something new in an issue",
+        always_asks=True,
+    ),
     "v1_problem_pause": About("Pause what is built from a problem's tables"),
     "v1_problem_start": About("Start again what a problem paused"),
     "v1_problem_solve": About("Say that a problem is solved", always_asks=True),
@@ -355,6 +363,7 @@ AREAS: dict[str, str] = {
     "v1 dropped tables": "Tables",
     "v1 file tables": "Files and sources",
     "v1 host jobs": "This computer",
+    "v1 issues": "Problems",
     "v1 problems": "Problems",
     "v1 jobs and runs": "Runs",
     "v1 load observations": "Runs",

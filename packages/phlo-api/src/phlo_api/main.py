@@ -177,6 +177,7 @@ _ROUTERS = [
     ("phlo_api.api.v1_backfills", "/api/v1"),
     ("phlo_api.api.v1_query", "/api/v1"),
     ("phlo_api.api.v1_problems", "/api/v1"),
+    ("phlo_api.api.v1_issues", "/api/v1"),
     ("phlo_api.notifications", "/api/v1"),
     # Registered before v1_assets: its /assets/{asset_id:path} route would
     # otherwise capture these asset sub-resources.

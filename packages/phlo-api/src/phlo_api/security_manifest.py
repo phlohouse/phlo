@@ -964,14 +964,27 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         scope="project:write",
     ),
     *_specs(
-        ("v1_problems", "v1_problem_people", "v1_notifications", "v1_notifications_read"),
+        (
+            "v1_problems",
+            "v1_problem_people",
+            "v1_issue_trackers",
+            "v1_notifications",
+            "v1_notifications_read",
+        ),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("env",),
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_problem", "v1_problem_schedules", "v1_problem_changes"),
+        ("v1_issue_places",),
+        action=CanonicalAction.RUN_READ.value,
+        resource_type="run",
+        resource_keys=("env", "tracker"),
+        resource_sources=(("env", "query"), ("tracker", "path")),
+    ),
+    *_specs(
+        ("v1_problem", "v1_problem_schedules", "v1_problem_changes", "v1_problem_issue_draft"),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("env", "problem_id"),
@@ -986,6 +999,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_problem_note",
             "v1_problem_note_delete",
             "v1_problem_check",
+            "v1_problem_issue_create",
             "v1_problem_solve",
             "v1_problem_reopen",
         ),
@@ -1004,8 +1018,8 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"), ("problem_id", "path")),
     ),
     *_specs(
-        # Whoever may read a table may say that something is wrong with it.
-        ("v1_problem_report",),
+        # Whoever may read a table may say that something is wrong with it, or ask for more.
+        ("v1_problem_report", "v1_issue_create"),
         action=CanonicalAction.ASSET_READ.value,
         resource_type="asset",
         resource_keys=("env", "asset_id"),

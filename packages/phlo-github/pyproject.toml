@@ -1,0 +1,47 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = [
+    "setuptools>=77",
+    "wheel",
+]
+
+[project]
+dependencies = [
+    "phlo>=0.20.0,<0.21",
+    "requests>=2.32.5",
+]
+description = "GitHub Issues for phlo: make an issue from a problem or a request"
+name = "phlo-github"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+version = "0.1.0"
+
+[[project.authors]]
+email = "team@phlo.dev"
+name = "phlo Team"
+
+[project.entry-points."phlo.plugins.resources"]
+github = "phlo_github.plugin:GitHubProvider"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1.0",
+]
+
+[project.readme]
+content-type = "text/plain"
+text = "GitHub Issues for phlo: make an issue from a problem or a request."
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+line-length = 100
+target-version = "py312"
+
+
+[tool.setuptools.package-dir]
+"" = "src"
+
+[tool.setuptools.packages.find]
+where = ["src"]

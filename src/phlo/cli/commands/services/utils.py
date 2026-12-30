@@ -970,8 +970,8 @@ def installed_authoring_providers() -> tuple[str, ...]:
     )
 
 
-def installed_page_makers() -> tuple[str, ...]:
-    """Return the installed plugins that draw what the API shows, which it has an extra for."""
+def installed_api_plugins() -> tuple[str, ...]:
+    """Return the installed plugins that the API itself calls and has an extra for."""
     from phlo.installed_packages import entry_points
 
     published = published_api_extras()
@@ -981,7 +981,11 @@ def installed_page_makers() -> tuple[str, ...]:
             continue
         try:
             plugin = entry_point.load()()
-            found = [*plugin.get_report_renderers(), *plugin.get_workbook_readers()]
+            found = [
+                *plugin.get_report_renderers(),
+                *plugin.get_workbook_readers(),
+                *plugin.get_issue_trackers(),
+            ]
         except Exception:  # reason: a broken plugin must not block services init
             continue
         if found:
@@ -994,7 +998,7 @@ def installed_api_extras() -> tuple[str, ...]:
     return (
         *installed_query_engines(),
         *installed_authoring_providers(),
-        *installed_page_makers(),
+        *installed_api_plugins(),
     )
 
 

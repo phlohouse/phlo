@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 367,
+  "endpoint_count": 372,
   "endpoints": [
     {
       "deprecated": false,
@@ -1780,6 +1780,39 @@
     },
     {
       "deprecated": false,
+      "description": "List the issue trackers that the project's packages bring, with what each still needs.",
+      "method": "GET",
+      "operation_id": "v1_issue_trackers_api_v1_issue_trackers_get",
+      "path": "/api/v1/issue-trackers",
+      "summary": "V1 Issue Trackers",
+      "tags": [
+        "v1 issues"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List the repositories or projects that issues can go to, the usual one first.",
+      "method": "GET",
+      "operation_id": "v1_issue_places_api_v1_issue_trackers__tracker__places_get",
+      "path": "/api/v1/issue-trackers/{tracker}/places",
+      "summary": "V1 Issue Places",
+      "tags": [
+        "v1 issues"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Ask for something new about a table, such as a column or a report, in an issue.",
+      "method": "POST",
+      "operation_id": "v1_issue_create_api_v1_issues_post",
+      "path": "/api/v1/issues",
+      "summary": "V1 Issue Create",
+      "tags": [
+        "v1 issues"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "List the jobs.",
       "method": "GET",
       "operation_id": "v1_jobs_api_v1_jobs_get",
@@ -2593,6 +2626,28 @@
       "summary": "V1 Problem Check",
       "tags": [
         "v1 problems"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Write what an issue about a problem could say, to be read before it is made.",
+      "method": "GET",
+      "operation_id": "v1_problem_issue_draft_api_v1_problems__problem_id__issue_get",
+      "path": "/api/v1/problems/{problem_id}/issue",
+      "summary": "V1 Problem Issue Draft",
+      "tags": [
+        "v1 issues"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Make an issue about a problem, so that people outside phlo can follow it.",
+      "method": "POST",
+      "operation_id": "v1_problem_issue_create_api_v1_problems__problem_id__issue_post",
+      "path": "/api/v1/problems/{problem_id}/issue",
+      "summary": "V1 Problem Issue Create",
+      "tags": [
+        "v1 issues"
       ]
     },
     {

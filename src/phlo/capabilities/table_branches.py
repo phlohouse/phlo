@@ -129,6 +129,15 @@ class ColumnDifference:
 
 
 @dataclass(frozen=True, slots=True)
+class TableDifference:
+    """How one table differs between two branches."""
+
+    columns: tuple[ColumnDifference, ...]
+    # Both have the rows that they split off with. Only then can a merge take chosen columns.
+    same_rows: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ColumnChoice:
     """Which side each different column of a table comes from when both sides changed it."""
 
@@ -224,8 +233,8 @@ class TableBranches(Protocol):
 
     async def compare_columns(
         self, source: BranchPoint, target: BranchPoint, table: str
-    ) -> Sequence[ColumnDifference]:
-        """The columns of a table that are not the same on both branches."""
+    ) -> TableDifference:
+        """The columns of a table that are not the same, and whether its rows are."""
         ...
 
     async def prepare_columns(

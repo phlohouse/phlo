@@ -86,6 +86,8 @@ _PROBLEMS = _SCHEDULES | {
     "v1_problem_solve",
     "v1_problem_reopen",
     "v1_problem_report",
+    "v1_problem_issue_create",
+    "v1_issue_create",
 }
 _WAP = {"v1_wap_approval"}
 _STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}

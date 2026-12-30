@@ -40,9 +40,11 @@ members = [
     "phlo-files",
     "phlo-fivetran",
     "phlo-gcs",
+    "phlo-github",
     "phlo-grafana",
     "phlo-hasura",
     "phlo-iceberg",
+    "phlo-jira",
     "phlo-kafka",
     "phlo-lineage",
     "phlo-loki",
@@ -4924,6 +4926,12 @@ fivetran = [
 gcs = [
     { name = "phlo-gcs" },
 ]
+github = [
+    { name = "phlo-github" },
+]
+jira = [
+    { name = "phlo-jira" },
+]
 lake = [
     { name = "phlo-alerting" },
     { name = "phlo-api" },
@@ -5050,9 +5058,11 @@ dev = [
     { name = "phlo-files" },
     { name = "phlo-fivetran" },
     { name = "phlo-gcs" },
+    { name = "phlo-github" },
     { name = "phlo-grafana" },
     { name = "phlo-hasura" },
     { name = "phlo-iceberg" },
+    { name = "phlo-jira" },
     { name = "phlo-kafka" },
     { name = "phlo-lineage" },
     { name = "phlo-loki" },
@@ -5151,8 +5161,10 @@ requires-dist = [
     { name = "phlo-files", marker = "extra == 'files'", editable = "packages/phlo-files" },
     { name = "phlo-fivetran", marker = "extra == 'fivetran'", editable = "packages/phlo-fivetran" },
     { name = "phlo-gcs", marker = "extra == 'gcs'", editable = "packages/phlo-gcs" },
+    { name = "phlo-github", marker = "extra == 'github'", editable = "packages/phlo-github" },
     { name = "phlo-iceberg", marker = "extra == 'defaults'", editable = "packages/phlo-iceberg" },
     { name = "phlo-iceberg", marker = "extra == 'lake'", editable = "packages/phlo-iceberg" },
+    { name = "phlo-jira", marker = "extra == 'jira'", editable = "packages/phlo-jira" },
     { name = "phlo-minio", marker = "extra == 'core-services'", editable = "packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'defaults'", editable = "packages/phlo-minio" },
     { name = "phlo-minio", marker = "extra == 'lake'", editable = "packages/phlo-minio" },
@@ -5211,7 +5223,7 @@ requires-dist = [
     { name = "structlog", specifier = ">=25.5.0" },
     { name = "tzdata", specifier = ">=2025.2" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "airflow", "dbos", "dagster", "lake", "puddle", "pond", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "reports", "stencil", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "airflow", "dbos", "dagster", "lake", "puddle", "pond", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "reports", "stencil", "github", "jira", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.0" }]
@@ -5251,9 +5263,11 @@ dev = [
     { name = "phlo-files", editable = "packages/phlo-files" },
     { name = "phlo-fivetran", editable = "packages/phlo-fivetran" },
     { name = "phlo-gcs", editable = "packages/phlo-gcs" },
+    { name = "phlo-github", editable = "packages/phlo-github" },
     { name = "phlo-grafana", editable = "packages/phlo-grafana" },
     { name = "phlo-hasura", editable = "packages/phlo-hasura" },
     { name = "phlo-iceberg", editable = "packages/phlo-iceberg" },
+    { name = "phlo-jira", editable = "packages/phlo-jira" },
     { name = "phlo-kafka", editable = "packages/phlo-kafka" },
     { name = "phlo-lineage", editable = "packages/phlo-lineage" },
     { name = "phlo-loki", editable = "packages/phlo-loki" },
@@ -5470,11 +5484,17 @@ fivetran = [
 gcs = [
     { name = "phlo-gcs" },
 ]
+github = [
+    { name = "phlo-github" },
+]
 grafana = [
     { name = "phlo-grafana" },
 ]
 iceberg = [
     { name = "phlo-iceberg" },
+]
+jira = [
+    { name = "phlo-jira" },
 ]
 lineage = [
     { name = "phlo-lineage" },
@@ -5554,8 +5574,10 @@ requires-dist = [
     { name = "phlo-files", marker = "extra == 'files'", editable = "packages/phlo-files" },
     { name = "phlo-fivetran", marker = "extra == 'fivetran'", editable = "packages/phlo-fivetran" },
     { name = "phlo-gcs", marker = "extra == 'gcs'", editable = "packages/phlo-gcs" },
+    { name = "phlo-github", marker = "extra == 'github'", editable = "packages/phlo-github" },
     { name = "phlo-grafana", marker = "extra == 'grafana'", editable = "packages/phlo-grafana" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "packages/phlo-iceberg" },
+    { name = "phlo-jira", marker = "extra == 'jira'", editable = "packages/phlo-jira" },
     { name = "phlo-lineage", marker = "extra == 'lineage'", editable = "packages/phlo-lineage" },
     { name = "phlo-loki", marker = "extra == 'loki'", editable = "packages/phlo-loki" },
     { name = "phlo-minio", marker = "extra == 'minio'", editable = "packages/phlo-minio" },
@@ -5581,7 +5603,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.38.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=15.0" },
 ]
-provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbos", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "reports", "stencil", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "seaweedfs", "s3", "sling", "snowflake", "transform", "trino"]
+provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbos", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "reports", "stencil", "github", "jira", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "seaweedfs", "s3", "sling", "snowflake", "transform", "trino"]
 
 [[package]]
 name = "phlo-azure"
@@ -6142,6 +6164,30 @@ requires-dist = [
 ]
 
 [[package]]
+name = "phlo-github"
+version = "0.1.0"
+source = { editable = "packages/phlo-github" }
+dependencies = [
+    { name = "phlo" },
+    { name = "requests" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "requests", specifier = ">=2.32.5" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
+
+[[package]]
 name = "phlo-grafana"
 version = "0.19.0"
 source = { editable = "packages/phlo-grafana" }
@@ -6230,6 +6276,30 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
 provides-extras = ["dev", "minio", "nessie"]
+
+[[package]]
+name = "phlo-jira"
+version = "0.1.0"
+source = { editable = "packages/phlo-jira" }
+dependencies = [
+    { name = "phlo" },
+    { name = "requests" },
+]
+
+[package.optional-dependencies]
+dev = [
+    { name = "pytest" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "phlo", editable = "." },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "requests", specifier = ">=2.32.5" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-kafka"

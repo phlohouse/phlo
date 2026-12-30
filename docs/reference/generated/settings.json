@@ -1,6 +1,6 @@
 {
-  "field_count": 407,
-  "model_count": 60,
+  "field_count": 415,
+  "model_count": 62,
   "models": [
     {
       "class": "BaseConfig",
@@ -3283,6 +3283,49 @@
       "status": "introspected"
     },
     {
+      "class": "GitHubSettings",
+      "fields": [
+        {
+          "alias": "github_issues_api_url",
+          "annotation": "<class 'str'>",
+          "default": "https://api.github.com",
+          "description": "Address of GitHub's API. GitHub Enterprise has its own, such as https://github.example.com/api/v3",
+          "environment_names": [
+            "GITHUB_ISSUES_API_URL"
+          ],
+          "name": "github_issues_api_url",
+          "required": false
+        },
+        {
+          "alias": "github_issues_repositories",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Repositories that issues may go to, such as acme/shop-data, separated by commas. Every repository that the token reaches when it is empty",
+          "environment_names": [
+            "GITHUB_ISSUES_REPOSITORIES"
+          ],
+          "name": "github_issues_repositories",
+          "required": false
+        },
+        {
+          "alias": "github_issues_timeout_seconds",
+          "annotation": "<class 'int'>",
+          "default": 20,
+          "description": "Seconds to wait for an answer from GitHub",
+          "environment_names": [
+            "GITHUB_ISSUES_TIMEOUT_SECONDS"
+          ],
+          "name": "github_issues_timeout_seconds",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_github.settings",
+      "package": "phlo-github",
+      "source": "packages/phlo-github/src/phlo_github/settings.py",
+      "status": "introspected"
+    },
+    {
       "class": "HasuraClientSettings",
       "fields": [
         {
@@ -3483,6 +3526,71 @@
       "module": "phlo_iceberg.settings",
       "package": "phlo-iceberg",
       "source": "packages/phlo-iceberg/src/phlo_iceberg/settings.py",
+      "status": "introspected"
+    },
+    {
+      "class": "JiraSettings",
+      "fields": [
+        {
+          "alias": "jira_email",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Email address of the account that the token belongs to. Leave it out for Jira Data Center, whose tokens need none",
+          "environment_names": [
+            "JIRA_EMAIL"
+          ],
+          "name": "jira_email",
+          "required": false
+        },
+        {
+          "alias": "jira_issue_type",
+          "annotation": "<class 'str'>",
+          "default": "Task",
+          "description": "Type of the issues that phlo makes",
+          "environment_names": [
+            "JIRA_ISSUE_TYPE"
+          ],
+          "name": "jira_issue_type",
+          "required": false
+        },
+        {
+          "alias": "jira_projects",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Keys of the projects that issues may go to, such as DATA, separated by commas. Every project that the account sees when it is empty",
+          "environment_names": [
+            "JIRA_PROJECTS"
+          ],
+          "name": "jira_projects",
+          "required": false
+        },
+        {
+          "alias": "jira_timeout_seconds",
+          "annotation": "<class 'int'>",
+          "default": 20,
+          "description": "Seconds to wait for an answer from Jira",
+          "environment_names": [
+            "JIRA_TIMEOUT_SECONDS"
+          ],
+          "name": "jira_timeout_seconds",
+          "required": false
+        },
+        {
+          "alias": "jira_url",
+          "annotation": "<class 'str'>",
+          "default": "",
+          "description": "Address of your Jira, such as https://acme.atlassian.net",
+          "environment_names": [
+            "JIRA_URL"
+          ],
+          "name": "jira_url",
+          "required": false
+        }
+      ],
+      "inherited_fields": {},
+      "module": "phlo_jira.settings",
+      "package": "phlo-jira",
+      "source": "packages/phlo-jira/src/phlo_jira/settings.py",
       "status": "introspected"
     },
     {

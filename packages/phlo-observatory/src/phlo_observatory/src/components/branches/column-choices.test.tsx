@@ -30,11 +30,15 @@ const differs = {
   source: field('double'),
   target: field('decimal(10, 2)'),
 }
-const columnsOf = (tables: Record<string, Array<unknown>>) =>
+const columnsOf = (
+  tables: Record<string, Array<unknown>>,
+  loaded: Array<string> = [],
+) =>
   vi.mocked(getBranchSchemaDiff).mockImplementation(({ data }) =>
     Promise.resolve({
       table_key: data.tableKey,
       columns: tables[data.tableKey],
+      same_rows: !loaded.includes(data.tableKey),
     } as never),
   )
 const ref = (name: string, hash: string) => ({
@@ -101,11 +105,13 @@ it('says why a choice did not count, and does not try the merge', async () => {
   expect(decided).not.toHaveBeenCalled()
 })
 
-it('offers no choice of columns where only the rows differ', async () => {
-  columnsOf({ 'gold.sales': [differs], 'gold.orders': [] })
+it('offers no choice of columns where both branches loaded rows', async () => {
+  columnsOf({ 'gold.sales': [differs], 'gold.orders': [differs] }, [
+    'gold.orders',
+  ])
   show(['gold.sales', 'gold.orders'])
   expect(
-    await screen.findByText(/gold.orders has the same columns on both/),
+    await screen.findByText(/have loaded rows into gold.orders since/),
   ).toBeTruthy()
   expect(screen.queryByRole('button', { name: /Keep/ })).toBeNull()
 })

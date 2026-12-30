@@ -16,6 +16,7 @@ from phlo.capabilities.table_branches import (
     BranchedColumn,
     BranchResult,
     ColumnDifference,
+    TableDifference,
 )
 from phlo_nessie.branch_columns import ChosenColumns
 from phlo_nessie.table_branches import NessieBranches
@@ -857,7 +858,10 @@ def test_branch_schema_diff_binds_observed_scoped_heads(branch_api, monkeypatch)
 
     async def read(_self, source, target, table):
         observed.append((source.revision, target.revision, table))
-        return [ColumnDifference("potency", BranchedColumn(1, "potency", "double", False), None)]
+        return TableDifference(
+            (ColumnDifference("potency", BranchedColumn(1, "potency", "double", False), None),),
+            same_rows=False,
+        )
 
     monkeypatch.setattr(NessieBranches, "compare_columns", read)
     response = client.get(
@@ -865,6 +869,7 @@ def test_branch_schema_diff_binds_observed_scoped_heads(branch_api, monkeypatch)
     )
     assert response.status_code == 200, response.text
     assert response.json()["columns"][0]["source"]["type"] == "double"
+    assert response.json()["same_rows"] is False
     assert observed == [("p2", "p3", "silver.qc_results")]
 
 

@@ -52,6 +52,7 @@ from phlo.capabilities.specs import (
     ExportDestinationSpec,
     FreshnessLimitSpec,
     GovernanceBackendSpec,
+    IssueTrackerSpec,
     LineageSinkSpec,
     MaintenanceExecutorSpec,
     MaintenanceReadModelSpec,
@@ -274,6 +275,12 @@ CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
         spec_type=WorkbookReaderSpec,
         key=lambda spec: spec.name,
         provider_method="get_workbook_readers",
+    ),
+    "issue_tracker": CapabilityFamilyDefinition(
+        name="issue_tracker",
+        spec_type=IssueTrackerSpec,
+        key=lambda spec: spec.name,
+        provider_method="get_issue_trackers",
     ),
     "connection_type": CapabilityFamilyDefinition(
         name="connection_type",

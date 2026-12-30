@@ -43,7 +43,7 @@ This works for checks written in SQL. Other checks run again with the next load.
 
 phlo cannot see everything. If a number looks wrong to you:
 
-1. Open the table and choose **Report a problem**.
+1. Open the table and choose **Report a problem**. If your project is [connected to GitHub or Jira](make-issues.md), the button is called **Report or ask**.
 2. Say what is wrong. You can add what you saw, and what you expected instead.
 3. Choose **Report it**.
 
@@ -52,6 +52,10 @@ Anyone who can read a table can do this. The report appears on Home. A line at t
 To close a report, open it and choose **It's solved**. Say what the problem was. The person who reported it gets your answer. If it was not solved after all, choose **It's not solved**.
 
 If your project uses [regulated mode](../reference/auth-and-access.md#regulated-mode), you must say what the problem was, and you must sign.
+
+## Hand it on as an issue
+
+If the work takes longer, make an issue of it in GitHub or Jira with **Create issue**. The problem then links to the issue. A request for a new column or table goes there too. See [Make issues from phlo](make-issues.md).
 
 ## Find what went wrong before
 
@@ -66,3 +70,4 @@ You can also do all of this through the API. `GET /api/v1/problems` lists the pr
 - [Monitor and debug](monitor-and-debug.md) to find the cause
 - [Recover a failed run](recover-a-failed-run.md) to repair the table
 - [Send alerts](send-alerts.md)
+- [Make issues from phlo](make-issues.md)

@@ -13,6 +13,7 @@ from phlo.capabilities.table_branches import (
     BranchRefused,
     ColumnChoice,
     ColumnDifference,
+    TableDifference,
 )
 
 from phlo_nessie import branch_columns
@@ -246,9 +247,10 @@ async def test_only_the_columns_that_differ_are_listed(monkeypatch, branches) ->
         return dict.fromkeys(names, table)
 
     monkeypatch.setattr(branch_columns, "_load", load)
-    assert await branches.compare_columns(SOURCE, TARGET, "silver.results") == [
-        ColumnDifference("potency", BranchedColumn(2, "potency", "double", False), None)
-    ]
+    assert await branches.compare_columns(SOURCE, TARGET, "silver.results") == TableDifference(
+        (ColumnDifference("potency", BranchedColumn(2, "potency", "double", False), None),),
+        same_rows=True,
+    )
 
 
 def test_columns_are_read_from_exactly_the_file_that_nessie_names(monkeypatch) -> None:

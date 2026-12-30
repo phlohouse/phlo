@@ -17,6 +17,7 @@ import {
   RetryProgress,
   useRetries,
 } from '@/components/activity/retry'
+import { CreateIssueFor } from '@/components/problems/issues'
 import { OnItFor } from '@/components/problems/on-it'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { FactStrip, Facts } from '@/components/ui/facts'
@@ -123,7 +124,12 @@ export function CauseView({
         mark={<StateMark tone={standing(reason)} />}
         title={reason.title}
         {...steps}
-        actions={<RetryButtons retries={retries} />}
+        actions={
+          <>
+            <CreateIssueFor env={env} reason={reason.id} />
+            <RetryButtons retries={retries} />
+          </>
+        }
       >
         {isStanding(reason)
           ? reasonStory(reason, { nameOf: jobName })

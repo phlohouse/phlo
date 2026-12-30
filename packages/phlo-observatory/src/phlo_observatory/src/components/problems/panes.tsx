@@ -13,6 +13,7 @@ import { LateAfterOf } from '@/components/assets/late-after'
 import { NearLines, RowsByLoad } from '@/components/assets/parts'
 import { TableDialogs } from '@/components/assets/view'
 import { SolveDialog } from '@/components/problems/dialogs'
+import { CreateIssue } from '@/components/problems/issues'
 import { OnIt } from '@/components/problems/on-it'
 import { ReportMark, nameInside, nameOf } from '@/components/problems/people'
 import { useProblem, useProblemChange } from '@/components/problems/use-problem'
@@ -134,15 +135,18 @@ function CheckPane({ env, problem, now, ...steps }: PaneProps) {
         title={problem.title}
         {...steps}
         actions={
-          !ended && sql ? (
-            <ActionButton
-              operation="v1_problem_check"
-              disabled={Boolean(busy)}
-              onClick={() => void change({ do: 'check' })}
-            >
-              {busy === 'check' ? 'Checking…' : 'Check it again'}
-            </ActionButton>
-          ) : null
+          <>
+            <CreateIssue env={env} problem={problem} />
+            {!ended && sql ? (
+              <ActionButton
+                operation="v1_problem_check"
+                disabled={Boolean(busy)}
+                onClick={() => void change({ do: 'check' })}
+              >
+                {busy === 'check' ? 'Checking…' : 'Check it again'}
+              </ActionButton>
+            ) : null}
+          </>
         }
       >
         {ended
@@ -402,9 +406,12 @@ function LatePane({ env, problem, now, ...steps }: PaneProps) {
         title={problem.title}
         {...steps}
         actions={
-          !ended && page?.jobs.length ? (
-            <Button onClick={() => setLoading(true)}>Update now</Button>
-          ) : null
+          <>
+            <CreateIssue env={env} problem={problem} />
+            {!ended && page?.jobs.length ? (
+              <Button onClick={() => setLoading(true)}>Update now</Button>
+            ) : null}
+          </>
         }
       >
         {ended
@@ -472,12 +479,15 @@ function ReportPane({ env, problem, now, ...steps }: PaneProps) {
               It’s not solved
             </ActionButton>
           ) : (
-            <ActionButton
-              operation="v1_problem_solve"
-              onClick={() => setSolving(true)}
-            >
-              It’s solved
-            </ActionButton>
+            <>
+              <CreateIssue env={env} problem={problem} />
+              <ActionButton
+                operation="v1_problem_solve"
+                onClick={() => setSolving(true)}
+              >
+                It’s solved
+              </ActionButton>
+            </>
           )
         }
       >
@@ -590,13 +600,17 @@ function LoadPane({ env, problem, now, ...steps }: PaneProps) {
         {...steps}
         actions={
           reason && !ended ? (
-            <Link
-              to="/runs/causes/$causeId"
-              params={{ causeId: reason }}
-              search={{ env }}
-            >
-              See what to check
-            </Link>
+            <>
+              <Link
+                to="/runs/causes/$causeId"
+                params={{ causeId: reason }}
+                search={{ env }}
+                className="text-[13px]"
+              >
+                See what to check
+              </Link>
+              <CreateIssue env={env} problem={problem} />
+            </>
           ) : null
         }
       >

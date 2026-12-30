@@ -20,14 +20,19 @@ import type { SavedWords } from '@/lib/data/api/assistant'
 export const SayDialog = ({
   open,
   onClose,
+  wide = false,
   children,
 }: {
   open: boolean
   onClose: () => void
+  /** For more than a sentence or two. */
+  wide?: boolean
   children: React.ReactNode
 }) => (
   <Dialog open={open} onOpenChange={(now) => !now && onClose()}>
-    <DialogContent className="max-w-[460px]">{children}</DialogContent>
+    <DialogContent className={wide ? 'max-w-[560px]' : 'max-w-[460px]'}>
+      {children}
+    </DialogContent>
   </Dialog>
 )
 
