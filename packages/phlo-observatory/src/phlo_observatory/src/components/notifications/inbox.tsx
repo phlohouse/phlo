@@ -1,4 +1,4 @@
-/** The list behind the bell: loads that fail, alerts, and what happened to incidents. */
+/** The list behind the bell: loads that fail, alerts, and what happened to problems. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { BellIcon, RefreshCwIcon } from 'lucide-react'
@@ -200,15 +200,15 @@ function NotificationList({
             {view === 'for_you'
               ? 'for you'
               : view === 'watching'
-                ? 'from watched incidents'
+                ? 'from problems that you follow'
                 : 'in this environment'}
           </Heading>
           <p className="m-0 text-[13px] leading-relaxed text-muted-foreground">
             {view === 'for_you'
-              ? 'What goes wrong shows here: for your tables, or for all of them if you own none and chose no domains on Home. So does what happens to incidents that you own.'
+              ? 'What goes wrong shows here: for your tables, or for all of them if you own none and chose no domains on Home. So does what happens to a problem that you are on or follow.'
               : view === 'watching'
-                ? 'Follow an incident to see here what happens to it.'
-                : 'Nothing went wrong, and nothing has happened to an incident that you may see.'}
+                ? 'Choose “Tell me when it’s over” on a problem, and what happens to it shows here.'
+                : 'Nothing went wrong, and nobody did anything about a problem that you may see.'}
           </p>
         </div>
       ) : null}
@@ -381,14 +381,14 @@ function InboxBody({
         </div>
         <MoreNews env={env} onAlerts={onAlerts} onOpen={onOpen} />
         <p className="m-0">
-          Failed loads and alerts of the last 7 days in {env}, and what happened
-          to incidents in the last 30. Only you see what you have read.
+          Failed loads and alerts of the last 7 days in {env}, and what people
+          did about problems in the last 30. Only you see what you have read.
         </p>
         <p className="m-0">
           {page?.truncated
             ? page.next_cursor
               ? 'There is more on the next page.'
-              : 'Open Incidents to see the rest.'
+              : 'There is more than this list can show.'
             : 'The newest 100 that you may see.'}{' '}
           “Mark all read” is about this list.
         </p>

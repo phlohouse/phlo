@@ -101,7 +101,7 @@ def _opened(env: Environment, ref: str, since: datetime) -> Counter[str]:
 def _queried(env: Environment, ref: str, since: datetime) -> Counter[str]:
     if not get_process_settings().api_database_url:
         return Counter()
-    from phlo_api.incidents import count_query_statements
+    from phlo_api.query_history import count_query_statements
 
     try:
         dialect = resolve_read_only_query()[1].sql_dialect

@@ -302,7 +302,6 @@ const pageSchema = z.object({
     'terminal',
     'runs',
     'checked_first',
-    'incidents',
     'jobs',
     'logs',
     'services',

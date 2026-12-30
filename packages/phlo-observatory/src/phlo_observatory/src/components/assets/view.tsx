@@ -5,6 +5,7 @@ import {
   CodeIcon,
   EllipsisIcon,
   HistoryIcon,
+  MessageSquareTextIcon,
   NetworkIcon,
   PencilIcon,
   PlusIcon,
@@ -35,6 +36,8 @@ import {
 import { useTableParts } from '@/components/assets/parts'
 import { DataTab } from '@/components/assets/rows'
 import { WhereFromTab } from '@/components/assets/where-from'
+import { ReportDialog } from '@/components/problems/dialogs'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { ExtensionSlots } from '@/components/phlo/extension-slots'
 import { PanelUnavailable } from '@/components/phlo/states'
 import { ListButton } from '@/components/tables/lists'
@@ -57,7 +60,8 @@ import type { AssetKind } from '@/lib/data/api/tables'
 
 export type TableView = Awaited<ReturnType<typeof getAssetDetail>>
 export type TableTab = z.infer<typeof assetTabSchema>
-export type TableDialog = 'materialize' | 'backfill' | 'audit' | 'off'
+export type TableDialog =
+  'materialize' | 'backfill' | 'audit' | 'off' | 'report'
 
 const labels = {
   overview: 'Overview',
@@ -114,6 +118,12 @@ export function TableActions({
   const loads = !why
   const mayTurnOff = useMayTurnOff() && !asset.is_source
   const hasModels = Boolean(useCapabilityPage('models'))
+  const mayReport = useActionPermission('v1_problem_report').allowed
+  const report = mayReport ? (
+    <Button variant="outline" onClick={() => open('report')}>
+      <MessageSquareTextIcon /> Report a problem
+    </Button>
+  ) : null
   const openIt = compact ? (
     <Link
       to="/assets/$assetId"
@@ -135,6 +145,7 @@ export function TableActions({
         >
           <NetworkIcon /> Map
         </Link>
+        {report}
         {openIt}
         {mayTurnOff && !asset.turned_off ? (
           <Button variant="outline" onClick={() => open('off')}>
@@ -201,6 +212,7 @@ export function TableActions({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {report}
       <ListButton env={env} asset={asset.id} compact={compact} />
       {openIt}
       <Button
@@ -251,6 +263,13 @@ export function TableDialogs({
         jobs={jobIds}
         modes={asset.load_modes}
         sendsTo={asset.exported?.goes_to.map(({ name }) => name)}
+      />
+      <ReportDialog
+        env={env}
+        table={asset.id}
+        owner={asset.owner ?? null}
+        open={dialog === 'report'}
+        onClose={onClose}
       />
       <TurnOffDialog
         key={`off:${env}:${asset.id}`}

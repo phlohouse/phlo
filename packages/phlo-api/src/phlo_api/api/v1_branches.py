@@ -29,6 +29,7 @@ from phlo.capabilities.table_branches import (
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
 from pydantic import Field
 
+from phlo_api import merge_decisions
 from phlo_api.access_sql import project_backend
 from phlo_api.api.authentication import get_request_principal
 from phlo_api.api.authorization import roles_in_use
@@ -44,6 +45,7 @@ from phlo_api.api.operation_controls import (
     shared_operation_controls,
 )
 from phlo_api.api.v1 import _target, _targets
+from phlo_api.database import actor_of, keep_result, replayed, transaction
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -51,6 +53,7 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
+from phlo_api.merge_decisions import MergeDecision, MergeDecisionInput, MergeDecisionPage
 from phlo_api.orchestrator_reads import active_read_model, require_feature
 from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.settings import get_deployment_settings, get_process_settings
@@ -173,7 +176,6 @@ class BranchTrialMerge(WireModel):
     target: str = Field(min_length=1, max_length=128)
     expected_source_hash: str = Field(min_length=1, max_length=256)
     expected_target_hash: str = Field(min_length=1, max_length=256)
-    incident_id: str | None = Field(default=None, min_length=1, max_length=100)
     message: str = Field(min_length=1, max_length=1000)
 
 
@@ -181,7 +183,6 @@ class BranchMerge(WireModel):
     target: str = Field(min_length=1, max_length=128)
     expected_source_hash: str = Field(min_length=1, max_length=256)
     expected_target_hash: str = Field(min_length=1, max_length=256)
-    incident_id: str | None = Field(default=None, min_length=1, max_length=100)
     signature_id: str = Field(min_length=1, max_length=100)
     reviewer_subject: str | None = Field(default=None, min_length=1, max_length=256)
     review_signature_id: str | None = Field(default=None, min_length=1, max_length=100)
@@ -869,12 +870,10 @@ def _check_result(checks: list[BranchCheck]) -> dict[str, Any]:
 
 
 def _merge_properties(payload: BranchMerge) -> dict[str, str]:
-    """Provenance kept on a signed merge commit: signature, reviewer and incident."""
+    """Provenance kept on a signed merge commit: signature and reviewer."""
     properties = {"phlo.signature_id": payload.signature_id}
     if payload.reviewer_subject:
         properties["phlo.reviewed_by"] = payload.reviewer_subject
-    if payload.incident_id:
-        properties["phlo.incident_id"] = payload.incident_id
     return properties
 
 
@@ -932,29 +931,22 @@ def _column_choices(
 
 async def _trial_merge(
     *,
-    incident_id: str | None,
     env: Environment,
     source: BranchReference,
     target: BranchReference,
     message: str,
 ) -> tuple[BranchResult, PreparedColumns | None, list[Any]]:
-    """Try the merge, with the columns that people chose in the incident about it."""
+    """Try the merge, with the columns that people chose for these versions of the branches."""
     branches = require_branches()
     left, right = source.point(), target.point()
     trial = await told(branches.merge(left, right, message=message, only_try=True))
-    if not trial.conflicts or incident_id is None or "compare_columns" not in branches.actions:
+    if not trial.conflicts or "compare_columns" not in branches.actions:
         return trial, None, []
-    from phlo_api import incidents
-
     decisions = await asyncio.to_thread(
-        incidents.load_schema_decisions,
-        incident_id,
-        env,
-        source.name,
-        target.name,
-        source.hash,
-        target.hash,
+        merge_decisions.load, env, source.name, target.name, source.hash, target.hash
     )
+    if not decisions:
+        return trial, None, []
     choices = _column_choices(decisions, trial.conflicts, env=env, source=source, target=target)
     columns = await told(branches.prepare_columns(left, right, choices))
     try:
@@ -965,6 +957,56 @@ async def _trial_merge(
     except BaseException:
         await told(columns.close())
         raise
+
+
+@router.get("/branches/{branch_name}/merge-decisions", response_model=MergeDecisionPage)
+async def v1_branch_merge_decisions(
+    request: Request,
+    branch_name: str,
+    target: Annotated[str, Query(min_length=1, max_length=256)],
+    env: Environment = Query(),
+) -> MergeDecisionPage:
+    """List whose columns a merge of the two branches takes, as they are now."""
+    configured = _target(request, env, allowed_query=frozenset({"env", "target"}))
+    require_scope(request, "lakehouse:read")
+    source = await _scoped_reference(branch_name, env, configured, branch_only=True)
+    into = await _scoped_reference(target, env, configured, branch_only=True)
+    items = await asyncio.to_thread(
+        merge_decisions.load, env, source.name, into.name, source.hash, into.hash
+    )
+    return MergeDecisionPage(env=env, items=items)
+
+
+@router.post("/branches/{branch_name}/merge-decisions", response_model=MergeDecision)
+async def v1_branch_merge_decide(
+    request: Request,
+    branch_name: str,
+    body: MergeDecisionInput,
+    key: Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)],
+    env: Environment = Query(),
+) -> MergeDecision:
+    """Decide which branch's columns a merge takes for a table that both changed."""
+    configured = _target(request, env)
+    auth = require_scope(request, "lakehouse:operate")
+    source = await _scoped_reference(branch_name, env, configured, branch_only=True)
+    into = await _scoped_reference(body.target, env, configured, branch_only=True)
+    if (source.hash, into.hash) != (body.source_hash, body.target_hash):
+        raise ConflictError("Branch head changed; reload and retry.")
+    actor, action_target = auth["subject"], f"branch:{source.name}:merge-decision"
+
+    def write() -> MergeDecision:
+        with transaction() as connection, connection.cursor() as cur:
+            asked = body.model_dump(mode="json")
+            done = replayed(cur, env, request, action_target, key, asked)
+            if done is not None:
+                return MergeDecision.model_validate(done)
+            decision = merge_decisions.decide(cur, env, source.name, body, actor)
+            keep_result(
+                cur, env, actor_of(request), action_target, key, decision.model_dump(mode="json")
+            )
+            return decision
+
+    return await asyncio.to_thread(write)
 
 
 @router.get("/branches/refs", response_model=BranchReferencePage)
@@ -1434,7 +1476,6 @@ async def v1_branch_trial_merge(
             }
         with before_change():
             trial, columns, decisions = await _trial_merge(
-                incident_id=payload.incident_id,
                 env=env,
                 source=source,
                 target=target,
@@ -1546,7 +1587,6 @@ async def v1_branch_merge(
             }
         with before_change():
             trial, columns, decisions = await _trial_merge(
-                incident_id=payload.incident_id,
                 env=env,
                 source=source,
                 target=target,

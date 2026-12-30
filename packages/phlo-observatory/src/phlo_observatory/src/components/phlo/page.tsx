@@ -8,7 +8,7 @@ import { ActionGroup } from '@/components/ui/action-group'
 
 /**
  * The 42px bar at the top of the main panel. On phones it wraps: title first, actions below.
- * Usage: <PageHeader crumbs={[{ label: 'Incidents', to: '/incidents' }]} title="#214 …" meta="…" actions={…} />
+ * Usage: <PageHeader crumbs={[{ label: 'Runs', to: '/runs' }]} title="…" meta="…" actions={…} />
  */
 export function PageHeader({
   title,

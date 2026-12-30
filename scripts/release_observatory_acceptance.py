@@ -45,7 +45,7 @@ ROUTES = (
     "",
     "assets",
     "map",
-    "incidents",
+    "problems",
     "runs",
     "logs",
     "services",
@@ -1166,7 +1166,7 @@ def query_contract(api: str, binding: dict) -> dict:
 
 def verify_readiness(api: str, binding: dict) -> dict:
     report = request(f"{api}/api/v1/readiness?" + urllib.parse.urlencode({"env": binding["env"]}))
-    for name in ("orchestration", "incidents", "query_usage"):
+    for name in ("orchestration", "problems", "query_usage"):
         checks = report["capabilities"][name]
         if not checks or any(check["state"] != "ready" for check in checks):
             raise golden.CandidateError(f"Feature readiness failed: {name}")
@@ -1238,7 +1238,7 @@ def recover(config: golden.RunConfig, binding: dict, query_id: str) -> dict:
                 "print(json.dumps({'capabilities':{name:[item.model_dump() for item in items] for name,items in checks.items()}}))",
             )
             report = json.loads(probe.stdout)
-        for name in ("incidents", "query_usage"):
+        for name in ("problems", "query_usage"):
             checks = report.get("capabilities", {}).get(name, [])
             if not checks or any(
                 check["state"] not in {"unavailable", "degraded"}

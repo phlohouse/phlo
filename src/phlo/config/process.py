@@ -298,7 +298,7 @@ class CoreProcessSettings(ProjectRootProcessSettings):
     phlo_api_db_url: str | None = Field(
         None,
         validation_alias="PHLO_API_DB_URL",
-        description="PostgreSQL address for what the API itself keeps: incidents, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
+        description="PostgreSQL address for what the API itself keeps: problems, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
     )
     phlo_run_evidence_sqlite_path: str | None = Field(
         None,

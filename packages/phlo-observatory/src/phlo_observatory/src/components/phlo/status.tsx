@@ -1,26 +1,13 @@
 /** Maps domain statuses to consistent labels, tones, badges, and tiles. */
 import * as React from 'react'
-import {
-  CircleCheckIcon,
-  ClockIcon,
-  FileOutputIcon,
-  GitMergeIcon,
-  Grid2X2Icon,
-  TrendingUpIcon,
-  WrenchIcon,
-  XIcon,
-} from 'lucide-react'
+import { FileOutputIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
 import type { AssetKind } from '@/lib/data/api/tables'
 import type {
   DayCode,
-  IncidentKind,
-  IncidentStatus,
   Layer,
   LayerOrCatalog,
   RunCode,
-  Severity,
   Tone,
 } from '@/lib/data/types'
 
@@ -62,141 +49,6 @@ export function Dot({
         className,
       )}
     />
-  )
-}
-
-/* ---------- Severity + status ---------- */
-const severityTone: Record<Severity, Tone> = {
-  high: 'bad',
-  medium: 'warn',
-  low: 'neutral',
-}
-const severityLabel: Record<Severity, string> = {
-  high: 'High',
-  medium: 'Medium',
-  low: 'Low',
-}
-
-export function SeverityBadge({
-  severity,
-  size,
-}: {
-  severity: Severity
-  size?: 'default' | 'lg' | 'sm'
-}) {
-  return (
-    <Badge variant={severityTone[severity]} size={size}>
-      {severityLabel[severity]}
-    </Badge>
-  )
-}
-
-const statusMeta: Record<
-  IncidentStatus,
-  { label: string; tone: Tone; ring?: boolean }
-> = {
-  investigating: { label: 'Investigating', tone: 'warn', ring: true },
-  'in-progress': { label: 'In progress', tone: 'info' },
-  triage: { label: 'Triage', tone: 'neutral', ring: true },
-  blocked: { label: 'Blocked', tone: 'bad' },
-  monitoring: { label: 'Monitoring', tone: 'info' },
-  resolved: { label: 'Resolved', tone: 'ok' },
-}
-
-export function statusLabel(s: IncidentStatus) {
-  return statusMeta[s].label
-}
-
-/** "● Investigating" — a small dot/ring and the status word. */
-export function IncidentStatusText({
-  status,
-  className,
-}: {
-  status: IncidentStatus
-  className?: string
-}) {
-  const m = statusMeta[status]
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 text-[13px] text-text-2',
-        className,
-      )}
-    >
-      {m.ring ? (
-        <span
-          className={cn(
-            'size-2 shrink-0 rounded-full border-2',
-            m.tone === 'warn' ? 'border-warn' : 'border-faint',
-          )}
-        />
-      ) : (
-        <Dot tone={m.tone} />
-      )}
-      {m.label}
-    </span>
-  )
-}
-
-export function IncidentStatusBadge({ status }: { status: IncidentStatus }) {
-  const m = statusMeta[status]
-  return (
-    <Badge variant={m.tone === 'neutral' ? 'neutral' : m.tone} size="lg">
-      {m.ring ? (
-        <span className="size-2 rounded-full border-2 border-current" />
-      ) : (
-        <Dot tone={m.tone} />
-      )}
-      {m.label}
-    </Badge>
-  )
-}
-
-/* ---------- Incident kind tile ---------- */
-const kindTile: Record<
-  IncidentKind,
-  {
-    cls: string
-    Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
-  }
-> = {
-  freshness: { cls: 'bg-teal-soft text-teal', Icon: ClockIcon },
-  schema: { cls: 'bg-warn-soft text-warn-ink', Icon: Grid2X2Icon },
-  audit: { cls: 'bg-bad-soft text-bad-text', Icon: XIcon },
-  catalog: { cls: 'bg-branch-soft text-branch', Icon: GitMergeIcon },
-  performance: { cls: 'bg-info-soft text-info', Icon: TrendingUpIcon },
-  maintenance: { cls: 'bg-soft text-muted-foreground', Icon: WrenchIcon },
-}
-
-export function IncidentTile({
-  kind,
-  resolved,
-  size = 'sm',
-  className,
-}: {
-  kind: IncidentKind
-  resolved?: boolean
-  size?: 'sm' | 'lg'
-  className?: string
-}) {
-  const { cls, Icon } = resolved
-    ? { cls: 'bg-soft text-muted-foreground', Icon: CircleCheckIcon }
-    : kindTile[kind]
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center',
-        size === 'sm' ? 'size-[18px] rounded-[5px]' : 'size-[22px] rounded-md',
-        cls,
-        className,
-      )}
-    >
-      <Icon
-        className={size === 'sm' ? 'size-[11px]' : 'size-3'}
-        strokeWidth={2.2}
-      />
-    </span>
   )
 }
 

@@ -2,9 +2,9 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { readHostHealth } from './host'
-import { incidentSchema } from './incidents'
 import { readActivity } from './activity'
 import { getActionAvailability } from './action-availability'
+import { readProblems } from './problems'
 import { readWaiting } from './requests'
 import { extensionListSchema } from './extensions'
 import {
@@ -36,12 +36,6 @@ async function optionalPermittedRead<T>(request: Promise<T>) {
     }
   }
 }
-
-const incidentsPageSchema = z.object({
-  env: environmentSchema,
-  items: z.array(incidentSchema),
-  next_cursor: z.string().nullable(),
-})
 
 /** What the app shell needs to know. */
 export type Known = {
@@ -82,7 +76,7 @@ export const nothingKnown = (env: string): Known => ({
       usable_roles: [],
       permissions: {},
     },
-    incidents: null,
+    problems: null,
   },
 })
 
@@ -182,7 +176,7 @@ export const getShell = createServerFn({ method: 'GET' })
       activity,
       serviceList,
       me,
-      incidents,
+      problems,
       availability,
       extensions,
       adminSettings,
@@ -205,11 +199,7 @@ export const getShell = createServerFn({ method: 'GET' })
           permissions: z.record(z.string(), z.array(z.string())),
         }),
       ),
-      optionalPermittedRead(
-        phloApi(`api/v1/incidents?env=${env}&limit=100`, incidentsPageSchema, {
-          env,
-        }),
-      ),
+      optionalPermittedRead(readProblems(env, { limit: 500 })),
       optionalRead(getActionAvailability({ data: { env } })),
       optionalPermittedRead(phloApi('/api/v1/extensions', extensionListSchema)),
       optionalPermittedRead(
@@ -234,16 +224,15 @@ export const getShell = createServerFn({ method: 'GET' })
         serviceList.state === 'available' ? serviceList.data.items : null,
       health: health.state === 'available' ? health.data : null,
       asked: asked.state === 'available' ? asked.data.waiting : 0,
-      panelErrors: [activity, serviceList, incidents].flatMap(
-        (result, index) =>
-          result.state === 'unavailable' && !result.denied
-            ? [
-                {
-                  panel: ['Runs', 'Services', 'Incidents'][index],
-                  message: result.error,
-                },
-              ]
-            : [],
+      panelErrors: [activity, serviceList, problems].flatMap((result, index) =>
+        result.state === 'unavailable' && !result.denied
+          ? [
+              {
+                panel: ['Runs', 'Services', 'Problems'][index],
+                message: result.error,
+              },
+            ]
+          : [],
       ),
       environmentBinding: {
         dagsterLocation:
@@ -256,9 +245,7 @@ export const getShell = createServerFn({ method: 'GET' })
             : null,
       },
       me,
-      incidents:
-        incidents.state === 'available'
-          ? incidents.data.items.filter((item) => item.status !== 'resolved')
-          : null,
+      /** What needs someone and is not over, or null when it could not be read. */
+      problems: problems.state === 'available' ? problems.data.items : null,
     }
   })

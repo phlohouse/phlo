@@ -17,6 +17,7 @@ from phlo_nessie.table_branches import NessieBranches
 from test_v1_branches import _enable_branch_mutations, _passing_checks
 from test_v1_branches import branch_api as branch_api
 
+from phlo_api import merge_decisions
 from phlo_api.api import v1_admin_identity, v1_jobs
 from phlo_api.api import v1_branches as branches
 from phlo_api.api.v1_branches import BranchCheck, BranchReference
@@ -287,9 +288,10 @@ CONFLICT = {
 )
 @pytest.mark.parametrize("command", ["merge", "trial-merge"])
 def test_a_merge_with_conflicts_is_not_done(
-    api: Api, command: str, said: Any, conflicts: list[str]
+    api: Api, monkeypatch: pytest.MonkeyPatch, command: str, said: Any, conflicts: list[str]
 ) -> None:
     api.answers("/history/merge", said, "POST")
+    monkeypatch.setattr(merge_decisions, "load", lambda *_: [])
     body = _merge() if command == "merge" else _trial()
     done = api.ask("POST", f"/prod-feature/{command}", body)
     assert done.status_code == 200, done.text

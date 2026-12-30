@@ -9,37 +9,24 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from phlo_api.incidents import (
-    _decode_cursor,
-    _decode_policy_cursor,
-    _encode_cursor,
-    _encode_policy_cursor,
-)
+from phlo_api.database import decode_cursor, encode_cursor
 from phlo_api.main import app
 from phlo_api.v1_contract import ServicesResponse
 
 
-def test_incident_cursor_binds_environment_and_collection():
+def test_a_cursor_binds_environment_and_collection():
     from datetime import UTC, datetime
 
-    cursor = _encode_cursor("prod", "incidents", datetime.now(UTC), "incident-1")
-    assert _decode_cursor(cursor, "prod", "incidents")[1] == "incident-1"
+    cursor = encode_cursor("prod", "problems", datetime.now(UTC), "problem-1")
+    assert decode_cursor(cursor, "prod", "problems")[1] == "problem-1"
     for env, kind, malformed in (
-        ("staging", "incidents", cursor),
+        ("staging", "problems", cursor),
         ("prod", "activity", cursor),
-        ("prod", "incidents", "not-a-cursor"),
+        ("prod", "problems", "not-a-cursor"),
     ):
         with pytest.raises(HTTPException) as error:
-            _decode_cursor(malformed, env, kind)
+            decode_cursor(malformed, env, kind)
         assert error.value.status_code == 400
-
-
-def test_asset_policy_cursor_binds_environment() -> None:
-    cursor = _encode_policy_cursor("prod", "warehouse.orders")
-    assert _decode_policy_cursor(cursor, "prod") == "warehouse.orders"
-    with pytest.raises(HTTPException) as error:
-        _decode_policy_cursor(cursor, "staging")
-    assert error.value.status_code == 400
 
 
 def test_service_wire_values_reject_display_labels_missing_evidence_and_bad_metrics() -> None:
@@ -297,17 +284,22 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/sources",
         "/api/v1/layers",
         "/api/v1/overview",
-        "/api/v1/incidents",
-        "/api/v1/incidents/stats",
-        "/api/v1/incidents/{incident_id}",
-        "/api/v1/incidents/{incident_id}/timeline",
-        "/api/v1/incidents/{incident_id}/schema-decisions",
-        "/api/v1/incidents/{incident_id}/subscriptions",
-        "/api/v1/incidents/{incident_id}/follow-ups",
-        "/api/v1/incidents/{incident_id}/follow-ups/{follow_up_id}",
-        "/api/v1/assets/{asset_id}/incident-policy",
-        "/api/v1/incident-policies",
-        "/api/v1/activity",
+        "/api/v1/problems",
+        "/api/v1/problems/people",
+        "/api/v1/problems/{problem_id}",
+        "/api/v1/problems/{problem_id}/schedules",
+        "/api/v1/problems/{problem_id}/changes",
+        "/api/v1/problems/{problem_id}/take",
+        "/api/v1/problems/{problem_id}/let-go",
+        "/api/v1/problems/{problem_id}/watching",
+        "/api/v1/problems/{problem_id}/notes",
+        "/api/v1/problems/{problem_id}/notes/{note_id}",
+        "/api/v1/problems/{problem_id}/check",
+        "/api/v1/problems/{problem_id}/pause",
+        "/api/v1/problems/{problem_id}/start",
+        "/api/v1/problems/{problem_id}/solve",
+        "/api/v1/problems/{problem_id}/reopen",
+        "/api/v1/branches/{branch_name}/merge-decisions",
         "/api/v1/admin/settings",
         "/api/v1/admin/roles",
         "/api/v1/admin/permissions",
@@ -434,8 +426,8 @@ def test_observatory_client_response_schemas_are_documented() -> None:
     paths = app.openapi()["paths"]
 
     for path, fields in (
-        ("/api/v1/incidents/stats", {"env", "counts"}),
-        ("/api/v1/incidents/{incident_id}/timeline", {"items"}),
+        ("/api/v1/problems", {"env", "items", "observed_at"}),
+        ("/api/v1/problems/{problem_id}", {"all_notes", "paused_schedules", "earlier"}),
     ):
         schema = paths[path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
         assert (
@@ -455,15 +447,3 @@ def test_observatory_client_response_schemas_are_documented() -> None:
     ]["schema"]
     assert csv_schema["type"] == "string"
     assert audit_schema["type"] == "string"
-
-
-def test_a_follow_up_takes_the_date_a_page_sends() -> None:
-    """A date arrives as text, and strict models turn text down unless told otherwise."""
-    from phlo_api.incidents import FollowUpInput
-
-    asked = FollowUpInput.model_validate(
-        {"description": "Load customers first", "due_at": "2026-12-30T00:00:00.000Z"}
-    )
-
-    assert asked.due_at is not None
-    assert asked.due_at.isoformat() == "2026-12-30T00:00:00+00:00"

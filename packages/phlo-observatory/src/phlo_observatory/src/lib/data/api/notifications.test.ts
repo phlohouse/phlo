@@ -1,11 +1,7 @@
 /** Notification server adapters preserve environment and never accept a caller-selected subject. */
 import { beforeEach, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import {
-  getIncidentSubscription,
-  getNotifications,
-  markNotificationsRead,
-} from './notifications'
+import { getNotifications, markNotificationsRead } from './notifications'
 import { phloApi } from './client'
 
 vi.mock('@tanstack/react-start', () => ({
@@ -40,18 +36,6 @@ it('sends an explicit JSON read intent for only the chosen event identities', as
       headers: { 'x-phlo-intent': 'notifications.mark-read' },
       body: { event_ids: ['event-1'] },
     },
-  )
-})
-it('loads current-actor subscription state through the incident-scoped GET', async () => {
-  vi.mocked(phloApi).mockResolvedValue({
-    incident_id: 'incident-1',
-    subscribed: true,
-  })
-  await getIncidentSubscription({ data: { env: 'sandbox', id: 'incident-1' } })
-  expect(phloApi).toHaveBeenCalledWith(
-    '/api/v1/incidents/incident-1/subscriptions?env=sandbox',
-    expect.anything(),
-    { env: 'sandbox' },
   )
 })
 it('says of a page out of sight that nobody looks', async () => {

@@ -145,8 +145,23 @@ def _check_name(test_name: str) -> str:
     return test_name.replace(".", "_").replace(" ", "_")
 
 
-def _check_words(test_name: str, key: tuple[str, ...]) -> str:
+def _comment(sql: str) -> str:
+    """What the author of a test wrote above it, without the lines that phlo-transform reads."""
+    said: list[str] = []
+    for line in sql.strip().splitlines():
+        text = line.strip()
+        if not text.startswith("--"):
+            break
+        words = text.lstrip("-").strip()
+        if words and not words.startswith("@"):
+            said.append(words)
+    return " ".join(said)
+
+
+def _check_words(test_name: str, key: tuple[str, ...], sql: str | None = None) -> str:
     """What a test looks for. The tests that a contract makes are only named after it."""
+    if sql is not None and (said := _comment(sql)):
+        return said
     made = test_name.rpartition(".generated.")[2] if ".generated." in test_name else ""
     if made.startswith("not_null_"):
         return f"{made.removeprefix('not_null_')} is never empty"
@@ -166,26 +181,31 @@ def _check_specs(
             name=_check_name(test.name),
             asset_key=key,
             blocking=not test.warns,
-            description=_check_words(test.name, model.key),
+            description=_check_words(test.name, model.key, workspace.test_sql(test)),
         )
         for test in workspace.tests_for(model.name)
     ]
 
 
 def _table_checks(workspace: TransformWorkspace, model: WorkspaceModel) -> list[TableCheck]:
-    """The model's tests as SQL, to run again when a person changes its table by hand.
-
-    A failure takes the change back, so a test that only warns is not one of them.
-    """
+    """The model's tests as SQL, to run again without building it."""
     if model.relation is None:
         return []
-    checks = [not_empty(model.relation, column) for column in model.key]
+
+    def named(made: str) -> str:
+        return _check_name(f"{model.name}.generated.{made}")
+
+    checks = [
+        not_empty(model.relation, column, name=named(f"not_null_{column}")) for column in model.key
+    ]
     if model.key:
-        checks.append(unique(model.relation, model.key))
+        name = named(f"unique_{'_'.join(sorted(model.key))}")
+        checks.append(unique(model.relation, model.key, name=name))
     for test in workspace.tests_for(model.name):
-        sql = workspace.test_sql(test) if test.targets and not test.warns else None
+        sql = workspace.test_sql(test) if test.targets else None
         if sql is not None:
-            checks.append(TableCheck(_check_name(test.name), f"The test {test.name}", sql))
+            words = _check_words(test.name, model.key, sql)
+            checks.append(TableCheck(_check_name(test.name), words, sql, warns=test.warns))
     return checks
 
 
@@ -886,7 +906,7 @@ def _failure_text(
         rows_text(
             result.check_name,
             result.metadata.get("failed_rows") or [],
-            result.metadata.get("row_count"),
+            result.metadata.get("failed_count"),
         )
         for result in results
         if isinstance(result, CheckResult) and not result.passed and result.severity == "error"
@@ -946,7 +966,7 @@ def _model_results(
                 metadata={
                     "test": test.name,
                     "status": ended,
-                    "row_count": outcome.get("row_count") if outcome else None,
+                    "failed_count": outcome.get("row_count") if outcome else None,
                     "error": (
                         _said(outcome.get("failure") or outcome.get("error"))
                         if outcome

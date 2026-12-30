@@ -25,7 +25,6 @@ from phlo.capabilities.orchestrator_reads import (
     FEATURE_SCHEDULE_TOGGLE,
     OrchestratorActionRefused,
 )
-from phlo.config_schema import EnvironmentTarget
 from phlo.descriptions import DescribedJob, project_jobs
 from phlo.domains import domain_name
 from phlo.logging import get_logger
@@ -36,7 +35,7 @@ from pydantic import AwareDatetime, Field
 from phlo_api.api import operation_controls, v1_assets
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _run_on_ref, _target
-from phlo_api.errors import BackendUnavailableError, BadGatewayError, ConflictError, NotFoundError
+from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
 from phlo_api.observatory_api import run_action_contract
 from phlo_api.observatory_api.dagster import graphql_request, resolve_dagster_url
 from phlo_api.orchestrator_reads import (
@@ -48,6 +47,7 @@ from phlo_api.orchestrator_reads import (
 )
 from phlo_api.orchestrator_reads import asset_nodes as read_model_asset_nodes
 from phlo_api.orchestrator_reads import call as orchestrator_call
+from phlo_api.problems.kept import let_go
 from phlo_api.settings import get_deployment_settings, get_process_settings
 from phlo_api.v1_contract import Environment, ProviderActionResult, RunStatus, WireModel
 
@@ -222,7 +222,6 @@ class Job(WireModel):
     turned_off: list[str] = Field(default_factory=list)
     assets_url: str
     runs_url: str
-    incidents_url: str
     resource_id: str
 
 
@@ -892,7 +891,6 @@ def _jobs(
                     turned_off=pipeline.get("phlo_turned_off", []),
                     assets_url=f"/api/v1/assets?env={env}",
                     runs_url=f"/api/v1/runs?env={env}&job_id={job_id}",
-                    incidents_url=f"/api/v1/incidents?env={env}",
                     resource_id=f"dagster-job:{repository['location']['name']}:{name}:{job_id}",
                 )
             )
@@ -1753,27 +1751,26 @@ async def v1_schedule_action(
     env: Environment = Query(),
 ) -> ActionResult:
     """Turn a schedule on or off."""
-    from phlo_api.incidents import let_go_of_schedule
-
-    result = await _act_on_schedule(request, schedule_id, action, payload, env)
+    auth = operation_controls.require_scope(request, "lakehouse:operate")
+    operation_controls.enforce_rate_limit(auth["subject"], f"schedule_{action}")
+    result = await act_on_schedule(request, schedule_id, action, payload, env, auth)
     try:
-        await asyncio.to_thread(let_go_of_schedule, env, schedule_id)
+        await asyncio.to_thread(let_go, env, schedule_id)
     except BackendUnavailableError:
         # The schedule has changed already, so the answer can't say that it failed.
-        logger.warning("incident_schedule_hold_not_released", schedule_id=schedule_id)
+        logger.warning("problem_pause_not_let_go", schedule_id=schedule_id)
     return result
 
 
-async def _act_on_schedule(
+async def act_on_schedule(
     request: Request,
     schedule_id: str,
     action: Literal["pause", "resume"],
     payload: ScheduleActionRequest,
     env: Environment,
+    auth: dict[str, Any],
 ) -> ActionResult:
-    """Turn a schedule on or off, for a person or for an incident."""
-    auth = operation_controls.require_scope(request, "lakehouse:operate")
-    operation_controls.enforce_rate_limit(auth["subject"], f"schedule_{action}")
+    """Turn a schedule on or off for someone who has already been let through."""
     _require_single_replica_actions()
     run_action_contract.require_idempotency_key(payload.idempotency_key)
     if not payload.confirmed:
@@ -2028,277 +2025,3 @@ async def v1_run_retry(
 ) -> ActionResult:
     """Run it again."""
     return await _run_action(request, run_id, payload, env, "retry")
-
-
-def _incident_asset_graph(
-    nodes: Any, location_name: str
-) -> tuple[dict[str, dict[str, Any]], dict[str, set[str]]]:
-    """Validate scoped graph identities and derive aliases from exact key paths."""
-    if not isinstance(nodes, list) or len(nodes) > _INVENTORY_LIMIT:
-        raise BadGatewayError("Dagster returned an invalid asset graph.")
-    graph: dict[str, dict[str, Any]] = {}
-    aliases: dict[str, set[str]] = {}
-    for node in nodes:
-        repo = node.get("repository") if isinstance(node, dict) else None
-        if not isinstance(repo, dict):
-            raise BadGatewayError("Dagster returned an invalid asset graph repository.")
-        location = repo.get("location")
-        if not isinstance(location, dict) or not isinstance(location.get("name"), str):
-            raise BadGatewayError("Dagster returned an invalid asset graph identity.")
-        if location["name"] != location_name:
-            continue
-        if (
-            not isinstance(repo.get("name"), str)
-            or not isinstance(node.get("dependencyKeys"), list)
-            or not isinstance(node.get("jobNames"), list)
-        ):
-            raise BadGatewayError("Dagster returned an incomplete asset graph.")
-        path = _assets([node.get("assetKey")])[0]
-        asset_id = "/".join(path)
-        if asset_id in graph:
-            raise BadGatewayError("Dagster returned ambiguous asset identities.")
-        graph[asset_id] = node
-        for alias in {asset_id, ".".join(path)}:
-            aliases.setdefault(alias, set()).add(asset_id)
-    return graph, aliases
-
-
-async def preflight_incident_pause(
-    request: Request, *, env: Environment, asset_ids: list[str]
-) -> list[dict[str, Any]]:
-    """Authorize and resolve exact downstream gold schedules before persisting an effect."""
-    from phlo_api.api.operation_controls import require_scope
-    from phlo_api.api.v1_assets import _asset_nodes
-
-    auth = require_scope(request, "lakehouse:operate")
-    _require_single_replica_actions()
-    target = _target(request, env, allowed_query=frozenset({"env"}))
-    repositories = _repositories(await _jobs_inventory(), target.dagster_location)
-    nodes = await _asset_nodes(request, env)
-    graph, aliases = _incident_asset_graph(nodes, target.dagster_location)
-    if not asset_ids or any(asset_id not in aliases for asset_id in asset_ids):
-        raise NotFoundError("Affected assets were not found in the selected environment.")
-    if any(len(aliases[asset_id]) != 1 for asset_id in asset_ids):
-        raise ConflictError("Affected asset identifier is ambiguous in the selected environment.")
-    seeds = {next(iter(aliases[asset_id])) for asset_id in asset_ids}
-    reached = set(seeds)
-    while True:
-        following = {
-            key
-            for key, node in graph.items()
-            if any("/".join(path) in reached for path in _assets(node["dependencyKeys"]))
-        }
-        if following.issubset(reached):
-            break
-        reached.update(following)
-    gold = {
-        key: node
-        for key, node in graph.items()
-        if key in reached - seeds
-        and _definition_metadata(node).get("phlo/layer", node.get("groupName")) == "gold"
-    }
-    targets: list[dict[str, Any]] = []
-    for repo in repositories:
-        for schedule in repo.get("schedules", []):
-            if not isinstance(schedule, dict) or not isinstance(
-                schedule.get("scheduleState"), dict
-            ):
-                raise BadGatewayError("Dagster returned an invalid schedule inventory.")
-            affected = sorted(
-                key
-                for key, node in gold.items()
-                if node["repository"]["name"] == repo["name"]
-                and schedule.get("pipelineName") in node["jobNames"]
-            )
-            if not affected:
-                continue
-            if schedule["scheduleState"].get("status") not in {"RUNNING", "STOPPED"}:
-                raise BackendUnavailableError("Downstream schedule state is unavailable.")
-            targets.append(
-                {
-                    "schedule_id": schedule["name"],
-                    "repository_name": repo["name"],
-                    "job_id": schedule["pipelineName"],
-                    "asset_ids": affected,
-                    "affected_asset_ids": sorted(seeds),
-                    "env": env,
-                    "location": target.dagster_location,
-                    "ref": target.nessie_ref,
-                    "subject": auth["subject"],
-                    "expected_status": schedule["scheduleState"]["status"],
-                }
-            )
-    return sorted(targets, key=lambda item: (item["repository_name"], item["schedule_id"]))
-
-
-def _incident_schedule_key(
-    incident_id: str, effect_id: str, scope: EnvironmentTarget, target: dict[str, Any]
-) -> str:
-    return hashlib.sha256(
-        json.dumps(
-            [
-                incident_id,
-                effect_id,
-                target["env"],
-                scope.dagster_location,
-                scope.nessie_ref,
-                target["repository_name"],
-                target["schedule_id"],
-            ]
-        ).encode()
-    ).hexdigest()
-
-
-async def pause_incident_downstream(
-    request: Request,
-    *,
-    env: Environment,
-    incident_id: str,
-    effect_id: str,
-    targets: list[dict[str, Any]],
-    on_paused: Callable[[dict[str, Any]], None] | None = None,
-) -> list[dict[str, Any]]:
-    """Retry only authorized persisted targets, returning confirmed per-schedule outcomes.
-
-    ``on_paused`` hears of each schedule that ran until this stopped it.
-    """
-    from phlo_api.api.operation_controls import require_scope
-    from phlo_api.errors import PhloApiError
-
-    auth = require_scope(request, "lakehouse:operate")
-    _require_single_replica_actions()
-    scope = _target(request, env, allowed_query=frozenset({"env"}))
-    if not incident_id or not effect_id:
-        raise HTTPException(status_code=422, detail="Incident effect identity is required.")
-
-    async def _hold(target: dict[str, Any]) -> None:
-        if on_paused is not None:
-            await asyncio.to_thread(on_paused, target)
-
-    outcomes: list[dict[str, Any]] = []
-    for persisted in targets:
-        outcome = {
-            "schedule_id": persisted.get("schedule_id"),
-            "asset_ids": persisted.get("asset_ids", []),
-        }
-        try:
-            if (
-                persisted.get("env") != env
-                or persisted.get("location") != scope.dagster_location
-                or persisted.get("ref") != scope.nessie_ref
-                or persisted.get("subject") != auth["subject"]
-            ):
-                raise HTTPException(
-                    status_code=403,
-                    detail="Incident schedule target does not match the initiating principal and environment.",
-                )
-            current = await preflight_incident_pause(
-                request, env=env, asset_ids=persisted["affected_asset_ids"]
-            )
-            matches = [
-                item
-                for item in current
-                if all(
-                    item[key] == persisted.get(key)
-                    for key in ("schedule_id", "repository_name", "job_id", "asset_ids")
-                )
-            ]
-            if len(matches) != 1:
-                raise ConflictError(
-                    "Downstream schedule definition changed; effect was not applied."
-                )
-            if matches[0]["expected_status"] == "STOPPED":
-                outcomes.append({**outcome, "status": "already_paused"})
-                continue
-            key = _incident_schedule_key(incident_id, effect_id, scope, persisted)
-            result = await _act_on_schedule(
-                request,
-                persisted["schedule_id"],
-                "pause",
-                ScheduleActionRequest(
-                    idempotency_key=key,
-                    expected_status=persisted["expected_status"],
-                    confirmed=True,
-                ),
-                env,
-            )
-            if result.status != "accepted" or result.result.get("schedule_status") != "STOPPED":
-                raise BackendUnavailableError("Dagster did not confirm the schedule pause.")
-            try:
-                confirmed = await preflight_incident_pause(
-                    request, env=env, asset_ids=persisted["affected_asset_ids"]
-                )
-            except (HTTPException, PhloApiError):
-                # The orchestrator took the pause, so it is this incident's to undo.
-                await _hold(persisted)
-                raise
-            if not any(
-                item["schedule_id"] == persisted["schedule_id"]
-                and item["repository_name"] == persisted["repository_name"]
-                and item["expected_status"] == "STOPPED"
-                for item in confirmed
-            ):
-                raise ConflictError(
-                    "Schedule is not paused after the action; effect remains unconfirmed."
-                )
-            await _hold(persisted)
-            outcomes.append({**outcome, "status": "paused"})
-        except (HTTPException, PhloApiError, KeyError, TypeError, ValueError) as exc:
-            outcomes.append({**outcome, "status": "failed", "error": str(exc)})
-    return outcomes
-
-
-async def resume_incident_schedules(
-    request: Request,
-    *,
-    env: Environment,
-    incident_id: str,
-    effect_id: str,
-    targets: list[dict[str, Any]],
-) -> list[Literal["started", "running", "gone", "failed"]]:
-    """Start schedules that an incident stopped, with one outcome for each, in their order."""
-    from phlo_api.errors import PhloApiError
-
-    if not targets:
-        return []
-    operation_controls.require_scope(request, "lakehouse:operate")
-    _require_single_replica_actions()
-    scope = _target(request, env, allowed_query=frozenset({"env"}))
-    repositories = _repositories(await _jobs_inventory(), scope.dagster_location)
-    states = {
-        (repo["name"], schedule["name"]): _state_status(schedule, "scheduleState")
-        for repo in repositories
-        for schedule in _inventory(repo, "schedules")
-    }
-    outcomes: list[Literal["started", "running", "gone", "failed"]] = []
-    for target in targets:
-        if target["location"] != scope.dagster_location:
-            outcomes.append("gone")
-            continue
-        status = states.get((target["repository_name"], target["schedule_id"]))
-        if status != "STOPPED":
-            outcomes.append(
-                "gone" if status is None else "running" if status == "RUNNING" else "failed"
-            )
-            continue
-        try:
-            result = await _act_on_schedule(
-                request,
-                target["schedule_id"],
-                "resume",
-                ScheduleActionRequest(
-                    idempotency_key=_incident_schedule_key(incident_id, effect_id, scope, target),
-                    expected_status="STOPPED",
-                    confirmed=True,
-                ),
-                env,
-            )
-        except (HTTPException, PhloApiError):
-            logger.warning(
-                "incident_schedule_restart_failed", schedule_id=target["schedule_id"], exc_info=True
-            )
-            outcomes.append("failed")
-        else:
-            running = result.result.get("schedule_status") == "RUNNING"
-            outcomes.append("started" if running else "failed")
-    return outcomes

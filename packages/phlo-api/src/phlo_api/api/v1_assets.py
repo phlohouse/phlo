@@ -101,6 +101,7 @@ from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.orchestrator_reads import check_execution as orchestrator_check_execution
 from phlo_api.orchestrator_reads import require_feature as require_orchestrator_feature
 from phlo_api.orchestrator_reads import run_row as orchestrator_run_row
+from phlo_api.problems.kept import open_problems
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.settings import get_deployment_settings
 from phlo_api.sql_access import access_of
@@ -351,7 +352,7 @@ class TransformWorkspaceView(WireModel):
 
 
 # Where a table's limit is written. The first that has one counts.
-LimitPlace = Literal["descriptions", "incident_policy", "code", "settings"]
+LimitPlace = Literal["descriptions", "code", "settings"]
 
 
 class AssetView(WireModel):
@@ -758,7 +759,8 @@ class OverviewResponse(WireModel):
     asset_count: int = Field(ge=0)
     materialized_asset_count: int = Field(ge=0)
     latest_materialization_at: AwareDatetime | None
-    incident_counts: dict[str, int]
+    # What needs someone, by kind: load, check, late and report. None when it is not known.
+    open_problems: dict[str, int] | None
     freshness_counts: FreshnessCounts
     run_status_counts: dict[str, int]
     run_history_truncated: bool
@@ -4038,15 +4040,10 @@ async def _described_page(request: Request, env: Environment, page: AssetPage) -
     """Add each table's size and freshness to a page of assets."""
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "cursor"}))
     page = await _asset_page_with_table_stats(page, target.nessie_ref)
-    try:
-        policies, defaults = _freshness_policy_inputs(request, env)
-    except BackendUnavailableError:
-        policies, defaults = {}, None
+    defaults = _freshness_defaults()
     now = datetime.now(UTC)
     return page.model_copy(
-        update={
-            "items": [_apply_asset_freshness(item, policies, defaults, now) for item in page.items]
-        }
+        update={"items": [_apply_asset_freshness(item, defaults, now) for item in page.items]}
     )
 
 
@@ -4513,14 +4510,20 @@ async def _asset_check_execution_groups(
     if model is not None:
         require_orchestrator_feature(model, FEATURE_CHECK_HISTORY, "asset check history")
 
+    # The orchestrator lists the results of all the checks of an asset together.
+    found = (
+        await orchestrator_call(
+            model.list_check_executions(tuple(key), limit=limit * max(4, len(check_names)))
+        )
+        if model is not None and check_names
+        else []
+    )
+
     async def executions_for_check(
         check_name: str,
     ) -> tuple[str, int, list[CheckExecution], bool]:
         async with semaphore:
             if model is not None:
-                found = await orchestrator_call(
-                    model.list_check_executions(tuple(key), limit=limit * 4)
-                )
                 result: dict[str, Any] = {
                     "data": {
                         "assetCheckExecutions": [
@@ -4900,12 +4903,9 @@ async def v1_asset_detail(
             "downstream": downstream,
         }
     )
-    try:
-        policies, defaults = _freshness_policy_inputs(request, env)
-    except BackendUnavailableError:
-        policies, defaults = {}, None
+    defaults = _freshness_defaults()
     detail = _apply_asset_freshness(
-        AssetDetail.model_validate(detail_payload), policies, defaults, datetime.now(UTC)
+        AssetDetail.model_validate(detail_payload), defaults, datetime.now(UTC)
     )
     return AssetDetail.model_validate(detail.model_dump())
 
@@ -4957,47 +4957,28 @@ async def v1_sources(
     return await _described_page(request, env, _page(env, "sources", sources, limit, cursor))
 
 
-def _freshness_policy_inputs(
-    request: Request, env: Environment
-) -> tuple[dict[str, int], OperationalSettings | None]:
-    from phlo_api.incidents import list_asset_incident_policies
-
-    policies: dict[str, int] = {}
-    cursor = None
-    while True:
-        page = list_asset_incident_policies(request, env, limit=500, cursor=cursor)
-        policies.update(
-            {
-                item["asset_id"]: item["freshness_sla_seconds"]
-                for item in page.items
-                if item["freshness_sla_seconds"] is not None
-            }
-        )
-        cursor = page.next_cursor
-        if cursor is None:
-            break
+def _freshness_defaults() -> OperationalSettings | None:
+    """After how long tables are late where nothing says so for a table itself."""
     try:
-        defaults = get_operational_settings()
+        return get_operational_settings()
     except StorageUnavailableError:
-        defaults = None
-    return policies, defaults
+        return None
 
 
 def _count_freshness(
     assets: list[AssetView],
-    policies: dict[str, int],
     defaults: OperationalSettings | None,
     now: datetime,
 ) -> FreshnessCounts:
     counts = {"fresh": 0, "stale": 0, "unknown": 0}
     for asset in assets:
-        status, _ = _freshness_state(asset, policies, defaults, now)
+        status, _ = _freshness_state(asset, defaults, now)
         counts[status] += 1
     return FreshnessCounts(**counts)
 
 
 def freshness_limit(
-    asset: AssetView, policies: dict[str, int], defaults: OperationalSettings | None
+    asset: AssetView, defaults: OperationalSettings | None
 ) -> tuple[float | None, LimitPlace | None]:
     """After how many seconds without a load it is late, and where that is written."""
     if asset.turned_off:
@@ -5005,8 +4986,6 @@ def freshness_limit(
     # The file is the same in every environment, and the place where a page changes it.
     if asset.freshness_from == "descriptions":
         return asset.freshness_sla_seconds, "descriptions"
-    if asset.id in policies:
-        return policies[asset.id], "incident_policy"
     if asset.freshness_sla_seconds is not None:
         return asset.freshness_sla_seconds, "code"
     default = None if defaults is None else defaults.freshness_sla_seconds(asset.layer)
@@ -5015,11 +4994,10 @@ def freshness_limit(
 
 def _freshness_state(
     asset: AssetView,
-    policies: dict[str, int],
     defaults: OperationalSettings | None,
     now: datetime,
 ) -> tuple[Literal["fresh", "stale", "unknown"], str | None]:
-    sla, _ = freshness_limit(asset, policies, defaults)
+    sla, _ = freshness_limit(asset, defaults)
     if sla is None:
         return "unknown", "missing_sla"
     observed = asset.freshness_observed_at
@@ -5034,12 +5012,11 @@ def _freshness_state(
 
 def _apply_asset_freshness(
     asset: AssetView,
-    policies: dict[str, int],
     defaults: OperationalSettings | None,
     now: datetime,
 ) -> AssetView:
-    status, reason = _freshness_state(asset, policies, defaults, now)
-    limit, place = freshness_limit(asset, policies, defaults)
+    status, reason = _freshness_state(asset, defaults, now)
+    limit, place = freshness_limit(asset, defaults)
     return asset.model_copy(
         update={
             "freshness_status": status,
@@ -5063,10 +5040,7 @@ async def v1_layers(
     ] = {}
     for asset in assets:
         groups.setdefault((asset.group_name, asset.layer), []).append(asset)
-    try:
-        policies, defaults = _freshness_policy_inputs(request, env)
-    except BackendUnavailableError:
-        policies, defaults = {}, None
+    defaults = _freshness_defaults()
     now = datetime.now(UTC)
     layers = [
         LayerView(
@@ -5080,7 +5054,7 @@ async def v1_layers(
                 (asset.last_materialization_at for asset in group if asset.last_materialization_at),
                 default=None,
             ),
-            freshness_counts=_count_freshness(group, policies, defaults, now),
+            freshness_counts=_count_freshness(group, defaults, now),
         )
         for (name, layer), group in sorted(
             groups.items(), key=lambda item: (item[0][0] or "", item[0][1] or "")
@@ -5094,10 +5068,9 @@ async def v1_layers(
 
 @router.get("/overview", response_model=OverviewResponse)
 async def v1_overview(request: Request, env: Environment = Query()) -> OverviewResponse:
-    """Count the assets, runs, checks and incidents of an environment."""
+    """Count the assets, runs, checks and open problems of an environment."""
     assets = await _assets(request, env)
     from phlo_api.api.v1 import _runs
-    from phlo_api.incidents import incident_stats
 
     target = _target(request, env)
     assets = await _assets_with_freshness_evidence(assets, env, target.nessie_ref)
@@ -5113,9 +5086,9 @@ async def v1_overview(request: Request, env: Environment = Query()) -> OverviewR
         quality_checks = QualityCheckEvidence(
             status="unknown", counts=None, reason="source_unavailable"
         )
-    stats = incident_stats(request, env)
-    policies, defaults = _freshness_policy_inputs(request, env)
-    freshness = _count_freshness(assets, policies, defaults, datetime.now(UTC))
+    problems = await asyncio.to_thread(open_problems, env)
+    defaults = _freshness_defaults()
+    freshness = _count_freshness(assets, defaults, datetime.now(UTC))
     latest = max(
         (asset.last_materialization_at for asset in assets if asset.last_materialization_at),
         default=None,
@@ -5128,7 +5101,7 @@ async def v1_overview(request: Request, env: Environment = Query()) -> OverviewR
         asset_count=len(assets),
         materialized_asset_count=sum(asset.last_materialization_at is not None for asset in assets),
         latest_materialization_at=latest,
-        incident_counts=stats.counts,
+        open_problems=problems,
         freshness_counts=freshness,
         run_status_counts=run_status_counts,
         run_history_truncated=getattr(runs, "scan_limited", len(runs) == 100),

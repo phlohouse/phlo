@@ -185,9 +185,9 @@ migration and URL retirement belong to #1035, not this guard.
 | assets.ts | 12 | `getAssetPreview`, `rollbackAssetSnapshot`, `getAssetList`, `getAssetDetail`, `startAssetExactRowCount`, `getMaterializationEstimate`, `runAsset`, `backfillAsset`, `createAuditProposal`, `getAuditProposal`, `testAuditProposal`, `publishAuditProposal` |
 | branches.ts | 9 | `getBranchesPage`, `getWapRuns`, `getBranchDetail`, `createBranch`, `deleteBranch`, `runBranchChecks`, `rebaseBranch`, `trialMerge`, `signAndMerge` |
 | core.ts | 2 | `getShell`, `getOverview` |
-| incidents.ts | 10 | `getSchemaDecisions`, `recordSchemaDecision`, `getIncidentList`, `getIncidentDetail`, `createIncident`, `updateIncident`, `setIncidentSubscription`, `createFollowUp`, `updateFollowUp`, `resolveIncident` |
 | jobs.ts | 7 | `getJobs`, `getJob`, `getRunLogPage`, `launchJob`, `changeSchedule`, `cancelRun`, `retryRun` |
-| query.ts | 11 | `getQueryHistory`, `getQueryWorkspace`, `submitQuery`, `explainQuery`, `getQuerySession`, `getQueryIncidentTargets`, `pinQueryToIncident`, `cancelQuery`, `downloadQueryCsv`, `saveQuery`, `deleteSavedQuery` |
+| problems.ts | 12 | `getProblemsOf`, `getSolvedProblems`, `getProblem`, `getProblemOfReason`, `getProblemSchedules`, `getChangesBefore`, `getProblemPeople`, `getFailingRows`, `changeProblem`, `removeProblemNote`, `reportProblem`, `solveProblem` |
+| query.ts | 9 | `getQueryHistory`, `getQueryWorkspace`, `submitQuery`, `explainQuery`, `getQuerySession`, `cancelQuery`, `downloadQueryCsv`, `saveQuery`, `deleteSavedQuery` |
 | reports.ts | 1 | `getRunReport` |
 | settings.ts | 2 | `getSettings`, `saveSettings` |
 | staging.ts | 4 | `getStagingOverview`, `runStagingChecks`, `resyncStaging`, `promoteStaging` |

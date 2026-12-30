@@ -333,3 +333,14 @@ def test_the_query_settings_are_checked_once_for_all_operations(configured, monk
     assert response.status_code == 200, response.text
     assert list(response.json()["actions"]) == sorted(response.json()["actions"])
     assert len(checked) == 1
+
+
+@pytest.mark.parametrize("role,can_pause", [("viewer", False), ("operator", True)])
+def test_whoever_sees_a_problem_may_help_with_it(configured, role, can_pause):
+    actions = (
+        authenticated_client(role).get("/api/v1/action-availability?env=prod").json()["actions"]
+    )
+    for what in ("take", "note", "check", "solve", "reopen", "report"):
+        assert actions[f"v1_problem_{what}"] == {"allowed": True, "reason": None}
+    for what in ("pause", "start"):
+        assert actions[f"v1_problem_{what}"]["allowed"] is can_pause

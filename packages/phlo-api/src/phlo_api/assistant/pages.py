@@ -33,9 +33,9 @@ PAGES: Mapping[str, str] = {
     "changes": "Changes",
     "branches": "Branches",
     "terminal": "Terminal",
+    "problems": "What needs someone",
     "runs": "All runs",
     "checked_first": "Checked first",
-    "incidents": "Incidents",
     "jobs": "Jobs and schedules",
     "logs": "Logs",
     "services": "Services",
@@ -83,7 +83,6 @@ _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
         "q": (),
     },
     "jobs": {"last": ("failed", "worked", "other"), "owner": (), "q": ()},
-    "incidents": {"view": ("open", "resolved")},
     "changes": {"show": ("open", "finished")},
     "sources": {"tab": ("connected", "add", "upload", "loads", "retained")},
     "metrics": {"view": ("semantic", "drafts")},
@@ -113,7 +112,7 @@ OPEN_PAGE = ModelTool(
         of={
             "type": "string",
             "description": "The one thing to open there: schema.table for tables, models and map, "
-            "a file's path for notebooks, a name for reports, and an id for runs, changes, incidents and jobs. "
+            "a file's path for notebooks, a name for reports, and an id for runs, changes, problems and jobs. "
             "Otherwise empty.",
         },
         now={
@@ -194,8 +193,8 @@ class Pages:
             return (await self._lookups.get(f"runs/{plain}"))["run_id"], f"run {of[:8]}"
         if page == "changes":
             return (await self._lookups.get(f"changes/{plain}"))["id"], f"change {of}"
-        if page == "incidents":
-            found = await self._lookups.get(f"incidents/{plain}")
+        if page == "problems":
+            found = await self._lookups.get(f"problems/{plain}")
             return found["id"], found["title"]
         if page == "jobs":
             return (await self._lookups.get(f"jobs/{plain}"))["id"], f"the job {of}"

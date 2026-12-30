@@ -113,7 +113,7 @@ function Share({ queries, disabled }: { queries: Queries; disabled: boolean }) {
 }
 
 /** Opens one of the dialogs for the query in front. */
-type Ask = (dialog: 'rename' | 'copy' | 'delete' | 'pin') => void
+type Ask = (dialog: 'rename' | 'copy' | 'delete') => void
 
 /** What can be done with the query in front as a saved one. */
 function Keeping({ queries, onAsk }: { queries: Queries; onAsk: Ask }) {
@@ -179,16 +179,6 @@ function More({
           onClick={() => queries.show('plan')}
         >
           Show how it is worked out
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={
-            !tab.session?.result ||
-            !tab.session.evidence_available ||
-            tab.mode === 'plan'
-          }
-          onClick={() => onAsk('pin')}
-        >
-          Keep the answer with an incident
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <Keeping queries={queries} onAsk={onAsk} />

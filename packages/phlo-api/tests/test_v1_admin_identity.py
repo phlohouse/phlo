@@ -70,8 +70,8 @@ def test_signature_api_records_a_recent_second_factor(monkeypatch) -> None:
     authority = IdentityAuthority(InMemorySettingsService())
     client = _client(monkeypatch, authority)
     payload = {
-        "action": "incident.resolve",
-        "target_type": "incident",
+        "action": "problem.solve",
+        "target_type": "problem",
         "target_id": "alice-id",
         "target_version": "0:payload-digest",
         "meaning": "approved",
@@ -81,7 +81,7 @@ def test_signature_api_records_a_recent_second_factor(monkeypatch) -> None:
     response = client.post("/api/v1/signatures", json=payload)
 
     assert response.status_code == 201
-    assert response.json()["action"] == "incident.resolve"
+    assert response.json()["action"] == "problem.solve"
     assert response.json()["target_version"] == "0:payload-digest"
     assert response.json()["authentication_assurance"] == "mfa"
     assert len(authority.signatures("admin-id")) == 1
@@ -226,8 +226,8 @@ def test_signature_api_rejects_static_sessions_even_with_claims(monkeypatch) -> 
     response = client.post(
         "/api/v1/signatures",
         json={
-            "action": "incident.resolve",
-            "target_type": "incident",
+            "action": "problem.solve",
+            "target_type": "problem",
             "target_id": "alice-id",
             "target_version": "1:roles-digest",
             "meaning": "approved",

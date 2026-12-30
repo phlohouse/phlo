@@ -32,6 +32,7 @@ _TRUE_OR_FALSE = TypeAdapter(bool)
 _ALERT_TITLES: dict[AlertEventKind, tuple[str, str]] = {
     "run_failed": ("A run fails", "One message for each cause, not one for each table."),
     "check_failed": ("A check fails", ""),
+    "problem_reported": ("Somebody reports a problem with a table", ""),
     "load_unusual": (
         "A load has far more or fewer rows than usual",
         "phlo watches a table for two weeks before it says so.",

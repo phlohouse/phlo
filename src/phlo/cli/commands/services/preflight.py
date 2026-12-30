@@ -833,7 +833,7 @@ def _observe_local_dashboard(
         not all(
             capabilities.get(name)
             and all(check.get("state") == "ready" for check in capabilities[name])
-            for name in ("orchestration", "incidents")
+            for name in ("orchestration", "problems")
         )
         or readiness.get("env") != env
         or overview.get("env") != env

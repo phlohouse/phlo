@@ -65,9 +65,9 @@ class OrchestratorAdapterPlugin(Plugin, ABC):
     def looks_after_tables(self) -> bool:
         """Whether it acts, all the time, on the settings Observatory keeps for tables.
 
-        Those open an incident for a late table, join small files, forget old
-        versions and send a summary by email. Observatory leaves them out of its
-        settings when nothing would act on them. The default says it does not.
+        Those join small files, forget old versions and send a summary by email.
+        Observatory leaves them out of its settings when nothing would act on
+        them. The default says it does not.
         """
         return False
 

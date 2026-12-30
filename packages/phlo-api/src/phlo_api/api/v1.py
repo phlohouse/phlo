@@ -115,6 +115,19 @@ def _targets() -> dict[str, EnvironmentTarget]:
         raise BackendUnavailableError("Environment mapping is unavailable.") from exc
 
 
+def request_of_phlo(env: Environment) -> Request:
+    """What phlo reads with when nobody asked."""
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": "/",
+            "headers": [],
+            "query_string": f"env={env}".encode(),
+        }
+    )
+
+
 def _target(
     request: Request, env: Environment, *, allowed_query: frozenset[str] = frozenset({"env"})
 ) -> EnvironmentTarget:

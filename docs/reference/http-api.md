@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (366)
+## Endpoints (367)
 
 ### action-availability
 
@@ -41,12 +41,6 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/actions` | Search everything that can be done in Observatory and with the phlo command. |
 | `GET /api/v1/actions/{name}` | Say what one action takes. |
 | `POST /api/v1/actions/{name}/look` | Do an action that only reads, with your own rights. |
-
-### activity
-
-| Request | What it does |
-| --- | --- |
-| `GET /api/v1/activity` | Count the runs and tables of the last hours, hour by hour. |
 
 ### admin
 
@@ -93,8 +87,6 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/assets/{asset_id}/audits/{proposal_id}/test` | Try a proposed quality check on at most 100 real rows. |
 | `POST /api/v1/assets/{asset_id}/backfill` | Start runs for past partitions of one asset. |
 | `GET /api/v1/assets/{asset_id}/checks` | List the quality checks of one asset, with their latest results. |
-| `GET /api/v1/assets/{asset_id}/incident-policy` | Read who owns the incidents of one asset, and how fresh it must be. |
-| `PUT /api/v1/assets/{asset_id}/incident-policy` | Set who owns the incidents of one asset, and how fresh it must be. |
 | `GET /api/v1/assets/{asset_id}/materialization-estimate` | Say what a run of one asset would build, before you start it. |
 | `GET /api/v1/assets/{asset_id}/materializations` | List the successful builds of one asset. |
 | `GET /api/v1/assets/{asset_id}/neighbors` | List what one asset is built from and what is built from it. |
@@ -160,6 +152,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/branches/{branch_name}/compare` | Say how far a branch is ahead of another, and behind it. |
 | `GET /api/v1/branches/{branch_name}/diff` | List the tables that a branch changed since it split off from another. |
 | `POST /api/v1/branches/{branch_name}/merge` | Merge a branch into another. |
+| `GET /api/v1/branches/{branch_name}/merge-decisions` | List whose columns a merge of the two branches takes, as they are now. |
+| `POST /api/v1/branches/{branch_name}/merge-decisions` | Decide which branch's columns a merge takes for a table that both changed. |
 | `POST /api/v1/branches/{branch_name}/rebase` | Bring a branch up to date with another. |
 | `GET /api/v1/branches/{branch_name}/schema-diff` | List the columns that differ between two branches. |
 | `POST /api/v1/branches/{branch_name}/trial-merge` | Check whether a merge would work, without merging. |
@@ -342,30 +336,6 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/host-terminals/{terminal_id}/input` | Type in a terminal, or tell it how large it is now. |
 | `GET /api/v1/host-terminals/{terminal_id}/output` | What the shell says from `start` on, as it says it. |
 
-### incident-policies
-
-| Request | What it does |
-| --- | --- |
-| `GET /api/v1/incident-policies` | List who owns the incidents of each asset, and how fresh each must be. |
-
-### incidents
-
-| Request | What it does |
-| --- | --- |
-| `GET /api/v1/incidents` | List the incidents. |
-| `POST /api/v1/incidents` | Open an incident. |
-| `GET /api/v1/incidents/stats` | Count the incidents by state. |
-| `GET /api/v1/incidents/{incident_id}` | Read one incident. |
-| `PATCH /api/v1/incidents/{incident_id}` | Change one incident, for example its state or its owner. |
-| `GET /api/v1/incidents/{incident_id}/follow-ups` | List what is left to do after an incident. |
-| `POST /api/v1/incidents/{incident_id}/follow-ups` | Add something to do after an incident. |
-| `PATCH /api/v1/incidents/{incident_id}/follow-ups/{follow_up_id}` | Change something that is left to do after an incident. |
-| `GET /api/v1/incidents/{incident_id}/schema-decisions` | List what was decided about a changed schema. |
-| `POST /api/v1/incidents/{incident_id}/schema-decisions` | Write down what was decided about a changed schema. |
-| `GET /api/v1/incidents/{incident_id}/subscriptions` | Say whether you follow an incident. |
-| `PUT /api/v1/incidents/{incident_id}/subscriptions` | Follow an incident, or stop following it. |
-| `GET /api/v1/incidents/{incident_id}/timeline` | List what happened in an incident, in order. |
-
 ### jobs
 
 | Request | What it does |
@@ -466,7 +436,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/notifications` | List failed loads, alerts and what happened to incidents, and count what you have not read. |
+| `GET /api/v1/notifications` | List failed loads, alerts and what happened to problems, and count what you have not read. |
 | `PUT /api/v1/notifications/read-state` | Mark notifications as read, of every kind. |
 
 ### observability
@@ -494,7 +464,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/overview` | Count the assets, runs, checks and incidents of an environment. |
+| `GET /api/v1/overview` | Count the assets, runs, checks and open problems of an environment. |
 
 ### plugin-registry
 
@@ -509,6 +479,27 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/plugins` | List the installed plugins by type. |
 | `GET /api/v1/plugins/{plugin_type}` | List plugins of a specific type. |
 | `GET /api/v1/plugins/{plugin_type}/{name}` | Describe one plugin. |
+
+### problems
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/problems` | List what needs someone: failed loads, failed checks, late tables and reports. |
+| `POST /api/v1/problems` | Report a problem with a table. Everyone who opens the table sees it until it is solved. |
+| `GET /api/v1/problems/people` | List the people who can take a problem over: everyone who has done something in phlo. |
+| `GET /api/v1/problems/{problem_id}` | Describe one problem, with its notes and the earlier times that the same was wrong. |
+| `GET /api/v1/problems/{problem_id}/changes` | List what changed in the code of its tables in the week before a problem began. |
+| `POST /api/v1/problems/{problem_id}/check` | Run a failing check again on the table as it is now. The problem is over if it passes. |
+| `POST /api/v1/problems/{problem_id}/let-go` | Say that you are not on a problem any more, so that somebody else can take it. |
+| `POST /api/v1/problems/{problem_id}/notes` | Write a note on a problem, for whoever looks at it next. |
+| `DELETE /api/v1/problems/{problem_id}/notes/{note_id}` | Take out a note that you wrote. |
+| `POST /api/v1/problems/{problem_id}/pause` | Pause the schedules that build from what a problem holds up, until it is over. |
+| `POST /api/v1/problems/{problem_id}/reopen` | Say that a reported problem is not solved after all. |
+| `GET /api/v1/problems/{problem_id}/schedules` | List the schedules that build from what a problem holds up. |
+| `POST /api/v1/problems/{problem_id}/solve` | Say that a reported problem is solved, and what it was. |
+| `POST /api/v1/problems/{problem_id}/start` | Start the schedules again that were paused for a problem, before it is over. |
+| `POST /api/v1/problems/{problem_id}/take` | Take a problem on yourself, or hand it over to someone else. |
+| `PUT /api/v1/problems/{problem_id}/watching` | Hear about it when a problem is over, or stop hearing about it. |
 
 ### project-files
 

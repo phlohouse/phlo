@@ -311,7 +311,6 @@ const mergeInput = mutationInput.extend({
   sourceHash: z.string().min(1),
   targetHash: z.string().min(1),
   message: z.string().min(1).max(1000),
-  incidentId: z.string().optional(),
 })
 export const trialMerge = createServerFn({ method: 'POST' })
   .validator(mergeInput)
@@ -329,7 +328,6 @@ export const trialMerge = createServerFn({ method: 'POST' })
           expected_source_hash: data.sourceHash,
           expected_target_hash: data.targetHash,
           message: data.message,
-          incident_id: data.incidentId,
         },
       },
     ),
@@ -369,7 +367,6 @@ export const signAndMerge = createServerFn({ method: 'POST' })
           expected_source_hash: data.sourceHash,
           expected_target_hash: data.targetHash,
           message: data.message,
-          incident_id: data.incidentId,
           signature_id: signature.signature_id,
         },
       },
@@ -422,3 +419,40 @@ export const getBranchSchemaDiff = createServerFn({ method: 'GET' })
       { env: data.env },
     )
   })
+
+const side = z.enum(['source', 'target'])
+/** Whose columns a merge takes for one table, by the name of the column. */
+export type ColumnSides = Record<string, z.infer<typeof side>>
+
+/** Decides it for exactly these versions of the two branches. A later decision takes its place. */
+export const decideColumns = createServerFn({ method: 'POST' })
+  .validator(
+    mutationInput.extend({
+      branch: z.string().min(1),
+      target: z.string().min(1),
+      sourceHash: z.string().min(1),
+      targetHash: z.string().min(1),
+      tableKey: z.string().min(1).max(512),
+      columns: z.record(z.string(), side),
+      reason: z.string().min(1).max(4000),
+    }),
+  )
+  .handler(({ data }) =>
+    phloApi(
+      `/api/v1/branches/${encodeURIComponent(data.branch)}/merge-decisions?env=${data.env}`,
+      z.object({ id: z.string() }),
+      {
+        env: data.env,
+        method: 'POST',
+        idempotencyKey: data.idempotencyKey,
+        body: {
+          target: data.target,
+          source_hash: data.sourceHash,
+          target_hash: data.targetHash,
+          table_key: data.tableKey,
+          columns: data.columns,
+          justification: data.reason,
+        },
+      },
+    ),
+  )

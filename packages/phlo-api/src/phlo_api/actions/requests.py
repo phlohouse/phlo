@@ -321,18 +321,10 @@ def title_of(action: Action, given: Mapping[str, Any]) -> str:
         return "Approve a change" if given.get("approved") else "Ask for something different"
     if action.name == "csv_upload_archive":
         return "Put a CSV file away" if given.get("archived", True) else "Bring a CSV file back"
-    if action.name == "subscribe_incident":
-        return (
-            "Follow an incident" if given.get("subscribed", True) else "Stop following an incident"
-        )
-    if action.name == "update_incident":
-        status = given.get("status")
-        titles = {
-            "resolved": "Resolve an incident",
-            "acknowledged": "Acknowledge an incident",
-            "open": "Reopen an incident",
-        }
-        return titles.get(str(status), action.title)
+    if action.name == "problem_take" and given.get("to"):
+        return "Hand a problem over"
+    if action.name == "problem_watch" and not given.get("watching", True):
+        return "Stop hearing about a problem"
     if action.runs == "file" and given.get("content") is None:
         return "Delete a file of the project"
     return action.title

@@ -73,7 +73,13 @@ def _compiled(test: Mapping[str, Any], nodes: Mapping[str, Any]) -> TableCheck |
             here = f'"{node.get("schema")}"."{node.get("alias") or node.get("name")}"'
             sql = sql.replace(node["relation_name"], here)
     name = _name(test)
-    return TableCheck(name, f"The test {name}", sql)
+    return TableCheck(name, _description(test) or f"The test {name}", sql)
+
+
+def _description(test: Mapping[str, Any]) -> str:
+    """What the project says of a test."""
+    said = test.get("description")
+    return " ".join(said.split()) if isinstance(said, str) else ""
 
 
 def _name(test: Mapping[str, Any]) -> str:

@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException
 from phlo.exceptions import PhloError
 
-from phlo_api import access_sql, incidents
+from phlo_api import access_sql, database
 from phlo_api.actions import commands
 from phlo_api.api import v1_assets
 from phlo_api.errors import (
@@ -115,7 +115,7 @@ def test_the_command_whose_name_fits_comes_before_one_that_only_mentions_it(
 def _cursor(**changed: Any) -> str:
     payload = {
         "env": "prod",
-        "kind": "incidents",
+        "kind": "problems",
         "at": datetime(2026, 1, 1, tzinfo=UTC).isoformat(),
         "id": "one",
         **changed,
@@ -125,8 +125,8 @@ def _cursor(**changed: Any) -> str:
 
 def test_a_cursor_leads_back_to_its_place() -> None:
     place = (datetime(2026, 1, 1, tzinfo=UTC), "one")
-    assert incidents._decode_cursor(_cursor(), "prod", "incidents") == place
-    assert incidents._decode_cursor(None, "prod", "incidents") is None
+    assert database.decode_cursor(_cursor(), "prod", "problems") == place
+    assert database.decode_cursor(None, "prod", "problems") is None
 
 
 @pytest.mark.parametrize(
@@ -144,7 +144,7 @@ def test_a_cursor_leads_back_to_its_place() -> None:
 )
 def test_a_cursor_of_something_else_is_refused(changed: dict[str, Any]) -> None:
     with pytest.raises(HTTPException) as refused:
-        incidents._decode_cursor(_cursor(**changed), "prod", "incidents")
+        database.decode_cursor(_cursor(**changed), "prod", "problems")
     assert refused.value.status_code == 400
 
 

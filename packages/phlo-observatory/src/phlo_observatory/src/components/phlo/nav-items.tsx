@@ -30,7 +30,6 @@ type OwnAddress =
   | '/terminal'
   | '/runs'
   | '/checked-first'
-  | '/incidents'
   | '/jobs'
   | '/logs'
   | '/services'
@@ -119,7 +118,6 @@ const areas: Array<OwnArea> = [
         to: '/checked-first',
         capability: 'checked_first',
       },
-      { label: 'Incidents', to: '/incidents' },
       { label: 'Jobs and schedules', to: '/jobs' },
       { label: 'Logs', to: '/logs' },
     ],

@@ -226,19 +226,22 @@ def test_an_agent_works_on_a_branch(project: LiveProject) -> None:
     assert deleted["state"] == "done", deleted
 
 
-def test_an_agent_reads_a_tables_history_and_records_an_incident(project: LiveProject) -> None:
+def test_an_agent_reads_a_tables_history_and_reports_a_problem(project: LiveProject) -> None:
     history = _call(project, "get_table_history", {"env": ENVIRONMENT, "table": "raw.events"})
     assert history["payload"]["snapshots"]["items"]
-    opened = _change(
+    reported = _change(
         project,
-        "create_incident",
+        "problem_report",
         env=ENVIRONMENT,
         asset_id="dlt_events",
-        kind="freshness",
-        title="Events are late",
-        evidence_id="late-1",
-        evidence={"seen_by": "agent"},
+        title="Events are missing",
+        says="None from Tuesday",
     )["steps"][0]["result"]
-    change = {"env": ENVIRONMENT, "incident_id": opened["id"], "version": opened["version"]}
-    seen = _change(project, "update_incident", **change, status="acknowledged")
-    assert seen["steps"][0]["result"]["status"] == "acknowledged"
+    noted = {"env": ENVIRONMENT, "problem_id": reported["id"], "text": "The export was empty."}
+    assert _change(project, "problem_note", **noted)["state"] == "done"
+    listed = _call(project, "list_problems", {"env": ENVIRONMENT})["payload"]["items"]
+    assert reported["id"] in [problem["id"] for problem in listed]
+    problem = _call(project, "get_problem", {"env": ENVIRONMENT, "problem_id": reported["id"]})[
+        "payload"
+    ]
+    assert [note["text"] for note in problem["all_notes"]] == ["The export was empty."]

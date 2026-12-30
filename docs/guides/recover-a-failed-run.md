@@ -70,13 +70,13 @@ To stop bad data from reaching readers in the first place, use [write-audit-publ
 
 ## Retry from a script
 
-The phlo API retries and cancels runs, for an incident tool or a coding agent. A call without `"dry_run": false` only checks the request:
+The phlo API retries and cancels runs, for a program of your own or a coding agent. A call without `"dry_run": false` only checks the request:
 
 ```bash
 curl -X POST "http://localhost:4000/api/v1/runs/<run-id>/retry?env=sandbox" \
   -H "content-type: application/json" \
   -d '{
-    "idempotency_key": "incident-42",
+    "idempotency_key": "retry-42",
     "expected_status": "FAILURE",
     "reason": "vendor API is back",
     "dry_run": false,

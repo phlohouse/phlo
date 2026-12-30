@@ -8,6 +8,7 @@ Find out when something goes wrong: in Observatory, in Slack, by email or in ano
 - a table is late: two hours after its [schedule](../reference/configuration.md#schedules), or past its `freshness_hours`,
 - a file you expect does not come,
 - a run waits for someone to approve it (see [write-audit-publish](../concepts/write-audit-publish.md)),
+- somebody [reports a problem](keep-track-of-a-problem.md#report-a-problem) with a table,
 - `phlo backup create` fails,
 - a service turns unhealthy, and again when it recovers,
 - the lakehouse's computer has [little memory or disk left](monitor-and-debug.md#see-whether-the-computer-runs-short), and again when it has enough.
@@ -95,7 +96,7 @@ alerts:
   events: [run_failed, check_failed, backup_failed, service_unhealthy, computer_low]
 ```
 
-All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. `observatory` stands for the list behind the bell. A change to `events`, or adding or removing `observatory` under `to`, takes effect at once. After you add an address that uses a secret, run `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `problem_reported`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. `observatory` stands for the list behind the bell. A change to `events`, or adding or removing `observatory` under `to`, takes effect at once. After you add an address that uses a secret, run `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
 
 ## Loads of an unusual size
 

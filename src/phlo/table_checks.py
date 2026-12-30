@@ -19,11 +19,15 @@ TABLE_CHECKS_METADATA = "phlo/table_checks"
 
 @dataclass(frozen=True, slots=True)
 class TableCheck:
-    """One check. ``failing_rows`` is SQL, and ``about`` says what holds when it finds none."""
+    """One check. ``failing_rows`` is SQL, and ``about`` says what holds when it finds none.
+
+    One that ``warns`` says something about the table, and stops nothing.
+    """
 
     name: str
     about: str
     failing_rows: str
+    warns: bool = False
 
 
 def not_empty(table: str, column: str, *, name: str | None = None) -> TableCheck:
@@ -31,7 +35,7 @@ def not_empty(table: str, column: str, *, name: str | None = None) -> TableCheck
     return TableCheck(
         name or f"{column}_not_empty",
         f"{column} is never empty",
-        f"SELECT 1 AS broken FROM {_table(table)} WHERE {_name(column)} IS NULL",
+        f"SELECT * FROM {_table(table)} WHERE {_name(column)} IS NULL",
     )
 
 
@@ -42,9 +46,9 @@ def unique(table: str, columns: Sequence[str], *, name: str | None = None) -> Ta
     return TableCheck(
         name or f"{'_'.join(columns)}_unique",
         f"{' and '.join(columns)} {'are' if len(columns) > 1 else 'is'} unique",
-        "SELECT 1 AS broken FROM (SELECT count(*) OVER "
-        f"(PARTITION BY {listed}) AS same FROM {_table(table)} WHERE {filled}) AS counted "
-        "WHERE same > 1",
+        "SELECT * FROM (SELECT *, count(*) OVER "
+        f"(PARTITION BY {listed}) AS times_used FROM {_table(table)} WHERE {filled}) AS counted "
+        "WHERE times_used > 1",
     )
 
 
@@ -59,7 +63,7 @@ def one_of(
     return TableCheck(
         name or f"{column}_accepted_values",
         f"{column} is one of the accepted values",
-        f"SELECT 1 AS broken FROM {_table(table)} WHERE {_name(column)} NOT IN ({listed})",
+        f"SELECT * FROM {_table(table)} WHERE {_name(column)} NOT IN ({listed})",
     )
 
 
@@ -73,7 +77,7 @@ def compared(
     return TableCheck(
         name or f"{column}_{operator}_{value}",
         f"{column} is {_WORDS[operator]} {value}",
-        f"SELECT 1 AS broken FROM {_table(table)} WHERE NOT ({_name(column)} {operator} {literal})",
+        f"SELECT * FROM {_table(table)} WHERE NOT ({_name(column)} {operator} {literal})",
     )
 
 
@@ -125,7 +129,12 @@ def _rule(
 def table_checks_metadata(checks: Iterable[TableCheck]) -> dict[str, str]:
     """The asset metadata that carries ``checks``; empty when there are none."""
     listed = [
-        {"name": check.name, "about": check.about, "failing_rows": check.failing_rows}
+        {
+            "name": check.name,
+            "about": check.about,
+            "failing_rows": check.failing_rows,
+            **({"warns": True} if check.warns else {}),
+        }
         for check in checks
     ]
     return {TABLE_CHECKS_METADATA: json.dumps(listed)} if listed else {}
@@ -135,7 +144,12 @@ def read_table_checks(value: object) -> list[TableCheck]:
     """The checks that :func:`table_checks_metadata` wrote. Raises ``ValueError`` when unreadable."""
     try:
         return [
-            TableCheck(str(item["name"]), str(item["about"]), str(item["failing_rows"]))
+            TableCheck(
+                str(item["name"]),
+                str(item["about"]),
+                str(item["failing_rows"]),
+                warns=item.get("warns") is True,
+            )
             for item in json.loads(str(value))
         ]
     except (TypeError, KeyError) as exc:

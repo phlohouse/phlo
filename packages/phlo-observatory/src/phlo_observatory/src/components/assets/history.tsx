@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Said } from '@/components/ui/notice'
+import { ProblemsItHad } from '@/components/problems/history'
 import type { Happening } from '@/lib/table-facts'
 import type { AssetSnapshots } from '@/lib/data/api/assets'
 import type { TableAbout } from '@/lib/data/api/tables'
@@ -116,9 +117,11 @@ export function HistoryTab({
     versions.table_name &&
     versions.current_snapshot_id,
   )
+  const problems = <ProblemsItHad env={env} table={about.table.asset_id} />
   if (!all.length)
     return (
-      <div className="px-3 py-3 @two/page:p-4">
+      <div className="flex flex-col gap-4 px-3 py-3 @two/page:p-4">
+        {problems}
         <EmptyState title="Nothing has happened to it yet">
           {file
             ? 'Each time it is written shows up here.'
@@ -128,6 +131,7 @@ export function HistoryTab({
     )
   return (
     <div className="flex flex-col gap-4 px-3 py-3 @two/page:p-4">
+      {problems}
       <p className="m-0 text-[13px] text-text-2">
         {file
           ? `Each time it was written in the last 7 days.${kept ? ` Every version of it is kept in ${kept}.` : ''}`

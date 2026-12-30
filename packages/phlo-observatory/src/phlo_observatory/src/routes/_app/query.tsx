@@ -17,7 +17,6 @@ import { ColumnFacts } from '@/components/query/column-facts'
 import { QueryHistory } from '@/components/query/history'
 import { DeleteDialog } from '@/components/query/delete-dialog'
 import { NameDialog } from '@/components/query/name-dialog'
-import { PinQueryDialog } from '@/components/query/pin-dialog'
 import { QueryPreviewStatus } from '@/components/query/preview-status'
 import { QueryHeader } from '@/components/query/query-header'
 import { SqlEditor } from '@/components/query/sql-editor'
@@ -467,13 +466,6 @@ function Workspace({
         />
       </div>
       <Asking queries={queries} dialog={dialog} onClose={shut} />
-      <PinQueryDialog
-        env={env}
-        session={tab.session}
-        open={dialog === 'pin'}
-        onOpenChange={(open) => !open && shut()}
-        onPinned={queries.pinned}
-      />
       <MakeTable
         env={env}
         query={

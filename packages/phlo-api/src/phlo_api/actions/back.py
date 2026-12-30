@@ -77,8 +77,8 @@ def _live_change(step: Step) -> Again | None:
 
 
 def _follow(step: Step) -> Again:
-    following = step.arguments.get("subscribed", True)
-    return "subscribe_incident", {**step.arguments, "subscribed": not following}
+    watching = step.arguments.get("watching", True)
+    return "problem_watch", {**step.arguments, "watching": not watching}
 
 
 _BACK: dict[str, Callable[[Step], Again | None]] = {
@@ -94,9 +94,11 @@ _BACK: dict[str, Callable[[Step], Again | None]] = {
     "job_describe": _live_change,
     "metric_model_archive": _version("metric_model_restore", "model_id"),
     "metric_model_restore": _version("metric_model_archive", "model_id"),
+    "problem_pause": _with("problem_start", "env", "problem_id"),
+    "problem_solve": _with("problem_reopen", "env", "problem_id"),
+    "problem_watch": _follow,
     "schedule_action": _schedule,
     "semantic_descriptions_save": _live_change,
-    "subscribe_incident": _follow,
     "table_list_create": _made("table_list_delete", "list_id"),
     "alerts.on": lambda _step: ("alerts.address.off", {}),
     "alerts.observatory.off": lambda _step: ("alerts.observatory.on", {}),

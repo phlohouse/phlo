@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from importlib import import_module
 from typing import Any
@@ -73,6 +74,18 @@ _BRANCHES: dict[str, BranchActionName | None] = {
     "v1_branch_checks": None,
     "v1_branch_trial_merge": "merge",
     "v1_branch_merge": "merge",
+    "v1_branch_merge_decide": "merge",
+}
+_SCHEDULES = {"v1_problem_pause", "v1_problem_start"}
+# Whether someone may do these is the same for every problem, and the table to report is on
+# the page that they are on.
+_PROBLEMS = _SCHEDULES | {
+    "v1_problem_take",
+    "v1_problem_note",
+    "v1_problem_check",
+    "v1_problem_solve",
+    "v1_problem_reopen",
+    "v1_problem_report",
 }
 _WAP = {"v1_wap_approval"}
 _STAGING = {"v1_staging_checks", "v1_staging_resync", "v1_staging_promote"}
@@ -115,6 +128,7 @@ _OPERATIONS = (
     | _WORKBOOKS
     | _ASSISTANT
     | _WORDS
+    | _PROBLEMS
     | {
         "v1_signature_create",
         "v1_metric_model_create",
@@ -228,7 +242,9 @@ def _local_prerequisites(
         _require_signing(request)
     if operation == "v1_staging_promote":
         require_scope(request, "project:write")
-    if operation in _JOBS | _BRANCHES.keys() | _WAP | (_STAGING - {"v1_staging_promote"}):
+    if operation in _JOBS | _SCHEDULES | _BRANCHES.keys() | _WAP | (
+        _STAGING - {"v1_staging_promote"}
+    ):
         require_scope(request, "lakehouse:operate")
     if operation in _STAGING:
         require_branches("move" if operation == "v1_staging_resync" else None)
@@ -266,6 +282,8 @@ async def v1_action_availability(
     permitted = []
     for operation in sorted(_OPERATIONS):
         spec = HTTP_ROUTE_MANIFEST[operation]
+        if operation in _PROBLEMS:
+            spec = replace(spec, resource_keys=("env",), resource_sources=(("env", "query"),))
         if any(key != "env" and key not in context for key in spec.resource_keys):
             actions[operation] = ActionAvailability(
                 allowed=False, reason="Select a job or run first."

@@ -94,9 +94,6 @@ def _validate_operations(items: list[dict[str, object]]) -> list[ObservatoryOper
 def build_operation_observability_context(operation: ObservatoryOperation) -> dict[str, object]:
     """Build the stable agent-readable observability context for an operation."""
     identifiers = _contract_from_operation(operation)
-    status = (
-        "open" if operation.status in {"failed", "running", "queued", "unknown"} else "resolved"
-    )
     return {
         "schema_version": OPERATION_OBSERVABILITY_SCHEMA_VERSION,
         "operation": {
@@ -111,12 +108,6 @@ def build_operation_observability_context(operation: ObservatoryOperation) -> di
             "duration_seconds": operation.duration_seconds,
         },
         "identifiers": identifiers,
-        "incident": {
-            "status": status,
-            "severity": operation.health.state,
-            "message": operation.health.message or operation.metadata.get("message"),
-            "incident_ids": identifiers["incident_ids"],
-        },
         "retention": {
             "history_limit": MAX_OPERATION_RECORDS,
             "history_store": ".phlo/observatory/operation_journal.json",
@@ -138,7 +129,6 @@ def _operation_observability_contract(
         "trace_ids": _identifier_values(operation.metadata, "trace"),
         "log_ids": _identifier_values(operation.metadata, "log"),
         "metric_ids": _identifier_values(operation.metadata, "metric"),
-        "incident_ids": _identifier_values(operation.metadata, "incident"),
     }
 
 
@@ -150,7 +140,6 @@ def _contract_from_operation(operation: ObservatoryOperation) -> dict[str, objec
             "trace_ids": _string_list(raw_contract.get("trace_ids")),
             "log_ids": _string_list(raw_contract.get("log_ids")),
             "metric_ids": _string_list(raw_contract.get("metric_ids")),
-            "incident_ids": _string_list(raw_contract.get("incident_ids")),
         }
     contract = _operation_observability_contract(operation, operation_id=operation.id)
     return {
@@ -158,7 +147,6 @@ def _contract_from_operation(operation: ObservatoryOperation) -> dict[str, objec
         "trace_ids": contract["trace_ids"],
         "log_ids": contract["log_ids"],
         "metric_ids": contract["metric_ids"],
-        "incident_ids": contract["incident_ids"],
     }
 
 

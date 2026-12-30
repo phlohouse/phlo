@@ -1,4 +1,4 @@
-"""What someone should know about: failed loads, alerts, and what happens to incidents.
+"""What someone should know about: failed loads, alerts, and what people do about problems.
 
 A failed load is one item for each reason, however many tables and runs it stopped. Nothing
 keeps these items: they come from the runs themselves, so one is over as soon as its tables
@@ -10,12 +10,12 @@ did not pass, a load of an unusual size, a file that did not come, a backup that
 service that is down. The same thing said again is one item, and it is over once phlo said so.
 A failed run is not told of twice: the failed loads have it already.
 
-What happened to incidents comes from their own events, for those the caller may see.
+What happened to problems comes from their own events: a report about a table of one's own, a
+problem that somebody handed over, and the end of one that someone follows.
 """
 
 from __future__ import annotations
 
-import asyncio
 import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -30,7 +30,6 @@ from phlo.capabilities.alerts import RECOVERIES, AlertEvent
 from phlo.logging import get_logger
 from pydantic import AwareDatetime, Field
 
-from phlo_api import incidents
 from phlo_api.activity import (
     LOADS_HOURS,
     OVER,
@@ -43,8 +42,15 @@ from phlo_api.activity import (
 )
 from phlo_api.api.operation_controls import project_root
 from phlo_api.api.v1 import _target, _targets
+from phlo_api.database import (
+    actor_of,
+    decode_cursor,
+    encode_cursor,
+    own_groups,
+    own_names,
+    transaction,
+)
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
-from phlo_api.security_manifest import OperationSpec, may_http_operation
 from phlo_api.v1_contract import Environment, WireModel
 
 logger = get_logger(__name__)
@@ -52,7 +58,6 @@ router = APIRouter(tags=["v1 notifications"])
 NotificationView = Literal["for_you", "watching", "all"]
 
 _QUERY = frozenset({"env", "view", "limit", "after", "unread_only", "domain"})
-_SCANNED = 200
 # "load:" or "alert:", what it is about, and the latest time it happened, in microseconds.
 _NEWS_ID = re.compile(r"(?:load|alert):([0-9a-f]{12}):(\d{1,16})")
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
@@ -95,25 +100,29 @@ class AlertNotification(WireModel):
     read: bool
 
 
-class IncidentNotification(WireModel):
-    """Something that happened to an incident."""
+class ProblemNotification(WireModel):
+    """Something that people did about a problem, or that phlo saw that it is over."""
 
-    type: Literal["incident"] = "incident"
+    type: Literal["problem"] = "problem"
     id: str
-    incident_id: str
+    problem_id: str
+    # The reason that its loads fail for, as the pages about failures name it.
+    reason_id: str | None
     title: str
-    asset_id: str
+    # The table it is about, where it is about one.
+    asset_id: str | None
     domain: str | None
-    # The id of who did it, and what they are called where phlo knows.
-    actor: str
-    actor_name: str
+    # The id of who did it, and what they are called where phlo knows. Nobody when phlo did.
+    actor: str | None
+    actor_name: str | None
+    # Such as reported, handed_over, noted, solved, reopened or over.
     kind: str
     occurred_at: datetime
     read: bool
 
 
 NotificationItem = Annotated[
-    FailedLoadNotification | AlertNotification | IncidentNotification,
+    FailedLoadNotification | AlertNotification | ProblemNotification,
     Field(discriminator="type"),
 ]
 
@@ -138,64 +147,78 @@ class NotificationReadResult(WireModel):
     event_ids: list[str]
 
 
-async def _may_read_incident(request: Request, incident_id: str) -> bool:
-    spec = OperationSpec(
-        operation_name="incident_detail",
-        surface="http",
-        action="run.read",
-        resource_type="run",
-        resource_keys=("env", "incident_id"),
-        resource_sources=(("env", "query"), ("incident_id", "path")),
-    )
-    return await may_http_operation(request, spec, {"incident_id": incident_id})
-
-
-def _visible(request: Request, incident_id: str) -> bool:
-    try:
-        return asyncio.run(_may_read_incident(request, incident_id))
-    except HTTPException as exc:
-        if exc.status_code == 404:
-            return False
-        raise
-
-
-def _notification_candidates(
+def _problem_events(
     env: Environment,
     subject: str,
     names: list[str],
+    concerned: list[str] | None,
     view: NotificationView,
     limit: int,
     after: tuple[datetime, str] | None = None,
     unread_only: bool = False,
-):
-    filters = {"for_you": "AND i.owner=ANY(%s)", "watching": "AND s.subject IS NOT NULL", "all": ""}
-    params: tuple = (subject, subject, env)
+) -> list[ProblemNotification]:
+    """What happened to problems, the newest first.
+
+    ``concerned`` are the tables whose reports are for the caller, or None for all of them.
+    """
+    filters = {
+        # Nobody needs to hear what they did themselves.
+        "for_you": "AND e.actor IS DISTINCT FROM %s AND (p.taker=ANY(%s) OR w.subject IS NOT NULL"
+        " OR (p.kind='report' AND (%s::text[] IS NULL OR p.asset_ids ?| %s::text[])))",
+        "watching": "AND w.subject IS NOT NULL",
+        "all": "",
+    }
+    given: list[Any] = [subject, subject, env]
     if view == "for_you":
-        params += (names,)
-    continuation = ""
+        given += [subject, names, concerned, concerned]
     if after is not None:
-        continuation = "AND (e.occurred_at,e.event_id) < (%s,%s)"
-        params += after
-    params += (limit + 1,)
-    with incidents._transaction() as connection, connection.cursor() as cur:
+        given += after
+    with transaction() as connection, connection.cursor() as cur:
         cur.execute(
-            f"""SELECT e.event_id,e.incident_id,i.title,i.asset_id,e.actor,e.kind,e.occurred_at,
-                       (r.event_id IS NOT NULL),coalesce(p.name,e.actor)
-                FROM phlo.incident_event e
-                JOIN phlo.incident i ON i.incident_id=e.incident_id AND i.env=e.env
-                LEFT JOIN phlo.person p ON p.subject=e.actor
-                LEFT JOIN phlo.incident_notification_read r ON r.env=e.env
+            f"""SELECT e.event_id,p.problem_id,p.kind,p.about,p.title,p.asset_ids,e.actor,
+                       coalesce(who.name,e.actor),e.kind,e.occurred_at,r.event_id IS NOT NULL
+                FROM phlo.problem_event e
+                JOIN phlo.problem p ON p.env=e.env AND p.problem_id=e.problem_id
+                LEFT JOIN phlo.person who ON who.subject=e.actor
+                LEFT JOIN phlo.problem_event_read r ON r.env=e.env
                     AND r.event_id=e.event_id AND r.subject=%s
-                LEFT JOIN phlo.incident_subscription s ON s.env=e.env
-                    AND s.incident_id=e.incident_id AND s.subject=%s
+                LEFT JOIN phlo.problem_watcher w ON w.env=e.env
+                    AND w.problem_id=e.problem_id AND w.subject=%s
                 WHERE e.env=%s AND e.occurred_at >= now()-interval '30 days'
                     {filters[view]}
                     {"AND r.event_id IS NULL" if unread_only else ""}
-                    {continuation}
-                ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT %s""",  # Reason: Static view fragments only; identity, scope and limit remain bound.
-            params,
+                    {"AND (e.occurred_at,e.event_id) < (%s,%s)" if after is not None else ""}
+                ORDER BY e.occurred_at DESC,e.event_id DESC LIMIT %s""",  # Reason: Static view fragments only; every value stays bound.
+            (*given, limit + 1),
         )
-        return cur.fetchall()
+        return [
+            ProblemNotification(
+                id=event_id,
+                problem_id=problem_id,
+                reason_id=about if of_kind == "load" else None,
+                title=title,
+                asset_id=assets[0] if len(assets) == 1 else None,
+                domain=None,
+                actor=actor,
+                actor_name=actor_name,
+                kind=kind,
+                occurred_at=at,
+                read=read,
+            )
+            for (
+                event_id,
+                problem_id,
+                of_kind,
+                about,
+                title,
+                assets,
+                actor,
+                actor_name,
+                kind,
+                at,
+                read,
+            ) in cur.fetchall()
+        ]
 
 
 @dataclass(frozen=True, slots=True)
@@ -357,6 +380,8 @@ def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent
     """One item for everything that happened, however often, from the oldest event on."""
     found: dict[str, Alert] = {}
     for event in events:
+        if event.kind == "problem_reported":
+            continue  # The problem itself says so, and can be opened.
         same = str(event.details.get("incident_key") or f"{event.kind}:{event.title}")
         about = sha256(f"alert:{same}".encode()).hexdigest()[:12]
         before = found.get(about)
@@ -384,41 +409,43 @@ def _alerts(scene: Scene | None, mine: _Mine | None, events: Sequence[AlertEvent
     return list(found.values())
 
 
-def _own_groups(request: Request) -> tuple[str, ...]:
-    principal = incidents.get_request_principal(request)
-    return tuple(principal.groups) if principal is not None else ()
-
-
 async def _read_news(
     request: Request, env: Environment, view: NotificationView, domains: Collection[str]
-) -> tuple[list[News], bool, dict[str, str]]:
-    """Failed loads and alerts of late, whether the runs could be read, and tables' domains.
+) -> tuple[list[News], bool, dict[str, str], list[str] | None]:
+    """Failed loads and alerts of late, and whether the runs could be read.
+
+    With them come the domains of the tables, and which of the tables concern the caller.
 
     Whoever may read notifications may read runs: both take the same right.
     """
     if view == "watching":
-        return [], True, {}
+        return [], True, {}, None
     events = await run_sync(inbox.kept, project_root())
     try:
         target = _target(request, env, allowed_query=_QUERY)
         scene = await read_scene(request, env, target, LOADS_HOURS, _QUERY)
     except (BackendUnavailableError, BadGatewayError, NotFoundError):
-        # What happened to incidents is kept elsewhere, and still counts.
+        # What happened to problems is kept elsewhere, and still counts.
         logger.warning("notifications_without_loads", env=env, exc_info=True)
         off = await run_sync(turned_off_when_last_read, project_root())
         standing = [event for event in events if (event.subject or "").replace(".", "/") not in off]
-        return [*_alerts(None, None, standing)], False, {}
-    names = [*incidents._own_names(request), *_own_groups(request)]
+        return [*_alerts(None, None, standing)], False, {}, None
+    names = [*own_names(request), *own_groups(request)]
     mine = _mine(scene, view, names, domains)
     news = [*_failed_loads(scene, mine), *_alerts(scene, mine, events)]
-    return news, True, {asset: table.domain for asset, table in scene.tables.items()}
+    return (
+        news,
+        True,
+        {asset: table.domain for asset, table in scene.tables.items()},
+        [asset for asset, table in scene.tables.items() if mine.concerns(table)],
+    )
 
 
 def _read_until(env: Environment, subject: str, reasons: Sequence[str]) -> dict[str, datetime]:
     """Up to when someone has read about each of these."""
     if not reasons:
         return {}
-    with incidents._transaction() as connection, connection.cursor() as cur:
+    with transaction() as connection, connection.cursor() as cur:
         cur.execute(
             "SELECT reason_id,read_until FROM phlo.failed_load_read"
             " WHERE env=%s AND subject=%s AND reason_id=ANY(%s)",
@@ -434,21 +461,6 @@ def _news_items(
     return [one.item(read.get(one.about)) for one in news]
 
 
-def _incident_item(row: tuple, domains: Mapping[str, str]) -> IncidentNotification:
-    return IncidentNotification(
-        id=row[0],
-        incident_id=row[1],
-        title=row[2],
-        asset_id=row[3],
-        domain=domains.get(row[3]),
-        actor=row[4],
-        actor_name=row[8],
-        kind=row[5],
-        occurred_at=row[6],
-        read=row[7],
-    )
-
-
 def _page(
     request: Request,
     env: Environment,
@@ -459,16 +471,20 @@ def _page(
     news: Sequence[News],
     loads_known: bool = True,
     domains: Mapping[str, str] | None = None,
+    concerned: list[str] | None = None,
 ) -> NotificationPage:
     """One page of every kind, newest first."""
-    subject = incidents._actor(request)
+    subject = actor_of(request)
     scope = f"notifications:{sha256(subject.encode()).hexdigest()}:{view}:{unread_only}"
-    position = incidents._decode_cursor(after, env, scope)
-    rows = _notification_candidates(
-        env, subject, incidents._own_names(request), view, _SCANNED, position, unread_only
+    position = decode_cursor(after, env, scope)
+    events = _problem_events(
+        env, subject, own_names(request), concerned, view, limit, position, unread_only
     )
-    found: list[FailedLoadNotification | AlertNotification | IncidentNotification] = [
-        *(_incident_item(row, domains or {}) for row in rows),
+    found: list[FailedLoadNotification | AlertNotification | ProblemNotification] = [
+        *(
+            event.model_copy(update={"domain": (domains or {}).get(event.asset_id or "")})
+            for event in events
+        ),
         *(
             item
             for item in _news_items(env, subject, news)
@@ -477,21 +493,9 @@ def _page(
         ),
     ]
     found.sort(key=lambda item: (item.occurred_at, item.id), reverse=True)
-    allowed: dict[str, bool] = {}
-    items = []
-    scanned = 0
-    for item in found[:_SCANNED]:
-        scanned += 1
-        if isinstance(item, IncidentNotification):
-            if item.incident_id not in allowed:
-                allowed[item.incident_id] = _visible(request, item.incident_id)
-            if not allowed[item.incident_id]:
-                continue
-        items.append(item)
-        if len(items) == limit:
-            break
-    more = len(found) > scanned
-    last = found[scanned - 1] if more else None
+    items = found[:limit]
+    more = len(found) > limit
+    last = items[-1] if more else None
     return NotificationPage(
         env=env,
         view=view,
@@ -500,9 +504,7 @@ def _page(
         loads_known=loads_known,
         unread=sum(not item.read for item in items),
         truncated=more,
-        next_cursor=(
-            incidents._encode_cursor(env, scope, last.occurred_at, last.id) if last else None
-        ),
+        next_cursor=(encode_cursor(env, scope, last.occurred_at, last.id) if last else None),
     )
 
 
@@ -519,12 +521,22 @@ async def v1_notifications(
         Query(max_length=100, description="Your domains: only their failed loads are for you."),
     ] = None,
 ) -> NotificationPage:
-    """List failed loads, alerts and what happened to incidents, and count what you have not read."""
+    """List failed loads, alerts and what happened to problems, and count what you have not read."""
     # Refuse someone who is not signed in before anything is read.
-    incidents._actor(request)
-    news, loads_known, domains = await _read_news(request, env, view, domain or [])
+    actor_of(request)
+    news, loads_known, domains, concerned = await _read_news(request, env, view, domain or [])
     return await run_sync(
-        _page, request, env, view, limit, after, unread_only, news, loads_known, domains
+        _page,
+        request,
+        env,
+        view,
+        limit,
+        after,
+        unread_only,
+        news,
+        loads_known,
+        domains,
+        concerned,
     )
 
 
@@ -568,7 +580,7 @@ def v1_notifications_read(
 ) -> NotificationReadResult:
     """Mark notifications as read, of every kind."""
     _require_read_intent(request)
-    subject = incidents._actor(request)
+    subject = actor_of(request)
     ids = list(dict.fromkeys(body.event_ids))
     if any(not value.strip() or len(value) > 128 for value in ids):
         raise HTTPException(
@@ -576,39 +588,19 @@ def v1_notifications_read(
         )
     news = [match for value in ids if (match := _NEWS_ID.fullmatch(value))]
     events = [value for value in ids if not _NEWS_ID.fullmatch(value)]
-    with incidents._transaction() as connection, connection.cursor() as cur:
+    with transaction() as connection, connection.cursor() as cur:
         if news:
             _note_news_read(cur, env, subject, news)
         if not events:
             return NotificationReadResult(event_ids=ids)
         cur.execute(
-            "SELECT e.event_id,e.incident_id FROM phlo.incident_event e JOIN phlo.incident i ON i.incident_id=e.incident_id AND i.env=e.env WHERE e.env=%s AND e.event_id=ANY(%s)",
+            "SELECT count(*) FROM phlo.problem_event WHERE env=%s AND event_id=ANY(%s)",
             (env, events),
         )
-        rows = cur.fetchall()
-        if len(rows) != len(events) or any(not _visible(request, row[1]) for row in rows):
+        if cur.fetchone()[0] != len(events):
             raise HTTPException(status_code=404, detail="Notification not found.")
         cur.executemany(
-            "INSERT INTO phlo.incident_notification_read(env,subject,event_id) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
+            "INSERT INTO phlo.problem_event_read(env,subject,event_id) VALUES (%s,%s,%s) ON CONFLICT DO NOTHING",
             [(env, subject, identity) for identity in events],
         )
     return NotificationReadResult(event_ids=ids)
-
-
-@router.get(
-    "/incidents/{incident_id}/subscriptions", response_model=incidents.IncidentSubscriptionView
-)
-def v1_incident_subscription(
-    request: Request, incident_id: str, env: Environment = Query()
-) -> incidents.IncidentSubscriptionView:
-    """Say whether you follow an incident."""
-    subject = incidents._actor(request)
-    with incidents._transaction() as connection, connection.cursor() as cur:
-        cur.execute(
-            "SELECT EXISTS(SELECT 1 FROM phlo.incident_subscription WHERE env=%s AND incident_id=%s AND subject=%s) FROM phlo.incident WHERE env=%s AND incident_id=%s",
-            (env, incident_id, subject, env, incident_id),
-        )
-        row = cur.fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Incident not found.")
-    return incidents.IncidentSubscriptionView(incident_id=incident_id, subscribed=row[0])

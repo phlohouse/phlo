@@ -2478,7 +2478,7 @@ def test_saved_local_configuration_starts_without_repeated_flag(
                 "env": "sandbox",
                 "capabilities": {
                     "orchestration": [{"state": capability_state}],
-                    "incidents": [{"state": "ready"}],
+                    "problems": [{"state": "ready"}],
                     "query_preview": [{"state": "disabled"}],
                 },
             },

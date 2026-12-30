@@ -43,8 +43,6 @@ import { Route as AppChangesChangeIdRouteImport } from './routes/_app/changes/$c
 import { Route as AppDataProductsIndexRouteImport } from './routes/_app/data-products/index'
 import { Route as AppDataProductsProductIdRouteImport } from './routes/_app/data-products/$productId'
 import { Route as AppFileTablesNewRouteImport } from './routes/_app/file-tables/new'
-import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
-import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
 import { Route as AppJobsIndexRouteImport } from './routes/_app/jobs/index'
 import { Route as AppJobsJobNameRouteImport } from './routes/_app/jobs/$jobName'
 import { Route as AppJobsTimelineRouteImport } from './routes/_app/jobs/timeline'
@@ -243,16 +241,6 @@ const AppFileTablesNewRoute = AppFileTablesNewRouteImport.update({
   path: '/file-tables/new',
   getParentRoute: () => AppRoute,
 } as any)
-const AppIncidentsIndexRoute = AppIncidentsIndexRouteImport.update({
-  id: '/incidents/',
-  path: '/incidents/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppIncidentsIncidentIdRoute = AppIncidentsIncidentIdRouteImport.update({
-  id: '/incidents/$incidentId',
-  path: '/incidents/$incidentId',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppJobsIndexRoute = AppJobsIndexRouteImport.update({
   id: '/jobs/',
   path: '/jobs/',
@@ -421,7 +409,6 @@ export interface FileRoutesByFullPath {
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
-  '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/jobs/$jobName': typeof AppJobsJobNameRoute
   '/jobs/timeline': typeof AppJobsTimelineRoute
   '/open/$service': typeof AppOpenServiceRoute
@@ -437,7 +424,6 @@ export interface FileRoutesByFullPath {
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
-  '/incidents/': typeof AppIncidentsIndexRoute
   '/jobs/': typeof AppJobsIndexRoute
   '/reports/': typeof AppReportsIndexRoute
   '/runs/': typeof AppRunsIndexRoute
@@ -485,7 +471,6 @@ export interface FileRoutesByTo {
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
-  '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/jobs/$jobName': typeof AppJobsJobNameRoute
   '/jobs/timeline': typeof AppJobsTimelineRoute
   '/open/$service': typeof AppOpenServiceRoute
@@ -501,7 +486,6 @@ export interface FileRoutesByTo {
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
-  '/incidents': typeof AppIncidentsIndexRoute
   '/jobs': typeof AppJobsIndexRoute
   '/reports': typeof AppReportsIndexRoute
   '/runs': typeof AppRunsIndexRoute
@@ -551,7 +535,6 @@ export interface FileRoutesById {
   '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
   '/_app/data-products/$productId': typeof AppDataProductsProductIdRoute
   '/_app/file-tables/new': typeof AppFileTablesNewRoute
-  '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/jobs/$jobName': typeof AppJobsJobNameRoute
   '/_app/jobs/timeline': typeof AppJobsTimelineRoute
   '/_app/open/$service': typeof AppOpenServiceRoute
@@ -567,7 +550,6 @@ export interface FileRoutesById {
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
-  '/_app/incidents/': typeof AppIncidentsIndexRoute
   '/_app/jobs/': typeof AppJobsIndexRoute
   '/_app/reports/': typeof AppReportsIndexRoute
   '/_app/runs/': typeof AppRunsIndexRoute
@@ -617,7 +599,6 @@ export interface FileRouteTypes {
     | '/changes/$changeId'
     | '/data-products/$productId'
     | '/file-tables/new'
-    | '/incidents/$incidentId'
     | '/jobs/$jobName'
     | '/jobs/timeline'
     | '/open/$service'
@@ -633,7 +614,6 @@ export interface FileRouteTypes {
     | '/assets/'
     | '/changes/'
     | '/data-products/'
-    | '/incidents/'
     | '/jobs/'
     | '/reports/'
     | '/runs/'
@@ -681,7 +661,6 @@ export interface FileRouteTypes {
     | '/changes/$changeId'
     | '/data-products/$productId'
     | '/file-tables/new'
-    | '/incidents/$incidentId'
     | '/jobs/$jobName'
     | '/jobs/timeline'
     | '/open/$service'
@@ -697,7 +676,6 @@ export interface FileRouteTypes {
     | '/assets'
     | '/changes'
     | '/data-products'
-    | '/incidents'
     | '/jobs'
     | '/reports'
     | '/runs'
@@ -746,7 +724,6 @@ export interface FileRouteTypes {
     | '/_app/changes/$changeId'
     | '/_app/data-products/$productId'
     | '/_app/file-tables/new'
-    | '/_app/incidents/$incidentId'
     | '/_app/jobs/$jobName'
     | '/_app/jobs/timeline'
     | '/_app/open/$service'
@@ -762,7 +739,6 @@ export interface FileRouteTypes {
     | '/_app/assets/'
     | '/_app/changes/'
     | '/_app/data-products/'
-    | '/_app/incidents/'
     | '/_app/jobs/'
     | '/_app/reports/'
     | '/_app/runs/'
@@ -1028,20 +1004,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppFileTablesNewRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/incidents/': {
-      id: '/_app/incidents/'
-      path: '/incidents'
-      fullPath: '/incidents/'
-      preLoaderRoute: typeof AppIncidentsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/incidents/$incidentId': {
-      id: '/_app/incidents/$incidentId'
-      path: '/incidents/$incidentId'
-      fullPath: '/incidents/$incidentId'
-      preLoaderRoute: typeof AppIncidentsIncidentIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/jobs/': {
       id: '/_app/jobs/'
       path: '/jobs'
@@ -1263,7 +1225,6 @@ interface AppRouteChildren {
   AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
   AppDataProductsProductIdRoute: typeof AppDataProductsProductIdRoute
   AppFileTablesNewRoute: typeof AppFileTablesNewRoute
-  AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppJobsJobNameRoute: typeof AppJobsJobNameRoute
   AppJobsTimelineRoute: typeof AppJobsTimelineRoute
   AppOpenServiceRoute: typeof AppOpenServiceRoute
@@ -1277,7 +1238,6 @@ interface AppRouteChildren {
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
-  AppIncidentsIndexRoute: typeof AppIncidentsIndexRoute
   AppJobsIndexRoute: typeof AppJobsIndexRoute
   AppReportsIndexRoute: typeof AppReportsIndexRoute
   AppRunsIndexRoute: typeof AppRunsIndexRoute
@@ -1323,7 +1283,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppChangesChangeIdRoute: AppChangesChangeIdRoute,
   AppDataProductsProductIdRoute: AppDataProductsProductIdRoute,
   AppFileTablesNewRoute: AppFileTablesNewRoute,
-  AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppJobsJobNameRoute: AppJobsJobNameRoute,
   AppJobsTimelineRoute: AppJobsTimelineRoute,
   AppOpenServiceRoute: AppOpenServiceRoute,
@@ -1337,7 +1296,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
-  AppIncidentsIndexRoute: AppIncidentsIndexRoute,
   AppJobsIndexRoute: AppJobsIndexRoute,
   AppReportsIndexRoute: AppReportsIndexRoute,
   AppRunsIndexRoute: AppRunsIndexRoute,

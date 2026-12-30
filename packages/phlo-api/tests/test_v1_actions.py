@@ -161,8 +161,7 @@ def test_every_action_says_what_it_is_and_takes() -> None:
         assert action.title and action.does and action.area, action.name
         assert action.schema["type"] == "object", action.name
         assert set(action.secrets) <= action.takes, action.name
-        # An incident is signed only when it is resolved, and then the request itself says so.
-        if action.secrets or action.name in SIGNED_ACTIONS - {"update_incident"}:
+        if action.secrets or action.name in SIGNED_ACTIONS:
             assert not may_be_auto(action), action.name
 
 

@@ -230,8 +230,8 @@ def test_a_puddle_takes_an_observatory_without_containers() -> None:
 
             # A new password reaches PostgreSQL and everything that signs in to it.
             project.phlo("secrets", "rotate", "POSTGRES_PASSWORD", "--yes", timeout=300)
-            incidents = requests.get(f"{api}/api/v1/incidents", params=query, timeout=30)
-            assert incidents.ok, incidents.text
+            problems = requests.get(f"{api}/api/v1/problems", params=query, timeout=30)
+            assert problems.ok, problems.text
         finally:
             project.phlo("services", "stop", check=False)
         assert {row["state"] for row in project.phlo_json("services", "status")} == {"exited"}

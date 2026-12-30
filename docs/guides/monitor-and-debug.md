@@ -287,7 +287,7 @@ uv run phlo services add observatory
 Then open `http://localhost:3001`:
 
 - **Home** says what needs someone now: each problem once, with how many tables it stopped. If 30 tables failed because one source was down, that is one line, not 30. Pick one to see when it began, what it said and what to do.
-- If somebody has to look into it, choose **I'll take it**. [Keep track of a problem](track-an-incident.md) says what happens then.
+- It also lists checks that fail without stopping a load, late tables, and what people reported. To look into one, choose **I'll take it**, so nobody else starts on it too. See [Keep track of a problem](keep-track-of-a-problem.md).
 - **Runs** lists every run, with what happened in the one you pick. Choose **Failed**, and then a reason, to see the runs that failed for it.
 - Open a problem to see its tables, what it said and what to do. Once you have fixed it, choose **Try one first**. If that table loads, choose **Run the other 29**.
 - Open a run to read its log across the whole page. It opens at the error. You can search it, show only the problems, or follow it while it runs.

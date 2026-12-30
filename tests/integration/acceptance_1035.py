@@ -143,10 +143,10 @@ def _serve(tmp_path, monkeypatch, events) -> None:
             "PHLO_API_OPERATION_CONTROLS_DB_URL",
         ):
             monkeypatch.setenv(setting, postgres.get_connection_url(driver=None))
-        from phlo_api import incidents, usage
+        from phlo_api import database, usage
         from phlo_api.main import app
 
-        incidents.initialize_incidents()
+        database.initialize_database()
         usage.initialize_usage()
         server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=3136))
         thread = threading.Thread(target=server.run, daemon=True)

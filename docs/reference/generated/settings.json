@@ -1,5 +1,5 @@
 {
-  "field_count": 409,
+  "field_count": 407,
   "model_count": 60,
   "models": [
     {
@@ -18,7 +18,7 @@
           "alias": "PHLO_API_DB_URL",
           "annotation": "str | None",
           "default": null,
-          "description": "PostgreSQL address for what the API itself keeps: incidents, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
+          "description": "PostgreSQL address for what the API itself keeps: problems, query history and the audit trail. Without it, the API uses PHLO_RUN_EVIDENCE_DB_URL. Set it when run evidence is a file.",
           "environment_names": [
             "PHLO_API_DB_URL"
           ],
@@ -2308,17 +2308,6 @@
           "required": false
         },
         {
-          "alias": "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Which environment each Dagster code location belongs to, as JSON, for reporting failed runs.",
-          "environment_names": [
-            "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP"
-          ],
-          "name": "phlo_dagster_incident_location_env_map",
-          "required": false
-        },
-        {
           "alias": "PHLO_DAGSTER_OIDC_ALLOW_INSECURE_HTTP",
           "annotation": "<class 'bool'>",
           "default": false,
@@ -2393,17 +2382,6 @@
             "PHLO_DAGSTER_OIDC_REQUIRED"
           ],
           "name": "phlo_dagster_oidc_required",
-          "required": false
-        },
-        {
-          "alias": "PHLO_INCIDENT_API_URL",
-          "annotation": "str | None",
-          "default": null,
-          "description": "Address to which Dagster reports failed runs, so that they become incidents.",
-          "environment_names": [
-            "PHLO_INCIDENT_API_URL"
-          ],
-          "name": "phlo_incident_api_url",
           "required": false
         },
         {

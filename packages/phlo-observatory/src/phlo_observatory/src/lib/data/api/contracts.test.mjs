@@ -68,23 +68,12 @@ describe('API/client method and response drift', () => {
     )
   })
 
-  it('rejects required-field drift inside production JSON-text transforms', () => {
-    const createIncident = contracts.find(
-      (c) => c.path === '/api/v1/incidents' && c.method === 'post',
-    )
-    expect(createIncident).toBeDefined()
-    // Execute the actual production transform, including both rejection paths.
-    expect(createIncident.parser.safeParse('{').success).toBe(false)
-    expect(createIncident.parser.safeParse('{}').success).toBe(false)
-    const wrongField = structuredClone(document)
-    const model = wrongField.components.schemas.IncidentView
-    model.properties.incident_id = model.properties.id
-    delete model.properties.id
-    model.required = model.required.map((key) =>
-      key === 'id' ? 'incident_id' : key,
-    )
-    expect(() => checkContract(wrongField, createIncident)).toThrow(
-      'API no longer requires id',
+  it('finds every address that one call can go to', () => {
+    const changes = contracts
+      .filter(({ path }) => path.startsWith('/api/v1/problems/{}/'))
+      .map(({ path }) => path.split('/').at(-1))
+    expect(changes).toEqual(
+      expect.arrayContaining(['take', 'let-go', 'pause', 'watching']),
     )
   })
 

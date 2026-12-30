@@ -8,10 +8,8 @@ import {
   DatabaseIcon,
   ExternalLinkIcon,
   FileOutputIcon,
-  FileWarningIcon,
   GitBranchIcon,
   NotebookIcon,
-  PlusIcon,
   SearchIcon,
   SparklesIcon,
   WorkflowIcon,
@@ -20,7 +18,6 @@ import { getAllTables } from '@/lib/data/api/tables'
 import { getNotebookPaths } from '@/lib/data/api/notebooks'
 import { getSavedQueries } from '@/lib/data/api/query'
 import { getJobs } from '@/lib/data/api/jobs'
-import { getIncidentList } from '@/lib/data/api/incidents'
 import { useAssistant } from '@/components/ask/assistant'
 import { NO_DOMAIN } from '@/lib/domains'
 import { cn } from '@/lib/utils'
@@ -44,7 +41,6 @@ type Cmd = {
     | 'Tables'
     | 'Exported files'
     | 'Jobs'
-    | 'Incidents'
     | 'Saved queries'
     | 'Notebooks'
     | 'Actions'
@@ -135,17 +131,7 @@ function buildCommands(
   canSetUp: boolean,
   canAsk: boolean,
 ): Array<Cmd> {
-  const actions: Array<Cmd> = [
-    {
-      id: 'new-incident',
-      group: 'Actions',
-      label: 'New incident',
-      hint: 'Review before creating',
-      icon: <PlusIcon className="size-4" />,
-      run: (nav) =>
-        nav({ to: '/incidents', search: { env, dialog: 'new-incident' } }),
-    },
-  ]
+  const actions: Array<Cmd> = []
   if (canBranch)
     actions.push({
       id: 'new-branch',
@@ -356,9 +342,8 @@ function CommandPalette({
     void Promise.all([
       getAllTables({ data: { env, sort: 'used' } }),
       getJobs({ data: env }),
-      getIncidentList({ data: env }),
     ])
-      .then(([tables, { jobs }, incidents]) => {
+      .then(([tables, { jobs }]) => {
         if (stopped) return
         const commands: Array<Cmd> = [
           ...[
@@ -403,24 +388,6 @@ function CommandPalette({
                 search: { env },
               }),
           })),
-          ...incidents.incidents
-            .filter((item) => item.status !== 'resolved')
-            .map((incident): Cmd => ({
-              id: `incident:${incident.id}`,
-              group: 'Incidents',
-              label: incident.title,
-              icon: (
-                <span className={cn(iconCls, 'bg-soft text-muted-foreground')}>
-                  <FileWarningIcon className="size-3.5" />
-                </span>
-              ),
-              run: (nav) =>
-                nav({
-                  to: '/incidents/$incidentId',
-                  params: { incidentId: incident.id },
-                  search: { env },
-                }),
-            })),
         ]
         setTargets(commands)
       })
@@ -524,8 +491,8 @@ function CommandPalette({
           </div>
           {targetError ? (
             <Said className="px-4 py-2">
-              Table, job and incident search is unavailable. {targetError} Page
-              navigation remains available.
+              Table and job search is unavailable. {targetError} Page navigation
+              remains available.
             </Said>
           ) : null}
           {missing.length ? (

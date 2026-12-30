@@ -799,18 +799,17 @@ def test_the_columns_that_a_column_is_made_from() -> None:
 
 
 @pytest.mark.parametrize(
-    ("age", "own", "policy", "default", "expected"),
+    ("age", "own", "default", "expected"),
     [
-        (60, 60, None, None, ("fresh", None)),
-        (61, 60, None, None, ("stale", None)),
-        (61, 60, 100, None, ("fresh", None)),
-        (61, None, None, 60, ("stale", None)),
-        (61, None, None, None, ("unknown", "missing_sla")),
-        (-1, 60, None, None, ("unknown", "future_observation")),
-        (None, 60, None, None, ("unknown", "no_observation")),
+        (60, 60, None, ("fresh", None)),
+        (61, 60, None, ("stale", None)),
+        (61, None, 60, ("stale", None)),
+        (61, None, None, ("unknown", "missing_sla")),
+        (-1, 60, None, ("unknown", "future_observation")),
+        (None, 60, None, ("unknown", "no_observation")),
     ],
 )
-def test_how_fresh_a_table_is(age, own, policy, default, expected) -> None:
+def test_how_fresh_a_table_is(age, own, default, expected) -> None:
     now = datetime(2026, 1, 2, tzinfo=UTC)
     asset: Any = SimpleNamespace(
         id="raw/orders",
@@ -821,11 +820,10 @@ def test_how_fresh_a_table_is(age, own, policy, default, expected) -> None:
         freshness_reason=None,
         turned_off=False,
     )
-    policies = {} if policy is None else {"raw/orders": policy}
     defaults: Any = default and SimpleNamespace(freshness_sla_seconds=lambda _: default)
-    assert assets._freshness_state(asset, policies, defaults, now) == expected
+    assert assets._freshness_state(asset, defaults, now) == expected
     asset.turned_off = True
-    assert assets._freshness_state(asset, policies, defaults, now)[0] == "unknown"
+    assert assets._freshness_state(asset, defaults, now)[0] == "unknown"
     asset.turned_off = False
-    counts = assets._count_freshness([asset, asset], policies, defaults, now)
+    counts = assets._count_freshness([asset, asset], defaults, now)
     assert getattr(counts, expected[0]) == 2

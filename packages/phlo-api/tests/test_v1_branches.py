@@ -824,7 +824,6 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
             "target": "main",
             "expected_source_hash": "p2",
             "expected_target_hash": "p3",
-            "incident_id": "incident-1",
             "signature_id": "sig-schema",
             "message": "Resolve the reviewed schema conflict",
         },
@@ -849,10 +848,7 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
     commit_meta = applied_request[3]["commitMeta"]
     assert commit_meta["message"] == "Resolve the reviewed schema conflict"
     assert commit_meta["authors"] and all(commit_meta["authors"])
-    assert commit_meta["properties"] == {
-        "phlo.signature_id": "sig-schema",
-        "phlo.incident_id": "incident-1",
-    }
+    assert commit_meta["properties"] == {"phlo.signature_id": "sig-schema"}
 
 
 def test_branch_schema_diff_binds_observed_scoped_heads(branch_api, monkeypatch) -> None:

@@ -36,12 +36,7 @@ const assetKindSchema = z.enum(['table', 'file'])
 export type AssetKind = z.infer<typeof assetKindSchema>
 
 /** Where it is written when a table is late. */
-export const limitPlaceSchema = z.enum([
-  'descriptions',
-  'incident_policy',
-  'code',
-  'settings',
-])
+export const limitPlaceSchema = z.enum(['descriptions', 'code', 'settings'])
 
 const listedTableSchema = z.object({
   asset_id: z.string(),

@@ -24,7 +24,7 @@ from dagster._core.workspace.load_target import PythonFileTarget
 from dagster_graphql.test.utils import execute_dagster_graphql
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from phlo_api import incidents
+from phlo_api import database
 from phlo_api.api import operation_controls, v1_admin_audit, v1_admin_identity, v1_assets, v1_jobs
 from phlo_api.api import v1_branches as branches
 from phlo_iceberg.catalog import get_catalog, reset_catalog_cache
@@ -134,7 +134,7 @@ def real_branch_services(monkeypatch, tmp_path):
             iceberg_settings.cache_clear()
             reset_catalog_cache()
             operation_controls.initialize_operation_controls()
-            incidents.initialize_incidents()
+            database.initialize_database()
             yield SimpleNamespace(url=url, root=tmp_path, store=PostgresSettingsStore())
             reset_catalog_cache()
             iceberg_settings.cache_clear()
@@ -176,7 +176,7 @@ def signed_branch_api(real_branch_services, monkeypatch, tmp_path):
         "authenticate_request",
         lambda _request: AuthResult(authenticated=True, principal=actor, session=session),
     )
-    monkeypatch.setattr(incidents, "get_request_principal", lambda _request: actor)
+    monkeypatch.setattr(database, "get_request_principal", lambda _request: actor)
     monkeypatch.setattr(branches, "get_request_principal", lambda _request: actor)
     monkeypatch.setattr(v1_assets, "get_request_principal", lambda _request: actor)
     monkeypatch.setattr(
@@ -246,7 +246,6 @@ defs = dg.Definitions(jobs=[branch_evidence], assets=[journey_table])
             monkeypatch.setattr(v1_assets, "_graphql", graphql)
             app = FastAPI()
             for router in (
-                incidents.router,
                 branches.router,
                 v1_assets.router,
                 v1_admin_identity.router,
@@ -348,24 +347,11 @@ def test_signed_per_column_merge_is_head_and_decision_bound(signed_branch_api):
     assert blocked.json()["details"]["conflicts"] == ["silver.journey"]
     assert all(check["status"] == "passed" for check in blocked.json()["details"]["checks"])
     assert {ref: head(ref) for ref in heads} == heads
-    created = post(
-        "/incidents",
-        {
-            "asset_id": "silver.journey",
-            "kind": "schema_conflict",
-            "title": "Real Iceberg conflict",
-            "evidence": blocked.json(),
-            "evidence_id": heads["staging-source"],
-        },
-    )
-    assert created.status_code == 201, created.text
-    incident_id = created.json()["id"]
     columns = {"status": "source", "note": "target"}
     decision = post(
-        f"/incidents/{incident_id}/schema-decisions",
+        "/branches/staging-source/merge-decisions",
         {
-            "source_ref": "staging-source",
-            "target_ref": "staging-target",
+            "target": "staging-target",
             "source_hash": heads["staging-source"],
             "target_hash": heads["staging-target"],
             "table_key": "silver.journey",
@@ -373,14 +359,13 @@ def test_signed_per_column_merge_is_head_and_decision_bound(signed_branch_api):
             "justification": message,
         },
     )
-    assert decision.status_code == 201, decision.text
+    assert decision.status_code == 200, decision.text
     decision_id = decision.json()["id"]
     bound = [{"id": decision_id, "table_key": "silver.journey", "columns": columns}]
     digest = hashlib.sha256(
         json.dumps(bound, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
     version = base_version + ":schema:" + digest
-    payload["incident_id"] = incident_id
     trial = post("/branches/staging-source/trial-merge", payload)
     assert trial.status_code == 200, trial.text
     assert trial.json()["status"] == "succeeded", trial.text

@@ -200,7 +200,10 @@ async def plan_change(
         by=ChangedBy(person=person(access)),
         written_by=written_by,
         table_checks=TableChecks(
-            checks=checks if change.kind in _CAN_BE_CHECKED and not change.becomes else (),
+            # A failure takes the change back, so a check that only warns is not one of them.
+            checks=[check for check in checks if not check.warns]
+            if change.kind in _CAN_BE_CHECKED and not change.becomes
+            else (),
             engine=engine,
             scope=scope,
             may_query=lambda table: access.may(QUERY, table),

@@ -3,7 +3,7 @@ import type { NotificationItem } from '@/lib/data/api/notifications'
 
 /** What it is about and since when. A load that fails once more for the same reason stays the same. */
 const newsKey = (item: NotificationItem) =>
-  item.type === 'incident'
+  item.type === 'problem'
     ? item.id
     : `${item.type === 'failed_load' ? item.reason.id : item.id.split(':')[1]}@${item.occurred_at}`
 

@@ -159,9 +159,6 @@
   "packages/phlo-api/src/phlo_api/api/v1_wap.py": [
     "PHLO_PROJECT_PATH"
   ],
-  "packages/phlo-api/src/phlo_api/incidents.py": [
-    "PHLO_RUN_EVIDENCE_DB_URL"
-  ],
   "packages/phlo-api/src/phlo_api/main.py": [
     "PHLO_PROJECT_PATH"
   ],
@@ -217,11 +214,6 @@
   ],
   "packages/phlo-dagster/src/phlo_dagster/iceberg_maintenance_utils.py": [
     "PHLO_OPERATIONS_JOURNAL_DIR"
-  ],
-  "packages/phlo-dagster/src/phlo_dagster/incident_sensor.py": [
-    "PHLO_DAGSTER_INCIDENT_LOCATION_ENV_MAP",
-    "PHLO_INCIDENT_API_URL",
-    "PHLO_OBSERVATORY_ENVIRONMENT"
   ],
   "packages/phlo-dagster/src/phlo_dagster/maintenance_sensor.py": [
     "PHLO_MAINTENANCE_POLICY_PATH",

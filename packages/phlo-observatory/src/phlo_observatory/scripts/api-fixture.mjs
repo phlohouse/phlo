@@ -1018,7 +1018,7 @@ export function startApiFixture({
               remediation: '',
             },
           ],
-          incidents: [
+          problems: [
             {
               state: 'ready',
               reason_code: 'ready',
@@ -1242,7 +1242,7 @@ export function startApiFixture({
       },
       '/api/v1/layers': page,
       '/api/v1/runs': page,
-      '/api/v1/incidents': page,
+      '/api/v1/problems': { ...page, observed_at: new Date().toISOString() },
       '/api/v1/notifications': {
         env,
         view: url.searchParams.get('view') ?? 'for_you',

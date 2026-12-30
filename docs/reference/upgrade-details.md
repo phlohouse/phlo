@@ -166,7 +166,7 @@ Inspect the resolved Compose configuration before restarting in the reported dep
 
 ### Check the metadata database schema separately
 
-Generated-file apply does not inspect a database or authorise schema changes. phlo's own tables in the stack's Postgres database (run evidence, incidents, query usage, lineage, operation controls, settings and so on) are versioned per component in the `phlo.metadata_schema_migrations` ledger ([ADR 0072](../architecture/decisions/0072-versioned-metadata-schema-migrations.md)). `phlo upgrade apply` brings them up to date for you, with writers stopped and after a backup. When you upgraded the packages some other way, check and apply from the project directory:
+Generated-file apply does not inspect a database or authorise schema changes. phlo's own tables in the stack's Postgres database (run evidence, problems, query usage, lineage, operation controls, settings and so on) are versioned per component in the `phlo.metadata_schema_migrations` ledger ([ADR 0072](../architecture/decisions/0072-versioned-metadata-schema-migrations.md)). `phlo upgrade apply` brings them up to date for you, with writers stopped and after a backup. When you upgraded the packages some other way, check and apply from the project directory:
 
 ```bash
 uv run phlo migrate database status

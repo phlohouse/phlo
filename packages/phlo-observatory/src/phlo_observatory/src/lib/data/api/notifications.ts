@@ -1,4 +1,4 @@
-/** Loads what someone should know about, failed loads, alerts and incidents, and keeps what they read. */
+/** Loads what someone should know about, failed loads, alerts and problems, and keeps what they read. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { failureReasonSchema } from './activity'
@@ -13,17 +13,19 @@ const failedLoadSchema = z.object({
   occurred_at: z.string(),
   read: z.boolean(),
 })
-const incidentSchema = z.object({
-  type: z.literal('incident'),
+const problemSchema = z.object({
+  type: z.literal('problem'),
   id: z.string(),
-  incident_id: z.string(),
+  problem_id: z.string(),
   title: z.string(),
-  asset_id: z.string(),
-  /** Of the table, where it is about one. */
+  /** Where it is about one table. */
+  asset_id: z.string().nullable(),
   domain: z.string().nullable(),
-  actor: z.string(),
+  /** Nobody when phlo saw it by itself. */
+  actor: z.string().nullable(),
   /** Their email address, or their id where phlo knows no other name. */
-  actor_name: z.string(),
+  actor_name: z.string().nullable(),
+  /** Such as reported, noted or solved. */
   kind: z.string(),
   occurred_at: z.string(),
   read: z.boolean(),
@@ -49,7 +51,7 @@ const alertSchema = z.object({
 const itemSchema = z.discriminatedUnion('type', [
   alertSchema,
   failedLoadSchema,
-  incidentSchema,
+  problemSchema,
 ])
 const pageSchema = z.object({
   env: environmentSchema,
@@ -64,7 +66,7 @@ const pageSchema = z.object({
 })
 export type AlertItem = z.infer<typeof alertSchema>
 export type FailedLoadItem = z.infer<typeof failedLoadSchema>
-export type IncidentItem = z.infer<typeof incidentSchema>
+export type ProblemItem = z.infer<typeof problemSchema>
 export type NotificationItem = z.infer<typeof itemSchema>
 export type NotificationPage = z.infer<typeof pageSchema>
 export type NotificationView = z.infer<typeof viewSchema>
@@ -115,14 +117,5 @@ export const markNotificationsRead = createServerFn({ method: 'POST' })
         headers: { 'x-phlo-intent': 'notifications.mark-read' },
         body: { event_ids: data.eventIds },
       },
-    ),
-  )
-export const getIncidentSubscription = createServerFn({ method: 'GET' })
-  .validator(z.object({ env: environmentSchema, id: z.string().min(1) }))
-  .handler(({ data }) =>
-    phloApi(
-      `/api/v1/incidents/${encodeURIComponent(data.id)}/subscriptions?env=${data.env}`,
-      z.object({ incident_id: z.string(), subscribed: z.boolean() }),
-      { env: data.env },
     ),
   )

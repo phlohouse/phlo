@@ -24,6 +24,7 @@ The words that you meet in these pages, each in a sentence or two. A link leads 
 | Pipeline | The code that loads data and changes it: the files in a domain's `ingest/` and `transform/`. |
 | Plugin | The code in a package that adds something to phlo. You meet the word only when you [write one](../guides/write-a-plugin.md). |
 | Private copy | A copy of the tables that phlo makes for you, to try a change or to check a run before it goes live. Nobody else reads it. |
+| Problem | Something that needs a person: a load that failed, a check that fails, a late table, or what somebody reported. See [Keep track of a problem](../guides/keep-track-of-a-problem.md). |
 | Project | The folder with your code and `phlo.yaml`. |
 | Publish | To offer a table to others, with an owner and a promise. See [Governance and data products](governance-and-data-products.md). |
 | Run | One time that phlo built one or more assets. It has a number, a start, an end and a result. |

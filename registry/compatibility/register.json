@@ -1098,6 +1098,159 @@
       "replacement": "Tables and Query, in Observatory itself",
       "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/activity",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/notifications and /api/v1/run-activity",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/assets/{asset_id}/incident-policy",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Limits of a table in descriptions/, code or settings, and /api/v1/problems for what is late",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incident-policies",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Limits of a table in descriptions/, code or settings, and /api/v1/problems for what is late",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/stats",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/{incident_id}",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/{incident_id}/follow-ups",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/{incident_id}/schema-decisions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/branches/{name}/merge-decisions",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/{incident_id}/subscriptions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems/{problem_id}/watching",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "GET /api/v1/incidents/{incident_id}/timeline",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "PATCH /api/v1/incidents/{incident_id}",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "PATCH /api/v1/incidents/{incident_id}/follow-ups/{follow_up_id}",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/incidents",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/incidents/{incident_id}/follow-ups",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "POST /api/v1/incidents/{incident_id}/schema-decisions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/branches/{name}/merge-decisions",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "PUT /api/v1/assets/{asset_id}/incident-policy",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Limits of a table in descriptions/, code or settings, and /api/v1/problems for what is late",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "http",
+      "subject": "PUT /api/v1/incidents/{incident_id}/subscriptions",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "/api/v1/problems/{problem_id}/watching",
+      "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
     }
   ]
 }

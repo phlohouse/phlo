@@ -2020,7 +2020,7 @@ def default_run_evidence_store() -> SQLiteRunEvidenceStore | PostgresRunEvidence
                 "PHLO_RUN_EVIDENCE_DB_URL is not set and PHLO_RUN_EVIDENCE_SQLITE_PATH is "
                 "explicit: run evidence is stored in a local SQLite file, is not shared "
                 "between replicas and is NOT persisted if the path is not on a durable "
-                "volume. Incident and usage features need PHLO_RUN_EVIDENCE_DB_URL."
+                "volume. Problems and usage need PHLO_RUN_EVIDENCE_DB_URL."
             ),
         )
         return SQLiteRunEvidenceStore(explicit_path)

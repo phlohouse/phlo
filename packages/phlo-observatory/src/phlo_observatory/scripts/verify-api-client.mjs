@@ -254,7 +254,6 @@ try {
     'Boolean(document.querySelector("a[href^=\'/branches\']"))',
   ).result
   for (const env of ['prod', 'staging']) {
-    checkPage('/incidents', env, 'Incidents')
     checkPage('/query', env, 'Query')
     if (hasBranches) checkPage('/branches', env, 'Branches')
     checkPage(

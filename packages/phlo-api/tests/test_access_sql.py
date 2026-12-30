@@ -21,7 +21,7 @@ from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.files import AccessRefused, plan_access, write_access
 from phlo.rbac.statements import read_statements
 
-from phlo_api import access_sql, incidents, sql_access
+from phlo_api import access_sql, query_history, sql_access
 from phlo_api.api import (
     authentication,
     authorization,
@@ -117,7 +117,7 @@ def client(lake, monkeypatch: pytest.MonkeyPatch):
         "_workspace",
         lambda *_a, **_k: v1_query.Workspace("example", _Engine(), "lake", "main"),
     )
-    monkeypatch.setattr(incidents, "persist_query_execution", lambda _record: None)
+    monkeypatch.setattr(query_history, "persist_query_execution", lambda _record: None)
     app = FastAPI()
     app.include_router(v1_query.router, prefix="/api/v1")
     app.include_router(v1_admin_identity.router, prefix="/api/v1")

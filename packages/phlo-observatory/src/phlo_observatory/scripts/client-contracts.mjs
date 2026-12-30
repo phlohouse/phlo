@@ -22,6 +22,24 @@ const normalize = (path) =>
     .split('?')[0]
     .replace(/\{[^}]*\}/g, '{}')}`
 
+/** What the one constant of that name is, if there is one. */
+function constant(name, tree) {
+  const found = []
+  function find(candidate) {
+    if (
+      ts.isVariableDeclaration(candidate) &&
+      candidate.name.getText(tree) === name.getText(tree) &&
+      candidate.initializer
+    )
+      found.push(candidate.initializer)
+    ts.forEachChild(candidate, find)
+  }
+  find(tree)
+  if (found.length !== 1) return undefined
+  const [value] = found
+  return ts.isAsExpression(value) ? value.expression : value
+}
+
 function alternatives(node, tree) {
   if (ts.isStringLiteralLike(node)) return [node.text]
   if (ts.isConditionalExpression(node))
@@ -30,24 +48,25 @@ function alternatives(node, tree) {
       ...alternatives(node.whenFalse, tree),
     ]
   if (ts.isIdentifier(node) && tree) {
-    const declarations = []
-    function find(candidate) {
-      if (
-        ts.isVariableDeclaration(candidate) &&
-        candidate.name.getText(tree) === node.text &&
-        candidate.initializer
+    const value = constant(node, tree)
+    if (value) return alternatives(value, tree)
+  }
+  // One of the words that a constant lists, such as `${posted[what]}`.
+  if (ts.isElementAccessExpression(node) && tree) {
+    const listed = constant(node.expression, tree)
+    if (listed && ts.isObjectLiteralExpression(listed))
+      return listed.properties.flatMap(({ initializer }) =>
+        alternatives(initializer, tree),
       )
-        declarations.push(candidate.initializer)
-      ts.forEachChild(candidate, find)
-    }
-    find(tree)
-    if (declarations.length === 1) return alternatives(declarations[0], tree)
   }
   if (ts.isTemplateExpression(node)) {
     let paths = [node.head.text]
     for (const span of node.templateSpans) {
       let values = ['{}']
-      if (ts.isConditionalExpression(span.expression))
+      if (
+        ts.isConditionalExpression(span.expression) ||
+        ts.isElementAccessExpression(span.expression)
+      )
         values = alternatives(span.expression, tree)
       else if (ts.isIdentifier(span.expression)) {
         try {
@@ -77,13 +96,7 @@ export function discoverContracts() {
       true,
     )
     const entries = []
-    let jsonTextDefinition
     function visit(node) {
-      if (
-        ts.isVariableDeclaration(node) &&
-        node.name.getText(tree) === 'jsonText'
-      )
-        jsonTextDefinition = node.initializer
       if (
         ts.isCallExpression(node) &&
         ['phloApi', 'askApi'].includes(node.expression.getText(tree)) &&
@@ -93,8 +106,7 @@ export function discoverContracts() {
         // What a package asks is below /api/v1/ already.
         const below =
           node.expression.getText(tree) === 'askApi' ? '/api/v1/' : ''
-        const [path, parser, options] = node.arguments
-        let schema = parser
+        const [path, schema, options] = node.arguments
         assert(path && schema, 'API call needs a response parser')
         const props =
           options && ts.isObjectLiteralExpression(options)
@@ -111,77 +123,16 @@ export function discoverContracts() {
         const paths = alternatives(path, tree).map((found) =>
           normalize(below + found),
         )
-        let text = props.some(
+        const text = props.some(
           (p) =>
             p.name?.getText(tree) === 'responseType' &&
             p.initializer?.getText(tree) === "'text'",
         )
-        if (
-          ts.isCallExpression(schema) &&
-          schema.expression.getText(tree) === 'jsonText'
-        ) {
-          assert(
-            text && schema.arguments.length === 1,
-            'Unexpected JSON-text parser call',
-          )
-          const helper = jsonTextDefinition
-          assert(
-            helper &&
-              ts.isArrowFunction(helper) &&
-              ts.isCallExpression(helper.body),
-            'JSON-text helper changed',
-          )
-          const transform = helper.body.arguments[0]
-          assert(
-            helper.body.expression.getText(tree) === 'z.string().transform' &&
-              ts.isArrowFunction(transform) &&
-              ts.isBlock(transform.body),
-            'JSON-text helper must decode a string',
-          )
-          const statement = transform.body.statements[0]
-          assert(
-            transform.body.statements.length === 1 &&
-              ts.isTryStatement(statement) &&
-              !statement.finallyBlock,
-            'JSON-text helper has unchecked branches',
-          )
-          const accepted = statement.tryBlock.statements
-          const rejected = statement.catchClause?.block.statements
-          const schemaName = helper.parameters[0].name.getText(tree)
-          const textName = transform.parameters[0].name.getText(tree)
-          const contextName = transform.parameters[1].name.getText(tree)
-          assert(
-            accepted.length === 1 &&
-              ts.isReturnStatement(accepted[0]) &&
-              accepted[0].expression?.getText(tree).replace(/\s/g, '') ===
-                `${schemaName}.parse(JSON.parse(${textName}))`,
-            'JSON-text helper must apply its actual inner schema to parsed JSON',
-          )
-          const rejection = rejected?.[0].expression
-          assert(
-            rejected?.length === 2 &&
-              rejection &&
-              ts.isCallExpression(rejection) &&
-              rejection.expression.getText(tree) ===
-                `${contextName}.addIssue` &&
-              rejection.arguments[0]?.properties.some(
-                (p) =>
-                  p.name?.getText(tree) === 'code' &&
-                  p.initializer?.text === 'custom',
-              ) &&
-              ts.isReturnStatement(rejected[1]) &&
-              rejected[1].expression?.getText(tree) === 'z.NEVER',
-            'JSON-text helper must reject invalid JSON and schema failures',
-          )
-          // The real helper JSON-decodes text before applying this production parser.
-          schema = schema.arguments[0]
-          text = false
-        }
         // Conditional path/method pairs use the same condition in saveQuery.
         for (const [i, route] of paths.entries()) {
           const verb = methods.length === paths.length ? methods[i] : methods[0]
           entries.push(
-            `{path:${JSON.stringify(route)},method:${JSON.stringify(verb.toLowerCase())},text:${text},schema:${schema.getText(tree)},parser:${parser.getText(tree)}}`,
+            `{path:${JSON.stringify(route)},method:${JSON.stringify(verb.toLowerCase())},text:${text},schema:${schema.getText(tree)}}`,
           )
         }
       }

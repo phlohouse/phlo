@@ -82,7 +82,7 @@ To take Observatory out again, run `uv run phlo services remove observatory`. Yo
 | Something does not start | Read its log: `uv run phlo services logs phlo-api` |
 | You made the puddle with phlo 0.20 or older | First put `container_backend: none` under `infrastructure:` in `phlo.yaml` |
 
-Observatory keeps its own records, such as incidents and settings, in `.phlo/postgres/`. The states of your [data products](govern-a-data-product.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
+Observatory keeps its own records, such as notes on problems and settings, in `.phlo/postgres/`. The states of your [data products](govern-a-data-product.md) and the snapshots of `phlo contracts` are in `.phlo/state/records.sqlite`, with or without Observatory. They stay in this project. If you move to another stack, they do not move with you.
 
 ## Add notebooks or another tool to a puddle
 

@@ -786,7 +786,7 @@ async def _keep_execution(session: QuerySession, workspace: Workspace, executed:
     """Keep a finished query and its answer in the API's database, where there is one."""
     if not session.keep or not get_process_settings().api_database_url:
         return
-    from phlo_api.incidents import persist_query_execution
+    from phlo_api.query_history import persist_query_execution
 
     assert session.result is not None
     result = session.result
@@ -1360,7 +1360,7 @@ async def v1_query_history(
             items=[],
             truncated=False,
         )
-    from phlo_api.incidents import list_query_executions
+    from phlo_api.query_history import list_query_executions
 
     records = await asyncio.to_thread(
         list_query_executions, env, target.nessie_ref, limit + 1, reader=_actor(request)
@@ -1569,7 +1569,7 @@ async def v1_query_explain(
 def _session_for_actor(query_id: str, request: Request, env: Environment) -> QuerySession:
     session = _QUERY_SESSIONS.get(query_id)
     if session is None and get_process_settings().api_database_url:
-        from phlo_api.incidents import load_query_execution
+        from phlo_api.query_history import load_query_execution
 
         record = load_query_execution(query_id, env, _actor(request))
         if record is not None:

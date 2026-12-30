@@ -44,7 +44,7 @@ vi.mock('@tanstack/react-router', () => ({
     onClick: () => void
   }) => (
     <a
-      href="/incidents/incident-1"
+      href="/?pick=problem:problem-1"
       onClick={(event) => {
         event.preventDefault()
         onClick()
@@ -107,14 +107,14 @@ beforeEach(() => {
       items: [
         {
           id: 'event-1',
-          type: 'incident',
-          incident_id: 'incident-1',
+          type: 'problem',
+          problem_id: 'problem-1',
           title: 'Audit failed on actual results',
           asset_id: 'silver/qc_results',
           domain: 'QC',
           actor: '3f1c-sensor',
           actor_name: 'actual-sensor',
-          kind: 'signal',
+          kind: 'solved',
           occurred_at: '2026-10-22T12:00:00Z',
           read: false,
         },
@@ -138,16 +138,14 @@ describe('notification inbox', () => {
         items: [
           {
             id: data.after ? 'event-2' : 'event-1',
-            type: 'incident',
-            incident_id: 'incident-1',
-            title: data.after
-              ? 'Older incident activity'
-              : 'Newest incident activity',
+            type: 'problem',
+            problem_id: 'problem-1',
+            title: data.after ? 'Older note' : 'Newest note',
             asset_id: 'silver/qc_results',
             domain: 'QC',
             actor: '3f1c-sensor',
             actor_name: 'actual-sensor',
-            kind: 'comment',
+            kind: 'noted',
             occurred_at: '2026-10-22T12:00:00Z',
             read: false,
           },
@@ -156,14 +154,14 @@ describe('notification inbox', () => {
     )
     render(<NotificationsButton env="sandbox" />)
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
-    await screen.findByText(/Newest incident activity/)
+    await screen.findByText(/Newest note/)
     fireEvent.click(screen.getByRole('button', { name: 'Older activity' }))
-    await screen.findByText(/Older incident activity/)
+    await screen.findByText(/Older note/)
     expect(getNotifications).toHaveBeenLastCalledWith({
       data: { env: 'sandbox', view: 'for_you', after: 'opaque+/cursor=' },
     })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unread only' }))
-    await screen.findByText(/Newest incident activity/)
+    await screen.findByText(/Newest note/)
     expect(getNotifications).toHaveBeenLastCalledWith({
       data: { env: 'sandbox', view: 'for_you', unread_only: true },
     })
@@ -173,7 +171,7 @@ describe('notification inbox', () => {
     ).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Mark all read' }))
     await screen.findByText('0 unread in this list')
-    expect(screen.queryByText(/Newest incident activity/)).toBeNull()
+    expect(screen.queryByText(/Newest note/)).toBeNull()
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Older activity' })
         .disabled,
@@ -187,7 +185,7 @@ describe('notification inbox', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     await waitFor(() =>
-      expect(screen.getByText('actual-sensor', { exact: false })).toBeTruthy(),
+      expect(screen.getByText('actual-sensor solved a problem')).toBeTruthy(),
     )
     expect(getNotifications).toHaveBeenCalledWith({
       data: { env: 'sandbox', view: 'for_you' },
@@ -214,7 +212,7 @@ describe('notification inbox', () => {
     await waitFor(() =>
       expect(screen.getByText('0 unread in this list')).toBeTruthy(),
     )
-    fireEvent.click(screen.getByRole('link', { name: 'Open incident' }))
+    fireEvent.click(screen.getByRole('link', { name: 'See the problem' }))
     expect(screen.queryByRole('dialog')).toBeNull()
   })
   it('says what would show here when there is nothing, with no dot on the bell', async () => {
@@ -232,7 +230,7 @@ describe('notification inbox', () => {
     await waitFor(() =>
       expect(screen.getByText('No notifications for you')).toBeTruthy(),
     )
-    expect(screen.getByText(/incidents that you own/)).toBeTruthy()
+    expect(screen.getByText(/a problem that you are on/)).toBeTruthy()
     expect(
       screen.queryByRole('button', { name: 'Notifications, some unread' }),
     ).toBeNull()
