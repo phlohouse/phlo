@@ -11,19 +11,19 @@ PY_RUN := $(if $(wildcard $(VENV_BIN)/python),$(VENV_BIN)/python,uv run --locked
 RUFF_RUN := $(if $(wildcard $(VENV_BIN)/ruff),$(VENV_BIN)/ruff,uv run --locked ruff)
 TY_RUN := $(if $(wildcard $(VENV_BIN)/ty),$(VENV_BIN)/ty,uv run --locked ty)
 PYTEST_RUN := $(if $(wildcard $(VENV_BIN)/pytest),$(VENV_BIN)/pytest,uv run --locked pytest)
-ESLINT_RUN := $(if $(wildcard $(OBS_BIN)/eslint),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/eslint src --ext .ts,.tsx --cache --cache-location node_modules/.cache/eslint/.eslintcache --max-warnings 0),$(NPM_OBSERVATORY) run lint -- --max-warnings 0)
-PRETTIER_RUN := $(if $(wildcard $(OBS_BIN)/prettier),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/prettier --cache --cache-location node_modules/.cache/prettier/.prettiercache --check .),$(NPM_OBSERVATORY) run format -- --cache --cache-location node_modules/.cache/prettier/.prettiercache --check .)
-TSC_RUN := $(if $(wildcard $(OBS_BIN)/tsc),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/tsc --noEmit),$(NPM_OBSERVATORY) run typecheck)
+OBS_LINT_RUN := $(NPM_OBSERVATORY) run lint
+OBS_FORMAT_RUN := $(NPM_OBSERVATORY) run format -- --check
+OBS_TYPES_RUN := $(NPM_OBSERVATORY) run typecheck
 KNIP_RUN := $(if $(wildcard $(OBS_BIN)/knip),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/knip --no-progress),$(NPM_OBSERVATORY) run knip)
 TY_CHECK_SCOPE := src/phlo $(wildcard packages/*/src)
 NON_TEST_CHECKS = \
 	"py typecheck" "$(TY_RUN) check --error-on-warning $(TY_CHECK_SCOPE)" \
 	"reference docs" "$(PY_RUN) scripts/generate_reference_docs.py --check" \
-	"ts typecheck" "$(TSC_RUN)" \
-	"ts lint" "$(ESLINT_RUN)" \
+	"ts typecheck" "$(OBS_TYPES_RUN)" \
+	"ts lint" "$(OBS_LINT_RUN)" \
 	"ts pages of packages" "$(NPM_OBSERVATORY) run extensions -- --check" \
 	"ts unused" "$(KNIP_RUN)" \
-	"ts format" "$(PRETTIER_RUN)" \
+	"ts format" "$(OBS_FORMAT_RUN)" \
 	"py imports" "$(PY_RUN) scripts/check_imports.py" \
 	"vocabulary" "python3 scripts/check_vocabulary.py" \
 	"markdown links" "python3 scripts/check_markdown_links.py" \
@@ -250,13 +250,13 @@ validate-support-manifest:
 	python3 scripts/validate_support_manifest.py
 
 lint-ts:
-	$(ESLINT_RUN)
+	$(OBS_LINT_RUN)
 
 format-ts:
-	$(PRETTIER_RUN)
+	$(OBS_FORMAT_RUN)
 
 typecheck-ts:
-	$(TSC_RUN)
+	$(OBS_TYPES_RUN)
 
 check-changed:
 	python3 scripts/check_changed.py --base "$(BASE)" --jobs 4

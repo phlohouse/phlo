@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Checks that an answer is still followed after phlo started again. */
-import { act, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useAsk } from './use-ask'
 
@@ -20,6 +20,8 @@ beforeEach(() => {
   api.stopAsk.mockResolvedValue(undefined)
 })
 afterEach(() => {
+  // The page stops its question when it closes, so it has to close before the mocks are reset.
+  cleanup()
   vi.useRealTimers()
   vi.resetAllMocks()
 })

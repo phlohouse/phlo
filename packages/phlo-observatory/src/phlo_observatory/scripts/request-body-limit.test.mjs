@@ -1,15 +1,19 @@
-/** Server-function parsing cannot allocate an unbounded multipart or JSON body. */
-import { describe, expect, it, vi } from 'vitest'
-import { withServerFunctionBodyLimit } from './request-body-limit'
+/**
+ * Server-function parsing cannot allocate an unbounded multipart or JSON body. Node runs this one
+ * and not Bun: Observatory's server runs on Node, and the two build a Request differently.
+ */
+import assert from 'node:assert/strict'
+import { describe, it, mock } from 'node:test'
+import { withServerFunctionBodyLimit } from '../src/lib/request-body-limit.ts'
 
-function streamed(chunks: Array<Uint8Array>) {
-  const body = new ReadableStream<Uint8Array>({
+function streamed(chunks) {
+  const body = new ReadableStream({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(chunk)
       controller.close()
     },
   })
-  const init: RequestInit & { duplex: 'half' } = {
+  const init = {
     method: 'POST',
     body,
     duplex: 'half',
@@ -24,7 +28,7 @@ describe('server function body limits', () => {
     const lazyRequest = new Proxy(original, {
       get(target, property) {
         if (property === 'credentials') {
-          const init: RequestInit & { duplex: 'half' } = {
+          const init = {
             method: target.method,
             body: target.body,
             duplex: 'half',
@@ -41,8 +45,8 @@ describe('server function body limits', () => {
       async (request) => new Response(await request.text()),
       3,
     )
-    expect(metadataRead).toBe(true)
-    expect(await response.text()).toBe('abc')
+    assert.equal(metadataRead, true)
+    assert.equal(await response.text(), 'abc')
   })
 
   it('accepts framework request proxies and preserves request identity and cancellation', async () => {
@@ -69,27 +73,27 @@ describe('server function body limits', () => {
         return Reflect.get(target, property, target)
       },
     })
-    expect(() => new Request(frameworkRequest)).toThrow(TypeError)
+    assert.throws(() => new Request(frameworkRequest), TypeError)
     const response = await withServerFunctionBodyLimit(
       frameworkRequest,
       async (bounded) => {
-        expect(bounded.url).toBe(original.url)
-        expect(bounded.method).toBe('POST')
-        expect([...bounded.headers]).toEqual([...original.headers])
-        expect(bounded.credentials).toBe('include')
-        expect(bounded.redirect).toBe('manual')
-        expect(bounded.cache).toBe('no-store')
-        expect(await bounded.text()).toBe('{"sql":"select 1"}')
+        assert.equal(bounded.url, original.url)
+        assert.equal(bounded.method, 'POST')
+        assert.deepEqual([...bounded.headers], [...original.headers])
+        assert.equal(bounded.credentials, 'include')
+        assert.equal(bounded.redirect, 'manual')
+        assert.equal(bounded.cache, 'no-store')
+        assert.equal(await bounded.text(), '{"sql":"select 1"}')
         cancellation.abort()
-        expect(bounded.signal.aborted).toBe(true)
+        assert.equal(bounded.signal.aborted, true)
         return new Response('saved')
       },
     )
-    expect(await response.text()).toBe('saved')
+    assert.equal(await response.text(), 'saved')
   })
 
   it('rejects declared oversize requests before the parser runs', async () => {
-    const parser = vi.fn()
+    const parser = mock.fn()
     const response = await withServerFunctionBodyLimit(
       new Request('http://localhost/_serverFn/retain', {
         method: 'POST',
@@ -99,9 +103,9 @@ describe('server function body limits', () => {
       parser,
       10,
     )
-    expect(response.status).toBe(413)
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
-    expect(parser).not.toHaveBeenCalled()
+    assert.equal(response.status, 413)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    assert.equal(parser.mock.callCount(), 0)
   })
   it('caps chunked requests without trusting content-length and converts parser errors to 413', async () => {
     const response = await withServerFunctionBodyLimit(
@@ -109,8 +113,8 @@ describe('server function body limits', () => {
       async (request) => new Response(await request.arrayBuffer()),
       10,
     )
-    expect(response.status).toBe(413)
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    assert.equal(response.status, 413)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
   })
   it('preserves permitted bytes and unrelated request paths', async () => {
     const response = await withServerFunctionBodyLimit(
@@ -118,13 +122,13 @@ describe('server function body limits', () => {
       async (request) => new Response(await request.arrayBuffer()),
       3,
     )
-    expect(response.status).toBe(200)
-    expect(await response.text()).toBe('abc')
+    assert.equal(response.status, 200)
+    assert.equal(await response.text(), 'abc')
     const unrelated = await withServerFunctionBodyLimit(
       new Request('http://localhost/other', { method: 'POST', body: 'larger' }),
       async (request) => new Response(await request.text()),
       3,
     )
-    expect(await unrelated.text()).toBe('larger')
+    assert.equal(await unrelated.text(), 'larger')
   })
 })

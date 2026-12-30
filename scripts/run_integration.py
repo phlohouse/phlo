@@ -10,7 +10,9 @@ import argparse
 import os
 import subprocess
 import time
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from threading import Lock
 
@@ -123,46 +125,50 @@ def run_suites(env: dict[str, str], suites: dict[str, list[str]]) -> int:
     printing = Lock()
 
     def run(name: str) -> subprocess.CompletedProcess[str]:
-        result = subprocess.run(
-            [
-                "uv",
-                "run",
-                "--locked",
-                "python",
-                "-m",
-                "pytest",
-                "-p",
-                "scripts.ci_required",
-                "-o",
-                "addopts=",
-                "--import-mode=importlib",
-                "--tb=short",
-                "--durations=20",
-                "--durations-min=1",
-                f"--junitxml={reports / name}.xml",
-                *suites[name],
-            ],
-            env=env,
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
+        # Only Iceberg's tests share services, so nothing else waits for those to start.
+        services = iceberg_services() if name == "iceberg" else nullcontext({})
+        with services as addresses:
+            result = subprocess.run(
+                [
+                    "uv",
+                    "run",
+                    "--locked",
+                    "python",
+                    "-m",
+                    "pytest",
+                    "-p",
+                    "scripts.ci_required",
+                    "-o",
+                    "addopts=",
+                    "--import-mode=importlib",
+                    "--tb=short",
+                    "--durations=20",
+                    "--durations-min=1",
+                    f"--junitxml={reports / name}.xml",
+                    *suites[name],
+                ],
+                env={**env, **addresses},
+                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
         with printing:
             print(f"::group::required contract / {name}\n{result.stdout}\n::endgroup::", flush=True)
         return result
 
-    # Two suites mostly wait, for Dagster's daemon and for Trino, so they start first and
-    # leave the processors to the others. Each suite is its own process with its own services.
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        waiting = {"dagster-lifecycle", "api-query"}
+    # Three suites mostly wait, for Dagster's daemon, for Trino and for their services, so they
+    # start first and leave the processors to the others. Each suite is its own process.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        waiting = {"dagster-lifecycle", "api-query", "iceberg"}
         slowest_first = sorted(suites, key=lambda name: name not in waiting)
         results = list(pool.map(run, slowest_first))
     return int(any(result.returncode for result in results))
 
 
-def run_with_services(env: dict[str, str], suites: dict[str, list[str]]) -> int:
-    """Provision host-accessible storage and catalogue with ephemeral credentials."""
+@contextmanager
+def iceberg_services() -> Iterator[dict[str, str]]:
+    """Provision host-accessible storage and catalogue, and say where they are."""
     with (
         DockerContainer("ghcr.io/phlohouse/phlo-minio:0.17.7")
         .with_env("MINIO_ROOT_USER", "localtest")
@@ -199,35 +205,28 @@ def run_with_services(env: dict[str, str], suites: dict[str, list[str]]) -> int:
             .with_env("nessie.catalog.secrets.access-key.secret", "localpass123")
         ):
             ready("http://localhost:19120/api/v2/config")
-            return run_suites(
-                dict(
-                    env,
-                    MINIO_HOST=minio.get_container_host_ip(),
-                    MINIO_API_PORT=str(minio.get_exposed_port(9000)),
-                    MINIO_ROOT_USER="localtest",
-                    MINIO_ROOT_PASSWORD="localpass123",
-                    ICEBERG_CATALOG_URI="http://localhost:19120/iceberg",
-                    ICEBERG_S3_ENDPOINT=endpoint,
-                    ICEBERG_S3_ACCESS_KEY="localtest",
-                    ICEBERG_S3_SECRET_KEY="localpass123",
-                    ICEBERG_WAREHOUSE_PATH="warehouse",
-                ),
-                suites,
-            )
+            yield {
+                "MINIO_HOST": minio.get_container_host_ip(),
+                "MINIO_API_PORT": str(minio.get_exposed_port(9000)),
+                "MINIO_ROOT_USER": "localtest",
+                "MINIO_ROOT_PASSWORD": "localpass123",
+                "ICEBERG_CATALOG_URI": "http://localhost:19120/iceberg",
+                "ICEBERG_S3_ENDPOINT": endpoint,
+                "ICEBERG_S3_ACCESS_KEY": "localtest",
+                "ICEBERG_S3_SECRET_KEY": "localpass123",
+                "ICEBERG_WAREHOUSE_PATH": "warehouse",
+            }
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the required groups side by side, provisioning shared services only for Iceberg."""
+    """Run the required groups side by side."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", choices=GROUPS, action="append")
     args = parser.parse_args(argv)
     suites = {}
     for group in args.group or ["all"]:
         suites.update(select_suites(group))
-    env = dict(os.environ, PHLO_CI_REQUIRED="true")
-    if "iceberg" in suites:
-        return run_with_services(env, suites)
-    return run_suites(env, suites)
+    return run_suites(dict(os.environ, PHLO_CI_REQUIRED="true"), suites)
 
 
 if __name__ == "__main__":

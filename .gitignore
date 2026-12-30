@@ -187,3 +187,5 @@ docs-site
 /.artifacts/
 /.mutation-tests
 /mutation-sample*.json
+# A link to Observatory's libraries, which its tests make.
+packages/*/observatory_ui/node_modules
