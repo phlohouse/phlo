@@ -337,7 +337,7 @@ def _merge_active_otel_context(values: dict[str, Any]) -> None:
         values.setdefault("trace_id", f"{context.trace_id:032x}")
         values.setdefault("span_id", f"{context.span_id:016x}")
         values.setdefault("trace_flags", f"{int(context.trace_flags):02x}")
-    except Exception:
+    except Exception:  # reason: OTel is an optional projection
         return
 
 

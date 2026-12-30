@@ -40,7 +40,7 @@ from phlo.plugins.observatory_settings import StorageUnavailableError, get_opera
 
 try:
     from phlo.plugins.observatory import discover_observatory_extensions
-except Exception:
+except Exception:  # reason: observatory package is optional
 
     def discover_observatory_extensions() -> list[Any]:
         """Return no extensions when Observatory package is unavailable."""

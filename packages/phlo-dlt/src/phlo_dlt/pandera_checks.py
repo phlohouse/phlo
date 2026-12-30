@@ -87,7 +87,7 @@ def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | N
                 f"staging; type {sorted(hinted)} as Series[datetime] (or coerce the "
                 "source before returning it)."
             )
-    except Exception:
+    except Exception:  # reason: hints are best-effort only
         return None
     return None
 
@@ -589,7 +589,7 @@ def evaluate_pandera_contract(
             sample=sample,
             error=error_text,
         )
-    except Exception as exc:
+    except Exception as exc:  # reason: surface validation errors in check metadata
         return PanderaContractEvaluation(
             passed=False,
             failed_count=1,

@@ -108,7 +108,7 @@ def _entities(**roles: tuple[Callable[..., Any], tuple[Any, ...] | None]) -> dic
             continue
         try:
             out[role] = str(builder(*args))
-        except Exception:
+        except Exception:  # reason: skip unbuildable identifiers
             continue
     return out
 

@@ -302,7 +302,7 @@ def run_cli(
             env[key] = value
     try:
         # reason: the executable path is resolved from settings or PATH, not shell input.
-        completed = subprocess.run(
+        completed = subprocess.run(  # reason: the executable path is resolved locally
             command,
             capture_output=True,
             text=True,

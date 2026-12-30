@@ -113,7 +113,7 @@ def _current_snapshot_id(table) -> str | None:
     try:
         snapshot = table.current_snapshot()
         return str(snapshot.snapshot_id) if snapshot is not None else None
-    except Exception:
+    except Exception:  # reason: snapshot introspection must not break writes
         return None
 
 

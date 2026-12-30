@@ -235,7 +235,7 @@ class NessieTableScanner:
             return []
         try:
             rows = trino.execute("SHOW SCHEMAS")
-        except Exception as exc:
+        except Exception as exc:  # reason: log and return empty
             logger.warning(
                 "nessie_trino_schema_list_failed",
                 error=str(exc),
@@ -261,7 +261,7 @@ class NessieTableScanner:
             return []
         try:
             rows = trino.execute(f"SHOW TABLES FROM {quote_identifier(namespace)}")
-        except Exception as exc:
+        except Exception as exc:  # reason: log and return empty
             logger.warning(
                 "nessie_trino_table_list_failed",
                 namespace=namespace,
@@ -292,7 +292,7 @@ class NessieTableScanner:
             rows = trino.execute(
                 f"DESCRIBE {quote_identifier(namespace)}.{quote_identifier(table_name)}"
             )
-        except Exception as exc:
+        except Exception as exc:  # reason: log and return None
             logger.warning(
                 "nessie_trino_describe_failed",
                 namespace=namespace,

@@ -655,7 +655,7 @@ def _describe_trino_table(trino: Any, source_table: str) -> tuple[list[tuple[str
                     ]
                     if columns:
                         return columns, source_table_ref
-                except Exception as exc:
+                except Exception as exc:  # reason: fallback across valid table refs
                     last_error = exc
                     if _is_retryable_introspection_error(exc):
                         logger.warning(
@@ -749,7 +749,7 @@ def _is_trino_user_error(error: BaseException) -> bool:
     """Return whether an optional Trino client exception is present."""
     try:
         from trino.exceptions import TrinoUserError
-    except Exception:
+    except Exception:  # reason: optional dependency
         return False
     return isinstance(error, TrinoUserError)
 

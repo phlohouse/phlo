@@ -830,7 +830,7 @@ class TrinoResource:
                 f"SELECT snapshot_id FROM {history_relation} "
                 "WHERE is_current_ancestor ORDER BY made_current_at DESC LIMIT 1"
             )
-        except Exception as exc:
+        except Exception as exc:  # reason: no mutation was submitted
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.PREFLIGHT, exc) from exc
         current_snapshot_id = int(snapshot_rows[0][0]) if snapshot_rows else None
         if expected_revision != current_snapshot_id:
@@ -848,7 +848,7 @@ class TrinoResource:
         )
         try:
             rows = self.execute(sql)
-        except Exception as exc:
+        except Exception as exc:  # reason: DDL submission outcome is ambiguous
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.SUBMISSION, exc) from exc
         return {
             "table_name": table_name,
@@ -900,7 +900,7 @@ class TrinoResource:
                 f"SELECT snapshot_id FROM {history_relation} "
                 "WHERE is_current_ancestor ORDER BY made_current_at DESC LIMIT 1"
             )
-        except Exception as exc:
+        except Exception as exc:  # reason: no mutation was submitted
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.PREFLIGHT, exc) from exc
         current_snapshot_id = int(snapshot_rows[0][0]) if snapshot_rows else None
         if expected_revision != current_snapshot_id:
@@ -932,7 +932,7 @@ class TrinoResource:
             }
         try:
             rows = self.execute(sql, session_properties=session_properties)
-        except Exception as exc:
+        except Exception as exc:  # reason: DDL submission outcome is ambiguous
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.SUBMISSION, exc) from exc
         return {
             "table_name": table_name,
@@ -1047,7 +1047,7 @@ class TrinoResource:
                     schema=schema,
                 )
                 return
-            except Exception as exc:
+            except Exception as exc:  # reason: surface real error after timeout
                 if not _is_transient_trino_error(exc):
                     logger.exception(
                         "trino_wait_ready_non_transient_error",

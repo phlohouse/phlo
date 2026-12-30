@@ -450,7 +450,7 @@ def inventory_owned_s3_prefix(
         call_s3 = cast(Any, active_client).call_s3
         if not callable(call_s3):
             raise TypeError("Configured S3 client does not expose call_s3.")
-    except Exception as exc:
+    except Exception as exc:  # reason: no evidence is safer than a fallback listing
         return _empty_inventory(
             prefix=canonical_prefix,
             retention_cutoff=retention_cutoff,
@@ -468,7 +468,7 @@ def inventory_owned_s3_prefix(
             request["ContinuationToken"] = token
         try:
             page = call_s3("list_objects_v2", **request)
-        except Exception as exc:
+        except Exception as exc:  # reason: a partial listing must never become a plan
             return _empty_inventory(
                 prefix=canonical_prefix,
                 retention_cutoff=retention_cutoff,
@@ -710,7 +710,7 @@ def _safe_table_state(
     """Read metadata without allowing evidence failure to change provider control flow."""
     try:
         return table_state(resource.get_catalog(override_ref=branch), table_name)
-    except Exception as exc:
+    except Exception as exc:  # reason: metadata is observational, not the write boundary
         logger.warning(
             "iceberg_evidence_table_state_unavailable",
             table_name=table_name,
@@ -1803,7 +1803,7 @@ class IcebergResource:
 
         try:
             before_snapshot_id, before_stats = self._compaction_metadata(table_name, branch)
-        except Exception as exc:
+        except Exception as exc:  # reason: return structured operation evidence
             return _serialize_compaction_result(
                 MaintenanceOperationResult(
                     operation="compact",
@@ -1981,7 +1981,7 @@ class IcebergResource:
                     retry_safe=preflight_failed,
                 )
             )
-        except Exception as exc:
+        except Exception as exc:  # reason: provider may have committed before the error surfaced
             return _serialize_compaction_result(
                 MaintenanceOperationResult(
                     operation="compact",
@@ -2005,7 +2005,7 @@ class IcebergResource:
 
         try:
             after_snapshot_id, after_stats = self._compaction_metadata(table_name, branch)
-        except Exception as exc:
+        except Exception as exc:  # reason: the commit may have succeeded
             return _serialize_compaction_result(
                 MaintenanceOperationResult(
                     operation="compact",
@@ -2648,7 +2648,7 @@ class IcebergResource:
                 plan_token=str(plan["plan_token"]),
                 retry_safe=preflight_failed,
             ).to_dict()
-        except Exception as exc:
+        except Exception as exc:  # reason: provider may have committed before the error surfaced
             return MaintenanceOperationResult(
                 operation="expire_snapshots",
                 table_name=table_name,
@@ -2681,7 +2681,7 @@ class IcebergResource:
                 max_affected_objects=cast(int | None, plan.get("max_affected_objects")),
                 max_affected_bytes=cast(int | None, plan.get("max_affected_bytes")),
             )
-        except Exception as exc:
+        except Exception as exc:  # reason: provider submission already returned
             return MaintenanceOperationResult(
                 operation="expire_snapshots",
                 table_name=table_name,

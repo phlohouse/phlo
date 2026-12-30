@@ -298,7 +298,7 @@ def _evaluate_domain_quality_checks(
             try:
                 frame = empty_frame.copy() if empty_frame is not None else staged_frames.load()
                 violation = quality_check(frame)
-            except Exception as exc:
+            except Exception as exc:  # reason: a check error rejects strict publication
                 violation = f"quality check raised: {exc}"
         evaluations.append(DomainQualityEvaluation(check_name=check_name, violation=violation))
     return tuple(evaluations)

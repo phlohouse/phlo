@@ -82,7 +82,7 @@ def _import_optional(module_name: str, attr: str | None = None) -> Any | None:
     try:
         module = importlib.import_module(module_name)
         return getattr(module, attr) if attr else module
-    except Exception:
+    except Exception:  # reason: any failure means "optional dep absent"
         return None
 
 
@@ -179,7 +179,7 @@ def enabled() -> bool:
         if runtime_mod is None:
             return False
         return bool(runtime_mod.get_runtime().settings.enabled)
-    except Exception:
+    except Exception:  # reason: a broken check must read as disabled
         return False
 
 
@@ -343,7 +343,7 @@ def configure(**overrides: Any) -> bool:
             _attach_journal_drain(runtime, journal_dir)
         _attach_work_drain(runtime)
         _flush_when_worker_exits()
-    except Exception as exc:
+    except Exception as exc:  # reason: telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
         _configure_failed = True
         return False
@@ -541,7 +541,7 @@ def observe(name: str, **kwargs: Any) -> Any:
         return _null_scope()
     try:
         return core.observe(name, **kwargs)
-    except Exception:
+    except Exception:  # reason: degrade to no-op rather than break callers
         return _null_scope()
 
 
@@ -737,7 +737,7 @@ def bind_logging_context(**values: Any) -> None:
         try:
             token = bind(**values)
             _logging_context_tokens.set((*_logging_context_tokens.get(), token))
-        except Exception:
+        except Exception:  # reason: logging context must remain fail-open
             return
 
 
@@ -748,7 +748,7 @@ def clear_logging_context() -> None:
     for token in reversed(tokens):
         try:
             token.reset()
-        except Exception:
+        except Exception:  # reason: logging cleanup must remain fail-open
             continue
 
 
@@ -759,7 +759,7 @@ def logging_correlation() -> dict[str, str]:
         return {}
     try:
         return dict(effective())
-    except Exception:
+    except Exception:  # reason: correlation enrichment is best-effort
         return {}
 
 
@@ -955,7 +955,7 @@ def emit(
         builder.ended_at = ended_at
         builder.duration_ms = duration_ms
         runtime_mod.get_runtime().emit(builder, None)
-    except Exception as exc:
+    except Exception as exc:  # reason: emission must never break the caller
         logger.debug("phlo_observe_emit_failed", event_name=name, error=str(exc))
 
 
@@ -979,7 +979,7 @@ def metric(
             correlation=correlation,
             tags=tags,
         )
-    except Exception as exc:
+    except Exception as exc:  # reason: metrics must never break the caller
         logger.debug("phlo_observe_metric_failed", metric_name=name, error=str(exc))
 
 
@@ -1029,7 +1029,7 @@ class _GuardedContext:
                 # The run's partition is not this asset's: it has none.
                 return None
             return getattr(inner, name)
-        except Exception:
+        except Exception:  # reason: guarded attributes read as missing
             return None
 
 
@@ -1152,7 +1152,7 @@ def _ensure_pretty_drain() -> bool:
             # Attach already failed once — do not warn again on every step scope.
             return False
         _attach_pretty_drain(runtime)
-    except Exception:
+    except Exception:  # reason: attach failure reads as unavailable
         return False
     return _pretty_drain_attached
 

@@ -163,7 +163,7 @@ def emit_mutation(
                 payload_checksum(metrics or {}),
             ),
         )
-    except Exception as exc:
+    except Exception as exc:  # reason: evidence must not alter provider outcome
         logger.error(
             "iceberg_mutation_evidence_persist_failed",
             operation=operation,

@@ -101,7 +101,7 @@ class PostgresResource:
         if exc_type is not None:
             try:
                 self.rollback()
-            except Exception:
+            except Exception:  # reason: best effort rollback on context exit
                 logger.warning("postgres_resource_rollback_failed", exc_info=True)
         try:
             self.close()
@@ -117,11 +117,11 @@ class PostgresResource:
         """
         try:
             self.close()
-        except Exception:
+        except Exception:  # reason: destructor must never raise
             logger.debug("postgres_resource_close_on_del_failed", exc_info=True)
         try:
             self.close_pool()
-        except Exception:
+        except Exception:  # reason: destructor must never raise
             logger.debug("postgres_resource_pool_close_on_del_failed", exc_info=True)
 
     def _ensure_pool(self) -> pool.SimpleConnectionPool:
@@ -206,7 +206,7 @@ class PostgresResource:
             if self._connection is not None:
                 try:
                     connection_pool.putconn(self._connection, close=True)
-                except Exception:
+                except Exception:  # reason: best effort return
                     logger.debug("postgres_resource_stale_connection_return_failed", exc_info=True)
                 self._connection = None
             start = perf_counter()
