@@ -408,9 +408,12 @@ def _phlo_installed() -> bool:
     return True
 
 
-@pytest.fixture(scope="session", autouse=True)
-def _session_test_env():
-    """Set static test env defaults and host-mode network patch once per session."""
+def pytest_collection_finish() -> None:
+    """Set the environment that every test runs in.
+
+    Before the first test and not in a fixture, or the leak check would say that the first
+    file on each worker had left it behind.
+    """
     os.environ["PHLO_ENV"] = "test"
     os.environ["PHLO_LOG_LEVEL"] = "DEBUG"
     os.environ["PHLO_OBSERVATORY_SETTINGS_BACKEND"] = "memory"
@@ -418,6 +421,11 @@ def _session_test_env():
     os.environ["DLT_TELEMETRY_DISABLED"] = "1"
     os.environ["DAGSTER_TELEMETRY_ENABLED"] = "False"
     os.environ["DAGSTER_DISABLE_TELEMETRY"] = "True"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _host_mode():
+    """Let every test run as if outside a container, also when it is inside one."""
     if _phlo_installed():
         from phlo.config import network
 
