@@ -1,0 +1,7 @@
+paths:
+  .github/workflows/*.yml:
+    ignore:
+      # GitHub runs steps side by side since June 2026, and actionlint does not know these
+      # keys yet: https://docs.github.com/actions/reference/workflows-and-actions/workflow-syntax
+      - '^unexpected key "(background|wait)" for '
+      - '^step must run script with "run" section or run action with "uses" section$'

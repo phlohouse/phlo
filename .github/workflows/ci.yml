@@ -140,21 +140,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: ./.github/actions/docker-mirror
-      - uses: ./.github/actions/python-workspace
+      # The install runs beside the Docker set-up, which takes 5 seconds.
+      - id: workspace
+        background: true
+        uses: ./.github/actions/python-workspace
         with:
           python-version: "3.12"
+      - uses: ./.github/actions/docker-mirror
+      - name: Wait for the Python workspace
+        wait: workspace
       - name: Run non-integration unit tests (affected on PRs, full in merge queue)
         env:
           EVENT_NAME: ${{ github.event_name }}
           SELECTION: ${{ inputs.selection }}
           SHARD_INDEX: ${{ matrix.shard }}
-          SHARD_COUNT: ${{ strategy.job-total || 3 }}
+          SHARD_COUNT: ${{ strategy.job-total || 4 }}
         run: |
           set -euo pipefail
           broad="$(jq -r 'if .broad == false then "false" else "true" end' <<< "$SELECTION")"
@@ -201,6 +206,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # The drift gate between Observatory and the API needs it; npm installs beside it.
+      - name: Install the API that Observatory is checked against
+        id: workspace
+        background: true
+        uses: ./.github/actions/python-workspace
+
       - name: Set up Node.js
         uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
         with:
@@ -210,10 +221,12 @@ jobs:
 
       - name: Install dependencies
         id: observatory_install
-        run: npm ci
+        # npm's own report blocks nothing, and since 30 December 2026 it spends more than a
+        # minute on one advisory about ESLint. `pr / changed lanes` checks new dependencies.
+        run: npm ci --no-audit
 
-      - name: Install authoritative API for the method/schema drift gate
-        uses: ./.github/actions/python-workspace
+      - name: Wait for the API
+        wait: workspace
 
       # Each of these uses one processor, so together they take as long as the slowest.
       # The steps below look for the bundle, so that a formatting mistake does not hide them.

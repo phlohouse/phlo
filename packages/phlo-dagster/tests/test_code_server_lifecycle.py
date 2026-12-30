@@ -38,7 +38,8 @@ def _wait(predicate, timeout=180):
     while time.monotonic() < deadline:
         if predicate():
             return
-        time.sleep(1)
+        # reason: other processes change what is waited for, and nothing announces it.
+        time.sleep(0.2)
     pytest.fail("Timed out waiting for the disposable Dagster lifecycle")
 
 
@@ -272,7 +273,7 @@ defs = Definitions(jobs=[proof_job], sensors=[proof_sensor], schedules=[proof_sc
         )
 
 
-def test_persistent_location_reload_restart_launch_and_pooled_daemon(project, tmp_path):
+def test_a_location_reloads_restarts_and_launches_what_it_holds_then(project, tmp_path):
     instance, context, daemon = project.instance, project.context, project.daemon
     definitions = project.definitions
     _wait(lambda: any(run.is_finished for run in instance.get_runs()))
@@ -328,6 +329,11 @@ def test_persistent_location_reload_restart_launch_and_pooled_daemon(project, tm
     assert instance.get_run_by_id(recovered).status.value == "SUCCESS"
     assert (tmp_path / f"{recovered}.result").read_text() == "version-two"
     assert daemon.poll() is None
+
+
+def test_the_pooled_daemon_reconnects_and_launches_a_schedule(project, tmp_path):
+    instance, context, daemon = project.instance, project.context, project.daemon
+    _wait(lambda: any(run.is_finished for run in instance.get_runs()))
     assert instance.get_daemon_heartbeats()["SENSOR"].timestamp > 0
     connection = project.stack.enter_context(psycopg2.connect(project.dsn))
     connection.autocommit = True
@@ -348,7 +354,7 @@ def test_persistent_location_reload_restart_launch_and_pooled_daemon(project, tm
     _wait(lambda: any(run.is_finished for run in instance.get_runs(filters=schedule_filter)))
     scheduled_run = instance.get_runs(filters=schedule_filter)[0]
     assert scheduled_run.status.value == "SUCCESS"
-    assert (tmp_path / f"{scheduled_run.run_id}.result").read_text() == "version-two"
+    assert (tmp_path / f"{scheduled_run.run_id}.result").read_text() == "version-one"
     instance.stop_schedule(schedule.get_remote_origin_id(), schedule.selector_id)
     assert daemon.poll() is None
 

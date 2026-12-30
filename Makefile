@@ -83,7 +83,7 @@ setup: venv install
 
 setup-js:
 	node -e 'if (Number(process.versions.node.split(".")[0]) < 24) { console.error("Node.js 24 or later is required"); process.exit(1) }'
-	npm ci --prefix $(OBSERVATORY_DIR)
+	npm ci --no-audit --prefix $(OBSERVATORY_DIR)
 
 venv:
 	uv venv --python 3.12 --allow-existing

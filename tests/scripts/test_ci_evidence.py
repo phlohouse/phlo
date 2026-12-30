@@ -20,7 +20,7 @@ INTEGRATION_JOBS = {
     "integration / integration / storage and query contracts",
     "integration / integration / api and operations",
 }
-UNIT_TEST_JOBS = {f"ci / python / unit tests (shard {index})" for index in range(3)}
+UNIT_TEST_JOBS = {f"ci / python / unit tests (shard {index})" for index in range(4)}
 NODE_JOBS = {"ci / behaviour / JavaScript"}
 
 

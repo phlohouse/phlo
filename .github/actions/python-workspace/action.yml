@@ -8,17 +8,50 @@ inputs:
 runs:
   using: composite
   steps:
+    # uv downloads what it installs faster than its cache of 520 MB would arrive. What it
+    # would have to build is kept instead: phlo's own packages, and those without a wheel.
     - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
       with:
         version: "0.14.0"
-        # Only full workspace installs may populate this shared cache.
-        cache-suffix: workspace-dev-${{ inputs.python-version }}
+        enable-cache: false
     - name: Install Python
       shell: bash
-      run: uv python install ${{ inputs.python-version }}
+      env:
+        PYTHON_VERSION: ${{ inputs.python-version }}
+      run: uv python install "$PYTHON_VERSION"
+    - name: Name the installs that uv builds
+      id: built
+      shell: bash
+      run: echo "key=$(python3 scripts/workspace_installs.py key)" >> "$GITHUB_OUTPUT"
+    - name: Restore the installs that uv builds
+      id: installs
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: .cache/workspace-installs.tar
+        key: workspace-installs-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-${{ steps.built.outputs.key }}
+        restore-keys: workspace-installs-${{ runner.os }}-${{ runner.arch }}-${{ inputs.python-version }}-
     - name: Sync workspace
       shell: bash
-      run: uv sync --python ${{ inputs.python-version }} --dev --locked
+      env:
+        PYTHON_VERSION: ${{ inputs.python-version }}
+        INSTALLS: .cache/workspace-installs.tar
+      run: |
+        set -euo pipefail
+        if [ -f "$INSTALLS" ]; then
+          uv venv --python "$PYTHON_VERSION" --allow-existing .venv
+          python3 scripts/workspace_installs.py restore "$INSTALLS"
+        fi
+        uv sync --python "$PYTHON_VERSION" --dev --locked
+    - name: Pack the installs that uv built
+      if: steps.installs.outputs.cache-hit != 'true'
+      shell: bash
+      run: python3 scripts/workspace_installs.py save .cache/workspace-installs.tar
+    - name: Save the installs that uv built
+      if: steps.installs.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+      with:
+        path: .cache/workspace-installs.tar
+        key: ${{ steps.installs.outputs.cache-primary-key }}
     # uv installs packages without bytecode, so each test worker of each job would
     # compile them again. Python checks this bytecode against the source by hash,
     # so what an older lock file left behind is used only where it still matches.

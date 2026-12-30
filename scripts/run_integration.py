@@ -54,7 +54,7 @@ def select_suites(group: str) -> dict[str, list[str]]:
         "dagster-lifecycle": [
             "packages/phlo-dagster/tests/test_code_server_lifecycle.py",
             "-n",
-            "3",
+            "6",
             "--dist",
             "worksteal",
         ],

@@ -1,4 +1,4 @@
-"""An early tools-only job must not occupy the immutable workspace cache key."""
+"""Which pull request jobs use a uv cache, and that no two share one."""
 
 import re
 from pathlib import Path
@@ -72,7 +72,7 @@ def _pr_consumers(python_selected=True):
 
 
 @pytest.mark.parametrize("python_selected", [True, False])
-def test_partial_installs_cannot_win_the_full_workspace_cache(python_selected):
+def test_full_installs_use_no_uv_cache_and_partial_ones_do_not_share(python_selected):
     consumers = _pr_consumers(python_selected)
     workspace_jobs = {
         ("ci.yml", "python-tests"),
@@ -80,22 +80,14 @@ def test_partial_installs_cannot_win_the_full_workspace_cache(python_selected):
         ("integration.yml", "contracts"),
         ("integration.yml", "operations"),
     }
-    if python_selected:
-        workspace_jobs.add(("ci.yml", "python-quality"))
 
-    # With matching platform, Python and dependency hashes, setup-uv restores
-    # only the exact key and never replaces an existing entry. Model the real
-    # failure order: smaller jobs save first, then full workspace jobs complete.
-    # https://github.com/astral-sh/setup-uv/blob/5a095e7a2014a4212f075830d4f7277575a9d098/docs/caching.md
-    cache = {}
-    for job, key in consumers.items():
-        if job not in workspace_jobs and key is not None:
-            cache.setdefault(key, "partial")
-    for job in workspace_jobs:
-        key = consumers[job]
-        assert key is not None, f"Full workspace cache disabled in {job}"
-        assert cache.get(key) != "partial", f"{job} restored an incomplete dependency cache"
-        cache.setdefault(key, "workspace")
+    # The full install downloads its wheels faster than a cache of them arrives, and
+    # scripts/workspace_installs.py keeps what uv builds. So no uv cache may come back here.
+    assert {consumers[job] for job in workspace_jobs} == {None}
 
-    # Compatible full installs reuse one cache instead of each rebuilding it.
-    assert len({consumers[job] for job in workspace_jobs}) == 1
+    # The jobs that do use one are named apart, since setup-uv never replaces an entry and a
+    # small install would otherwise take the place of a full one.
+    quality = consumers["ci.yml", "python-quality"]
+    assert (quality == "workspace-dev-3.12") is python_selected
+    others = [key for job, key in consumers.items() if job not in workspace_jobs and key]
+    assert len(others) == len(set(others))
