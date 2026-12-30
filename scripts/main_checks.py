@@ -173,9 +173,9 @@ def _job_log(job_id: str) -> str:
     # Since gh 2.97, it refuses a response with colour codes, which most logs have.
     command = ["gh", "api", "--allow-escape-sequences", path]
     raw = subprocess.run(command, check=True, capture_output=True).stdout
-    text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", raw.decode(errors="replace")).replace(
-        "\x1b", ""
-    )
+    # Colours and the like, then links and titles, then what is two characters long.
+    escapes = r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|.)"
+    text = re.sub(escapes, "", raw.decode(errors="replace"))
     return "\n".join(re.sub(r"^\ufeff?\S+Z ", "", line) for line in text.splitlines())
 
 

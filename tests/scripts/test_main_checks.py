@@ -217,7 +217,7 @@ def test_a_job_log_is_read_with_its_colours_and_shown_without(monkeypatch) -> No
         return subprocess.CompletedProcess(command, 0, raw.encode())
 
     monkeypatch.setattr(main_checks.subprocess, "run", run)
-    assert main_checks._job_log("7") == "make\nok7"
+    assert main_checks._job_log("7") == "make\nok"
     assert "--allow-escape-sequences" in asked
 
 
