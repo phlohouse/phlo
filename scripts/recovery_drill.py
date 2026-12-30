@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,8 @@ MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.7"
 NESSIE_IMAGE = "ghcr.io/projectnessie/nessie:0.108.3"
 MC_IMAGE = MINIO_IMAGE
 HELPER_IMAGE = "python@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9"
+#: The Python in that image, for which its libraries are installed.
+HELPER_PYTHON = "3.12"
 OWNER_MARKER = ".phlo-recovery-drill-owner.json"
 
 
@@ -342,7 +345,11 @@ else: raise RuntimeError("unsupported recovery helper action")
 
 
 def prepare_helper(directory: Path) -> None:
-    """Write the locked requirements export and helper script into directory."""
+    """Write the helper script and the libraries it needs, at their locked versions, into directory.
+
+    Both helper containers read them from there, so neither has to install anything.
+    """
+    requirements = directory / "requirements.txt"
     run(
         [
             "uv",
@@ -358,8 +365,28 @@ def prepare_helper(directory: Path) -> None:
             "--format",
             "requirements-txt",
             "--output-file",
-            str(directory / "requirements.txt"),
+            str(requirements),
         ]
+    )
+    machine = {"arm64": "aarch64", "AMD64": "x86_64"}.get(platform.machine(), platform.machine())
+    run(
+        [
+            "uv",
+            "pip",
+            "install",
+            "--require-hashes",
+            "--only-binary",
+            ":all:",
+            "--python-version",
+            HELPER_PYTHON,
+            "--python-platform",
+            f"{machine}-manylinux_2_28",
+            "--target",
+            str(directory / "libraries"),
+            "--requirement",
+            str(requirements),
+        ],
+        timeout=600,
     )
     (directory / "iceberg_helper.py").write_text(helper_source(), encoding="utf-8")
 
@@ -379,10 +406,12 @@ def helper(stack: Stack, directory: Path, request: dict[str, str]) -> dict[str, 
             "MINIO_PASSWORD",
             "-v",
             f"{directory.resolve()}:/work:ro",
+            "-e",
+            "PYTHONPATH=/work/libraries",
             HELPER_IMAGE,
-            "sh",
-            "-ec",
-            "pip install --disable-pip-version-check --no-cache-dir --require-hashes -q -r /work/requirements.txt && python /work/iceberg_helper.py /work/request.json",
+            "python",
+            "/work/iceberg_helper.py",
+            "/work/request.json",
         ],
         timeout=600,
         env={"MINIO_PASSWORD": secrets(stack)["MINIO_ROOT_PASSWORD"]},

@@ -65,23 +65,26 @@ def test_helper_is_network_local_and_uses_locked_dependency_export(tmp_path, mon
     assert recovery_drill.HELPER_IMAGE.startswith("python@sha256:")
     assert "http://nessie:19120/iceberg/main" in recovery_drill.helper_source()
     assert '"s3.endpoint": "http://minio:9000"' in recovery_drill.helper_source()
-    assert calls == [
-        [
-            "uv",
-            "export",
-            "--locked",
-            "--package",
-            "phlo-iceberg",
-            "--no-dev",
-            "--prune",
-            "phlo",
-            "--no-emit-workspace",
-            "--no-editable",
-            "--format",
-            "requirements-txt",
-            "--output-file",
-            str(tmp_path / "requirements.txt"),
-        ]
+    export, install = calls
+    assert install[:3] == ["uv", "pip", "install"]
+    assert "--require-hashes" in install
+    assert install[-1] == str(tmp_path / "requirements.txt")
+    assert install[install.index("--target") + 1] == str(tmp_path / "libraries")
+    assert export == [
+        "uv",
+        "export",
+        "--locked",
+        "--package",
+        "phlo-iceberg",
+        "--no-dev",
+        "--prune",
+        "phlo",
+        "--no-emit-workspace",
+        "--no-editable",
+        "--format",
+        "requirements-txt",
+        "--output-file",
+        str(tmp_path / "requirements.txt"),
     ]
     assert (tmp_path / "iceberg_helper.py").read_text(
         encoding="utf-8"
