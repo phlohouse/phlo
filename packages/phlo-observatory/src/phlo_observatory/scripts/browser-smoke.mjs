@@ -34,6 +34,9 @@ app.stderr.on('data', (data) => {
   logs += data
 })
 
+/** Whether React runs the page. Before that, its buttons are there and do nothing. */
+const ready = `Object.keys(document.querySelector('main') ?? {}).some((key) => key.startsWith('__react'))`
+
 async function browser(...args) {
   const { stdout } = await promisify(execFile)(
     'agent-browser',
@@ -45,6 +48,7 @@ async function browser(...args) {
   )
   const result = JSON.parse(stdout)
   assert(result.success, result.error)
+  if (args[0] === 'open') await browser('wait', '--fn', ready)
   return result.data
 }
 async function capture(name) {
