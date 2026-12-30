@@ -34,6 +34,8 @@ from phlo.plugins.observatory import (
     ObservatoryExtensionSettings,
     ObservatoryExtensionSettingsPanel,
     ObservatoryExtensionSlot,
+    ObservatoryExtensionTab,
+    ObservatoryExtensionTabButton,
     ObservatoryExtensionUI,
 )
 
@@ -45,5 +47,7 @@ __all__ = [
     "ObservatoryExtensionSettings",
     "ObservatoryExtensionSettingsPanel",
     "ObservatoryExtensionSlot",
+    "ObservatoryExtensionTab",
+    "ObservatoryExtensionTabButton",
     "ObservatoryExtensionUI",
 ]

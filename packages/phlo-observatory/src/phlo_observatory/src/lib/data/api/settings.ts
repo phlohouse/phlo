@@ -17,22 +17,14 @@ const adminSettingsSchema = z.object({
 export { adminSettingsSchema }
 
 export const workspaceFeaturesSchema = z.object({
-  notebooks: z.boolean(),
   dataProducts: z.boolean(),
   metrics: z.boolean(),
-  query: z.boolean(),
-  reports: z.boolean(),
-  transform: z.boolean(),
 })
 export type WorkspaceFeatures = z.infer<typeof workspaceFeaturesSchema>
 
 export const defaultWorkspaceFeatures: WorkspaceFeatures = {
-  notebooks: true,
   dataProducts: true,
   metrics: true,
-  query: true,
-  reports: true,
-  transform: true,
 }
 
 const wholeNumber = (max: number) =>
@@ -131,12 +123,8 @@ const keys = {
   signTags: `${prefix}audit.sign_release_tags`,
   secondReviewer: `${prefix}audit.second_gold_reviewer`,
   retention: `${prefix}audit.retention_years`,
-  featureNotebooks: `${prefix}features.notebooks`,
   featureDataProducts: `${prefix}features.data_products`,
   featureMetrics: `${prefix}features.metrics`,
-  featureQuery: `${prefix}features.query`,
-  featureReports: `${prefix}features.reports`,
-  featureTransform: `${prefix}features.transform`,
   disabledExtensions: `${prefix}extensions.disabled`,
 } as const
 
@@ -152,12 +140,8 @@ export function decodeWorkspaceFeatureState(
     .filter(Boolean)
   return {
     features: {
-      notebooks: defaultTrue(keys.featureNotebooks),
       dataProducts: defaultTrue(keys.featureDataProducts),
       metrics: defaultTrue(keys.featureMetrics),
-      query: defaultTrue(keys.featureQuery),
-      reports: defaultTrue(keys.featureReports),
-      transform: defaultTrue(keys.featureTransform),
     },
     disabledExtensions,
   }
@@ -220,12 +204,8 @@ function encode(settings: Settings): Record<string, string | boolean> {
     [keys.signTags]: settings.signTags,
     [keys.secondReviewer]: settings.secondReviewer,
     [keys.retention]: settings.retention,
-    [keys.featureNotebooks]: settings.features.notebooks,
     [keys.featureDataProducts]: settings.features.dataProducts,
     [keys.featureMetrics]: settings.features.metrics,
-    [keys.featureQuery]: settings.features.query,
-    [keys.featureReports]: settings.features.reports,
-    [keys.featureTransform]: settings.features.transform,
     [keys.disabledExtensions]: settings.disabledExtensions.join(','),
   }
 }

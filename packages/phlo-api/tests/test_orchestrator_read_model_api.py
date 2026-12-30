@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 import test_v1_api
+from made_up_branches import orchard
 from phlo.capabilities.orchestrator_reads import (
     ALL_FEATURES,
     OrchestratorActionRefused,
@@ -26,7 +27,7 @@ from phlo.capabilities.orchestrator_reads import (
     RunStatus,
 )
 
-from phlo_api import orchestrator_reads
+from phlo_api import orchestrator_reads, table_branches
 from phlo_api.api import (
     operation_controls,
     v1_asset_insights,
@@ -310,10 +311,7 @@ def test_an_asset_several_jobs_can_run_uses_the_first_of_them(airflowish, monkey
     async def jobs():
         return [replace(job, job_id="nightly"), job]
 
-    async def main_branch(name):
-        return {"name": name, "type": "BRANCH", "hash": "h1"}
-
-    monkeypatch.setattr(v1_branches, "_reference", main_branch)
+    monkeypatch.setattr(table_branches, "project_branches", lambda: orchard().branches)
     monkeypatch.setattr(model, "list_assets", assets)
     monkeypatch.setattr(model, "list_jobs", jobs)
     estimate = http.get("/api/v1/assets/orders/materialization-estimate?env=prod&mode=latest")
@@ -324,15 +322,12 @@ def test_an_asset_several_jobs_can_run_uses_the_first_of_them(airflowish, monkey
 def test_a_table_store_without_branches_launches_on_its_live_tables(airflowish, monkeypatch):
     http, model = airflowish
 
-    async def no_nessie(*_args, **_kwargs):
-        raise AssertionError("a project without branches has no Nessie to ask")
-
-    monkeypatch.setattr(v1_branches, "_nessie", no_nessie)
-    monkeypatch.setattr(
-        v1_branches,
-        "resolve_capability",
-        lambda _kind: SimpleNamespace(support=SimpleNamespace(supports_refs=False)),
-    )
+    # A catalogue that keeps branches runs here too, and the tables are not in it.
+    stored = {
+        "catalog": SimpleNamespace(name="orchard", provider=orchard()),
+        "table_store": SimpleNamespace(support=SimpleNamespace(supports_refs=False)),
+    }
+    monkeypatch.setattr(table_branches, "resolve_capability", stored.get)
     assert http.get("/api/v1/branches/refs?env=prod").json()["items"] == []
     path = "/api/v1/assets/orders/materialization-estimate?env=prod&mode="
     estimate = http.get(f"{path}latest")

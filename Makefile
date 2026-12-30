@@ -21,6 +21,7 @@ NON_TEST_CHECKS = \
 	"reference docs" "$(PY_RUN) scripts/generate_reference_docs.py --check" \
 	"ts typecheck" "$(TSC_RUN)" \
 	"ts lint" "$(ESLINT_RUN)" \
+	"ts pages of packages" "$(NPM_OBSERVATORY) run extensions -- --check" \
 	"ts unused" "$(KNIP_RUN)" \
 	"ts format" "$(PRETTIER_RUN)" \
 	"py imports" "$(PY_RUN) scripts/check_imports.py" \
@@ -221,15 +222,19 @@ docs-reference-check:
 # Linting targets
 lint: lint-python lint-sql
 
-lint-python:
+# The checks call .venv/bin directly, which `uv run --locked` would have kept up to date.
+venv-current:
+	@uv sync --locked --inexact --quiet
+
+lint-python: venv-current
 	$(RUFF_RUN) check .
 	$(RUFF_RUN) check --config pyproject.toml --select C901 .
 	$(PY_RUN) scripts/check_imports.py
 
-format-python:
+format-python: venv-current
 	$(RUFF_RUN) format --check .
 
-typecheck-python:
+typecheck-python: venv-current
 	$(TY_RUN) check --error-on-warning $(TY_CHECK_SCOPE)
 
 dependency-refresh:
@@ -259,13 +264,13 @@ check-changed:
 check-quick:
 	python3 scripts/check_changed.py --quick --base "$(BASE)" --jobs 4
 
-check-no-test:
+check-no-test: venv-current
 	@scripts/run-parallel $(NON_TEST_CHECKS)
 
-test-lf:
+test-lf: venv-current
 	$(PYTEST_RUN) --lf --ff -q
 
-fast:
+fast: venv-current
 	@py_files=$$(git diff --name-only --diff-filter=ACMR "$(BASE)" -- '*.py'; git diff --name-only --diff-filter=ACMR -- '*.py'; git ls-files --others --exclude-standard -- '*.py'); \
 	py_files=$$(printf '%s\n' "$$py_files" | sort -u | tr '\n' ' '); \
 	if [ -n "$$(echo $$py_files | tr -d ' ')" ]; then \
@@ -274,9 +279,9 @@ fast:
 		echo "No changed Python files."; \
 	fi
 
-.PHONY: check-changed check-quick check-no-test test-lf fast
+.PHONY: venv-current check-changed check-quick check-no-test test-lf fast
 
-check:
+check: venv-current
 	@$(CHECK_CMD)
 
 lint-sql:

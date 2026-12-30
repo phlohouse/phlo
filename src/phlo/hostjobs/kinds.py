@@ -54,6 +54,16 @@ class Services(_Details):
         return ", ".join(self.services)
 
 
+class AWord(_Details):
+    """What to look for among the packages."""
+
+    word: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.word
+
+
 class ATool(_Details):
     """A tool someone may add or remove: the name of a service or of a group of them."""
 
@@ -64,10 +74,18 @@ class ATool(_Details):
         return self.name
 
 
-class AlertAddress(_Details):
-    """Where alerts go. It holds a password or is one, so it is a secret."""
+class AnAlertPlace(_Details):
+    """A place for alerts, and what someone filled in for it, as JSON.
 
-    url: SecretStr = Field(min_length=1, max_length=2000)
+    Which of it is secret is for the destination to know, so all of it is taken as such.
+    """
+
+    place: _NAME
+    values: SecretStr = Field(min_length=2, max_length=4000)
+
+    @property
+    def names_it(self) -> str:
+        return self.place
 
 
 class AChange(_Details):
@@ -184,17 +202,27 @@ class AnS3Bucket(AnR2Bucket):
     ) = None
 
 
-class AMotherDuckDatabase(_Details):
-    """The database in MotherDuck for the lakehouse's catalogue, and an access token."""
+class ACatalogueService(_Details):
+    """A service that the project's table store can keep its catalogue at."""
+
+    service: _NAME
+
+    @property
+    def names_it(self) -> str:
+        return self.service
+
+
+class ACatalogueDatabase(ACatalogueService):
+    """The database at the service for the lakehouse's catalogue, and an access token."""
 
     database: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")] | None = None
     token: SecretStr = Field(min_length=1, max_length=4000)
-    # Whether MotherDuck gets the bucket's keys, to read the tables itself.
+    # Whether the service gets the bucket's keys, to read the tables itself.
     share_keys: bool = True
 
     @property
     def names_it(self) -> str:
-        return self.database or ""
+        return f"{self.service}, {self.database}" if self.database else self.service
 
 
 # As a model server or a company calls it, such as hf.co/someone/a-model:Q4_K_M.
@@ -565,13 +593,13 @@ def _files_to(kind: str) -> Callable[[AnR2Bucket], Command]:
     return command
 
 
-def _to_motherduck(details: AMotherDuckDatabase) -> Command:
+def _to_catalogue_service(details: ACatalogueDatabase) -> Command:
     chosen = [
         *(["--database", details.database] if details.database else []),
         *([] if details.share_keys else ["--keep-keys"]),
     ]
     return Command(
-        ["storage", "use", "motherduck", *chosen, "--stdin", "--yes", "--json"],
+        ["storage", "use", details.service, *chosen, "--stdin", "--yes", "--json"],
         secret_input=details.token.get_secret_value(),
     )
 
@@ -681,10 +709,19 @@ KINDS: dict[str, HostJobKind] = {
         HostJobKind(
             name="alerts.on",
             title="Turn alerts on",
-            details=AlertAddress,
+            details=AnAlertPlace,
             command=lambda details: Command(
-                ["alerts", "on", "--stdin", "--json"], secret_input=details.url.get_secret_value()
+                ["alerts", "on", "--place", details.place, "--stdin", "--json"],
+                secret_input=details.values.get_secret_value(),
             ),
+        ),
+        HostJobKind(
+            name="alerts.look",
+            title="Look at where alerts can go",
+            details=Nothing,
+            command=lambda _details: Command(["alerts", "places", "--json"]),
+            alone=False,
+            looks=True,
         ),
         HostJobKind(
             name="alerts.off",
@@ -897,17 +934,17 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["storage", "use", "here", "--yes", "--json"]),
         ),
         HostJobKind(
-            name="storage.use.motherduck",
-            title="Keep the lakehouse's catalogue in MotherDuck",
-            details=AMotherDuckDatabase,
-            command=_to_motherduck,
+            name="storage.use.catalogue",
+            title="Keep the lakehouse's catalogue at a service",
+            details=ACatalogueDatabase,
+            command=_to_catalogue_service,
         ),
         HostJobKind(
-            name="storage.use.motherduck.back",
+            name="storage.use.catalogue.back",
             title="Bring the lakehouse's catalogue back into the project",
-            details=Nothing,
-            command=lambda _details: Command(
-                ["storage", "use", "motherduck", "--back", "--yes", "--json"]
+            details=ACatalogueService,
+            command=lambda details: Command(
+                ["storage", "use", details.service, "--back", "--yes", "--json"]
             ),
         ),
         HostJobKind(
@@ -1261,10 +1298,10 @@ KINDS: dict[str, HostJobKind] = {
             tells=True,
         ),
         HostJobKind(
-            name="sources.search",
-            title="Look for packages that add sources",
-            details=Nothing,
-            command=lambda _details: Command(["packages", "search", "ingestion"]),
+            name="packages.search",
+            title="Look for packages",
+            details=AWord,
+            command=lambda details: Command(["packages", "search", details.word]),
             alone=False,
             prints=True,
             tells=True,

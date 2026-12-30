@@ -1,23 +1,45 @@
 /** Generic fail-open host for Observatory extension UI slots and settings panels. */
 import * as React from 'react'
-import { getRouteApi } from '@tanstack/react-router'
+import * as JsxRuntime from 'react/jsx-runtime'
+import * as Router from '@tanstack/react-router'
+import * as Zod from 'zod'
 import {
   getExtensionAssetSource,
   proxyExtensionApi,
 } from '@/lib/data/api/extensions'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
+import { InstalledExtensions } from '@/lib/added-pages'
+import { Said } from '@/components/ui/notice'
+import { ListPad } from '@/components/ui/split'
+import type {
+  ExtensionTab,
+  InstalledExtension,
+} from '@/lib/data/api/extensions'
 
 type LoadedModule = Record<string, unknown>
 
-const moduleCache = new Map<string, Promise<LoadedModule | null>>()
+const moduleCache = new Map<string, Promise<LoadedModule>>()
 
-export function ensureExtensionRuntime() {
+/**
+ * What the code of a package finds while it runs: a way to ask the API, this React, and the
+ * modules that the build of its pages (scripts/extensions.mjs) leaves out.
+ */
+async function ensureExtensionRuntime() {
   const g = globalThis as Record<string, unknown>
   g.__phloReact = React
+  g.__phloModules ??= {
+    react: React,
+    'react/jsx-runtime': JsxRuntime,
+    '@tanstack/react-router': Router,
+    zod: Zod,
+    '@phlo/observatory': await import('@/lib/extension-kit'),
+  }
   if (!g.__phloApiFetch) {
     g.__phloApiFetch = async (
       path: string,
-      init?: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: string },
+      init?: {
+        method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+        body?: string
+      },
     ) => {
       const resp = await proxyExtensionApi({
         data: {
@@ -29,14 +51,12 @@ export function ensureExtensionRuntime() {
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}: ${resp.text}`)
       }
-      return resp.text ? JSON.parse(resp.text) : null
+      return JSON.parse(resp.text)
     }
   }
 }
 
-export function loadBrowserExtensionModule(
-  source: string,
-): Promise<LoadedModule> {
+function loadBrowserExtensionModule(source: string): Promise<LoadedModule> {
   return new Promise((resolve, reject) => {
     const id = `__phlo_ext_${crypto.randomUUID().replaceAll('-', '_')}`
     const g = globalThis as Record<string, unknown>
@@ -66,28 +86,70 @@ export function loadBrowserExtensionModule(
 function loadExtensionModule(
   extensionName: string,
   assetPath: string,
-): Promise<LoadedModule | null> {
+): Promise<LoadedModule> {
   const key = `${extensionName}:${assetPath}`
   const existing = moduleCache.get(key)
   if (existing) return existing
   const promise = (async () => {
-    try {
-      ensureExtensionRuntime()
-      const source = await getExtensionAssetSource({
-        data: { name: extensionName, assetPath },
-      })
-      return await loadBrowserExtensionModule(source)
-    } catch {
-      return null
-    }
+    const [source] = await Promise.all([
+      getExtensionAssetSource({ data: { name: extensionName, assetPath } }),
+      ensureExtensionRuntime(),
+    ])
+    return loadBrowserExtensionModule(source)
   })()
   moduleCache.set(key, promise)
   // Forget a failed load so the next mount retries it.
-  void promise.then((loaded) => {
-    if (loaded === null && moduleCache.get(key) === promise)
-      moduleCache.delete(key)
+  promise.catch(() => {
+    if (moduleCache.get(key) === promise) moduleCache.delete(key)
   })
   return promise
+}
+
+async function loadExtensionComponent(
+  extensionName: string,
+  modulePath: string,
+  exportName = 'default',
+): Promise<React.ComponentType<Record<string, unknown>>> {
+  const mod = await loadExtensionModule(extensionName, modulePath)
+  const candidate = mod[exportName] ?? mod.default
+  if (typeof candidate !== 'function')
+    throw new Error(`${modulePath} has no component '${exportName}'.`)
+  return candidate as React.ComponentType<Record<string, unknown>>
+}
+
+/** One component of a package, once it is read. It says so when it cannot be. */
+export function useExtensionComponent(
+  extensionName: string,
+  modulePath: string,
+  exportName?: string,
+) {
+  const [read, setRead] = React.useState<{
+    Component: React.ComponentType<Record<string, unknown>> | null
+    error: string | null
+  }>({ Component: null, error: null })
+  React.useEffect(() => {
+    let here = true
+    setRead({ Component: null, error: null })
+    loadExtensionComponent(extensionName, modulePath, exportName).then(
+      (Component) => {
+        if (here) setRead({ Component, error: null })
+      },
+      (caught: unknown) => {
+        if (here)
+          setRead({
+            Component: null,
+            error:
+              caught instanceof Error
+                ? caught.message
+                : 'It could not be read.',
+          })
+      },
+    )
+    return () => {
+      here = false
+    }
+  }, [extensionName, modulePath, exportName])
+  return read
 }
 
 function MountedExtensionComponent({
@@ -101,28 +163,56 @@ function MountedExtensionComponent({
   exportName: string
   componentProps: Record<string, unknown>
 }) {
-  const [Component, setComponent] = React.useState<React.ComponentType<
-    Record<string, unknown>
-  > | null>(null)
+  const { Component } = useExtensionComponent(
+    extensionName,
+    modulePath,
+    exportName,
+  )
+  // A page stays whole without what a package adds to it.
+  return Component ? <Component {...componentProps} /> : null
+}
 
-  React.useEffect(() => {
-    let active = true
-    void loadExtensionModule(extensionName, modulePath).then((mod) => {
-      if (!active || !mod) return
-      const candidate = mod[exportName] ?? mod.default
-      if (typeof candidate === 'function') {
-        setComponent(
-          () => candidate as React.ComponentType<Record<string, unknown>>,
-        )
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [extensionName, modulePath, exportName])
+type AddedTab = ExtensionTab & {
+  extension: string
+  module: string
+  export?: string
+}
 
-  if (!Component) return null
-  return <Component {...componentProps} />
+/** The tabs that installed packages add to a page. */
+export const useAddedTabs = (slotId: string): Array<AddedTab> =>
+  React.useContext(InstalledExtensions)
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ name, manifest }) =>
+      (manifest.ui?.slots ?? []).flatMap(({ slot_id, tab, ...code }) =>
+        slot_id === slotId && tab ? [{ ...tab, ...code, extension: name }] : [],
+      ),
+    )
+
+/** What is on such a tab. */
+export function AddedTabPage({
+  tab,
+  props,
+}: {
+  tab: AddedTab
+  props: Record<string, unknown>
+}) {
+  const { Component, error } = useExtensionComponent(
+    tab.extension,
+    tab.module,
+    tab.export,
+  )
+  if (Component) return <Component {...props} />
+  return (
+    <ListPad>
+      {error ? (
+        <Said tone="bad" data-check="unread">
+          The tab that {tab.extension} brings did not open. {error}
+        </Said>
+      ) : (
+        <Said>Opening {tab.title}…</Said>
+      )}
+    </ListPad>
+  )
 }
 
 /** Renders all enabled extension components registered for a given `slotId`. */
@@ -133,10 +223,8 @@ export function ExtensionSlots({
   slotId: string
   props?: Record<string, unknown>
 }) {
-  const { extensions, disabledExtensions } =
-    getRouteApi('/_app').useLoaderData()
-  const matching = extensions
-    .filter((ext) => !disabledExtensions.includes(ext.name))
+  const matching = React.useContext(InstalledExtensions)
+    .filter(({ enabled }) => enabled)
     .flatMap((ext) =>
       (ext.manifest.ui?.slots ?? [])
         .filter((slot) => slot.slot_id === slotId && Boolean(slot.module))
@@ -150,7 +238,8 @@ export function ExtensionSlots({
 
   if (!matching.length) return null
   return (
-    <>
+    // Its words are as large as those around it.
+    <div className="contents text-[13.5px]">
       {matching.map((item) => (
         <MountedExtensionComponent
           key={item.key}
@@ -160,7 +249,7 @@ export function ExtensionSlots({
           componentProps={props}
         />
       ))}
-    </>
+    </div>
   )
 }
 

@@ -1044,6 +1044,60 @@
       "replacement": "phlo wap settle --not-live",
       "decision": "ADR 0224 (2026-12-29): one word for each part of the running system. Pre-1.0 with no users outside the maintainer, so names changed outright, with no aliases.",
       "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-nessie: nessie",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Observatory's own Branches page, for every catalogue that keeps branches",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-dagster: dagster",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Map, in Observatory itself",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-lineage: lineage",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Map, in Observatory itself",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-loki: loki",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Logs, in Observatory itself",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-pandera: pandera",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "The checks on a table's page and on Home, in Observatory itself",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "entry_point",
+      "subject": "phlo.plugins.observatory phlo-trino: trino",
+      "change": "removed",
+      "removed_in": "0.21.0",
+      "replacement": "Tables and Query, in Observatory itself",
+      "decision": "ADR 0225 (2026-12-30): one page for each capability. Its menu entry led to no page of its own. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
     }
   ]
 }

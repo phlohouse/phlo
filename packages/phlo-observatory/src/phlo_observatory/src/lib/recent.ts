@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { z } from 'zod'
+import { useCapabilityPage } from './capability-pages'
 import { remember, useRemembered } from './remembered'
 import { formatJobLabel } from './utils'
 import { tableName } from './words'
@@ -87,5 +88,7 @@ export function useRecent(env: string) {
     // There is no way back to what is not there.
     remember(keyFor(env), missing ? others : [opened, ...others].slice(0, kept))
   }, [env, file, location, missing])
-  return items
+  // One of a page that the project no longer has would lead nowhere.
+  const notebooks = Boolean(useCapabilityPage('notebooks'))
+  return items.filter(({ kind }) => kind !== 'notebook' || notebooks)
 }

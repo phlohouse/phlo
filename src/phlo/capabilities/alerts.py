@@ -132,6 +132,53 @@ class AlertDestination(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class AlertField:
+    """One thing to fill in for a place alerts can go.
+
+    ``kind`` says what it takes: ``link`` a web address, ``emails`` one or more addresses with
+    commas between them, ``port`` a number, ``password`` something that no page shows again.
+    ``help`` is a sentence under it, and ``help_url`` a page with more.
+    """
+
+    name: str
+    label: str
+    kind: Literal["text", "link", "emails", "port", "password"] = "text"
+    required: bool = True
+    default: str = ""
+    placeholder: str = ""
+    help: str | None = None
+    help_url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AlertPlace:
+    """A place alerts can go, as people pick it: what it is called and what it needs."""
+
+    label: str
+    fields: tuple[AlertField, ...] = ()
+
+
+@runtime_checkable
+class AlertPlaceToPick(Protocol):
+    """Optional: a destination that people can pick by name and fill in, without a URL to write.
+
+    Observatory lists these places, and ``phlo alerts on --place NAME`` takes one.
+    """
+
+    def place(self) -> AlertPlace:
+        """What it is called, and what someone fills in."""
+        ...
+
+    def address(self, values: Mapping[str, str]) -> str:
+        """The URL that :meth:`AlertDestination.send` takes, from what was filled in.
+
+        Raises ValueError when something is missing or wrong. The message must not
+        repeat what was filled in, which may be a credential.
+        """
+        ...
+
+
 @runtime_checkable
 class AlertSource(Protocol):
     """Reports conditions only a plugin can observe, as alert events.

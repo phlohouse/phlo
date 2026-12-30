@@ -54,6 +54,13 @@ def _describe(command: click.Command, path: list[str]) -> dict[str, Any]:
     }
 
 
+def commands_of(group: click.Group) -> list[tuple[str, click.Command]]:
+    """The commands of a group that help shows, with those it only has when asked."""
+    with click.Context(group) as ctx:
+        found = {name: group.get_command(ctx, name) for name in sorted(group.list_commands(ctx))}
+    return [(name, child) for name, child in found.items() if child and not child.hidden]
+
+
 def describe_commands(root: click.Group, path: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """Return deterministic metadata from registered commands, never execute them."""
     from phlo.cli.lazy import LazyPhloGroup
@@ -74,9 +81,7 @@ def describe_commands(root: click.Group, path: tuple[str, ...] = ()) -> list[dic
     items = [_describe(command, prefix)]
 
     def visit(group: click.Group, parent: list[str]) -> None:
-        for name, child in sorted(group.commands.items()):
-            if child.hidden:
-                continue
+        for name, child in commands_of(group):
             child_path = [*parent, name]
             items.append(_describe(child, child_path))
             if isinstance(child, click.Group):

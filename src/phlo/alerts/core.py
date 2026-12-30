@@ -19,6 +19,7 @@ from phlo.capabilities.alerts import (
     AlertDeliveryError,
     AlertDestination,
     AlertEvent,
+    AlertPlaceToPick,
     AlertSource,
 )
 from phlo.config.secret_references import redact
@@ -47,6 +48,7 @@ __all__ = [
     "approval_events",
     "collect_source_events",
     "notify",
+    "places_to_pick",
     "redact",
     "resolve_destinations",
     "send_test",
@@ -205,6 +207,16 @@ def resolve_each(root: Path) -> list[tuple[str, ResolvedDestination | AlertsConf
             target = exc
         found.append((reference, target))
     return found
+
+
+def places_to_pick() -> dict[str, AlertPlaceToPick]:
+    """The installed destinations that people can pick and fill in, by name."""
+    _ensure_discovered()
+    return {
+        name: provider
+        for name, provider in _destinations()
+        if isinstance(provider, AlertPlaceToPick)
+    }
 
 
 def _resolve(url: str, where: str) -> ResolvedDestination:

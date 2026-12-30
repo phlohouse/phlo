@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from phlo import descriptions
@@ -19,25 +21,45 @@ logger = get_logger(__name__)
 KINDS = frozenset({".sql", ".yml", ".yaml", ".md"})
 
 
-def model_folders(root: Path) -> list[Path]:
-    """The folders that hold the project's models, as its transformation providers say."""
-    found: list[Path] = []
+@dataclass(frozen=True)
+class ModelEditor:
+    """A transformation provider whose models a change can write."""
+
+    name: str
+    # What people call it, such as ``dbt``.
+    title: str
+    folders: tuple[Path, ...]
+
+
+def model_editors(root: Path) -> list[ModelEditor]:
+    """The transformation providers that keep models in this project's files."""
+    found: list[ModelEditor] = []
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
-            folders = entry_point.load()().get_model_folders(root)
+            provider = entry_point.load()()
+            folders = tuple(_inside(root, provider.get_model_folders(root)))
+            promotion = provider.get_model_promotion() if folders else None
         except Exception:  # noqa: BLE001  # reason: one broken provider must not hide another's
             logger.warning("model_folders_unknown", provider=entry_point.name, exc_info=True)
             continue
-        for folder in folders:
-            here = folder.resolve()
-            # The project itself, or a folder outside it, would open far more than models.
-            if (
-                (here.is_dir() or not here.exists())
-                and here != root.resolve()
-                and here.is_relative_to(root.resolve())
-            ):
-                found.append(here)
-    return sorted(set(found))
+        if folders:
+            title = promotion.label if promotion else entry_point.name
+            found.append(ModelEditor(entry_point.name, title, folders))
+    return found
+
+
+def _inside(root: Path, folders: Iterable[Path]) -> Iterator[Path]:
+    top = root.resolve()
+    for folder in folders:
+        here = folder.resolve()
+        # The project itself, or a folder outside it, would open far more than models.
+        if (here.is_dir() or not here.exists()) and here != top and here.is_relative_to(top):
+            yield here
+
+
+def model_folders(root: Path) -> list[Path]:
+    """The folders that hold the project's models, as its transformation providers say."""
+    return sorted({folder for editor in model_editors(root) for folder in editor.folders})
 
 
 def prepare(root: Path, paths: list[str]) -> None:

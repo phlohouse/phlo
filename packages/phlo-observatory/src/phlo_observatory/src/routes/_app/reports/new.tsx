@@ -5,6 +5,7 @@ import { ReportEditor } from '@/components/reports/report-editor'
 import { PageSkeleton } from '@/components/phlo/states'
 import { getReports, saveReport, startReport } from '@/lib/data/api/reports'
 import { startSettings } from '@/lib/reports'
+import { requirePage } from '@/lib/capability-pages'
 
 export const Route = createFileRoute('/_app/reports/new')({
   validateSearch: z.object({
@@ -12,7 +13,8 @@ export const Route = createFileRoute('/_app/reports/new')({
     sql: z.string().max(100_000).optional().catch(undefined),
   }),
   loaderDeps: ({ search: { env, title, sql } }) => ({ env, title, sql }),
-  loader: async ({ deps: { env, title, sql } }) => {
+  loader: async ({ deps: { env, title, sql }, context }) => {
+    requirePage('reports', context)
     const [text, reports] = await Promise.all([
       startReport({
         data: {

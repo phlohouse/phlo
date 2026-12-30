@@ -3,6 +3,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
+import { WithBranches } from '@/lib/branches-page.fixture'
 import { ArchiveEvidenceAction, SourceHandoffPanel } from './retained-evidence'
 import { DraftLifecycleActions } from './draft-lifecycle'
 import { ActionAvailabilityProvider } from './action-availability'
@@ -192,6 +193,7 @@ it('shows stale source evidence and source files while routing release through B
       operation="handoff"
       load={() => Promise.resolve(handoff)}
     />,
+    { wrapper: WithBranches },
   )
   await userEvent.click(
     screen.getByRole('button', { name: 'Get the files for a review' }),

@@ -6,12 +6,15 @@ import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { getReport, saveReport } from '@/lib/data/api/reports'
 import { startSettings } from '@/lib/reports'
+import { requirePage } from '@/lib/capability-pages'
 import type { Report } from '@/lib/data/api/reports'
 
 export const Route = createFileRoute('/_app/reports/$name/edit')({
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ params, deps }) =>
-    getReport({ data: { env: deps.env, name: params.name } }),
+  loader: ({ params, deps, context }) => {
+    requirePage('reports', context)
+    return getReport({ data: { env: deps.env, name: params.name } })
+  },
   // What someone is writing is not read again under their hands.
   staleTime: Infinity,
   gcTime: 0,

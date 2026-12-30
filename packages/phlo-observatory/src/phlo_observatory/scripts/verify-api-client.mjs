@@ -248,10 +248,15 @@ try {
   )
   browser('open', `${base}/?env=staging`)
   check('staging', stagingCount)
+  // A project whose catalogue keeps no branches has no page for them.
+  const hasBranches = browser(
+    'eval',
+    'Boolean(document.querySelector("a[href^=\'/branches\']"))',
+  ).result
   for (const env of ['prod', 'staging']) {
     checkPage('/incidents', env, 'Incidents')
     checkPage('/query', env, 'Query')
-    checkPage('/branches', env, 'Branches')
+    if (hasBranches) checkPage('/branches', env, 'Branches')
     checkPage(
       '/staging',
       env,

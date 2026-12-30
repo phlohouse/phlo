@@ -163,7 +163,7 @@ uv run phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
 
 `HASH` is in the list. It stands for the exact data that waits. If the data changes afterwards, the approval no longer counts.
 
-- You can also decide on the **Branches** page in Observatory, or with [`POST /api/v1/wap/runs/{logical_run_id}/approval`](http-api.md#wap).
+- You can also decide in Observatory, on **Checked first** under **Runs**, or with [`POST /api/v1/wap/runs/{logical_run_id}/approval`](http-api.md#wap).
 - A rejection needs a reason. A decision cannot be changed.
 - If [permissions](auth-and-access.md) are on, the person needs `lakehouse.approve`, or `lakehouse:operate` through the API.
 - An asset with `approve=True` refuses to run without write, audit, publish.

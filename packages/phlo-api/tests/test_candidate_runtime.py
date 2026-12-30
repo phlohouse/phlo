@@ -4,8 +4,10 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from phlo.capabilities.table_branches import BranchPoint, TablePin
 
 from phlo_api import candidate_runtime as candidates
+from phlo_api import table_branches
 from phlo_api.errors import ConflictError
 
 IDENTITY = "a" * 32
@@ -26,16 +28,22 @@ def runtime(monkeypatch, tmp_path):
     heads = {"main": BASE}
     calls = []
 
-    async def nessie(method, path, **kwargs):
-        if method == "POST":
+    class Branches:
+        title = "Orchard"
+        actions = frozenset({"create"})
+
+        async def point(self, name):
+            return BranchPoint(name, heads[name], "BRANCH") if name in heads else None
+
+        async def create(self, name, at):
             assert state[0]["state"] == "preparing"
-            ref = kwargs["params"]["name"]
-            assert ref not in heads
-            heads[ref] = BASE
-            calls.append(("fork", ref))
-            return {"reference": {"name": ref, "hash": BASE}}
-        ref = path.rsplit("/", 1)[1]
-        return {"name": ref, "hash": heads[ref], "type": "BRANCH"}
+            assert name not in heads
+            heads[name] = at.revision
+            calls.append(("fork", name))
+            return BranchPoint(name, at.revision, "BRANCH")
+
+        async def pin(self, at, table):
+            return TablePin(123, "pinned")
 
     def create(root, identity, ref):
         calls.append(("catalog", ref))
@@ -46,7 +54,7 @@ def runtime(monkeypatch, tmp_path):
         verify_catalog=lambda *args: None,
         connection=lambda root: {"endpoint": "http://primary:8080", "user": "phlo"},
     )
-    monkeypatch.setattr(candidates, "_nessie", nessie)
+    monkeypatch.setattr(table_branches, "project_branches", Branches)
     monkeypatch.setattr(candidates, "_provider", lambda: provider)
     return state, heads, calls, provider
 
@@ -130,12 +138,6 @@ def test_preview_rejects_other_catalog_or_unbounded_relation(runtime):
 def test_preview_rejects_head_drift_during_sql_before_returning_rows(runtime, monkeypatch):
     _, heads, _, provider = runtime
     binding = prepare()
-    from phlo_api import branch_schema_resolution
-
-    async def content(*args):
-        return {"type": "ICEBERG_TABLE", "snapshotId": 123, "metadataLocation": "pinned"}
-
-    monkeypatch.setattr(branch_schema_resolution, "_content", content)
     monkeypatch.setattr(
         candidates, "_table_observation", lambda *args: {"snapshot_id": "123", "row_count": 1}
     )
@@ -161,12 +163,6 @@ def test_preview_rejects_head_drift_during_sql_before_returning_rows(runtime, mo
 def test_preview_snapshot_mismatch_stops_before_query(runtime, monkeypatch):
     _, _, _, provider = runtime
     binding = prepare()
-    from phlo_api import branch_schema_resolution
-
-    async def content(*args):
-        return {"type": "ICEBERG_TABLE"}
-
-    monkeypatch.setattr(branch_schema_resolution, "_content", content)
     monkeypatch.setattr(
         candidates,
         "_table_observation",

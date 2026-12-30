@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { DatabaseIcon, FileIcon } from 'lucide-react'
+import { InstalledExtensions, addedPage } from '@/lib/added-pages'
 import { CommandLine } from '@/components/activity/command-line'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
@@ -36,13 +37,11 @@ const MoreKinds = () => (
   </>
 )
 
-const whatNext: Record<Exclude<SourceKind['flow'], 'fields'>, string> = {
+const whatNext: Partial<Record<string, string>> = {
   'csv-table':
     'You choose a file, look at its columns, and phlo makes a table of it.',
   'file-upload':
     'You choose a file and look at its columns. phlo makes a table of it on a branch, and others see it once someone merges that branch.',
-  workbooks:
-    'You choose one workbook and show phlo where its values are. phlo then loads every workbook with that layout.',
 }
 
 export function SourceKindPicker({
@@ -51,10 +50,17 @@ export function SourceKindPicker({
 }: {
   kinds: KindsRead
   /** A file is chosen on a page of its own, one for each way to load it. */
-  onUpload: (flow: Exclude<SourceKind['flow'], 'fields'>) => void
+  onUpload: (kind: SourceKind) => void
 }) {
   const [chosen, setChosen] = React.useState<string>()
-  const items = kinds.state === 'available' ? kinds.data.items : []
+  const extensions = React.useContext(InstalledExtensions)
+  // One whose page an administrator switched off leads nowhere.
+  const items =
+    kinds.state === 'available'
+      ? kinds.data.items.filter(
+          ({ page }) => page === null || addedPage(extensions, page),
+        )
+      : []
   const picking = usePicked(items, ({ id }) => id, chosen, setChosen)
   if (kinds.state === 'unavailable')
     return (
@@ -116,7 +122,7 @@ export function SourceKindPicker({
             onBack={() => setChosen(undefined)}
             actions={
               flow === 'fields' ? null : (
-                <Button onClick={() => onUpload(flow)}>Choose a file</Button>
+                <Button onClick={() => onUpload(kind)}>Choose a file</Button>
               )
             }
           >
@@ -127,7 +133,7 @@ export function SourceKindPicker({
             <SourceKindForm key={kind.id} kind={kind} />
           ) : (
             <Block title="What happens next">
-              <Said>{whatNext[flow]}</Said>
+              <Said>{kind.next ?? whatNext[flow]}</Said>
             </Block>
           )}
         </>

@@ -73,6 +73,7 @@ import { Segmented } from '@/components/ui/toggle-group'
 import { Heading } from '@/components/ui/heading'
 import { SideList } from '@/components/ui/side'
 import { changesRole } from '@/lib/data/api/role'
+import { requirePage, useCan } from '@/lib/capability-pages'
 import type { PickTable } from '@/lib/pick-tables'
 import type { QueryEngines } from '@/components/notebooks/engine-label'
 import type { FileAction } from '@/components/notebooks/file-dialogs'
@@ -94,7 +95,10 @@ export const Route = createFileRoute('/_app/notebooks')({
     path: notebookPathSchema.optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env, path: search.path }),
-  loader: ({ deps }) => getNotebookWorkspace({ data: deps }),
+  loader: ({ deps, context }) => {
+    requirePage('notebooks', context)
+    return getNotebookWorkspace({ data: deps })
+  },
   head: () => ({ meta: [{ title: 'Notebooks · phlo' }] }),
   pendingComponent: PageSkeleton,
   errorComponent: RouteError,
@@ -708,7 +712,9 @@ function NotebookWorkspace({
   const path = document.path
   const access = document.access
   const makeReport = useMakeReport(env)
-  const canMakeTables = useActionPermission('v1_change_new_model').allowed
+  const makesModels = useCan('models')('create')
+  const canMakeTables =
+    useActionPermission('v1_change_new_model').allowed && makesModels
   const [initial] = React.useState(() => savedStates(outputs, document.cells))
   const notebook = useDraft(env, document, initial)
   const { cells, setCells, cellsRef, dirty } = notebook

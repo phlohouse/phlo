@@ -6,6 +6,8 @@
 
 Amended (2026-12-24): the routes for reading extensions, their files and their settings are now under `/api/v1/extensions`. The route that changed the settings of an extension was removed. The settings of Observatory itself are now at `/api/v1/admin/settings`, with other contents. The base class is in `src/phlo/plugins/base/`, and discovery is in `src/phlo/plugins/discovery/`.
 
+Amended (2026-12-30): a page is a React component at any address, not a `registerRoutes` function below `/extensions/<name>`. See [ADR 0225](0225-one-page-for-each-capability.md).
+
 ## Context
 
 - Observatory now ships in core, but UI assumes services/packages installed.

@@ -303,10 +303,28 @@ class CatalogueHome:
 
 
 @dataclass(frozen=True, slots=True)
+class CatalogueService:
+    """A service that a table store can keep its catalogue at, as people are told of it.
+
+    ``name`` is the word in ``phlo storage use NAME``, and ``title`` what the service calls
+    itself. ``token_help`` says how to get an access token, at ``token_url``. ``changes`` and
+    ``stays`` are whole sentences: what keeping the catalogue there makes different, such as
+    slower queries, and what it leaves alone.
+    """
+
+    name: str
+    title: str
+    token_help: str
+    token_url: str | None = None
+    changes: tuple[str, ...] = ()
+    stays: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class HostedCatalogue:
     """A database at a service that keeps a table store's catalogue, and the way in.
 
-    ``service`` is the service's name in lower case, such as ``motherduck``.
+    ``service`` is the :attr:`CatalogueService.name` of the service.
     ``share_files`` gives the service the keys of the bucket the files are in, so
     that it can read the tables itself.
     """
@@ -376,8 +394,12 @@ class MovableCatalogueStore(Protocol):
     """Optional table-store capability: a service can keep its catalogue, and give it back.
 
     The tables stay the same, with their history, and their files stay where they are
-    (``phlo storage use motherduck``).
+    (``phlo storage use NAME``, with the name of one of :meth:`catalogue_services`).
     """
+
+    def catalogue_services(self) -> Sequence[CatalogueService]:
+        """The services that can keep the catalogue."""
+        ...
 
     def catalogue_home(self) -> CatalogueHome | None:
         """Where the catalogue is, when a service keeps it."""

@@ -15,6 +15,7 @@ import { Fold } from '@/components/ui/fold'
 import { Heading } from '@/components/ui/heading'
 import { Said } from '@/components/ui/notice'
 import { SidePanel } from '@/components/ui/side'
+import { IfPage } from '@/components/phlo/if-page'
 import type { CellState, NotebookCell } from '@/lib/notebook'
 import type {
   LineageAsset,
@@ -105,13 +106,15 @@ function Reads({ env, reads }: { env: string; reads: ReadonlyArray<string> }) {
                   <span className="block truncate">{table}</span>
                 )}
                 {asset?.transform ? (
-                  <Link
-                    to="/models"
-                    search={{ env, model: asset.id }}
-                    className="font-sans"
-                  >
-                    Wrong numbers? Fix them at the source
-                  </Link>
+                  <IfPage name="models">
+                    <Link
+                      to="/models"
+                      search={{ env, model: asset.id }}
+                      className="font-sans"
+                    >
+                      Wrong numbers? Fix them at the source
+                    </Link>
+                  </IfPage>
                 ) : null}
               </li>
             )

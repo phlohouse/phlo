@@ -14,9 +14,11 @@ import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { chooseDomains, useChosenDomains } from '@/lib/domains'
 import { servicesNow, troubled } from '@/lib/services'
+import { lacks, readSourceKinds } from '@/lib/source-kinds'
 import { linesOf, runningShort } from '@/lib/system-health'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
 import { useNarrow } from '@/lib/use-narrow'
+import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { are, counted, number, tableName } from '@/lib/words'
@@ -54,6 +56,7 @@ import {
   usePicked,
 } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
+import { IfPage } from '@/components/phlo/if-page'
 import type { Steps } from '@/components/activity/cause'
 import type { HomeView, Problem } from '@/lib/home'
 import type { Activity, FailureReason, Upcoming } from '@/lib/data/api/activity'
@@ -97,7 +100,7 @@ export const Route = createFileRoute('/_app/')({
 })
 
 function HomePage() {
-  const { env, activity, services, health, workspaceFeatures } =
+  const { env, activity, services, health } =
     getRouteApi('/_app').useLoaderData()
   const { host } = Route.useLoaderData()
   const { ask } = Route.useSearch()
@@ -139,7 +142,6 @@ function HomePage() {
           activity={activity}
           services={services}
           health={health}
-          canAsk={workspaceFeatures?.query !== false}
         />
       )}
       {alerts}
@@ -177,6 +179,7 @@ function NewProject({
   health: HostHealth | null
 }) {
   useRefresh(30)
+  const kinds = useRead(['source-kinds'], readSourceKinds)
   const short = health ? runningShort(health) : []
   const described = activity.tables.total
   return (
@@ -200,7 +203,12 @@ function NewProject({
         }
       />
       <PageBody>
-        <Start env={env} />
+        {kinds.pending ? null : (
+          <Start
+            env={env}
+            files={!(kinds.value && lacks(kinds.value, 'csv-table'))}
+          />
+        )}
         {described ? (
           <p className="m-0 text-[13px] text-text-3">
             Your project already describes {counted(described, 'table')} that{' '}
@@ -264,13 +272,11 @@ function Home({
   activity,
   services,
   health,
-  canAsk,
 }: {
   env: Env
   activity: Activity
   services: Services | null
   health: HostHealth | null
-  canAsk: boolean
 }) {
   const { approvals, upcoming, seen, host } = Route.useLoaderData()
   const { pick } = Route.useSearch()
@@ -392,7 +398,7 @@ function Home({
         meta={homeTitle(view, down, short)}
         actions={
           <>
-            {canAsk ? (
+            <IfPage name="query">
               <Link
                 to="/query"
                 search={{ env }}
@@ -400,7 +406,7 @@ function Home({
               >
                 <SquareTerminalIcon /> Write a query
               </Link>
-            ) : null}
+            </IfPage>
             <Link to="/sources" search={{ env }} className={buttonVariants()}>
               <PlusIcon /> Add data
             </Link>
@@ -751,7 +757,11 @@ function ApprovalPane({
         title="A load is waiting for approval"
         {...steps}
         actions={
-          <Link to="/branches" search={{ env }} className={buttonVariants()}>
+          <Link
+            to="/checked-first"
+            search={{ env }}
+            className={buttonVariants()}
+          >
             Review it
           </Link>
         }

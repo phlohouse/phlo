@@ -29,6 +29,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/menu'
 import { Block, Pane, PickHeader } from '@/components/ui/split'
 import { SideList, SidePanel, SideSection } from '@/components/ui/side'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { IfPage } from '@/components/phlo/if-page'
+import { requirePage } from '@/lib/capability-pages'
 import type { ModelIdeas } from '@/components/ask/suggested-models'
 import type { PickedModel } from '@/lib/data/api/models'
 import type { ModelSource } from '@/lib/data/api/transform'
@@ -51,7 +53,8 @@ export const Route = createFileRoute('/_app/models')({
     ideas: z.literal(true).optional().catch(undefined),
   }),
   loaderDeps: ({ search: { env, model, tab } }) => ({ env, model, tab }),
-  loader: async ({ deps: { env, model, tab } }) => {
+  loader: async ({ deps: { env, model, tab }, context }) => {
+    requirePage('models', context)
     const page = await getModelsPage({ data: { env, model } })
     const detail =
       page.picked && (tab === 'columns' || tab === 'checks')
@@ -103,13 +106,18 @@ function ModelsPage() {
           className="m-4 @two/page:m-6"
           title="No models yet"
           action={
-            <Link to="/query" search={{ env }}>
-              Write a query
-            </Link>
+            <IfPage name="query">
+              <Link to="/query" search={{ env }}>
+                Write a query
+              </Link>
+            </IfPage>
           }
         >
-          A model is a query that phlo keeps as a table. Write one on the Query
-          page and choose “Make it a table”. {page.trouble}
+          A model is a query that phlo keeps as a table.{' '}
+          <IfPage name="query">
+            Write one on the Query page and choose “Make it a table”.{' '}
+          </IfPage>
+          {page.trouble}
         </EmptyState>
       </>
     )

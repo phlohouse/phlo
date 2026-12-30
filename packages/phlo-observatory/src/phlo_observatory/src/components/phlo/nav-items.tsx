@@ -6,49 +6,53 @@ import {
   SquareTerminalIcon,
   WorkflowIcon,
 } from 'lucide-react'
+import { addedPage } from '@/lib/added-pages'
 import type { LucideIcon } from 'lucide-react'
+import type { CapabilityPage, CapabilityPageName } from '@/lib/capability-pages'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 import type { WorkspaceFeatures } from '@/lib/data/api/settings'
 
-export type NavPage = {
+type OwnAddress =
+  | '/'
+  | '/requests'
+  | '/assets'
+  | '/sources'
+  | '/data-products'
+  | '/metrics'
+  | '/reports'
+  | '/map'
+  | '/connect'
+  | '/query'
+  | '/notebooks'
+  | '/models'
+  | '/changes'
+  | '/branches'
+  | '/terminal'
+  | '/runs'
+  | '/checked-first'
+  | '/incidents'
+  | '/jobs'
+  | '/logs'
+  | '/services'
+  | '/system-health'
+  | '/tools'
+  | '/backups'
+  | '/storage'
+  | '/upgrades'
+  | '/people'
+  | '/personal-data'
+  | '/passwords'
+  | '/settings/audit-log'
+  | '/settings'
+
+export type NavPage<TAddress extends string = string> = {
   label: string
-  to:
-    | '/'
-    | '/requests'
-    | '/assets'
-    | '/sources'
-    | '/data-products'
-    | '/metrics'
-    | '/reports'
-    | '/map'
-    | '/connect'
-    | '/query'
-    | '/notebooks'
-    | '/models'
-    | '/changes'
-    | '/branches'
-    | '/terminal'
-    | '/runs'
-    | '/incidents'
-    | '/jobs'
-    | '/logs'
-    | '/services'
-    | '/system-health'
-    | '/tools'
-    | '/backups'
-    | '/storage'
-    | '/upgrades'
-    | '/people'
-    | '/personal-data'
-    | '/passwords'
-    | '/settings/audit-log'
-    | '/settings'
-    | '/extensions/$name'
-  /** The extension a page belongs to. */
-  extension?: string
+  to: TAddress
   /** Pages that are not in the menu themselves but belong under this one. */
   covers?: Array<string>
   feature?: keyof WorkspaceFeatures
+  /** Only where something installed can fill it. */
+  capability?: CapabilityPageName
 }
 
 export type NavAreaId = 'home' | 'data' | 'build' | 'runs' | 'lakehouse'
@@ -60,8 +64,9 @@ export type NavArea = {
   /** Pages that belong to the area, and to none of its pages in the menu. */
   covers?: string
 }
+type OwnArea = NavArea & { pages: Array<NavPage<OwnAddress>> }
 
-const areas: Array<NavArea> = [
+const areas: Array<OwnArea> = [
   {
     id: 'home',
     label: 'Home',
@@ -77,14 +82,14 @@ const areas: Array<NavArea> = [
     Icon: DatabaseIcon,
     pages: [
       { label: 'Tables', to: '/assets', covers: ['/file-tables'] },
-      { label: 'Sources', to: '/sources', covers: ['/workbooks'] },
+      { label: 'Sources', to: '/sources' },
       {
         label: 'Data products',
         to: '/data-products',
         feature: 'dataProducts',
       },
       { label: 'Metrics', to: '/metrics', feature: 'metrics' },
-      { label: 'Reports', to: '/reports', feature: 'reports' },
+      { label: 'Reports', to: '/reports', capability: 'reports' },
       { label: 'Map', to: '/map' },
       { label: 'Connect', to: '/connect' },
     ],
@@ -93,12 +98,13 @@ const areas: Array<NavArea> = [
     id: 'build',
     label: 'Build',
     Icon: SquareTerminalIcon,
+    covers: '/staging',
     pages: [
-      { label: 'Query', to: '/query', feature: 'query' },
-      { label: 'Notebooks', to: '/notebooks', feature: 'notebooks' },
-      { label: 'Models', to: '/models', feature: 'transform' },
-      { label: 'Changes', to: '/changes', feature: 'transform' },
-      { label: 'Branches', to: '/branches', covers: ['/staging'] },
+      { label: 'Query', to: '/query', capability: 'query' },
+      { label: 'Notebooks', to: '/notebooks', capability: 'notebooks' },
+      { label: 'Models', to: '/models', capability: 'models' },
+      { label: 'Changes', to: '/changes', capability: 'changes' },
+      { label: 'Branches', to: '/branches', capability: 'branches' },
       { label: 'Terminal', to: '/terminal' },
     ],
   },
@@ -108,6 +114,11 @@ const areas: Array<NavArea> = [
     Icon: WorkflowIcon,
     pages: [
       { label: 'All runs', to: '/runs' },
+      {
+        label: 'Checked first',
+        to: '/checked-first',
+        capability: 'checked_first',
+      },
       { label: 'Incidents', to: '/incidents' },
       { label: 'Jobs and schedules', to: '/jobs' },
       { label: 'Logs', to: '/logs' },
@@ -134,32 +145,43 @@ const areas: Array<NavArea> = [
   },
 ]
 
-/** The menu for a workspace: its switched-on features, and pages that extensions add to Data. */
+/** The menu for a project: what is switched on, what it can do, and the pages of packages. */
 export function navAreas(
-  features?: WorkspaceFeatures,
-  extensions: Array<InstalledExtension> = [],
+  features: WorkspaceFeatures,
+  extensions: Array<InstalledExtension>,
+  capabilityPages: Array<CapabilityPage>,
 ): Array<NavArea> {
+  const there = new Set(capabilityPages.map(({ page }) => page))
   const added = extensions
-    .filter((extension) =>
-      (extension.manifest.ui?.routes ?? []).some((route) =>
-        Boolean(route.module),
-      ),
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ manifest }) =>
+      (manifest.ui?.nav ?? []).filter(({ to }) => addedPage(extensions, to)),
     )
-    .flatMap((extension) =>
-      (extension.manifest.ui?.nav ?? []).map((item): NavPage => ({
-        label: item.title,
-        to: '/extensions/$name',
-        extension: extension.name,
-      })),
-    )
+  // A page of a package that is not in the menu can belong to one that is.
+  const covered = extensions
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ manifest }) => manifest.ui?.routes ?? [])
+  const covering = (page: NavPage): NavPage => {
+    const more = covered.filter(({ under: to }) => to === page.to)
+    return more.length
+      ? {
+          ...page,
+          covers: [...(page.covers ?? []), ...more.map(({ path }) => path)],
+        }
+      : page
+  }
   return areas.map((area) => ({
     ...area,
     pages: [
       ...area.pages.filter(
-        (page) => !page.feature || !features || features[page.feature],
+        ({ feature, capability }) =>
+          (!feature || features[feature]) &&
+          (!capability || there.has(capability)),
       ),
-      ...(area.id === 'data' ? added : []),
-    ],
+      ...added
+        .filter((item) => item.area === area.id)
+        .map(({ title, to }): NavPage => ({ label: title, to })),
+    ].map(covering),
   }))
 }
 
@@ -167,9 +189,6 @@ const under = (pathname: string, path: string) =>
   path === '/'
     ? pathname === '/'
     : pathname === path || pathname.startsWith(`${path}/`)
-
-export const pageKey = (page: NavPage) =>
-  [page.to, page.extension].filter(Boolean).join('#')
 
 /** Where someone is in the menu: the page whose address fits best, and its area. */
 export function currentPage(
@@ -179,12 +198,9 @@ export function currentPage(
   let best: { area: NavAreaId; page: string; fit: number } | null = null
   for (const area of menu)
     for (const page of area.pages) {
-      const address = page.extension
-        ? `/extensions/${encodeURIComponent(page.extension)}`
-        : page.to
-      for (const path of [address, ...(page.covers ?? [])]) {
+      for (const path of [page.to, ...(page.covers ?? [])]) {
         if (under(pathname, path) && path.length > (best?.fit ?? 0))
-          best = { area: area.id, page: pageKey(page), fit: path.length }
+          best = { area: area.id, page: page.to, fit: path.length }
       }
     }
   if (best) return { area: best.area, page: best.page }

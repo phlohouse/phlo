@@ -111,13 +111,25 @@ def test_extension_manifests_assets_and_settings_are_served_from_v1(extension):
     assert client.get("/api/v1/extensions?env=prod").status_code == 400
 
 
-def test_extension_reads_keep_legacy_authorization_actions(extension):
+def test_everyone_who_signed_in_gets_the_pages_of_packages(extension):
     viewer = authenticated_client("viewer")
-    # Manifests and assets are admin reads; settings are settings reads, as on the legacy routes.
-    assert viewer.get("/api/v1/extensions").status_code == 403
-    assert viewer.get("/api/v1/extensions/demo/assets/js/main.js").status_code == 403
+    assert viewer.get("/api/v1/extensions").status_code == 200
+    assert viewer.get("/api/v1/extensions/demo/assets/js/main.js").status_code == 200
     assert viewer.get("/api/v1/extensions/demo/settings").status_code == 200
-    assert TestClient(app).get("/api/v1/extensions/demo/settings").status_code == 401
+    for path in ("", "/demo/assets/js/main.js", "/demo/settings"):
+        assert TestClient(app).get(f"/api/v1/extensions{path}").status_code == 401
+
+
+def test_a_package_that_an_administrator_switched_off_says_so(extension, monkeypatch):
+    client = authenticated_client("viewer")
+    assert [item["enabled"] for item in client.get("/api/v1/extensions").json()["items"]] == [True]
+
+    monkeypatch.setattr(
+        extensions,
+        "get_operational_settings",
+        lambda: SimpleNamespace(disabled_extensions="other, demo"),
+    )
+    assert [item["enabled"] for item in client.get("/api/v1/extensions").json()["items"]] == [False]
 
 
 # --- Operations -------------------------------------------------------------

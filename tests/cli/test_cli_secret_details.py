@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -225,3 +226,26 @@ def test_a_secret_for_a_service_that_is_not_here_is_left_out(
     names = [secret["name"] for secret in _details()["secrets"]]
     assert "DB_PASSWORD" in names and "MY_KEY" in names
     assert "HASH" not in names
+
+
+def test_the_vaults_are_those_that_installed_packages_bring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def backend(name: str, load: Any) -> Any:
+        return SimpleNamespace(name=name, load=load)
+
+    def broken() -> None:
+        raise ImportError("half installed")
+
+    def vaults() -> list[str]:
+        return secret_overview.where_kept(tmp_path / ".phlo")["vaults"]
+
+    installed: list[Any] = []
+    monkeypatch.setattr(secret_overview, "entry_points", lambda group: installed)
+    assert vaults() == []
+    installed += [
+        backend("shed", lambda: lambda: SimpleNamespace(metadata={"compatible": ["The Shed"]})),
+        backend("attic", lambda: SimpleNamespace(read=None)),
+        backend("broken", broken),
+    ]
+    assert vaults() == ["attic", "The Shed"]

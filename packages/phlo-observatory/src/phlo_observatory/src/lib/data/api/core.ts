@@ -59,6 +59,7 @@ export const nothingKnown = (env: string): Known => ({
     selected: env,
     timezone: 'UTC',
     audited: false,
+    capability_pages: [],
     promotion_source_environment: null,
   },
   shell: {
@@ -66,7 +67,6 @@ export const nothingKnown = (env: string): Known => ({
     availability: null,
     extensions: [],
     workspaceFeatures: defaultWorkspaceFeatures,
-    disabledExtensions: [],
     activity: null,
     services: null,
     health: null,
@@ -109,6 +109,22 @@ export const getEnvironments = createServerFn({ method: 'GET' })
               .optional(),
             timezone: z.string(),
             audited: z.boolean(),
+            capability_pages: z.array(
+              z.object({
+                page: z.enum([
+                  'branches',
+                  'staging',
+                  'checked_first',
+                  'reports',
+                  'query',
+                  'notebooks',
+                  'models',
+                  'changes',
+                ]),
+                provider: z.string().nullable(),
+                actions: z.array(z.string()),
+              }),
+            ),
           }),
         ),
         phloApi(
@@ -203,17 +219,16 @@ export const getShell = createServerFn({ method: 'GET' })
       optionalPermittedRead(readHostHealth(env, false)),
       optionalPermittedRead(readWaiting(env)),
     ])
-    const featureState =
+    const workspaceFeatures =
       adminSettings.state === 'available'
-        ? decodeWorkspaceFeatureState(adminSettings.data.values)
-        : { features: defaultWorkspaceFeatures, disabledExtensions: [] }
+        ? decodeWorkspaceFeatureState(adminSettings.data.values).features
+        : defaultWorkspaceFeatures
     return {
       env,
       availability:
         availability.state === 'available' ? availability.data : null,
       extensions: extensions.state === 'available' ? extensions.data.items : [],
-      workspaceFeatures: featureState.features,
-      disabledExtensions: featureState.disabledExtensions,
+      workspaceFeatures,
       activity: activity.state === 'available' ? activity.data : null,
       services:
         serviceList.state === 'available' ? serviceList.data.items : null,

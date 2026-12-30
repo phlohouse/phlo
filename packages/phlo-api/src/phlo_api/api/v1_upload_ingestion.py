@@ -7,15 +7,14 @@ import hashlib
 import json
 from contextlib import asynccontextmanager
 from typing import Any, Literal
-from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
+from phlo.capabilities.table_branches import BranchPoint
 from phlo.operations.csv_upload import csv_output_columns
 from phlo.pipeline_authoring import create_pipeline_with_provider
 from pydantic import Field
 
 from phlo_api.api import v1_assets
-from phlo_api.api import v1_branches as branches
 from phlo_api.api import v1_uploads as uploads
 from phlo_api.api.operation_controls import (
     audit_operation,
@@ -46,11 +45,13 @@ from phlo_api.observatory_api.observatory_durable_state import load_collection, 
 from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, enforce_http_operation
 from phlo_api.sql_access import access_of
+from phlo_api.table_branches import branch_point, require_branches, told
 from phlo_api.v1_contract import Environment, WireModel
 
 router = APIRouter(tags=["v1 CSV loads to a private copy"])
 _COLLECTION = "v1_csv_candidates"
 _LOCK = asyncio.Lock()
+_MOST_TABLES = 10_000
 
 
 @asynccontextmanager
@@ -282,12 +283,12 @@ async def _permission(request: Request, name: str, **params: str) -> None:
 
 
 async def _head(ref: str) -> str:
-    reference = await branches._reference(ref)
-    if not reference or reference.get("type") != "BRANCH" or not reference.get("hash"):
+    point = await branch_point(ref)
+    if point is None or point.kind != "BRANCH":
         raise ConflictError(
             "The reference of the private copy is missing or is not a writable branch."
         )
-    return reference["hash"]
+    return point.revision
 
 
 async def _assert_head(receipt: CandidateReceipt) -> None:
@@ -327,17 +328,14 @@ def _base_table_exists(receipt: CandidateReceipt) -> str:
 
 
 async def _table_exists(ref: str, table: str) -> bool:
-    entries = await branches._nessie(
-        "GET", f"/api/v1/trees/tree/{quote(ref, safe='')}/entries", params={"maxRecords": 10000}
+    found = await told(
+        require_branches().tables(BranchPoint(ref, await _head(ref)), limit=_MOST_TABLES)
     )
-    if not isinstance(entries, dict) or entries.get("hasMore"):
+    if not found.complete:
         raise BackendUnavailableError(
             "Cannot verify the complete table inventory of the private copy."
         )
-    return any(
-        entry.get("name", {}).get("elements") == ["bronze", table]
-        for entry in entries.get("entries", [])
-    )
+    return any(item.name == f"bronze.{table}" for item in found.items)
 
 
 async def _new_relation(ref: str, table: str) -> None:

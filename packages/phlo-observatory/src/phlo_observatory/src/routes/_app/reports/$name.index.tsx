@@ -42,6 +42,7 @@ import { ago, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { errorWords } from '@/lib/words'
+import { requirePage } from '@/lib/capability-pages'
 import type { Report } from '@/lib/data/api/reports'
 import type { TableAbout } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
@@ -53,10 +54,13 @@ export const Route = createFileRoute('/_app/reports/$name/')({
     details: z.boolean().optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: async ({ params, deps }) => ({
-    report: await getReport({ data: { env: deps.env, name: params.name } }),
-    now: new Date().toISOString(),
-  }),
+  loader: async ({ params, deps, context }) => {
+    requirePage('reports', context)
+    return {
+      report: await getReport({ data: { env: deps.env, name: params.name } }),
+      now: new Date().toISOString(),
+    }
+  },
   head: ({ loaderData, params }) => ({
     meta: [
       { title: `${loaderData?.report.summary.title ?? params.name} · phlo` },

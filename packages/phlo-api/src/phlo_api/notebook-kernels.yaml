@@ -10,7 +10,7 @@ tool:
     does: Run SQL and Python side by side on one page, and keep the working next to the answer.
     group: look
     shows: >-
-        The page Notebooks, under Build, can run Python. Before you add this, it only shows notebooks.
+        Notebooks is a page under Build.
     keeps: Your notebooks stay in the project's notebooks folder.
     add_as: notebooks
     opens: /notebooks

@@ -28,10 +28,11 @@ import { Kbd } from '@/components/ui/separator'
 import { Said } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { BareInput } from '@/components/ui/input'
+import { leadsTo } from '@/lib/added-pages'
+import { useCan } from '@/lib/capability-pages'
 import { usePanes } from '@/lib/panes/context'
 import { shutWords } from '@/lib/web-pages'
 import { useActionPermission } from './action-availability'
-import { pageKey } from './nav-items'
 import type { NavigateOptions } from '@tanstack/react-router'
 import type { NavArea } from './nav-items'
 import type { Env } from '@/lib/data/types'
@@ -181,7 +182,7 @@ function buildCommands(
     ...actions,
     ...menu.flatMap((area) =>
       area.pages.map((page): Cmd => ({
-        id: pageKey(page),
+        id: page.to,
         group: 'Pages',
         label: page.label,
         hint: area.pages.length > 1 ? area.label : undefined,
@@ -190,12 +191,7 @@ function buildCommands(
             <area.Icon className="size-3.5" />
           </span>
         ),
-        run: (nav) =>
-          nav({
-            to: page.to,
-            params: page.extension ? { name: page.extension } : undefined,
-            search: { env },
-          }),
+        run: (nav) => nav(leadsTo(page.to, { env })),
       })),
     ),
   ]
@@ -344,7 +340,8 @@ function CommandPalette({
   onOpenChange: (o: boolean) => void
 }) {
   const navigate = useNavigate()
-  const canBranch = useActionPermission('v1_branch_create').allowed
+  const mayBranch = useActionPermission('v1_branch_create').allowed
+  const canBranch = useCan('branches')('create') && mayBranch
   const { state: helper, shows: canAsk } = useAssistant()
   const canSetUp = helper?.enabled === false
   const [q, setQ] = React.useState('')

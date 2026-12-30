@@ -49,6 +49,8 @@ import { Said } from '@/components/ui/notice'
 import { ListPad } from '@/components/ui/split'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useStartedRuns } from '@/lib/use-started-runs'
+import { IfPage } from '@/components/phlo/if-page'
+import { useCapabilityPage } from '@/lib/capability-pages'
 import type { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
 import type { z } from 'zod'
 import type { AssetKind } from '@/lib/data/api/tables'
@@ -111,6 +113,7 @@ export function TableActions({
   const why = notLoaded(page)
   const loads = !why
   const mayTurnOff = useMayTurnOff() && !asset.is_source
+  const hasModels = Boolean(useCapabilityPage('models'))
   const openIt = compact ? (
     <Link
       to="/assets/$assetId"
@@ -171,7 +174,7 @@ export function TableActions({
           >
             <PlusIcon className="size-4" /> Add a check
           </DropdownMenuItem>
-          {asset.transform ? (
+          {asset.transform && hasModels ? (
             <DropdownMenuItem
               onClick={() =>
                 void navigate({
@@ -208,18 +211,20 @@ export function TableActions({
       >
         <RotateCwIcon /> Update now
       </Button>
-      <Link
-        to="/query"
-        search={{
-          env,
-          sql: asset.relation
-            ? `select *\nfrom ${inSql(asset.relation)}\nlimit 100`
-            : undefined,
-        }}
-        className={buttonVariants()}
-      >
-        <CodeIcon /> Open in Query
-      </Link>
+      <IfPage name="query">
+        <Link
+          to="/query"
+          search={{
+            env,
+            sql: asset.relation
+              ? `select *\nfrom ${inSql(asset.relation)}\nlimit 100`
+              : undefined,
+          }}
+          className={buttonVariants()}
+        >
+          <CodeIcon /> Open in Query
+        </Link>
+      </IfPage>
     </>
   )
 }

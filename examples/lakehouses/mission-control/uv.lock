@@ -2624,7 +2624,6 @@ requires-dist = [
     { name = "phlo-alerting", marker = "extra == 'alerting'", editable = "../../../packages/phlo-alerting" },
     { name = "phlo-iceberg", marker = "extra == 'iceberg'", editable = "../../../packages/phlo-iceberg" },
     { name = "phlo-nessie", marker = "extra == 'nessie'", editable = "../../../packages/phlo-nessie" },
-    { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
@@ -2632,7 +2631,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["alerting", "dev", "iceberg", "postgres", "nessie", "observatory"]
+provides-extras = ["alerting", "dev", "iceberg", "postgres", "nessie"]
 
 [[package]]
 name = "phlo-dlt"
@@ -2775,14 +2774,13 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "marshmallow", specifier = ">=3.18,<4" },
     { name = "phlo", editable = "../../../" },
-    { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
     { name = "pynessie", specifier = ">=0.67.0,<0.68" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "requests", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "observatory", "trino"]
+provides-extras = ["dev", "trino"]
 
 [[package]]
 name = "phlo-observatory"
@@ -2824,14 +2822,13 @@ requires-dist = [
     { name = "pandas", specifier = ">=2.3.3" },
     { name = "pandera", specifier = ">=0.26.1" },
     { name = "phlo", editable = "../../../" },
-    { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-trino", marker = "extra == 'trino'", editable = "../../../packages/phlo-trino" },
     { name = "pyarrow", specifier = ">=21.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "rich", specifier = ">=14.2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
-provides-extras = ["dev", "dlt", "observatory", "trino"]
+provides-extras = ["dev", "dlt", "trino"]
 
 [[package]]
 name = "phlo-postgres"
@@ -2886,7 +2883,6 @@ dependencies = [
 requires-dist = [
     { name = "pandas", specifier = ">=2.0.0" },
     { name = "phlo", editable = "../../../" },
-    { name = "phlo-observatory", marker = "extra == 'observatory'", editable = "../../../packages/phlo-observatory" },
     { name = "phlo-postgres", marker = "extra == 'postgres'", editable = "../../../packages/phlo-postgres" },
     { name = "psycopg2-binary", specifier = ">=2.9.11" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
@@ -2894,7 +2890,7 @@ requires-dist = [
     { name = "sqlglot", specifier = ">=30.2.1,<31" },
     { name = "trino", specifier = ">=0.341.0" },
 ]
-provides-extras = ["dev", "observatory", "postgres"]
+provides-extras = ["dev", "postgres"]
 
 [[package]]
 name = "platformdirs"

@@ -28,6 +28,8 @@ const secretsSchema = z.object({
     readable: z.boolean(),
     problem: z.string().nullable(),
     key_file: z.string(),
+    // What the installed packages can keep them in instead.
+    vaults: z.array(z.string()),
     // How many keys open them, once they are encrypted.
     people: z.number().optional(),
   }),

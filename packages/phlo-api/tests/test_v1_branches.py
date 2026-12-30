@@ -11,8 +11,16 @@ from urllib.parse import unquote
 import pytest
 from fastapi.testclient import TestClient
 from phlo.capabilities import AuthorizationDecision, AuthPrincipal, Principal
+from phlo.capabilities.table_branches import (
+    BranchCommit,
+    BranchedColumn,
+    BranchResult,
+    ColumnDifference,
+)
+from phlo_nessie.branch_columns import ChosenColumns
+from phlo_nessie.table_branches import NessieBranches
 
-from phlo_api import security_manifest
+from phlo_api import security_manifest, table_branches
 from phlo_api.api import v1_branches, v1_jobs
 from phlo_api.api.operation_controls import NothingChanged
 from phlo_api.main import app
@@ -154,7 +162,7 @@ def branch_api(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, l
             }
         raise AssertionError(f"Unexpected Nessie request: {method} {path}")
 
-    monkeypatch.setattr(v1_branches, "_nessie", nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
     return TestClient(app), calls
 
 
@@ -211,7 +219,7 @@ def test_branch_diff_says_what_the_source_would_change(
     branch_api, monkeypatch, on_source, on_target, status
 ) -> None:
     client, _calls = branch_api
-    original = v1_branches._nessie
+    original = NessieBranches._ask
 
     async def nessie(method, path, **kwargs):
         if "/diff/" in path:
@@ -219,7 +227,7 @@ def test_branch_diff_says_what_the_source_would_change(
             return {"diffs": [{"key": key, "from": on_source, "to": on_target}]}
         return await original(method, path, **kwargs)
 
-    monkeypatch.setattr(v1_branches, "_nessie", nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
     response = client.get("/api/v1/branches/prod-feature/diff?env=prod&target=main")
 
     assert [item["status"] for item in response.json()["items"]] == [status]
@@ -237,15 +245,8 @@ def test_branch_diff_starts_where_the_branch_split_off(branch_api) -> None:
     assert asked.endswith(f"/diff/prod-feature@{comparison['merge_base']}")
 
 
-def _commit(name: str, *parents: str) -> v1_branches.BranchCommit:
-    return v1_branches.BranchCommit(
-        hash=name,
-        parent_hashes=list(parents),
-        message=None,
-        author=None,
-        committer=None,
-        committed_at=None,
-    )
+def _commit(name: str, *parents: str) -> BranchCommit:
+    return BranchCommit(revision=name, parents=parents)
 
 
 def test_a_merged_branch_has_nothing_new_until_it_changes_again() -> None:
@@ -258,13 +259,6 @@ def test_a_merged_branch_has_nothing_new_until_it_changes_again() -> None:
     assert split(branch, main) == v1_branches._Split(0, 1, merged=True)
     assert split([_commit("b3", "b2"), *branch], main) == v1_branches._Split(1, 1, merged=True)
     assert split([_commit("other")], main) is None
-
-
-def test_a_commit_names_the_person_that_nessie_lists_as_its_author() -> None:
-    author = v1_branches._author
-    assert author({"authors": ["maya@example.com"], "committer": ""}) == "maya@example.com"
-    assert author({"author": "maya@example.com"}) == "maya@example.com"
-    assert author({"authors": []}) is None
 
 
 def test_branch_diff_and_ahead_behind_use_the_selected_heads(branch_api) -> None:
@@ -329,11 +323,12 @@ def test_nessie_history_uses_three_v2_pages_and_public_cursors(monkeypatch) -> N
             "token": str(end) if end < len(commits) else None,
         }
 
-    monkeypatch.setattr(v1_branches, "_nessie", nessie)
-    history = asyncio.run(v1_branches._history("release_candidate", "pinned-head", limit=250))
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
+    monkeypatch.setattr(v1_branches, "_HISTORY_LIMIT", 250)
     branch = v1_branches.BranchReference(
         env="prod", name="release_candidate", type="BRANCH", hash="pinned-head", protected=False
     )
+    history = asyncio.run(v1_branches._history(branch))
     first, cursor = v1_branches._commit_page(
         history, after=None, limit=100, env="prod", branch=branch
     )
@@ -346,34 +341,8 @@ def test_nessie_history_uses_three_v2_pages_and_public_cursors(monkeypatch) -> N
 
     assert [len(request) for request in requests] == [2, 3, 3]
     assert [len(page) for page in (first, second, third)] == [100, 100, 50]
-    assert [item.hash for item in first + second + third] == commits
+    assert [item.revision for item in first + second + third] == commits
     assert cursor is None
-
-
-@pytest.mark.parametrize("failure", ["repeated_cursor", "duplicate_commit"])
-def test_nessie_history_rejects_repeated_page_state(monkeypatch, failure: str) -> None:
-    calls = 0
-
-    async def nessie(method, path, *, params=None, body=None, allow_not_found=False):
-        nonlocal calls
-        calls += 1
-        return {
-            "logEntries": [
-                {
-                    "commitMeta": {
-                        "hash": "same"
-                        if failure == "duplicate_commit" and calls > 1
-                        else f"page-{calls}"
-                    }
-                }
-            ],
-            "hasMore": True,
-            "token": "loop" if failure == "repeated_cursor" else str(calls),
-        }
-
-    monkeypatch.setattr(v1_branches, "_nessie", nessie)
-    with pytest.raises(v1_branches.BadGatewayError):
-        asyncio.run(v1_branches._history("feature", "pinned", limit=10))
 
 
 def test_branch_self_comparison_is_pinned_and_zero_ahead_behind(branch_api) -> None:
@@ -412,7 +381,7 @@ def test_nessie_outage_is_not_reported_as_an_empty_ref_list(
     async def unavailable(*args, **kwargs):
         raise v1_branches.BackendUnavailableError("Nessie is unavailable.")
 
-    monkeypatch.setattr(v1_branches, "_nessie", unavailable)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(unavailable))
     response = client.get("/api/v1/branches/refs?env=prod")
 
     assert response.status_code == 503
@@ -522,7 +491,7 @@ def test_branch_rebase_cleans_temporary_ref_when_backend_rejects(
 
     client, calls = branch_api
     _enable_branch_mutations(monkeypatch)
-    nessie = v1_branches._nessie
+    nessie = NessieBranches._ask
 
     async def rejecting_nessie(method, path, **kwargs):
         if (failure == "transplant" and path.endswith("/history/transplant")) or (
@@ -531,7 +500,7 @@ def test_branch_rebase_cleans_temporary_ref_when_backend_rejects(
             raise HTTPException(status_code=409, detail="Concurrent update")
         return await nessie(method, path, **kwargs)
 
-    monkeypatch.setattr(v1_branches, "_nessie", rejecting_nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(rejecting_nessie))
     response = client.post(
         "/api/v1/branches/prod-feature/rebase?env=prod",
         headers={"Idempotency-Key": f"rebase-rejected-{failure}"},
@@ -677,7 +646,7 @@ def test_merge_rejects_a_stale_expected_head_before_running_checks(
 def test_a_store_without_branches_says_so(branch_api, monkeypatch: pytest.MonkeyPatch) -> None:
     client, calls = branch_api
     _enable_branch_mutations(monkeypatch)
-    monkeypatch.setattr(v1_branches, "tables_have_branches", lambda: False)
+    monkeypatch.setattr(table_branches, "project_branches", lambda: None)
 
     created = client.post(
         "/api/v1/branches?env=prod",
@@ -808,13 +777,18 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
     async def passing_checks(**kwargs):
         return _passing_checks()
 
+    modes = ({"key": {"elements": ["sales", "orders"]}, "resolvedContent": {"id": "chosen"}},)
+    chosen = ChosenColumns(NessieBranches("http://nessie.invalid"), (), modes)
+
+    async def content(_self, _at, _table):
+        return {"id": "chosen"}
+
+    monkeypatch.setattr(NessieBranches, "content", content)
+
     async def trial_with_decisions(**kwargs):
         return (
-            {"wasSuccessful": True, "wasApplied": False, "details": []},
-            SimpleNamespace(
-                key_merge_modes=({"key": {"elements": ["sales", "orders"]}},),
-                cleanup=cleanup,
-            ),
+            BranchResult(succeeded=True, applied=False),
+            chosen,
             [
                 SimpleNamespace(
                     id="decision-1",
@@ -824,15 +798,8 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
             ],
         )
 
-    async def verify(**kwargs):
-        return None
-
-    async def cleanup(_nessie):
-        return None
-
     monkeypatch.setattr(v1_branches, "_premerge_checks", passing_checks)
-    monkeypatch.setattr(v1_branches, "_trial_merge_with_resolutions", trial_with_decisions)
-    monkeypatch.setattr(v1_branches, "verify_schema_resolutions", verify)
+    monkeypatch.setattr(v1_branches, "_trial_merge", trial_with_decisions)
     from phlo_api.api import v1_admin_identity
 
     consumed = []
@@ -877,7 +844,7 @@ def test_signed_schema_merge_binds_the_signature_to_durable_decisions(
     ][-1]
     assert applied_request[3]["isDryRun"] is False
     assert "dryRun" not in applied_request[3]
-    assert applied_request[3]["keyMergeModes"] == [{"key": {"elements": ["sales", "orders"]}}]
+    assert applied_request[3]["keyMergeModes"] == list(modes)
     # The merge commit names the person who merged and the signature it consumed.
     commit_meta = applied_request[3]["commitMeta"]
     assert commit_meta["message"] == "Resolve the reviewed schema conflict"
@@ -892,31 +859,17 @@ def test_branch_schema_diff_binds_observed_scoped_heads(branch_api, monkeypatch)
     client, _ = branch_api
     observed = []
 
-    async def read(**kwargs):
-        observed.append(kwargs)
-        return [
-            {
-                "name": "potency",
-                "source": {
-                    "name": "potency",
-                    "field_id": 1,
-                    "type": "double",
-                    "required": False,
-                    "doc": None,
-                },
-                "target": None,
-            }
-        ]
+    async def read(_self, source, target, table):
+        observed.append((source.revision, target.revision, table))
+        return [ColumnDifference("potency", BranchedColumn(1, "potency", "double", False), None)]
 
-    monkeypatch.setattr(v1_branches, "read_schema_comparison", read)
+    monkeypatch.setattr(NessieBranches, "compare_columns", read)
     response = client.get(
         "/api/v1/branches/prod-feature/schema-diff?env=prod&target=main&source_hash=p2&target_hash=p3&table_key=silver.qc_results"
     )
     assert response.status_code == 200, response.text
     assert response.json()["columns"][0]["source"]["type"] == "double"
-    assert observed[0]["source_hash"] == "p2"
-    assert observed[0]["target_hash"] == "p3"
-    assert observed[0]["key"] == "silver.qc_results"
+    assert observed == [("p2", "p3", "silver.qc_results")]
 
 
 @pytest.mark.parametrize(
@@ -932,10 +885,10 @@ def test_branch_schema_diff_rejects_scope_escape_and_stale_heads(
 ) -> None:
     client, _ = branch_api
 
-    async def forbidden(**kwargs):
+    async def forbidden(*args):
         pytest.fail("Provider schema reads must not run for unscoped or stale revisions")
 
-    monkeypatch.setattr(v1_branches, "read_schema_comparison", forbidden)
+    monkeypatch.setattr(NessieBranches, "compare_columns", forbidden)
     response = client.get(
         f"/api/v1/branches/{source}/schema-diff?env=prod&target={target}&source_hash={source_hash}&target_hash=p3&table_key=silver.qc_results"
     )

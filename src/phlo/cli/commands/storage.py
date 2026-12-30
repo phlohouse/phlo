@@ -17,7 +17,7 @@ import click
 
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.storage_use import home_text, use_group
-from phlo.cli.commands.storage_use_motherduck import use_motherduck
+from phlo.cli.commands.storage_use_catalogue import service_commands
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
     confirm_action,
@@ -42,7 +42,7 @@ def storage_group() -> None:
     """See what takes up space, and choose where tables are kept."""
 
 
-use_group.add_command(use_motherduck)
+use_group.service_commands = service_commands
 storage_group.add_command(use_group)
 
 

@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { Block, Split } from '@/components/ui/split'
+import { requirePage } from '@/lib/capability-pages'
 import type { Moves } from '@/components/changes/use-moves'
 import type { Undo } from '@/components/changes/confirm'
 import type { Env } from '@/lib/data/types'
@@ -44,8 +45,10 @@ export const Route = createFileRoute('/_app/changes/$changeId')({
     all: z.literal(true).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ params, deps: { env } }) =>
-    getChange({ data: { env, id: params.changeId } }),
+  loader: ({ params, deps: { env }, context }) => {
+    requirePage('changes', context)
+    return getChange({ data: { env, id: params.changeId } })
+  },
   head: ({ loaderData }) => ({
     meta: [
       { title: `${loaderData ? changeTitle(loaderData) : 'Change'} · phlo` },

@@ -1,0 +1,25 @@
+{
+  // The pages in other packages, which find their libraries here.
+  "extends": "./tsconfig.json",
+  "include": ["../../../*/observatory_ui/**/*", "src/router.tsx"],
+  "compilerOptions": {
+    // Its own file, or it and tsconfig.json would throw away each other's.
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/extensions.tsbuildinfo",
+    "types": ["vite/client", "node"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@phlo/observatory": ["./src/lib/extension-kit.ts"],
+      "react": ["./node_modules/@types/react"],
+      "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"],
+      "@tanstack/react-router": ["./node_modules/@tanstack/react-router"],
+      "@testing-library/react": ["./node_modules/@testing-library/react"],
+      "lucide-react": ["./node_modules/lucide-react"],
+      "zod": ["./node_modules/zod"],
+      "@testing-library/user-event": [
+        "./node_modules/@testing-library/user-event"
+      ],
+      "vitest-axe": ["./node_modules/vitest-axe"],
+      "vitest": ["./node_modules/vitest"]
+    }
+  }
+}

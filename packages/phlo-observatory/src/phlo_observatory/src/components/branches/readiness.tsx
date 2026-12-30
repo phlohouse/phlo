@@ -3,6 +3,7 @@ import { CircleCheckIcon, CircleDashedIcon, CircleXIcon } from 'lucide-react'
 import { ActionButton } from '@/components/phlo/action-button'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { useCan } from '@/lib/capability-pages'
 import { checkNames } from './check-names'
 import type { BranchCheck } from '@/lib/data/api/branches'
 
@@ -24,6 +25,7 @@ export function BranchReadiness({
   onChecks: () => void
   branchName?: string
 }) {
+  const merges = useCan('branches')('merge')
   return (
     <Block
       title="Checks"
@@ -78,8 +80,8 @@ export function BranchReadiness({
         })}
       </ul>
       <Said className="mt-2">
-        They look at the branch as it is now. After that you try the merge, and
-        then approve it.
+        They look at the branch as it is now.
+        {merges ? ' After that you try the merge, and then approve it.' : null}
       </Said>
     </Block>
   )

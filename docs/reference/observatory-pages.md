@@ -2,11 +2,11 @@
 
 What each page of Observatory is for, in the order of the menu. **Search or do**, at the top, finds a page, a table, a saved query or a notebook, and opens [other tools](#open-a-tool). To open Observatory for the first time, see [Set up Observatory](../guides/set-up-observatory-locally.md).
 
-Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. A page whose part is not installed says what is missing.
+Your role decides what you can do on a page. [The roles to start with](auth-and-access.md#the-roles-to-start-with) lists them. Some pages are there only when something installed can fill them. When you miss one, look for it on [Tools](../guides/add-a-tool.md).
 
 ## Home
 
-What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** makes a table from a file.
+What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** opens Sources.
 
 **Running now** has what is running, how far it is and about how long is left.
 
@@ -27,9 +27,9 @@ When memory or a disk runs short, that is a line under what needs someone.
 | Page | What you do there |
 | --- | --- |
 | **Tables** | Find a table under its [domain](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
-| **Sources** | See where the data of each domain comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table), or [load Excel workbooks](../guides/load-excel-workbooks.md) |
+| **Sources** | See where the data of each domain comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) when an installed package can load one, as phlo-dlt does, or [load Excel workbooks](../guides/load-excel-workbooks.md) |
 | **Data products** | [Group tables](../guides/govern-a-data-product.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
-| **Reports** | Read, write and share [reports](../guides/write-reports.md). You add them first |
+| **Reports** | Read, write and share [reports](../guides/write-reports.md). It is there once you add Reports |
 | **Metrics** | Pick a number such as revenue, and what to split it by. [Make a metric](../guides/define-metrics.md#make-a-metric-in-observatory) there, or [in a file](../guides/define-metrics.md) |
 | **Map** | See what a table is built from and what is built from it |
 | **Connect** | Get the steps for Power BI, Tableau, DBeaver and [other tools](../guides/connect-tools.md) |
@@ -39,11 +39,10 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Query** | Ask questions in SQL, and [change tables](../guides/change-tables-with-sql.md), roles and settings |
-| **Notebooks** | Use SQL and Python side by side. You [add them first](../guides/use-notebooks.md) |
-| **Models** | [Change a SQL model](../guides/change-a-model.md), try it on a private copy and put it live |
-| **Changes** | See changes to models that are not live yet. Review one, or undo one that went live |
-| **Branches** | Make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it. **Checked first** has the runs that wait for [approval](write-audit-publish.md). Only a lake has branches |
+| **Query** | Ask questions in SQL, and [change tables](../guides/change-tables-with-sql.md), roles and settings. It is there when the project has a query engine that people can read with |
+| **Notebooks** | Use SQL and Python side by side. It is there once you [add notebooks](../guides/use-notebooks.md) |
+| **Models** | [Change a SQL model](../guides/change-a-model.md), try it on a private copy and put it live. It is there when a package such as phlo-transform or dbt keeps models in the project |
+| **Changes** | See changes to models that are not live yet. Review one, or undo one that went live. Descriptions and metrics that you change in Observatory are here too, also in a project without models |
 | **Terminal** | Type commands on the lakehouse's computer. It is off until you [turn it on](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 
 On **Query**:
@@ -55,13 +54,16 @@ On **Query**:
 - **What was asked before** has the queries that finished. You see your own SQL there, and only who ran the others.
 - A reload keeps your SQL in that browser tab, until you close the tab. The rows are not kept, so run it again.
 
-**Staging** opens from Branches. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
+**Branches** is there when your catalogue keeps branches, as Nessie does on a lake. On it you make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it.
+
+**Staging** opens from Branches, once you set up a second environment. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
 
 ## Runs
 
 | Page | What you do there |
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
+| **Checked first** | See the runs that are [checked before they go live](../concepts/write-audit-publish.md), and approve or reject one that waits. It is there when `wap.enabled` is on |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
 | **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
@@ -83,10 +85,10 @@ These pages are mostly for administrators.
 | **Tools** | [Add or remove a tool](../guides/add-a-tool.md) such as Superset |
 | **Upgrades** | [Move to a newer phlo](../guides/upgrade-phlo.md), or to [another stack](../guides/move-between-stacks.md), and go back |
 | **Backups** | [Make a backup](../guides/back-up-and-restore.md), check it, put it back, or make one every day |
-| **Storage** | See what takes up space, and [tidy tables](../guides/maintain-a-table.md) |
+| **Storage** | See what takes up space, and [tidy tables](../guides/maintain-a-table.md). On DuckLake you can also [keep the catalogue in MotherDuck](../guides/run-a-puddle-or-pond.md#keep-the-catalogue-in-motherduck) |
 | **People and access** | [Give people roles](auth-and-access.md#change-who-may-do-what), make roles, and make tokens for programs. Pick a person to see what they can do |
 | **Personal data** | See which columns [look like personal data](access-policies.md#find-personal-data) and are open to everyone. Hide each one, or say that it is not personal data |
-| **Passwords and keys** | See how old each password is and what reads it, and [change it](../guides/manage-secrets.md) |
+| **Passwords and keys** | See how old each password is and what reads it, and [change it](../guides/manage-secrets.md). It says how to keep them in a vault when a package for one is installed, such as phlo-openbao |
 | **Audit log** | See who changed what, and save the list as a CSV file. It is empty until you [turn it on](auth-and-access.md#record-who-did-what) |
 | **Settings** | Change the settings that people change most. See [Configuration](configuration.md#change-a-setting) |
 

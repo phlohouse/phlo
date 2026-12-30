@@ -1,6 +1,6 @@
 /** Retained evidence can be archived or reconciled, never silently promoted. */
 import * as React from 'react'
-import { Link } from '@tanstack/react-router'
+import { BranchesLink } from '@/components/branches/branches-link'
 import { ActionButton } from '@/components/phlo/action-button'
 import { ActionGroup } from '@/components/ui/action-group'
 import {
@@ -252,8 +252,7 @@ export function SourceHandoffPanel({
               Download them
             </ActionButton>
             {handoff.release.source_ref ? (
-              <Link
-                to="/branches"
+              <BranchesLink
                 search={{
                   env: handoff.env,
                   branch: handoff.release.source_ref,
@@ -261,7 +260,7 @@ export function SourceHandoffPanel({
                 className="text-link"
               >
                 See the branch and its checks
-              </Link>
+              </BranchesLink>
             ) : null}
           </div>
         </>

@@ -5,7 +5,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { startApiFixture } from './api-fixture.mjs'
+import { installedPages } from './installed-fixture.mjs'
 import { uploadId } from './file-table-fixture.mjs'
+import { packagePages } from './packages-fixture.mjs'
 
 const session = `smoke-${process.pid}`
 const artifactDir = resolve(
@@ -188,6 +190,79 @@ async function openBeside() {
     '--fn',
     `!document.querySelector('[role="region"][data-pane]')`,
   )
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
+/** Branches is there when something keeps them, with what that can do, and nowhere without. */
+async function openCapabilityPage() {
+  const inMenu = `Boolean(document.querySelector('[data-check="menu"] a[href^="/branches"]'))`
+  await browser('open', `${base}/branches?env=staging`)
+  await browser('wait', '--text', 'There is no page here')
+  assert.equal((await browser('eval', inMenu)).result, false)
+
+  fixture.controls.branches = true
+  await browser('open', `${base}/query?env=staging`)
+  await browser('wait', '--fn', inMenu)
+  await browser('click', '[data-check="menu"] a[href^="/branches"]')
+  await browser('wait', '--text', 'new-prices')
+  await browser('open', `${base}/branches?env=staging&branch=new-prices`)
+  await browser('wait', '--text', 'silver.prices')
+  await browser('wait', '--text', 'Load the new prices')
+  const words = `document.querySelector('main').innerText`
+  assert.match((await browser('eval', words)).result, /Merge[\s\S]*Delete/)
+  assert.doesNotMatch(
+    (await browser('eval', words)).result,
+    /Rebase|Its columns/,
+  )
+  await capture('01f3-page-of-a-capability')
+  fixture.controls.branches = false
+  await withNothingInstalled()
+}
+
+/** Without an engine, a transformer or something that draws reports, nothing leads to their pages. */
+async function withNothingInstalled() {
+  const pages = ['query', 'notebooks', 'reports', 'models', 'changes']
+  const leadThere = `JSON.stringify(${JSON.stringify(pages)}.filter((page) => document.querySelector('a[href^="/' + page + '"]')))`
+  // The menu opens one area at a time. Each page is ready when this is there.
+  const areas = [
+    ['', '--text', 'holding up 2 of 7 tables'],
+    ['assets', '--text', 'All 402'],
+    ['terminal', '[data-check="menu"] a[href^="/terminal"]'],
+  ]
+  const links = async () => {
+    const found = new Set()
+    for (const [path, ...ready] of areas) {
+      await browser('open', `${base}/${path}?env=staging`)
+      await browser('wait', ...ready)
+      for (const page of JSON.parse((await browser('eval', leadThere)).result))
+        found.add(page)
+    }
+    return pages.filter((page) => found.has(page))
+  }
+  assert.deepEqual(await links(), pages)
+  fixture.controls.bare = true
+  assert.deepEqual(await links(), [])
+  await capture('01f4-nothing-installed')
+  for (const page of pages) {
+    await browser('open', `${base}/${page}?env=staging`)
+    await browser('wait', '--text', 'There is no page here')
+  }
+  fixture.controls.bare = false
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
+/** The pages of packages are nowhere without their package, and work as one of Observatory's own. */
+async function openPagesOfPackages() {
+  for (const { extension, tour } of packagePages) {
+    const [{ path }] = extension.manifest.ui.routes
+    await browser('open', `${base}${path}/any?env=staging`)
+    await browser('wait', '--text', 'There is no page here')
+    fixture.controls.packages = true
+    await tour({ browser, capture, base })
+    fixture.controls.packages = false
+  }
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
@@ -444,8 +519,8 @@ async function lookAfter() {
     'settings.set',
     'storage.tidy',
     'storage.use.r2',
-    'storage.use.motherduck',
-    'storage.use.motherduck.back',
+    'storage.use.catalogue',
+    'storage.use.catalogue.back',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
@@ -584,6 +659,8 @@ try {
   await findTable()
   await narrowMenu()
   await openBeside()
+  await openCapabilityPage()
+  await openPagesOfPackages()
   await readNotifications()
   await makeTable()
   await changeModel()
@@ -696,6 +773,7 @@ try {
       default_environment: 'staging',
       timezone: 'UTC',
       audited: false,
+      capability_pages: installedPages,
     },
   })
   await browser('open', `${base}/`)

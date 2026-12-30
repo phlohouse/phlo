@@ -18,6 +18,7 @@ import {
   Split,
   usePicked,
 } from '@/components/ui/split'
+import { CommandLine } from '@/components/activity/command-line'
 import { getHostJobs } from '@/lib/data/api/host'
 import { getToolChange, getTools } from '@/lib/data/api/tools'
 import { markOf } from '@/lib/marks'
@@ -137,12 +138,13 @@ function Elsewhere({ env }: { env: Env }) {
         <Link to="/people" search={{ env }} className="underline">
           People and access
         </Link>
-        , and vaults are under{' '}
+        . A vault for passwords comes with a package, and is then under{' '}
         <Link to="/passwords" search={{ env }} className="underline">
           Passwords and keys
         </Link>
-        .
+        :
       </p>
+      <CommandLine command="phlo packages search vault" />
     </ListPad>
   )
 }

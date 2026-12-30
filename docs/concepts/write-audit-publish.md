@@ -110,7 +110,7 @@ uv run phlo wap approve RUN_ID --copy HASH --reason "Row counts match the source
 uv run phlo wap reject RUN_ID --reason "Duplicate customers in the extract"
 ```
 
-You can do the same on Observatory's **Branches** page. phlo keeps a record of who decided and why.
+You can do the same in Observatory, on **Checked first** under **Runs**. phlo keeps a record of who decided and why.
 
 ## See who put what live
 

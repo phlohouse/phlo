@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
-import httpx
 import pytest
 from fastapi import HTTPException
 
@@ -227,66 +225,6 @@ def test_the_schedules_of_a_repository_are_a_list_of_things_with_a_state() -> No
 # -- branches --------------------------------------------------------------------------------
 
 
-@pytest.fixture
-def nessie(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Ask Nessie something and choose what it answers."""
-    monkeypatch.setattr(branches, "project_env_value", lambda _: "http://nessie/api/v2/")
-
-    def ask(answer: Any, **options: Any) -> Any:
-        def respond(request: httpx.Request) -> httpx.Response:
-            assert str(request.url) == "http://nessie/api/v2/trees"
-            if isinstance(answer, Exception):
-                raise answer
-            return answer
-
-        def client() -> httpx.AsyncClient:
-            return httpx.AsyncClient(transport=httpx.MockTransport(respond))
-
-        monkeypatch.setattr(branches, "backend_client", client)
-        return asyncio.run(branches._nessie("GET", "/api/v2/trees", **options))
-
-    return ask
-
-
-def test_what_nessie_answers(nessie) -> None:
-    assert nessie(httpx.Response(200, json={"a": 1})) == {"a": 1}
-    assert nessie(httpx.Response(200, json=[1])) == [1]
-    assert nessie(httpx.Response(204)) == {}
-    assert nessie(httpx.Response(200)) == {}
-    assert nessie(httpx.Response(404), allow_not_found=True) is None
-
-
-@pytest.mark.parametrize(
-    ("answer", "error", "status"),
-    [
-        (httpx.ConnectError("gone"), BackendUnavailableError, None),
-        (httpx.Response(500), BackendUnavailableError, None),
-        (httpx.Response(404), NotFoundError, None),
-        (httpx.Response(409), HTTPException, 409),
-        (httpx.Response(412), HTTPException, 409),
-        (httpx.Response(400), HTTPException, 422),
-        (httpx.Response(200, text="{"), BadGatewayError, None),
-        (httpx.Response(200, json=3), BadGatewayError, None),
-    ],
-)
-def test_what_a_refusal_of_nessie_becomes(nessie, answer, error, status) -> None:
-    with pytest.raises(error) as refused:
-        nessie(answer)
-    if status is not None:
-        assert refused.value.status_code == status
-
-
-@pytest.mark.parametrize(
-    "configured", ["http://n", "http://n/", "http://n/api/v1", "http://n/api/v2/"]
-)
-def test_the_address_of_nessie(monkeypatch, configured) -> None:
-    monkeypatch.setattr(branches, "project_env_value", lambda _: configured)
-    assert branches._base_url() == "http://n"
-    monkeypatch.setattr(branches, "project_env_value", lambda _: None)
-    with pytest.raises(BackendUnavailableError):
-        branches._base_url()
-
-
 def test_the_names_that_an_environment_may_use() -> None:
     target: Any = SimpleNamespace(nessie_ref="main")
     assert branches._validate_name("dev-orders", "dev") == "dev-orders"
@@ -324,20 +262,6 @@ def test_the_key_that_makes_an_action_happen_once() -> None:
             branches._require_action_key(key)
 
 
-def test_the_tables_that_two_branches_both_changed() -> None:
-    def details(*keys: Any) -> dict[str, Any]:
-        return {"details": [{"conflict": {"key": {"elements": key}}} for key in keys]}
-
-    keys = branches._merge_conflict_keys
-    assert keys(details(["raw", "b"], ["raw", "a"], ["raw", "b"])) == ["raw.a", "raw.b"]
-    assert keys({"details": [{"key": {"elements": ["raw", "c"]}, "conflict": {}}]}) == ["raw.c"]
-    assert keys({"details": [{"key": {"elements": ["raw", "d"]}}, "nonsense"]}) == []
-    assert keys({}) == []
-    for wrong in (None, [], [""], [1]):
-        with pytest.raises(BadGatewayError):
-            keys(details(wrong))
-
-
 def test_a_merge_notes_who_signed_and_reviewed_it() -> None:
     def noted(**given: Any) -> dict[str, str]:
         blank = {"signature_id": "s1", "reviewer_subject": None, "incident_id": None}
@@ -349,28 +273,3 @@ def test_a_merge_notes_who_signed_and_reviewed_it() -> None:
         "phlo.reviewed_by": "bob",
         "phlo.incident_id": "i1",
     }
-
-
-def test_what_a_merge_sends(monkeypatch) -> None:
-    sent: list[Any] = []
-
-    async def ask(method: str, path: str, *, body: dict[str, Any]) -> Any:
-        sent.append((method, path, body))
-        return {"wasApplied": True}
-
-    monkeypatch.setattr(branches, "_nessie", ask)
-    source: Any = SimpleNamespace(name="dev-a", hash="aa")
-    target: Any = SimpleNamespace(name="release/1", hash="bb")
-    merge: Any = {"source": source, "target": target, "message": "m"}
-    asyncio.run(branches._merge_payload(**merge, dry_run=True))
-    asyncio.run(
-        branches._merge_payload(
-            **merge, dry_run=False, authors=("ann",), key_merge_modes=({"key": 1},)
-        )
-    )
-    [(method, path, trial), (_, _, real)] = sent
-    assert (method, path) == ("POST", "/api/v2/trees/release%2F1@bb/history/merge")
-    assert (trial["fromRefName"], trial["fromHash"], trial["isDryRun"]) == ("dev-a", "aa", True)
-    assert "commitMeta" not in trial and "keyMergeModes" not in trial
-    assert real["isDryRun"] is False and real["keyMergeModes"] == [{"key": 1}]
-    assert real["commitMeta"] == {"message": "m", "authors": ["ann"], "properties": {}}

@@ -46,7 +46,10 @@ const sourceKindSchema = z.object({
   package: z.string(),
   label: z.string(),
   description: z.string(),
-  flow: z.enum(['fields', 'file-upload', 'csv-table', 'workbooks']),
+  /** A form, one of Observatory's own pages for a file, or else a page that a package brings. */
+  flow: z.string(),
+  page: z.string().nullable(),
+  next: z.string().nullable(),
   provider: z.string().nullable(),
   fields: z.array(sourceKindFieldSchema),
 })

@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from phlo_dagster import event_source as dagster_events
+from phlo_nessie.table_branches import NessieBranches
 from test_v1_branches import branch_api as branch_api
 
 from phlo_api.api import v1_branches, v1_jobs, v1_wap
@@ -60,7 +61,7 @@ def wap_api(branch_api, monkeypatch, tmp_path):
         return references
 
     monkeypatch.setattr(v1_jobs, "_graphql", graphql)
-    monkeypatch.setattr(v1_wap, "_nessie", nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(nessie))
     return client, runs, references, tmp_path, calls
 
 
@@ -195,7 +196,7 @@ def test_missing_report_and_catalog_are_unknown_not_published(wap_api, monkeypat
     async def unavailable(*args, **kwargs):
         raise BackendUnavailableError()
 
-    monkeypatch.setattr(v1_wap, "_nessie", unavailable)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(unavailable))
     result = client.get("/api/v1/wap/runs?env=prod").json()
     assert result["catalog_available"] is False
     (item,) = result["items"]

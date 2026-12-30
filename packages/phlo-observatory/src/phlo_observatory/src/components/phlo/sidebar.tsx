@@ -30,7 +30,7 @@ import { Button } from '@/components/ui/button'
 import { StateMark } from '@/components/ui/marks'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
-import { currentPage, pageKey } from './nav-items'
+import { currentPage } from './nav-items'
 import { ObservatoryRole } from './role-picker'
 import { Dot } from './status'
 import { ThemeSwitch } from './theme-switch'
@@ -226,7 +226,6 @@ export function NavPageLink({
   return (
     <Link
       to={page.to}
-      params={page.extension ? { name: page.extension } : undefined}
       search={{ env }}
       aria-current={current ? 'page' : undefined}
       {...props}
@@ -294,13 +293,13 @@ function Area({
       {here && !alone ? (
         <ul className="my-1 ml-[17px] flex list-none flex-col gap-0.5 border-l border-border p-0 pl-2">
           {area.pages.map((page) => {
-            const on = current.page === pageKey(page)
+            const on = current.page === page.to
             const about = badges
               .filter((badge) => badge.page === page.to)
               // What needs someone is last, where it is in the other rows.
               .toReversed()
             return (
-              <li key={pageKey(page)}>
+              <li key={page.to}>
                 <NavPageLink
                   page={page}
                   env={env}

@@ -23,6 +23,7 @@ import { Notice } from '@/components/ui/notice'
 import { SidePanel } from '@/components/ui/side'
 import { Facts } from '@/components/ui/facts'
 import { Labelled } from '@/components/ui/field'
+import { IfPage } from '@/components/phlo/if-page'
 import type { ColumnAccess, Policy } from '@/lib/table-access'
 import type {
   ApiAssetDetail,
@@ -312,13 +313,15 @@ function HowToHide({
         everyone except a role, with SQL. DROP MASK shows it again.
       </span>
       <CommandLine prompt="" what="the SQL" command={sql} />
-      <Link
-        to="/query"
-        search={{ env: data.env, sql }}
-        className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
-      >
-        Open it on the Query page
-      </Link>
+      <IfPage name="query">
+        <Link
+          to="/query"
+          search={{ env: data.env, sql }}
+          className={cn(buttonVariants({ variant: 'outline' }), 'self-start')}
+        >
+          Open it on the Query page
+        </Link>
+      </IfPage>
     </div>
   )
 }

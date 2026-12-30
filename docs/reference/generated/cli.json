@@ -1,5 +1,5 @@
 {
-  "command_count": 335,
+  "command_count": 336,
   "commands": [
     {
       "capabilities": {
@@ -344,9 +344,25 @@
           "type": "boolean"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Pick a place by name and fill in what it needs: phlo alerts places.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "place",
+          "nargs": 1,
+          "options": [
+            "--place"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
-          "help": "Read the address from standard input.",
+          "help": "Read the address from standard input, or with --place a JSON object.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -359,6 +375,35 @@
           "secondary_options": [],
           "type": "boolean"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Return a structured result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": false,
+        "json": true
+      },
+      "command": "phlo alerts places",
+      "description": "List where alerts can go, and what each place needs.",
+      "kind": "command",
+      "package": "phlo-alerting",
+      "parameters": [
         {
           "default": false,
           "envvar": null,
