@@ -7,9 +7,11 @@ notes for whoever looks next, and the schedules that wait until it is over.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from anyio.to_thread import run_sync
@@ -51,6 +53,8 @@ _ENV = frozenset({"env"})
 _LIST = frozenset({"env", "state", "asset", "kind", "reason", "limit", "after"})
 _LISTED_TABLES = 5
 _LISTED_CHANGES = 20
+_LONGEST_LINES = 4000
+_CHANGES = frozenset({"env", "when", "lines", "asset"})
 _CHANGED_TABLES = 50
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
 
@@ -77,6 +81,39 @@ class Issue(WireModel):
     # What the tracker calls it, such as #482.
     label: str
     url: str
+
+
+class Source(WireModel):
+    """Where something can be seen."""
+
+    # A run, a table, a file of the project, an earlier problem, a commit, or a query.
+    kind: Literal["run", "table", "file", "problem", "change", "query"]
+    # Its id, name or path. For a query, its SQL.
+    of: str = Field(min_length=1, max_length=20_000)
+
+
+class Evidence(WireModel):
+    says: str = Field(min_length=1, max_length=1000)
+    source: Source | None = None
+
+
+class Finding(WireModel):
+    """What Ask phlo, an agent or a person found out about a problem."""
+
+    by: Person
+    at: AwareDatetime
+    headline: str
+    why: str
+    evidence: list[Evidence]
+    # What only a person can say, such as a new address. Empty when nothing is missing.
+    needs: str
+    # What it asked to do about it, by the ids of those requests.
+    requests: list[str]
+    from_ask_phlo: bool
+    # The question to Ask phlo behind it, for the person who asked it.
+    ask: str | None
+    # It rests on rows, which not everyone may see, so only you see it.
+    only_you: bool
 
 
 class Problem(WireModel):
@@ -155,6 +192,7 @@ class ProblemDetail(Problem):
     # Closing it takes a signature. What to sign it as is then in ``version``.
     signature_needed: bool
     version: str
+    finding: Finding | None
     # The rows that fail its check, as SQL. None for a check that only a load can run.
     check_sql: str | None = None
 
@@ -185,6 +223,13 @@ class CodeChange(WireModel):
     about: str
     path: str
     asset_id: str
+    # The lines that it took out and put in, when they are asked for.
+    lines: str | None = None
+
+
+class CodeChanges(WireModel):
+    env: Environment
+    items: list[CodeChange]
 
 
 class ChangesBefore(WireModel):
@@ -202,6 +247,11 @@ class ReportInput(WireModel):
     asset_id: str = Field(min_length=1, max_length=512)
     title: str = Field(min_length=1, max_length=200, description="What is wrong, in one line.")
     says: str = Field(default="", max_length=10_000, description="What you saw.")
+    facts: list[Annotated[str, Field(min_length=1, max_length=1000)]] = Field(
+        default_factory=list,
+        max_length=10,
+        description="What an assistant looked up about it. They become a note.",
+    )
 
 
 class TakeInput(WireModel):
@@ -222,6 +272,30 @@ class NoteInput(WireModel):
     text: str = Field(min_length=1, max_length=10_000)
     by_assistant: bool = Field(
         default=False, description="Whether an assistant wrote it, and not the person."
+    )
+
+
+class FindingInput(WireModel):
+    headline: str = Field(
+        min_length=1, max_length=300, description="What the problem is, in one sentence."
+    )
+    why: str = Field(default="", max_length=4000, description="Why, in a few short sentences.")
+    evidence: list[Evidence] = Field(
+        default_factory=list, max_length=10, description="What that rests on."
+    )
+    needs: str = Field(
+        default="", max_length=300, description="What only a person can say, or nothing."
+    )
+    requests: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="The ids of the action requests that would put it right.",
+    )
+    ask: str | None = Field(
+        default=None, max_length=64, description="The question to Ask phlo that this answers."
+    )
+    only_me: bool = Field(
+        default=False, description="Keep it to yourself, for example because it has rows in it."
     )
 
 
@@ -320,6 +394,27 @@ def _note(note: store.Note, who: _People) -> ProblemNote:
     )
 
 
+def _finding(kept: dict[str, Any] | None, who: _People) -> Finding | None:
+    """What was found, for those who may see it."""
+    if kept is None:
+        return None
+    by = who.of(kept["by"])
+    if kept["only_me"] and not by.you:
+        return None
+    return Finding(
+        by=by,
+        at=datetime.fromisoformat(kept["at"]),
+        headline=kept["headline"],
+        why=kept["why"],
+        evidence=[Evidence.model_validate(one) for one in kept["evidence"]],
+        needs=kept["needs"],
+        requests=kept["requests"],
+        from_ask_phlo=kept["ask"] is not None,
+        ask=kept["ask"] if by.you else None,
+        only_you=kept["only_me"],
+    )
+
+
 def _described(
     cur: Any, request: Request, problems: Sequence[store.Problem], tables: Tables, env: Environment
 ) -> list[Problem]:
@@ -369,6 +464,7 @@ def _detail(
                 *(note.author for some in notes.values() for note in some),
                 *(one.asked_by for one in paused),
                 *(one.taker for one in before),
+                (problem.finding or {}).get("by"),
             ],
         )
     owners = {tables[one].owner for one in problem.asset_ids if one in tables}
@@ -400,6 +496,7 @@ def _detail(
         ],
         signature_needed=problem.kind == "report" and is_regulated(),
         version=str(problem.opened),
+        finding=_finding(problem.finding, who),
     )
     return detail, problem
 
@@ -498,6 +595,20 @@ def v1_problem_people(request: Request, env: Environment = Query()) -> PeoplePag
     return PeoplePage(env=env, items=people)
 
 
+@router.get("/problems/changes", response_model=CodeChanges)
+async def v1_table_code_changes(
+    request: Request,
+    env: Environment = Query(),
+    asset: str = Query(min_length=1, max_length=512, description="The table to look at."),
+    lines: bool = Query(default=False, description="With the lines that changed."),
+) -> CodeChanges:
+    """List what changed in the code of a table in the last week."""
+    tables = await _tables(request, env, _CHANGES)
+    look = partial(changes.changes_before, at=datetime.now(UTC))
+    items = await _changes_of(request, [asset], tables, look, with_lines=lines)
+    return CodeChanges(env=env, items=items)
+
+
 @router.get("/problems/{problem_id}", response_model=ProblemDetail)
 async def v1_problem(
     request: Request, problem_id: str, env: Environment = Query()
@@ -530,27 +641,62 @@ async def v1_problem_schedules(
     )
 
 
+async def _changes_of(
+    request: Request,
+    assets: Sequence[str],
+    tables: Tables,
+    look: Callable[[Path, list[str]], list[changes.FileChange]],
+    *,
+    with_lines: bool,
+) -> list[CodeChange]:
+    """What changed in the code of these tables and of those that they are built from."""
+    if with_lines:
+        # The lines are the project's code, which its files pages show to the same people.
+        require_scope(request, "project:write")
+    inputs = [one for asset in assets if asset in tables for one in tables[asset].built_from]
+    names, root = list(dict.fromkeys([*assets, *inputs]))[:_CHANGED_TABLES], project_root()
+
+    def read() -> list[CodeChange]:
+        return [
+            CodeChange(
+                **asdict(one),
+                lines=changes.lines_of(root, one)[:_LONGEST_LINES] if with_lines else None,
+            )
+            for one in look(root, names)[:_LISTED_CHANGES]
+        ]
+
+    return await run_sync(read)
+
+
 @router.get("/problems/{problem_id}/changes", response_model=ChangesBefore)
 async def v1_problem_changes(
-    request: Request, problem_id: str, env: Environment = Query()
+    request: Request,
+    problem_id: str,
+    env: Environment = Query(),
+    when: Literal["before", "since"] = Query(
+        default="before", description="In the week before it began, or since then."
+    ),
+    lines: bool = Query(default=False, description="With the lines that changed."),
 ) -> ChangesBefore:
-    """List what changed in the code of its tables in the week before a problem began."""
+    """List what changed in the code of a problem's tables shortly before it began, or since."""
 
     def read() -> store.Problem:
         with transaction() as connection, connection.cursor() as cur:
             return store.one(cur, env, problem_id)
 
     problem = await run_sync(read)
-    tables = await _tables(request, env)
-    inputs = [
-        one for asset in problem.asset_ids if asset in tables for one in tables[asset].built_from
-    ]
-    assets = list(dict.fromkeys([*problem.asset_ids, *inputs]))[:_CHANGED_TABLES]
-    found = await run_sync(changes.changes_before, project_root(), assets, problem.began_at)
+    tables = await _tables(request, env, _CHANGES)
+    search = changes.changes_before if when == "before" else changes.changes_since
     return ChangesBefore(
         env=env,
         problem_id=problem_id,
-        items=[CodeChange(**asdict(one)) for one in found[:_LISTED_CHANGES]],
+        items=await _changes_of(
+            request,
+            problem.asset_ids,
+            tables,
+            partial(search, at=problem.began_at),
+            with_lines=lines,
+        ),
     )
 
 
@@ -635,6 +781,9 @@ async def v1_problem_report(
         # Whoever reports it wants to know when it is solved.
         store.watch(cur, env, problem_id, reporter, True)
         store.note_event(cur, env, problem_id, reporter, "reported")
+        if body.facts:
+            text = "\n".join(body.facts)
+            store.add_note(cur, env, problem_id, reporter, text, by_assistant=True)
         name = store.names_of(cur, [reporter]).get(reporter, reporter)
         new.append(_reported(problem_id, found, name))
         return problem_id
@@ -771,6 +920,27 @@ async def v1_problem_note_delete(
 
     await run_sync(remove)
     return await _answer(request, env, problem_id)
+
+
+@router.post("/problems/{problem_id}/finding", response_model=ProblemDetail, status_code=201)
+async def v1_problem_finding(
+    request: Request,
+    problem_id: str,
+    body: FindingInput,
+    key: IdempotencyKey,
+    env: Environment = Query(),
+) -> ProblemDetail:
+    """Say what you found out about a problem, in place of what was found before."""
+    actor = actor_of(request)
+
+    def keep(cur: Any, _problem: store.Problem) -> None:
+        found = body.model_dump(mode="json")
+        store.set_finding(
+            cur, env, problem_id, {**found, "by": actor, "at": datetime.now(UTC).isoformat()}
+        )
+        store.note_event(cur, env, problem_id, actor, "looked_into")
+
+    return await _changed(request, env, problem_id, key, "finding", body, keep)
 
 
 @router.post("/problems/{problem_id}/pause", response_model=ProblemDetail)

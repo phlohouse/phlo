@@ -10,7 +10,15 @@ from typing import Any
 from sqlglot import parse_one
 from sqlglot.errors import SqlglotError
 
-from phlo_api.assistant.asking import ERROR_TEXT, LOG_LINES, TEXT, Asking, answer_shape, many
+from phlo_api.assistant.asking import (
+    ERROR_TEXT,
+    LOG_LINES,
+    TEXT,
+    Asking,
+    answer_shape,
+    many,
+    when,
+)
 from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.schema_text import KnownTable, known_tables
 from phlo_api.assistant.sql import missing_columns
@@ -24,24 +32,29 @@ _TRIES = 2
 # What these errors are about is the name of a column or a table, and never a value.
 _NAMES = {"column", "table"}
 _NAME = re.compile(r"[\w.]+")
+EDITS = many(answer_shape(model=TEXT, find=TEXT, replace=TEXT))
 _SHAPE = answer_shape(
     cause=TEXT,
     fix=TEXT,
-    edits=many(answer_shape(model=TEXT, find=TEXT, replace=TEXT)),
+    edits=EDITS,
 )
-_TASK = """You help people find out why a data load failed. Write for someone who knows the data \
-and little about programming. Use only what you are shown, and say "most likely" when you infer.
-In "cause", say what went wrong in at most three short sentences. Do not repeat the error text.
-In "fix", say what to do about it in at most three short sentences.
-In "edits", put the changes to the models' SQL that would put it right, or nothing when the SQL is \
+HOW_TO_EDIT = """In "edits", put the changes to the models' SQL that would put it right, or nothing when the SQL is \
 not what is wrong. "model" is the name of the model. "find" is a piece of its SQL copied exactly, \
 long enough to be there only once, and "replace" is what to put there. Change as little as you can. \
 Keep the names of the columns that a model gives, because others read them: write "new as old". \
 When other models have the same mistake, change them too."""
+_TASK = (
+    """You help people find out why a data load failed. Write for someone who knows the data \
+and little about programming. Use only what you are shown, and say "most likely" when you infer.
+In "cause", say what went wrong in at most three short sentences. Do not repeat the error text.
+In "fix", say what to do about it in at most three short sentences.
+"""
+    + HOW_TO_EDIT
+)
 
 
 @dataclass
-class _Models:
+class Models:
     """The SQL of a run's models, held against what each of them reads."""
 
     dialect: str = ""
@@ -79,14 +92,14 @@ class _Models:
         return [] if "*" in names else list(names)
 
 
-async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Models]:
+async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, Models]:
     """A run in words for the model, with the SQL of the models that may be to blame."""
     lookups, settings = asking.lookups, asking.assistant.settings
     story = await lookups.get(f"runs/{run}/story")
     reason = story["reason"]
     partition = story["run"]["partition"]
     lines = [
-        f"The run was asked for at {story['run']['created_at']}"
+        f"The run was asked for at {when(story['run']['created_at'])}"
         + (f", loads {partition}," if partition else "")
         + f" and is {story['run']['state']}."
     ]
@@ -97,7 +110,7 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
         )
     asking.show("which tables it loads and how far each got")
     if story["last_worked_at"]:
-        lines.append(f"It last worked at {story['last_worked_at']}.")
+        lines.append(f"It last worked at {when(story['last_worked_at'])}.")
     if reason and settings.show_errors:
         asking.show(ERROR_TEXT)
         where = f" in {reason['file']}, line {reason['line']}" if reason["file"] else ""
@@ -113,7 +126,7 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
     ):
         asking.show(LOG_LINES)
         lines.append(f"The log around it:\n{written}")
-    models = _Models()
+    models = Models()
     failed = [table["asset_id"] for table in story["tables"] if table["state"] == "failed"]
     named = reason and (settings.show_errors or reason["kind"] in _NAMES)
     subject = reason["subject"] if reason and named else None
@@ -134,7 +147,7 @@ async def story_of(asking: Asking, run: str) -> tuple[dict[str, Any], str, _Mode
     return story, "\n\n".join(line for line in lines if line), models
 
 
-async def _held_against_tables(asking: Asking, models: _Models) -> dict[str, list[str]]:
+async def _held_against_tables(asking: Asking, models: Models) -> dict[str, list[str]]:
     """What phlo finds wrong with the models by itself, from names alone."""
     if not models.source:
         return {}
@@ -159,10 +172,28 @@ async def explain_failure(asking: Asking) -> dict[str, Any]:
     await asking.doing("Reading what happened")
     _, text, models = await story_of(asking, asking.given["run_id"])
     await asking.doing("Working out why")
+    answer, fixes = await with_fixes(asking, _TASK, text, _SHAPE, models)
+    return {
+        "cause": " ".join(str(answer["cause"]).split()),
+        "fix": " ".join(str(answer["fix"]).split()),
+        "fixes": [
+            {"model": name, "path": models.source[name]["path"], "sql": sql}
+            for name, sql in fixes.items()
+        ],
+    }
+
+
+async def with_fixes(
+    asking: Asking, task: str, text: str, shape: Mapping[str, Any], models: Models
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """An answer whose ``edits`` change the models, and the new SQL of each.
+
+    A change that leaves a missing column missing is sent back once, and then left out.
+    """
     before = models.wrong({})
     ask, answer, fixes = text, {}, {}
     for left in reversed(range(_TRIES)):
-        answer = await asking.ask_for(_TASK, ask, _SHAPE)
+        answer = await asking.ask_for(task, ask, shape)
         fixes = {} if models.put_right else _edited(answer["edits"], models.source)
         wrong = models.wrong(fixes)
         for name in before.keys() & fixes.keys() - wrong.keys():
@@ -183,14 +214,16 @@ async def explain_failure(asking: Asking) -> dict[str, Any]:
                 f"With them, this is still wrong:\n{_said(wrong)}\nAnswer again, with edits that "
                 "put it right."
             )
-    return {
-        "cause": " ".join(str(answer["cause"]).split()),
-        "fix": " ".join(str(answer["fix"]).split()),
-        "fixes": [
-            {"model": name, "path": models.source[name]["path"], "sql": sql}
-            for name, sql in fixes.items()
-        ],
-    }
+    return answer, fixes
+
+
+async def models_of(asking: Asking, assets: Sequence[str]) -> tuple[str, Models]:
+    """The SQL that makes these tables, in words, and held against what it reads."""
+    models = Models()
+    lines = [await _model(asking, asset, models.source) for asset in assets]
+    if missing := await _held_against_tables(asking, models):
+        lines.append(_said(missing))
+    return "\n\n".join(line for line in lines if line), models
 
 
 def _edited(edits: Any, models: Mapping[str, Mapping[str, Any]]) -> dict[str, str]:
@@ -279,4 +312,12 @@ def _model_called(name: str, models: Mapping[str, Any]) -> str | None:
     return name if name in models else (short[0] if len(short) == 1 else None)
 
 
-__all__ = ["explain_failure", "story_of"]
+__all__ = [
+    "EDITS",
+    "HOW_TO_EDIT",
+    "Models",
+    "explain_failure",
+    "models_of",
+    "story_of",
+    "with_fixes",
+]

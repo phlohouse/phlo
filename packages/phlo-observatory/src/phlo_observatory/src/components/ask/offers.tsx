@@ -24,6 +24,7 @@ import {
   draftCount,
   useOwnWords,
 } from '@/components/ask/drafted-words'
+import { Tried } from '@/components/ask/tried'
 import { HostProgress } from '@/components/host/change-dialog'
 import { ActionButton } from '@/components/phlo/action-button'
 import { RequestActs } from '@/components/requests/request-pane'
@@ -81,6 +82,8 @@ type CardProps<T> = {
   offer: T
   /** The chat could not go on from it. */
   refused: boolean
+  /** It can be tried here first, and go live from here after that. */
+  tries?: boolean
   /** It was seen to end, so that the chat can go on from there. */
   onOver: () => void
 }
@@ -291,6 +294,7 @@ function WrittenCard({
   ask,
   number,
   offer: first,
+  tries = false,
   onOver,
 }: CardProps<Written>) {
   const readAgain = useReadAgain()
@@ -351,6 +355,18 @@ function WrittenCard({
             doing={say.doing}
             done={say.done}
           />
+        ) : offer.change && tries ? (
+          <Tried
+            env={env}
+            change={offer.change}
+            busy={busy}
+            onLive={() => {
+              started.current = true
+              void act(() =>
+                doOffer({ data: { ...at, keep: false, words: [] } }),
+              )
+            }}
+          />
         ) : offer.change ? (
           <Said>It is kept as a change, and is not live yet.</Said>
         ) : offer.dismissed ? (
@@ -361,6 +377,7 @@ function WrittenCard({
           offer={offer}
           job={job}
           busy={busy}
+          tries={tries}
           drafts={draftCount(drafts, own)}
           onDo={(keep) => {
             started.current = true
@@ -378,12 +395,14 @@ function DoButtons({
   kind,
   again,
   busy,
+  tries,
   drafts,
   onDo,
 }: {
   kind: Written['kind']
   again: boolean
   busy: boolean
+  tries: boolean
   drafts: number
   onDo: (keep: boolean) => void
 }) {
@@ -408,7 +427,7 @@ function DoButtons({
           disabled={busy}
           onClick={() => onDo(true)}
         >
-          Keep it to try first
+          {tries ? 'Try it first' : 'Keep it to try first'}
         </Button>
       ) : null}
     </>
@@ -424,6 +443,7 @@ function Buttons({
   offer,
   job,
   busy,
+  tries,
   drafts,
   onDo,
   onDismiss,
@@ -432,6 +452,7 @@ function Buttons({
   offer: Written
   job: HostJob | null
   busy: boolean
+  tries: boolean
   /** How many descriptions there are to save. */
   drafts: number
   onDo: (keep: boolean) => void
@@ -448,6 +469,7 @@ function Buttons({
           kind={offer.kind}
           again={again}
           busy={busy}
+          tries={tries}
           drafts={drafts}
           onDo={onDo}
         />
@@ -508,30 +530,43 @@ function Lines({
         </span>
       }
     >
-      <div className="border-t border-line bg-sunken py-1">
-        {parts.map((part, index) => (
-          <ol
-            key={index}
-            aria-label={`Lines of ${path}`}
-            className={cn(
-              'm-0 list-none p-0 font-mono text-[12px] leading-5',
-              index > 0 && 'mt-1 border-t border-line pt-1',
-            )}
-          >
-            {part.map((line, at) => (
-              <li
-                key={at}
-                className={cn('border-l-2 pr-3 pl-2.5', looks[line.kind])}
-              >
-                <span className="sr-only">{marks[line.kind]}</span>
-                <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                  {line.text || ' '}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ))}
+      <div className="border-t border-line">
+        <ChangedLines path={path} parts={parts} />
       </div>
     </Fold>
   )
 }
+
+/** The lines that go and come, with a few around them. */
+export const ChangedLines = ({
+  path,
+  parts,
+}: {
+  path: string
+  parts: Array<Array<DiffLine>>
+}) => (
+  <div className="bg-sunken py-1">
+    {parts.map((part, index) => (
+      <ol
+        key={index}
+        aria-label={`Lines of ${path}`}
+        className={cn(
+          'm-0 list-none p-0 font-mono text-[12px] leading-5',
+          index > 0 && 'mt-1 border-t border-line pt-1',
+        )}
+      >
+        {part.map((line, at) => (
+          <li
+            key={at}
+            className={cn('border-l-2 pr-3 pl-2.5', looks[line.kind])}
+          >
+            <span className="sr-only">{marks[line.kind]}</span>
+            <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {line.text || ' '}
+            </span>
+          </li>
+        ))}
+      </ol>
+    ))}
+  </div>
+)

@@ -54,6 +54,7 @@ _LISTED_SUGGESTIONS = 20
 Words = Annotated[str, StringConstraints(min_length=1, max_length=8000, strip_whitespace=True)]
 Sql = Annotated[str, StringConstraints(min_length=1, max_length=100_000)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=512)]
+_LOOKS = frozenset({"look_into", "add_to_report"})
 AskState = Literal["working", "done", "failed", "stopped"]
 
 
@@ -113,6 +114,7 @@ class About(WireModel):
 
     table: Name | None = None
     run: Name | None = None
+    problem: Name | None = None
     sql: Sql | None = None
     # The addresses of all pages that are open. The person works in the first one.
     open: list[Annotated[str, Field(max_length=1000)]] = Field(default=[], max_length=50)
@@ -136,6 +138,10 @@ class NewAsk(WireModel):
         "models",
         "metrics",
         "explain",
+        "look_into",
+        "write_issue",
+        "write_solution",
+        "add_to_report",
         "chat",
     ]
     # In people's own words: what to find out, to change or to make.
@@ -149,6 +155,7 @@ class NewAsk(WireModel):
     # Describe the table as a whole too.
     table: bool = False
     run_id: Name | None = None
+    problem_id: Name | None = None
     # The chat to go on with. A new one starts without it.
     chat: str | None = Field(default=None, max_length=64)
     about: About | None = None
@@ -165,6 +172,10 @@ class NewAsk(WireModel):
             "sql": "text",
             "fix": "sql",
             "explain": "run_id",
+            "look_into": "problem_id",
+            "write_issue": "problem_id",
+            "write_solution": "problem_id",
+            "add_to_report": "asset_id",
             "chat": "text",
         }.get(self.kind)
         if self.after is not None and (self.kind != "chat" or self.chat is None or self.text):
@@ -173,6 +184,8 @@ class NewAsk(WireModel):
             raise ValueError("Only the chat does things, so only there can you approve them.")
         if needed and self.after is None and getattr(self, needed) is None:
             raise ValueError(f"A question of kind {self.kind} needs {needed}.")
+        if self.kind == "add_to_report" and self.text is None:
+            raise ValueError("Say in text what the report says.")
         return self
 
 
@@ -475,7 +488,9 @@ async def _begin(
     _target(request, env)
     enforce_rate_limit(auth["subject"], "assistant.ask")
     person, store = _person(request), _store()
-    chats = kind == "chat" or given.get("chat") is True
+    # Whoever looks things up does best with the model that can: the one of the chat.
+    looks = kind in _LOOKS and assistant.chat is not None
+    chats = looks or kind == "chat" or given.get("chat") is True
     who = _chat_of(assistant) if chats else assistant.writer
 
     def write() -> str:

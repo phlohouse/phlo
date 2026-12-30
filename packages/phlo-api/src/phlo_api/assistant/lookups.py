@@ -59,12 +59,20 @@ class Lookups:
         """One read, by its path under ``/api/v1``."""
         return await self._ask("GET", path, asked, None)
 
-    async def post(self, path: str, body: Mapping[str, Any]) -> Any:
-        """A read that needs a body, such as asking how a query would run."""
-        return await self._ask("POST", path, {}, body)
+    async def post(self, path: str, body: Mapping[str, Any], *, key: str | None = None) -> Any:
+        """A read that needs a body, such as asking how a query would run.
+
+        ``key`` is for what is written down once, however often it is sent.
+        """
+        return await self._ask("POST", path, {}, body, key)
 
     async def _ask(
-        self, method: str, path: str, asked: Mapping[str, Any], body: Mapping[str, Any] | None
+        self,
+        method: str,
+        path: str,
+        asked: Mapping[str, Any],
+        body: Mapping[str, Any] | None,
+        key: str | None = None,
     ) -> Any:
         transport = httpx.ASGITransport(
             app=self.app, client=self.client, raise_app_exceptions=False
@@ -74,7 +82,7 @@ class Lookups:
                 method,
                 f"/api/v1/{path}",
                 params={"env": self.env, **asked},
-                headers=dict(self.headers),
+                headers={**self.headers, **({"idempotency-key": key} if key else {})},
                 json=body,
             )
         if answer.status_code >= 400:

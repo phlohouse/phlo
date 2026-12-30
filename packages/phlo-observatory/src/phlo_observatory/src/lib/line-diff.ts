@@ -91,6 +91,26 @@ export function hunks(all: Array<DiffLine>, around = 3) {
   return parts
 }
 
+const kinds: Record<string, DiffLine['kind'] | undefined> = {
+  ' ': 'same',
+  '+': 'added',
+  '-': 'removed',
+}
+
+/** The parts of what Git says of a file, without the numbers of the lines. */
+export const partsOfPatch = (patch: string) =>
+  patch
+    .split(/^@@.*\n?/m)
+    .map((part) =>
+      lines(part).flatMap((line): Array<DiffLine> => {
+        const kind = kinds[line.charAt(0)]
+        return kind
+          ? [{ kind, text: line.slice(1), before: null, after: null }]
+          : []
+      }),
+    )
+    .filter((part) => part.length)
+
 /** The numbers of the lines that are not in the text before. */
 export const newLines = (before: string, after: string) =>
   diffLines(before, after).flatMap((line) =>

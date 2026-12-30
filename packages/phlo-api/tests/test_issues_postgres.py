@@ -87,6 +87,13 @@ def test_a_problem_gets_one_issue_that_everyone_sees(shop, tracker) -> None:
     assert seen["issue"] == issue
 
 
+def test_a_problem_that_is_over_gets_no_issue(shop, tracker) -> None:
+    report = shop.ask("", {"asset_id": "shop_0", "title": "Wrong"}, status=201)
+    shop.ask(f"/{report['id']}/solve")
+    _post(shop, f"problems/{report['id']}/issue", ISSUE, status=409)
+    assert tracker.made == []
+
+
 def test_an_issue_that_was_not_made_can_be_tried_again(shop, tracker) -> None:
     shop.house.ran("s0", "shop_0", 30, failed=DOWN.format("0"))
     [problem] = shop.listed()

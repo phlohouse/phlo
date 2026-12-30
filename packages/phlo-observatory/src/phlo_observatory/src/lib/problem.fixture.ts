@@ -44,5 +44,6 @@ export const problemDetail = (
   signature_needed: false,
   version: '1',
   check_sql: null,
+  finding: null,
   ...more,
 })

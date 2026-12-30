@@ -272,6 +272,16 @@ class Project:
         await self._step("offer", f"A change to {path}")
         return _LATER if self.asking.approved_ahead else OFFERED
 
+    def offer_models(self, why: str, texts: Mapping[str, tuple[str, str, str]]) -> None:
+        """Offer new SQL for models: for each its path, what it says now, and the new text."""
+        files = []
+        for model, (path, before, content) in texts.items():
+            added, removed = _counts(before, content)
+            files.append(
+                {**_file(path, before, content, model), "added": added, "removed": removed}
+            )
+        self._add(kind="models", why=one_line(why), files=files)
+
     async def _write_file(self, path: str, before: str | None, content: str, why: str) -> str:
         steps = [{"action": WRITES_A_FILE, "arguments": {"path": path, "content": content}}]
         same = self._change_of(path)

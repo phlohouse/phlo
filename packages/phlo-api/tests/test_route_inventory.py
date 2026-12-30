@@ -39,6 +39,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/problems/{problem_id}/let-go"): "v1_manifest",
     ("PUT", "/api/v1/problems/{problem_id}/watching"): "v1_manifest",
     ("POST", "/api/v1/problems/{problem_id}/notes"): "v1_manifest",
+    ("POST", "/api/v1/problems/{problem_id}/finding"): "v1_manifest",
     ("DELETE", "/api/v1/problems/{problem_id}/notes/{note_id}"): "v1_manifest",
     ("POST", "/api/v1/problems/{problem_id}/check"): "v1_manifest",
     ("POST", "/api/v1/problems/{problem_id}/pause"): "v1_manifest",

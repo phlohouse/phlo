@@ -21,6 +21,7 @@ from phlo.capabilities.model_providers import (
     ModelUnavailable,
     WebReader,
 )
+from phlo.config.project import project_timezone
 
 from phlo_api.assistant.abilities import Abilities
 from phlo_api.assistant.lookups import Lookups
@@ -282,3 +283,11 @@ __all__ = [
     "read_sql",
     "sql_is_there",
 ]
+
+
+def when(stamp: str | None) -> str:
+    """A time of the API as people in the project write it, or nothing."""
+    if stamp is None:
+        return ""
+    local = datetime.fromisoformat(stamp).astimezone(project_timezone())
+    return local.strftime("%d %B %Y %H:%M %Z").lstrip("0")

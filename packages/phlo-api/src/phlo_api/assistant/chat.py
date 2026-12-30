@@ -17,6 +17,7 @@ from typing import Any
 
 from phlo.capabilities.model_providers import ModelTool, ModelTurn, ModelUnavailable, ToolCall
 
+from phlo_api.assistant.about import about_problem, about_table
 from phlo_api.assistant.asking import ERROR_TEXT, ROWS, TEXT, Asking, answer_shape
 from phlo_api.assistant.failures import story_of
 from phlo_api.assistant.lookups import LookupRefused
@@ -151,7 +152,7 @@ _ROWS = (
 
 
 @dataclass
-class _Talk:
+class Talk:
     """One answer, and everything looked up for it."""
 
     asking: Asking
@@ -245,6 +246,13 @@ class _Talk:
         if len(same) == 1:
             return same[0]
         raise LookupRefused(f"There is no table called {name}. Use find_tables.")
+
+    def asset(self, name: str) -> str | None:
+        """The table that a name means, or None when there is no such one."""
+        try:
+            return self._asset(name)
+        except LookupRefused:
+            return None
 
     async def _find(self, given: Mapping[str, str]) -> str:
         words = given["words"]
@@ -374,7 +382,7 @@ class _Talk:
         # A small model can lose half of what was asked when it says it again, such as the month.
         written = await sql_for(
             self.asking,
-            f"{given['question']}\n(In the person's own words: {self.asking.given['text']})",
+            f"{given['question']}\n(In the person's own words: {self.asking.given.get('text')})",
         )
         self.queries.append({"sql": written["sql"], "problem": written["problem"]})
         await self.asking.so_far(self.result())
@@ -404,25 +412,18 @@ def _about_job(starts: Mapping[str, list[str]], job: Mapping[str, Any]) -> str:
     )
 
 
-async def answer(asking: Asking) -> dict[str, Any]:
-    """Answer the newest question of a chat."""
-    given, lookups = asking.given, asking.lookups
+async def begin(asking: Asking, text: str) -> tuple[Talk, str]:
+    """What the model can look up for this question, and what it hears before it."""
+    lookups = asking.lookups
     await asking.doing("Looking at your lakehouse")
     tables, phlo = await asyncio.gather(known_tables(lookups), what_phlo_does(asking))
-    talk = _Talk(asking, tables, await _assets(asking))
+    talk = Talk(asking, tables, await _assets(asking))
     asking.show("names", "types", "descriptions")
     names = [
         f"- {table.name}" + (f": {table.description}" if table.description else "")
-        for table in (tables if len(tables) <= _LISTED else pick_tables(tables, given["text"]))
+        for table in (tables if len(tables) <= _LISTED else pick_tables(tables, text))
     ]
     more = "" if len(tables) <= _LISTED else f"\nThere are {len(tables)} in all. Use find_tables."
-    text = given["text"]
-    if question := given.get("web"):
-        # The person read this question and pressed its button.
-        text = f"({text}.)\n{await talk.web.find(question)}\n\n{_GO_ON}"
-    if outcome := given.get("outcome"):
-        text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
-        asking.show(*given["outcome_shows"])
     rules = _TASK.format(
         today=asking.today,
         env=lookups.env,
@@ -430,11 +431,24 @@ async def answer(asking: Asking) -> dict[str, Any]:
         sees="" if asking.approved_ahead else _SEES,
         waits="" if asking.approved_ahead else _WAITS,
     )
-    task = (
+    return talk, (
         f"{rules}\n\n{phlo}\n\nTables in this lakehouse:\n"
         + ("\n".join(names) or "none yet")
         + more
     )
+
+
+async def answer(asking: Asking) -> dict[str, Any]:
+    """Answer the newest question of a chat."""
+    given = asking.given
+    text = given["text"]
+    talk, task = await begin(asking, text)
+    if question := given.get("web"):
+        # The person read this question and pressed its button.
+        text = f"({text}.)\n{await talk.web.find(question)}\n\n{_GO_ON}"
+    if outcome := given.get("outcome"):
+        text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
+        asking.show(*given["outcome_shows"])
     if about := await _about(asking):
         text = f"{text}\n\n(This is open on the page beside the chat, and may be what I mean:\n{about})"
     text += _open_pages(asking)
@@ -479,7 +493,7 @@ async def answer(asking: Asking) -> dict[str, Any]:
     return talk.result()
 
 
-async def _without_sql(talk: _Talk, said: str) -> str:
+async def _without_sql(talk: Talk, said: str) -> str:
     """What the model said. SQL that it wrote there after all goes where the other queries are."""
     asking = talk.asking
     there = {" ".join(item["sql"].split()) for item in talk.queries}
@@ -512,6 +526,8 @@ async def _about(asking: Asking) -> str | None:
             return await about_table(asking, asset)
         if run := about.get("run"):
             return (await story_of(asking, run))[1]
+        if problem := about.get("problem"):
+            return (await about_problem(asking, problem)).text
     except LookupRefused:
         return None
     if sql := about.get("sql"):
@@ -533,30 +549,6 @@ def _open_pages(asking: Asking) -> str:
     )
 
 
-async def about_table(asking: Asking, asset: str) -> str:
-    """Everything worth knowing of one table, for an answer in words."""
-    table = await asking.lookups.table(asset)
-    columns = "\n".join(
-        f"  {item['name']} {item['type']}"
-        + (f"  -- {item['description']}" if item["description"] else "")
-        for item in table["columns"]
-    )
-    rows = table["row_count"]
-    lines = [
-        f"table {table['relation'] or table['id']}: {table['description'] or 'no description'}",
-        columns,
-        f"Domain: {table['domain'] or 'none'}. Owner: {table['owner'] or 'nobody'}. Last loaded: "
-        f"{table['last_materialization_at'] or 'never'}."
-        + (f" Rows: {rows}." if rows is not None else ""),
-        f"Built from: {', '.join('/'.join(key) for key in table['dependencies']) or 'no other table'}.",
-        f"Read directly by: {', '.join(item['id'] for item in table['downstream']) or 'no other table'}.",
-    ]
-    if sql := await asking.lookups.model_sql(asset):
-        asking.show("the SQL of the models")
-        lines.append(f"The SQL that makes it:\n{sql[:6000]}")
-    return "\n".join(lines)
-
-
 def _still(reason: Mapping[str, Any]) -> str:
     """Whether a reason still stops something, and which days are not loaded because of it."""
     if not reason["stopped_count"]:
@@ -572,4 +564,4 @@ def _names(column: Mapping[str, Any]) -> list[str]:
     return [item["asset_id"] for item in column["tables"]]
 
 
-__all__ = ["answer"]
+__all__ = ["Talk", "answer", "begin"]

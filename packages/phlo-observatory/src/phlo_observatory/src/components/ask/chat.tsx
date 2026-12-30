@@ -114,6 +114,8 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
     }
     const about = chosen ?? { table: page.table, run: page.run }
     if (about.run) return { about: { run: about.run }, name: 'this run' }
+    if (about.problem)
+      return { about: { problem: about.problem }, name: 'this problem' }
     if (about.table)
       return { about: { table: about.table }, name: tableName(about.table) }
     if (about.sql) return { about: { sql: about.sql }, name: 'your query' }
@@ -827,6 +829,7 @@ const ideas = {
     'What would break if a column here got another name?',
   ],
   run: ['Why did this run fail, and how do we put it right?'],
+  problem: ['What would put this right?', 'What does it hold up?'],
   sql: ['What does this query count?'],
   any: [
     'What went wrong this week, and how do we put it right?',
@@ -840,11 +843,13 @@ function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
   const { state, full } = useAssistant()
   const page = usePageAbout()
   const own = page
-    ? page.about.run
-      ? ideas.run
-      : page.about.table
-        ? ideas.table
-        : ideas.sql
+    ? page.about.problem
+      ? ideas.problem
+      : page.about.run
+        ? ideas.run
+        : page.about.table
+          ? ideas.table
+          : ideas.sql
     : []
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-3">

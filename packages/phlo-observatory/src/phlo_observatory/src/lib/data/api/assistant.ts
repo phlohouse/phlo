@@ -114,6 +114,7 @@ const name = z.string().min(1).max(512)
 const aboutSchema = z.object({
   table: name.optional(),
   run: name.optional(),
+  problem: name.optional(),
   sql: sql.optional(),
   /** Every page that is open. The one that someone works in comes first. */
   open: z.array(z.string().max(1000)).max(50).optional(),
@@ -127,6 +128,10 @@ const newAskSchema = z.object({
     'models',
     'metrics',
     'explain',
+    'look_into',
+    'write_issue',
+    'write_solution',
+    'add_to_report',
     'chat',
   ]),
   text: text.optional(),
@@ -136,6 +141,7 @@ const newAskSchema = z.object({
   columns: z.array(name).max(2000).optional(),
   table: z.boolean().optional(),
   run_id: name.optional(),
+  problem_id: name.optional(),
   chat: z.string().max(64).optional(),
   about: aboutSchema.optional(),
   after: z.object({ ask: z.string().max(64), number: count }).optional(),
@@ -226,6 +232,9 @@ export const explainedSchema = z.object({
     z.object({ model: z.string(), path: z.string(), sql: z.string() }),
   ),
 })
+/** The text of an issue about a problem, and what a problem was. */
+export const issueTextSchema = z.object({ title: z.string(), text: z.string() })
+export const solutionSchema = z.object({ text: z.string() })
 const wordsSchema = z.object({
   text: z.string(),
   /** What the model was not sure of, or nothing. */

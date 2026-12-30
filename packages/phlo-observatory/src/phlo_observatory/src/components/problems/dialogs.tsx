@@ -6,6 +6,7 @@ import {
   reportProblem,
   solveProblem,
 } from '@/lib/data/api/problems'
+import { solutionSchema } from '@/lib/data/api/assistant'
 import { askForMore } from '@/lib/data/api/issues'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
@@ -17,6 +18,12 @@ import {
   useTrackers,
   useWhere,
 } from '@/components/problems/issues'
+import {
+  AddsToReport,
+  ReportedAlready,
+  WrittenBy,
+  useWritten,
+} from '@/components/problems/written'
 import { nameOf } from '@/components/problems/people'
 import {
   problemKey,
@@ -34,6 +41,7 @@ import { Select } from '@/components/ui/select'
 import { Line, Lines } from '@/components/ui/split'
 import type { Issue, Tracker } from '@/lib/data/api/issues'
 import type {
+  Evidence,
   Problem,
   ProblemDetail,
   WaitingSchedule,
@@ -374,6 +382,7 @@ function WrongForm({ env, table, owner, onClose, children }: AskFormProps) {
   const { keyFor } = useRequestKeys()
   const [title, setTitle] = React.useState('')
   const [says, setSays] = React.useState('')
+  const [facts, setFacts] = React.useState<Array<Evidence>>([])
   return (
     <SayForm
       title="Report a problem"
@@ -382,7 +391,12 @@ function WrongForm({ env, table, owner, onClose, children }: AskFormProps) {
       verb="Report it"
       doing="Reporting…"
       save={() => {
-        const report = { asset_id: table, title: title.trim(), says }
+        const report = {
+          asset_id: table,
+          title: title.trim(),
+          says,
+          facts: facts.map((fact) => fact.says),
+        }
         return sent(
           reportProblem({ data: { env, key: keyFor(report), ...report } }),
         )
@@ -409,6 +423,15 @@ function WrongForm({ env, table, owner, onClose, children }: AskFormProps) {
           onChange={(event) => setSays(event.target.value)}
         />
       </Field>
+      <AddsToReport
+        env={env}
+        table={table}
+        owner={owner}
+        words={[title.trim(), says.trim()].filter(Boolean).join('\n')}
+        facts={facts}
+        onFacts={setFacts}
+      />
+      <ReportedAlready env={env} table={table} />
       <Said>
         {children
           ? ''
@@ -430,7 +453,12 @@ export function SolveDialog({ open, onClose, ...about }: AskProps) {
 
 function SolveForm({ env, problem, onClose }: Omit<AskProps, 'open'>) {
   const { keyFor } = useRequestKeys()
-  const [what, setWhat] = React.useState('')
+  const [own, setOwn] = React.useState<string>()
+  const written = useWritten(env, solutionSchema, {
+    kind: 'write_solution',
+    problem_id: problem.id,
+  })
+  const what = own ?? written.words?.text ?? ''
   const { reporter, signature_needed: signs } = problem
   const signing = useSigning()
   return (
@@ -460,7 +488,11 @@ function SolveForm({ env, problem, onClose }: Omit<AskProps, 'open'>) {
           maxLength={signs ? 4000 : 10_000}
           value={what}
           placeholder="What was wrong, and what you did about it"
-          onChange={(event) => setWhat(event.target.value)}
+          onChange={(event) => setOwn(event.target.value)}
+        />
+        <WrittenBy
+          written={written}
+          says="Ask phlo wrote this from what was done. Change what isn’t right."
         />
         <FieldDescription>
           {reporter && !reporter.you

@@ -166,8 +166,11 @@ async def v1_problem_issue_create(
             target, given = f"problem:{problem_id}:issue", body.model_dump(mode="json")
             if replayed(cur, env, request, target, key, given) is not None:
                 return
-            if issue := store.one(cur, env, problem_id).issue:
-                raise ConflictError(f"It has an issue already: {issue['label']}.")
+            problem = store.one(cur, env, problem_id)
+            if problem.issue:
+                raise ConflictError(f"It has an issue already: {problem.issue['label']}.")
+            if problem.ended_at is not None:
+                raise ConflictError("It is over already.")
             made = issues.create(body.tracker, body.place, title, body.text)
             store.set_issue(cur, env, problem_id, _kept(body.tracker, made))
             store.note_event(cur, env, problem_id, actor, "issue", {"url": made.url})

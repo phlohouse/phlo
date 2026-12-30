@@ -18,6 +18,10 @@ const kinds: Record<string, string> = {
   models: 'Suggest models',
   metrics: 'Suggest metrics',
   explain: 'Explain a run',
+  look_into: 'Look into a problem',
+  write_issue: 'Write an issue',
+  write_solution: 'Write a solution',
+  add_to_report: 'Add to a report',
   function: 'Read texts for SQL',
   test: 'Try it',
 }

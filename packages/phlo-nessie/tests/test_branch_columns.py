@@ -247,9 +247,14 @@ async def test_only_the_columns_that_differ_are_listed(monkeypatch, branches) ->
         return dict.fromkeys(names, table)
 
     monkeypatch.setattr(branch_columns, "_load", load)
+    found = (ColumnDifference("potency", BranchedColumn(2, "potency", "double", False), None),)
     assert await branches.compare_columns(SOURCE, TARGET, "silver.results") == TableDifference(
-        (ColumnDifference("potency", BranchedColumn(2, "potency", "double", False), None),),
-        same_rows=True,
+        found, same_rows=True
+    )
+    # Two tables of one name can share a snapshot's number, and still have rows of their own.
+    answer_with(monkeypatch, FakeNessie(on_target=content(content_id="another")))
+    assert await branches.compare_columns(SOURCE, TARGET, "silver.results") == TableDifference(
+        found, same_rows=False
     )
 
 

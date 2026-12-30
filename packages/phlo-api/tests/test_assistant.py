@@ -232,6 +232,7 @@ def _table(name: str, columns: Mapping[str, str | None], **more: Any) -> dict[st
         "owner": None,
         "domain": "Shop",
         "last_materialization_at": None,
+        "materializations": [],
         "row_count": None,
         **more,
     }
@@ -694,7 +695,7 @@ def _failed_run() -> Looks:
     return Looks(
         {
             "runs/r1/story": {
-                "run": {"created_at": "today", "state": "failed", "partition": None},
+                "run": {"created_at": "2026-12-28T16:40:00Z", "state": "failed", "partition": None},
                 "reason": {
                     "kind": "error",
                     "title": "Column cty not found",

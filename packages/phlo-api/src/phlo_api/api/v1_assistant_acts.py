@@ -91,6 +91,10 @@ async def v1_assistant_offer_do(
 ) -> dict[str, Any]:
     """Do one of the things that an answer in the chat offered."""
     ask, offer = await _offer(request, ask_id, number)
+    if offer["change"] not in {None, "asked"} and offer["job"] is None and not body.keep:
+        # It was kept to try first, and now it may go live.
+        await _go_live(request, env, ask, number, offer["change"])
+        return await _seen(request, ask_id)
     if offer["change"] or await _is_running_or_done(offer["job"]):
         raise ConflictError("This was done already.")
     if offer["dismissed"]:
@@ -217,7 +221,13 @@ async def _put_live(
         await asyncio.to_thread(_store().change_offer, ask.id, number, "change", "asked", None)
         raise
     await asyncio.to_thread(_store().change_offer, ask.id, number, "change", "asked", change)
-    if keep or await asyncio.to_thread(review_required, project_root()):
+    if not keep:
+        await _go_live(request, env, ask, number, change)
+
+
+async def _go_live(request: Request, env: Environment, ask: Ask, number: int, change: str) -> None:
+    """Put a kept change live, unless someone has to review it first."""
+    if await asyncio.to_thread(review_required, project_root()):
         return
     try:
         await enforce_http_operation(request, HTTP_ROUTE_MANIFEST["v1_change_live"], {"env": env})

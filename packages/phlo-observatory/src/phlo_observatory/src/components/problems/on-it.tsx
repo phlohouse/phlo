@@ -6,6 +6,7 @@ import { lasting, moment, useTimeZone, whenWords } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { counted, ownerName } from '@/lib/words'
 import { HandOverDialog, PauseDialog } from '@/components/problems/dialogs'
+import { FoundOut } from '@/components/problems/found'
 import { Face, nameInside, nameOf } from '@/components/problems/people'
 import {
   problemKey,
@@ -51,23 +52,26 @@ export function OnItFor({
 export function OnIt({ env, problem, now }: OnItProps) {
   const changing = useProblemChange(env, problem.id)
   return (
-    <BlockPair>
-      {problem.ended_at ? (
-        <HowSolved problem={problem} now={now} />
-      ) : (
-        <Block title="Who’s on it">
-          <WhoIsOnIt
-            env={env}
-            problem={problem}
-            now={now}
-            changing={changing}
-          />
+    <>
+      <FoundOut env={env} problem={problem} now={now} changing={changing} />
+      <BlockPair>
+        {problem.ended_at ? (
+          <HowSolved problem={problem} now={now} />
+        ) : (
+          <Block title="Who’s on it">
+            <WhoIsOnIt
+              env={env}
+              problem={problem}
+              now={now}
+              changing={changing}
+            />
+          </Block>
+        )}
+        <Block title="Notes" aside={problem.notes || null}>
+          <Notes env={env} problem={problem} now={now} changing={changing} />
         </Block>
-      )}
-      <Block title="Notes" aside={problem.notes || null}>
-        <Notes env={env} problem={problem} now={now} changing={changing} />
-      </Block>
-    </BlockPair>
+      </BlockPair>
+    </>
   )
 }
 
