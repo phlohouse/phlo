@@ -338,7 +338,7 @@ function Sent({
   const holds =
     incident.pause_downstream &&
     incident.status !== 'resolved' &&
-    effects.some(({ kind, schedules }) => kind === 'pause' && schedules?.length)
+    effects.some(({ held }) => held)
   return (
     <SideSection title="What phlo did">
       <Lines label="What phlo did">

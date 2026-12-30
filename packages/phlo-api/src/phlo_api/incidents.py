@@ -169,6 +169,8 @@ class IncidentEffect(WireModel):
     error: str | None
     # The schedules that a pause is for, or that were started again. None for a notification.
     schedules: list[str] | None
+    # Whether a schedule is still paused because of this pause, so that it can be started again.
+    held: bool
 
 
 class FollowUpView(WireModel):
@@ -934,7 +936,8 @@ def _effect_status(cur: Any, incident_id: str, env: Environment) -> list[Inciden
         """SELECT effect_id,kind,status,attempts,error,
                   CASE WHEN kind='resume' AND status='delivered'
                        THEN COALESCE(payload->'started','[]')
-                       WHEN kind<>'notification' THEN COALESCE(payload->'targets','[]') END
+                       WHEN kind<>'notification' THEN COALESCE(payload->'targets','[]') END,
+                  payload @> '{"targets":[{"held":true}]}'
            FROM phlo.incident_effect
            WHERE incident_id=%s AND env=%s ORDER BY updated_at,effect_id""",
         (incident_id, env),
@@ -944,6 +947,7 @@ def _effect_status(cur: Any, incident_id: str, env: Environment) -> list[Inciden
             {
                 **dict(zip(("id", "kind", "status", "attempts", "error"), row[:5], strict=True)),
                 "schedules": None if row[5] is None else [item["schedule_id"] for item in row[5]],
+                "held": row[1] == "pause" and row[6],
             }
         )
         for row in cur.fetchall()
@@ -1336,8 +1340,11 @@ def _restart_wanted(
     except HTTPException as exc:
         if exc.status_code != 403:
             raise
+        if incident_pauses.was_refused(cur, env, view.id):
+            return {}
         refused = "Your account may not start these schedules."
         return {"resume": {"targets": targets, "refused": refused}}
+    incident_pauses.forget_refusal(cur, env, view.id)
     return {"resume": {"targets": targets}}
 
 

@@ -97,12 +97,31 @@ def to_restart(cur: Any, env: Environment, incident_id: str) -> list[Target]:
     _lock(cur, env)
     cur.execute(
         """SELECT 1 FROM phlo.incident_effect WHERE env=%s AND incident_id=%s
-           AND kind='resume' AND status<>'delivered'""",
+           AND kind='resume' AND status<>'delivered' AND NOT (payload ? 'refused')""",
         (env, incident_id),
     )
     if cur.fetchone() is not None:
         return []
     return [target for _, target in _held(cur, env, incident_id)]
+
+
+def was_refused(cur: Any, env: Environment, incident_id: str) -> bool:
+    """Whether somebody without the right to start the schedules asked for it already."""
+    cur.execute(
+        """SELECT 1 FROM phlo.incident_effect WHERE env=%s AND incident_id=%s
+           AND kind='resume' AND payload ? 'refused'""",
+        (env, incident_id),
+    )
+    return cur.fetchone() is not None
+
+
+def forget_refusal(cur: Any, env: Environment, incident_id: str) -> None:
+    """Somebody who may start the schedules does it now."""
+    cur.execute(
+        """DELETE FROM phlo.incident_effect WHERE env=%s AND incident_id=%s
+           AND kind='resume' AND payload ? 'refused'""",
+        (env, incident_id),
+    )
 
 
 def _hand_over(
