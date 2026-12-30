@@ -223,18 +223,25 @@ async function openCapabilityPage() {
 async function withNothingInstalled() {
   const pages = ['query', 'notebooks', 'reports', 'models', 'changes']
   const leadThere = `JSON.stringify(${JSON.stringify(pages)}.filter((page) => document.querySelector('a[href^="/' + page + '"]')))`
-  const links = async () =>
-    JSON.parse((await browser('eval', leadThere)).result)
-  await browser('open', `${base}/?env=staging`)
-  await browser('wait', '--text', 'holding up 2 of 7 tables')
-  assert.deepEqual(await links(), pages)
-
-  fixture.controls.bare = true
-  for (const path of ['', 'assets/raw.orders']) {
-    await browser('open', `${base}/${path}?env=staging`)
-    await browser('wait', '[data-check="menu"] a[href^="/terminal"]')
-    assert.deepEqual(await links(), [])
+  // The menu opens one area at a time. Each page is ready when this is there.
+  const areas = [
+    ['', '--text', 'holding up 2 of 7 tables'],
+    ['assets', '--text', 'All 402'],
+    ['terminal', '[data-check="menu"] a[href^="/terminal"]'],
+  ]
+  const links = async () => {
+    const found = new Set()
+    for (const [path, ...ready] of areas) {
+      await browser('open', `${base}/${path}?env=staging`)
+      await browser('wait', ...ready)
+      for (const page of JSON.parse((await browser('eval', leadThere)).result))
+        found.add(page)
+    }
+    return pages.filter((page) => found.has(page))
   }
+  assert.deepEqual(await links(), pages)
+  fixture.controls.bare = true
+  assert.deepEqual(await links(), [])
   await capture('01f4-nothing-installed')
   for (const page of pages) {
     await browser('open', `${base}/${page}?env=staging`)
