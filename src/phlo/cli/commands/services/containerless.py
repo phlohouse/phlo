@@ -409,7 +409,8 @@ def start(
     """
     root = Path.cwd()
     names = list(names)
-    with _in_domain_folders(root):
+    # Access files first: the move into domain folders renames the permissions in them.
+    with _access_files_moved(root), _in_domain_folders(root):
         started = _start(root, names, timeout, build, restart_others)
     if started and not detach:
         services, tools = started
@@ -447,6 +448,8 @@ def _in_domain_folders(root: Path) -> Generator[None]:
         clear_config_cache()
     for note in planned.notes:
         click.echo(note)
+        # An upgrade does not show what this command prints.
+        logger.warning("domain_folders_note", note=note)
     click.echo(
         f"The project's code is in {DOMAINS}/ now, where phlo reads it. "
         "Look at the changes with git status, and commit them."
@@ -469,7 +472,6 @@ def _start(
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
         return None
-    _move_access_files(root)
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
         write_defaults(root)
@@ -523,15 +525,25 @@ def write_defaults(root: Path) -> None:
     container_tools.write(root, stack)
 
 
-def _move_access_files(root: Path) -> None:
+@contextmanager
+def _access_files_moved(root: Path) -> Generator[None]:
     """Put roles and their rules where this phlo reads them, after an update of the packages.
 
+    When nothing starts, they go back with their old text, since the packages of before read them.
     With containers `phlo services upgrade` does it, with the files that it generates.
     """
     moves = access_files_to_move(root)
+    kept = {old: old.read_bytes() for old in moves}
     for old, new in moves.items():
         new.parent.mkdir(exist_ok=True)
         old.rename(new)
+    try:
+        yield
+    except BaseException:
+        for old, new in moves.items():
+            new.rename(old)
+            old.write_bytes(kept[old])
+        raise
     if moves:
         click.echo(
             f"Moved who may do what from {OLD_ACCESS}/ to {ACCESS}/, where phlo now reads it. "

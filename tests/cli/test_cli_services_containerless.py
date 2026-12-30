@@ -300,6 +300,7 @@ def _with_old_folders(project: Path) -> dict[str, str]:
         f"{old_folder}/ingestion/shop/orders.py": "import phlo\nfrom workflows.schemas.shop import Row\n",
         f"{old_folder}/schemas/shop.py": "class Row: ...\n",
         "phlo.toml": 'name = "shop"\n',
+        ".phlo/authorization/policies.yaml": f"policies: [{{action: {'dataset'}.read}}]\n",
         "transforms/gold/revenue.sql": "select 1 as total\n",
     }
     for name, text in old.items():
@@ -322,6 +323,7 @@ def test_a_start_after_an_update_moves_the_code_to_where_phlo_now_reads_it(
     assert "The project's code is in domains/ now" in started.output
     assert not any((project / name).exists() for name in old if name != "phlo.toml")
     assert "from domains." in (project / "domains/shop/ingest/orders.py").read_text()
+    assert "table.read" in (project / "access/policies.yaml").read_text()
     assert "Moving" not in _phlo("services", command).output
 
 
@@ -337,6 +339,7 @@ def test_a_start_that_fails_after_an_update_puts_the_code_back(project: Path, se
     assert failed.exit_code != 0
     assert {name: (project / name).read_text() for name in old} == old
     assert not (project / "domains").exists()
+    assert not (project / "access/policies.yaml").exists()
 
 
 def test_a_service_that_was_too_slow_to_add_starts_with_more_time(project: Path, services) -> None:
@@ -367,7 +370,8 @@ def test_a_failed_add_puts_moved_roles_back(project: Path, services) -> None:
         failed = _phlo("services", "add", "runner")
 
     assert failed.exit_code != 0
-    assert "Moved who may do what" in failed.output
+    # Nobody has to commit what went back.
+    assert "Moved who may do what" not in failed.output
     assert (old / "roles.yaml").read_text() == "roles: {admin: {}}\n"
     assert not (project / "access" / "roles.yaml").exists()
 
