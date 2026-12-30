@@ -82,6 +82,7 @@ def candidate(tmp_path: Path, *, rehearsal: bool = False) -> Path:
 @pytest.fixture(autouse=True)
 def known_pypi_projects(monkeypatch) -> None:
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: True)
+    monkeypatch.setattr(publish, "own_environment_projects", list)
 
 
 @pytest.fixture(autouse=True)
@@ -146,6 +147,25 @@ def test_tag_is_created_once_and_must_name_the_release_commit(tmp_path: Path) ->
     assert not again.ran("git", "push")
     with pytest.raises(publish.PublishError, match="names"):
         publish.publish_tag(release, Recorder(remote_tag="b" * 40))
+
+
+def test_the_tag_command_checks_the_tag_and_the_changelog_before_any_upload(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("## [phlo 0.19.0](x)\n")
+    command = ["tag", "--candidate", str(candidate(tmp_path)), "--changelog", str(changelog)]
+    runner = Recorder()
+    monkeypatch.setattr(publish, "run", runner)
+    assert publish.main(command) == 1
+    assert "no section for 0.19.1" in capsys.readouterr().err
+    assert not runner.ran("git", "push")
+    changelog.write_text("## [phlo 0.19.1](x)\n\n### Fixed\n- fix\n")
+    assert publish.main(command) == 0
+    assert len(runner.ran("git", "push")) == 1
+    monkeypatch.setattr(publish, "run", Recorder(remote_tag="b" * 40))
+    assert publish.main(command) == 1
+    assert "not release commit" in capsys.readouterr().err
 
 
 def test_annotated_tag_peels_to_commit_sha(tmp_path: Path) -> None:
@@ -361,7 +381,7 @@ def test_dry_run_reads_public_state_and_changes_nothing(
         "gh release create",
     ):
         assert f"would run: {action}" in planned
-    assert "needs a trusted publisher" not in planned
+    assert "needs a pending publisher" not in planned
 
 
 def test_dry_run_plans_a_rehearsal_set_but_publishing_refuses_it(
@@ -400,7 +420,7 @@ def test_dry_run_names_projects_that_need_a_pending_publisher(
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
     monkeypatch.setattr(publish, "run", lambda command: "")
     publish.publish_pypi(publish.Release(candidate(tmp_path)), publish.DryRun(), lambda *_: {})
-    assert "needs a trusted publisher (see RELEASING.md) before release: phlo" in (
+    assert "needs a pending publisher (see RELEASING.md) before release: phlo" in (
         capsys.readouterr().out
     )
 
@@ -676,3 +696,42 @@ def test_publish_reports_a_missing_changelog_section(tmp_path: Path, capsys) -> 
     root = candidate(tmp_path)
     assert publish.main(["publish", "--candidate", str(root), "--changelog", str(changelog)]) == 1
     assert "no section for 0.19.1" in capsys.readouterr().err
+
+
+def test_a_project_with_its_own_environment_uploads_apart_from_the_rest(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token")
+    release = publish.Release(candidate(tmp_path))
+    public: dict[str, tuple[str, str]] = {}
+    runner = Recorder()
+
+    def run(command: list[str]) -> str:
+        if command[:2] == ["uv", "publish"]:
+            public.update({name: (digest(data), "") for name, data in FILES.items()})
+        return runner(command)
+
+    with pytest.raises(publish.PublishError, match="not in pypi-own-environments.json"):
+        publish.publish_project(release, "phlo", run, lambda *_: public)
+    monkeypatch.setattr(publish, "own_environment_projects", lambda: ["phlo"])
+    with pytest.raises(publish.PublishError, match="not on PyPI from their own environments: phlo"):
+        publish.publish_pypi(release, run, lambda *_: public)
+    assert not runner.ran("uv", "publish")
+
+    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: bool(public))
+    publish.publish_project(release, "phlo", run, lambda *_: public)
+    assert len(runner.ran("uv", "publish")) == 1
+    publish.publish_project(release, "phlo", run, lambda *_: public)
+    publish.publish_pypi(release, run, lambda *_: public)
+    assert len(runner.ran("uv", "publish")) == 1
+
+
+def test_a_new_project_without_its_own_environment_stops_before_any_upload(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv("ACTIONS_ID_TOKEN_REQUEST_URL", "https://token")
+    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
+    runner = Recorder()
+    with pytest.raises(publish.PublishError, match=r"new to PyPI but not in .*: phlo$"):
+        publish.publish_pypi(publish.Release(candidate(tmp_path)), runner, lambda *_: {})
+    assert not runner.commands
