@@ -69,15 +69,19 @@ async def about_problem(
     sources = Sources()
     asking.show("what the problem is, with its notes and the earlier times")
     parts = [_said_of(asking, problem), _people(problem), _earlier(problem, sources)]
-    if before and (found := problem["finding"]) and (rows or not found["only_you"]):
+    # What was found in rows goes where rows may go, and what is made of it is as private.
+    sees_rows = rows and asking.assistant.settings.show_rows
+    if before and (found := problem["finding"]) and (sees_rows or not found["only_you"]):
         parts.append(_finding(found))
+        if found["only_you"]:
+            asking.show(ROWS)
     story, models = await _made(asking, problem, sources)
     parts += [story, await _tables(asking, problem, sources)]
     if problem["check_sql"]:
         parts.append(
             f"The check fails for each row that this finds:\n{problem['check_sql'].strip()}"
         )
-    if rows and problem["check_sql"] and asking.assistant.settings.show_rows:
+    if sees_rows and problem["check_sql"]:
         parts.append(await _failing_rows(asking, problem["check_sql"], sources))
     path = f"problems/{quote(problem_id, safe='')}/changes"
     parts.append(
