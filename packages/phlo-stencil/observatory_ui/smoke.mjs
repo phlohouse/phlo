@@ -125,6 +125,8 @@ export async function tour({ browser, capture, base }) {
   const words = async () =>
     (await browser('eval', `document.querySelector('main').innerText`)).result
   await browser('open', `${base}/sources?env=staging`)
+  // A click before the page's scripts run is lost. This button waits for them.
+  await browser('wait', '[aria-label="Open a page beside this one"]:enabled')
   await browser('find', 'role', 'button', 'click', '--name', 'Excel')
   await browser('wait', '--text', 'What a nurse writes down')
   assert.match(await words(), /Choose a workbook/)
