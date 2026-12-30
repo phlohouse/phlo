@@ -13,7 +13,6 @@ Modules:
     hooks_plugin: Event-driven lineage graph updates.
     cli_lineage: CLI commands for lineage visualization and analysis.
     cli_plugin: CLI command registration.
-    observatory_plugin: Observatory UI extension for lineage graphs.
     resource_provider: Capability provider for the plugin system.
 
 Example:

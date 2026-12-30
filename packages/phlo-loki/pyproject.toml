@@ -18,9 +18,6 @@ version = "0.17.0"
 email = "team@phlo.dev"
 name = "phlo Team"
 
-[project.entry-points."phlo.plugins.observatory"]
-loki = "phlo_loki.observatory_plugin:LokiObservatoryExtension"
-
 [project.entry-points."phlo.plugins.resources"]
 loki = "phlo_loki.monitoring:LokiResourceProvider"
 
@@ -32,7 +29,6 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-observatory = ["phlo-observatory>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
@@ -52,7 +48,6 @@ phlo_loki = [
     "service.yaml",
     "loki-config.yml",
     "loki-setup.yaml",
-    "observatory_assets/*",
 ]
 
 [tool.setuptools.package-dir]
