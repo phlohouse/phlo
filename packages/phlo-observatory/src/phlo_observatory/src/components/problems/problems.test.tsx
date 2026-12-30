@@ -30,7 +30,10 @@ const api = vi.hoisted(() => ({
   solveProblem: vi.fn(),
 }))
 const app = vi.hoisted(() => ({ problems: [] as Array<unknown> }))
-vi.mock('@/lib/data/api/problems', () => api)
+vi.mock('@/lib/data/api/problems', async (original) => ({
+  ...(await original()),
+  ...api,
+}))
 vi.mock('@/lib/data/api/activity', async (original) => ({
   ...(await original()),
   getReason: () => Promise.resolve({ run_count: 9 }),
@@ -67,6 +70,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   forgetReads()
   app.problems = []
+  api.getProblemsOf.mockResolvedValue({ observed_at: now, items: [] })
   api.getProblemSchedules.mockResolvedValue({ items: [] })
   api.changeProblem.mockResolvedValue(problemDetail())
 })

@@ -123,7 +123,10 @@ def _register_record_tools(
     @mcp.tool()
     @trace_tool
     def get_problem(env: Environment, problem_id: str) -> dict[str, Any]:
-        """Get one problem: its tables, who is on it, its notes, and how the same was solved before."""
+        """Get one problem: its tables, who is on it, its notes, what was found out, and earlier times.
+
+        To keep what you find out with it, ask for the action ``problem_finding``.
+        """
         with tracer.start_as_current_span("phlo.problems.get"):
             return answer(client.read(f"/api/v1/problems/{_part(problem_id)}", env))
 

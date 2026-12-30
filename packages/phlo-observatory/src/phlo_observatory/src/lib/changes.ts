@@ -160,7 +160,7 @@ const broken = (run: ChangeTry) =>
     (asset) => asset.status === 'failed' && !asset.failed_checks.length,
   )
 
-const didNotBuild = (run: ChangeTry) =>
+export const didNotBuild = (run: ChangeTry) =>
   broken(run).length > 0 || (run.status === 'failed' && !run.tables.length)
 
 export type ModelState = { tone: MarkTone; words: string }

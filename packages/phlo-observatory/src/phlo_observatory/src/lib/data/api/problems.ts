@@ -25,6 +25,36 @@ export const issueSchema = z.object({
   label: z.string(),
   url: z.string(),
 })
+/** Where something can be seen: its id, name or path, or the SQL of a query. */
+const sourceSchema = z.object({
+  kind: z.enum(['run', 'table', 'file', 'problem', 'change', 'query']),
+  of: z.string(),
+})
+const evidenceSchema = z.object({
+  says: z.string(),
+  source: sourceSchema.nullable(),
+})
+/** What was found out about a problem. */
+export const foundSchema = z.object({
+  headline: z.string(),
+  why: z.string(),
+  evidence: z.array(evidenceSchema),
+  /** What only a person can say, or nothing. */
+  needs: z.string(),
+})
+const findingSchema = foundSchema.extend({
+  by: personSchema,
+  at: when,
+  requests: z.array(z.string()),
+  /** Otherwise an agent or a person found it. */
+  from_ask_phlo: z.boolean(),
+  /** The question behind it, for the person who asked it. */
+  ask: z.string().nullable(),
+  /** It rests on rows, so nobody else sees it. */
+  only_you: z.boolean(),
+})
+/** Facts for a report. */
+export const factsSchema = z.object({ facts: z.array(evidenceSchema) })
 export const problemSchema = z.object({
   id: z.string(),
   kind: z.enum(['load', 'check', 'late', 'report']),
@@ -93,6 +123,7 @@ export const detailSchema = problemSchema.extend({
   version: z.string(),
   /** The rows that fail its check, as SQL. */
   check_sql: z.string().nullable(),
+  finding: findingSchema.nullable(),
 })
 const schedulesSchema = z.object({
   items: z.array(
@@ -114,6 +145,7 @@ const changesSchema = z.object({
       about: z.string(),
       path: z.string(),
       asset_id: z.string(),
+      lines: z.string().nullable(),
     }),
   ),
 })
@@ -122,6 +154,9 @@ export type Person = z.infer<typeof personSchema>
 export type ProblemNote = z.infer<typeof noteSchema>
 export type Problem = z.infer<typeof problemSchema>
 export type ProblemDetail = z.infer<typeof detailSchema>
+export type Found = z.infer<typeof foundSchema>
+export type Evidence = z.infer<typeof evidenceSchema>
+export type Source = z.infer<typeof sourceSchema>
 export type WaitingSchedule = z.infer<typeof schedulesSchema>['items'][number]
 export type CodeChange = z.infer<typeof changesSchema>['items'][number]
 
@@ -186,10 +221,11 @@ export const getProblemSchedules = createServerFn({ method: 'GET' })
   )
 
 export const getChangesBefore = createServerFn({ method: 'GET' })
-  .validator(one)
-  .handler(({ data: { env, id } }) =>
+  // The lines are for people who may read the project's code.
+  .validator(one.extend({ lines: z.boolean().optional() }))
+  .handler(({ data: { env, id, lines } }) =>
     phloApi(
-      `/api/v1/problems/${encodeURIComponent(id)}/changes?${query({ env })}`,
+      `/api/v1/problems/${encodeURIComponent(id)}/changes?${query({ env, lines })}`,
       changesSchema,
       {
         env,
@@ -300,6 +336,8 @@ export const reportProblem = createServerFn({ method: 'POST' })
       asset_id: z.string().min(1),
       title: z.string().trim().min(1).max(200),
       says: text,
+      /** What Ask phlo looked up. They become a note. */
+      facts: z.array(z.string().min(1).max(1000)).max(10).optional(),
     }),
   )
   .handler(({ data: { env, key, ...body } }) =>

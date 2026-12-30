@@ -143,6 +143,7 @@ CHANGES: dict[str, About] = {
     "v1_problem_take": About("Take a problem on, or hand it over"),
     "v1_problem_let_go": About("Let go of a problem"),
     "v1_problem_watch": About("Hear when a problem is over, or stop hearing"),
+    "v1_problem_finding": About("Say what a problem is"),
     "v1_problem_note": About("Write a note on a problem"),
     "v1_problem_note_delete": About("Take out a note"),
     "v1_problem_check": About("Run a failing check again"),

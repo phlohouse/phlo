@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 372,
+  "endpoint_count": 374,
   "endpoints": [
     {
       "deprecated": false,
@@ -2586,6 +2586,17 @@
     },
     {
       "deprecated": false,
+      "description": "List what changed in the code of a table in the last week.",
+      "method": "GET",
+      "operation_id": "v1_table_code_changes_api_v1_problems_changes_get",
+      "path": "/api/v1/problems/changes",
+      "summary": "V1 Table Code Changes",
+      "tags": [
+        "v1 problems"
+      ]
+    },
+    {
+      "deprecated": false,
       "description": "List the people who can take a problem over: everyone who has done something in phlo.",
       "method": "GET",
       "operation_id": "v1_problem_people_api_v1_problems_people_get",
@@ -2608,7 +2619,7 @@
     },
     {
       "deprecated": false,
-      "description": "List what changed in the code of its tables in the week before a problem began.",
+      "description": "List what changed in the code of a problem's tables shortly before it began, or since.",
       "method": "GET",
       "operation_id": "v1_problem_changes_api_v1_problems__problem_id__changes_get",
       "path": "/api/v1/problems/{problem_id}/changes",
@@ -2624,6 +2635,17 @@
       "operation_id": "v1_problem_check_api_v1_problems__problem_id__check_post",
       "path": "/api/v1/problems/{problem_id}/check",
       "summary": "V1 Problem Check",
+      "tags": [
+        "v1 problems"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say what you found out about a problem, in place of what was found before.",
+      "method": "POST",
+      "operation_id": "v1_problem_finding_api_v1_problems__problem_id__finding_post",
+      "path": "/api/v1/problems/{problem_id}/finding",
+      "summary": "V1 Problem Finding",
       "tags": [
         "v1 problems"
       ]

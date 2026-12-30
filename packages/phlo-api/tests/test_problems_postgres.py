@@ -469,3 +469,34 @@ def test_a_problem_shows_what_changed_in_the_code_that_its_table_is_built_from(
         ("Take refunds off", "shop_0")
     ]
     assert asked == [(["finance_0", "shop_0"], datetime.fromisoformat(report["began_at"]))]
+
+    monkeypatch.setattr(changes, "lines_of", lambda _root, one: f"+{one.path}")
+    found = activity_api._get(shop.http, "problems/changes?asset=finance_0&lines=true")
+    assert [one["lines"] for one in found["items"]] == ["+shop_0.sql"]
+    assert asked[-1][0] == ["finance_0", "shop_0"]
+
+
+def test_what_was_found_is_for_everyone_unless_it_rests_on_rows(shop) -> None:
+    report = shop.ask(
+        "",
+        {"asset_id": "shop_0", "title": "Doubled", "facts": ["Its SQL changed", "It is late"]},
+        status=201,
+    )
+    [note] = report["all_notes"]
+    assert (note["by_assistant"], note["text"]) == (True, "Its SQL changed\nIt is late")
+    assert report["finding"] is None
+
+    path = f"/{report['id']}/finding"
+    evidence = [{"says": "Two joins", "source": {"kind": "change", "of": "abc"}}]
+    found = {"headline": "A join.", "evidence": evidence, "ask": "a1"}
+    mine = shop.ask(path, found, status=201)["finding"]
+    assert (mine["headline"], mine["ask"], mine["evidence"]) == ("A join.", "a1", evidence)
+    shop.subject = "ben"
+    theirs = shop.one(report["id"])["finding"]
+    assert (theirs["by"]["you"], theirs["ask"], theirs["headline"]) == (False, None, "A join.")
+
+    shop.ask(path, {**found, "only_me": True}, status=201)
+    seen = shop.one(report["id"])["finding"]
+    assert (seen["only_you"], seen["from_ask_phlo"]) == (True, True)
+    shop.subject = "ana"
+    assert shop.one(report["id"])["finding"] is None

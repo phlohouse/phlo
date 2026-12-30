@@ -341,6 +341,15 @@ def set_issue(cur: Any, env: Environment, problem_id: str, issue: Mapping[str, A
     )
 
 
+def set_finding(
+    cur: Any, env: Environment, problem_id: str, finding: Mapping[str, Any] | None
+) -> None:
+    cur.execute(
+        "UPDATE phlo.problem SET finding=%s WHERE env=%s AND problem_id=%s",
+        (None if finding is None else json.dumps(finding), env, problem_id),
+    )
+
+
 def add_note(
     cur: Any, env: Environment, problem_id: str, author: str, text: str, by_assistant: bool
 ) -> str:

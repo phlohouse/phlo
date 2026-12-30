@@ -32,6 +32,12 @@ from phlo_api.assistant.lookups import LookupRefused, Lookups
 from phlo_api.assistant.metric_ideas import suggest_metrics
 from phlo_api.assistant.model_ideas import suggest_models
 from phlo_api.assistant.outcomes import KINDS, offered
+from phlo_api.assistant.problem_help import (
+    add_to_report,
+    look_into,
+    write_issue,
+    write_solution,
+)
 from phlo_api.assistant.sql import fix_sql, write_sql
 
 logger = logging.getLogger(__name__)
@@ -44,6 +50,10 @@ AskKind = Literal[
     "models",
     "metrics",
     "explain",
+    "look_into",
+    "write_issue",
+    "write_solution",
+    "add_to_report",
     "chat",
     "test",
 ]
@@ -71,6 +81,10 @@ _JOBS: Mapping[AskKind, Callable[[Asking], Awaitable[dict[str, Any]]]] = {
     "models": suggest_models,
     "metrics": suggest_metrics,
     "explain": explain_failure,
+    "look_into": look_into,
+    "write_issue": write_issue,
+    "write_solution": write_solution,
+    "add_to_report": add_to_report,
     "chat": answer,
     "test": _test,
 }

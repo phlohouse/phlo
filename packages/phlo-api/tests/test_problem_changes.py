@@ -6,7 +6,7 @@ import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from phlo_api.problems.changes import changes_before
+from phlo_api.problems.changes import changes_before, changes_since, lines_of
 
 BEGAN = datetime(2026, 12, 30, 9, tzinfo=UTC)
 
@@ -44,6 +44,9 @@ def test_only_the_code_of_its_tables_from_the_week_before_counts(tmp_path) -> No
         ("Load orders", orders, "dlt_orders", "Sam Ortiz"),
     ]
     assert found[0].at == BEGAN - timedelta(days=1)
+    assert lines_of(root, found[0]).splitlines()[1::2] == ["-select 1", "+select 2"]
+    [after] = changes_since(root, ["gold/daily_sales"], BEGAN)
+    assert after.about == "After it began"
 
 
 def test_a_project_without_git_has_no_changes_to_show(tmp_path) -> None:

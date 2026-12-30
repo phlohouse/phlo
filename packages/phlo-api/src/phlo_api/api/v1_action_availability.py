@@ -82,6 +82,7 @@ _SCHEDULES = {"v1_problem_pause", "v1_problem_start"}
 _PROBLEMS = _SCHEDULES | {
     "v1_problem_take",
     "v1_problem_note",
+    "v1_problem_finding",
     "v1_problem_check",
     "v1_problem_solve",
     "v1_problem_reopen",

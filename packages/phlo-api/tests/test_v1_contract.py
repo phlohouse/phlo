@@ -290,6 +290,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/problems/{problem_id}/schedules",
         "/api/v1/problems/{problem_id}/changes",
         "/api/v1/problems/{problem_id}/issue",
+        "/api/v1/problems/{problem_id}/finding",
+        "/api/v1/problems/changes",
         "/api/v1/issues",
         "/api/v1/issue-trackers",
         "/api/v1/issue-trackers/{tracker}/places",

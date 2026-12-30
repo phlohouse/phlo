@@ -160,17 +160,23 @@ async def column_differences(
 
 def _same_rows(source: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
     snapshot = source.get("snapshotId")
-    return isinstance(snapshot, int) and snapshot == target.get("snapshotId")
+    return (
+        _same_table(source, target)
+        and isinstance(snapshot, int)
+        and snapshot == target.get("snapshotId")
+    )
+
+
+def _same_table(source: Mapping[str, Any], target: Mapping[str, Any]) -> bool:
+    """Two tables of one name, each made on its own branch, can share a snapshot's number."""
+    name = source.get("id")
+    return isinstance(name, str) and bool(name) and name == target.get("id")
 
 
 def _require_same_data(table: str, source: Mapping[str, Any], target: Mapping[str, Any]) -> None:
     if source.get("type") != "ICEBERG_TABLE" or target.get("type") != "ICEBERG_TABLE":
         raise BranchMoved(f"Schema resolution is only supported for Iceberg tables: {table}.")
-    if (
-        not isinstance(source.get("id"), str)
-        or not source["id"]
-        or source["id"] != target.get("id")
-    ):
+    if not _same_table(source, target):
         raise BranchMoved(f"Iceberg content IDs differ for {table}.")
     if not _same_rows(source, target):
         raise BranchMoved(

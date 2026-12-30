@@ -7,9 +7,11 @@ import {
   getPlaces,
   getTrackers,
 } from '@/lib/data/api/issues'
+import { issueTextSchema } from '@/lib/data/api/assistant'
 import { useRead } from '@/lib/use-read'
 import { CommandLine } from '@/components/activity/command-line'
 import { SayDialog, SayForm } from '@/components/assets/say-form'
+import { WrittenBy, useWritten } from '@/components/problems/written'
 import { problemPlace } from '@/components/problems/line'
 import {
   problemKey,
@@ -176,6 +178,30 @@ function useAddress(problem: Problem, env: Env) {
   return `\n\nIn phlo: ${window.location.origin}${href}`
 }
 
+/** What the issue says: phlo's own words, then Ask phlo's, and always what someone typed. */
+function useText(env: Env, problem: Problem) {
+  const address = useAddress(problem, env)
+  const draft = useRead(
+    problemKey(env, problem.id, 'issue'),
+    () => getIssueDraft({ data: { env, id: problem.id } }),
+    true,
+    { withPage: false },
+  )
+  const [changed, setChanged] = React.useState<Partial<IssueDraft>>({})
+  const written = useWritten(env, issueTextSchema, {
+    kind: 'write_issue',
+    problem_id: problem.id,
+  })
+  const start = written.words ?? draft.value
+  return {
+    draft,
+    written,
+    title: changed.title ?? start?.title ?? '',
+    text: changed.text ?? `${start?.text ?? ''}${address}`,
+    change: (now: Partial<IssueDraft>) => setChanged({ ...changed, ...now }),
+  }
+}
+
 function IssueForm({
   env,
   problem,
@@ -189,16 +215,7 @@ function IssueForm({
 }) {
   const { keyFor } = useRequestKeys()
   const where = useWhere(env, trackers)
-  const address = useAddress(problem, env)
-  const draft = useRead(
-    problemKey(env, problem.id, 'issue'),
-    () => getIssueDraft({ data: { env, id: problem.id } }),
-    true,
-    { withPage: false },
-  )
-  const [changed, setChanged] = React.useState<Partial<IssueDraft>>({})
-  const title = changed.title ?? draft.value?.title ?? ''
-  const text = changed.text ?? `${draft.value?.text ?? ''}${address}`
+  const { draft, written, title, text, change } = useText(env, problem)
   const { tracker, place } = where
   return (
     <SayForm
@@ -230,9 +247,7 @@ function IssueForm({
                 <Input
                   maxLength={250}
                   value={title}
-                  onChange={(event) =>
-                    setChanged({ ...changed, title: event.target.value })
-                  }
+                  onChange={(event) => change({ title: event.target.value })}
                 />
               </Field>
               <Field>
@@ -241,12 +256,17 @@ function IssueForm({
                   rows={9}
                   maxLength={50_000}
                   value={text}
-                  onChange={(event) =>
-                    setChanged({ ...changed, text: event.target.value })
-                  }
+                  onChange={(event) => change({ text: event.target.value })}
+                />
+                <WrittenBy
+                  written={written}
+                  says="Ask phlo wrote this from the failure and its notes. Read it before you create the issue."
                 />
                 <FieldDescription>
-                  {holds} {tracker?.readers}
+                  {written.words
+                    ? 'It holds what went wrong and the names of tables, and no rows.'
+                    : holds}{' '}
+                  {tracker?.readers}
                 </FieldDescription>
               </Field>
             </>

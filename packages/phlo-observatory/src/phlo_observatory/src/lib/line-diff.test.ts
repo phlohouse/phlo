@@ -1,6 +1,6 @@
 /** The differences between two texts, line by line. */
 import { describe, expect, it } from 'vitest'
-import { diffLines, hunks, newLines } from './line-diff'
+import { diffLines, hunks, newLines, partsOfPatch } from './line-diff'
 
 const shown = (before: string, after: string) =>
   diffLines(before, after).map(
@@ -48,5 +48,21 @@ describe('the lines of a change', () => {
   it('shows every new line of a text that starts with the old one', () => {
     const [part] = hunks(diffLines('a\n', 'a\n\nb'))
     expect(part.map((line) => line.after)).toEqual([1, 2, 3])
+  })
+
+  it('reads the parts of a patch', () => {
+    const parts = partsOfPatch(
+      '@@ -1,2 +1,2 @@ select\n a\n-b\n+c\n@@ -9 +9,2 @@\n+\n\\ No newline at end of file\n',
+    )
+    expect(
+      parts.map((part) => part.map(({ kind, text }) => [kind, text])),
+    ).toEqual([
+      [
+        ['same', 'a'],
+        ['removed', 'b'],
+        ['added', 'c'],
+      ],
+      [['added', '']],
+    ])
   })
 })

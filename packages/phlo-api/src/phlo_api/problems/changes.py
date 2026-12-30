@@ -1,4 +1,4 @@
-"""What people changed in the project's code shortly before something went wrong."""
+"""What people changed in the project's code around the time that something went wrong."""
 
 from __future__ import annotations
 
@@ -53,6 +53,35 @@ def changes_before(root: Path, assets: Iterable[str], at: datetime) -> list[File
 
     The first of ``assets`` wins where a file has to do with several of them.
     """
+    return _changes(
+        root, assets, f"--since={(at - _BEFORE).isoformat()}", f"--until={at.isoformat()}"
+    )
+
+
+def changes_since(root: Path, assets: Iterable[str], at: datetime) -> list[FileChange]:
+    """The changes after ``at`` to what makes these tables, the latest first."""
+    return _changes(root, assets, f"--since={at.isoformat()}")
+
+
+def lines_of(root: Path, change: FileChange) -> str:
+    """What the change took out of its file and put in, or nothing when Git does not say."""
+    said = git(
+        root,
+        "show",
+        "--format=",
+        "--relative",
+        "--unified=3",
+        change.commit,
+        "--",
+        change.path,
+        timeout=_SECONDS,
+    )
+    # Above the first part stand only names, which the change has already.
+    _, at, lines = (said or "").rstrip().partition("\n@@")
+    return f"@@{lines}" if at else ""
+
+
+def _changes(root: Path, assets: Iterable[str], *when: str) -> list[FileChange]:
     said = git(
         root,
         "log",
@@ -60,8 +89,7 @@ def changes_before(root: Path, assets: Iterable[str], at: datetime) -> list[File
         "--relative",
         "--name-only",
         f"--max-count={_MOST_COMMITS}",
-        f"--since={(at - _BEFORE).isoformat()}",
-        f"--until={at.isoformat()}",
+        *when,
         f"--format={_COMMIT}%H{_FIELD}%cI{_FIELD}%an{_FIELD}%s",
         "--",
         ".",
@@ -75,13 +103,13 @@ def changes_before(root: Path, assets: Iterable[str], at: datetime) -> list[File
     return [
         FileChange(
             commit=commit,
-            at=datetime.fromisoformat(when),
+            at=datetime.fromisoformat(committed),
             by=who,
             about=about,
             path=path,
             asset_id=tables[path],
         )
-        for (commit, when, who, about), paths in commits
+        for (commit, committed, who, about), paths in commits
         for path in paths
         if path in tables
     ]

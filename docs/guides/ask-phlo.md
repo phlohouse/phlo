@@ -16,6 +16,7 @@ All of this is off until you turn it on. Once you have chosen, phlo sets the mod
 | **Models** | **Suggest models**, from the queries that people run often, or from your own words |
 | **Metrics** | **Suggest metrics** for a table, and **Descriptions** for metrics and their parts |
 | The page of a failed run | **Explain further**: the likely cause and, for a SQL model, a fix |
+| A [problem](keep-track-of-a-problem.md#let-ask-phlo-look-into-it) on Home | **Look into it**: what is wrong, why, and what to do about it. It can also write a first version of an issue or of the solution, and add facts to a report |
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
 | Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
 
@@ -286,6 +287,7 @@ In this file, `job` is the job's id. You can see the id when you point at the jo
 | The output of a step that the chat offered | Only with `show_logs`. If the step failed, you also need `show_errors` |
 | Answers from any other part of phlo, such as the list of schedules | In the chat, only when `show_files`, `show_rows`, `show_errors` and `show_logs` are all on |
 | Pages on the web | In the chat, when it needs them. Turn `search_web` off to stop this |
+| A problem that you ask about, its notes, and what changed in the code of its tables | When it looks into the problem, or writes an issue or a solution. The changed lines of code go to the model only for people who may change the project |
 | Queries that people ran often | For **Suggest models**. Values in the queries of other people are left out |
 | Rows | Only with `show_rows`, and only what the person asking may see. A hidden column stays hidden. The chat can then also run a query that only reads, and sees up to 20 rows |
 | Texts that an [`ai_` function](ask-a-model-in-sql.md) asks about | A model on this computer or its own network gets them. A hosted model, or one at an address on the internet, does only with `send_texts` |

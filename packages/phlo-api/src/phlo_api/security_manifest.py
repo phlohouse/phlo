@@ -967,6 +967,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         (
             "v1_problems",
             "v1_problem_people",
+            "v1_table_code_changes",
             "v1_issue_trackers",
             "v1_notifications",
             "v1_notifications_read",
@@ -997,6 +998,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_problem_let_go",
             "v1_problem_watch",
             "v1_problem_note",
+            "v1_problem_finding",
             "v1_problem_note_delete",
             "v1_problem_check",
             "v1_problem_issue_create",
