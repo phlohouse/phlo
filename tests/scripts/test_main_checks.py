@@ -175,11 +175,16 @@ def test_a_repair_is_for_what_a_run_broke_itself(monkeypatch, before, now, expec
 
 
 def test_no_second_repair_while_one_waits_for_review(monkeypatch) -> None:
-    pulls = [{"head": {"ref": "agent/repair-fix-course-202612301200"}}]
+    head = {"ref": "agent/repair-fix-course-202612301200"}
+    head["repo"] = {"full_name": main_checks.github.REPOSITORY}
+    pulls = [{"head": head}]
     monkeypatch.setattr(main_checks.github, "pages", lambda *_: pulls)
     monkeypatch.setattr(main_checks, "newly_failed", lambda _: ["wap / dagster"])
     assert not main_checks.needs_repair(5)
-    pulls[0]["head"]["ref"] = "agent/fix-deps-202612301200"  # the weekly draft
+    # A fork can give its branch any name, and a deleted fork has no repository.
+    for repository in ({"full_name": "someone/phlo"}, None):
+        pulls.append({"head": {**head, "repo": repository}})
+    head["ref"] = "agent/fix-deps-202612301200"  # the weekly draft
     assert main_checks.needs_repair(5)
 
 
@@ -212,6 +217,8 @@ def test_a_red_run_asks_for_a_repair_only_after_the_issue_is_open() -> None:
     assert "agent-maintenance.yml" in start["run"]
     maintenance = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())
     inputs = maintenance[True]["workflow_dispatch"]["inputs"]
+    permissions = OPTIONAL["jobs"]["report"]["permissions"]
+    assert permissions["actions"] == "write" and permissions["pull-requests"] == "read"
     assert "--field scope=repair" in start["run"] and "repair" in inputs["scope"]["options"]
     assert "--field run=" in start["run"] and "run" in inputs
 

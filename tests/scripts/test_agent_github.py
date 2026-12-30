@@ -251,7 +251,9 @@ def test_maintenance_opens_one_issue_and_never_a_second_draft(tmp_path, monkeypa
 
     result["kind"] = "pull_request"
     (tmp_path / "result.json").write_text(json.dumps(result))
-    github = FakeGitHub(pulls=[{"head": {"ref": "agent/older-fix-202612010000"}}])
+    github = FakeGitHub(
+        pulls=[{"head": {"ref": "agent/older-fix-202612010000", "repo": {"full_name": "o/r"}}}]
+    )
     monkeypatch.setattr(agent, "api", github)
     with pytest.raises(agent.AgentOutputError, match="already open"):
         agent.publish_maintenance("o/r", "t", tmp_path, tmp_path)
@@ -260,7 +262,9 @@ def test_maintenance_opens_one_issue_and_never_a_second_draft(tmp_path, monkeypa
 def test_a_repair_opens_a_draft_that_runs_the_slow_checks(tmp_path, monkeypatch) -> None:
     result = {"kind": "pull_request", "title": "fix(course): wait for Trino", "body": "Evidence."}
     (tmp_path / "result.json").write_text(json.dumps(result))
-    pulls = [{"head": {"ref": "agent/fix-deps-202612010000"}}]  # the weekly draft
+    pulls = [
+        {"head": {"ref": "agent/fix-deps-202612010000", "repo": {"full_name": "o/r"}}}
+    ]  # the weekly draft
     github = FakeGitHub(pulls=pulls)
     monkeypatch.setattr(agent, "api", github)
     monkeypatch.setattr(agent, "apply_changes", lambda *_: ["src/phlo/x.py"])

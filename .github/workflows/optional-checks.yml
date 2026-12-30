@@ -239,6 +239,8 @@ jobs:
       # Starts the repair.
       actions: write
       issues: write
+      # Sees whether a repair is open already.
+      pull-requests: read
     env:
       # A job that ran out of time counts as cancelled.
       RED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}

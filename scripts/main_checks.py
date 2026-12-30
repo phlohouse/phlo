@@ -23,13 +23,12 @@ from pathlib import Path
 from typing import Any
 
 import github_api as github
+from agent_github import REPAIR_BRANCH, agent_branches
 from select_optional_lanes import LANE_PATHS
 
 WORKFLOW = "optional-checks.yml"
 MERGES_SHOWN = 50
 LOG_LINES_SHOWN = 200
-# scripts/agent_github.py names the branches of its repairs like this.
-REPAIR_BRANCH = "agent/repair-"
 RETRY_SECONDS = (5, 20)
 
 
@@ -136,7 +135,8 @@ def newly_failed(run_id: int) -> list[str]:
 def needs_repair(run_id: int) -> bool:
     """Return whether a run broke something that nobody has been asked to repair."""
     pulls = _retried(github.pages, f"repos/{github.REPOSITORY}/pulls?state=open", "")
-    if any(pull["head"]["ref"].startswith(REPAIR_BRANCH) for pull in pulls):
+    drafts = agent_branches(github.REPOSITORY, pulls)
+    if any(ref.startswith(REPAIR_BRANCH) for ref in drafts):
         return False
     return bool(newly_failed(run_id))
 

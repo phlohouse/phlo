@@ -330,6 +330,20 @@ def branch_name(title: str, now: datetime, prefix: str = "agent/") -> str:
     return f"{prefix}{slug}-{now:%Y%m%d%H%M}"
 
 
+def agent_branches(repo: str, pulls: list[dict]) -> list[str]:
+    """Return the branches of the agent's open drafts.
+
+    A fork can give its branch any name, so only branches in this repository count.
+    """
+    heads = [pull["head"] for pull in pulls]
+    return [
+        head["ref"]
+        for head in heads
+        # GitHub gives no repository for a fork that was deleted.
+        if head["ref"].startswith("agent/") and (head["repo"] or {}).get("full_name") == repo
+    ]
+
+
 def publish_maintenance(
     repo: str, token: str, directory: Path, root: Path, *, repair: bool = False
 ) -> str:
@@ -346,7 +360,7 @@ def publish_maintenance(
         return f"Opened issue #{issue['number']}"
     open_prs = api("GET", f"/repos/{repo}/pulls?state=open&per_page=100", token)
     # A repair of main does not wait for the weekly draft, nor the other way round.
-    drafts = [ref for pr in open_prs if (ref := pr["head"]["ref"]).startswith("agent/")]
+    drafts = agent_branches(repo, open_prs)
     if any(ref.startswith(REPAIR_BRANCH) is repair for ref in drafts):
         raise AgentOutputError("An agent draft pull request is already open; review it first")
     paths = apply_changes(root, directory / "changes.patch")
