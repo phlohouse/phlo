@@ -290,7 +290,7 @@ def test_effect_authority_failures_recovery_and_concurrent_delivery(incident_db,
     )
     assert response.status_code == 200, response.text
     effect = response.json()["effects"][0]
-    assert set(effect) == {"id", "kind", "status", "attempts", "error", "schedules"}
+    assert set(effect) == {"id", "kind", "status", "attempts", "error", "schedules", "held"}
     assert effect["id"] == created.effects[0].id
     assert effect["kind"] == "notification"
     assert effect["status"] == "failed"
@@ -716,6 +716,44 @@ def test_a_start_that_may_not_be_made_waits_for_somebody_who_may(
     change(created, "carol", retry_effects=True)
     assert schedules.state["prod_loc"] == "RUNNING"
     assert resumes(created) == [("delivered", ["daily"])]
+
+
+@pytest.mark.integration
+def test_a_refused_start_does_not_stop_a_later_one(incident_db, schedules):
+    created = create(pause_downstream=True)
+
+    def allow(policies):
+        register_capability(
+            "authorization_policy_backend",
+            AuthorizationPolicyBackendSpec(
+                name="parity", provider=DefaultAuthorizationPolicyBackend(policies=policies)
+            ),
+        )
+
+    allow([policy for policy in incident_db if policy["action"] != "run.manage"])
+    change(created, "bob", pause_downstream=False)
+    change(created, "bob", pause_downstream=False)
+    assert [status for status, _ in resumes(created)] == ["failed"]
+    allow(incident_db)
+    change(created, "carol", pause_downstream=False)
+    assert schedules.state["prod_loc"] == "RUNNING"
+    assert resumes(created) == [("delivered", ["daily"])]
+
+
+@pytest.mark.integration
+def test_an_incident_says_whether_it_still_holds_a_schedule(schedules):
+    def held(incident):
+        return [
+            item.held for item in incidents.incident_detail(request(), incident.id, "prod").effects
+        ]
+
+    first = create(pause_downstream=True)
+    assert held(first) == [True]
+    # Paused already, so it isn't this one's to start.
+    second = create(subject="bob", pause_downstream=True)
+    assert held(second) == [False]
+    by_hand("resume", "STOPPED")
+    assert held(first) == [False]
 
 
 @pytest.mark.integration

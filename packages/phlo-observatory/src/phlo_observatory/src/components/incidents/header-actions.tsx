@@ -38,6 +38,7 @@ export function IncidentActions({
   const [error, setError] = React.useState<string>()
   const [comment, setComment] = React.useState('')
   const [reopen, setReopen] = React.useState(false)
+  const [resolving, setResolving] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
   const [subscriptionLoading, setSubscriptionLoading] = React.useState(true)
   React.useEffect(() => {
@@ -206,7 +207,13 @@ export function IncidentActions({
         </DropdownMenuContent>
       </DropdownMenu>
       {incident.status === 'acknowledged' ? (
-        <Popover>
+        <Popover
+          open={resolving}
+          onOpenChange={(open) => {
+            setResolving(open)
+            setError(undefined)
+          }}
+        >
           <PopoverTrigger render={<Button disabled={pending} />}>
             Resolve…
           </PopoverTrigger>
@@ -225,6 +232,7 @@ export function IncidentActions({
               You sign this with your name. If your project asks for a second
               sign-in step, do that first.
             </p>
+            {error ? <Said tone="bad">{error}</Said> : null}
             <Button
               disabled={!comment.trim() || pending}
               onClick={() =>
@@ -251,7 +259,7 @@ export function IncidentActions({
           </PopoverContent>
         </Popover>
       ) : null}
-      {error ? (
+      {error && !resolving ? (
         <Said tone="bad" as="span" className="max-w-56">
           {error}
         </Said>

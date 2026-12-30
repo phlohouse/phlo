@@ -33,6 +33,7 @@ export const incidentSchema = z.object({
         error: z.string().nullable(),
         /** What a pause is for, or what was started again. Null for a notification. */
         schedules: z.array(z.string()).nullable(),
+        held: z.boolean(),
       }),
     )
     .default([]),
