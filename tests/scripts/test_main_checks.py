@@ -208,6 +208,19 @@ def test_the_evidence_shows_each_log_up_to_its_first_error(monkeypatch, tmp_path
     assert shown.strip().splitlines() == log[:3]
 
 
+def test_a_job_log_is_read_with_its_colours_and_shown_without(monkeypatch) -> None:
+    asked = []
+
+    def run(command, **_):
+        asked.extend(command)
+        raw = "\ufeff2026-12-30T16:00:00.1Z \x1b[36;1mmake\x1b[0m\n2026-12-30T16:00:01.2Z ok\x1b7\n"
+        return subprocess.CompletedProcess(command, 0, raw.encode())
+
+    monkeypatch.setattr(main_checks.subprocess, "run", run)
+    assert main_checks._job_log("7") == "make\nok7"
+    assert "--allow-escape-sequences" in asked
+
+
 def test_a_red_run_asks_for_a_repair_only_after_the_issue_is_open() -> None:
     steps = OPTIONAL["jobs"]["report"]["steps"]
     issue, check, start = steps[2:]

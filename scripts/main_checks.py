@@ -168,12 +168,15 @@ def write_evidence(run_id: int, directory: Path) -> None:
 
 
 def _job_log(job_id: str) -> str:
-    """Return a job's log without the time in front of each line."""
+    """Return a job's log without colours and without the time in front of each line."""
     path = f"repos/{github.REPOSITORY}/actions/jobs/{job_id}/logs"
-    raw = subprocess.run(["gh", "api", path], check=True, capture_output=True).stdout
-    return "\n".join(
-        re.sub(r"^\ufeff?\S+Z ", "", line) for line in raw.decode(errors="replace").splitlines()
+    # Since gh 2.97, it refuses a response with colour codes, which most logs have.
+    command = ["gh", "api", "--allow-escape-sequences", path]
+    raw = subprocess.run(command, check=True, capture_output=True).stdout
+    text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", raw.decode(errors="replace")).replace(
+        "\x1b", ""
     )
+    return "\n".join(re.sub(r"^\ufeff?\S+Z ", "", line) for line in text.splitlines())
 
 
 def main() -> None:
