@@ -1,6 +1,6 @@
 """CLI authorization table for the phlo-alerting surface.
 
-The commands declared here (list, status, test) are reads; turning alerts on or
+The commands declared here (list, places, status, test) are reads; turning alerts on or
 off changes the stack, so core authorizes it as ``alerts.configure``.
 """
 
@@ -11,7 +11,9 @@ from phlo.cli.authorization import cli_surface_adapter_class
 SURFACE_NAME = "phlo-alerting"
 FRAMEWORK_TYPE = "cli"
 MUTATION_COMMANDS: frozenset[str] = frozenset([])
-READ_COMMANDS: frozenset[str] = frozenset(["alerts.list", "alerts.status", "alerts.test"])
+READ_COMMANDS: frozenset[str] = frozenset(
+    ["alerts.list", "alerts.places", "alerts.status", "alerts.test"]
+)
 COMMAND_RESOURCE_MAP: dict[str, str] = {}
 COMMAND_ACTION_MAP: dict[str, str] = {}
 

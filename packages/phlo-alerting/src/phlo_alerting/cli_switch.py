@@ -12,7 +12,9 @@ restarts and no load is cut off.
 
 from __future__ import annotations
 
+import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +26,13 @@ from phlo.alerts import (
     AlertDeliveryError,
     AlertsConfigError,
     alerts_by_hand,
+    places_to_pick,
     send_test,
 )
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import apply_setting
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_option, prompt_value, report, user_error
+from phlo.cli.output import echo_json, json_option, prompt_value, report, user_error
 from phlo.cli.settings_files import write_settings
 from phlo.config.project import clear_config_cache, load_project_model
 from phlo.config.project_file import read_project_files
@@ -103,6 +106,44 @@ def _change(root: Path, places: list[str], secrets: dict[str, str | None]) -> li
         raise
 
 
+def _filled_in(place: str, from_stdin: bool) -> str:
+    """The address for a place that someone picked, from what they filled in for it."""
+    places = places_to_pick()
+    if place not in places:
+        raise user_error(
+            f"no installed package can send alerts to {place!r}",
+            details=[f"There is: {', '.join(places) or 'none'}. See `phlo alerts places`."],
+        )
+    fields = places[place].place().fields
+    if from_stdin:
+        try:
+            values = json.loads(sys.stdin.read())
+        except ValueError:
+            values = None
+        if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
+            raise user_error("standard input has to be a JSON object of names and texts")
+    else:
+        values = {
+            field.name: prompt_value(
+                field.label,
+                how="--stdin",
+                action="turn alerts on",
+                hide_input=field.kind in ("password", "link"),
+                default=field.default or (None if field.required else ""),
+            )
+            for field in fields
+        }
+    known = {field.name for field in fields}
+    if unknown := sorted(set(values) - known):
+        raise user_error(f"{place} has no {', '.join(unknown)}")
+    if missing := [f.label for f in fields if f.required and not values.get(f.name, "").strip()]:
+        raise user_error(f"{place} needs: {', '.join(missing)}")
+    try:
+        return places[place].address(values)
+    except ValueError as exc:
+        raise user_error(f"that is not right yet: {exc}") from exc
+
+
 def _address(from_stdin: bool) -> str:
     url = (
         sys.stdin.read().strip()
@@ -121,10 +162,16 @@ def _address(from_stdin: bool) -> str:
 
 @click.command("on", cls=PhloCommand)
 @click.option("--observatory", is_flag=True, help="Show them in Observatory. Needs no address.")
-@click.option("--stdin", "from_stdin", is_flag=True, help="Read the address from standard input.")
+@click.option("--place", help="Pick a place by name and fill in what it needs: phlo alerts places.")
+@click.option(
+    "--stdin",
+    "from_stdin",
+    is_flag=True,
+    help="Read the address from standard input, or with --place a JSON object.",
+)
 @json_option
 @require_mutation_authorization("alerts.configure")
-def alerts_on(observatory: bool, from_stdin: bool, output_json: bool) -> None:
+def alerts_on(observatory: bool, place: str | None, from_stdin: bool, output_json: bool) -> None:
     """Turn alerts on: where should they go?
 
     Sends a test there first, and changes nothing when it does not arrive. An
@@ -135,16 +182,21 @@ def alerts_on(observatory: bool, from_stdin: bool, output_json: bool) -> None:
     Examples:
         phlo alerts on
         phlo alerts on --observatory
+        phlo alerts on --place email
         phlo alerts on --stdin < address.txt
     """
-    if observatory and from_stdin:
-        raise user_error("--observatory needs no address, so leave --stdin out")
+    if observatory and (from_stdin or place):
+        raise user_error("--observatory needs no address, so leave --stdin and --place out")
+    observatory = observatory or place == OBSERVATORY
     root = _project()
     places = _places(root)
     if observatory and OBSERVATORY in places:
         report("Observatory shows alerts already.", output_json=output_json, restarted=[])
         return
-    url = OBSERVATORY if observatory else _address(from_stdin)
+    if observatory:
+        url = OBSERVATORY
+    else:
+        url = _filled_in(place, from_stdin) if place else _address(from_stdin)
     click.echo("Sending a test...", err=True)
     try:
         sent = send_test(url, root)
@@ -152,10 +204,10 @@ def alerts_on(observatory: bool, from_stdin: bool, output_json: bool) -> None:
         raise user_error(f"the test did not arrive, so nothing changed: {exc}") from exc
     click.echo("The test was accepted. Turning alerts on...", err=True)
     here = url == OBSERVATORY
-    place = OBSERVATORY if here else ALERTS_REFERENCE
+    entry = OBSERVATORY if here else ALERTS_REFERENCE
     restarted = _change(
         root,
-        [*places, *([] if place in places else [place])],
+        [*places, *([] if entry in places else [entry])],
         {} if here else {ALERTS_SECRET: url},
     )
     report(
@@ -165,6 +217,28 @@ def alerts_on(observatory: bool, from_stdin: bool, output_json: bool) -> None:
         label=sent.label,
         restarted=restarted,
     )
+
+
+@click.command("places", cls=PhloCommand)
+@json_option
+def alerts_places(output_json: bool) -> None:
+    """List where alerts can go, and what each place needs.
+
+    The installed packages add the places.
+
+    Examples:
+        phlo alerts places
+    """
+    found = [
+        {"name": name, **asdict(provider.place())} for name, provider in places_to_pick().items()
+    ]
+    if output_json:
+        echo_json({"places": found})
+        return
+    for name, provider in places_to_pick().items():
+        place = provider.place()
+        needs = ", ".join(field.label for field in place.fields) or "nothing to fill in"
+        click.echo(f"{name}  {place.label}: {needs}")
 
 
 @click.command("off", cls=PhloCommand)

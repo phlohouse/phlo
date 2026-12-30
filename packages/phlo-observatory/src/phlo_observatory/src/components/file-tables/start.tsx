@@ -1,4 +1,4 @@
-/** Home of a lakehouse with nothing in it: three ways to begin, and what comes after. */
+/** Home of a lakehouse with nothing in it: the ways to begin, and what comes after. */
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { FileUpIcon, FlaskConicalIcon, PlugIcon } from 'lucide-react'
@@ -120,8 +120,11 @@ const glossary = [
 export function Start({
   env,
   sources = true,
+  files = true,
 }: {
   env: Env
+  /** Whether a package can make a table of a file. */
+  files?: boolean
   /** Offer the other sources too. */
   sources?: boolean
 }) {
@@ -130,7 +133,8 @@ export function Start({
     <div className="flex flex-col gap-8">
       {sources ? (
         <PageTitle title="Your lakehouse is ready. Put something in it.">
-          Pick any one of these to begin. Everything you do here can be undone.
+          {files ? 'Pick any one of these to begin. ' : ''}Everything you do
+          here can be undone.
         </PageTitle>
       ) : (
         <PageTitle title="Make a table from a file">
@@ -141,26 +145,31 @@ export function Start({
       <div
         className={cn(
           'grid gap-3.5',
-          sources ? '@two/page:grid-cols-3' : '@min-[40rem]/page:grid-cols-2',
+          sources && files
+            ? '@two/page:grid-cols-3'
+            : '@min-[40rem]/page:grid-cols-2',
         )}
       >
-        <Way
-          first
-          Icon={FileUpIcon}
-          tone="bg-info-soft text-info"
-          title="Upload a file"
-          says="A CSV from your computer becomes a table. phlo works out the columns and shows you before it saves."
-        >
-          <PickFile
-            disabled={start.busy !== null}
-            onProblem={start.setError}
-            onPick={(file) => void start.file(file)}
+        {files ? (
+          <Way
+            first
+            Icon={FileUpIcon}
+            tone="bg-info-soft text-info"
+            title="Upload a file"
+            says="A CSV from your computer becomes a table. phlo works out the columns and shows you before it saves."
           >
-            {start.busy === 'file' ? 'Reading it…' : 'Choose a file'}
-          </PickFile>
-        </Way>
+            <PickFile
+              disabled={start.busy !== null}
+              onProblem={start.setError}
+              onPick={(file) => void start.file(file)}
+            >
+              {start.busy === 'file' ? 'Reading it…' : 'Choose a file'}
+            </PickFile>
+          </Way>
+        ) : null}
         {sources ? (
           <Way
+            first={!files}
             Icon={PlugIcon}
             tone="bg-ok-soft text-ok-text"
             title="Connect a source"
@@ -175,20 +184,22 @@ export function Start({
             </Link>
           </Way>
         ) : null}
-        <Way
-          Icon={FlaskConicalIcon}
-          tone="bg-branch-soft text-branch"
-          title="Try it with sample orders"
-          says="200 made-up shop orders, with one mistake waiting so you can practise fixing it."
-        >
-          <Button
-            variant="outline"
-            disabled={start.busy !== null}
-            onClick={() => void start.sample()}
+        {files ? (
+          <Way
+            Icon={FlaskConicalIcon}
+            tone="bg-branch-soft text-branch"
+            title="Try it with sample orders"
+            says="200 made-up shop orders, with one mistake waiting so you can practise fixing it."
           >
-            {start.busy === 'sample' ? 'Getting them…' : 'Load the sample'}
-          </Button>
-        </Way>
+            <Button
+              variant="outline"
+              disabled={start.busy !== null}
+              onClick={() => void start.sample()}
+            >
+              {start.busy === 'sample' ? 'Getting them…' : 'Load the sample'}
+            </Button>
+          </Way>
+        ) : null}
       </div>
       <Notice tone="bad">{start.error}</Notice>
       <section className="flex flex-col gap-4">

@@ -1,12 +1,10 @@
 """phlo Loki logging package.
 
-This package provides a Loki logging service integration for the phlo data platform,
-including a Docker Compose service definition and an Observatory UI extension for
-log viewing and querying.
+This package provides a Loki logging service integration for the phlo data platform:
+a Docker Compose service definition and the log search behind the Logs page.
 
 Modules:
     plugin: Service plugin for Loki container orchestration.
-    observatory_plugin: Observatory UI extension for log visualization.
 
 Example:
     Service plugin is auto-discovered by phlo plugin system::

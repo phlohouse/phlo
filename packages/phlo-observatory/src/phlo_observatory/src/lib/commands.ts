@@ -69,8 +69,8 @@ const known: Array<
   ['secrets use --help', () => ({ kind: 'secrets.vaults', details: {} })],
   ['services ports', () => ({ kind: 'services.ports', details: {} })],
   [
-    'packages search ingestion',
-    () => ({ kind: 'sources.search', details: {} }),
+    `packages search ${NAME}`,
+    (word) => ({ kind: 'packages.search', details: { word } }),
   ],
   [
     'services upgrade --auth --output upgrade-plan.json',

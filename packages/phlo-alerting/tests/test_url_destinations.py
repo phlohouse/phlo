@@ -209,3 +209,68 @@ def test_a_long_title_with_lines_reaches_everyone(smtp, posts) -> None:
 
     assert smtp[0].messages[0]["Subject"].startswith("[ERROR] Run failed: KeyError xxx")
     assert len(calls[0][1]["payload"]["summary"]) == 1024
+
+
+_MAIL = {"to": "sam@example.com, jo+x@example.com", "server": "mail.example.com", "port": "587"}
+
+
+@pytest.mark.parametrize(
+    ("place", "values", "url"),
+    [
+        ("observatory", {}, "observatory"),
+        (
+            "slack",
+            {"link": " https://hooks.slack.com/services/T/B/x "},
+            "https://hooks.slack.com/services/T/B/x",
+        ),
+        ("webhook", {"link": "https://example.com/hook"}, "https://example.com/hook"),
+        ("pagerduty", {"key": "a/key"}, "pagerduty://a%2Fkey"),
+        ("email", _MAIL, "smtp://mail.example.com:587?to=sam%40example.com,jo%2Bx%40example.com"),
+        (
+            "email",
+            {**_MAIL, "port": "465", "to": "a@b.c", "user": "me@b.c", "password": "a:b/c@d?"},
+            "smtps://me%40b.c:a%3Ab%2Fc%40d%3F@mail.example.com:465?to=a%40b.c",
+        ),
+    ],
+)
+def test_what_someone_fills_in_makes_an_address_that_the_same_place_takes(
+    place: str, values: dict[str, str], url: str
+) -> None:
+    specs = {
+        spec.name: spec.provider for spec in AlertingResourceProvider().get_alert_destinations()
+    }
+    assert specs[place].address(values) == url
+    assert _winner(url) == place
+    specs[place].check(url)
+
+
+@pytest.mark.parametrize(
+    ("place", "values"),
+    [
+        ("slack", {"link": "https://example.com/secret"}),
+        ("slack", {"link": "https://hooks.slack.com/secret"}),
+        ("webhook", {"link": "ftp://secret.example.com"}),
+        ("pagerduty", {"key": " "}),
+        ("email", {**_MAIL, "to": "secret"}),
+        ("email", {**_MAIL, "server": "mail/secret"}),
+        ("email", {**_MAIL, "port": "70000"}),
+        ("email", {**_MAIL, "user": "secret"}),
+    ],
+)
+def test_what_does_not_fit_is_refused_without_repeating_it(
+    place: str, values: dict[str, str]
+) -> None:
+    specs = {
+        spec.name: spec.provider for spec in AlertingResourceProvider().get_alert_destinations()
+    }
+    with pytest.raises(ValueError) as refused:
+        specs[place].address(values)
+    assert "secret" not in str(refused.value)
+
+
+def test_a_plus_sign_that_was_filled_in_reaches_the_mail_server(smtp) -> None:
+    url = dest.EmailDestination().address(_MAIL)
+    assert dest.EmailDestination._settings(url)["recipients"] == [
+        "sam@example.com",
+        "jo+x@example.com",
+    ]

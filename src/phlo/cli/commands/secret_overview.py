@@ -13,10 +13,12 @@ from typing import TYPE_CHECKING, Any
 import click
 
 from phlo import secret_rotation as rotation
+from phlo.capabilities.secrets import SECRET_BACKEND_ENTRY_POINT_GROUP
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
 from phlo.config.project import runs_without_containers
 from phlo.config.secret_ages import secret_ages
+from phlo.installed_packages import entry_points
 from phlo.logging import get_logger
 from phlo.secret_readers import SecretReaders, readers_of_containers, readers_of_processes
 
@@ -34,6 +36,7 @@ def where_kept(phlo_dir: Path) -> dict[str, Any]:
     kept: dict[str, Any] = {"form": form, "place": None, "readable": True, "problem": None}
     # The key that opens encrypted secrets, or that would once they are encrypted.
     kept["key_file"] = str(age_keys.key_file())
+    kept["vaults"] = _installed_vaults()
     if form == "plaintext":
         kept["place"] = store.plaintext_secrets_path(phlo_dir).relative_to(phlo_dir.parent)
     elif form == "encrypted":
@@ -48,6 +51,20 @@ def where_kept(phlo_dir: Path) -> dict[str, Any]:
     except store.ProjectSecretsError as exc:
         kept |= {"readable": False, "problem": str(exc)}
     return kept
+
+
+def _installed_vaults() -> list[str]:
+    """What the installed packages can keep secrets in, as people call it."""
+    vaults: set[str] = set()
+    for entry in entry_points(group=SECRET_BACKEND_ENTRY_POINT_GROUP):
+        try:
+            found = entry.load()
+            spec = found() if callable(found) and not hasattr(found, "read") else found
+        except Exception:  # noqa: BLE001  # reason: a broken package must not hide the passwords
+            logger.warning("secret_backend_not_loaded", backend=entry.name, exc_info=True)
+            continue
+        vaults.update((getattr(spec, "metadata", None) or {}).get("compatible") or [entry.name])
+    return sorted(vaults, key=str.lower)
 
 
 def overview(root: Path) -> dict[str, Any]:

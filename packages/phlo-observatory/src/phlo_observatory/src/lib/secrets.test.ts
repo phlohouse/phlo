@@ -98,6 +98,7 @@ test('it says where they are kept', () => {
     readable: true,
     problem: null,
     key_file: '/k',
+    vaults: [],
   }
   expect(whereKept({ ...kept, form: 'encrypted', people: 2 }).more).toMatch(
     /2 keys open it/,

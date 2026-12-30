@@ -269,6 +269,33 @@ export const getAlerts = createServerFn({ method: 'GET' })
     forAdmins(phloApi('api/v1/alerts', alertsSchema, { env })),
   )
 
+const alertFieldSchema = z.object({
+  name: z.string(),
+  label: z.string(),
+  kind: z.enum(['text', 'link', 'emails', 'port', 'password']),
+  required: z.boolean(),
+  default: z.string(),
+  placeholder: z.string(),
+  help: z.string().nullable(),
+  help_url: z.string().nullable(),
+})
+export type AlertField = z.infer<typeof alertFieldSchema>
+const alertPlaceSchema = z.object({
+  name: z.string(),
+  label: z.string(),
+  fields: z.array(alertFieldSchema),
+})
+export type AlertPlace = z.infer<typeof alertPlaceSchema>
+const placesSeen = lookSchema(z.object({ places: z.array(alertPlaceSchema) }))
+export type AlertPlacesLook = z.infer<typeof placesSeen>
+
+/** Where the installed packages can send alerts, or null for someone who may not see it. */
+export const getAlertPlaces = createServerFn({ method: 'GET' })
+  .validator(inEnv)
+  .handler(({ data: { env } }) =>
+    forAdmins(phloApi('api/v1/host-looks/alerts.look', placesSeen, { env })),
+  )
+
 export const askHost = createServerFn({ method: 'POST' })
   .validator(
     inEnv.extend({

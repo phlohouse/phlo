@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any
 
 from phlo.capabilities.interfaces import FilesHome, MovableCatalogueStore, MovableFilesStore
@@ -29,10 +30,10 @@ def files_home() -> FilesHome | None:
         return None
 
 
-def catalogue_place() -> dict[str, str | None] | None:
+def catalogue_place() -> dict[str, Any] | None:
     """The service, and the database there, that keep the catalogue; None where no service can.
 
-    All are None while the project keeps it itself.
+    They are None while the project keeps it itself. ``services`` are those that could.
     """
     try:
         store = _table_store()
@@ -45,4 +46,5 @@ def catalogue_place() -> dict[str, str | None] | None:
         "service": home.service if home else None,
         "database": home.database if home else None,
         "place": home.place if home else None,
+        "services": [asdict(service) for service in store.catalogue_services()],
     }

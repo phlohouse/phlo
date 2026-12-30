@@ -33,9 +33,6 @@ lineage = "phlo_lineage.cli_plugin:LineageCliPlugin"
 [project.entry-points."phlo.plugins.hooks"]
 lineage = "phlo_lineage.hooks_plugin:LineageHookPlugin"
 
-[project.entry-points."phlo.plugins.observatory"]
-lineage = "phlo_lineage.observatory_plugin:LineageObservatoryExtension"
-
 [project.entry-points."phlo.plugins.resources"]
 lineage = "phlo_lineage.resource_provider:LineageResourceProvider"
 
@@ -44,7 +41,6 @@ dev = [
     "pytest>=7.0",
     "ruff>=0.1.0",
 ]
-observatory = ["phlo-observatory>=0.1.0"]
 
 [project.readme]
 content-type = "text/plain"
@@ -62,7 +58,6 @@ include-package-data = true
 [tool.setuptools.package-data]
 phlo_lineage = [
     "sql/*.sql",
-    "observatory_assets/*",
 ]
 
 [tool.setuptools.package-dir]

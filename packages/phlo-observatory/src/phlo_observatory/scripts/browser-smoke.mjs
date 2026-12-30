@@ -504,8 +504,8 @@ async function lookAfter() {
     'settings.set',
     'storage.tidy',
     'storage.use.r2',
-    'storage.use.motherduck',
-    'storage.use.motherduck.back',
+    'storage.use.catalogue',
+    'storage.use.catalogue.back',
   ])
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')

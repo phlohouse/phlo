@@ -272,11 +272,12 @@ function Kept({ found, helperRuns, onAsk }: Shown & { found: Secrets }) {
           </Button>
         </div>
       ) : null}
-      {found.kept.form === 'provider' ? null : (
+      {found.kept.form === 'provider' || !found.kept.vaults.length ? null : (
         <Fold title="Keep them in a vault instead" className="mt-2">
           <p className="m-0 mb-2 text-text-2">
-            phlo can keep them in a vault that your organisation runs. That
-            needs the vault’s address and a way in, on the lakehouse’s computer:
+            phlo can keep them in {found.kept.vaults.join(' or ')}, where your
+            organisation runs one. That needs its address and a way in, on the
+            lakehouse’s computer:
           </p>
           <CommandLine command="phlo secrets use --help" />
         </Fold>

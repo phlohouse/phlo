@@ -3,13 +3,13 @@ import { expect, test } from 'vitest'
 import {
   aboutPlace,
   aboutTable,
-  canTryMotherDuck,
+  canTryService,
   isFilledIn,
   isUntidy,
-  leavingMotherDuck,
+  leavingService,
   movingFiles,
   tidying,
-  usingMotherDuck,
+  usingService,
   whole,
 } from './storage'
 import type { Place, TableSize } from '@/lib/data/api/storage'
@@ -98,25 +98,40 @@ test('moving the files asks for what each place needs', () => {
   expect(isFilledIn('here', { ...form, access: '' })).toBe(true)
 })
 
-test('MotherDuck gets a token that is never in the command', () => {
+test('a service gets a token that is never in the command', () => {
+  // As a table store of any package could name one.
+  const service = {
+    name: 'attic',
+    title: 'The Attic',
+    token_help: 'Ask in the attic.',
+    token_url: null,
+    changes: ['Queries climb the stairs.'],
+    stays: ['The cellar.'],
+  }
   const form = { database: 'shop', token: 'the-token', shareKeys: false }
-  const change = usingMotherDuck(form, null)
+  const change = usingService(service, form, null)
   expect(change.command).toBe(
-    'phlo storage use motherduck --database shop --keep-keys',
+    'phlo storage use attic --database shop --keep-keys',
   )
+  expect(change.title).toBe('Keep the catalogue in The Attic')
+  expect(change.changes).toContain('Queries climb the stairs.')
+  expect(change.stays).toContain('The cellar.')
   expect(change.details).toEqual({
+    service: 'attic',
     database: 'shop',
     token: 'the-token',
     share_keys: false,
   })
   expect(change.changes[1]).toContain('does not get the keys')
-  expect(usingMotherDuck({ ...form, database: '' }, 'shop').title).toBe(
+  expect(usingService(service, { ...form, database: '' }, 'shop').title).toBe(
     'Give phlo a new token',
   )
-  expect(canTryMotherDuck(form)).toBe(true)
-  expect(canTryMotherDuck({ ...form, database: 'My shop' })).toBe(false)
-  expect(canTryMotherDuck({ ...form, token: '' })).toBe(false)
-  expect(leavingMotherDuck('shop').details).toEqual({})
+  expect(canTryService(form)).toBe(true)
+  expect(canTryService({ ...form, database: 'My shop' })).toBe(false)
+  expect(canTryService({ ...form, token: '' })).toBe(false)
+  expect(leavingService(service, 'shop').details).toEqual({
+    service: 'attic',
+  })
 })
 
 test('moving the files never shows the keys in the command', () => {

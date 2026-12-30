@@ -1,6 +1,7 @@
 /** Who hears about it when something goes wrong, and turning that on or off. */
 import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { CommandLine } from '@/components/activity/command-line'
 import { DesktopChoice } from '@/components/notifications/desktop'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { Button } from '@/components/ui/button'
@@ -8,19 +9,22 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
-import { alertAddress, emptyAlertForm } from '@/lib/alert-address'
-import { readAgain } from '@/lib/use-read'
+import { isPlaceFilledIn, valuesFor } from '@/lib/alert-places'
+import { getAlertPlaces } from '@/lib/data/api/host'
+import { readAgain, useRead } from '@/lib/use-read'
 import type { HostChange } from '@/components/host/change-dialog'
-import type { AlertForm, AlertPlace } from '@/lib/alert-address'
-import type { Alerts } from '@/lib/data/api/host'
+import type { AlertValues } from '@/lib/alert-places'
+import type {
+  AlertField,
+  AlertPlace,
+  AlertPlacesLook,
+  Alerts,
+} from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
+import type { Read } from '@/lib/use-read'
 
-const places: Array<{ value: AlertPlace; label: string }> = [
-  { value: 'observatory', label: 'Here in Observatory' },
-  { value: 'slack', label: 'A Slack channel' },
-  { value: 'email', label: 'Email' },
-  { value: 'web', label: 'Another web address' },
-]
+/** The list behind the bell, which is Observatory's own. */
+const HERE = 'observatory'
 
 const restarts =
   'The services that run your loads restart, which takes about half a minute. A load that is going on right now is cut off and shows as failed.'
@@ -42,9 +46,12 @@ const showHere: HostChange = {
   done: 'Alerts are on. The first one, a test, is behind the bell.',
 }
 
-const sendThem = (url: string | null): HostChange => ({
+const sendThem = (
+  place?: AlertPlace,
+  values: AlertValues = {},
+): HostChange => ({
   kind: 'alerts.on',
-  details: { url: url ?? '' },
+  details: place ? { place: place.name, values: JSON.stringify(values) } : {},
   title: 'Tell me when something goes wrong',
   changes: [
     'phlo sends a test there first. If it does not arrive, nothing changes.',
@@ -52,7 +59,7 @@ const sendThem = (url: string | null): HostChange => ({
     restarts,
   ],
   stays: ['Your tables, and when they load.'],
-  command: 'phlo alerts on',
+  command: place ? `phlo alerts on --place ${place.name}` : 'phlo alerts on',
   action: 'Send the test and turn it on',
   doing: 'Turning alerts on',
   done: 'Alerts are on. The test is in the place you chose.',
@@ -139,7 +146,7 @@ export function AlertsSetting({
   if (!alerts)
     return (
       <p className="m-0 text-text-2">
-        An admin can have phlo tell people here, by email or in a chat too.
+        An admin can have phlo tell people here, and in other places too.
       </p>
     )
   const own = !alerts.by_hand
@@ -150,7 +157,7 @@ export function AlertsSetting({
         {own && !(alerts.observatory && alerts.away) ? (
           <Button variant="outline" onClick={() => setOpen('on')}>
             {alerts.observatory
-              ? 'Tell me by email or in a chat'
+              ? 'Tell me somewhere else too'
               : alerts.away
                 ? 'Tell me here too'
                 : 'Tell me when something goes wrong'}
@@ -185,6 +192,20 @@ export function AlertsSetting({
   )
 }
 
+/** The places that alerts can go and do not go yet. */
+function useOffered(env: Env, needed: boolean, alerts: Alerts | null) {
+  const look = useRead(
+    ['alert-places', env],
+    () => getAlertPlaces({ data: { env } }),
+    needed,
+    { every: (seen) => (seen?.looking && !seen.result ? 1000 : undefined) },
+  )
+  const taken = (name: string) =>
+    name === HERE ? alerts?.observatory : alerts?.away
+  const offered = look.value?.result?.places.filter(({ name }) => !taken(name))
+  return { look, offered }
+}
+
 /** Turns alerts on or off in one place, or tries them. */
 export function AlertsDialog({
   env,
@@ -201,22 +222,25 @@ export function AlertsDialog({
   onClose: () => void
 }) {
   const router = useRouter()
-  const offered = places.filter(({ value }) =>
-    value === 'observatory' ? !alerts?.observatory : !alerts?.away,
-  )
-  const [form, setForm] = React.useState<AlertForm>({
-    ...emptyAlertForm,
-    place: offered[0]?.value ?? emptyAlertForm.place,
-  })
-  const here = form.place === 'observatory'
-  const url = alertAddress(form)
-  const change = does !== 'on' ? others[does] : here ? showHere : sendThem(url)
+  const { look, offered } = useOffered(env, does === 'on', alerts)
+  const [picked, setPicked] = React.useState<string>()
+  const [typed, setTyped] = React.useState<AlertValues>({})
+  const place = offered?.find(({ name }) => name === picked) ?? offered?.[0]
+  const values = place ? valuesFor(place, typed) : {}
+  const change =
+    does !== 'on'
+      ? others[does]
+      : place?.name === HERE
+        ? showHere
+        : sendThem(place, values)
   return (
     <HostChangeDialog
       env={env}
       change={change}
       helperRuns={helperRuns}
-      ready={does !== 'on' || here || url !== null}
+      ready={
+        does !== 'on' || (place !== undefined && isPlaceFilledIn(place, values))
+      }
       onClose={onClose}
       onDone={() => {
         void readAgain('home-alerts', env)
@@ -224,121 +248,128 @@ export function AlertsDialog({
         void router.invalidate()
       }}
     >
-      {does === 'on' ? (
-        <Where env={env} offered={offered} form={form} onChange={setForm} />
+      {does !== 'on' ? null : place && offered ? (
+        <Where
+          env={env}
+          offered={offered}
+          place={place}
+          values={values}
+          onPick={(name) => {
+            setPicked(name)
+            setTyped({})
+          }}
+          onType={(name, value) => setTyped({ ...typed, [name]: value })}
+        />
+      ) : helperRuns ? (
+        <Nowhere look={look} />
       ) : null}
     </HostChangeDialog>
+  )
+}
+
+/** While there is no place to pick: why that is. */
+function Nowhere({ look }: { look: Read<AlertPlacesLook | null> }) {
+  if (look.value?.result)
+    return (
+      <Said>
+        Nothing that is installed can send alerts there. More packages are
+        listed by:
+        <CommandLine command="phlo packages search alerting" />
+      </Said>
+    )
+  const problem = look.error ?? look.value?.said
+  return problem ? (
+    <Said tone="bad">phlo could not see where alerts can go. {problem}</Said>
+  ) : (
+    <Said>phlo is looking at where alerts can go.</Said>
   )
 }
 
 function Where({
   env,
   offered,
-  form,
-  onChange,
+  place,
+  values,
+  onPick,
+  onType,
 }: {
   env: Env
-  offered: typeof places
-  form: AlertForm
-  onChange: (form: AlertForm) => void
+  offered: Array<AlertPlace>
+  place: AlertPlace
+  values: AlertValues
+  onPick: (name: string) => void
+  onType: (name: string, value: string) => void
 }) {
-  const text = (name: Exclude<keyof AlertForm, 'place'>) => ({
-    value: form[name],
-    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
-      onChange({ ...form, [name]: event.target.value }),
-  })
   return (
     <div className="flex flex-col gap-3">
       <Field>
         <FieldLabel>Where</FieldLabel>
         <Select
           aria-label="Where"
-          value={form.place}
-          onValueChange={(place) => onChange({ ...form, place })}
-          options={offered}
+          value={place.name}
+          onValueChange={onPick}
+          options={offered.map(({ name, label }) => ({ value: name, label }))}
         />
       </Field>
-      {form.place === 'observatory' ? (
-        <DesktopChoice env={env} />
-      ) : form.place === 'email' ? (
-        <>
-          <Field>
-            <FieldLabel>Send to</FieldLabel>
-            <Input
-              type="email"
-              multiple
-              autoComplete="email"
-              placeholder="you@example.com"
-              {...text('to')}
-            />
-            <FieldDescription>
-              For several people, put a comma between them.
-            </FieldDescription>
-          </Field>
-          <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
-            <Field>
-              <FieldLabel>Mail server</FieldLabel>
-              <Input placeholder="mail.example.com" {...text('server')} />
-            </Field>
-            <Field>
-              <FieldLabel>Port</FieldLabel>
-              <Input inputMode="numeric" {...text('port')} />
-            </Field>
-          </div>
-          <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
-            <Field>
-              <FieldLabel optional>User name</FieldLabel>
-              <Input autoComplete="off" {...text('user')} />
-            </Field>
-            <Field>
-              <FieldLabel optional>Password</FieldLabel>
-              <Input
-                type="password"
-                autoComplete="new-password"
-                {...text('password')}
-              />
-            </Field>
-          </div>
-          <p className="m-0 text-[12.5px] leading-snug text-muted-foreground">
-            Your mail provider’s help pages have these, often under “SMTP”. phlo
-            keeps the password with the project’s other secrets.
-          </p>
-        </>
-      ) : (
-        <Field>
-          <FieldLabel>
-            {form.place === 'slack' ? 'The channel’s webhook' : 'Address'}
-          </FieldLabel>
-          <Input
-            type="url"
-            autoComplete="off"
-            placeholder={
-              form.place === 'slack'
-                ? 'https://hooks.slack.com/services/…'
-                : 'https://example.com/hook'
+      {place.name === HERE ? <DesktopChoice env={env} /> : null}
+      <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
+        {place.fields.map((field) => (
+          <OneField
+            key={`${place.name} ${field.name}`}
+            field={field}
+            // Short ones stand beside each other.
+            wide={
+              ['link', 'emails'].includes(field.kind) ||
+              place.fields.length === 1
             }
-            {...text('link')}
+            value={values[field.name]}
+            onChange={(value) => onType(field.name, value)}
           />
-          <FieldDescription>
-            {form.place === 'slack' ? (
-              <>
-                Slack makes one for a channel:{' '}
-                <a
-                  href="https://api.slack.com/messaging/webhooks"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  how to get it
-                </a>
-                . Anyone who has it can post there, so phlo keeps it with the
-                project’s secrets.
-              </>
-            ) : (
-              'phlo posts each alert there as JSON.'
-            )}
-          </FieldDescription>
-        </Field>
-      )}
+        ))}
+      </div>
     </div>
+  )
+}
+
+const inputs: Record<AlertField['kind'], React.ComponentProps<typeof Input>> = {
+  text: { autoComplete: 'off' },
+  link: { type: 'url', autoComplete: 'off' },
+  emails: { type: 'email', multiple: true, autoComplete: 'email' },
+  port: { inputMode: 'numeric' },
+  password: { type: 'password', autoComplete: 'new-password' },
+}
+
+function OneField({
+  field,
+  wide,
+  value,
+  onChange,
+}: {
+  field: AlertField
+  wide: boolean
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { label, kind, required, placeholder, help, help_url: page } = field
+  return (
+    <Field className={wide ? '@min-[40rem]/page:col-span-2' : undefined}>
+      <FieldLabel optional={!required}>{label}</FieldLabel>
+      <Input
+        {...inputs[kind]}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {help || page ? (
+        <FieldDescription>
+          {help}{' '}
+          {page ? (
+            <a href={page} target="_blank" rel="noreferrer">
+              How to get it
+            </a>
+          ) : null}
+        </FieldDescription>
+      ) : null}
+    </Field>
   )
 }

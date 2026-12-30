@@ -17,7 +17,7 @@ from phlo.backup.tables import check_known
 from phlo.capabilities.telemetry import TelemetryRecorder
 from phlo.cli.commands.services.ports import _get_runtime_host_port
 from phlo.cli.commands.services.tools import _state
-from phlo.cli.commands.storage_use_motherduck import _what_goes
+from phlo.cli.commands.storage_use_catalogue import _what_goes
 from phlo.cli.contract import _json_selected
 from phlo.cli.main import _render_next_steps
 from phlo.config.migrations import ConfigMigration
@@ -98,16 +98,19 @@ def test_the_state_of_a_tool(facts, said) -> None:
 
 @pytest.mark.parametrize("share", [True, False])
 def test_what_a_move_to_motherduck_says(share) -> None:
+    service = SimpleNamespace(title="MotherDuck", changes=())
     to = SimpleNamespace(share_files=share)
     moves = SimpleNamespace(source="catalog.duckdb", target="md:shop")
     stays = SimpleNamespace(source="md:shop", target="md:shop")
-    assert "goes from catalog.duckdb to md:shop. MotherDuck gets the names" in _what_goes(to, moves)
-    assert ("bucket's keys" in _what_goes(to, moves)) is share
-    assert _what_goes(to, stays) == (
+    assert "goes from catalog.duckdb to md:shop. MotherDuck gets the names" in _what_goes(
+        service, to, moves
+    )
+    assert ("bucket's keys" in _what_goes(service, to, moves)) is share
+    assert _what_goes(service, to, stays) == (
         "phlo uses the new token for md:shop, and MotherDuck "
         + ("gets the bucket's keys again." if share else "gets no keys of the bucket.")
     )
-    assert "MotherDuck loses the bucket's keys" in _what_goes(None, moves)
+    assert "MotherDuck loses the bucket's keys" in _what_goes(service, None, moves)
 
 
 def test_only_the_json_option_of_the_command_itself_asks_for_json() -> None:

@@ -257,18 +257,33 @@ def test_the_keys_of_a_bucket_are_not_words_of_the_command() -> None:
             )
 
 
-def test_the_token_of_motherduck_is_no_word_of_the_command() -> None:
+def test_the_token_of_a_catalogue_service_is_no_word_of_the_command() -> None:
     kind, details = kinds.checked(
-        "storage.use.motherduck", {"database": "shop", "token": "the-token", "share_keys": False}
+        "storage.use.catalogue",
+        {"service": "attic", "database": "shop", "token": "the-token", "share_keys": False},
     )
     command = kind.command(details)
     assert command.arguments == [
-        *("storage", "use", "motherduck", "--database", "shop", "--keep-keys"),
+        *("storage", "use", "attic", "--database", "shop", "--keep-keys"),
         *("--stdin", "--yes", "--json"),
     ]
     assert command.secret_input == "the-token"
     with pytest.raises(kinds.UnknownHostJob):
-        kinds.checked("storage.use.motherduck", {"database": "--back", "token": "t"})
+        kinds.checked(
+            "storage.use.catalogue", {"service": "attic", "database": "--back", "token": "t"}
+        )
+    with pytest.raises(kinds.UnknownHostJob):
+        kinds.checked("storage.use.catalogue", {"service": "--yes", "token": "t"})
+
+
+def test_what_someone_fills_in_for_alerts_is_kept_nowhere() -> None:
+    kind, details = kinds.checked("alerts.on", {"place": "pigeon", "values": '{"ring": "4711"}'})
+    command = kind.command(details)
+    assert command.arguments == ["alerts", "on", "--place", "pigeon", "--stdin", "--json"]
+    assert command.secret_input == '{"ring": "4711"}'
+    assert kinds.shown(details) == {"place": "pigeon", "values": None}
+    with pytest.raises(kinds.UnknownHostJob):
+        kinds.checked("alerts.on", {"place": "--observatory", "values": "{}"})
 
 
 @pytest.mark.parametrize(
@@ -734,6 +749,10 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
         kinds.AReviewedPlan: {"token": "a" * 64},
         kinds.ASecret: {"name": "A"},
         kinds.AClient: {"client": "duckdb"},
+        kinds.AWord: {"word": "vault"},
+        kinds.AnAlertPlace: {"place": "ntfy", "values": "{}"},
+        kinds.ACatalogueService: {"service": "motherduck"},
+        kinds.ACatalogueDatabase: {"service": "motherduck", "token": "a"},
         kinds.Nothing: {},
     }
     tools = [

@@ -192,7 +192,11 @@ def test_alerts_say_where_they_go_without_the_secret(root):
     file.write_text("name: demo\nalerts: ${ALERTS_URL}\n")
     now = datetime.now(UTC)
     job = store.Job(
-        id="a" * 32, kind="alerts.on", details={"url": None}, asked_by="x", asked_at=now
+        id="a" * 32,
+        kind="alerts.on",
+        details={"place": "slack", "values": None},
+        asked_by="x",
+        asked_at=now,
     )
     job.state, job.result = "done", {"label": "slack (https://hooks.slack.com)"}
     store.keep(root, job)

@@ -9,7 +9,9 @@ import click
 import pytest
 from click.testing import CliRunner
 from phlo.alerts import AlertDeliveryError, inbox
-from phlo.capabilities.registry import clear_capabilities
+from phlo.capabilities.alerts import AlertField, AlertPlace
+from phlo.capabilities.registry import clear_capabilities, get_capability_registry
+from phlo.capabilities.specs import AlertDestinationSpec
 from phlo.config.project import clear_config_cache
 from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.yaml_reader import load_yaml
@@ -205,3 +207,86 @@ def test_off_also_takes_out_what_someone_wrote_by_hand(root, applied, monkeypatc
     clear_config_cache()
     assert _run(switch.alerts_off)["restarted"] == ["dagster"]
     assert (applied[-1], _state(root)[1]) == (None, None)
+
+
+class PigeonDestination:
+    """A place of a package that phlo has never heard of."""
+
+    def __init__(self) -> None:
+        self.sent: list[str] = []
+
+    def match(self, url: str) -> int:
+        return 10 if url.startswith("pigeon://") else 0
+
+    def check(self, url: str) -> None:
+        return None
+
+    def label(self, _url: str) -> str:
+        return "pigeon://..."
+
+    def send(self, url: str, event: object) -> None:
+        self.sent.append(url)
+
+    def place(self) -> AlertPlace:
+        return AlertPlace(
+            "A carrier pigeon",
+            (AlertField("ring", "Ring number", kind="password"), AlertField("name", "Its name")),
+        )
+
+    def address(self, values: dict[str, str]) -> str:
+        if not values["ring"].isdigit():
+            raise ValueError("a ring number has only digits")
+        return f"pigeon://{values['ring']}@{values['name']}"
+
+
+@pytest.fixture
+def pigeon():
+    clear_capabilities("alert_destination")
+    found = PigeonDestination()
+    get_capability_registry().register(
+        "alert_destination", AlertDestinationSpec(name="pigeon", provider=found)
+    )
+    yield found
+    clear_capabilities("alert_destination")
+
+
+def _pick(place: str, values: object):
+    typed = values if isinstance(values, str) else json.dumps(values)
+    return CliRunner().invoke(switch.alerts_on, ["--place", place, "--stdin"], input=typed)
+
+
+def test_a_place_that_another_package_adds_is_listed_and_can_be_picked(root, applied, pigeon):
+    [listed] = json.loads(CliRunner().invoke(switch.alerts_places, ["--json"]).stdout)["data"][
+        "places"
+    ]
+    assert (listed["name"], listed["label"]) == ("pigeon", "A carrier pigeon")
+    assert [field["name"] for field in listed["fields"]] == ["ring", "name"]
+    assert "A carrier pigeon: Ring number, Its name" in (
+        CliRunner().invoke(switch.alerts_places, []).output
+    )
+
+    result = _pick("pigeon", {"ring": "4711", "name": "Gerald"})
+    assert result.exit_code == 0, result.output
+    assert pigeon.sent == ["pigeon://4711@Gerald"] and "4711" not in result.output
+    assert _state(root)[1] == "pigeon://4711@Gerald" and applied == ["${ALERTS_URL}"]
+
+
+@pytest.mark.parametrize(
+    ("place", "values", "said"),
+    [
+        ("owl", {}, "no installed package can send alerts to 'owl'"),
+        ("pigeon", {"ring": "4711"}, "pigeon needs: Its name"),
+        ("pigeon", {"ring": "x-secret", "name": "G"}, "only digits"),
+        ("pigeon", {"ring": "1", "name": "G", "perch": "2"}, "pigeon has no perch"),
+        ("pigeon", "x-secret", "JSON object"),
+        ("pigeon", {"ring": 4711}, "JSON object"),
+    ],
+)
+def test_what_is_wrong_with_a_place_is_said_without_what_was_typed(
+    root, applied, pigeon, place, values, said
+):
+    before = _state(root)
+    result = _pick(place, values)
+    assert result.exit_code != 0 and said in result.output
+    assert "x-secret" not in result.output
+    assert (_state(root), applied, pigeon.sent) == (before, [], [])

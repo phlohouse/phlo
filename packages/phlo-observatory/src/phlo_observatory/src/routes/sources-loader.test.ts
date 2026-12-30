@@ -6,10 +6,15 @@ import { Route } from './_app/sources'
 import type * as SourcesApi from '@/lib/data/api/sources'
 import type * as ClientApi from '@/lib/data/api/client'
 
-const api = vi.hoisted(() => ({ sources: vi.fn(), upload: vi.fn() }))
+const api = vi.hoisted(() => ({
+  sources: vi.fn(),
+  upload: vi.fn(),
+  kinds: vi.fn(),
+}))
 vi.mock('@/lib/data/api/sources', async (original) => ({
   ...(await original<typeof SourcesApi>()),
   getSources: api.sources,
+  getSourceKinds: api.kinds,
 }))
 vi.mock('@/lib/data/api/client', async (original) => ({
   ...(await original<typeof ClientApi>()),
@@ -28,7 +33,8 @@ vi.mock('@tanstack/react-start', () => ({
 }))
 afterEach(() => vi.resetAllMocks())
 
-function load() {
+function load(flows = ['file-upload']) {
+  api.kinds.mockResolvedValue({ items: flows.map((flow) => ({ flow })) })
   api.sources.mockResolvedValue({ env: 'qa', items: [], next_cursor: null })
   const loader = Route.options.loader
   if (typeof loader !== 'function') throw new Error('Sources loader is missing')
@@ -73,4 +79,11 @@ it('keeps available upload detail rather than redirecting', async () => {
   const upload = { upload_id: 'a'.repeat(32), filename: 'retained.csv' }
   api.upload.mockResolvedValue(upload)
   await expect(load()).resolves.toMatchObject({ env: 'qa', upload })
+})
+
+it('makes a table of the file where no package loads one on a branch', async () => {
+  const failure = await load(['csv-table']).catch((error: unknown) => error)
+  expect(failure).toMatchObject({
+    options: { to: '/file-tables/new', search: { upload: 'a'.repeat(32) } },
+  })
 })

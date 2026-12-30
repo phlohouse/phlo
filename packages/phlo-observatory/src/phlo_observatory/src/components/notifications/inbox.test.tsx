@@ -14,6 +14,7 @@ import {
 } from '@/lib/data/api/notifications'
 import { chooseDomains } from '@/lib/domains'
 import { forgetReads } from '@/lib/use-read'
+import { alertPlaces } from '@/lib/alert-places.fixture'
 import { NotificationsButton } from './inbox'
 import type {
   AlertItem,
@@ -22,7 +23,11 @@ import type {
 } from '@/lib/data/api/notifications'
 
 const navigate = vi.hoisted(() => vi.fn())
-const host = vi.hoisted(() => ({ getAlerts: vi.fn(), getHostJobs: vi.fn() }))
+const host = vi.hoisted(() => ({
+  getAlerts: vi.fn(),
+  getHostJobs: vi.fn(),
+  getAlertPlaces: vi.fn(),
+}))
 vi.mock('@/lib/data/api/host', async (original) => ({
   ...(await original()),
   ...host,
@@ -407,6 +412,7 @@ describe('notification inbox', () => {
       observatory: false,
     })
     host.getHostJobs.mockResolvedValue({ helper: { running: true }, items: [] })
+    host.getAlertPlaces.mockResolvedValue({ result: { places: alertPlaces } })
     render(<NotificationsButton env="sandbox" />)
     fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
     fireEvent.click(
