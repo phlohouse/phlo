@@ -492,7 +492,7 @@ function SolveForm({ env, problem, onClose }: Omit<AskProps, 'open'>) {
         />
         <WrittenBy
           written={written}
-          says="Ask phlo wrote this from what was done. Change what isn’t right."
+          says="Flo wrote this from what was done. Change what isn’t right."
         />
         <FieldDescription>
           {reporter && !reporter.you

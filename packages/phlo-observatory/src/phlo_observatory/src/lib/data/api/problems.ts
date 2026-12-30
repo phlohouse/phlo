@@ -47,7 +47,7 @@ const findingSchema = foundSchema.extend({
   at: when,
   requests: z.array(z.string()),
   /** Otherwise an agent or a person found it. */
-  from_ask_phlo: z.boolean(),
+  from_assistant: z.boolean(),
   /** The question behind it, for the person who asked it. */
   ask: z.string().nullable(),
   /** It rests on rows, so nobody else sees it. */
@@ -349,7 +349,7 @@ export const reportProblem = createServerFn({ method: 'POST' })
       asset_id: z.string().min(1),
       title: z.string().trim().min(1).max(200),
       says: text,
-      /** What Ask phlo looked up. They become a note. */
+      /** What Flo looked up. They become a note. */
       facts: z.array(z.string().min(1).max(1000)).max(10).optional(),
     }),
   )

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** What Ask phlo finds out about a problem, and the words it writes for people. */
+/** What Flo finds out about a problem, and the words it writes for people. */
 import {
   cleanup,
   render,
@@ -96,7 +96,7 @@ const finding = (
   by: you,
   at: now,
   requests: [],
-  from_ask_phlo: true,
+  from_assistant: true,
   ask: null,
   only_you: false,
   ...more,
@@ -198,7 +198,7 @@ describe('looking into a problem', () => {
   it('is not there without a model, but what was found stays', () => {
     who.ready = false
     onIt()
-    expect(screen.queryByText('Ask phlo')).toBeNull()
+    expect(screen.queryByText('Ask Flo')).toBeNull()
     cleanup()
     onIt({ finding: finding() })
     expect(screen.getByText('Refunds count double.')).toBeTruthy()
@@ -243,10 +243,10 @@ describe('looking into a problem', () => {
     expect(screen.queryByRole('button', { name: /Ask more/ })).toBeNull()
   })
 
-  it('says who found it when that was not Ask phlo', async () => {
-    onIt({ finding: finding({ from_ask_phlo: false }) })
+  it('says who found it when that was not Flo', async () => {
+    onIt({ finding: finding({ from_assistant: false }) })
     expect(screen.getByText('What was found')).toBeTruthy()
-    expect(screen.queryByText('What Ask phlo found')).toBeNull()
+    expect(screen.queryByText('What Flo found')).toBeNull()
     await press('Keep as a note')
     expect(api.changeProblem.mock.calls[0][0].data.change).toMatchObject({
       by_assistant: false,
@@ -343,7 +343,7 @@ describe('the words it writes', () => {
     await userEvent.clear(title)
     await userEvent.type(title, 'Mine')
     write(answer({ title: 'Its title', text: 'Its text' }))
-    expect(await within(dialog).findByText(/Ask phlo wrote this/)).toBeTruthy()
+    expect(await within(dialog).findByText(/Flo wrote this/)).toBeTruthy()
     expect(within(dialog).getByDisplayValue('Its text')).toBeTruthy()
     expect(within(dialog).getByDisplayValue('Mine')).toBeTruthy()
     expect(asked()).toEqual([{ kind: 'write_issue', problem_id: 'p-1' }])
@@ -395,7 +395,7 @@ describe('the words it writes', () => {
     expect(add.disabled).toBe(true)
     await userEvent.type(screen.getAllByRole('textbox')[0], 'Refunds doubled')
     await userEvent.click(add)
-    expect(await screen.findByText(/Ask phlo adds this for/)).toBeTruthy()
+    expect(await screen.findByText(/Flo adds this for/)).toBeTruthy()
     api.getChangesOf.mockResolvedValue({
       items: [
         {

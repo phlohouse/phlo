@@ -10,7 +10,7 @@ Accepted (2026-12-30).
 
 ## Context
 
-Ask phlo could explain a failed run, and only to the person who asked. The next person who opened the same problem asked again. It had no help for checks, late tables and reports, where nothing failed and the cause is often a change in the code.
+Flo could explain a failed run, and only to the person who asked. The next person who opened the same problem asked again. It had no help for checks, late tables and reports, where nothing failed and the cause is often a change in the code.
 
 ## Decision
 

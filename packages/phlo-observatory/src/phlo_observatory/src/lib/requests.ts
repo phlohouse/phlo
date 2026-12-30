@@ -16,7 +16,7 @@ export const isDecided = (request: { state: RequestState }) =>
 
 const programs: Partial<Record<string, string>> = {
   mcp: 'MCP',
-  chat: 'Ask phlo',
+  chat: 'Flo',
   api: 'the API',
   observatory: 'Observatory',
 }

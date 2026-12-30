@@ -2,7 +2,7 @@
 
 Observatory has one page for each capability, whichever package provides it. This is the one
 place that says which of these pages a project has, who fills each, and what that package can
-do. The menu, addresses, links, shortcuts and Ask phlo all go by it. A page that only one
+do. The menu, addresses, links, shortcuts and Flo all go by it. A page that only one
 package could ever fill comes from that package instead, as an extension.
 """
 

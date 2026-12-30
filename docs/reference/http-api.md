@@ -103,7 +103,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 
 | Request | What it does |
 | --- | --- |
-| `GET /api/v1/assistant` | Whether Ask phlo is on, who answers, what it may be shown, and how much was asked. |
+| `GET /api/v1/assistant` | Whether Flo is on, who answers, what it may be shown, and how much was asked. |
 | `POST /api/v1/assistant/asks` | Ask the model for something. Nothing is saved or run for it, unless you approve all actions of the chat ahead. |
 | `DELETE /api/v1/assistant/asks/{ask_id}` | Stop answering one of your questions. |
 | `GET /api/v1/assistant/asks/{ask_id}` | How far one of your questions is, with the answer so far. |

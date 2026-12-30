@@ -138,7 +138,7 @@ function TurnOn({ env }: { env: Env }) {
   return (
     <ListPad className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line text-[13px]">
       <span className="min-w-0 flex-1 basis-60 leading-normal">
-        <span className="block font-medium">Ask phlo is off</span>
+        <span className="block font-medium">Flo is off</span>
         <span className="block max-w-[80ch] text-text-2">
           A language model can write SQL, describe columns and suggest models
           and metrics here. It can run on this computer, for free. phlo gets it,

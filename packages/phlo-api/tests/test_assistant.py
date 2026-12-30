@@ -1,4 +1,4 @@
-"""Ask phlo: what the model gets to see, what is done with its answers, and who may ask."""
+"""Flo: what the model gets to see, what is done with its answers, and who may ask."""
 
 from __future__ import annotations
 
@@ -1726,7 +1726,7 @@ def test_an_offer_can_be_taken_back(ask: Callable[..., Any], shop: Looks) -> Non
     found = ask(chat.answer, Model([*calls, "Here."]), shop, text="Fix it", may=ALL)
     assert [offer["steps"][0]["target"] for offer in found["offers"]] == ["python shop.py open"]
     (kept_one,) = shop.asked_for
-    assert (kept_one["through"], kept_one["why"]) == ("chat", "Suggested by Ask phlo")
+    assert (kept_one["through"], kept_one["why"]) == ("chat", "Suggested by Flo")
 
 
 def test_the_same_offer_twice_is_one(ask: Callable[..., Any], shop: Looks) -> None:
@@ -1870,7 +1870,7 @@ def test_it_is_off_until_a_project_turns_it_on(
     assert (state["enabled"], state["ready"]) == (False, False)
     refused = viewer.post("/api/v1/assistant/asks?env=dev", json={"kind": "chat", "text": "Hi"})
     assert refused.status_code == 409
-    assert "Ask phlo is off" in refused.text
+    assert "Flo, the AI helper, is off" in refused.text
     assert not model.asked
 
 

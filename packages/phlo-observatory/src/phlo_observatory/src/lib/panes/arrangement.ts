@@ -19,7 +19,7 @@ export type Arrangement = {
   tree: PaneTree
   /** The address of every pane but the main one. */
   hrefs: Record<string, string>
-  /** The pane that someone works in. The menu and Ask phlo are about this one. */
+  /** The pane that someone works in. The menu and Flo are about this one. */
   focused: string
   /** Shows the focused pane alone, and keeps the others. */
   alone: boolean

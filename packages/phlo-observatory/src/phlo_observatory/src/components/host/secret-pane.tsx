@@ -169,7 +169,7 @@ function Actions({
           step={step}
           className={buttonVariants({ variant: 'outline' })}
         >
-          {step === 'chat' ? 'Set up the chat' : 'Set up Ask phlo'}
+          {step === 'chat' ? 'Set up the chat' : 'Set up Flo'}
         </SetupLink>
       </>
     )
@@ -225,8 +225,8 @@ function Yours({ secret }: { secret: Secret }) {
     return (
       <Notice strip>
         A key alone does nothing. “
-        {stepFor(secret) === 'chat' ? 'Set up the chat' : 'Set up Ask phlo'}”
-        asks who it is from, tries it and lets you choose one of its models.
+        {stepFor(secret) === 'chat' ? 'Set up the chat' : 'Set up Flo'}” asks
+        who it is from, tries it and lets you choose one of its models.
       </Notice>
     )
   return secret.has_value ? (

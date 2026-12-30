@@ -15,6 +15,7 @@ The words that you meet in these pages, each in a sentence or two. A link leads 
 | Domain | Everything about one topic, such as sales: its loads, models, checks, metrics and reports. Each domain has a folder in `domains/`. See [One folder for each domain](how-phlo-works.md#one-folder-for-each-domain). |
 | Evidence pack | One signed ZIP file with the audit log, the approvals and a description of the system. See [Evidence, audit, and compliance](evidence-audit-and-compliance.md). |
 | Export | An asset that writes files, and can send them to someone. See [Export and send files](../guides/export-files.md). |
+| Flo | The AI helper in Observatory. It answers questions about your lakehouse, writes SQL and drafts, and offers to do things for you. It is off until you choose a model. See [Flo, the AI helper](../guides/ask-flo.md). |
 | Job | A set of assets that run together. |
 | Go live, put live | New data or new code becomes what everyone reads or runs. |
 | Lake, pond, puddle | The three stacks, from big to small. See [Choose your stack](../guides/choose-your-stack.md). |

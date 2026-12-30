@@ -1,5 +1,5 @@
 ### Added
-- phlo-api, phlo-observatory: the chat of Ask phlo can offer everything that a person can do, also as
+- phlo-api, phlo-observatory: Flo can offer everything that a person can do, also as
   a plan of several steps that is approved once. Its offers are agent requests, which also wait
   under **Agent requests** and follow what the project lets agents do.
 - phlo-observatory: say no to an offer of the chat with **Dismiss**. With a reason, the chat offers

@@ -1,5 +1,5 @@
 ### Security
-- phlo-api: Ask phlo leaves a failed run's error out of the log lines too while `show_errors` is off,
+- phlo-api: Flo leaves a failed run's error out of the log lines too while `show_errors` is off,
   and **Suggest models** never sends values from other people's queries.
 
 ### Fixed

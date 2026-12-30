@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** Checks the way into Ask phlo's own page and back, with the real router. */
+/** Checks the way into Flo's own page and back, with the real router. */
 import {
   Outlet,
   RouterProvider,

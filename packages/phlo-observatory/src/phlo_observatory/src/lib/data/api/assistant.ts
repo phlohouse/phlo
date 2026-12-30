@@ -1,4 +1,4 @@
-/** Ask phlo: the project's language model, what people asked it, and the words they saved. */
+/** Flo: the project's language model, what people asked it, and the words they saved. */
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { aboutThePage, environmentSchema, phloApi, query } from './client'

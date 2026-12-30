@@ -57,9 +57,9 @@ export function useAssistantChoices(env: Env, enabled = true) {
 }
 
 const titles = {
-  use: 'Set up Ask phlo',
+  use: 'Set up Flo',
   chat: 'Set up the chat',
-  off: 'Turn Ask phlo off',
+  off: 'Turn Flo off',
 }
 
 export function SetupDialog({

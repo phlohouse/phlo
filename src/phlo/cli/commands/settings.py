@@ -31,7 +31,7 @@ _GROUPS = {
     "changes": "Changes to models",
     "alerts": "Alerts",
     "ask": "Questions and notebooks",
-    "assistant": "Ask phlo and drafts",
+    "assistant": "Flo, the AI helper",
     "machine": "This computer",
     "security": "Security",
 }

@@ -1,4 +1,4 @@
-"""Who answers for Ask phlo, as ``phlo assistant use`` changes it.
+"""Who answers for Flo, as ``phlo assistant use`` changes it.
 
 Two do the work: the writer, for SQL and drafts, and the one in the chat, which is always a
 company's model. This works out what ``phlo.yaml`` and the project's secrets have to say
@@ -47,7 +47,10 @@ class Choice:
             "address": self.address,
             "model": self.writer.model,
             "chat_provider": chat.provider if chat and not same else "",
-            "chat_model": chat.model if chat and chat.model != self.writer.model else "",
+            # Only a model of the same provider can go without saying.
+            "chat_model": chat.model
+            if chat and not (same and chat.model == self.writer.model)
+            else "",
         }
 
     def secrets(self) -> dict[str, str | None]:

@@ -112,6 +112,8 @@ WAP promotion reports as operations, read from its own operation journal.
   person makes. **Staging**: the second copy of a project. A private copy on
   Nessie is a branch underneath, so say branch where a person has to look it up.
 - **Catalogue** in sentences, `catalog` in code and commands.
+- **Flo** is the AI helper in Observatory, and **Ask Flo** its button. Code, commands
+  and settings say `assistant`.
 - **phlo** and **phlo-transform** are lowercase, also at the start of a sentence.
 
 ## Words with more than one meaning
@@ -133,6 +135,7 @@ WAP promotion reports as operations, read from its own operation journal.
 | materialize, as a command | run |
 | plugin, provider or extension, for what a person adds | tool, or package when they install it |
 | the lake, for the running system | the lakehouse |
+| Ask phlo | Flo, or Ask Flo on a button |
 | phlo infrastructure | the project's services |
 | promote or publish, for data that passed its checks | put live |
 | candidate or staged data, for a run | private copy |

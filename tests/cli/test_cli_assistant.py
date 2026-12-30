@@ -321,7 +321,7 @@ def test_what_can_be_chosen_and_what_is(shop: Shop) -> None:
 
 def test_on_without_an_answer_is_not_called_off(shop: Shop) -> None:
     (shop.root / "phlo.yaml").write_text("assistant: {enabled: true, provider: one, model: m}\n")
-    assert "Ask phlo is on, but cannot answer" in run("show").stdout
+    assert "Flo is on, but cannot answer" in run("show").stdout
     assert json.loads(run("show", "--json").stdout)["data"]["enabled"] is True
 
 

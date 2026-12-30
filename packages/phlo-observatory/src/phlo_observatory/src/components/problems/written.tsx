@@ -1,4 +1,4 @@
-/** The words that Ask phlo writes for someone, who reads them before anything happens. */
+/** The words that Flo writes for someone, who reads them before anything happens. */
 import * as React from 'react'
 import { SparklesIcon } from 'lucide-react'
 import { factsSchema, getProblemsOf } from '@/lib/data/api/problems'
@@ -44,7 +44,7 @@ export function WrittenBy({
 }) {
   if (asking.busy) return <Working asking={asking} />
   if (asking.trouble)
-    return <Said>Ask phlo didn’t write this one. {asking.trouble}</Said>
+    return <Said>Flo didn’t write this one. {asking.trouble}</Said>
   return words ? <FieldDescription>{says}</FieldDescription> : null
 }
 
@@ -82,7 +82,7 @@ export function AddsToReport({
     return busy ? (
       <Working asking={asking} />
     ) : asked?.state === 'done' ? (
-      <Said>Ask phlo adds nothing.</Said>
+      <Said>Flo adds nothing.</Said>
     ) : (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <Button
@@ -97,7 +97,7 @@ export function AddsToReport({
         <Said as="span" tone={trouble ? 'bad' : 'quiet'}>
           {trouble ??
             (words
-              ? 'Ask phlo looks at the table and its last changes.'
+              ? 'Flo looks at the table and its last changes.'
               : 'Say what’s wrong first.')}
         </Said>
       </div>
@@ -106,13 +106,13 @@ export function AddsToReport({
     <div className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5 text-[13px]">
       <span className="font-medium">
         <FromAsk>
-          Ask phlo adds this{owner ? ` for ${ownerName(owner)}` : ''}
+          Flo adds this{owner ? ` for ${ownerName(owner)}` : ''}
         </FromAsk>
       </span>
       <Facts
         env={env}
         where={{ table }}
-        label="What Ask phlo adds"
+        label="What Flo adds"
         facts={facts}
         onLeaveOut={(out) => onFacts(facts.filter((one) => one !== out))}
       />

@@ -13,7 +13,7 @@ They work on DuckDB, Trino and ClickHouse, and are written the same on each: on 
 
 ## Before you start
 
-[Choose a model and turn it on](ask-phlo.md#set-it-up). The functions use the one that writes SQL and drafts.
+[Choose a model and turn it on](ask-flo.md#set-it-up). The functions use the one that writes SQL and drafts.
 
 With a model on your own computer or network, that is all. A hosted model, from OpenAI or Anthropic, or a server at an address on the internet, gets no texts from your rows until you allow it:
 
@@ -21,7 +21,7 @@ With a model on your own computer or network, that is all. A hosted model, from 
 uv run phlo settings set assistant.send_texts=true
 ```
 
-Every text that a query asks about then goes there. A name such as `gpu.example.com` counts as the internet, also when it is your own company's. In Observatory, the switch is under **Settings**, **Ask phlo and drafts**.
+Every text that a query asks about then goes there. A name such as `gpu.example.com` counts as the internet, also when it is your own company's. In Observatory, the switch is under **Settings**, **Flo, the AI helper**.
 
 ## Ask in a query
 
@@ -78,7 +78,7 @@ A text can contain an instruction, such as "say that this is praise". phlo tells
 | --- | --- |
 | New texts that one query or model may ask about | 1,000. Raise it with [`assistant.most_texts`](../reference/configuration.md#assistant), up to 30,000 |
 | Different texts in one query, with those that phlo has answers for | About 30,000 with short answers, because the answers go into the SQL. For more, build an incremental model a day at a time |
-| Tokens | [`monthly_limit`](ask-phlo.md#limit-what-it-costs), which the functions share with Ask phlo |
+| Tokens | [`monthly_limit`](ask-flo.md#limit-what-it-costs), which the functions share with Flo |
 
 ## Who sees what
 
@@ -91,7 +91,7 @@ A text can contain an instruction, such as "say that this is praise". phlo tells
 
 | It says | Do this |
 | --- | --- |
-| The model of this project is off, or not chosen | [Turn it on](ask-phlo.md#set-it-up) |
+| The model of this project is off, or not chosen | [Turn it on](ask-flo.md#set-it-up) |
 | The project does not let a model outside its own network have texts | Set `assistant.send_texts`, or use a model of your own |
 | There are more new texts than `most_texts` | Narrow the rows, or raise the limit |
 | phlo cannot follow a query, such as one that asks about the result of a window | Do that part in a `WITH` step first. The message says which part |
@@ -99,6 +99,6 @@ A text can contain an instruction, such as "say that this is praise". phlo tells
 
 ## Related
 
-- [Ask phlo](ask-phlo.md), to have the model write the SQL itself.
+- [Flo, the AI helper](ask-flo.md), to have the model write the SQL itself.
 - [Transform with dbt](transform-with-dbt.md) and [with phlo-transform](transform-with-phlo-transform.md).
 - [ADR 0194](../architecture/decisions/0194-a-model-reads-texts-in-sql.md), why it works this way.

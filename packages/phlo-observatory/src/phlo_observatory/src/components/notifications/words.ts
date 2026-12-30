@@ -80,7 +80,7 @@ const did: Record<string, string> = {
   handed_over: 'handed a problem over',
   let_go: 'let go of a problem',
   noted: 'wrote a note',
-  looked_into: 'had Ask phlo look into a problem',
+  looked_into: 'had Flo look into a problem',
   issue: 'made an issue about a problem',
   checked: 'ran the check again',
   solved: 'solved a problem',

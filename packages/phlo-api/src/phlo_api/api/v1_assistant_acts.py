@@ -128,7 +128,7 @@ async def _change_models(
 ) -> None:
     """Change models to the SQL that was offered."""
     first, *others = (NewText(model=file["model"], sql=file["content"]) for file in offer["files"])
-    note = offer["why"] or "Suggested by Ask phlo"
+    note = offer["why"] or "Suggested by Flo"
 
     async def write() -> dict[str, Any]:
         body = NewChange(model=first.model, sql=first.sql, also=others, note=note)

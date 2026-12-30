@@ -1,6 +1,6 @@
-# Ask phlo, with a model of your choice
+# Flo, the AI helper, with a model of your choice
 
-Observatory can write SQL from plain words, draft descriptions, suggest models and metrics, explain a failed run, and answer questions about your tables in a chat. A language model does this work, and you choose the model:
+Flo is phlo's AI helper. With it, Observatory can write SQL from plain words, draft descriptions, suggest models and metrics, explain a failed run, and answer questions about your tables in a chat. A language model does this work, and you choose the model:
 
 - **SQL and drafts**: use a small model that runs on your own computer, or one from OpenAI or Anthropic.
 - **The chat**: use a model from OpenAI or Anthropic. The chat is optional, and everything else works without it.
@@ -16,9 +16,9 @@ All of this is off until you turn it on. Once you have chosen, phlo sets the mod
 | **Models** | **Suggest models**, from the queries that people run often, or from your own words |
 | **Metrics** | **Suggest metrics** for a table, and **Descriptions** for metrics and their parts |
 | The page of a failed run | **Explain further**: the likely cause and, for a SQL model, a fix |
-| A [problem](keep-track-of-a-problem.md#let-ask-phlo-look-into-it) on Home | **Look into it**: what is wrong, why, and what to do about it. It can also write a first version of an issue or of the solution, and add facts to a report |
+| A [problem](keep-track-of-a-problem.md#let-flo-look-into-it) on Home | **Look into it**: what is wrong, why, and what to do about it. It can also write a first version of an issue or of the solution, and add facts to a report |
 | SQL that you write | [Functions that read texts](ask-a-model-in-sql.md), such as `ai_classify`: which group a review belongs to |
-| Every page | **Ask phlo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
+| Every page | **Ask Flo**, a chat that looks things up in your lakehouse and your project's files, and offers to do things for you. It needs a hosted model |
 
 - **It writes, and you decide.** What the model writes changes nothing until you press the button for it. There are two exceptions, and they apply only if you or an administrator turn them on. The first is a chat where you [approve all actions](#approve-all-actions). The second is an action that an administrator lets [agents run without approval](let-agents-ask.md#choose-what-an-agent-may-do-without-you).
 - **Models, metrics and fixes become [changes](change-a-model.md).** You can try them, have them reviewed, and undo them.
@@ -27,10 +27,10 @@ All of this is off until you turn it on. Once you have chosen, phlo sets the mod
 
 ## Set it up
 
-In Observatory, open **Settings**, then **Ask phlo and drafts**, and choose **Set it up**. You can also get there from Home or the search box. You then make two choices:
+In Observatory, open **Settings**, then **Flo, the AI helper**, and choose **Set it up**. You can also get there from Home or the search box. You then make two choices:
 
 1. **Who writes SQL and drafts.** Choose a model on this computer, OpenAI or Claude.
-2. **Who answers in the chat.** Choose OpenAI or Claude. You can skip this step, and do it later with the **Ask phlo** button.
+2. **Who answers in the chat.** Choose OpenAI or Claude. You can skip this step, and do it later with the **Ask Flo** button.
 
 Before it changes a setting, phlo asks the model a question. If the model does not answer, everything stays as it was, and you see why.
 
@@ -91,7 +91,7 @@ When the chat needs a query, the model that writes SQL writes it. The chat's mod
 
 ### Change it, or turn it off
 
-Open **Settings**, then **Ask phlo and drafts**. The page shows which models answer now, and has a button for each change. Choose **Try it now** to ask each model again. In a terminal, use these commands:
+Open **Settings**, then **Flo, the AI helper**. The page shows which models answer now, and has a button for each change. Choose **Try it now** to ask each model again. In a terminal, use these commands:
 
 | To do this | Run |
 | --- | --- |
@@ -221,7 +221,7 @@ The chat can search the web and read the pages it finds. For example, you can sa
 - **You approve a search after the chat has seen data.** If the chat has seen rows, errors, logs or data files, it shows you its question and waits before it searches. Check that the question contains none of your data. Then choose **Look it up** or **Dismiss**. If you [approved all actions](#approve-all-actions), the chat searches without asking you.
 - **A web page cannot make the chat do something without you.** A page can contain text that tries to mislead a model. For this reason, after the chat has read a page, every action that it offers waits for your approval. This includes actions that your project normally lets agents do without your approval. Read each action before you approve it. This protection does not apply when you [approve all actions](#approve-all-actions).
 
-A question can include the names of your tables and columns, or something from your project's code. If that information must not leave the lakehouse, an administrator can turn web search off. To do this, turn off **Let the chat search the web** in **Settings**, **Ask phlo and drafts**, or set `search_web: false` under `assistant` in `phlo.yaml`.
+A question can include the names of your tables and columns, or something from your project's code. If that information must not leave the lakehouse, an administrator can turn web search off. To do this, turn off **Let the chat search the web** in **Settings**, **Flo, the AI helper**, or set `search_web: false` under `assistant` in `phlo.yaml`.
 
 A company can charge for each search, as well as for the tokens. If the company says that web search is not enabled, turn it on in your account with that company.
 
@@ -239,7 +239,7 @@ The chat drafts up to 50 tables at a time. After you save, it offers to do the r
 
 ## Descriptions without a model
 
-You can write a description by hand, also when Ask phlo is off. Choose the pencil beside a table's or a column's description. If there is no description yet, choose **Say what it is**.
+You can write a description by hand, also when Flo is off. Choose the pencil beside a table's or a column's description. If there is no description yet, choose **Say what it is**.
 
 phlo keeps it in your project's files: in the YAML file of a dbt model, and otherwise in `descriptions/`:
 
@@ -294,13 +294,13 @@ In this file, `job` is the job's id. You can see the id when you point at the jo
 | The error of a failed run or query | Only with `show_errors`. An error can hold a value from a row |
 | The last lines of a failed run's log | Only with `show_logs`. Without `show_errors` they stop before the error, and warnings are left out |
 
-An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Ask phlo and drafts**, **See what people asked**. phlo deletes the text after `keep_days`, and looks for old texts every hour. Files that hold passwords, such as `.env` and everything in `.phlo`, never go to the model. In other files, phlo removes the passwords that it finds.
+An administrator sees every question, who asked it and the exact text that was sent, under **Settings**, **Flo, the AI helper**, **See what people asked**. phlo deletes the text after `keep_days`, and looks for old texts every hour. Files that hold passwords, such as `.env` and everything in `.phlo`, never go to the model. In other files, phlo removes the passwords that it finds.
 
 When you turn `show_files`, `show_rows`, `show_errors` or `show_logs` off, phlo no longer sends earlier answers that used them with the next question of a chat.
 
 ## Limit what it costs
 
-`monthly_limit` is the most tokens a month, for everybody together. A token is about three quarters of a word. When the limit is reached, Ask phlo says so and starts again on the 1st.
+`monthly_limit` is the most tokens a month, for everybody together. A token is about three quarters of a word. When the limit is reached, Flo says so and starts again on the 1st.
 
 phlo counts tokens and not money, because prices differ and change. Your provider's own page has the bill.
 
@@ -313,7 +313,7 @@ phlo counts tokens and not money, because prices differ and change. Your provide
 | The model's server did not accept the key | In **Settings**, choose **Change the model** or **Change the chat**, and give a different key |
 | The question is longer than the context size | Run `uv run phlo assistant use here` again. If you use your own server, set it to read more at a time |
 | The model's answer could not be read | Use a larger model |
-| There is no **Ask phlo** button | Ask phlo is off. Ask an admin to set it up in **Settings** |
+| There is no **Ask Flo** button | Flo is off. Ask an admin to set it up in **Settings** |
 | The chat isn't set up yet | Choose **Set up the chat**. It needs a key from OpenAI or Claude |
 
 A package can add another provider: see [Write a plugin](write-a-plugin.md) and `get_model_providers` in the [plugin API](../reference/plugin-api.md).

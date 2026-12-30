@@ -318,7 +318,7 @@ def _ready(*, on: bool = True) -> Assistant:
 
 @router.get("/assistant", response_model=AssistantState)
 async def v1_assistant(request: Request, env: Environment = Query()) -> AssistantState:
-    """Whether Ask phlo is on, who answers, what it may be shown, and how much was asked."""
+    """Whether Flo is on, who answers, what it may be shown, and how much was asked."""
     _target(request, env)
 
     def look() -> AssistantState:
@@ -422,7 +422,7 @@ async def v1_assistant_test(
 ) -> dict[str, Any]:
     """Ask one short question of the model that writes SQL and drafts, or of the one that chats.
 
-    Ask phlo need not be turned on.
+    Flo need not be turned on.
     """
     auth = require_scope(request, "admin")
     assistant = await asyncio.to_thread(_ready, on=False)

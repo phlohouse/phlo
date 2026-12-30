@@ -108,7 +108,7 @@ owner: data-platform
 
 This owner wins over one set in the code, and `phlo governance check` uses it too. If you remove it, phlo uses the owner from the code again. If you [require a review](change-a-model.md#require-a-review), a new owner waits for one.
 
-In the same way, you can [set when a table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it). You can also [say what it is](ask-phlo.md#descriptions-without-a-model).
+In the same way, you can [set when a table counts as late](../concepts/freshness-and-service-levels.md#how-phlo-does-it). You can also [say what it is](ask-flo.md#descriptions-without-a-model).
 
 ## Say which domain a table is in
 

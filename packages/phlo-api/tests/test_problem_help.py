@@ -1,4 +1,4 @@
-"""Ask phlo looks into a problem and helps to write about it: what it sees, keeps and offers."""
+"""Flo looks into a problem and helps to write about it: what it sees, keeps and offers."""
 
 from __future__ import annotations
 

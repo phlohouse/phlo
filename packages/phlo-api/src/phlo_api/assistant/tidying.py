@@ -28,7 +28,7 @@ async def keep_tidy() -> None:
 
 
 def tidy(root: Path) -> None:
-    """Delete what is older than the project keeps it, whether or not Ask phlo is on."""
+    """Delete what is older than the project keeps it, whether or not Flo is on."""
     try:
         keep_days = assistant_settings(root).keep_days
     except AssistantNotReady:

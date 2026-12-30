@@ -14,7 +14,7 @@
   model of the project.
 - ai functions: a `LIMIT` inside a query, without an order or with equal rows in it, keeps the same
   rows while phlo asks the model and when it runs the query. Some rows had no answer on Trino.
-- ai functions, ask phlo: a provider of your own (`own`) at an address on the internet asks for
+- ai functions, Flo: a provider of your own (`own`) at an address on the internet asks for
   `send_texts` like the others. Only one on this computer or in your network does not need it.
 - try: stopping `phlo try run`, also with a termination signal, stops the engine that builds the
   model, and the run no longer shows as going on.

@@ -1,5 +1,5 @@
 ### Added
-- observatory: Ask phlo's chat can take you to a page, such as a table, a model or a run, when you ask for that. After it made something, its answer has a button to it. The chat stays open, and a page where you typed something stays open too
+- observatory: Flo can take you to a page, such as a table, a model or a run, when you ask for that. After it made something, its answer has a button to it. The chat stays open, and a page where you typed something stays open too
 
 ### Fixed
 - observatory: the chat no longer says the same thing twice in one answer. What it says while it looks things up now stands in the list of what it looked up

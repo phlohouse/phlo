@@ -197,7 +197,7 @@ def test_a_query_without_the_model_says_why(client, model, tmp_path):
     assert result["status"] == "failed"
     assert "Nothing answers." in json.dumps(result)
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
-    assert "Ask phlo is off" in json.dumps(_run(client, TOPICS))
+    assert "Flo, the AI helper, is off" in json.dumps(_run(client, TOPICS))
 
 
 def test_a_new_table_gets_the_answers(client, lake, model):

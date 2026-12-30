@@ -98,7 +98,7 @@ class Evidence(WireModel):
 
 
 class Finding(WireModel):
-    """What Ask phlo, an agent or a person found out about a problem."""
+    """What Flo, an agent or a person found out about a problem."""
 
     by: Person
     at: AwareDatetime
@@ -109,8 +109,8 @@ class Finding(WireModel):
     needs: str
     # What it asked to do about it, by the ids of those requests.
     requests: list[str]
-    from_ask_phlo: bool
-    # The question to Ask phlo behind it, for the person who asked it.
+    from_assistant: bool
+    # The question to Flo behind it, for the person who asked it.
     ask: str | None
     # It rests on rows, which not everyone may see, so only you see it.
     only_you: bool
@@ -292,7 +292,7 @@ class FindingInput(WireModel):
         description="The ids of the action requests that would put it right.",
     )
     ask: str | None = Field(
-        default=None, max_length=64, description="The question to Ask phlo that this answers."
+        default=None, max_length=64, description="The question to Flo that this answers."
     )
     only_me: bool = Field(
         default=False, description="Keep it to yourself, for example because it has rows in it."
@@ -409,7 +409,7 @@ def _finding(kept: dict[str, Any] | None, who: _People) -> Finding | None:
         evidence=[Evidence.model_validate(one) for one in kept["evidence"]],
         needs=kept["needs"],
         requests=kept["requests"],
-        from_ask_phlo=kept["ask"] is not None,
+        from_assistant=kept["ask"] is not None,
         ask=kept["ask"] if by.you else None,
         only_you=kept["only_me"],
     )

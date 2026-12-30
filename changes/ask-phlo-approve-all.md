@@ -1,5 +1,5 @@
 ### Added
-- phlo-observatory, phlo-api: in a chat with Ask phlo, choose **Approve all actions** instead of
+- phlo-observatory, phlo-api: in a chat with Flo, choose **Approve all actions** instead of
   **Ask for every action**. The chat then does what it would offer, sees how it went and goes on. It
   still waits for signatures, passwords and reviews. The choice holds for that chat,
   and a new one asks again.

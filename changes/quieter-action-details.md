@@ -1,5 +1,5 @@
 ### Changed
-- phlo-observatory: what Ask phlo and other agents ask for has one small **Details** line at the end, in
+- phlo-observatory: what Flo and other agents ask for has one small **Details** line at the end, in
   place of "Everything it is given", "What it answered" and "What phlo says it would do". It also has
   what a step that failed gave back.
 

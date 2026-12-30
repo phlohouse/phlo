@@ -37,7 +37,7 @@ export type Row = {
 export type Draft = Record<string, Value>
 
 export const groupTitles: Record<SettingGroup, string> = {
-  assistant: 'Ask phlo and drafts',
+  assistant: 'Flo, the AI helper',
   runs: 'Running pipelines',
   tables: 'Fresh and tidy tables',
   changes: 'Changes to models and tables',

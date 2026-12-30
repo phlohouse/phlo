@@ -1,5 +1,5 @@
 ### Fixed
-- phlo-observatory: when you make one of the models that Ask phlo suggested, the others stay. So do
+- phlo-observatory: when you make one of the models that Flo suggested, the others stay. So do
   suggested metrics and drafted descriptions. They are still there after you leave the page or load
   it again, and those that you made link to their change.
 - phlo-observatory: leaving the page no longer stops the model while it writes suggestions.

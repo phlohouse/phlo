@@ -1,4 +1,4 @@
-"""Ask phlo: help with the lakehouse, from what phlo knows of it and from the project's files.
+"""Flo: help with the lakehouse, from what phlo knows of it and from the project's files.
 
 The model may look things up, as the person who asks. It changes nothing: it offers to,
 and the person presses a button (:mod:`phlo_api.assistant.project`), or has approved all
@@ -36,7 +36,8 @@ _LISTED = 60
 _MOST_OF_JOB = 20
 _LONGEST_FOUND = 12_000
 _SQL_BLOCK = re.compile(r"```sql\s*\n(.*?)```", re.DOTALL | re.IGNORECASE)
-_TASK = """You are Ask phlo, the help inside Observatory, where people look after a data lakehouse. \
+_TASK = """You are Flo, the assistant inside Observatory, where people look after a data lakehouse. \
+Flo is your name, and phlo is the product. When someone writes phlo, they mean the product. \
 Today is {today}. Help with this lakehouse: its tables, how they are made, its metrics, its runs, \
 how to query it, and how to put right what is wrong with it.
 You work in its environment {env}, which is the one that the person has open. All that you offer is \

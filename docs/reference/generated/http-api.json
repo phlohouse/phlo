@@ -514,7 +514,7 @@
     },
     {
       "deprecated": false,
-      "description": "Whether Ask phlo is on, who answers, what it may be shown, and how much was asked.",
+      "description": "Whether Flo is on, who answers, what it may be shown, and how much was asked.",
       "method": "GET",
       "operation_id": "v1_assistant_api_v1_assistant_get",
       "path": "/api/v1/assistant",

@@ -591,7 +591,7 @@ describe('the chat', () => {
   })
   const say = (words: string) =>
     userEvent.type(
-      screen.getByLabelText('Ask phlo', { selector: 'textarea' }),
+      screen.getByLabelText('Ask Flo', { selector: 'textarea' }),
       words,
     )
 
@@ -1243,7 +1243,7 @@ describe('the chat', () => {
       const { container } = render(<ChatPanel />)
       expect(screen.getByRole('main').id).toBe('main-content')
       expect(
-        screen.getByRole('heading', { level: 1, name: 'Ask phlo' }),
+        screen.getByRole('heading', { level: 1, name: 'Flo' }),
       ).toBeTruthy()
       await screen.findByRole('button', { name: /^Who uses it/ })
       expect(screen.queryByRole('button', { name: 'Earlier chats' })).toBeNull()
@@ -1292,7 +1292,7 @@ describe('the chat', () => {
 
     it('leaves the keyboard to the page that someone goes on to', () => {
       const { rerender } = render(<ChatPanel />)
-      const field = screen.getByLabelText('Ask phlo', { selector: 'textarea' })
+      const field = screen.getByLabelText('Ask Flo', { selector: 'textarea' })
       expect(document.activeElement).toBe(field)
       field.blur()
       page = '/runs'

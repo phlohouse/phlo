@@ -1,4 +1,4 @@
-/** What setting up the models of Ask phlo does, in words, and what to ask the computer for. */
+/** What setting up the models of Flo does, in words, and what to ask the computer for. */
 import { size } from '@/lib/table-facts'
 import type { HostChange } from '@/components/host/change-dialog'
 import type { Company, ModelsHere } from '@/lib/data/api/assistant'
@@ -49,7 +49,7 @@ export function usingModelHere(
   return {
     kind: 'assistant.use.here',
     details: { model: model.name },
-    title: 'Set up Ask phlo',
+    title: 'Set up Flo',
     changes: [
       download
         ? `phlo downloads ${size(download)}${here.program_bytes ? `: ${here.title}, and the model` : ''}. It goes on where it stopped if it breaks off.`
@@ -89,7 +89,7 @@ export const usingCompany = (
     only_chat: onlyChat,
     ...(key.trim() ? { key: key.trim() } : {}),
   },
-  title: onlyChat ? 'Set up the chat' : 'Set up Ask phlo',
+  title: onlyChat ? 'Set up the chat' : 'Set up Flo',
   changes: [
     goesOut(title),
     'It answers a question first. If it can’t, nothing changes.',
@@ -104,8 +104,8 @@ export const usingCompany = (
   action: onlyChat ? 'Set up the chat' : 'Set it up',
   doing: `Trying ${model || title}`,
   done: onlyChat
-    ? 'The chat works. It is under “Ask phlo” in the menu.'
-    : 'It works. The chat is under “Ask phlo” in the menu.',
+    ? 'The chat works. It is under “Ask Flo” in the menu.'
+    : 'It works. The chat is under “Ask Flo” in the menu.',
 })
 
 export const havingNoChat: HostChange = {
@@ -126,7 +126,7 @@ export const havingNoChat: HostChange = {
 export const turningOff = (deleteModel: boolean): HostChange => ({
   kind: 'assistant.off',
   details: { delete_model: deleteModel },
-  title: 'Turn Ask phlo off',
+  title: 'Turn Flo off',
   changes: [
     'Its buttons and the chat go away for everyone, and nothing is asked any more.',
     deleteModel
@@ -137,7 +137,7 @@ export const turningOff = (deleteModel: boolean): HostChange => ({
   command: `phlo assistant off${deleteModel ? ' --delete-model' : ''}`,
   action: 'Turn it off',
   doing: 'Turning it off',
-  done: 'Ask phlo is off.',
+  done: 'Flo is off.',
 })
 
 export const companyOf = (companies: Array<Company>, name: string) =>
