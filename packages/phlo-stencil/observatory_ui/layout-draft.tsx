@@ -1,20 +1,25 @@
 /** Someone marks the values on a workbook, and sees beside it the tables that this gives. */
+import {
+  Block,
+  Button,
+  DataTable,
+  ListPad,
+  Notice,
+  PageHeader,
+  RowButton,
+  Said,
+  SidePanel,
+  counted,
+  errorWords,
+} from '@phlo/observatory'
 import * as React from 'react'
 import { useBlocker } from '@tanstack/react-router'
 import { PanelRightIcon, Undo2Icon } from 'lucide-react'
-import { lookAtWorkbook } from '@/lib/data/api/workbooks'
-import { counted, errorWords } from '@/lib/words'
-import { PageHeader } from '@/components/phlo/page'
-import { Button } from '@/components/ui/button'
-import { Notice, Said } from '@/components/ui/notice'
-import { SidePanel } from '@/components/ui/side'
-import { Block, ListPad } from '@/components/ui/split'
-import { DataTable, RowButton } from '@/components/ui/table'
+import { lookAtWorkbook } from './api'
 import { LayoutFrame } from './layout-frame'
 import { WorkbookProblems, cellWords, markOf, typeWords } from './workbook-look'
 import type { EditorHandle, EditorState } from './layout-frame'
-import type { WorkbookLook, WorkbookRows } from '@/lib/data/api/workbooks'
-import type { Env } from '@/lib/data/types'
+import type { WorkbookLook, WorkbookRows } from './api'
 
 /** Says which kind of the form a workbook is. phlo fills it in, so nobody marks it. */
 const versionColumn = 'stencil_version'
@@ -29,18 +34,18 @@ type Seen = {
 }
 
 /** Reads the workbook with what the layout says, a moment after it changed. */
-function useLook(env: Env, name: string, workbook: File, text: string | null) {
+function useLook(
+  env: string,
+  name: string,
+  workbook: File,
+  text: string | null,
+) {
   const [seen, setSeen] = React.useState<Seen | null>(null)
   React.useEffect(() => {
     if (text === null) return
     let current = true
     const timer = window.setTimeout(() => {
-      const data = new FormData()
-      data.set('env', env)
-      data.set('layout', name)
-      data.set('text', text)
-      data.set('file', workbook)
-      lookAtWorkbook({ data }).then(
+      lookAtWorkbook({ env, layout: name, text, file: workbook }).then(
         (answer) => {
           if (current)
             setSeen({
@@ -281,7 +286,7 @@ export function LayoutDraft({
   actions,
   above,
 }: {
-  env: Env
+  env: string
   /** The name of the layout, which its tables begin with. */
   name: string
   workbook: File

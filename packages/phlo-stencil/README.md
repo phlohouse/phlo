@@ -46,5 +46,6 @@ The tables always match the files in the folder. If a workbook does not fit its
 stencil, phlo lists everything that is wrong with it. The tables stay as they were
 until you correct the workbook or move it out.
 
-To mark the cells on a picture of the workbook, open Observatory and choose
+This package brings the pages for workbooks in Observatory. Their source is in
+`observatory_ui`. To mark the cells on a picture of the workbook, choose
 **Sources**, **Add a source**, **Excel**.

@@ -1,7 +1,7 @@
 /** Checks what a workbook and its layout are called, and what an edit keeps. */
 import { describe, expect, it } from 'vitest'
-import { layoutName, layoutNameProblem, layoutWords, sorted } from './workbooks'
-import type { WorkbookFile, WorkbookLayout } from './data/api/workbooks'
+import { layoutName, layoutNameProblem, layoutWords, sorted } from './words'
+import type { WorkbookFile, WorkbookLayout } from './api'
 
 const file = (name: string, problems: WorkbookFile['problems'] = []) => ({
   name,

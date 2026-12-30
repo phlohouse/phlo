@@ -42,6 +42,7 @@ class CatalogObservatoryExtension(ObservatoryExtensionPlugin):
             version="0.1.0",
             compat=ObservatoryExtensionCompatibility(observatory_min="0.1.0"),
             ui=ObservatoryExtensionUI(
+                api=["/api/v1/catalog"],
                 routes=[
                     ObservatoryExtensionRoute(
                         path="/extensions/catalog",

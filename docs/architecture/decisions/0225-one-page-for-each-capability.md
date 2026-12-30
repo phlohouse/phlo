@@ -38,8 +38,8 @@ A project has one catalogue, so it has one provider of branches, and the page ha
 - Another catalogue with branches gets the whole page by implementing one interface, and brings no code for a browser.
 - What the interface lacks, the page cannot show for any provider. A slot covers what only one product has.
 - Settings and answers of the API still say `nessie_ref` and `hash`. These names stay until the API itself changes.
-- The pages for Excel workbooks are still in Observatory. They should follow the same rule.
 - Nobody can hide Query, Notebooks, Reports or Models while something fills them. Permissions still decide who may use them.
+- [ADR 0226](0226-packages-bring-built-pages.md) moves the pages for Excel workbooks into their package.
 
 ## Alternatives considered
 

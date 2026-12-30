@@ -19,7 +19,8 @@ PIPELINE_WIZARD_PLUGIN_TYPES = (
     "resource_provider",
     "service",
 )
-SOURCE_KIND_FLOWS = ("csv-table", "workbooks", "file-upload", "fields")
+# "page" is a page that the package brings to Observatory, for anything that a form cannot ask.
+SOURCE_KIND_FLOWS = ("csv-table", "workbooks", "page", "file-upload", "fields")
 # Fields every form-based source contribution declares, so the authoring
 # request can name its target without knowing the provider.
 SOURCE_KIND_TARGET_FIELDS = ("domain", "table_name", "unique_key")
@@ -154,6 +155,9 @@ def list_source_kinds() -> list[dict[str, Any]]:
             continue
         if metadata.get("needs_branches") and not tables_have_branches():
             continue
+        if flow == "page" and not metadata.get("page"):
+            logger.warning("source_kind_without_page", contribution_id=contribution["id"])
+            continue
         provider = providers.get(str(contribution["id"]))
         if flow == "fields":
             names = {str(item.get("name")) for item in contribution.get("fields") or []}
@@ -172,6 +176,8 @@ def list_source_kinds() -> list[dict[str, Any]]:
                 "label": contribution.get("label") or contribution["id"],
                 "description": contribution.get("description") or "",
                 "flow": flow,
+                "page": metadata.get("page"),
+                "next": metadata.get("next"),
                 "provider": provider,
                 "fields": contribution.get("fields") or [],
             }

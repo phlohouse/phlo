@@ -1,18 +1,17 @@
 /** Changes a folder of workbooks, loads it, and opens the page that follows the load. */
+import { errorWords, leadsTo, readAgain } from '@phlo/observatory'
 import * as React from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { loadWorkbooks } from '@/lib/data/api/workbooks'
-import { errorWords } from '@/lib/words'
-import type { Answer } from '@/lib/data/api/workbooks'
-import type { Env } from '@/lib/data/types'
+import { loadWorkbooks } from './api'
+import type { Answer } from '@phlo/observatory'
 
 const wait = 1500
 const patience = 60
 
 /** The orchestrator has to notice tables that were just made before it can load them. */
-async function startLoad(env: Env, name: string) {
+async function startLoad(env: string, name: string) {
   for (let tries = 0; tries < patience; tries += 1) {
-    const { run_id: run } = await loadWorkbooks({ data: { env, name } })
+    const { run_id: run } = await loadWorkbooks({ env, name })
     if (run) return run
     await new Promise((resolve) => setTimeout(resolve, wait))
   }
@@ -21,7 +20,7 @@ async function startLoad(env: Env, name: string) {
   )
 }
 
-export function useWorkbooks(env: Env) {
+export function useWorkbooks(env: string) {
   const navigate = useNavigate()
   const [doing, setDoing] = React.useState<'change' | 'load' | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -41,6 +40,7 @@ export function useWorkbooks(env: Env) {
           return false
         }
         done?.()
+        void readAgain('workbooks', env)
       }
       setDoing('load')
       const run = await startLoad(env, name).catch((reason: unknown) => {
@@ -48,11 +48,7 @@ export function useWorkbooks(env: Env) {
         if (!change) throw reason
         return undefined
       })
-      await navigate({
-        to: '/workbooks/$name',
-        params: { name },
-        search: { env, run },
-      })
+      await navigate(leadsTo(`/workbooks/${name}`, { env, run }))
       return true
     } catch (reason) {
       setError(errorWords(reason))
@@ -62,16 +58,4 @@ export function useWorkbooks(env: Env) {
     }
   }
   return { doing, error, setError, load }
-}
-
-export const workbookForm = (
-  env: Env,
-  file: File,
-  rest: Record<string, string> = {},
-) => {
-  const data = new FormData()
-  for (const [key, value] of Object.entries({ env, ...rest }))
-    data.set(key, value)
-  data.set('file', file)
-  return data
 }

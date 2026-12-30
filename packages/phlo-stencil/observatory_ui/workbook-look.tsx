@@ -1,19 +1,22 @@
 /** What phlo reads in a workbook: a picture of it, what is wrong, and the rows of each table. */
+import {
+  Block,
+  Button,
+  DataTable,
+  ListPad,
+  Said,
+  Segmented,
+  cn,
+  counted,
+} from '@phlo/observatory'
 import * as React from 'react'
-import { cn } from '@/lib/utils'
-import { counted } from '@/lib/words'
-import { Button } from '@/components/ui/button'
-import { Said } from '@/components/ui/notice'
-import { Block, ListPad } from '@/components/ui/split'
-import { DataTable } from '@/components/ui/table'
-import { Segmented } from '@/components/ui/toggle-group'
-import type { Column } from '@/components/ui/table'
+import type { Column } from '@phlo/observatory'
 import type {
   WorkbookLook,
   WorkbookProblem,
   WorkbookRows,
   WorkbookSheet,
-} from '@/lib/data/api/workbooks'
+} from './api'
 
 /** What tells apart the places on a sheet: a wrong cell has the name of the range that it is in. */
 const placeOf = (label: string, ref: string | null) => `${label}:${ref ?? ''}`

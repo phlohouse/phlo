@@ -7,6 +7,7 @@ import { promisify } from 'node:util'
 import { startApiFixture } from './api-fixture.mjs'
 import { installedPages } from './installed-fixture.mjs'
 import { uploadId } from './file-table-fixture.mjs'
+import { packagePages } from './packages-fixture.mjs'
 
 const session = `smoke-${process.pid}`
 const artifactDir = resolve(
@@ -248,6 +249,20 @@ async function withNothingInstalled() {
     await browser('wait', '--text', 'There is no page here')
   }
   fixture.controls.bare = false
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
+/** The pages of packages are nowhere without their package, and work as one of Observatory's own. */
+async function openPagesOfPackages() {
+  for (const { extension, tour } of packagePages) {
+    const [{ path }] = extension.manifest.ui.routes
+    await browser('open', `${base}${path}/any?env=staging`)
+    await browser('wait', '--text', 'There is no page here')
+    fixture.controls.packages = true
+    await tour({ browser, capture, base })
+    fixture.controls.packages = false
+  }
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
@@ -645,6 +660,7 @@ try {
   await narrowMenu()
   await openBeside()
   await openCapabilityPage()
+  await openPagesOfPackages()
   await readNotifications()
   await makeTable()
   await changeModel()

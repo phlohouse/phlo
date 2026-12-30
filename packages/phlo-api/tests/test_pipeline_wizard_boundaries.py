@@ -126,20 +126,35 @@ def test_source_kinds_come_only_from_installed_contributions(monkeypatch):
 
 @pytest.mark.parametrize("branches", [True, False])
 def test_a_kind_that_loads_onto_a_branch_needs_tables_with_branches(monkeypatch, branches):
-    from phlo_api.api import v1_branches
+    from phlo_api import table_branches
 
     review = {
         "id": "review",
         "stage": "source",
         "metadata": {"browser_flow": "file-upload", "needs_branches": True},
     }
-    monkeypatch.setattr(v1_branches, "tables_have_branches", lambda: branches)
+    monkeypatch.setattr(table_branches, "tables_have_branches", lambda: branches)
     monkeypatch.setattr(wizard, "list_pipeline_wizard_contributions", lambda: [review])
     monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
     assert [kind["id"] for kind in wizard.list_source_kinds()] == (["review"] if branches else [])
     if not branches:
         with pytest.raises(BackendUnavailableError, match="have no branches"):
             wizard.file_upload_source_kind()
+
+
+def test_a_kind_says_which_page_of_its_package_goes_on_with_it(monkeypatch):
+    contributions = [
+        _contribution(
+            "maps",
+            metadata={"browser_flow": "page", "page": "/maps/new", "next": "You draw an area."},
+        ),
+        _contribution("lost", metadata={"browser_flow": "page"}),
+    ]
+    monkeypatch.setattr(wizard, "list_pipeline_wizard_contributions", lambda: contributions)
+    monkeypatch.setattr(wizard, "_authoring_providers_by_contribution", dict)
+    assert [(kind["id"], kind["page"], kind["next"]) for kind in wizard.list_source_kinds()] == [
+        ("maps", "/maps/new", "You draw an area.")
+    ]
 
 
 def test_source_kinds_are_empty_without_ingestion_packages(monkeypatch):

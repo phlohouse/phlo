@@ -224,6 +224,7 @@ jobs:
           "Prettier" "npx prettier --check ."
           "ESLint" "npm run lint -- --max-warnings 0"
           "TypeScript" "npx tsc --noEmit"
+          "Pages of packages" "npm run extensions -- --check"
           "knip" "npm run knip"
           "Production bundle" "npm run build"
 

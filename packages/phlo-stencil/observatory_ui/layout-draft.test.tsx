@@ -4,10 +4,10 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { LayoutDraft } from './layout-draft'
-import type { WorkbookLook } from '@/lib/data/api/workbooks'
+import type { WorkbookLook } from './api'
 
 const { lookAtWorkbook } = vi.hoisted(() => ({ lookAtWorkbook: vi.fn() }))
-vi.mock('@/lib/data/api/workbooks', () => ({ lookAtWorkbook }))
+vi.mock('./api', () => ({ lookAtWorkbook }))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original()),
   useBlocker: () => {},
@@ -140,8 +140,8 @@ it('reads the workbook that someone opened on the sheet for a new kind', async (
   })
   expect(screen.getByText(/The sheet shows Rev5.xlsx/)).toBeTruthy()
   await waitFor(() => {
-    const { data } = lookAtWorkbook.mock.lastCall![0] as { data: FormData }
-    expect((data.get('file') as File).name).toBe('Rev5.xlsx')
+    const { file } = lookAtWorkbook.mock.lastCall![0] as { file: File }
+    expect(file.name).toBe('Rev5.xlsx')
   })
 })
 

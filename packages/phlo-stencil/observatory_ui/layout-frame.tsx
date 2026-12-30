@@ -1,8 +1,7 @@
 /** The editor that comes with the package that reads workbooks, in a frame. */
+import { apiFile, usePane, usePanes, useTheme } from '@phlo/observatory'
 import * as React from 'react'
 import { z } from 'zod'
-import { useTheme } from '@/lib/theme'
-import { usePane, usePanes } from '@/lib/panes/context'
 
 const said = z.discriminatedUnion('type', [
   z.object({ type: z.literal('stencil:ready') }),
@@ -140,7 +139,7 @@ export function LayoutFrame({
   return (
     <iframe
       ref={frame}
-      src="/io/workbook-editor/index.html#embed"
+      src={apiFile('workbook-editor/index.html#embed')}
       title={`${workbook.name}, to mark what phlo reads`}
       className="min-h-[60vh] w-full flex-1 border-0 bg-background @two/page:min-h-0"
     />

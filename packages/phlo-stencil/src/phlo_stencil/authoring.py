@@ -31,7 +31,14 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
             required_capabilities=["table_store"],
             fields=[],
             modes={PipelineContributionMode.APPLY},
-            metadata={"browser_flow": "workbooks"},
+            metadata={
+                "browser_flow": "workbooks",
+                "page": "/workbooks/new",
+                "next": (
+                    "You choose one workbook and show phlo where its values are. "
+                    "phlo then loads every workbook with that layout."
+                ),
+            },
         )
     ]
 

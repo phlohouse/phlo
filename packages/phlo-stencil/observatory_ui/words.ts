@@ -1,7 +1,25 @@
-/** The words of the pages about Excel workbooks. */
-import { suggestedName } from './file-tables'
-import { counted } from './words'
-import type { WorkbookFile, WorkbookLayout } from './data/api/workbooks'
+/** The words of the pages about Excel workbooks, and what an address says. */
+import { counted, suggestedName } from '@phlo/observatory'
+import type { WorkbookFile, WorkbookLayout } from './api'
+
+/** What Observatory gives a page: where it is, and what the address says after that. */
+export type PageProps = {
+  env: string
+  /** The part of the address below the page's own. */
+  path: string
+  search: Record<string, unknown>
+}
+
+/** Something that the address says, if it says it in words. */
+export const word = (value: unknown) =>
+  typeof value === 'string' && value ? value : undefined
+
+/** The way back to the layouts, above each page. */
+export const layouts = {
+  label: 'Excel',
+  to: '/sources',
+  search: { tab: 'workbooks' },
+}
 
 /** "Lab report 2026-12.xlsx" is about a "lab_report". */
 export const layoutName = (filename: string) => {

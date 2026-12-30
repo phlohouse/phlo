@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { WorkbookLooked } from './workbook-look'
-import type { WorkbookLook, WorkbookSheet } from '@/lib/data/api/workbooks'
+import type { WorkbookLook, WorkbookSheet } from './api'
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {}
