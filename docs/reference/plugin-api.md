@@ -530,6 +530,9 @@ To show something that only your product has, add it to the page in a slot. A sl
 | `branches.detail.actions` | Beside the buttons of a branch | `env`, `branch`, `target` |
 | `branches.detail.panels` | Between the checks of a branch and its commits | `env`, `branch`, `target` |
 | `asset.detail.actions` | Beside the buttons of a table | `env`, `asset` |
+| `sources.tabs` | A tab of its own on **Sources** | `env` |
+
+A slot for tabs also needs `tab`, which has the `name` of the tab in the address, its `title`, and a `button` for the top of the page if you want one.
 
 ### Bring a page of your own
 
@@ -555,6 +558,8 @@ ObservatoryExtensionUI(
 | `module` | The JavaScript file in `asset_root` |
 | `export` | The React component in that file |
 | `whole_page` | `True` when the component draws its own heading. Otherwise Observatory puts the title above it |
+| `title` | What the page is called, when it is not in the menu |
+| `under` | The page of the menu that such a page belongs to, such as `/sources` |
 | `area` | Where the menu shows it: `data`, `build`, `runs` or `lakehouse` |
 
 Observatory lists a page in the menu only when a route has the same address as the menu entry. The component gets `env`, `path` (the part of the address below its own) and `search`. While it runs, `globalThis.__phloReact` is React, and `globalThis.__phloApiFetch(path)` asks the API as the person who is signed in.
@@ -562,3 +567,17 @@ Observatory lists a page in the menu only when a route has the same address as t
 Everyone who is signed in can load the page's files, so put no secret in them. Get data from the API, which checks each person's permissions.
 
 [`phlo-observatory-example`](../../packages/phlo-observatory-example/README.md) is a small package that you can copy.
+
+If your page is where people add a source, give the source's pipeline contribution `metadata={"browser_flow": "page", "page": "/pruning/new", "next": "What happens there."}`. **Add a source** then lists it and opens your page.
+
+#### Use the parts of Observatory
+
+A page can use Observatory's own buttons, tables and dialogs, so that it looks the same as the rest. That needs a build, which works in this repository only. [`phlo-stencil`](../../packages/phlo-stencil/README.md) does it:
+
+1. Write the page in TypeScript in `packages/<name>/observatory_ui`, and export its components from `pages.tsx`.
+2. Import the parts from `@phlo/observatory`. [`extension-kit.ts`](../../packages/phlo-observatory/src/phlo_observatory/src/lib/extension-kit.ts) lists them. You can import `react`, `@tanstack/react-router` and `zod` too. Observatory gives the page all of these while it runs, so they are not in your file.
+3. Ask the API with `askApi`, in `observatory_ui/api.ts`. List every address you use in the `api` field of `ObservatoryExtensionUI`, such as `api=["/api/v1/workbooks"]`. That also covers the addresses below it. Observatory passes on no others.
+4. Run `npm run extensions` in Observatory's folder. It writes `observatory_assets/pages.js` in your Python code. Commit that file, and add `observatory_assets/*` to the `package-data` in your `pyproject.toml`.
+5. Put tests beside the page. `npm test` runs them. With an `observatory_ui/smoke.mjs`, the browser test opens the page too.
+
+`npm run extensions -- --check` fails when the built file is out of date. CI runs it.
