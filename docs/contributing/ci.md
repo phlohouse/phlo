@@ -317,6 +317,10 @@ upgrade for a BOM that is not a rehearsal. It is not part of
 `pr / required`, but a red rehearsal on the ReleaseX PR means the release will
 fail.
 
+Nightly also compares the median time of each pull request job with its limit in
+`.github/job-time-limits.json` (`scripts/check_job_times.py`). Runners differ too much
+for a single run to count. Lower a limit when its job has become faster.
+
 Scheduled Nightly, Release Rehearsal and mutation test failures also open, or
 comment on, one issue per workflow (`ci: nightly is failing`,
 `ci: nightly release rehearsal is failing`,

@@ -382,6 +382,24 @@ jobs:
           -m integration --tb=short
           packages/phlo-trino/tests/test_integration_trino.py -k TestTrinoIntegrationReal
 
+  job-times:
+    name: nightly / time limits of the pull request jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Fail when the median of a job is above its limit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/check_job_times.py --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
+
   nightly-status:
     name: nightly / status
     if: always()
@@ -407,6 +425,7 @@ jobs:
       - wap-matrix
       - leak-check
       - trino-integration
+      - job-times
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -434,6 +453,7 @@ jobs:
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
           LEAK_CHECK: ${{ needs.leak-check.result }}
           TRINO_INTEGRATION: ${{ needs.trino-integration.result }}
+          JOB_TIMES: ${{ needs.job-times.result }}
         run: |
           set -euo pipefail
           echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
@@ -442,7 +462,7 @@ jobs:
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK" "$TRINO_INTEGRATION"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK" "$TRINO_INTEGRATION" "$JOB_TIMES"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1
