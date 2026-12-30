@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from graphlib import CycleError, TopologicalSorter
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.asset_roles import supports_private_run
-from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 
 @dataclass(frozen=True, slots=True)

@@ -16,13 +16,15 @@ evidence mandatory, and cleanup refuses without it.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import CatalogLiveMetadata
 from phlo.logging import get_logger
 
 from phlo_iceberg.storage import storage_path_key
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 logger = get_logger(__name__)
 

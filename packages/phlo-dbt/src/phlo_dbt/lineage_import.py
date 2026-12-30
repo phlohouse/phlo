@@ -19,14 +19,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.dbt_manifest import node_table
 from phlo.logging import get_logger
 
 from phlo_dbt.sources import source_asset_keys
 from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

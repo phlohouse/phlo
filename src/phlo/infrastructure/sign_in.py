@@ -12,10 +12,12 @@ import base64
 import json
 import time
 from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # The local identity provider as the gateway, oauth2-proxy and the API see it.
 LOCAL_IDP_INTERNAL_URL = "http://dex:5556/dex"

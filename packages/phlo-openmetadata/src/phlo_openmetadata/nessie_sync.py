@@ -13,12 +13,14 @@ Example:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import CatalogScanner
 from phlo.logging import get_logger
 
 from phlo_openmetadata.openmetadata import OpenMetadataClient, OpenMetadataColumn, OpenMetadataTable
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import CatalogScanner
 
 logger = get_logger(__name__)
 

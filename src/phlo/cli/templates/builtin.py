@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from importlib import metadata
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.cli.python_support import PROJECT_REQUIRES_PYTHON
 from phlo.cli.templates._readme import (
@@ -23,6 +23,9 @@ from phlo.cli.templates._readme import (
 from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
 from phlo.plugins.compose.artifacts import render_shared_gitignore
 from phlo.plugins.compose.git_source import git_install
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _write_text(path: Path, content: str) -> None:

@@ -11,8 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -22,6 +21,9 @@ from phlo.plugins.discovery._service_dependency_resolution import resolve_servic
 from phlo.plugins.discovery._service_loading import resolve_plugin_source_path
 from phlo.plugins.discovery.registry import get_global_registry
 from phlo.plugins.discovery.service_roles import RoleBinder, ServiceRoleError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _is_service_yaml(filename: str) -> bool:

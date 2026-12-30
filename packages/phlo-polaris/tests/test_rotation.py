@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_polaris import rotation
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class FakePolaris:

@@ -9,9 +9,10 @@ Verifies:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
-from phlo.audit.events import CanonicalAuditEvent
 from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal
 from phlo.compliance.audit import InMemoryAuditStore, TamperEvidentAuditSink
 from phlo.compliance.signatures import (
@@ -24,6 +25,9 @@ from phlo.compliance.signatures import (
 from phlo.compliance.signatures.step_up import StepUpAuthChallenge
 from phlo.identity.authority import IdentityAuthority
 from phlo.plugins.observatory_settings import InMemorySettingsService
+
+if TYPE_CHECKING:
+    from phlo.audit.events import CanonicalAuditEvent
 
 pytestmark = pytest.mark.integration
 

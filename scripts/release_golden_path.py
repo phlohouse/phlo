@@ -31,11 +31,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from time import sleep as _sleep
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 # The candidate-mode modules live beside this script; running as a script puts
 # this directory on sys.path already, but importlib-based test loads do not.
@@ -64,6 +63,9 @@ from golden_path_common import SHARED_LAYOUT_MARKER as SHARED_LAYOUT_MARKER  # n
 
 # reason: kept as this module's parse_env_values, which its tests call.
 from golden_path_common import read_env_file as parse_env_values  # noqa: E402, F401
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 PARTITION = "2025-01-15"
 FIXTURE_ROW_COUNT = 2

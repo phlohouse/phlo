@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -14,6 +13,9 @@ from deltalake import DeltaTable
 from phlo.exceptions import PhloConfigError
 
 from phlo_delta import helpers, tables
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCHEMA = pa.schema([("id", pa.int64()), ("v", pa.string())])
 

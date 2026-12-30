@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.audit import audit_group
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _record(when: datetime, user: str, sql: str, *, failed: bool = False, ms: int = 1200) -> dict:

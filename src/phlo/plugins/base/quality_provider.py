@@ -8,10 +8,12 @@ module rendering used when scaffolding typed quality schemas.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from phlo.plugins.base.plugin import Plugin
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 TQualityCheck = TypeVar("TQualityCheck")
 

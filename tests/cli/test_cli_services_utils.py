@@ -9,8 +9,8 @@ compose regeneration writing docker-compose.yml plus .env/.env.local.
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from subprocess import CompletedProcess
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -21,6 +21,9 @@ from phlo.cli.commands.services import utils as service_utils
 from phlo.hooks.events import ServiceLifecycleEvent
 from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
 from tests.support import FakeDiscovery, RecordingBus, _service
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_api_authoring_directories_are_private_and_preserve_existing_permissions(

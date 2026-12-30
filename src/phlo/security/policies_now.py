@@ -7,14 +7,16 @@ decide what is hidden from people, so a change counts from the next read.
 from __future__ import annotations
 
 from functools import lru_cache
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.env import resolve_project_root
 from phlo.config.project import as_current_format
 from phlo.config.project_file import project_file_stamps, read_project_document
 from phlo.security.access_policy import AccessPolicies, parse_access_policies
 from phlo.security.reader import current_reader
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def project_policies(root: Path | None = None) -> AccessPolicies | None:

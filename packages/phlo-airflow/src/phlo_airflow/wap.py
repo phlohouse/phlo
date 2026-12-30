@@ -25,10 +25,9 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.logging import get_logger
 from phlo.orchestrators.results import NOT_BLOCKING
@@ -42,6 +41,9 @@ from phlo.run_evidence.models import EvidenceCompleteness, ResourceRef, RunEvent
 from phlo.run_evidence.reconciliation import RunLookupOutcome, RunObservation
 
 from phlo_airflow.naming import asset_dag_id
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Sequence
 
 logger = get_logger(__name__)
 

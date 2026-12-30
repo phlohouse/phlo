@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.asks import AskStore
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _asked(store: AskStore) -> str:

@@ -8,14 +8,16 @@ import math
 import re
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config_schema import EnvironmentId
 from pydantic import TypeAdapter, ValidationError
 from trino.dbapi import connect
 
 from phlo_trino.settings import get_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ID = re.compile(r"^[a-f0-9]{32}$")
 _ENVIRONMENT = TypeAdapter(EnvironmentId)

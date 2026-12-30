@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,6 +14,9 @@ from phlo.orchestrators.wap import promotion
 from phlo.orchestrators.wap.promotion import write_wap_report
 from phlo.plugins.observatory_settings import OperationalSettings, StorageUnavailableError
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BRANCH = "pipeline-run-r1"
 OLD = datetime.now(UTC) - timedelta(days=3)

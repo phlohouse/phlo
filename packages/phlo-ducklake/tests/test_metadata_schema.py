@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import duckdb
 import pyarrow as pa
@@ -15,7 +14,11 @@ from phlo.exceptions import PhloConfigError
 from phlo_ducklake import connection
 from phlo_ducklake.connection import attach_options_sql, lake_attachment
 from phlo_ducklake.resource import DuckLakeResource
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema(

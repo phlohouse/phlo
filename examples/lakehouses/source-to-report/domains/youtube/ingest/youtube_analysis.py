@@ -6,15 +6,17 @@ engine, the local runner passes DuckDB, and both call the same pack build.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
 
 from source_to_report import paths
 from source_to_report.warehouse import Warehouse
 from source_to_report.youtube import PERIOD_END
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ANALYSIS_KEY = "youtube_report"
 MART_KEYS = ["youtube_formats", "youtube_monthly", "youtube_videos"]

@@ -22,11 +22,10 @@ Example:
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from opentelemetry.context import Context
 from opentelemetry.logs import LogRecord, SeverityNumber
@@ -60,6 +59,9 @@ from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import HookPlugin, HookRegistration
 
 from phlo_otel.provider import get_log_emitter, get_meter, get_tracer, span_ids
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
 
 # Where a log line comes from, and what its record already says elsewhere: attributes, not text.
 _NOT_IN_BODY = {

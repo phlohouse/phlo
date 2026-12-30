@@ -14,8 +14,7 @@ one connection's missing secret never fails another's run.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterable, MutableMapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
 from phlo.config.secrets import MissingSecretError
@@ -24,6 +23,9 @@ from phlo.infrastructure.config import load_project_config
 from phlo.logging import get_logger
 
 from phlo_sling.settings import SlingProcessSettings, get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, MutableMapping
 
 logger = get_logger(__name__)
 

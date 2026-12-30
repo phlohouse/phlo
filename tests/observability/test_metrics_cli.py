@@ -5,12 +5,15 @@ from __future__ import annotations
 import csv
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
 
 from phlo.cli.commands.metrics import _format_bytes, metrics_group
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

@@ -17,10 +17,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from fastapi.testclient import TestClient
 from phlo.capabilities.interfaces import Principal
 from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.operations.journal import OperationJournal
@@ -29,6 +29,9 @@ from phlo.operations.maintenance import maintenance_plan_digest
 from security_test_support import authenticated_client
 
 from phlo_api.api.continuity import JOURNAL_DIR_ENV
+
+if TYPE_CHECKING:
+    from fastapi.testclient import TestClient
 
 
 @pytest.fixture(name="regulated_api_boundary")

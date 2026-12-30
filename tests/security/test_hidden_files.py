@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -22,6 +22,9 @@ from phlo.rbac.statements import (
     read_statements,
 )
 from phlo.security.access_policy import AccessPolicies, PolicyChange, parse_access_policies
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ROLES = """\
 version: 1

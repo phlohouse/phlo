@@ -6,11 +6,14 @@ This module defines plugin types for orchestrator integration.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.plugins.base.plugin import Plugin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 
 
 class OrchestratorExtensionPlugin(Plugin, ABC):

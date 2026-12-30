@@ -8,12 +8,14 @@ YAML) instead of loading the pipelines.
 from __future__ import annotations
 
 import ast
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.project_layout import DOMAINS
 from phlo.retention.policy import RETENTION_METADATA_KEY
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 
 def _source_sets_retention(path: Path) -> bool:

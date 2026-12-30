@@ -5,13 +5,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import socket
-from collections.abc import AsyncGenerator, Callable
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.hostjobs import helper, names, names_process, store, usage
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Callable
+    from pathlib import Path
 
 BROWSER = (
     "GET /a?b=c HTTP/1.1\r\nHost: {host}\r\nConnection: keep-alive\r\nX-Forwarded-For: 9.9.9.9"

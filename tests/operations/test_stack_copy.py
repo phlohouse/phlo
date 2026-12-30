@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -14,6 +13,9 @@ import pytest
 from phlo.capabilities.interfaces import TableExport
 from phlo.operations import run_history, stack_copy
 from phlo.operations.stack_move import MoveRecord, move_folder
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCHEMA = pa.schema([pa.field("id", pa.int64(), nullable=False), pa.field("day", pa.string())])
 PARTITIONS = (("day", "identity"),)

@@ -30,11 +30,14 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo_testing.live import LiveProject, LiveSettings, wait_until
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
 
 #: Snowflake account the emulator answers as (``<account>.snowflakecomputing.com``).
 SNOWFLAKE_ACCOUNT = "phlo-live"

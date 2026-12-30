@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.config.workspace_files import read_workspace_document, workspace_file_names
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _write(root: Path, **texts: str) -> None:

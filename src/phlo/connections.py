@@ -26,8 +26,7 @@ anything connects, and no message holds a credential.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.connection_types import (
     Connection,
@@ -39,6 +38,9 @@ from phlo.config.secret_references import (
     expand_references,
     project_secret_lookup,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 __all__ = [
     "ConnectionsConfigError",

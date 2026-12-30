@@ -5,7 +5,7 @@ from __future__ import annotations
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import cron, schedule
 from phlo.backup.checks import read_checks
@@ -16,8 +16,10 @@ from phlo.config.project import (
     project_timezone,
     runs_without_containers,
 )
-from phlo.config_schema import BackupConfig
 from phlo.hosting.machine import on_host
+
+if TYPE_CHECKING:
+    from phlo.config_schema import BackupConfig
 
 
 def overview(project_dir: Path) -> dict[str, Any]:

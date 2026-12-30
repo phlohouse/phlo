@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -14,6 +14,9 @@ from phlo.rbac.compiler import CompilerContext
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 from phlo.rbac.registry import COMPILER_REGISTRY
 from phlo.rbac.starting_rules import STARTING_ROLES, starting_rules
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 API = ServiceDefinition(name="phlo-api", description="", category="api")
 

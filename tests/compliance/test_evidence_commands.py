@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import zipfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -12,6 +12,9 @@ from click.testing import CliRunner, Result
 from phlo.cli.commands import compliance
 from phlo.cli.main import cli
 from phlo.plugins.observatory_settings import StorageUnavailableError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 KEY = "k" * 40
 

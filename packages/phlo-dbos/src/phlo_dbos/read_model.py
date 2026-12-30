@@ -22,11 +22,9 @@ import asyncio
 import os
 import uuid
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.orchestrator_reads import (
     ALL_FEATURES,
@@ -62,7 +60,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from phlo_dbos.description import planning_project, published
 from phlo_dbos.project import plan_launch, plan_tick
 from phlo_dbos.schedules import stopped_cursor
-from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+    from pathlib import Path
+
+    from phlo_dbos.store import Store
 
 LOCATION = "dbos"
 MATERIALIZE = "materialize"

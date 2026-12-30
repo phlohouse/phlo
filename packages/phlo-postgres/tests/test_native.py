@@ -11,16 +11,19 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import psycopg2
 import pytest
 from phlo_testing.live import free_port
 
 from phlo_postgres import native
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 needs_server = pytest.mark.skipif(
     importlib.util.find_spec("pixeltable_pgserver") is None,

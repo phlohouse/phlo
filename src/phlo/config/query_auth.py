@@ -11,9 +11,12 @@ each with its own generated password and access (see
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from phlo.config.env import load_project_env
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 QUERY_AUTH_ENV = "PHLO_QUERY_AUTH"
 

@@ -12,14 +12,17 @@ import re
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import container_security
 import dependency_delta
 import github_api as github
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ".github/workflows/pr.yml"

@@ -8,12 +8,12 @@ Private to phlo.plugins.discovery: shared by its loading, query and registry mod
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from phlo.plugins.base.catalog import CatalogPlugin
 from phlo.plugins.base.cli import CliCommandPlugin
 from phlo.plugins.base.ingestion_provider import IngestionProviderPlugin
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin
-from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.base.providers import AssetProviderPlugin, ResourceProviderPlugin
 from phlo.plugins.base.quality import QualityCheckPlugin
 from phlo.plugins.base.quality_provider import QualityProviderPlugin
@@ -23,6 +23,9 @@ from phlo.plugins.base.transformation_provider import (
     TransformationProviderPlugin,
 )
 from phlo.plugins.hooks import HookPlugin
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.plugin import Plugin
 
 
 @dataclass(frozen=True, slots=True)

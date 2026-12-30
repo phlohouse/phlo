@@ -33,16 +33,18 @@ import os
 import stat
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Mapping
 from copy import deepcopy
 from enum import Enum
 from pathlib import Path, PurePath
 from types import NoneType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, SecretStr
 from pydantic_settings import DotEnvSettingsSource, EnvSettingsSource
 from pydantic_settings.sources import PydanticBaseEnvSettingsSource
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 _DOTENV_CACHE_SIZE = 128
 _FIELD_CACHE_SIZE = 4096

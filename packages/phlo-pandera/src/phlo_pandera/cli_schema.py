@@ -15,10 +15,9 @@ import inspect
 import json
 import subprocess
 import sys
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, get_type_hints
+from typing import TYPE_CHECKING, Any, get_type_hints
 
 import click
 from phlo.cli.output import echo_json, json_option, user_error
@@ -31,6 +30,9 @@ from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
 from phlo_pandera.cli_validate import validate_schema
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 console = Console()
 logger = get_logger(__name__)

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from pathlib import Path
+from typing import TYPE_CHECKING
 from zipfile import BadZipFile
 
 import yaml
@@ -13,6 +12,10 @@ from stencilpy.errors import StencilError, VersionError
 from stencilpy.inspection import Inspection, inspect_workbook, match_schema
 from stencilpy.schema import StencilSchema
 from stencilpy.sources import to_in_memory
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 FOLDER = "stencils"
 SUFFIX = ".stencil.yaml"

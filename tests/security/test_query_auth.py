@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -24,6 +24,9 @@ from phlo.plugins.compose.query_auth import (
 )
 from phlo.plugins.compose.tls import apply_tls
 from phlo.plugins.discovery import ServiceDiscovery
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 STACK = ("postgres", "minio", "nessie", "trino", "dagster", "phlo-api", "superset")
 

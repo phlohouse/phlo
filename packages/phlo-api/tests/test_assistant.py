@@ -7,14 +7,11 @@ import json
 import sys
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.assistant import Answerer, Assistant
 from phlo.capabilities import ModelProviderSpec, clear_capabilities, register_capability
@@ -62,6 +59,12 @@ from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
 from phlo_api.errors import ForbiddenError, PhloApiError
 from phlo_api.main import app
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Mapping
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 SALES = KnownTable(
     "gold.daily_sales",

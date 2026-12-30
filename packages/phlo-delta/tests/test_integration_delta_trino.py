@@ -15,7 +15,6 @@ from __future__ import annotations
 # ruff: noqa: E402
 import os
 import time
-from collections.abc import Generator
 from contextlib import suppress
 from pathlib import Path
 from subprocess import CalledProcessError, TimeoutExpired, run
@@ -27,10 +26,13 @@ import pytest
 
 pytestmark = pytest.mark.integration
 
-from phlo_delta.resource import DeltaResource
 
 if TYPE_CHECKING:
+    from collections.abc import Generator
+
     from phlo_trino.resource import TrinoResource
+
+    from phlo_delta.resource import DeltaResource
 
 COMPOSE_DIR = Path(__file__).parent / "compose"
 COMPOSE_TIMEOUT_SECONDS = 300

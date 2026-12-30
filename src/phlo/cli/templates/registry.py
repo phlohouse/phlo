@@ -9,10 +9,14 @@ listing.
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
-from phlo.cli.templates.models import ProjectTemplate
 from phlo.plugins.discovery._entry_points import entry_points_for_group
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.cli.templates.models import ProjectTemplate
 
 
 class TemplateDiscoveryError(RuntimeError):

@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
 
 from phlo_dbos.engine import open_store
 from phlo_dbos.settings import get_settings
 from phlo_dbos.store import has_database
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def list_loads() -> list[AssetLoad]:

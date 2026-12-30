@@ -15,15 +15,13 @@ import re
 import shutil
 import subprocess
 import time
-from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
-from datetime import datetime
 from functools import cache
 from pathlib import Path
 from time import monotonic as _monotonic
-from typing import Literal, Protocol, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 import click
 
@@ -62,6 +60,10 @@ from phlo.infrastructure.container_usage import (
 from phlo.logging_context import get_logger
 from phlo.plugins.compose.secret_env import PROJECT_SECRETS_VARIABLE, SECRETS_REVISION_VARIABLE
 from phlo.security.mode import requires_http_authorization
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
+    from datetime import datetime
 
 logger = get_logger(__name__)
 

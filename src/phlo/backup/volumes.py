@@ -13,12 +13,14 @@ from __future__ import annotations
 import hashlib
 import tarfile
 from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup.capabilities import has_own_volumes
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
 from phlo.plugins.compose.tls import SETUP_IMAGE
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Progress = Callable[[str], None]
 

@@ -6,11 +6,10 @@ capabilities; no table format is named here.
 
 from __future__ import annotations
 
-from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from itertools import islice
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from rich.console import Console
@@ -27,6 +26,9 @@ from phlo.cli.contract import PhloGroup
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 console = Console()
 logger = get_logger(__name__)

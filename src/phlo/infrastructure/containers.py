@@ -8,10 +8,13 @@ container listing is logged and treated as empty rather than raised.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from phlo.infrastructure.container_backend import select_project_container_backend
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = get_logger(__name__)
 

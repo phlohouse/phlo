@@ -6,14 +6,17 @@ loaded explicitly by the command catalogue and reference-document generator.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import redirect_stdout
 from importlib import import_module
 from io import StringIO
+from typing import TYPE_CHECKING
 
 import click
 
 from phlo.cli.contract import PhloGroup, format_command_rows, short_help
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 #: Root help groups commands by the job they do, in this order. A command not
 #: named here (one an installed package adds) is listed under "More commands".

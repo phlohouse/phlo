@@ -7,13 +7,16 @@ again.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.layout import project_env_paths
 from phlo.config.project_file import project_file_names
 from phlo.config.project_secrets import encrypted_secrets_path
 from phlo.config.workspace_files import workspace_file_names
 from phlo.descriptions import project_descriptions
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # What Python, dbt and phlo's own dbt set-up write while assets run. Each run reads the
 # profile anew, and the host and the container write their own address of the query engine to it.

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
 from phlo.hooks.emitters import TransformEventContext, TransformEventEmitter
 from phlo.hooks.events import HookCorrelation
 from phlo.run_evidence import SQLiteRunEvidenceStore
 from phlo.run_evidence.hooks import CoreRunEvidenceHookProvider
 
 from phlo_dbt import evidence
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_build_artifacts_attach_to_the_dbt_transform_stage(

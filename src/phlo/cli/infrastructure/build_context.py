@@ -7,8 +7,11 @@ so whatever is not listed in ``.phlo/.dockerignore`` is sent to the container ru
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 # The project's data, credentials and records. A lakehouse or a database kept in the project
 # can be many gigabytes, and no image needs any of it.

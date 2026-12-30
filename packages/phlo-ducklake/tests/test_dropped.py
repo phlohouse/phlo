@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.capabilities import DroppedTableStore, TableNameTaken
 from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake.connection import by_a_person
-from phlo_ducklake.resource import DuckLakeResource
+
+if TYPE_CHECKING:
+    from phlo_ducklake.resource import DuckLakeResource
 
 
 @pytest.fixture

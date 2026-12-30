@@ -8,13 +8,15 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from phlo.audit.events import AuditEventEmitter, AuditEventType, CanonicalAuditEvent
-from phlo.capabilities.interfaces import AuthenticatedSession
 from phlo.compliance.signatures.step_up import SessionConfirmChallenge, StepUpAuthChallenge
 from phlo.compliance.signatures.types import SignatureRecord, SignatureRequest
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import AuthenticatedSession
 
 logger = get_logger(__name__)
 

@@ -10,15 +10,16 @@ method call time so the base class stays import-light.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+    from pathlib import Path
+
     from phlo.capabilities.specs import AssetSpec
 
 

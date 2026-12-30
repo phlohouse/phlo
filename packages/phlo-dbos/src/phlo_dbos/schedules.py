@@ -17,15 +17,12 @@ from __future__ import annotations
 import threading
 import time
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
-from zoneinfo import ZoneInfo
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import cron
 from phlo.capabilities.alerts import AlertEvent
-from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
@@ -49,9 +46,16 @@ from phlo.orchestrators.platform_jobs import (
 
 from phlo_dbos import reporting, wap
 from phlo_dbos.calls import Poll
-from phlo_dbos.locks import Locks
 from phlo_dbos.project import Project, plan_tick
-from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from zoneinfo import ZoneInfo
+
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_dbos.locks import Locks
+    from phlo_dbos.store import Store
 
 logger = get_logger(__name__)
 

@@ -18,7 +18,6 @@ import subprocess
 import sys
 import time
 from collections import defaultdict
-from collections.abc import Callable, Generator
 from contextlib import contextmanager, redirect_stdout, suppress
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -41,6 +40,8 @@ from phlo.config.project_file import (
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
     from phlo.cli.commands.services.ports import PortMapping
 
 ServiceDiscovery: Any | None = None

@@ -14,13 +14,15 @@ engine names no store: it resolves both by their capability names.
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import TableExport, TableTransferStore
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Sequence
 
 
 @dataclass

@@ -26,8 +26,7 @@ import secrets
 import time
 from collections.abc import Callable, Mapping
 from functools import partial
-from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args
 
 from phlo.capabilities.schema import column_annotations
 from phlo.config.env import resolve_project_root
@@ -40,6 +39,9 @@ from phlo.config.project_secrets import (
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PiiAction = Literal["hash", "drop", "redact"]
 PII_ACTIONS: tuple[str, ...] = get_args(PiiAction)

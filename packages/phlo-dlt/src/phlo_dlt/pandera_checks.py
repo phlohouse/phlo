@@ -32,7 +32,6 @@ from __future__ import annotations
 import contextlib
 import re
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
@@ -50,6 +49,8 @@ from phlo.operations.parquet_validation import (
 from phlo_dlt.rule_words import rule_words
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import pyarrow as pa
 
 PANDERA_CONTRACT_CHECK_NAME = "pandera_contract"

@@ -50,14 +50,12 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from graphlib import TopologicalSorter
 from hashlib import sha256
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.full_refresh import is_full_refresh
-from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
-from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import (
     DataInterval,
@@ -107,6 +105,10 @@ from phlo_dagster.asset_keys import (
     asset_key_from_string,
 )
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA, run_privately
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import HeldProject, PrivateRunResult
+    from phlo.capabilities.load_history import AssetLoad
 
 logger = get_logger(__name__)
 

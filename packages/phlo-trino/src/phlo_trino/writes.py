@@ -17,8 +17,7 @@ import asyncio
 import contextlib
 import threading
 import time
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from phlo.capabilities.read_only_query import (
@@ -44,6 +43,9 @@ from trino.exceptions import TrinoQueryError
 
 from phlo_trino.access_control import in_catalog
 from phlo_trino.resource import TrinoResource
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _COUNTS_ROWS = frozenset({"insert", "update", "delete", "merge", "create_table"})
 _MAX_REASON = 300

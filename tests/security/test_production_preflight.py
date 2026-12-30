@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,6 +20,9 @@ from phlo.security.production_preflight import (
     load_effective_environment,
     run_production_readiness,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _write(tmp_path: Path, *files: tuple[str, str]) -> None:

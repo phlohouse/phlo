@@ -9,9 +9,12 @@ the ingestion assets.
 from __future__ import annotations
 
 from collections import Counter
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pandas as pd
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pandas as pd
 
 MAX_DUPLICATE_RATIO = 0.02
 MAX_FILES_PER_HOUR = 24

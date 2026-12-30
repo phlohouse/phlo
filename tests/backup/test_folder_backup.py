@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import tarfile
-from collections.abc import Sequence
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -24,6 +23,10 @@ from phlo.cache_folders import mark_cache
 from phlo.capabilities.interfaces import FilesHome
 from phlo.deploy.hold import DeployUnderWay, starting_runs
 from phlo.hosting.machine import MARK
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 
 class _Services:

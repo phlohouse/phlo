@@ -13,13 +13,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import BuildSnapshotStore, resolve_capability
 from phlo.capabilities.refs import is_try_ref
 from phlo.capabilities.runtime import routing_from_context
 from phlo.logging import get_logger, log_event
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

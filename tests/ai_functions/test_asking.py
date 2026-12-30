@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
@@ -28,6 +26,10 @@ from phlo.capabilities.model_providers import (
 )
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.capabilities.specs import ModelProviderSpec
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 CLASSIFY = "SELECT id, ai_classify(body, ['Late', 'Broken']) AS topic FROM reviews ORDER BY id"
 

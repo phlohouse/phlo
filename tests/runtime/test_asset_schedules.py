@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -23,6 +23,9 @@ from phlo.exceptions import PhloConfigError
 from phlo.orchestrators import platform_jobs
 from phlo.orchestrators.asset_schedules import built_before, missed_partition_keys
 from phlo.pipeline_validation import cron_problems
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DAILY = PartitionSpec(kind="daily")
 NOW = datetime(2026, 3, 10, 9, tzinfo=UTC)

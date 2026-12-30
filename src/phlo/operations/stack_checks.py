@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import os
-from collections.abc import Iterable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.project_file import read_project_document
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
 logger = get_logger(__name__)
 

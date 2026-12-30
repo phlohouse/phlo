@@ -8,8 +8,8 @@ files surface as StorageCorruptionError instead of silent data loss.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from threading import Barrier, Thread
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.plugins.observatory_settings import (
@@ -33,6 +33,9 @@ from phlo_api.observatory_api.observatory_operation_journal import (
     build_operation_observability_context,
     load_operation_journal,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture(autouse=True)

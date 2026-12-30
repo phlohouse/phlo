@@ -10,20 +10,24 @@ import asyncio
 import contextlib
 import threading
 import time
-from collections.abc import Callable, Generator
+from typing import TYPE_CHECKING
 
 import duckdb
-from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
     ReadOnlyQueryUnavailable,
 )
 from phlo.exceptions import PhloConfigError, redact_sensitive_text
-from phlo.security.access_policy import AccessPolicies
 
 from phlo_duckdb import access_policies, engine, ready
 from phlo_duckdb.engine import open_store, quote_literal, take_turn
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
+    from phlo.capabilities.interfaces import EngineAttachment
+    from phlo.security.access_policy import AccessPolicies
 
 _MAX_REASON = 300
 _REPEAT_STOP_SECONDS = 0.05

@@ -8,10 +8,8 @@ names an engine.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from sqlglot import exp
@@ -30,10 +28,15 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
     ReadOnlyQueryUnavailable,
 )
-from phlo.semantic.compiler import CompiledQuery, SemanticQuery
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.rewrite import rewrite_query_sql
 from phlo.semantic.tables import compile_on
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from phlo.semantic.compiler import CompiledQuery, SemanticQuery
+    from phlo.semantic.definitions import SemanticLayer
 
 DEFAULT_ROW_LIMIT = 1000
 MAX_ROW_LIMIT = 10_000

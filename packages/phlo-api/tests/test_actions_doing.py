@@ -7,9 +7,8 @@ API's routes answer is given by each test.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
@@ -19,6 +18,9 @@ from phlo_api.actions.catalogue import Call, catalogue, the_action
 from phlo_api.actions.sending import MOST_BYTES, Answer
 from phlo_api.errors import ConflictError
 from phlo_api.main import app
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 HOUR = 3600.0
 NO_ANSWER = Answer(503, {"error": {"code": "unavailable", "message": "The store is away."}})

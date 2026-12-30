@@ -28,7 +28,7 @@ Reference implementation built on the phlo.plugins.observatory extension API.
 from __future__ import annotations
 
 from importlib import resources
-from importlib.resources.abc import Traversable
+from typing import TYPE_CHECKING
 
 from phlo.plugins import PluginMetadata
 from phlo.plugins.observatory import (
@@ -42,6 +42,9 @@ from phlo.plugins.observatory import (
     ObservatoryExtensionSlot,
     ObservatoryExtensionUI,
 )
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 
 class ExampleObservatoryExtension(ObservatoryExtensionPlugin):

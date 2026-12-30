@@ -7,18 +7,22 @@ single asset writes it, they run with a dbt asset that reads it.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 from dataclasses import replace
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import AssetCheckSpec, CheckResult, RuntimeContext
 from phlo.dbt_manifest import node_table
 
 from phlo_dbt.asset_checks import dbt_source_checks, extract_dbt_asset_checks
 from phlo_dbt.runtime_config import resolve_dbt_target_name
 from phlo_dbt.transformer import DbtTransformer
-from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
+
+    from phlo.capabilities import AssetCheckSpec, CheckResult, RuntimeContext
+
+    from phlo_dbt.translator import DbtSpecTranslator
 
 
 def source_test_checks(

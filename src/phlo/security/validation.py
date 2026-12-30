@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from contextlib import suppress
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -21,6 +20,9 @@ from phlo.rbac.registry import COMPILER_REGISTRY
 from phlo.security.gating import validate_service_selection
 from phlo.security.mode import is_regulated
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

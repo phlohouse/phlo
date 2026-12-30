@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.description_files import PlannedFile
 from phlo.project_layout import METRICS, part_of
@@ -18,6 +16,10 @@ from phlo.semantic.definitions import (
 from phlo.semantic.errors import SemanticDefinitionError
 from phlo.yaml_edit import YamlNotEditable, add, put
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
 
 SemanticPart = Literal["model", "entity", "dimension", "measure", "metric"]
 _LISTS: Mapping[str, str] = {

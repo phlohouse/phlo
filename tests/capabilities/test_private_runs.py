@@ -10,16 +10,18 @@ import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import psutil
 import pytest
 
 from phlo.capabilities import AssetSpec
-from phlo.capabilities.interfaces import PrivateRunResult
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError
 from phlo.orchestrators import private_runs
 from phlo.orchestrators.execution import verify_private_run
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import PrivateRunResult
 
 REF = "try-orders-1-20261222120000"
 

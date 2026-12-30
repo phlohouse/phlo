@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -14,6 +14,9 @@ from phlo.cli.infrastructure.secure_files import (
     _insecure_write_is_allowed,
     write_sensitive_file,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_creates_file_with_0600_mode(tmp_path: Path) -> None:

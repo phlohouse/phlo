@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.wap_evidence import WapEvidence
 
 from phlo_dbos import wap
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_could_not_stage_records_failed_request_report(monkeypatch, tmp_path: Path) -> None:

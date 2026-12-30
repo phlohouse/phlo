@@ -9,12 +9,14 @@ long-running processes.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from functools import lru_cache, wraps
-from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from phlo.config.env import resolve_project_root, use_resolved_project_root
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 class ProjectRootCached[T](Protocol):

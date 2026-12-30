@@ -8,11 +8,9 @@ refused command must leave the rows, the columns and the history as they were.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from itertools import count
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -31,8 +29,13 @@ from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.exceptions import PhloConfigError
 from phlo.schema_migration.planning import SchemaMigrationInstructions
 
-from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.schema_migrator import DuckLakeSchemaMigrator
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from phlo_ducklake.resource import DuckLakeResource
 
 KINDS = {"int32": pa.int32(), "int64": pa.int64(), "string": pa.string()}
 SQL_KINDS = {"INTEGER": "int32", "BIGINT": "int64", "VARCHAR": "string"}

@@ -8,9 +8,12 @@ deduplicated by name.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING
 
 from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 def select_services_to_install(

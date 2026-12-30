@@ -12,11 +12,9 @@ import re
 import shlex
 import subprocess
 import tarfile
-from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -25,6 +23,10 @@ from phlo.backup.errors import BackupError
 from phlo.backup.stack import ComposeStack, StackError
 from phlo.infrastructure import container_backend
 from phlo.infrastructure.container_backend import ContainerInfo, ServiceStatus
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+    from pathlib import Path
 
 _PGDATA = "/var/lib/postgresql"
 _SCRIPTS = {

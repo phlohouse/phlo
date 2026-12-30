@@ -18,7 +18,7 @@ import json
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     AssetCheckSpec,
@@ -41,7 +41,6 @@ from phlo.capabilities.asset_roles import (
     UNIQUE_KEY_METADATA,
 )
 from phlo.capabilities.full_refresh import is_full_refresh
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA
 from phlo.config.env import resolve_project_root
 from phlo.config.transformation import active_transformation_provider
@@ -78,6 +77,9 @@ from phlo_dbt.sources import named_asset
 from phlo_dbt.table_checks import dbt_table_checks
 from phlo_dbt.transformer import DbtTransformer, ensure_compiled
 from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 logger = get_logger(__name__)
 

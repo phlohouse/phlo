@@ -12,15 +12,17 @@ surfaces maintenance status to the CLI metrics command.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.telemetry import get_telemetry_path, iter_telemetry_events
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 MAINTENANCE_COMPLETE_EVENT = "iceberg.maintenance.complete"
 # Floor for destructive retention operations: providers must reject snapshot

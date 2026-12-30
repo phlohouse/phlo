@@ -6,10 +6,12 @@ This module defines plugin types for extending the phlo CLI.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-
-import click
+from typing import TYPE_CHECKING
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+
+if TYPE_CHECKING:
+    import click
 
 
 class CliCommandPlugin(Plugin, ABC):

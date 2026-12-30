@@ -29,7 +29,7 @@ See Also:
 from __future__ import annotations
 
 from importlib import resources
-from importlib.resources.abc import Traversable
+from typing import TYPE_CHECKING
 
 from phlo.plugins import PluginMetadata
 from phlo.plugins.observatory import (
@@ -39,6 +39,9 @@ from phlo.plugins.observatory import (
     ObservatoryExtensionPlugin,
     ObservatoryExtensionUI,
 )
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 
 class PanderaObservatoryExtension(ObservatoryExtensionPlugin):

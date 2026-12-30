@@ -10,11 +10,13 @@ import json
 import os
 import urllib.error
 import urllib.request
-from collections.abc import Mapping
 from datetime import UTC, datetime
 from http import HTTPStatus
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 PUBLIC = "https://api.machines.dev"
 PROJECT_MACHINE = "project"

@@ -15,9 +15,9 @@ import datetime as dt
 import ipaddress
 import re
 import warnings
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -28,6 +28,9 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from phlo.cli.infrastructure.build_context import keep_out_of_builds
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.config.tls import CA_BUNDLE_FILE, TRUSTSTORE_FILE, TRUSTSTORE_PASSWORD
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
 
 CA_VALID_DAYS = 3650
 LEAF_VALID_DAYS = 825

@@ -9,15 +9,17 @@ when the snapshots of the old table expire, and the new one would lose its rows.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import DroppedTable, TableNameTaken
 
 from phlo_ducklake.connection import CHANGED_WITH_SQL, by_a_person, quote_identifier, quote_literal
 from phlo_ducklake.names import TableName
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterator
+    from datetime import datetime
 
 # In the commit that brings a table back: the id that the table had before.
 UNDROPPED = "undropped"

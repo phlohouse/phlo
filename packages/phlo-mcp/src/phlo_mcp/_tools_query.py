@@ -6,13 +6,16 @@ project's query engine, access policies, masking, limits and audit apply.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
-from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
+
+if TYPE_CHECKING:
+    from mcp.server.mcpserver import MCPServer
+
+    from phlo_mcp.api_client import Environment, PhloApiClient
 
 
 def _register_query_tools(client: PhloApiClient, tracer: CanonicalTracer, mcp: MCPServer) -> None:

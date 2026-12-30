@@ -13,21 +13,24 @@ there, and DuckDB still works in the project's own processes.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 from urllib.parse import urlsplit
 
 from phlo.capabilities.interfaces import EngineSecret
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.env import use_project_root
-from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.config.project_database import project_database_url
 from phlo.exceptions import PhloConfigError
 from phlo.plugins.stack_hosts import is_stack_host
 from pydantic import Field, PrivateAttr, SecretStr, field_validator
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.config.object_store import ObjectStoreAddressing, S3Access
 
 # DuckLake metadata backends and the DuckDB extension each needs.
 CATALOG_BACKENDS: dict[str, str | None] = {

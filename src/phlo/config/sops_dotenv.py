@@ -27,12 +27,15 @@ import hashlib
 import hmac
 import re
 import secrets as _random
-from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
 
 SOPS_PREFIX = "sops_"
 # The sops release whose dotenv layout this module writes. sops only uses it

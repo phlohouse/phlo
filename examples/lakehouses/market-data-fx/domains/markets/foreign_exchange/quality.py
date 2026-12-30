@@ -8,7 +8,10 @@ Strict numeric validation itself happens in the ingestion contract.
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 CROSS_TOLERANCE_PCT = 0.001  # 10 basis points
 

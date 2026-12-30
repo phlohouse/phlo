@@ -13,12 +13,15 @@ tables that it is made from. A tag ``domain`` on the asset says it in code, and 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.specs import DOMAIN_FOLDER_METADATA, AssetSpec
 from phlo.descriptions import described
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+    from pathlib import Path
 
 #: What lists call the tables that have none.
 NO_DOMAIN = "No domain"

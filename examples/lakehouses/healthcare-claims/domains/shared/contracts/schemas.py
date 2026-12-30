@@ -8,11 +8,15 @@ be promoted.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
-import pandas as pd
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    import pandas as pd
+    from pandera.typing import Series
 
 AMOUNT_MAX = 1_000_000.0
 RECONCILIATION_TOLERANCE = 0.01

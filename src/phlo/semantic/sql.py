@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from itertools import pairwise
+from typing import TYPE_CHECKING
 
 import sqlglot
 from sqlglot import exp
@@ -25,9 +26,11 @@ from sqlglot.dialects.dialect import Dialect
 from sqlglot.errors import ParseError
 
 from phlo.semantic.compiler import SemanticQuery
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.errors import SemanticQueryError
 from phlo.semantic.expressions import render
+
+if TYPE_CHECKING:
+    from phlo.semantic.definitions import SemanticLayer
 
 SEMANTIC_SCHEMA = "semantic"
 SEMANTIC_TABLE = "metrics"

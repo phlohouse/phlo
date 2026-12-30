@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from importlib.resources import files
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -16,6 +16,9 @@ from phlo_trino.guardrails import (
     parse_guardrails,
     render_resource_groups,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BUNDLED = files("phlo_trino").joinpath("config.properties").read_text(encoding="utf-8")
 

@@ -46,15 +46,19 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from functools import wraps
-from typing import Any, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
-import structlog
 from phlo.logging import bind_context, clear_context, get_logger
 
-try:
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    import structlog
     from dagster import AssetExecutionContext, OpExecutionContext
+
+try:
+    pass
 except Exception as exc:  # noqa: BLE001 - optional dependency
     raise ImportError("Dagster is required for phlo_dagster.logging") from exc
 

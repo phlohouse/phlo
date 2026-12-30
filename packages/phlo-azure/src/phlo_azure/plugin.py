@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import (
@@ -22,7 +22,6 @@ from phlo.config.object_store import (
     ObjectStoreAddressing,
     ObjectStoreUnreachable,
 )
-from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 
@@ -37,6 +36,9 @@ from phlo_azure.settings import (
     parse_key,
     selected,
 )
+
+if TYPE_CHECKING:
+    from phlo.connect.context import ConnectContext
 
 AzureServicePlugin = service_plugin_class(
     "AzureServicePlugin",

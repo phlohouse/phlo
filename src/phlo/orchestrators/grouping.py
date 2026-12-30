@@ -10,9 +10,12 @@ Contraction cycles retain individual runners across the complete asset graph.
 from __future__ import annotations
 
 from graphlib import CycleError, TopologicalSorter
+from typing import TYPE_CHECKING
 
-from phlo.capabilities.specs import AssetSpec
 from phlo.orchestrators.turned_off import starts_by_itself
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import AssetSpec
 
 
 def _compatible(left: AssetSpec, right: AssetSpec) -> bool:

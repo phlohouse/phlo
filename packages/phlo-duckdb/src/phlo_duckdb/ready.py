@@ -13,12 +13,13 @@ import contextlib
 import contextvars
 import os
 import threading
-from typing import Any
-
-import duckdb
-from phlo.capabilities.interfaces import EngineAttachment
+from typing import TYPE_CHECKING, Any
 
 from phlo_duckdb import engine
+
+if TYPE_CHECKING:
+    import duckdb
+    from phlo.capabilities.interfaces import EngineAttachment
 
 # A page of Observatory sends about this many statements at the same time.
 MAX_READY = 2

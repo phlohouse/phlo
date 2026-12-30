@@ -10,12 +10,15 @@ from __future__ import annotations
 import contextlib
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands import migrate as migrate_commands
 from phlo.cli.main import cli
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def _write_csv(path: Path) -> None:

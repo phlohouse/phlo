@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.runtime import (
@@ -16,8 +16,10 @@ from phlo.capabilities.runtime import (
     configured_project_id,
     runtime_ref_from_tags,
 )
-from phlo.capabilities.specs import PartitionSpec
 from phlo.orchestrators.partition_windows import partition_interval
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import PartitionSpec
 
 
 @dataclass(frozen=True)

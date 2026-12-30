@@ -16,11 +16,15 @@ import json
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.operations.generated_stack import BASELINE, apply_rewrites, digest
-from phlo.plugins.compose.service_files import ServiceFilePlan
-from phlo.plugins.discovery._service_definition import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.plugins.compose.service_files import ServiceFilePlan
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 KEPT_DIR = "replaced-edits"
 _SHOWN_LINES = 5

@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from phlo.orchestrators.selection import runs_in_container
 from phlo.runs.diff import Change, RunDiff, ranked, template
 from phlo.runs.duration import duration
 from phlo.runs.journal import RunSummary, short_run_id
-from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import DOWN_ACTIONS, ServiceLine, describe
 from phlo.runs.tree import Attempt, Node, RunTree, Step, step_cause
-from phlo.runs.why import Answer
+
+if TYPE_CHECKING:
+    from phlo.runs.now import Running, Unusual, View
+    from phlo.runs.why import Answer
 
 Style = Callable[..., str]
 _LOG_LEVELS = {"debug": 10, "info": 20, "warn": 30, "warning": 30, "error": 40, "critical": 50}

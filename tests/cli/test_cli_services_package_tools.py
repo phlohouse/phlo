@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -21,6 +21,9 @@ from phlo.plugins import project_install, registry_client
 from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose import generator, service_files
 from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _PYPROJECT = '[project]\nname = "shop"\ndependencies = ["phlo[puddle]"{more}]\n'
 

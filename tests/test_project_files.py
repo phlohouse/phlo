@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo import project_files
 from phlo.project_files import ProjectFileRefused
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

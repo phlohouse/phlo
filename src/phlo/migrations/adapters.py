@@ -10,12 +10,16 @@ only if they satisfy the protocol.
 from __future__ import annotations
 
 import csv
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.registry import get_capability_registry
-from phlo.migrations.specs import MigrationSourceValue, SourceAdapter
+from phlo.migrations.specs import SourceAdapter  # noqa: TC001  # reason: re-exported for callers
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo.migrations.specs import MigrationSourceValue
 
 
 class CsvSourceAdapter:

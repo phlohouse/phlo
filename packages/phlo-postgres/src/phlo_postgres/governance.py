@@ -9,12 +9,14 @@ apply/revoke emit GRANT/REVOKE/ALTER DEFAULT PRIVILEGES, and
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import AccessPolicy
 from phlo.logging import get_logger
 
 from phlo_postgres.resource import PostgresResource
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import AccessPolicy
 
 logger = get_logger(__name__)
 

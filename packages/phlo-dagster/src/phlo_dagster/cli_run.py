@@ -51,9 +51,8 @@ import tempfile
 import time
 import uuid
 from collections import deque
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.application.discovery import discover_capabilities
@@ -76,7 +75,6 @@ from phlo.cli.output import (
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
-from phlo.config_schema import WapConfig
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
@@ -93,7 +91,6 @@ from phlo.runs.live import (
     run_result_lines,
     with_service_activity,
 )
-from phlo.runs.tree import RunTree
 from phlo.wap_approval import AWAITING_REASONS
 
 from phlo_dagster.containers import find_dagster_container
@@ -111,6 +108,12 @@ from phlo_dagster.wap_endpoint import (
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 from phlo_dagster.wap_wait import WapOutcome, wait_for_wap_outcome
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from phlo.config_schema import WapConfig
+    from phlo.runs.tree import RunTree
 
 _EXCEPTION_LINE = re.compile(
     r"^(?:[A-Za-z_][\w.]*\.)?(?P<name>[A-Z]\w*(?:Error|Exception)): (?P<message>.+)"

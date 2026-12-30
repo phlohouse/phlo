@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.connect.context import ConnectContext, PublishedPort
 from phlo.plugins.compose.gateway import GATEWAY_SERVICE, entrypoint_port
-from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
+    from phlo.connect.context import ConnectContext, PublishedPort
+    from phlo.plugins.discovery.services import ServiceDefinition
 
 
 @dataclass(frozen=True, slots=True)

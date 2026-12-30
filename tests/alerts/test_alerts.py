@@ -6,6 +6,7 @@ import os
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 import pytest
@@ -15,11 +16,13 @@ import phlo.alerts.core as alerts
 import phlo.alerts.outbox as outbox
 from phlo.alerts import AlertDeliveryError, AlertEvent, AlertsConfigError
 from phlo.capabilities import AlertDestinationSpec, AlertSourceSpec
-from phlo.capabilities.alerts import AlertKind
 from phlo.capabilities.registry import clear_capabilities, register_capability
 from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import ProjectConfigError, clear_config_cache, load_project_model
 from phlo.failed_rows import rows_text
+
+if TYPE_CHECKING:
+    from phlo.capabilities.alerts import AlertKind
 
 
 class Recorder:

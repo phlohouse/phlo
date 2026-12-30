@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import FastAPI
@@ -22,6 +21,9 @@ from phlo.infrastructure.sign_in import NO_AUTH_AUTHENTICATION
 from phlo_api import shared as api_shared
 from phlo_api.api.page_origin import why_not_from_here
 from phlo_api.shared import with_sharing
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SHARING = Sharing("fake", "shop.example.net", 443, "k" * 43)
 

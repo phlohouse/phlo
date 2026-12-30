@@ -5,11 +5,10 @@ from __future__ import annotations
 import os
 import re
 import tempfile
-from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -20,6 +19,9 @@ from phlo.project_files import digest
 from phlo.project_layout import REPORTS, SHARED, folder_of, folders_of, part_of
 from phlo.yaml_reader import load_yaml_once
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 MAX_REPORT_BYTES = 1024 * 1024
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,63}")

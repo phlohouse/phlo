@@ -24,16 +24,19 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
-from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import project_timezone
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

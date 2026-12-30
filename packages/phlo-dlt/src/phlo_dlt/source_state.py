@@ -20,9 +20,8 @@ from __future__ import annotations
 import os
 import re
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dlt.common.json import json
 from phlo.config.env import resolve_project_root
@@ -32,6 +31,9 @@ from phlo.operations.load_positions import (
     position_to_write,
     published_positions,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 logger = get_logger(__name__)
 

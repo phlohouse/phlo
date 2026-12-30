@@ -8,7 +8,6 @@ import hashlib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from yaml import YAMLError
@@ -27,6 +26,8 @@ from phlo.failed_rows import without_rows
 from phlo.logging_context import get_logger
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.config_schema import AlertsConfig
     from phlo.operations.csv_table import CsvTable
 

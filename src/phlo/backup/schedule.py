@@ -23,10 +23,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import cron
-from phlo.backup.folder import ProjectServices
+
+if TYPE_CHECKING:
+    from phlo.backup.folder import ProjectServices
 
 Progress = Callable[[str], None]
 

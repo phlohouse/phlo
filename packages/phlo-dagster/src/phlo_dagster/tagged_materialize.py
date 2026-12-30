@@ -42,15 +42,17 @@ import os
 import signal
 import sys
 import threading
-from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from phlo.yaml_reader import load_yaml
 
 from phlo_dagster import startup_gc
 from phlo_dagster.selection import selection_terms, unmatched_term
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 _USAGE = (
     "usage: tagged_materialize [--location NAME] [--default-partition KEY]"

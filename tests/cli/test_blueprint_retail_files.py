@@ -16,9 +16,12 @@ import json
 import sys
 import tomllib
 from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from types import ModuleType
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BLUEPRINT_DIR = REPO_ROOT / "examples" / "lakehouses" / "retail-files"

@@ -11,11 +11,10 @@ from __future__ import annotations
 import json
 import shutil
 import time
-from collections.abc import Collection, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.load_history import NewestLoads
 from phlo.capabilities.registry import assets_read_through, get_capability_registry
@@ -37,6 +36,9 @@ from phlo.reports.files import (
 )
 from phlo.reports.queries import AllowTables, queries_for
 from phlo.security.reader import reading_as
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable
 
 logger = get_logger(__name__)
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import sys
 import time
-from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
@@ -17,6 +17,9 @@ from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
 from phlo.secret_rotation import RotationStack
 from phlo.upgrade.engine import subprocess_runner
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 logger = get_logger(__name__)
 

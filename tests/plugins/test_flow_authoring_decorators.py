@@ -6,12 +6,15 @@ Supported decorators register provider-neutral declarations.
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.contracts import Consumer
 from phlo.helpers.testing import FakeRuntimeContext
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = [pytest.mark.core_regression, pytest.mark.filterwarnings("ignore::DeprecationWarning")]
 

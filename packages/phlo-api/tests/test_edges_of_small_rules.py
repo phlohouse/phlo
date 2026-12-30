@@ -8,11 +8,10 @@ import hashlib
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
-from phlo.exceptions import PhloError
 
 from phlo_api import access_sql, branch_schema_resolution, incidents
 from phlo_api.actions import commands
@@ -24,6 +23,9 @@ from phlo_api.errors import (
     UnprocessableInputError,
 )
 from phlo_api.observatory_api import observatory_services
+
+if TYPE_CHECKING:
+    from phlo.exceptions import PhloError
 
 KEY = ["gold", "orders"]
 

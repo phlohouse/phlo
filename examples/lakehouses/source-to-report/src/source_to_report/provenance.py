@@ -15,10 +15,12 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from importlib import metadata
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from source_to_report import paths
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PACKAGES = (
     "phlo",

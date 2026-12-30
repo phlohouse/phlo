@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -11,6 +11,9 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from phlo_api.api import v1_connect
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 COMPOSE = {"services": {"trino": {"ports": ["127.0.0.1:${TRINO_PORT:-10005}:8080"]}}}
 

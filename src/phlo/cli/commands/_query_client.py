@@ -9,11 +9,14 @@ has no such place and the command runs in the caller's process.
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
 from phlo.cli.output import echo_forwarded_json
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # A development service runs the workspace's phlo, which only its main process
 # finds by itself; its entrypoint leaves the path to it in this file.

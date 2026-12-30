@@ -6,15 +6,18 @@ service snapshots can observe the catalogue without the API naming Nessie.
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from time import monotonic
+from typing import TYPE_CHECKING
 
 import httpx
 from phlo.capabilities import RefProbe
 from phlo.config.env import project_env_value
 
 from phlo_nessie.settings import ref_segment
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
 
 
 @asynccontextmanager

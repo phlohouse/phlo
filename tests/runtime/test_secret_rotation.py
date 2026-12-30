@@ -6,7 +6,7 @@ import base64
 import sys
 import types
 from dataclasses import dataclass, field
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -17,6 +17,9 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.secret_ages import secret_ages, set_secret_ages
 from phlo.plugins.discovery._service_definition import SecretRotation, ServiceDefinition
 from phlo.upgrade.engine import CommandResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PREVIOUS = store.ROTATION_PREVIOUS_PREFIX
 

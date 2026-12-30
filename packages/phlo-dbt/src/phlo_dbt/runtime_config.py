@@ -20,10 +20,8 @@ from __future__ import annotations
 
 import copy
 import shutil
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from phlo.capabilities import (
@@ -45,6 +43,10 @@ from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.discovery import read_dbt_project_name
 from phlo_dbt.settings import get_settings as get_dbt_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

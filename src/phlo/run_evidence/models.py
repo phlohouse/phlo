@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, TypedDict
 
-from phlo.capabilities.interfaces import ResourceRef
+from phlo.capabilities.interfaces import ResourceRef  # noqa: TC001  # reason: re-exported for callers
 
 RUN_EVIDENCE_SCHEMA_VERSION = 5
 

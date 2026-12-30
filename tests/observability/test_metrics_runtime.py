@@ -8,8 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -19,6 +18,9 @@ from phlo.hooks.telemetry import CoreTelemetryHookProvider
 from phlo.metrics import collect_asset, collect_summary, known_assets, render_prometheus
 from phlo.runs.journal import PRIVATE_RUN_EVENT
 from phlo.telemetry import rows_written
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 

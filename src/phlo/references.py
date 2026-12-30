@@ -8,13 +8,15 @@ the table is needed, so the order in which files are imported does not matter.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def quote_identifier(identifier: str, *, quote_char: str = '"') -> str:

@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from math import inf
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dlt
 import pyarrow.parquet as pq
 import pytest
 
 from phlo_dlt.infinities import keep_infinities
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def load(tmp_path: Path, source: Any) -> dict[str, list[Any]]:

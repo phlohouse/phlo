@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import tempfile
 import warnings
-from collections.abc import Callable, Mapping
 from importlib.resources import files
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -22,6 +21,8 @@ from phlo.capabilities.report_renderers import (
 from phlo.yaml_writer import yaml_line
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
     from querymd import Answer
 
 

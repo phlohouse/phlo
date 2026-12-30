@@ -9,8 +9,7 @@ the check result.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,6 +17,10 @@ import phlo
 from phlo.capabilities import AssetSpec, get_capability_registry
 from phlo.config.env import use_project_root
 from phlo.governance import build_governance_surface
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 pytestmark = pytest.mark.core_regression
 

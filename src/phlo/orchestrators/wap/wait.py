@@ -12,12 +12,14 @@ timeout.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 # Report states that end a wait without publication. A blocked run may still
 # be published later (for example once a person approves it), but the caller

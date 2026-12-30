@@ -7,13 +7,16 @@ MigrationInstructionError instead of being silently merged.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 
 from phlo.schema_migration import artifacts
 from phlo.schema_migration.planning import SchemaMigrationInstructions
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class MigrationInstructionError(ValueError):

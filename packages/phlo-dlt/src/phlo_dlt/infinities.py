@@ -8,10 +8,12 @@ doubles. DataFrames and Arrow tables do not go through JSON.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dlt
-from dlt.common.schema.typing import TColumnSchema
+
+if TYPE_CHECKING:
+    from dlt.common.schema.typing import TColumnSchema
 
 _INFINITE = (float("inf"), float("-inf"))
 

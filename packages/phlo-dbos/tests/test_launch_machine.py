@@ -13,11 +13,9 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from itertools import count
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from hypothesis import Phase, settings
@@ -33,6 +31,10 @@ from hypothesis.stateful import (
 from phlo_dbos import engine
 from phlo_dbos.interrupted import interrupted_launches
 from phlo_dbos.locks import FileLocks
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 # Each asset with what it needs, in the order that a launch builds them one at a time.
 NEEDS = {"raw": (), "clean": ("raw",), "report": ("clean",)}

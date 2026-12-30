@@ -5,7 +5,7 @@ Reads only the project environment; reports object-store hardening left off.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from phlo.security.advisor import (
     AdvisorCheck,
@@ -15,6 +15,9 @@ from phlo.security.advisor import (
     not_applicable,
     ok,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _SOURCE = "minio"
 

@@ -8,7 +8,7 @@ fail-closed enforcement in required and regulated modes.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import Request
 from phlo.capabilities import AuthorizationPolicyBackendSpec, clear_all_capabilities
@@ -22,6 +22,9 @@ from phlo_api.api.authorization import (
     get_authorization_mode,
     resolve_request_principal,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def setup_function() -> None:

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-
-import click
+from typing import TYPE_CHECKING
 
 from phlo.cli.output import no_containers_error, user_error
+
+if TYPE_CHECKING:
+    import click
 
 
 def unreachable(exc: Exception) -> click.ClickException | None:

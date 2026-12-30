@@ -9,8 +9,7 @@ memory store.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Collection
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -28,6 +27,9 @@ from phlo.data_product import (
     TransitionPolicy,
     candidate_product_id,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection
 
 CANONICAL_TABLE_ID = "gold.customer_health"
 CANONICAL_CANDIDATE_ID = candidate_product_id(CANONICAL_TABLE_ID)

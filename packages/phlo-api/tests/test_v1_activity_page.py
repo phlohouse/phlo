@@ -5,11 +5,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
-from collections.abc import Callable, Collection
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import test_v1_run_activity as shared
@@ -17,6 +16,9 @@ import test_v1_run_activity as shared
 from phlo_api import activity
 from phlo_api.api import v1_activity, v1_jobs
 from phlo_api.errors import BackendUnavailableError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection
 
 client = shared.client
 airflowish = shared.airflowish

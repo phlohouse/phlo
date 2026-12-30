@@ -19,9 +19,7 @@ Example::
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 from phlo.logging import get_logger
@@ -31,6 +29,10 @@ from phlo.wap_approval import requires_approval
 
 from phlo_dagster.run_evidence import DagsterRunEvidenceSource
 from phlo_dagster.settings import WapSensorSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from datetime import datetime
 
 logger = get_logger(__name__)
 

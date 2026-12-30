@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import pytest
@@ -16,6 +15,9 @@ from phlo.infrastructure.container_activity import ContainerDetail, ContainerEve
 from phlo.runs import journal, normal, now, recorder, services
 from phlo.runs.render import render_view, window_name
 from phlo.runs.tree import build_run_tree
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ASSET = "dlt_events"
 HOST = "24f1e2705633"

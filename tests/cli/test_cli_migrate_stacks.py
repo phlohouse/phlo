@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -12,6 +11,9 @@ from click.testing import CliRunner
 from phlo.cli.commands import stack_overview
 from phlo.cli.main import cli
 from phlo.operations.stack_move import MoveRecord
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

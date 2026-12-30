@@ -9,12 +9,11 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator
 from concurrent.futures import thread as executor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.capabilities.registry import get_capability_registry
@@ -37,6 +36,9 @@ from phlo_dbos.locks import FileLocks
 from phlo_dbos.project import Project, plan_launch
 from phlo_dbos.settings import DbosSettings
 from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 
 def _asset(

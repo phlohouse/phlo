@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pytest
 from phlo.logging import get_logger
 
 from phlo_dbt import build_history
 from phlo_dbt.transformer import DbtTransformer
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 MANIFEST = {
     "nodes": {

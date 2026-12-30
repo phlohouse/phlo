@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import os
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.upgrade import whats_new as module
 from phlo.upgrade.whats_new import whats_new
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 OLD_RELEASE = """## [Unreleased]
 

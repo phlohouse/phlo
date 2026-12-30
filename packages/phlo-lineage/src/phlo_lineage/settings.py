@@ -18,11 +18,14 @@ Example:
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.process import LineageDatabaseSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class LineageSettings(LineageDatabaseSettings, BaseConfig):

@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
-import pytest
 from phlo.retention import RetentionPolicy, TablePolicy
 from phlo.retention.enforce import RetentionReport, TableOutcome
 
 from phlo_dagster import retention as ext
+
+if TYPE_CHECKING:
+    import pytest
 
 POLICY = TablePolicy(
     "raw.events", RetentionPolicy("ts", timedelta(days=30)), "grp.events", "grp.events"

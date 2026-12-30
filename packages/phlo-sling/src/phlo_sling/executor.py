@@ -12,9 +12,7 @@ Classes:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.hooks import (
@@ -27,7 +25,11 @@ from phlo.hooks import (
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
 
-from phlo_sling.registry import ReplicationConfig
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
+
+    from phlo_sling.registry import ReplicationConfig
 
 
 class SlingIngester(BaseIngester):

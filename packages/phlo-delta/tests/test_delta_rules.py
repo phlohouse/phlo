@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from phlo_delta import helpers, resource, tables, transfer
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_delta_helpers_handles_missing_or_zero_file_count() -> None:

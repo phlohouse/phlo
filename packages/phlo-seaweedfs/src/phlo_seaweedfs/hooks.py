@@ -11,13 +11,15 @@ from __future__ import annotations
 
 import sys
 import time
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
 
 from phlo_seaweedfs.plugin import LAKE_BUCKET, SeaweedfsObjectStoreProvider
 from phlo_seaweedfs.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

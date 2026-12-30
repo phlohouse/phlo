@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from pandera.typing import Series
 
 
 class SalesSchema(pa.DataFrameModel):

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.plugins.base.transformation_provider import BuiltView
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 VIEWS = "config.materialized:view"
 _ERROR_LIMIT = 500

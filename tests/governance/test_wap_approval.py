@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -21,6 +21,9 @@ from phlo.wap_approval import (
     pending_approvals,
     requires_approval,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _held_report(root: Path, run_id: str = "run-1", candidate: str = "hash-1", **overrides) -> None:

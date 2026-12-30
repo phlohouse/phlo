@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_dagster import promotion_checks
 from phlo_dagster.promotion_checks import PromotionCheckKind, build_promotion_check_jobs
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _project(

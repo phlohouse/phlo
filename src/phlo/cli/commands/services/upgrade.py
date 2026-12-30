@@ -8,9 +8,9 @@ import re
 import shlex
 import subprocess
 import tempfile
-from collections.abc import Mapping
 from contextlib import nullcontext
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import yaml
@@ -86,10 +86,14 @@ from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.secret_env import wrap_entrypoint, wrapped_entrypoint_target
 from phlo.plugins.compose.service_files import prepare_service_files
-from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 
 logger = get_logger(__name__)
 

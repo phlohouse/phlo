@@ -9,15 +9,17 @@ stored this way queue no DAG run; the API's would, and would carry today's time.
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Sequence
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.load_history import AssetLoad, NoLoadHistory
 from phlo.config.env import resolve_project_root
 from phlo.wap_evidence import WapEvidence
 
 from phlo_airflow import alerting, descriptor, naming
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
+    from datetime import datetime
 
 _BATCH = 500
 # A batch that waits to be published can have written an asset many times.

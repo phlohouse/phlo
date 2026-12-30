@@ -46,10 +46,9 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities import (
@@ -60,7 +59,6 @@ from phlo.capabilities import (
     PipelineWizardField,
 )
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
-from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionPipeline,
@@ -69,6 +67,11 @@ from phlo.plugins.base import (
     PluginMetadata,
     RowAssetRequest,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+
+    from phlo.capabilities.support import IngestionSupport
 
 
 def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:

@@ -10,13 +10,16 @@ literals, casts and date arithmetic over dimension names. Anything else
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import sqlglot
 from sqlglot import exp
 from sqlglot.errors import ParseError, SqlglotError
 
 from phlo.semantic.errors import SemanticQueryError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _FILTER_NODES: tuple[type[exp.Expr], ...] = (
     exp.Column,

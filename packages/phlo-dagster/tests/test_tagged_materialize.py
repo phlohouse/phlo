@@ -5,14 +5,16 @@ from __future__ import annotations
 import gc
 import sys
 import time
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.plugins.compose.secret_env import with_secret_env
 
 from phlo_dagster import materialization_command, tagged_materialize
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Backend:

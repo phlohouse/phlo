@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.exceptions import PhloCapabilitySetupError
@@ -18,6 +18,9 @@ from phlo_transform.workspace import (
     load_source_assets,
     load_workspace,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _invocation(returncode: int = 0, stdout: str = "", stderr: str = "") -> Invocation:

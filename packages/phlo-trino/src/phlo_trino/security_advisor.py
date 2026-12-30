@@ -5,7 +5,7 @@ Reads only the project environment; reports Trino hardening left off.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from phlo.config.query_auth import query_auth_enabled
 from phlo.security.advisor import (
@@ -19,6 +19,9 @@ from phlo.security.advisor import (
 
 from phlo_trino.guardrails import parse_guardrails
 from phlo_trino.query_audit import parse_audit_log
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _SOURCE = "trino"
 

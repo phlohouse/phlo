@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
 from phlo.config.env import use_project_root
 
 from phlo_dlt.dlt_helpers import setup_dlt_pipeline
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_projects_with_the_same_table_never_share_files(

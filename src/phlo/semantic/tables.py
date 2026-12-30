@@ -8,8 +8,7 @@ a joined table is unique, because rows are counted twice where it is not.
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 
@@ -22,8 +21,12 @@ from phlo.semantic.compiler import (
     duplicate_key_sql,
     time_types_sql,
 )
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.errors import SemanticQueryError
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.semantic.definitions import SemanticLayer
 
 _BUDGET = ReadOnlyQueryBudget(rows=1, seconds=60, admission_wait=5)
 

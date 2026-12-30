@@ -9,13 +9,16 @@ from __future__ import annotations
 import json
 import os
 import sys
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from phlo.config.source_files import project_files
 from phlo.orchestrators.pipelines import domains_folder
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _SECONDS = 180
 

@@ -5,8 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import defaultdict
-from collections.abc import Callable, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 from dagster._core.definitions.assets.definition.cacheable_assets_definition import (
@@ -14,6 +13,9 @@ from dagster._core.definitions.assets.definition.cacheable_assets_definition imp
     CacheableAssetsDefinition,
 )
 from dagster._utils.warnings import disable_dagster_warnings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 INVENTORY_METADATA_KEY = "phlo/asset-check-inventory"
 INVENTORY_VERSION = 1

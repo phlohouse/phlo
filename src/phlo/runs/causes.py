@@ -18,12 +18,15 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.runs import normal
-from phlo.runs.tree import Cause, RunTree
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.runs.tree import Cause, RunTree
 
 ReasonKind = Literal[
     "unreachable",

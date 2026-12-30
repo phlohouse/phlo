@@ -5,14 +5,16 @@ from __future__ import annotations
 import json
 import sys
 import time
-from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.process import get_process_settings
 from phlo.deploy.answers import answer
 from phlo.hosting import machine
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 
 def _begin(root: Path) -> dict[str, Any]:

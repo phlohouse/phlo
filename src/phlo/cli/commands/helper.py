@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import sys
 import time
-from collections.abc import Collection
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
@@ -20,6 +20,9 @@ from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, report, user_error
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 logger = get_logger(__name__)
 

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -14,6 +13,9 @@ from phlo.exceptions import PhloConfigError
 from phlo_clickhouse import transfer
 from phlo_clickhouse.columns import TableColumn
 from phlo_clickhouse.resource import ClickHouseResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.parametrize(

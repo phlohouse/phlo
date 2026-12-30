@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_transform.binary import BinaryCapabilities
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, WorkspaceTest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 FULL_CAPABILITIES = BinaryCapabilities(
     version="0.1.0",

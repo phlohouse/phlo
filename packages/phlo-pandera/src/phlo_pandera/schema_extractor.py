@@ -52,13 +52,15 @@ from __future__ import annotations
 import types
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Union, get_args, get_origin
+from typing import TYPE_CHECKING, Any, Union, get_args, get_origin
 
 from pandera.engines import pandas_engine
-from pandera.pandas import DataFrameModel
 from phlo.capabilities.schema import column_annotations
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.operations.arrow_types import declared_decimal
+
+if TYPE_CHECKING:
+    from pandera.pandas import DataFrameModel
 
 _DTYPE_MAP: dict[type, str] = {
     str: "string",

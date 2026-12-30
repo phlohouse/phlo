@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -20,6 +20,9 @@ from phlo.cli.infrastructure.container_backend import (
     select_project_container_backend,
 )
 from phlo.infrastructure import container_backend
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_docker_backend_does_not_probe_compose_version(

@@ -12,9 +12,12 @@ import os
 import pwd
 import shlex
 import sys
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 # Of the terminal window phlo was started from. This is another one.
 _OF_ANOTHER_WINDOW = ("TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID")

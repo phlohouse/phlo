@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pandas as pd
 import pytest
-from phlo.capabilities import CheckResult
 
 from phlo_pandera import (
     AggregateConsistencyCheck,
@@ -22,7 +20,13 @@ from phlo_pandera import (
     get_quality_checks,
     phlo_pandera,
 )
-from phlo_pandera.checks import QualityCheck
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo.capabilities import CheckResult
+
+    from phlo_pandera.checks import QualityCheck
 
 
 @pytest.fixture(autouse=True)

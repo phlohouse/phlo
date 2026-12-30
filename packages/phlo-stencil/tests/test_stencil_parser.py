@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pytest
@@ -14,6 +14,9 @@ from phlo_files.source import FilesSource, FilesSourceConfig
 
 from phlo_stencil.parser import StencilParser, WorkbookDoesNotFit
 from phlo_stencil.stencils import FitsNone
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 FILE = FileInfo("b1.xlsx", "b1.xlsx", "application/octet-stream")
 

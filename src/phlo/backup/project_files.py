@@ -25,14 +25,12 @@ import os
 import shutil
 import tarfile
 import zlib
-from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import settings_files
 from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.errors import BackupError
-from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.changes.records import DONE as CHANGES_DONE
 from phlo.config import age_keys, project_secrets, sops_dotenv
@@ -41,6 +39,11 @@ from phlo.config.project_secrets import ENCRYPTED_SECRETS_FILE
 from phlo.hostjobs.store import REQUESTS as HOST_REQUESTS
 from phlo.logging import get_logger
 from phlo.project_layout import DOMAINS
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.backup.stack import ComposeStack
 
 logger = get_logger(__name__)
 

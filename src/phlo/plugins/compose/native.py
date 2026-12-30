@@ -17,12 +17,11 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from re import Match
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 from urllib.parse import urlsplit
 
 import click
@@ -30,7 +29,11 @@ import httpx
 
 from phlo.logging import get_logger
 from phlo.plugins.compose.generator import SERVICE_NAME_VARIABLE
-from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.plugins.discovery.services import ServiceDefinition
 
 logger = get_logger(__name__)
 

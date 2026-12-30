@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 import pytest
@@ -17,6 +17,9 @@ from phlo.capabilities.interfaces import QueryRows
 from phlo.capabilities.model_providers import ModelAnswer, ModelTurn, ModelUnavailable
 from phlo.capabilities.specs import ModelProviderSpec, QueryEngineSpec
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 WRITTEN = "SELECT id, ai_classify(body, ['late', 'broken']) AS topic FROM silver.reviews"
 COMPILED = WRITTEN.replace("silver.reviews", "main.reviews_v2")

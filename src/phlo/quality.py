@@ -69,13 +69,15 @@ Raises:
 from __future__ import annotations
 
 import importlib
-from collections.abc import Callable
 from functools import partial
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from phlo.logging import get_logger
 from phlo.plugins.base.quality_provider import QualityProviderPlugin
 from phlo.references import LogicalRelation
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

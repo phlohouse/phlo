@@ -8,14 +8,16 @@ PipelineAuthoringError instead of leaking provider shapes.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.application.discovery import discover_capabilities
 from phlo.backup import cron as cron_schedules
 from phlo.capabilities.resolver import list_capabilities, resolve_capability
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 
 class PipelineAuthoringError(RuntimeError):

@@ -6,9 +6,8 @@ import json
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import pytest
@@ -17,6 +16,9 @@ from phlo.cli.commands import audit, in_service, retention
 from phlo.cli.commands.audit import audit_group
 from phlo.cli.commands.retention import retention_group
 from phlo.cli.output import json_envelope
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Shown = Callable[..., str]
 UTC_MIN = datetime.min.replace(tzinfo=UTC)

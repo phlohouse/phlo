@@ -7,12 +7,15 @@ compose tokens, so callers never hardcode docker or podman.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from contextlib import nullcontext
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
 from phlo.infrastructure.container_backend import without_creating_containers
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 
 def compose_base_cmd(

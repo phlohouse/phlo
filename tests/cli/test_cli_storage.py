@@ -6,9 +6,8 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -16,6 +15,9 @@ from click.testing import CliRunner
 import phlo.cli.commands.storage as storage
 from phlo.capabilities.interfaces import FilesHome, TableNameTaken
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TABLE = {
     "table": "raw.orders",

@@ -13,10 +13,12 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 GLOBALS_FILE = "globals.sql"
 _MAINTENANCE_DB = "template1"

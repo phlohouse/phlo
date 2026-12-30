@@ -19,8 +19,7 @@ and ``current.json`` are written last.
 from __future__ import annotations
 
 import io
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities.export_destinations import (
@@ -32,6 +31,9 @@ from phlo.capabilities.export_destinations import (
 )
 
 from phlo_core.exports._options import reject_unknown, text_option
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _SETTINGS = (
     "endpoint",

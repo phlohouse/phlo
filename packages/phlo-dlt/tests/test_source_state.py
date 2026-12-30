@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import dlt
 import pytest
@@ -14,6 +14,9 @@ from phlo_dlt import dlt_helpers
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
 from phlo_dlt.source_state import load_source_state, save_source_state, state_path
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PIPELINE = "orders_unpartitioned"
 TABLE = "raw.orders"

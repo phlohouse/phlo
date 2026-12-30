@@ -9,11 +9,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.retention.policy import RETENTION_METADATA_KEY, RetentionPolicy, normalize_retention
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PROJECT_SOURCE = "phlo.yaml"
 

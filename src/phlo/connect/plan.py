@@ -5,9 +5,9 @@ See :mod:`phlo.connect` for the overview and ADR 0118.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.connect.clients import BUILTIN_CLIENTS
 from phlo.connect.context import ConnectContext, load_context
@@ -19,6 +19,9 @@ from phlo.connect.model import (
     ConnectEndpointProvider,
     RecipeUnavailable,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 READER_USER = "phlo-reader"
 # The phlo.yaml setting that turns the read-only identity on.

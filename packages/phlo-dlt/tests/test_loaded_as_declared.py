@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import dlt
 import pandas as pd
@@ -22,6 +22,9 @@ from phlo_dlt.decorator import build_ingestion_asset
 from phlo_dlt.dlt_helpers import DltStagingError
 from phlo_dlt.executor import domain_check_names
 from phlo_dlt.pandera_checks import PanderaContractValidationError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

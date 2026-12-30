@@ -9,10 +9,9 @@ import os
 import shutil
 import subprocess
 import tarfile
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from hypothesis import given, settings
@@ -24,6 +23,9 @@ from phlo.backup.stack import Mount, ServiceSpec, StackError, StackModel
 from phlo.config import age_keys, project_secrets, sops_dotenv
 from phlo.config_schema import BackupRetentionConfig
 from phlo.logging import LogRouterHandler
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _NOW = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 

@@ -10,11 +10,13 @@ again that nothing of the run was published or is still running.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.wap_requests import WapRequestError, WapRequests
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
 # A launch rejected before any run started (refused, or its launcher died
 # between preparing and submitting) wrote nothing to its staging branch.

@@ -8,12 +8,15 @@ the container's dbt profile alone.
 from __future__ import annotations
 
 import shlex
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_dbt import hooks
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_find_orchestrator_container_uses_core_service_lookup(monkeypatch) -> None:

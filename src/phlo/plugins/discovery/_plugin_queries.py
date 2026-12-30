@@ -9,10 +9,14 @@ registry with read-only list/get/info/validation queries built on phlo.plugins.b
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from phlo.logging_context import get_logger
-from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.discovery._plugin_constants import plugin_family
 from phlo.plugins.discovery.registry import get_global_registry
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.plugin import Plugin
 
 logger = get_logger(__name__)
 

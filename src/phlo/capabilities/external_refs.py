@@ -29,11 +29,15 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.asset_roles import EXTERNAL_DEPS_METADATA_KEY
-from phlo.capabilities.specs import AssetSpec
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

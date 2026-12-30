@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
@@ -18,6 +17,9 @@ from phlo.cli.output import echo_json, json_option
 from phlo.logging import get_logger
 
 from phlo_pandera.authorization import get_pandera_adapter
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _DOMAINS = Path("domains")
 logger = get_logger(__name__)

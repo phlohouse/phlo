@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -12,6 +12,9 @@ from click.testing import CliRunner
 from phlo.backup import schedule
 from phlo.cli.commands.services.boot import START_AT_BOOT, boot_group
 from phlo.config.project import clear_config_cache
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

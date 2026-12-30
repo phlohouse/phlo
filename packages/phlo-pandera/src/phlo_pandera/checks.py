@@ -65,13 +65,16 @@ See Also:
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
-from phlo.capabilities.runtime import RuntimeContext
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 # Type aliases for clarity
 MetricValue = int | float | dict[str, Any] | None

@@ -7,9 +7,8 @@ import json
 import os
 import socket
 from collections.abc import Callable
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -19,6 +18,9 @@ from phlo.cli.commands.services.list import list_cmd
 from phlo.cli.commands.services.ports import PortMapping, ports_cmd
 from phlo.cli.commands.services.status import status_cmd
 from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Shown = Callable[..., str]
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -13,6 +13,9 @@ from phlo.data_product_projection import build_data_product_authority
 from phlo.governance.surface import GovernanceSurface, GovernedTable
 from phlo.run_evidence.models import PipelineRun, RunQualityResult, RunStage
 from phlo.run_evidence.store import SQLiteRunEvidenceStore
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TABLE = "dlt_events"
 

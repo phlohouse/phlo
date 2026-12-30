@@ -9,8 +9,7 @@ publishes passing, read-model export, and clean errors for bad declaration modul
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -18,6 +17,10 @@ from click.testing import CliRunner
 import phlo
 from phlo.cli.commands.governance import governance_group
 from phlo.cli.main import cli
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 pytestmark = pytest.mark.core_regression
 

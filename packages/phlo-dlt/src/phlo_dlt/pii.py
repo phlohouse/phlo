@@ -6,9 +6,8 @@ DLT sees rows in flight, so the transform is attached before anything is staged.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from functools import lru_cache
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies.pii import (
@@ -22,6 +21,9 @@ from phlo.ingest_policies.pii import (
 )
 
 from phlo_dlt.schema_change import _as_source
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 __all__ = [
     "PII_ACTIONS",

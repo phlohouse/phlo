@@ -27,9 +27,12 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 Package = tuple[str, str, str]
 # Lockfiles whose resolved packages ship in release wheels and images. Example

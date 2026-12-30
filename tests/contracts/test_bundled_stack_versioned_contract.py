@@ -8,12 +8,15 @@ branch afterwards, leaving queryable snapshots in Trino.
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
 
 import pytest
 from dagster import DagsterRunStatus
 from phlo_nessie.resource import NessieResource
-from phlo_testing.profile_harness import BundledStackHarness
 from phlo_trino import TrinoResource
+
+if TYPE_CHECKING:
+    from phlo_testing.profile_harness import BundledStackHarness
 
 pytestmark = pytest.mark.integration
 

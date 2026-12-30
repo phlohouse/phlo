@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Callable
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from test_v1_jobs_read import _run
 from test_v1_jobs_read import api as jobs_api
 
 from phlo_api.api import operation_controls, v1_jobs
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 api = jobs_api
 BAD_ANSWER, DOWN = 502, 503

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pytest
@@ -21,6 +21,9 @@ from phlo_clickhouse.export_destination import (
     _location,
 )
 from phlo_clickhouse.plugin import ClickHouseResourceProvider
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_provider_registers_the_table_destination() -> None:

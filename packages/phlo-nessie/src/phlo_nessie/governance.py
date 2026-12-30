@@ -13,16 +13,19 @@ import os
 import re
 import subprocess
 import urllib.request
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import AccessPolicy
 from phlo.config.env import project_env_value
 from phlo.config.project_secrets import ProjectSecretsError
 from phlo.config.tls import http_scheme, ssl_context
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.interfaces import AccessPolicy
 
 logger = get_logger(__name__)
 

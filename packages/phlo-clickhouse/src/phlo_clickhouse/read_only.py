@@ -10,8 +10,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
@@ -28,6 +27,9 @@ from sqlglot.errors import SqlglotError
 
 from phlo_clickhouse.resource import ClickHouseResource
 from phlo_clickhouse.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _MAX_SQL_BYTES = 64 * 1024
 # The server's own databases: they show its settings, users and everybody's queries.

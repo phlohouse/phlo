@@ -7,9 +7,12 @@ project wiring (.phlo env, pipelines) plus a live Trino endpoint.
 from __future__ import annotations
 
 import urllib.request
+from typing import TYPE_CHECKING
 
 import pytest
-from phlo_testing.profile_harness import BundledStackHarness
+
+if TYPE_CHECKING:
+    from phlo_testing.profile_harness import BundledStackHarness
 
 pytestmark = pytest.mark.integration
 

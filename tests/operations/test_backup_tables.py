@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -11,6 +11,9 @@ from phlo.exceptions import PhloConfigError
 from phlo.operations import backup_tables
 from phlo.plugins.stack_hosts import is_stack_host, outside_address
 from tests.operations.test_stack_copy import MemoryStore
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

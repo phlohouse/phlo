@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
@@ -13,6 +12,10 @@ from phlo.cli.output import user_error
 from phlo.config import project_secrets as store
 from phlo.config.project import runs_without_containers
 from phlo.config.secret_ages import secret_ages, set_secret_ages
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+    from pathlib import Path
 
 # Every secret is in the environment of the programs phlo starts. These would decide how
 # such a program runs, which is no secret's business.

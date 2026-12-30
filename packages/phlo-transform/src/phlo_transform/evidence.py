@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import EvidenceProfileContributionSpec
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
@@ -27,7 +27,8 @@ from phlo.hooks import (
 )
 from phlo.run_evidence import emit_observation
 
-from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
+if TYPE_CHECKING:
+    from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 
 TOOL = "phlo-transform"
 PROVIDER = "transform"

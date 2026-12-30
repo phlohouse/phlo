@@ -8,13 +8,15 @@ statement that reads, so helper-generated SQL stays read-only.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.partitions import PartitionScope, today
 from phlo.sql_text import runs_what_it_explains, strip_sql_literals_and_comments
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # Statements that only read. Anything else (CALL, COPY, ATTACH, SET, ...) is refused,
 # so a verb that nobody thought of is refused too.

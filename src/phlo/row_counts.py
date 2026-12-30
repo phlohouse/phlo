@@ -17,10 +17,9 @@ import json
 import math
 import os
 import shutil
-from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 from phlo.capabilities.interfaces import RefQueryCatalogManager, TabularQueryEngine
@@ -35,6 +34,9 @@ from phlo.exceptions import PhloConfigError
 from phlo.hooks.emitters import QualityResultEventContext, QualityResultEventEmitter
 from phlo.hooks.events import HookCorrelation
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Mapping
 
 logger = get_logger(__name__)
 

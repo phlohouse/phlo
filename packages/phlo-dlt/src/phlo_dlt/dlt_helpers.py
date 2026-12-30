@@ -48,7 +48,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import dlt
 import numpy as np
@@ -56,13 +56,11 @@ import pandas as pd
 import phlo.telemetry as phlo_observe
 import pyarrow as pa
 import ulid
-from dlt.common.pipeline import LoadInfo
 from dlt.common.schema.typing import TTableSchemaColumns
 from phlo.capabilities import CapabilitySupport, resolve_runtime_ref
 from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
 from phlo.capabilities.history import HistoryPolicy
 from phlo.capabilities.interfaces import ChangeMergeTableStore, HistoryTableStore, TableStore
-from phlo.capabilities.runtime import DataInterval
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
@@ -71,9 +69,14 @@ from phlo.operations.arrow_types import conform_table, differing_widths
 from phlo.process_lock import lock_file
 
 from phlo_dlt import telemetry as dlt_telemetry
-from phlo_dlt.registry import TableConfig
 from phlo_dlt.schema_change import contract_violation
 from phlo_dlt.source_state import read_source_state, restore_source_state
+
+if TYPE_CHECKING:
+    from dlt.common.pipeline import LoadInfo
+    from phlo.capabilities.runtime import DataInterval
+
+    from phlo_dlt.registry import TableConfig
 
 logger = get_logger(__name__)
 DLT_TABLE_STORE_SUPPORT = CapabilitySupport(supports_refs=True)

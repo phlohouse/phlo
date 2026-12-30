@@ -7,12 +7,14 @@ hidden columns and rows apply. So there is nothing to commit, and nothing here c
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, time
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Sequence
 
 apilevel = "2.0"
 threadsafety = 1

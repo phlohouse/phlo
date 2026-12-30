@@ -36,10 +36,12 @@ building on phlo.cli.commands.schema_migrate, with no other module importing it.
 from __future__ import annotations
 
 import os
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo_dagster.settings import get_process_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def maybe_refresh_contracts(domains_path: Path, logger: Any) -> None:

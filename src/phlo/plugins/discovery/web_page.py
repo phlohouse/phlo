@@ -7,9 +7,10 @@ its card says the title, the port and what to do first, so the block only holds 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.plugins.discovery.tool_card import ToolCard
+if TYPE_CHECKING:
+    from phlo.plugins.discovery.tool_card import ToolCard
 
 _KEYS = {"title", "port", "path", "first", "password", "public_url", "inside"}
 

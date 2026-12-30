@@ -26,8 +26,7 @@ import posixpath
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 from phlo.exceptions import PhloConfigError
@@ -45,6 +44,9 @@ from phlo_files.parsing import (
 )
 from phlo_files.secrets import SecretLookup, project_root
 from phlo_files.state import StateFile
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 MAX_DEPTH = 3
 

@@ -6,13 +6,15 @@ environment through the shared phlo.config base, cache and network helpers.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class SeaweedfsSettings(BaseConfig):

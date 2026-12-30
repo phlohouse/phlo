@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 import warnings
-from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _UPSTREAM = re.compile(r"^\+(?=[^+*:]+$|[^+*:]+[+*]+$)")
 _DOWNSTREAM = re.compile(r"(?<=[^+*:])\+$")

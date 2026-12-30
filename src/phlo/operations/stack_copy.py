@@ -11,10 +11,8 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Collection
 from dataclasses import asdict
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.operations.stack_move import COPY_RESULT, EXPORT_FOLDER, MoveRecord, move_folder
@@ -25,6 +23,10 @@ from phlo.operations.table_migration import (
     import_checked,
     resolve_transfer_store,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+    from pathlib import Path
 
 
 def export_from_old_stack(root: Path, move_id: str, *, history: bool) -> dict[str, Any]:

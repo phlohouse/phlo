@@ -23,10 +23,12 @@ from __future__ import annotations
 import copy
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.compose.tls import _merge
-from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery.services import ServiceDefinition
 
 FEATURES = ("pitr",)
 

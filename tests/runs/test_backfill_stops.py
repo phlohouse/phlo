@@ -5,12 +5,15 @@ from __future__ import annotations
 import os
 import threading
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.orchestrators import backfill_stops
 from phlo.orchestrators.backfill_stops import FOLDER, note_stop, read_note, stoppable
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_a_note_ends_the_work_and_going_on_takes_it_back(tmp_path: Path) -> None:

@@ -22,9 +22,8 @@ from __future__ import annotations
 
 import copy
 import shlex
-from collections.abc import Iterable, Mapping
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.tls import (
     CA_BUNDLE_FILE,
@@ -35,6 +34,9 @@ from phlo.config.tls import (
     TRUSTSTORE_FILE,
 )
 from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 TLS_SETUP_SERVICE = "phlo-tls-setup"
 TLS_VOLUME = "phlo-tls"

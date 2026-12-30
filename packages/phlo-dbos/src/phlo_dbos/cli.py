@@ -13,9 +13,8 @@ from __future__ import annotations
 import contextlib
 import sys
 import uuid
-from collections.abc import Callable, Generator, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.cli.backfill import Backfill, backfill_command
@@ -25,6 +24,9 @@ from phlo.cli.output import json_envelope, only_looks
 from phlo.cli.partitions import parse_partitions
 from phlo.cli.starts_runs import starts_runs
 from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Sequence
 
 _WAIT_SECONDS = 3600.0
 

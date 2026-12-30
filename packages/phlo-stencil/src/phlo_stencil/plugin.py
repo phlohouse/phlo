@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from phlo.capabilities import PipelineWizardContribution, WorkbookReaderSpec
-from phlo.capabilities.specs import PipelineAuthoringSpec
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
 
 from phlo_stencil import authoring
 from phlo_stencil.reader import StencilWorkbookReader
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import PipelineAuthoringSpec
 
 
 class StencilProvider(ResourceProviderPlugin):

@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import importlib.util
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo.capabilities.interfaces import CodeDeployOrchestrator
 from phlo.orchestrators.selection import get_active_orchestrator
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class Project:

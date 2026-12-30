@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -16,6 +15,9 @@ from phlo.runs.now import Running, Unusual, View
 from phlo.runs.services import ServiceEvent, ServiceLine, ServiceReport
 from phlo.runs.tree import Attempt, Cause, Node, RunTree, Started, Step
 from phlo.runs.why import Answer
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 RUN = "0123456789abcdef"
 VERSION = CodeVersion("fedcba9876543210", modified=True)

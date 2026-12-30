@@ -23,8 +23,10 @@ import os
 import signal
 import subprocess
 import threading
-from collections.abc import Callable, Generator, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Sequence
 
 LAUNCHER_LINK_ENV = "PHLO_STOP_WITH_LAUNCHER"
 # How long an interrupted outer command gives the inner one to unwind.

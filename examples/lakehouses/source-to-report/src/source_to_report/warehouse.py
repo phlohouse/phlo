@@ -9,10 +9,12 @@ SQL through a relation name.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 _IDENTIFIER = re.compile(r"^[a-z_][a-z0-9_]*$")
 

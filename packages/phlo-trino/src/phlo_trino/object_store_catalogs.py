@@ -13,12 +13,14 @@ never left to fail inside the container.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from importlib.resources import files
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.object_store import configured_protocol
 from phlo.config.tls import project_tls_enabled
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 CATALOGS = ("iceberg.properties", "iceberg_dev.properties", "delta.properties")
 _S3_PREFIXES = ("fs.native-s3.", "fs.s3.", "s3.")

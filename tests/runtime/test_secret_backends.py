@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 import tarfile
-from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -19,6 +19,9 @@ from phlo.capabilities.secrets import (
 from phlo.capabilities.specs import SecretBackendSpec
 from phlo.config import project_secrets as store
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class MemoryBackend:

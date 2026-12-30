@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import wraps
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class _OperationScope(AbstractContextManager["_OperationScope"]):

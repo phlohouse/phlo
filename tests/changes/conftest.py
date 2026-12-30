@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.changes import model_files, records
 from phlo.changes.records import Change, ChangedFile
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 MODEL = "dbt/models/silver/orders.sql"
 BEFORE = "select 1 as id\n"

@@ -32,7 +32,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import (
     capabilities,
@@ -44,7 +44,6 @@ from phlo.backup import (
     volumes,
 )
 from phlo.backup.errors import BackupError
-from phlo.backup.folder import ProjectServices
 from phlo.backup.stack import (
     HELPER_LABEL,
     POSTGRES_SERVICE,
@@ -58,6 +57,9 @@ from phlo.hostjobs import steps
 from phlo.installed_packages import installed_phlo_packages
 from phlo.plugins.compose.git_source import use_installed_phlo
 from phlo.storage.home import catalogue_place, files_home
+
+if TYPE_CHECKING:
+    from phlo.backup.folder import ProjectServices
 
 FORMAT = "phlo-backup"
 FORMAT_VERSION = 1

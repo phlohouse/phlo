@@ -17,7 +17,7 @@ Run Tag Propagation:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from dagster._core.run_coordinator import QueuedRunCoordinator, SubmitRunContext
 from dagster._core.storage.tags import (
@@ -33,6 +33,9 @@ from phlo.capabilities.runtime import runtime_ref_from_tags
 from phlo.logging import get_logger
 from phlo.security import is_regulated
 from phlo.security.enforcement import enforce
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 logger = get_logger(__name__)
 

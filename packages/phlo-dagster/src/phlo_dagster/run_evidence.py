@@ -8,9 +8,8 @@ and stage ids hash deterministically from run, asset, and attempt identity.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo._attempt import attempt_from_tags
 from phlo.capabilities import ResourceRef
@@ -25,6 +24,9 @@ from phlo.run_evidence import (
 from phlo.run_evidence.redaction import payload_checksum, redact_payload
 
 from phlo_dagster.check_events import check_evaluation
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _datetime_from_epoch(value: Any) -> datetime | None:

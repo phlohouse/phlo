@@ -15,9 +15,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from phlo.capabilities.model_promotion import (
@@ -31,6 +30,9 @@ from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.scaffold import DBT_ROOT
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 NEW_MODELS = f"{DBT_ROOT}/models/queries"
 # What dbt would read as a template, in a query that somebody wrote as SQL.

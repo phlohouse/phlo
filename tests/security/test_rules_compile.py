@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
-
-import pytest
+from typing import TYPE_CHECKING, Any
 
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 from phlo.security import validation
 from phlo.security.validation import RegulatedValidationReport, _check_rules_compile
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def _warnings(monkeypatch: pytest.MonkeyPatch, resource: str | None) -> list[str]:

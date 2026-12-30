@@ -6,16 +6,19 @@ import json
 import sys
 from collections import OrderedDict
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.hostjobs import store
 from security_test_support import authenticated_client
 
 from phlo_api.api import operation_controls
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 BEFORE = "import phlo\n"
 AFTER = "import phlo\n\nx = 1\n"

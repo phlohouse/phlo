@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pyarrow as pa
@@ -15,6 +14,9 @@ from click.testing import CliRunner
 
 from phlo_clickhouse import cli, columns, read_only, schema_conversion, settings, transfer
 from phlo_clickhouse.schema_conversion import SchemaConversionError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_clickhouse_cli_refuses_both_query_and_file(tmp_path: Path) -> None:

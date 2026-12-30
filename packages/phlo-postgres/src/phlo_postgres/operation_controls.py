@@ -8,9 +8,8 @@ after crashes. No unresolved claim is automatically expired.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import psycopg2
 from phlo.metadata_schema.ledger import ensure_current
@@ -26,9 +25,13 @@ from phlo.operations.journal import (
     transition_entry,
 )
 from phlo.plugins.observatory_settings import StorageUnavailableError
-from psycopg2.extensions import cursor
 
 from phlo_postgres.metadata_schema import OPERATION_CONTROLS
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from psycopg2.extensions import cursor
 
 __all__ = ["RATE_BUCKET_CAP", "OperationExclusionConflict", "PostgresOperationControls"]
 

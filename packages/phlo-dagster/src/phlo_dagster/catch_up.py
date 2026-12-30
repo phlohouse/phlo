@@ -14,13 +14,11 @@ write-audit-publish the cron's own schedule launches the days instead
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 from phlo.backup import cron as crons
-from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import (
@@ -33,6 +31,11 @@ from phlo.orchestrators.asset_selection import reachable
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 
 from phlo_dagster.pauses import paused_assets
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

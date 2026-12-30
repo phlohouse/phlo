@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.orchestrators.execution import failure_detail
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 
 class LaunchPrinter:

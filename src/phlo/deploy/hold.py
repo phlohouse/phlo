@@ -16,14 +16,17 @@ import json
 import os
 import time
 import uuid
-from collections.abc import Callable, Generator
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock, lock_file, lock_is_free
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
 
 logger = get_logger(__name__)
 

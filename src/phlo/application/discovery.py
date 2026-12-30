@@ -14,12 +14,11 @@ from __future__ import annotations
 import hashlib
 import os
 import threading
-from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.application.observability import (
     register_default_capability_providers as register_default_observability_providers,
@@ -36,7 +35,6 @@ from phlo.capabilities.registry import (
     register_capability,
 )
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
-from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import (
     PhloCapabilitySetupError,
     PhloConfigError,
@@ -47,6 +45,11 @@ from phlo.logging_context import get_logger
 from phlo.model_providers.defaults import register_default_model_providers
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery.registry import get_global_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

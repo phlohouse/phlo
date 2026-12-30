@@ -8,9 +8,12 @@ means the table accumulates one row per customer per snapshot run, so
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
 
 from domains.commerce.schemas import CustomerSchema
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 SEGMENTS = {"consumer", "business", "enterprise"}
 REGIONS = {"north", "south", "east", "west"}

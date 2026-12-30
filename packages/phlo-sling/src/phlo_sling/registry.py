@@ -13,14 +13,17 @@ Classes:
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
 
 from phlo_sling.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.capabilities.change_merge import ChangeMergePolicy
 
 # Sling can write parquet to a private staging directory; phlo reads that as Arrow,
 # applies row policies, commits to the table store and removes the staged files.

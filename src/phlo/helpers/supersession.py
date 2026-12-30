@@ -8,8 +8,10 @@ follows corrects_record_id links forward from an original ID.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 def supersession_key(row: Mapping[str, Any], *fields: str, separator: str = "|") -> str:

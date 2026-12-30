@@ -11,9 +11,12 @@ from __future__ import annotations
 import os
 import random
 from collections import defaultdict
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _SEED_KEY = pytest.StashKey[int]()
 _SEED_ENV = "PHLO_PYTEST_SHUFFLE_SEED"

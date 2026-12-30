@@ -31,11 +31,13 @@ the provider that it asks, and is dropped when that one takes nothing.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.plugins.discovery._service_definition import ServiceDefinition
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 # The key by which a provider says which engine it answers for.
 ENGINE = "query_engine"

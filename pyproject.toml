@@ -676,6 +676,43 @@ select = [
     "B",
     "DTZ",
     "PTH",
+    "TC001",
+    "TC002",
+    "TC003",
+    "TC005",
+]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "pydantic_settings.BaseSettings",
+    "phlo.config.base.BaseConfig",
+    "phlo.config.process.ProcessOverrides",
+    "phlo.config.process.ProjectRootProcessSettings",
+    "pandera.DataFrameModel",
+    "pandera.pandas.DataFrameModel",
+]
+runtime-evaluated-decorators = [
+    "fastapi.FastAPI.get",
+    "fastapi.FastAPI.post",
+    "fastapi.FastAPI.put",
+    "fastapi.FastAPI.patch",
+    "fastapi.FastAPI.delete",
+    "fastapi.FastAPI.middleware",
+    "fastapi.FastAPI.exception_handler",
+    "fastapi.APIRouter.get",
+    "fastapi.APIRouter.post",
+    "fastapi.APIRouter.put",
+    "fastapi.APIRouter.patch",
+    "fastapi.APIRouter.delete",
+    "fastapi.APIRouter.api_route",
+    "dagster.op",
+    "dagster.asset",
+    "dagster.asset_check",
+    "dagster.sensor",
+    "dagster.schedule",
+    "dagster.graph",
+    "dagster.job",
 ]
 
 [tool.ruff.lint.flake8-bugbear]
@@ -694,6 +731,8 @@ extend-immutable-calls = [
 max-complexity = 15
 
 [tool.ruff.lint.per-file-ignores]
+"examples/**" = ["TC001", "TC002", "TC003"]
+"packages/phlo-api/src/**" = ["TC001", "TC002", "TC003"]
 "packages/*/tests/**" = ["C901"]
 "tests/**" = ["C901"]
 

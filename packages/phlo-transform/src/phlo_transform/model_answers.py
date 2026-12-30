@@ -12,22 +12,26 @@ from __future__ import annotations
 import shutil
 import tempfile
 from collections import Counter
-from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from phlo.ai_functions.calls import mentions_a_function
-from phlo.ai_functions.in_models import ModelTexts
 from phlo.exceptions import PhloConfigError
 from sqlglot import exp
 
 from phlo_transform.binary import run_json
 from phlo_transform.private_runs import copy_inputs
-from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import TransformWorkspace, WorkspaceModel, reported_errors
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable, Mapping
+
+    from phlo.ai_functions.in_models import ModelTexts
+
+    from phlo_transform.settings import TransformSettings
 
 # How a model is built when its rows stay as they are until the next run.
 _SAVED = frozenset({"table", "incremental"})

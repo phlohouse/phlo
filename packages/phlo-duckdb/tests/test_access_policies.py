@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
-from typing import Any
+import shutil
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
-from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryBudget,
     ReadOnlyQueryInvalid,
@@ -28,6 +27,11 @@ from phlo_duckdb.access_policies import (
 from phlo_duckdb.plugin import DuckDBResourceProvider
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.capabilities.interfaces import EngineAttachment
+
 QUERY = DuckDBReadOnlyQuery()
 POLICY: dict[str, Any] = {
     "table": "sales.customers",
@@ -37,9 +41,12 @@ POLICY: dict[str, Any] = {
 }
 
 
-@pytest.fixture
-def lake(attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch) -> EngineAttachment:
-    with duckdb.connect(attachment.path) as conn:
+@pytest.fixture(scope="session")
+def _lake_template(tmp_path_factory: pytest.TempPathFactory, _attachment_template: Path) -> Path:
+    """Build the access-policy DuckDB fixture once per session from the base attachment."""
+    template = tmp_path_factory.mktemp("duckdb-access-policies") / "lake.duckdb"
+    shutil.copy2(_attachment_template, template)
+    with duckdb.connect(str(template)) as conn:
         conn.execute("CREATE SCHEMA sales")
         conn.execute(
             "CREATE TABLE sales.customers (id INTEGER, name VARCHAR, email VARCHAR, region VARCHAR)"
@@ -53,6 +60,14 @@ def lake(attachment: EngineAttachment, monkeypatch: pytest.MonkeyPatch) -> Engin
         conn.execute("CREATE VIEW sales.eu_emails AS SELECT id, email FROM customers")
         conn.execute("CREATE VIEW main.nested AS SELECT * FROM sales.eu_emails")
         conn.execute("CREATE VIEW main.plain AS SELECT id FROM raw.events")
+    return template
+
+
+@pytest.fixture
+def lake(
+    attachment: EngineAttachment, _lake_template: Path, monkeypatch: pytest.MonkeyPatch
+) -> EngineAttachment:
+    shutil.copy2(_lake_template, attachment.path)
     _policies(monkeypatch, [POLICY])
     return attachment
 

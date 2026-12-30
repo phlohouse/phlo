@@ -6,14 +6,16 @@ Environment source values remain unresolved; custom classes receive envelope che
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dagster import DefaultRunLauncher, QueuedRunCoordinator
 from dagster._config import validate_config
-from dagster._config.errors import EvaluationError
 from dagster._config.stack import EvaluationStackListItemEntry, EvaluationStackPathEntry
 from dagster._core.instance.config import dagster_instance_config_schema
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from dagster._config.errors import EvaluationError
 
 
 def _error_location(error: EvaluationError, prefix: str) -> str:

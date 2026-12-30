@@ -10,16 +10,18 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.settings import SettingsRecord, SettingsScope
 from phlo.config.project import runs_without_containers
 from phlo.exceptions import PhloError, PhloErrorCode
 from phlo.plugins.observatory_settings import StorageUnavailableError, check_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
 
 RECORDS = Path(".phlo") / "state" / "records.sqlite"
 

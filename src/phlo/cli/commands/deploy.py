@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Iterable, Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
@@ -16,6 +15,8 @@ from phlo.cli.contract import PhloCommand
 from phlo.cli.output import confirm_action, json_envelope, user_error
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
     from phlo.deploy.engine import Deployment, LiveVersion, Plan, Versions
     from phlo.upgrade.engine import CommandResult
 

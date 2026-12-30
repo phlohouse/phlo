@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.model_promotion import (
     ModelPromotionConflict,
@@ -18,6 +17,10 @@ from phlo.project_layout import TRANSFORM, folders_of, part_of
 
 from phlo_transform.settings import get_settings
 from phlo_transform.workspace import find_workspace
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 NAMESPACE = "queries"
 _MODEL = re.compile(r"^[a-z_][a-z0-9_]{0,63}$")

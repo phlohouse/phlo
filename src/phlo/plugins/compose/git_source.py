@@ -8,15 +8,18 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from importlib import metadata
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.layout import env_defaults_path
-from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose.env import update_env_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+    from pathlib import Path
+
+    from phlo.plugins.base.image_build import ImageBuildContribution
 
 GIT_SOURCE_ENV = "PHLO_GIT_SOURCE"
 GIT_COMMIT_ENV = "PHLO_GIT_COMMIT"

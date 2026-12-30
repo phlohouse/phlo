@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -17,7 +17,11 @@ from phlo.deploy.hold import (
     running_commands,
     starting_runs,
 )
-from tests.deploy.conftest import Orchestrator, Repository, Services
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from tests.deploy.conftest import Orchestrator, Repository, Services
 
 
 def _deploy(deployment: Deployment, version: str) -> None:

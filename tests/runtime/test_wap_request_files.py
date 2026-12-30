@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.wap_discard import WapDiscards
 from phlo.wap_requests import WapRequestError, WapRequests
 from phlo.wap_settle import WapSettlements
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture(params=[WapDiscards, WapSettlements])

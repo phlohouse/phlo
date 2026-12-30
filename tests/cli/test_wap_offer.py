@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -14,6 +14,9 @@ from phlo.capabilities.support import CapabilitySupport
 from phlo.cli.commands.services import add
 from phlo.cli.main import cli
 from phlo.wap_offer import catalog_branches, offered_by
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 CONFIG = "name: shop\ncapabilities:\n  defaults:\n    catalog: {catalog}\n"
 

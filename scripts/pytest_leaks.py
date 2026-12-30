@@ -13,12 +13,15 @@ import os
 import signal
 import threading
 import time
-from collections.abc import Generator
 from concurrent.futures import thread as executor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import psutil
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 _BEFORE = pytest.StashKey[dict[str, dict[str, object]]]()
 

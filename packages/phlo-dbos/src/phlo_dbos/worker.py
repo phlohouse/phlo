@@ -16,8 +16,7 @@ import sys
 import threading
 import time
 from contextlib import suppress
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.config.source_files import project_files
@@ -27,6 +26,9 @@ from phlo.orchestrators.pipelines import domains_folder
 from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import wap
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

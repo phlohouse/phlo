@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
-from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import ReadOnlyQueryBudget
 from phlo.config.env import resolve_project_root, use_project_root
 
 from phlo_duckdb import engine, ready
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 from phlo_duckdb.settings import DuckDBSettings
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import EngineAttachment
 
 
 def _query(sql: str = "SELECT count(*) AS n FROM raw.events") -> list[dict[str, Any]]:

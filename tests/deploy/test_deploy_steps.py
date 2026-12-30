@@ -6,10 +6,8 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Iterator, Sequence
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -17,7 +15,12 @@ from phlo.deploy import answers, engine, hold, roles
 from phlo.deploy.engine import DeployError, Deployment
 from phlo.exceptions import PhloConfigError
 from phlo.process_lock import hold_lock
-from tests.deploy.conftest import Orchestrator, Repository, Services
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Sequence
+    from pathlib import Path
+
+    from tests.deploy.conftest import Orchestrator, Repository, Services
 
 _LOCK = '[[package]]\nname = "{}"\nversion = "{}"\n'
 

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
+
 from phlo.security.backend_readiness import BackendReadinessResult, BackendReadinessState
 
 from phlo_nessie import security_readiness
 from phlo_nessie.security_readiness import NessieReadinessProvider
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_without_a_managed_policy_path_readiness_is_not_applicable(

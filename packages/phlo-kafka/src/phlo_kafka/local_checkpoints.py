@@ -10,12 +10,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections.abc import Generator
 from contextlib import closing, contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import (
     CheckpointRecord,
@@ -23,6 +21,10 @@ from phlo.capabilities.interfaces import (
     SourceOffsetRange,
 )
 from phlo.config.env import resolve_project_root
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from pathlib import Path
 
 _COLUMNS = (
     "checkpoint_id, source_id, target_table, status, ranges, snapshot_id, "

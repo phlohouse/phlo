@@ -48,12 +48,10 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from datetime import timedelta
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
-import pandas as pd
 from phlo.capabilities import (
     AssetCheckSpec,
     AssetSpec,
@@ -73,7 +71,6 @@ from phlo.ingest_policies import OnSchemaChange, resolve_ingest_policies
 from phlo.ingest_policies.pii import declared_column_names
 from phlo.ingest_policies.rejected_rows import REJECTED_CHECK_NAME, rejected_table_name
 from phlo.logging import log_event
-from phlo.operations.parquet_validation import ValidationMode
 from phlo.retention import normalize_retention, retention_metadata
 from phlo.run_evidence.declared import evidence_providers_tag
 from phlo.table_checks import schema_checks, table_checks_metadata
@@ -97,6 +94,12 @@ from phlo_dlt.pandera_checks import (
     PanderaContractValidationError,
 )
 from phlo_dlt.registry import DLT_INGESTION_SUPPORT, TableConfig
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Mapping, Sequence
+
+    import pandas as pd
+    from phlo.operations.parquet_validation import ValidationMode
 
 _INGESTION_ASSETS: list[AssetSpec] = []
 # Set while another package builds a DLT-backed asset it registers itself.

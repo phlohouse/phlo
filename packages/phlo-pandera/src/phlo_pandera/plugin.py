@@ -50,9 +50,7 @@ directly; contributes the Pandera quality and schema-discovery providers.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
@@ -64,6 +62,10 @@ from phlo.capabilities import (
     SchemaDiscoverySpec,
 )
 from phlo.plugins.base import PluginMetadata, QualityProviderPlugin
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:

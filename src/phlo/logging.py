@@ -80,9 +80,8 @@ import traceback
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from io import TextIOWrapper
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -97,6 +96,9 @@ from phlo.logging_context import (
 )
 from phlo.logging_context import log_event as log_event
 from phlo.logging_context import suppress_log_routing as suppress_log_routing
+
+if TYPE_CHECKING:
+    from io import TextIOWrapper
 
 _STANDARD_LOG_RECORD_FIELDS = set(
     logging.LogRecord(

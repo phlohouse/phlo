@@ -10,12 +10,15 @@ sides; violations raise SchemaMigrationPlanningError.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.change_merge import is_metadata_column
 from phlo.capabilities.schema import default_classify_change, worst_classification
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 # Dtype transitions treated as lossless widening; every other dtype change is
 # classified as a narrowing change. int64 -> float64 is intentionally excluded

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
 
 from phlo.cli.backfill import STATE_FILE, Backfill, backfill_command, still_to_build
 from phlo.orchestrators import partition_keys
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DAYS = ["2025-03-03", "2025-03-04", "2025-03-05"]
 

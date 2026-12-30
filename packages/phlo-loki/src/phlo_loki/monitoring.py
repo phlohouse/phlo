@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from phlo.capabilities import (
@@ -20,10 +20,12 @@ from phlo.capabilities import (
     MonitoringSourceSpec,
     ServiceWebAddress,
 )
-from phlo.capabilities.interfaces import DashboardLink
 from phlo.config.env import project_env_value
 from phlo.config.network import resolve_url
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import DashboardLink
 
 DEFAULT_LOKI_URL = "http://loki:3100"
 _WEB = ServiceWebAddress(service="loki", public_url_env="LOKI_PUBLIC_URL", port_env="LOKI_PORT")

@@ -10,9 +10,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Iterable, Iterator
-from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -26,6 +24,10 @@ from phlo_clickhouse.columns import (
     insert_rows,
     quote_identifier,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
+    from pathlib import Path
 
 EXPORT_BATCH_ROWS = 1_000_000
 # Where the Arrow schema of an export keeps the table's own definition.

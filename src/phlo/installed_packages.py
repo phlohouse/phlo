@@ -8,10 +8,13 @@ every package on each call. One `phlo services` command does both many times.
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterator
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 
 def _name_and_version(distribution: metadata.Distribution) -> tuple[str, str] | None:

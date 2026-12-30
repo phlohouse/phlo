@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -13,6 +12,9 @@ from phlo.config.project_file import read_project_document
 from phlo.infrastructure.container_backend import select_container_backend
 from phlo.operations.stack_checks import sql_problems
 from phlo.operations.stack_move import MoveRecord, StackMoveError, moves, require_uv_project
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _SHOWN = 20
 

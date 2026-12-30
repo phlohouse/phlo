@@ -12,21 +12,24 @@ runtime capability providers deterministically.
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryEngine, ReadOnlyQueryUnavailable
 from phlo.capabilities.registry import CapabilityRegistry, get_capability_registry
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
-from phlo.capabilities.sql_write import SqlWriteEngine
-from phlo.capabilities.support import CapabilitySupport
 from phlo.config.project import (
     get_capability_defaults_from_config,
     get_service_selection_from_config,
 )
 from phlo.config.settings import get_settings
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
+    from phlo.capabilities.sql_write import SqlWriteEngine
+    from phlo.capabilities.support import CapabilitySupport
 
 logger = get_logger(__name__)
 

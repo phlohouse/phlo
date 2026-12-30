@@ -17,13 +17,16 @@ import json
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from phlo.cli.contract import refuses_json
 from phlo.cli.output import user_error
 
 from phlo_monitor.screen import ScreenMissing, binary_path
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _OUTPUT_LINES = 300
 

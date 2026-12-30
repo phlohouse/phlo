@@ -20,9 +20,8 @@ import difflib
 import hashlib
 import json
 import re
-from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.project_file import (
     FORMAT_KEY,
@@ -31,6 +30,9 @@ from phlo.config.project_file import (
     ProjectFileError,
     ProjectFiles,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 CURRENT_FORMAT_VERSION = 2
 

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -13,6 +12,9 @@ from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQuer
 from phlo.semantic import SemanticQuery, SemanticQueryError
 from phlo.semantic.run import rewrite_query_sql
 from phlo.semantic.tables import compile_on
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ZONED = """
     CREATE OR REPLACE TABLE marts.orders AS SELECT * FROM (VALUES

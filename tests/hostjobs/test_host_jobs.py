@@ -7,12 +7,11 @@ import json
 import os
 import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import click
 import pytest
-from pydantic import SecretStr
 
 from phlo.hostjobs import helper as helper_module
 from phlo.hostjobs import kinds, store
@@ -20,6 +19,11 @@ from phlo.hostjobs.helper import Helper
 from phlo.plugins.compose.git_source import GitInstall
 from phlo.plugins.registry_client import list_registry_plugins
 from phlo.process_lock import lock_file, lock_is_free
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from pydantic import SecretStr
 
 
 class _Password(kinds._Details):

@@ -28,7 +28,6 @@ import textwrap
 import time
 import tomllib
 import urllib.request
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 # run_golden_path.py puts this directory on sys.path before importing this module.
@@ -43,6 +42,8 @@ from golden_path_common import (
 )
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from run_golden_path import GoldenPathRun
 
 PARTITION = "2025-01-15"

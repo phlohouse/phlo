@@ -9,11 +9,10 @@ one metadata read each.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import resolve_capability
 from phlo.capabilities.interfaces import LakeSize, TableSize
@@ -24,6 +23,9 @@ from pyiceberg.exceptions import NoSuchTableError
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.settings import get_settings
 from phlo_iceberg.storage import storage_path_key
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable
 
 logger = get_logger(__name__)
 

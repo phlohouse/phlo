@@ -57,20 +57,17 @@ from __future__ import annotations
 
 import inspect
 import time
-from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import timedelta
-from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import dlt
 import pandas as pd
 import phlo.telemetry as phlo_observe
 from phlo._attempt import normalize_attempt
 from phlo.capabilities.history import HistoryWriteError
-from phlo.capabilities.interfaces import TableStore
 from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
 from phlo.capabilities.specs import CheckResult
 from phlo.config.env import resolve_project_root
@@ -98,7 +95,6 @@ from phlo.ingest_policies.rejected_rows import (
 from phlo.logging import log_event
 from phlo.operations.ingestion import BaseIngester, IngestionResult
 from phlo.operations.merge_keys import require_merge_key_values
-from phlo.operations.parquet_validation import ValidationMode
 from phlo.run_evidence import emit_lifecycle_safely, emit_observation, evidence_scope
 from phlo.run_evidence.redaction import safe_error_summary
 
@@ -136,7 +132,6 @@ from phlo_dlt.pandera_checks import (
     reject_failing_rows,
 )
 from phlo_dlt.pii import apply_pii_policy, resolve_pii_key
-from phlo_dlt.registry import TableConfig
 from phlo_dlt.schema_change import (
     apply_schema_change_policy,
     contract_violation,
@@ -148,6 +143,15 @@ from phlo_dlt.source_state import (
     load_source_state,
     save_source_state,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Sequence
+    from pathlib import Path
+
+    from phlo.capabilities.interfaces import TableStore
+    from phlo.operations.parquet_validation import ValidationMode
+
+    from phlo_dlt.registry import TableConfig
 
 
 def validate_runtime_options(

@@ -23,14 +23,16 @@ cache, and network host-resolution helpers.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_host
 from phlo.config.tls import ca_file, http_scheme
 from pydantic import Field, SecretStr
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def build_trino_dsn(host: str, port: int, catalog: str) -> str:

@@ -10,15 +10,17 @@ freshness check) and the last change a watched source reported.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import AlertEvent
 from phlo.exceptions import redact_sensitive_text
 from phlo.logging import get_logger
 
 from phlo_airflow import naming
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 logger = get_logger(__name__)
 

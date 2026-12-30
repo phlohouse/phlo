@@ -12,12 +12,11 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import click
 from rich.console import Console
@@ -31,7 +30,6 @@ from phlo.capabilities.resolver import (
     list_capabilities,
     resolve_capability,
 )
-from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
@@ -51,6 +49,11 @@ from phlo.schema_migration.instructions import (
 from phlo.schema_migration.planning import (
     SchemaMigrationPlanningError,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
 
 console = Console()
 logger = get_logger(__name__)

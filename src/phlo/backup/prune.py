@@ -18,9 +18,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.config_schema import BackupRetentionConfig
+if TYPE_CHECKING:
+    from phlo.config_schema import BackupRetentionConfig
 
 Progress = Callable[[str], None]
 

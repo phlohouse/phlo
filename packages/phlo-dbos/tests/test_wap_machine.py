@@ -10,12 +10,10 @@ from __future__ import annotations
 import signal
 import sys
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from itertools import count
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from hypothesis import Phase, settings
@@ -33,6 +31,10 @@ from phlo.orchestrators.wap.launch import _evidence
 from phlo.wap_approval import approval_tags, awaiting_candidate, decide
 
 from phlo_dbos import engine, wap
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 # Each asset with what it needs, in the order that a launch builds them one at a time.
 NEEDS = {"orders": (), "stock": ("orders",), "prices": ("stock",)}

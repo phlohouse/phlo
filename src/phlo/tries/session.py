@@ -4,12 +4,11 @@ from __future__ import annotations
 
 import signal
 import threading
-from collections.abc import Callable, Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
 from difflib import get_close_matches
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.asset_roles import unique_key
 from phlo.capabilities.interfaces import (
@@ -24,7 +23,6 @@ from phlo.capabilities.interfaces import (
 from phlo.capabilities.lake_copies import drop_expired_lake_copies, resolve_lake_copies
 from phlo.capabilities.refs import new_try_ref
 from phlo.capabilities.resolver import resolve_capability
-from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.runs.causes import missing_column
@@ -37,6 +35,11 @@ from phlo.tries.records import (
     reserve_name,
     write_record,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Iterable, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

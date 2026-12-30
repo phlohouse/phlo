@@ -9,14 +9,16 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.resolver import ResolutionResult, resolve_capability
 from phlo.capabilities.runtime import capability_overrides_from_tags
 from phlo.config.project import get_default_environment, get_environment_targets
-from phlo.config_schema import EnvironmentTarget
 from phlo.infrastructure.config import load_wap_config
 from phlo.wap_identity import canonical_endpoint
+
+if TYPE_CHECKING:
+    from phlo.config_schema import EnvironmentTarget
 
 WAP_BINDING_TAG = "phlo/wap_binding"
 

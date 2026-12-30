@@ -7,7 +7,10 @@ commas. An asset that can do it declares ``phlo/full_refresh``
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Mapping
 
 FULL_REFRESH_RUN_TAG = "phlo/full_refresh_asset"
 

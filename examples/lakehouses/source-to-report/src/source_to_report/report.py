@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoescape
 
-from source_to_report.facts import Facts
+if TYPE_CHECKING:
+    from source_to_report.facts import Facts
 
 DOMAIN_DIR = Path(__file__).resolve().parent / "domain"
 

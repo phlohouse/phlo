@@ -13,10 +13,12 @@ from __future__ import annotations
 import json
 import subprocess
 import tomllib
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import validate_support_manifest as support
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def lockstep_version(

@@ -6,9 +6,8 @@ import datetime
 import http.client
 import json
 import threading
-from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from databricks.sql.thrift_api.TCLIService import TCLIService
@@ -18,6 +17,9 @@ from thrift.transport import TTransport
 
 from phlo_testing import warehouse_emulators
 from phlo_testing.warehouse_emulators import databricks_warehouse, front
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class _Loopback(TTransport.TTransportBase):

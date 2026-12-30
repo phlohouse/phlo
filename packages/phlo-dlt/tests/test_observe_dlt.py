@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pyarrow as pa
@@ -12,6 +11,9 @@ import pytest
 
 from phlo_dlt import telemetry as dlt_telemetry
 from phlo_dlt.dlt_helpers import DltStagingError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _RecordingScope:

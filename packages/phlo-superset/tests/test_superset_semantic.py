@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 from phlo.semantic import load_semantic_layer
@@ -16,6 +15,9 @@ from phlo_superset.semantic import (
     SupersetSemanticSink,
     dialect_for_backend,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LAYER = """
 semantic_models:

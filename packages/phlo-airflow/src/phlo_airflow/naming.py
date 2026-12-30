@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
-from phlo.capabilities.specs import AssetSpec
 from phlo.orchestrators.grouping import group_asset_specs
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.capabilities.specs import AssetSpec
 
 DAG_PREFIX = "phlo_"
 GROUP_DAG_PREFIX = "phlo_group_"

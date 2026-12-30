@@ -22,13 +22,15 @@ connection, so the test needs no driver on the host.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from phlo_testing.live import LiveProject, live_project
 from phlo_testing.warehouse_emulators import warehouse_emulators
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping, Sequence
 
 CONNECTION = "warehouse"
 DESTINATION = "client_warehouse"

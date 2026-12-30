@@ -10,12 +10,11 @@ plugin registration; validates plugins against phlo.plugins.base contracts.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base.catalog import CatalogPlugin
 from phlo.plugins.base.ingestion_provider import IngestionProviderPlugin
 from phlo.plugins.base.orchestrator import OrchestratorAdapterPlugin
-from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.base.providers import AssetProviderPlugin, ResourceProviderPlugin
 from phlo.plugins.base.quality import QualityCheckPlugin
 from phlo.plugins.base.quality_provider import QualityProviderPlugin
@@ -25,6 +24,9 @@ from phlo.plugins.base.transformation_provider import (
     TransformationProviderPlugin,
 )
 from phlo.plugins.hooks import HookPlugin
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.plugin import Plugin
 
 _REQUIRED_METHODS: tuple[tuple[type[Plugin], str], ...] = (
     (SourceConnectorPlugin, "fetch_data"),

@@ -9,15 +9,18 @@ ValueError; the extractor satisfies the SchemaExtractor protocol.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import TYPE_CHECKING
 
 import pytest
 from pandera.engines import pandas_engine
 from pandera.pandas import DataFrameModel, Field
-from pandera.typing import Series
 from phlo.capabilities.interfaces import SchemaExtractor
 
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor, _map_dtype
 from phlo_pandera.schemas.base import PhloSchema
+
+if TYPE_CHECKING:
+    from pandera.typing import Series
 
 
 class SimpleSchema(PhloSchema):

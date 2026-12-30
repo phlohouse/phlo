@@ -9,17 +9,20 @@ project's pipelines.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PartitionSpec
 from phlo.orchestrators.partition_keys import partition_timezone
 from phlo.orchestrators.results import json_safe
 
 from phlo_dbos.project import Project
-from phlo_dbos.schedules import Schedules
-from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo_dbos.schedules import Schedules
+    from phlo_dbos.store import Store
 
 CURSOR = "project"
 VERSION = 2

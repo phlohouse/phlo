@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from phlo.capabilities.asset_roles import ASSET_TYPE_TAG
-from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import AssetSpec
 
 
 def refuse_direct_writes(asset: AssetSpec, policy: str) -> None:

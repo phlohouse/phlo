@@ -17,10 +17,12 @@ import os
 import re
 import subprocess
 import sys
-from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloError, PhloErrorCode
+
+if TYPE_CHECKING:
+    from types import ModuleType
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _ROWS_WRITTEN = re.compile(r"\b(?:inserted|wrote) ([\d,]+) rows\b")

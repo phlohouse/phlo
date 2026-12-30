@@ -17,10 +17,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
-from phlo.config_schema import BackupRemoteConfig
+if TYPE_CHECKING:
+    from phlo.config_schema import BackupRemoteConfig
 
 Progress = Callable[[str], None]
 

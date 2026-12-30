@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -10,6 +10,9 @@ from phlo.capabilities import model_promotion
 from phlo.capabilities.model_promotion import (
     active_model_promotion,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Promotion:

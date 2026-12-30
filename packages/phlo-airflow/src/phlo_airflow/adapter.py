@@ -7,12 +7,8 @@ DAG file Airflow parses puts them in its globals (see :mod:`phlo_airflow.loader`
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import HeldProject
-from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
     AssetCheckSpec,
@@ -22,6 +18,13 @@ from phlo.capabilities.specs import (
     ResourceSpec,
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Sequence
+    from datetime import datetime
+
+    from phlo.capabilities.interfaces import HeldProject
+    from phlo.capabilities.load_history import AssetLoad
 
 SCHEDULER_SERVICE = "airflow-scheduler"
 DAG_PROCESSOR_SERVICE = "airflow-dag-processor"

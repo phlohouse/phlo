@@ -28,9 +28,8 @@ from __future__ import annotations
 import importlib
 import random
 import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -40,6 +39,9 @@ from phlo.logging import get_logger
 from phlo.operations.arrow_types import exact_decimals
 
 from phlo_delta.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

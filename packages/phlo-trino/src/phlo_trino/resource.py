@@ -28,10 +28,9 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Iterable
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import phlo.telemetry as phlo_observe
@@ -58,6 +57,9 @@ from phlo_trino._errors import iter_exception_chain
 from phlo_trino.settings import get_settings as get_trino_settings
 from phlo_trino.sql_policy import require_governed_sql
 from phlo_trino.type_mapping import apply_schema_types
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = get_logger(__name__)
 

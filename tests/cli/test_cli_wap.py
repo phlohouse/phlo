@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
 
 from phlo.cli.commands.wap import wap_group
 from phlo.wap_approval import WapApprovals
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture()

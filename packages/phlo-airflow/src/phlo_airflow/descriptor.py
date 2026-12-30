@@ -17,13 +17,15 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.orchestrators.partition_keys import partition_timezone
 from phlo.orchestrators.results import json_safe
 
 from phlo_airflow import naming
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 
 EXTRA_KEY = "phlo"
 # On the event of a load another orchestrator did: the run that did it, or "".

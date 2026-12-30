@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
 import dlt
@@ -18,6 +18,9 @@ from phlo.logging import get_logger
 from phlo_dlt.dlt_helpers import apply_validation_schema_hints, stage_to_parquet
 from phlo_dlt.executor import DltIngester
 from phlo_dlt.registry import TableConfig
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class StagedRecords(DataFrameModel):

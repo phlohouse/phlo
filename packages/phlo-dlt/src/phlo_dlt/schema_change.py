@@ -11,9 +11,8 @@ remember earlier loads. The same value also fixes the table store's write
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterator
 from types import GeneratorType
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dlt
 import pyarrow as pa
@@ -29,6 +28,9 @@ from phlo.ingest_policies.schema_change import (
     resolve_store_schema_policy,
 )
 from phlo.operations.arrow_types import conform_table
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 __all__ = [
     "ON_SCHEMA_CHANGE_VALUES",

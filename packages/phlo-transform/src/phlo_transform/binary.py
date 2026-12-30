@@ -18,9 +18,9 @@ import platform
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.cache_folders import mark_cache
 from phlo.config.network import inside_container
@@ -28,7 +28,11 @@ from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 
 from phlo_transform.engine_download import download_engine, machine
-from phlo_transform.settings import TransformSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo_transform.settings import TransformSettings
 
 logger = get_logger(__name__)
 

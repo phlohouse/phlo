@@ -8,13 +8,16 @@ lets agents do it.
 from __future__ import annotations
 
 import time
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from mcp.server.mcpserver import MCPServer
 from pydantic import BaseModel, Field
 
-from phlo_mcp.api_client import PhloApiClient
 from phlo_mcp.tracing import trace_tool
+
+if TYPE_CHECKING:
+    from mcp.server.mcpserver import MCPServer
+
+    from phlo_mcp.api_client import PhloApiClient
 
 _OPEN = frozenset({"pending", "running", "paused"})
 _LOOKS_EVERY = 1.0

@@ -9,9 +9,8 @@ to exercise.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import pytest
 from anyio.from_thread import start_blocking_portal
@@ -30,6 +29,9 @@ from phlo.rbac.models import CanonicalAction
 from phlo.security.adapters import EnforcementResult
 
 from phlo_api.main import app
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _TEST_CLIENT = "test-client"
 PrincipalName = Literal["viewer", "analyst", "operator", "admin"]

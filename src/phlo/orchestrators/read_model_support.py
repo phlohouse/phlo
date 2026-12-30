@@ -7,9 +7,8 @@ which orchestrator that is.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from phlo.capabilities.events import EventSourceInvalid, EventSourceUnavailable
@@ -22,6 +21,9 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorUnavailable,
 )
 from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def asset_key(key: str) -> AssetKey:

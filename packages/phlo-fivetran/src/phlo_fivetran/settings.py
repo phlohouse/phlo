@@ -7,11 +7,14 @@ The API key and secret are not settings; each source names them as
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DEFAULT_API_URL = "https://api.fivetran.com"
 

@@ -8,8 +8,11 @@ an overflowing label in a diff.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from html import escape
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 WIDTH = 440
 PADDING = 20

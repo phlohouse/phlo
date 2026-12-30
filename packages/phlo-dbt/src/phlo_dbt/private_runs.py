@@ -20,9 +20,8 @@ import subprocess
 import tempfile
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import RuntimeContext
 from phlo.capabilities.refs import is_try_ref
 from phlo.capabilities.runtime import routing_from_context
 from phlo.exceptions import PhloConfigError
@@ -30,6 +29,9 @@ from phlo.exceptions import PhloConfigError
 from phlo_dbt.runtime_config import resolve_dbt_runtime_config, run_dbt_profile
 from phlo_dbt.settings import get_settings
 from phlo_dbt.source_routing import LAKEHOUSE_CATALOG_VAR
+
+if TYPE_CHECKING:
+    from phlo.capabilities import RuntimeContext
 
 _WRITTEN = ("model", "seed", "snapshot")
 

@@ -11,12 +11,15 @@ from __future__ import annotations
 import html
 import math
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import altair as alt
 import pandas as pd
 import vl_convert as vlc
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 PALETTE = ("#2563eb", "#3f3f46", "#d95f4b", "#7c3aed", "#0891b2")
 INK = "#0b0b0b"

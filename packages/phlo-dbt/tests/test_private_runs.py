@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -16,6 +15,9 @@ from phlo_dbt.build_history import build_history_store
 from phlo_dbt.private_runs import live_writes, model_unique_key, refuse_live_writes
 from phlo_dbt.runtime_config import resolve_dbt_runtime_config, run_dbt_profile
 from phlo_dbt.seeds import seed_record_key
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 REF = "try-orders-1-20261222120000"
 COPY = f"iceberg_{REF}"

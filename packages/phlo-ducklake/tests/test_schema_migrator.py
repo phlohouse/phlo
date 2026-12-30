@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
 from phlo.schema_migration.planning import SchemaMigrationInstructions
 
-from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.schema_migrator import DuckLakeSchemaMigrator
+
+if TYPE_CHECKING:
+    from phlo_ducklake.resource import DuckLakeResource
 
 TABLE = "raw.orders"
 

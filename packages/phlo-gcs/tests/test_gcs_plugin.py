@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -24,6 +24,9 @@ from phlo_gcs.plugin import (
     parse_list_page,
 )
 from phlo_gcs.settings import bucket_from_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 KEY = {
     "type": "service_account",

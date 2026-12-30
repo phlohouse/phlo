@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 import time
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
@@ -25,6 +24,9 @@ from phlo.security.reader import Reader
 from phlo_api.activity import Table
 from phlo_api.api import v1_query, v1_semantic, v1_semantic_days
 from phlo_api.errors import PhloApiError, error_envelope
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LAYER = """
 semantic_models:

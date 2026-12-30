@@ -8,11 +8,9 @@ import hmac
 import json
 import sys
 import types
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -31,6 +29,10 @@ from phlo.security.production_preflight import (
     run_production_readiness,
 )
 from phlo.upgrade.engine import CommandResult
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Helpers & in-memory fakes

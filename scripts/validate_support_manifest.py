@@ -12,13 +12,16 @@ only when the boundary is internally consistent with the repository.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tomllib
-from collections.abc import Callable
 from functools import cache, lru_cache
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / "registry/support/v1.json"
@@ -273,12 +276,36 @@ def _parse_toml(path: Path, _modified: int, _size: int) -> dict[str, Any]:
     return tomllib.loads(path.read_text(encoding="utf-8"))
 
 
+_SKIPPED_WALK_DIRS = frozenset({"node_modules", ".output", "dist", "__pycache__", ".git", ".venv"})
+
+
+def _iter_yaml_files(source_root: Path) -> list[Path]:
+    """Walk source_root for YAML files while skipping node_modules and build artifacts."""
+    found: list[Path] = []
+    if not source_root.is_dir():
+        return found
+    for current, dirs, files in os.walk(source_root):
+        dirs[:] = [d for d in dirs if d not in _SKIPPED_WALK_DIRS]
+        current_path = Path(current)
+        for filename in files:
+            if filename.endswith(".yaml"):
+                found.append(current_path / filename)
+    found.sort()
+    return found
+
+
 def _is_companion_service_yaml(filename: str) -> bool:
     """Mirror the runtime predicate for recursively loaded companion definitions."""
     return filename.endswith(("-setup.yaml", "-daemon.yaml", "-code.yaml"))
 
 
 def _top_level_yaml_name(path: Path) -> str | None:
+    st = path.stat()
+    return _top_level_yaml_name_cached(path, st.st_mtime_ns, st.st_size)
+
+
+@cache
+def _top_level_yaml_name_cached(path: Path, _modified: int, _size: int) -> str | None:
     for line in path.read_text(encoding="utf-8").splitlines():
         match = re.fullmatch(r"name:\s*['\"]?([^'\"#]+?)['\"]?\s*", line)
         if match:
@@ -288,6 +315,12 @@ def _top_level_yaml_name(path: Path) -> str | None:
 
 def _service_image_reference(path: Path) -> str | None:
     """Return the literal image or build reference declared by a service definition."""
+    st = path.stat()
+    return _service_image_reference_cached(path, st.st_mtime_ns, st.st_size)
+
+
+@cache
+def _service_image_reference_cached(path: Path, _modified: int, _size: int) -> str | None:
     text = path.read_text(encoding="utf-8")
     image = re.search(r"^image:\s*(\S+)\s*$", text, re.MULTILINE)
     if image:
@@ -336,7 +369,7 @@ def _service_inventory_for_root(repo_root: Path) -> dict[str, Path]:
                 _add_discovered_service(services, package_services, name, path)
 
         for path in sorted(
-            path for source_root in source_roots for path in source_root.rglob("*.yaml")
+            path for source_root in source_roots for path in _iter_yaml_files(source_root)
         ):
             if path in primary_paths or not _is_companion_service_yaml(path.name):
                 continue
@@ -405,9 +438,8 @@ def _resolve_repo_path(repo_root: Path, raw_path: str) -> tuple[Path | None, str
     return resolved_path, None
 
 
-def _markdown_anchor_exists(path: Path, anchor: str) -> bool:
-    if path.suffix.lower() not in {".md", ".markdown"}:
-        return True
+@cache
+def _markdown_slugs_cached(path: Path, _modified: int, _size: int) -> frozenset[str]:
     slugs: set[str] = set()
     slug_counts: dict[str, int] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
@@ -420,7 +452,14 @@ def _markdown_anchor_exists(path: Path, anchor: str) -> bool:
         slug_counts[base_slug] = occurrence + 1
         slug = base_slug if occurrence == 0 else f"{base_slug}-{occurrence}"
         slugs.add(slug)
-    return anchor in slugs
+    return frozenset(slugs)
+
+
+def _markdown_anchor_exists(path: Path, anchor: str) -> bool:
+    if path.suffix.lower() not in {".md", ".markdown"}:
+        return True
+    st = path.stat()
+    return anchor in _markdown_slugs_cached(path, st.st_mtime_ns, st.st_size)
 
 
 def _validate_evidence(
@@ -452,18 +491,30 @@ def _validate_evidence(
                 errors.append(f"{kind} {name!r}: evidence anchor does not exist: {evidence}")
 
 
-def _registry_core_claims(repo_root: Path) -> tuple[set[str], set[str]]:
+@cache
+def _registry_claims_cached(
+    key: tuple[tuple[Path, int, int], ...],
+) -> tuple[frozenset[str], frozenset[str]]:
     core_packages: set[str] = set()
     core_services: set[str] = set()
-    for relative_path in REGISTRY_RELATIVE_PATHS:
-        path = repo_root / relative_path
+    for path, _, _ in key:
         data = json.loads(path.read_text(encoding="utf-8"))
         for plugin_name, plugin in data.get("plugins", {}).items():
             if plugin.get("core") is True:
                 core_packages.add(_normalise_package_name(plugin["package"]))
                 if plugin.get("type") == "service":
                     core_services.add(plugin_name)
-    return core_packages, core_services
+    return frozenset(core_packages), frozenset(core_services)
+
+
+def _registry_core_claims(repo_root: Path) -> tuple[set[str], set[str]]:
+    key = tuple(
+        (path, (st := path.stat()).st_mtime_ns, st.st_size)
+        for relative_path in REGISTRY_RELATIVE_PATHS
+        for path in (repo_root / relative_path,)
+    )
+    pkgs, svcs = _registry_claims_cached(key)
+    return set(pkgs), set(svcs)
 
 
 def _validate_named_claim_bindings(

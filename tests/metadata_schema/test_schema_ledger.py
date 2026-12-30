@@ -8,9 +8,8 @@ from __future__ import annotations
 import copy
 import json
 import re
-from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -27,6 +26,9 @@ from phlo.metadata_schema.ledger import (
     schema_status,
     tables_exist,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class Database:

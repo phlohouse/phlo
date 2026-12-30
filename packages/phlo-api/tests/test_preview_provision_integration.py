@@ -9,7 +9,7 @@ import os
 import ssl
 import subprocess
 import time
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 import pyarrow as pa
@@ -32,6 +32,9 @@ from phlo_api import incidents
 from phlo_api.api import v1_query
 from phlo_api.observatory_api.v1_preview import execute_preview
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

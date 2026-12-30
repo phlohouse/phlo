@@ -18,8 +18,7 @@ Example:
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote_plus, urlencode
 
 from phlo.config.base import BaseConfig
@@ -28,6 +27,9 @@ from phlo.config.network import resolve_host
 from phlo.config.secrets import require_secret
 from phlo.config.tls import postgres_ssl_params
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class PostgresSettings(BaseConfig):

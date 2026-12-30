@@ -8,16 +8,18 @@ holds a part of the launch or the launch twice, and the next passes finish what 
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from itertools import count
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.orchestrators.wap import promotion
 from phlo.orchestrators.wap.launch import _evidence
 
 from phlo_dbos import wap
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 CATALOG_STEPS = (
     "get_branch_hash",

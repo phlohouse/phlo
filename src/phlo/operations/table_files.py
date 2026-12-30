@@ -7,9 +7,12 @@ with other packages, so everything about it travels in the folder.
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.interfaces import TableExport
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _TABLE = "table.json"
 _SCHEMA = "schema.arrow"

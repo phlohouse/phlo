@@ -6,7 +6,6 @@ import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from phlo.infrastructure.container_backend import project_compose_paths
@@ -14,6 +13,8 @@ from phlo.plugins.compose.secret_env import PROJECT_SECRETS_NAME
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 

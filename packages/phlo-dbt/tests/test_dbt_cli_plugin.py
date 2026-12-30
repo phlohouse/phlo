@@ -8,9 +8,9 @@ runs (never for compile or failed runs).
 
 from __future__ import annotations
 
-from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -18,6 +18,9 @@ from phlo.plugins.compose.secret_env import with_secret_env
 
 import phlo_dbt.settings as dbt_settings
 from phlo_dbt.cli_plugin import DbtCliPlugin, dbt_group
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_dbt_cli_plugin_metadata() -> None:

@@ -10,12 +10,11 @@ import re
 import shlex
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config_schema import parse_service_override
 from phlo.logging import get_logger
-from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose.artifacts import HOST_IDENTITY_LABEL, files_in, render_shared_gitignore
 from phlo.plugins.compose.env import (
     generate_env as _generate_env,
@@ -47,6 +46,9 @@ from phlo.plugins.discovery.internal_services import INTERNAL_LABEL
 from phlo.plugins.discovery.service_roles import RoleBinder
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.image_build import ImageBuildContribution
 
 logger = get_logger(__name__)
 

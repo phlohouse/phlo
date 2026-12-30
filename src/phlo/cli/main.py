@@ -6,38 +6,74 @@ Entry module for the phlo console script; imported by the phlo-mcp server and
 covered extensively by the CLI and integration test suites.
 """
 
+from __future__ import annotations
+
+import functools
 import os
 import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable
 from importlib.metadata import version
 from pathlib import Path
-from typing import NoReturn, cast
+from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 import click
 
 import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
-from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.commands import commands_cmd
-from phlo.cli.commands.doctor import doctor_cmd
-from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import COMMAND_LINE, LazyPhloGroup
 from phlo.cli.output import echo_json, is_interactive, json_envelope, json_option, user_error
 from phlo.cli.python_support import NEWEST_SUPPORTED
-from phlo.cli.templates.existing import put_project
-from phlo.cli.templates.models import TemplateMetadata, TemplateRenderContext
-from phlo.cli.templates.registry import get_template, missing_required_packages
-from phlo.cli.templates.registry import list_templates as get_project_templates
 from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS, ProjectStack
-from phlo.logging import get_logger, setup_logging
-from phlo.plugins.discovery._plugin_loading import discover_plugins
 
-logger = get_logger(__name__, service="phlo-cli")
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.cli.templates.models import TemplateMetadata
+
+
+class _LazyLogger:
+    """Defer importing phlo.logging (structlog + pydantic_settings) until first log call."""
+
+    __slots__ = ("_resolved",)
+
+    def __init__(self) -> None:
+        self._resolved: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        if self._resolved is None:
+            from phlo.logging import get_logger
+
+            self._resolved = get_logger(__name__, service="phlo-cli")
+        return getattr(self._resolved, name)
+
+
+logger = _LazyLogger()
+
+
+def _require_mutation_authorization_lazy(
+    command: str, *, when: Callable[[dict[str, Any]], bool] | None = None
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Defer importing authorization_wrappers (audit + logging) until the command runs."""
+
+    def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+        wrapped: Callable[..., Any] | None = None
+
+        @functools.wraps(func)
+        def runner(*args: Any, **kwargs: Any) -> Any:
+            nonlocal wrapped
+            if wrapped is None:
+                from phlo.cli.authorization_wrappers import require_mutation_authorization
+
+                wrapped = require_mutation_authorization(command, when=when)(func)
+            return wrapped(*args, **kwargs)
+
+        return runner
+
+    return decorator
 
 
 @click.group(cls=LazyPhloGroup, context_settings={"help_option_names": list(HELP_OPTION_NAMES)})
@@ -55,6 +91,8 @@ def cli(ctx: click.Context, no_color: bool) -> None:
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
     _refuse_below_the_project(ctx)
+    from phlo.logging import setup_logging
+
     setup_logging()
 
 
@@ -112,11 +150,20 @@ def help_cmd(ctx: click.Context, path: tuple[str, ...]) -> None:
 
 
 cli.add_command(help_cmd)
-cli.add_command(commands_cmd)
-cli.add_command(doctor_cmd)
-cli.add_command(support_group)
 
 _BUILTIN_COMMANDS = {
+    "commands": (
+        "phlo.cli.commands.commands:commands_cmd",
+        "List installed commands and their output, preview, and confirmation options.",
+    ),
+    "doctor": (
+        "phlo.cli.commands.doctor:doctor_cmd",
+        "Diagnose local phlo setup and service health.",
+    ),
+    "support": (
+        "phlo.cli.commands.support:support_group",
+        "Inspect the bundled, offline support contract.",
+    ),
     "assets": (
         "phlo.cli.commands.assets:assets_group",
         "List the project's assets, say their domain, and turn them off and on.",
@@ -272,6 +319,7 @@ cli.hidden_commands = frozenset({"approved"})
 
 
 def _load_cli_plugin_commands() -> None:
+    from phlo.plugins.discovery._plugin_loading import discover_plugins
     from phlo.plugins.discovery.registry import get_global_registry
 
     logger.debug("cli_plugin_discovery_started")
@@ -609,7 +657,7 @@ def _has_existing_content(project_dir: Path) -> bool:
 @click.option("--force", is_flag=True, help="Initialize in non-empty directory")
 @click.option("--list-templates", is_flag=True, help="List available project templates and exit.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
-@require_mutation_authorization("init", when=lambda params: not params.get("list_templates"))
+@_require_mutation_authorization_lazy("init", when=lambda params: not params.get("list_templates"))
 def init(
     project_name: str | None,
     template: str,
@@ -643,6 +691,8 @@ def init(
         phlo init shop --stack lake --object-store abfss://lake@acme.dfs.core.windows.net/phlo
     """
     if list_templates:
+        from phlo.cli.templates.registry import list_templates as get_project_templates
+
         items = [
             {
                 "name": item.metadata.name,
@@ -712,6 +762,8 @@ def init(
                 orchestrator=orchestrator,
                 wap=bool(wap),
             )
+            from phlo.cli.templates.existing import put_project
+
             notes = put_project(made, project_dir)
         next_steps = _with_object_store_steps(
             _render_next_steps(selected_template, orchestrator, stack), object_store
@@ -771,6 +823,9 @@ def init(
 
 def _template_choices(name: str) -> TemplateMetadata:
     """What the template needs where nobody chose; an unknown one is refused later."""
+    from phlo.cli.templates.models import TemplateMetadata
+    from phlo.cli.templates.registry import get_template
+
     try:
         return get_template(name).metadata
     except KeyError:
@@ -863,6 +918,10 @@ def _create_project_structure(
             object_store_for(object_store)
         except ValueError as exc:
             raise click.BadParameter(str(exc), param_hint="--object-store") from exc
+
+    from phlo.cli.templates.models import TemplateRenderContext
+    from phlo.cli.templates.registry import get_template, missing_required_packages
+    from phlo.cli.templates.registry import list_templates as get_project_templates
 
     try:
         selected_template = get_template(template)

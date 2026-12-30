@@ -14,12 +14,14 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.deploy.answers import answer
 
 from phlo_airflow import naming
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # Airflow's own record of the limits the hold replaced, by DAG.
 _LIMITS_VARIABLE = "phlo_deploy_held_dags"

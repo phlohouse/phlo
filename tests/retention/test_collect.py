@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -17,6 +17,9 @@ from phlo.retention.collect import (
     policies_from_project,
 )
 from phlo.retention.static import retention_declared
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 POLICY = RetentionPolicy("ts", timedelta(days=30))
 

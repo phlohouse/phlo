@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from mcp.server.mcpserver import MCPServer
-
-from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.run_analysis import (
     render_run_trace_tree as render_log_trace_tree_text,
 )
@@ -15,6 +12,11 @@ from phlo_mcp.run_analysis import (
     summarize_run_logs,
 )
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
+
+if TYPE_CHECKING:
+    from mcp.server.mcpserver import MCPServer
+
+    from phlo_mcp.api_client import Environment, PhloApiClient
 
 
 def _error_of(payload: Any) -> Any:

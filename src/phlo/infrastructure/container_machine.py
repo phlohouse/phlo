@@ -11,8 +11,10 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from phlo.infrastructure.container_backend import ContainerBackend
+if TYPE_CHECKING:
+    from phlo.infrastructure.container_backend import ContainerBackend
 
 _TIMEOUT_SECONDS = 15.0
 _BOOT_ID = "/proc/sys/kernel/random/boot_id"

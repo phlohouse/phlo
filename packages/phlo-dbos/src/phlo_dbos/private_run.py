@@ -15,17 +15,21 @@ from __future__ import annotations
 import sys
 import tempfile
 import uuid
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import PrivateRunResult
 from phlo.logging import get_logger
 from phlo.orchestrators.private_runs import answer_request, note_private_run, run_in_child
 
-from phlo_dbos.project import Project
 from phlo_dbos.settings import DbosSettings, get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from phlo.capabilities.interfaces import PrivateRunResult
+
+    from phlo_dbos.project import Project
 
 logger = get_logger(__name__)
 

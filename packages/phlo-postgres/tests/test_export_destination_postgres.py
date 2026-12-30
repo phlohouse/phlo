@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import datetime
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import psycopg2
 import pyarrow as pa
@@ -20,6 +19,10 @@ from phlo.capabilities.export_destinations import (
 from testcontainers.community.postgres import PostgresContainer
 
 from phlo_postgres.export_destination import PostgresTableDestination
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 pytestmark = pytest.mark.integration
 

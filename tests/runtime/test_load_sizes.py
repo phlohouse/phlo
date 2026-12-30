@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -17,6 +16,9 @@ from phlo.capabilities.registry import clear_all_capabilities, register_capabili
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, QueryEngineSpec
 from phlo.load_sizes import LoadSize, load_size_events, note, note_load
 from phlo.orchestrators.results import summarise_results
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # A Monday.
 START = datetime(2026, 9, 7, 6, tzinfo=UTC)

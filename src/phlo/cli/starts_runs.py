@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import functools
 import sys
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from phlo.cli.launcher_link import was_forwarded
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def starts_runs[**P, T](command: Callable[P, T]) -> Callable[P, T]:

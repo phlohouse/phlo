@@ -12,16 +12,18 @@ import contextlib
 import json
 import os
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.hostjobs import steps
 from phlo.hostjobs.kinds import KINDS, checked, shown, written
 from phlo.hostjobs.shared_folder import held_folder, read_file
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 REQUESTS = Path(".phlo") / "state" / "host-jobs"
 RECORDS = Path(".phlo") / "host-jobs"

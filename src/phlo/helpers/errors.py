@@ -10,11 +10,13 @@ instead of raising on the first item.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
 from contextlib import contextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloError, PhloIngestionError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def classify_exception(exc: Exception) -> str:

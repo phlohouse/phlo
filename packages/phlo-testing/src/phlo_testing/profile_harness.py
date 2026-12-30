@@ -32,11 +32,10 @@ import sys
 import time
 import urllib.parse
 import uuid
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import psycopg2
 import requests
@@ -64,6 +63,9 @@ from phlo_testing.harness_utils import (
     wait_for_tcp,
     write_file,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 BUNDLED_STACK_CORE_SERVICES = (
     "postgres",

@@ -8,9 +8,14 @@ command offers to add or remove them on their own.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import (
+    Mapping,  # noqa: TC003  # reason: evaluated by Pydantic when ToolCard is a BaseModel field
+)
 from dataclasses import dataclass, field
-from typing import Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 # What someone wants when they look for a tool: to look at data, bring it in, find it,
 # share it with programs, or run the lakehouse itself.

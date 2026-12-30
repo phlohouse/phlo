@@ -34,13 +34,15 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict, deque
-from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
 
 from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Mapping
 
 logger = get_logger(__name__)
 

@@ -7,11 +7,14 @@ and policy enforcement.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import AccessPolicy
 from phlo.plugins.base.plugin import Plugin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.capabilities.interfaces import AccessPolicy
 
 
 class GovernancePlugin(Plugin, ABC):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -11,6 +11,9 @@ from click.testing import CliRunner, Result
 from phlo.changes import live, records
 from phlo.cli.commands import assets, exports
 from phlo.descriptions import described
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ASSETS = """\
 from phlo.capabilities import AssetSpec, RunSpec, register_capability

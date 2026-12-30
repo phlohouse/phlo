@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import AssetCheckSpec, AssetSpec
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
     PluginMetadata,
     service_plugin_class,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.capabilities import AssetCheckSpec, AssetSpec
 
 KafkaServicePlugin = service_plugin_class(
     "KafkaServicePlugin",

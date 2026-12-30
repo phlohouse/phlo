@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import base64
 import re
-from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.hosts import BootFiles
 from phlo.config.network import HOSTED_VARIABLE
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 DATA = "/data"
 PROJECT = f"{DATA}/project"

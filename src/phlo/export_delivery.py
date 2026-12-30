@@ -20,10 +20,9 @@ set again (destinations make that safe).
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.export_destinations import (
     DeliveryFile,
@@ -41,8 +40,12 @@ from phlo.config.secret_references import (
     redact,
 )
 from phlo.config.secrets import MissingSecretError
-from phlo.helpers.artifacts import ArtifactManifest
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from phlo.helpers.artifacts import ArtifactManifest
 
 logger = get_logger(__name__)
 

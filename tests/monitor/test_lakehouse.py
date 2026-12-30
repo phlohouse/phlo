@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import httpx
@@ -11,6 +11,9 @@ import pytest
 
 from phlo.monitor import lakehouse
 from phlo.monitor.lakehouse import ApiError, ApiTarget, LakehouseApi, auth_headers, resolve_target
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Recorder:

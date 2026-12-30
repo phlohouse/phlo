@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import stat
 import warnings
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -25,6 +25,9 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.tls import TLS_SETUP_SERVICE, apply_tls, tls_services
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.security.advisor import AdvisorState
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 CORE = ("postgres", "minio", "nessie", "trino")
 

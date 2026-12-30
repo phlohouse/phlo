@@ -24,10 +24,9 @@ from __future__ import annotations
 import os
 import re
 import shutil
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from phlo.sql_portability import (
@@ -43,6 +42,9 @@ from phlo.sql_portability import (
 )
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 _SKIP_DIRS = frozenset(
     {

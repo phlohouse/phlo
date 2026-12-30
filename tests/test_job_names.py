@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -10,6 +10,9 @@ from phlo.capabilities.orchestrator_reads import OrchestratorAsset
 from phlo.descriptions import plan_job_words, project_jobs, read_descriptions
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.job_names import schedule_about, schedule_name, watch_about, watch_name
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DAILY = "schedule_0_6_*_*_*"
 

@@ -10,8 +10,8 @@ from __future__ import annotations
 import ast
 import importlib.util
 import subprocess
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -22,6 +22,9 @@ from phlo.cli.commands.plugin.scaffold import (
     create_plugin_package,
 )
 from phlo.plugins.discovery.service_manifest import plugin_service_definition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.core_regression
 

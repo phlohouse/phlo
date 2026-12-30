@@ -11,12 +11,14 @@ The full stack replaces this module's job with ``phlo run``.
 from __future__ import annotations
 
 import shutil
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dlt
 import pandas as pd
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def contract_columns(schema: type) -> dict[str, dict[str, Any]]:

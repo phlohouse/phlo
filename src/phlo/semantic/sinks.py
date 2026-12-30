@@ -10,10 +10,12 @@ the tool as it does through the phlo API.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.errors import SemanticError
+
+if TYPE_CHECKING:
+    from phlo.semantic.definitions import SemanticLayer
 
 
 class SemanticSinkUnavailable(SemanticError):

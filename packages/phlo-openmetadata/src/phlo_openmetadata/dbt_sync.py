@@ -21,13 +21,15 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.dbt_manifest import node_table
 from phlo.logging import get_logger
 
 from phlo_openmetadata.openmetadata import OpenMetadataColumn, OpenMetadataTable
-from phlo_openmetadata.settings import OpenMetadataSettings
+
+if TYPE_CHECKING:
+    from phlo_openmetadata.settings import OpenMetadataSettings
 
 logger = get_logger(__name__)
 

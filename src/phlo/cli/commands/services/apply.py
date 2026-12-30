@@ -8,14 +8,16 @@ that does not run is left alone; its next start reads the setting anyway.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
 from phlo.config.project import runs_without_containers
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def regenerate(config: dict[str, Any]) -> bool:

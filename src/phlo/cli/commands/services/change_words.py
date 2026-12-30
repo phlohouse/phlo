@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import click
 
-from phlo.cli.commands.services.change_plan import Part, ServiceChange
 from phlo.config.project_file import changed_names
+
+if TYPE_CHECKING:
+    from phlo.cli.commands.services.change_plan import Part, ServiceChange
 
 
 def describe(change: ServiceChange) -> None:

@@ -34,12 +34,14 @@ from __future__ import annotations
 
 import hashlib
 import threading
-from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.installed_packages import entry_points
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Sequence
 
 ENTRY_POINT_GROUP = "phlo.metadata_schema"
 LEDGER = "phlo.metadata_schema_migrations"

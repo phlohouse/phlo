@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import subprocess
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
-
-import pytest
+from typing import TYPE_CHECKING, Any
 
 from phlo.infrastructure.container_disk import DiskUse, SharedUse, read_disk_use
 from phlo.storage.places import folder_bytes, places
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 MB = 1_000_000
 

@@ -9,12 +9,15 @@ referenced key exists anywhere in the graph.
 
 from __future__ import annotations
 
-import logging as _logging
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.capabilities.external_refs import validate_external_asset_references
 from phlo.capabilities.specs import AssetSpec
+
+if TYPE_CHECKING:
+    import logging as _logging
 
 
 def _spec(key: str, *, deps: list[str] | None = None, metadata: dict | None = None) -> AssetSpec:

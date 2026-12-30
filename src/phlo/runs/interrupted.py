@@ -6,12 +6,16 @@ An orchestrator that knows better says so (``InterruptedRuns``).
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.interfaces import InterruptedRuns
 from phlo.logging import get_logger
-from phlo.runs.journal import RunSummary
-from phlo.runs.tree import RunTree
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.runs.journal import RunSummary
+    from phlo.runs.tree import RunTree
 
 logger = get_logger(__name__)
 

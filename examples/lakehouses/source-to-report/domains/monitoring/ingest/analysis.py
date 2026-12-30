@@ -10,15 +10,17 @@ This module is also what ``domains/youtube/ingest/plugin.py`` registers under
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
 
 from source_to_report import paths
 from source_to_report.domain import PERIOD_END
 from source_to_report.warehouse import Warehouse
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ANALYSIS_KEY = "air_quality_report"
 MART_KEYS = ["annual_station", "claims_checked", "days_over", "monthly_station", "station_coverage"]

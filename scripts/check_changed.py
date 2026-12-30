@@ -9,11 +9,16 @@ import shlex
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import select_ci
 
-_SCANS_THE_REPOSITORY = re.compile(r"\.r?glob\(")
+# Match tests that scan repository directories (ROOT/REPO_ROOT/project_root/DOCS/PACKAGES),
+# not unit tests calling tmp_path.glob(...) on ephemeral fixtures.
+_SCANS_THE_REPOSITORY = re.compile(
+    r"(?:ROOT|REPO_ROOT|PROJECT_ROOT|project_root|DOCS|PACKAGES|Path\(__file__\))[^\n]*\.r?glob\("
+)
 
 OBSERVATORY = "packages/phlo-observatory/src/phlo_observatory"
 EXAMPLE_LOCKS = ["make", "check-example-locks"]
@@ -163,10 +168,34 @@ def hook_commands(paths: set[str], root: Path = select_ci.ROOT) -> list[list[str
     return [command]
 
 
+def _run_planned(planned: list[list[str]], *, dry_run: bool, jobs: int) -> None:
+    if dry_run or jobs <= 1 or len(planned) <= 1:
+        for command in planned:
+            print("$ " + shlex.join(command), flush=True)
+            if not dry_run:
+                subprocess.run(command, cwd=select_ci.ROOT, check=True)
+        return
+    for command in planned:
+        print("$ " + shlex.join(command), flush=True)
+    with ThreadPoolExecutor(max_workers=min(jobs, len(planned))) as pool:
+        futures = [
+            pool.submit(subprocess.run, command, cwd=select_ci.ROOT, check=True)
+            for command in planned
+        ]
+        for future in futures:
+            future.result()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="origin/main")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="run independent checks concurrently (default: 1)",
+    )
     parser.add_argument(
         "--quick",
         action="store_true",
@@ -200,11 +229,11 @@ def main() -> None:
         ]
     # npm's own error for a missing install is a page of module paths.
     if selection["frontend"] and not (select_ci.ROOT / OBSERVATORY / "node_modules").is_dir():
-        planned.insert(0, ["make", "setup-js"])
-    for command in planned:
-        print("$ " + shlex.join(command), flush=True)
+        setup_cmd = ["make", "setup-js"]
+        print("$ " + shlex.join(setup_cmd), flush=True)
         if not args.dry_run:
-            subprocess.run(command, cwd=select_ci.ROOT, check=True)
+            subprocess.run(setup_cmd, cwd=select_ci.ROOT, check=True)
+    _run_planned(planned, dry_run=args.dry_run, jobs=args.jobs)
 
 
 if __name__ == "__main__":

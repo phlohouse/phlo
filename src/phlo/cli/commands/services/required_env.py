@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import yaml
@@ -20,8 +19,13 @@ from phlo.config.project_secrets import (
 )
 from phlo.logging import get_logger
 from phlo.plugins.compose.env import unsupported_env_settings
-from phlo.plugins.discovery.services import ServiceDefinition
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    from phlo.plugins.discovery.services import ServiceDefinition
 
 logger = get_logger(__name__)
 

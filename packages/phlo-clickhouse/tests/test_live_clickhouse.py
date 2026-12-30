@@ -7,11 +7,13 @@ the template pipeline. The rows must be queryable with ``phlo clickhouse``.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo_testing.live import LiveProject, live_project
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

@@ -6,15 +6,18 @@ import hashlib
 import io
 import json
 import tarfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.error import URLError
-from urllib.request import Request
 
 import pytest
 from phlo.exceptions import PhloCapabilitySetupError
 
 from phlo_transform import engine_download
 from phlo_transform.engine_download import download_engine
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from urllib.request import Request
 
 REPOSITORY = "registry.test/phlo/engine"
 

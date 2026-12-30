@@ -18,15 +18,17 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 from phlo.logging import get_logger
 
 from phlo_testing.mock_iceberg import MockIcebergCatalog
 from phlo_testing.mock_trino import MockTrinoResource
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @dataclass

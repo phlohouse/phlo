@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
@@ -21,6 +20,8 @@ from phlo.cli.output import json_envelope
 from phlo.exceptions import PhloError
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from phlo.application.personal_data import Suggestion
 
 

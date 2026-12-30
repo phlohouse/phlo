@@ -16,9 +16,8 @@ import sys
 import threading
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import process_test_support
 import pytest
@@ -39,6 +38,9 @@ from phlo_api.api.operation_controls import (
     resolve_idempotency_claim,
 )
 from phlo_api.errors import BackendUnavailableError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_operation_controls_import_does_not_require_posix_lock_module() -> None:

@@ -15,13 +15,16 @@ import signal
 import threading
 import time
 import uuid
-from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
 
 FOLDER = Path(".phlo") / "state" / "backfills"
 LOOK_SECONDS = 0.5

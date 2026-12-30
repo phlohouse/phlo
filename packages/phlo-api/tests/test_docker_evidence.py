@@ -7,15 +7,17 @@ import json
 import socketserver
 import subprocess
 import threading
-from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo_api.observatory_api import observatory_services as services
 from phlo_api.observatory_api.service_payloads import DockerPayloadError
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def container(name: str, state: str = "running", status: str = "Up", **labels: str) -> dict:

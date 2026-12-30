@@ -7,17 +7,20 @@ as custom SQL with identifiers and literals safely quoted.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from pandera.pandas import DataFrameModel
-from phlo.contracts import SLA
 from phlo.helpers.quality import freshness_rule_from_sla
 from phlo.helpers.sql import literal, quote_identifier
 
 from phlo_pandera.checks import FreshnessCheck, NullCheck, QualityCheck, UniqueCheck
 from phlo_pandera.checks_extra import CustomSQLCheck
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from pandera.pandas import DataFrameModel
+    from phlo.contracts import SLA
 
 
 def required_field_null_checks(

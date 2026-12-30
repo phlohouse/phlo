@@ -8,10 +8,14 @@ still current match any timestamp inside their range.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from typing import TYPE_CHECKING
 
-from phlo.helpers.partitions import PartitionScope
 from phlo.helpers.sql import literal, table_ref_sql, where_and
+
+if TYPE_CHECKING:
+    from datetime import date, datetime
+
+    from phlo.helpers.partitions import PartitionScope
 
 
 @dataclass(frozen=True, slots=True)

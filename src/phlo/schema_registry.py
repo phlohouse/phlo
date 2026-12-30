@@ -11,11 +11,9 @@ import json
 import os
 import threading
 import uuid
-from collections.abc import Generator
 from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema
@@ -24,6 +22,10 @@ from phlo.config.project_database import project_database_url
 from phlo.logging import get_logger
 from phlo.metadata_schema.ledger import SchemaStateError, ensure_current
 from phlo.project_records import keeps_records_in_a_file, open_records
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

@@ -17,10 +17,9 @@ Two things keep the lakehouse and its copies apart:
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Generator
 from contextlib import closing, contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.lake_copies import lake_copy_expired
 from phlo.capabilities.refs import is_try_ref
@@ -36,7 +35,11 @@ from phlo_ducklake.connection import (
     quote_identifier,
     quote_literal,
 )
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 logger = get_logger(__name__)
 

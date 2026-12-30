@@ -8,7 +8,10 @@ generative: it writes files and never registers the plugin itself.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _TYPE_TO_BASE_CLASS = {
     "source": "SourceConnectorPlugin",

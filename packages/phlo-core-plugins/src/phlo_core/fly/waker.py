@@ -9,10 +9,13 @@ from __future__ import annotations
 import os
 import sys
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
 from phlo_core.fly.api import TOKEN_VARIABLE, App, FlyError, wake_time
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 # Fly.io promises "about" an hour between two starts.
 SOON = timedelta(minutes=90)

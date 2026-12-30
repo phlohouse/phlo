@@ -11,14 +11,16 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Sequence
 from importlib.util import find_spec
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.ai_functions.in_models import ModelTexts, mentions_a_function
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # What dbt keeps as a query, so that it would run again for every reader.
 _NOT_SAVED = frozenset({"view", "materialized_view"})

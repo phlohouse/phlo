@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_a_missing_provider_file_is_an_error_not_a_skip(tmp_path: Path) -> None:

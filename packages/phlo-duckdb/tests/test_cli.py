@@ -5,12 +5,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
-from phlo.capabilities.interfaces import EngineAttachment
 
 from phlo_duckdb.cli import duckdb_group
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import EngineAttachment
 
 
 def test_query_prints_rows(attachment: EngineAttachment) -> None:

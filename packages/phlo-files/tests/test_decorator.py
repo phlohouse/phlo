@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import phlo
 import pytest
 from phlo.capabilities.specs import MaterializeResult
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
-from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_files import decorator
 from phlo_files.decorator import get_file_assets, row_engine
+
+if TYPE_CHECKING:
+    from pyiceberg.catalog.sql import SqlCatalog
 
 
 def run(key: str, tags: dict[str, str] | None = None) -> list:

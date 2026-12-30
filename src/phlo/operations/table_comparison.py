@@ -13,9 +13,10 @@ import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import TableExport
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import TableExport
 
 _PARTS = {
     "nulls": "the number of empty values",

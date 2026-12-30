@@ -13,10 +13,12 @@ import ctypes
 import re
 import threading
 import time
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import redact_sensitive_text
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 GRACE_SECONDS = 10.0
 

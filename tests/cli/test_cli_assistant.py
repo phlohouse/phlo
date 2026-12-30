@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -23,6 +22,9 @@ from phlo.capabilities.model_servers import LocalModel, ServerTooOldError
 from phlo.cli.commands import assistant as command
 from phlo.cli.commands import assistant_server as servers
 from phlo.config.project_secrets import read_project_secrets
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SMALL = LocalModel("small", "Small", "For DuckDB.", 5_000_000_000, 1, engines=("duckdb",))
 LARGE = LocalModel("large", "Large", "For all.", 6_000_000_000, 1)

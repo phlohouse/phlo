@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.orchestrators.wap.wait import RunEnded, WapOutcome
 from phlo.orchestrators.wap.wait import wait_for_wap_outcome as _wait_for_report
@@ -18,6 +18,9 @@ from phlo.wap_evidence import WapEvidence
 
 from phlo_dagster.operations import get_run_status
 from phlo_dagster.settings import get_process_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 __all__ = ["WapEvidence", "WapOutcome", "wait_for_wap_outcome"]
 

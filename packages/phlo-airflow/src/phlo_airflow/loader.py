@@ -16,12 +16,14 @@ project's ``PHLO_DOMAINS_PATH`` folder (``domains`` when it is not set).
 from __future__ import annotations
 
 import os
-from collections.abc import MutableMapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import MutableMapping
 
 logger = get_logger(__name__)
 

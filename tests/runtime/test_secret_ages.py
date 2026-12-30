@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.config import project_secrets as store
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.secret_ages import RECORD, secret_ages, set_secret_ages
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

@@ -8,9 +8,11 @@ are rejected here. Violations raise ValueError before any client is built.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 APACHE_ICEBERG_COMPATIBILITY_TARGET = "1.11"
 COMPATIBILITY_TARGET = f"apache-iceberg-{APACHE_ICEBERG_COMPATIBILITY_TARGET}"

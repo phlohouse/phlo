@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -25,6 +23,10 @@ from phlo.operations.stack_move import (
     new_record,
 )
 from phlo.upgrade.engine import CommandResult
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+    from pathlib import Path
 
 EDIT = StackEdit(settings=[FileChange("phlo.yaml", "old", "new")], pyproject="new packages")
 START = "services start --ready-timeout 300"

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import pytest
@@ -17,6 +16,9 @@ from phlo.cli.commands.services.reset import reset_cmd
 from phlo.cli.commands.services.restart import restart_cmd
 from phlo.cli.commands.services.stop import stop_cmd
 from phlo.runs import journal, live, now, render
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Shown = Callable[..., str]
 

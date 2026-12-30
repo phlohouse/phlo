@@ -7,14 +7,16 @@ through one helper surface.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.runtime import resolve_runtime_ref
 from phlo.exceptions import PhloConfigError
 from phlo.helpers._common import OperationSummary, active_capability, coerce_int
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 
 @dataclass(frozen=True, slots=True)

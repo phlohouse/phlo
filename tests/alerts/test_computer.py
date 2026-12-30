@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo.alerts import computer
 from phlo.alerts.computer import computer_events
 from phlo.hostjobs.health import Disk, Health, HealthMark, Machine, Memory, Processor, keep_health
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 GB = 1024**3
 NOW = datetime.now(UTC)

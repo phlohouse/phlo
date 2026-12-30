@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -18,6 +18,9 @@ from phlo.hostjobs import helper as helper_module
 from phlo.hostjobs import kinds, steps, store
 from phlo.hostjobs.going import how_far
 from phlo.hostjobs.helper import Helper
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

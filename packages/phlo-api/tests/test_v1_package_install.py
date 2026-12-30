@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.operations.journal_store import FileOperationJournalStore
@@ -10,6 +10,9 @@ from security_test_support import authenticated_client
 
 from phlo_api.api.continuity import JOURNAL_DIR_ENV
 from phlo_api.observatory_api import package_install
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PLAN = "/api/v1/admin/packages/openmetadata/install-plan"
 APPLY = "/api/v1/admin/packages/openmetadata/install"

@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
-from collections.abc import Callable
 from dataclasses import asdict, replace
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from phlo.capabilities.specs import NormalizedSchema, SchemaChange, SchemaMigrationPlan
 from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
@@ -23,6 +22,9 @@ from phlo.schema_migration.planning import (
     is_lossless_widening,
     plan_schema_migration,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

@@ -69,10 +69,12 @@ import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from phlo.config.query_auth import QUERY_AUTH_ENV
-from phlo.plugins.discovery._service_definition import ServiceDefinition
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 IDENTITIES_CONFIG = "phlo-query-identities"
 CLIENT_SECRET_CONFIG = "phlo-query-sign-in-secret"

@@ -8,11 +8,13 @@ A table dropped with ``SYNC`` is gone at once, and never shows here.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.capabilities.interfaces import DroppedTable, TableNameTaken
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable, Iterator
 
 _DELAY = (
     "SELECT toInt64(value) FROM system.server_settings "

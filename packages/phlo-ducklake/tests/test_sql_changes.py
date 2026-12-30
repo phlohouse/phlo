@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -15,7 +15,11 @@ from phlo_duckdb import access_policies, engine
 from phlo_duckdb.writes import DuckDBSqlWrite
 
 from phlo_ducklake.connection import lake_attachment
-from phlo_ducklake.resource import DuckLakeResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo_ducklake.resource import DuckLakeResource
 
 SCHEMA = pa.schema([pa.field("id", pa.int64()), pa.field("name", pa.string())])
 

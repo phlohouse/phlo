@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import time
-from collections.abc import Collection, Iterable, Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import yaml
@@ -19,6 +17,10 @@ from phlo.infrastructure.container_activity import ContainerActivity
 from phlo.logging import get_logger
 from phlo.runs.recorder import Asked
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Sequence
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

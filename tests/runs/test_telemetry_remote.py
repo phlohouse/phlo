@@ -8,14 +8,16 @@ import sys
 import textwrap
 import threading
 import time
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo import telemetry, telemetry_remote
 from phlo.telemetry_remote import DetachedDrain, detach_remote_drains
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 CRITICAL = "critical"
 

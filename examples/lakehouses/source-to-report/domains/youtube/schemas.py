@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pandera.pandas as pa
-from pandera.typing import Series
 
 from source_to_report.youtube import FORMATS
+
+if TYPE_CHECKING:
+    from pandera.typing import Series
 
 
 class VideoSchema(pa.DataFrameModel):

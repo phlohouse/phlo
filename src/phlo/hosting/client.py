@@ -9,15 +9,17 @@ import subprocess
 import tempfile
 import time
 import uuid
-from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 from phlo.capabilities.hosts import HostError, HostPlan, Progress, ProjectHost
 from phlo.deploy.answers import last_json
 from phlo.hosting import machine, relay
 from phlo.runs.code_version import git
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+    from pathlib import Path
 
 _READY_SECONDS = 600.0
 _LOOK_SECONDS = 3.0

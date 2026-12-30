@@ -14,12 +14,14 @@ skipped, because that stack holds no data for them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.installed_packages import entry_points
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+    from pathlib import Path
 
 ENTRY_POINT_GROUP = "phlo.upgrade_migrations"
 

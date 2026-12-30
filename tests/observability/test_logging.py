@@ -9,8 +9,7 @@ from __future__ import annotations
 import logging
 import sys
 from io import StringIO
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import structlog
@@ -29,6 +28,9 @@ from phlo.logging import (
     suppress_log_routing,
 )
 from tests.support import RecordingBus
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.core_regression
 

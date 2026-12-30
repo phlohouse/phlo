@@ -21,11 +21,9 @@ import contextlib
 import json
 import os
 import statistics
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.infrastructure.container_activity import ContainerActivity, ContainerDetail
 from phlo.orchestrators.selection import runs_in_container
@@ -34,6 +32,10 @@ from phlo.runs.diff import _amount, _measure_name, _outside, _was, facts_of
 from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import SETTLES_AFTER, SILENT_AFTER, short_run_id
 from phlo.runs.tree import RunTree, build_run_tree
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 DEFAULT_WINDOW = timedelta(hours=1)
 # Earlier good runs a number is compared with, and how few make a range.

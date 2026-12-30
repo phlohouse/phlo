@@ -22,11 +22,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, NoReturn
+from typing import TYPE_CHECKING, Any, NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -57,6 +56,9 @@ from golden_path_common import (  # noqa: E402
     wait_for_tcp,
     write_file,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _COMMON_PORTS = {
     3000: "Dagster",

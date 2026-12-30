@@ -8,7 +8,7 @@ actions, resource filtering, and explain parity with is_allowed.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -30,6 +30,9 @@ from phlo.exceptions import PhloConfigError
 from phlo.identity.bridge import create_regulated_bridge
 from phlo.rbac.models import CanonicalRBAC, PoliciesConfig, RolesConfig
 from tests.support import reset_capability_test_state
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.core_regression
 

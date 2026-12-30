@@ -8,11 +8,13 @@ that gathers facts and renders the report lives in
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
 
 # PHLO_ENVIRONMENT values that mean a developer's own stack.
 DEVELOPMENT_ENVIRONMENTS = frozenset({"", "dev", "development", "local", "test"})

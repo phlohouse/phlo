@@ -7,8 +7,12 @@ directory.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
-from phlo_testing.non_versioned_profile_harness import NonVersionedProfileHarness
+
+if TYPE_CHECKING:
+    from phlo_testing.non_versioned_profile_harness import NonVersionedProfileHarness
 
 pytestmark = pytest.mark.integration
 

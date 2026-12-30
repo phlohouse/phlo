@@ -12,12 +12,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.description_files import PlannedFile, WordsFor
 
 

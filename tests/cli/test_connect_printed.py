@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -22,6 +21,9 @@ from phlo.connect import (
 from phlo.connect.model import RecipeField, secret_ref
 from phlo.connect.plan import ClientEntry
 from phlo.secret_rotation import RotationError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 Shown = Callable[..., str]
 

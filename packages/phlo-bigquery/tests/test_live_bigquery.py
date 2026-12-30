@@ -9,10 +9,9 @@ so Sling sends Parquet (``sling: {format: parquet}``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
-from phlo_testing.live import LiveProject
 from phlo_testing.warehouse_emulators import BIGQUERY_PROJECT, service_account_key
 from phlo_testing.warehouse_emulators.round_trip import (
     EXPORT_SCHEMA,
@@ -21,6 +20,11 @@ from phlo_testing.warehouse_emulators.round_trip import (
     WarehouseRoundTrip,
     warehouse_project,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

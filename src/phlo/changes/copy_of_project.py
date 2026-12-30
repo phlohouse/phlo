@@ -6,14 +6,18 @@ import contextlib
 import os
 import shutil
 import tempfile
-from collections.abc import Generator, Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.changes.model_files import checked_path, prepare
-from phlo.changes.records import Change
 from phlo.config.project_file import PROJECT_FILE, project_file_names
 from phlo.config.workspace_files import WORKSPACE_FILE, workspace_file_names
 from phlo.project_layout import DOMAINS
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
+
+    from phlo.changes.records import Change
 
 _LEFT_BEHIND = shutil.ignore_patterns("__pycache__", ".git", "node_modules", ".venv")
 

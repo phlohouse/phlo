@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from unittest.mock import MagicMock
 
 import pytest
@@ -17,6 +16,9 @@ from phlo.orchestrators.wap.promotion import write_wap_report
 from phlo.wap_discard import WapDiscards
 from phlo.wap_evidence import WapEvidence
 from phlo.wap_settle import WapSettlements
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
 BRANCH = "pipeline-run-r1"

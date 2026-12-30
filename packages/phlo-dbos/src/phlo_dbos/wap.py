@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -34,6 +33,8 @@ from phlo.run_evidence.reconciliation import RunLookupOutcome, RunObservation
 from phlo_dbos.locks import acquire_within
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+
     from phlo.orchestrators.wap.serial import QueuedLaunch
     from phlo.orchestrators.wap.wait import WapOutcome
 

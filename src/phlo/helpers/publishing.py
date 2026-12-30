@@ -8,12 +8,14 @@ operation raise rather than being skipped.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.governance.surface import GovernanceWarning
 from phlo.helpers._common import active_capability
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def resolve_publish_target(name: str | None = None) -> Any:

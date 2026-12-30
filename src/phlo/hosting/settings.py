@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.hosts import HostError, HostPlan, ProjectHost
 from phlo.config.project import load_project_model
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def known_hosts() -> dict[str, ProjectHost]:

@@ -9,13 +9,17 @@ catalogue is asked for its types and the values are converted.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
-
-import duckdb
+from typing import TYPE_CHECKING
 
 from phlo_ducklake.connection import lake_connection, quote_identifier
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    import duckdb
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 PREFIX = "ducklake_inlined_"
 _LIST = "ducklake_inlined_data_tables"

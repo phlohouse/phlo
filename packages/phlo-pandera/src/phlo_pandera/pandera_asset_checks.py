@@ -54,13 +54,11 @@ from __future__ import annotations
 
 import contextlib
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import pandera.errors
 from pandera.engines import pandas_engine
-from pandera.pandas import DataFrameModel
 from phlo.capabilities.specs import CheckResult
 from phlo.logging import get_logger
 from phlo.operations.parquet_validation import (
@@ -72,6 +70,11 @@ from phlo.operations.parquet_validation import (
 
 from phlo_pandera.contract import PANDERA_CONTRACT_CHECK_NAME, QualityCheckContract
 from phlo_pandera.severity import severity_for_pandera_contract
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from pandera.pandas import DataFrameModel
 
 logger = get_logger(__name__)
 

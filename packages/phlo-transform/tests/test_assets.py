@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities import CheckResult, EngineSession, MaterializeResult
@@ -30,6 +30,9 @@ from phlo_transform.assets import (
 from phlo_transform.binary import Invocation
 from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import WorkspaceTest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 MODELS = ("stg_orders", "orders")
 

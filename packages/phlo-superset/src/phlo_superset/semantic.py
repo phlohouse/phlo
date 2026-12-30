@@ -21,15 +21,17 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 import sqlglot
 from phlo.semantic.compiler import SemanticDataset, build_dataset
-from phlo.semantic.definitions import SemanticLayer
 from phlo.semantic.sinks import SemanticPublishReport, SemanticSinkUnavailable
 
 from phlo_superset.settings import get_settings
+
+if TYPE_CHECKING:
+    from phlo.semantic.definitions import SemanticLayer
 
 MARKER = "phlo_semantic_model"
 METRICS_MARKER = "phlo_semantic_metrics"

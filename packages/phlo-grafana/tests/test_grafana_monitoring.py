@@ -7,13 +7,16 @@ dashboard files are skipped.
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities import LogReader, MonitoringLinks
 
 from phlo_grafana.monitoring import GrafanaMonitoringSource, GrafanaResourceProvider
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

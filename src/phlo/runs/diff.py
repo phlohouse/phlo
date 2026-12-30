@@ -12,15 +12,18 @@ become the definition of normal.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.runs import journal, services
-from phlo.runs.code_version import CodeVersion
 from phlo.runs.duration import duration
 from phlo.runs.tree import Node, RunTree, build_run_tree
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
+
+    from phlo.runs.code_version import CodeVersion
 
 HISTORY_RUNS = 10
 

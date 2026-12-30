@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo_dagster import event_source as dagster_events
@@ -12,6 +12,9 @@ from test_v1_branches import branch_api as branch_api
 
 from phlo_api.api import v1_branches, v1_jobs, v1_wap
 from phlo_api.errors import BackendUnavailableError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _run(logical_id: str, location: str = "prod_loc", **overrides):

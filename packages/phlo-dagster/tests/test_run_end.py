@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 import pytest
 from dagster._core.definitions.reconstruct import ReconstructableJob
 
 from phlo_dagster import run_end
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Read by the op, also in the multiprocess executor's step subprocesses.
 _FAILS = "PHLO_TEST_RUN_END_FAILS"

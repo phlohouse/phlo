@@ -12,9 +12,12 @@ from __future__ import annotations
 
 import contextlib
 import ssl
-from collections.abc import Mapping
+from typing import TYPE_CHECKING
 
 from phlo.config.env import load_project_env, resolve_project_root
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 TLS_ENABLED_ENV = "PHLO_TLS_ENABLED"
 TLS_CA_FILE_ENV = "PHLO_TLS_CA_FILE"

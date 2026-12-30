@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
+
 from phlo.security.backend_readiness import BackendReadinessResult, BackendReadinessState
 
 from phlo_minio import security_readiness
 from phlo_minio.security_readiness import MinioReadinessProvider
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_without_a_managed_policy_path_readiness_is_not_applicable(

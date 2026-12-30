@@ -16,9 +16,11 @@ Core owns what a connection *is*; nothing here names a type.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 class ConnectionUnavailable(RuntimeError):

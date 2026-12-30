@@ -17,10 +17,9 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import sys
-from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -31,6 +30,9 @@ from phlo.cli.output import json_envelope, only_looks
 from phlo.config.project_file import changed_names, read_project_document, write_project_document
 from phlo.connect.model import ConnectEndpoint, fill_secrets
 from phlo.connect.plan import ClientEntry, ConnectPlan, connect_plan
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 _CATEGORY_TITLES = {"bi": "BI tools", "sql": "SQL clients", "engine": "Engines"}
 _SIGN_IN = {

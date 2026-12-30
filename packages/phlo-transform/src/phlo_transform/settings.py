@@ -7,12 +7,15 @@ follow the ``PHLO_TRANSFORM_*`` prefix used by the CLI itself.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.env import load_project_env, resolve_project_root
 from phlo.exceptions import PhloCapabilitySetupError
 from pydantic import AliasChoices, Field, ValidationError, field_validator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class TransformSettings(BaseConfig):

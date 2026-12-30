@@ -18,10 +18,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import click
 from rich.text import Text
@@ -41,6 +40,9 @@ from phlo.plugins.discovery.service_manifest import (
     plugin_service_definition,
 )
 from phlo.plugins.discovery.services import ServiceDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

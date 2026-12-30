@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import inspect
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -23,6 +22,9 @@ from phlo.exceptions import PhloConfigError
 from phlo_clickhouse import read_only
 from phlo_clickhouse.resource import STAGING_PREFIX, ClickHouseResource
 from phlo_clickhouse.schema_migrator import ClickHouseSchemaMigrator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _FakeClickHouseClient:

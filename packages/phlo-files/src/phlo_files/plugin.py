@@ -7,11 +7,8 @@ orchestrator. Both are found through phlo's plugin entry points.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import PipelineWizardContribution
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
 from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
@@ -20,6 +17,12 @@ from phlo.plugins.base import (
     PipelineFinding,
     PluginMetadata,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.capabilities import PipelineWizardContribution
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, PipelineAuthoringSpec
 
 _METADATA = PluginMetadata(
     name="files",

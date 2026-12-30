@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from .canvas import INK, MUTED, TONES, Diagram
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 DRAWINGS: dict[str, Callable[[], Diagram]] = {}
 

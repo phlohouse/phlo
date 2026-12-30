@@ -12,10 +12,13 @@ published version.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVICE_DOCKERFILES = sorted(REPO_ROOT.glob("packages/*/src/*/Dockerfile"))

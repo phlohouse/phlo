@@ -9,9 +9,8 @@ first run fails with the same message if it is not.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.exceptions import PhloConfigError
 from phlo.plugins.base import IngestionPipeline, PipelineFinding
@@ -19,6 +18,9 @@ from phlo.plugins.base import IngestionPipeline, PipelineFinding
 from phlo_files.locations import _local_path, scheme_of
 from phlo_files.secrets import SecretLookup, references
 from phlo_files.source import FilesSource
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 def check_files_pipeline(pipeline: IngestionPipeline) -> list[PipelineFinding]:

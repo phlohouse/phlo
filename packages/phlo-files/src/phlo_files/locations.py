@@ -19,16 +19,18 @@ import os
 import posixpath
 import re
 import ssl
-from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 from phlo.exceptions import PhloConfigError
 
 from phlo_files.secrets import SecretLookup, project_root
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping, Sequence
 
 FSSPEC_SCHEMES = {
     "file": "file",

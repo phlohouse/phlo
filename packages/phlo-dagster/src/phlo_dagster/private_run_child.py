@@ -8,15 +8,17 @@ from __future__ import annotations
 
 import sys
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
 from phlo.orchestrators.private_runs import answer_request, note_private_run
 
 from phlo_dagster.private_run import ASSET_ERRORS_METADATA
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
 
 logger = get_logger(__name__)
 

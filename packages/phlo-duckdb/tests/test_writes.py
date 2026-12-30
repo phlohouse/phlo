@@ -7,11 +7,10 @@ import json
 import threading
 import time
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
-from phlo.capabilities.interfaces import EngineAttachment
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryInvalid,
     ReadOnlyQueryLimitExceeded,
@@ -26,6 +25,9 @@ from phlo_duckdb import access_policies, engine
 from phlo_duckdb.plugin import DuckDBResourceProvider
 from phlo_duckdb.sessions import Session, bounded
 from phlo_duckdb.writes import DuckDBSqlWrite
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import EngineAttachment
 
 
 def _change(sql: str, seconds: float = 20, **options: Any) -> int | None:

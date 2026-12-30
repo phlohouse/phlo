@@ -6,9 +6,9 @@ replacement ordering and rollback guarantees of lifecycle-aware registration.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,6 +20,9 @@ from phlo.plugins import (
     discover_plugins,
 )
 from phlo.plugins.discovery import get_global_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.core_regression
 

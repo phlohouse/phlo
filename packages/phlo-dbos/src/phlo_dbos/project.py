@@ -13,8 +13,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from graphlib import TopologicalSorter
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec, RunGroupSpec
 from phlo.exceptions import PhloConfigError
@@ -24,6 +23,9 @@ from phlo.orchestrators.grouping import group_asset_specs
 from phlo.orchestrators.partition_keys import DAILY_START_DATE
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.results import checks_by_asset
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _RUN_NAMESPACE = uuid.UUID("5b0c2c4e-3a0f-4a53-9a63-0f6f0a9d6c11")
 

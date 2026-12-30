@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import dagster as dg
 import phlo.alerts as alerts
@@ -19,6 +19,9 @@ from phlo.config.project import clear_config_cache
 from phlo_dagster.adapter import CRON_SENSOR_NAME, DagsterOrchestratorAdapter
 from phlo_dagster.alerts_sensor import phlo_alerts_sensor
 from phlo_dagster.load_history import _record
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Recorder:

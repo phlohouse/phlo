@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Iterable, Mapping, Sequence
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from phlo.capabilities.interfaces import HeldProject
 from phlo.deploy.engine import Deployment
 from phlo.deploy.hold import current_hold
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+    from pathlib import Path
+
+    from phlo.capabilities.interfaces import HeldProject
 
 ASSET = """import pandera.pandas as pa
 import phlo

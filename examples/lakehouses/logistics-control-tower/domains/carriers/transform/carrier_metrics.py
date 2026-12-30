@@ -18,15 +18,19 @@ Asset-name collision resolution
 from __future__ import annotations
 
 import tempfile
-from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import dagster as dg
 import pandas as pd
 import pandera.pandas as pa
-from pandera.typing import Series
 
 from domains.shared.schemas import CarrierEventSchema
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 SOURCE_TABLES = ("raw.carrier_events_atlas", "raw.carrier_events_corsair")
 UNIFIED_TABLE = "raw.carrier_events"

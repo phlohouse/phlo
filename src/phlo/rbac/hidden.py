@@ -9,9 +9,7 @@ whoever it does not name sees what they saw before.
 from __future__ import annotations
 
 import copy
-from collections.abc import Callable, Iterable, Iterator
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.project_file import (
     ACCESS_TABLES,
@@ -24,6 +22,10 @@ from phlo.rbac.refused import AccessRefused
 from phlo.rbac.statements import HiddenChange, Mask, NotPersonal, Who
 from phlo.security.access_policy import KEY, parse_access_policies
 from phlo.security.not_personal import NOT_PERSONAL_KEY, parse_not_personal
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator
+    from pathlib import Path
 
 _Entry = dict[str, Any]
 # A role or a person, such as ("roles", "analyst").

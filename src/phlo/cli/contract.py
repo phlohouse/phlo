@@ -22,16 +22,17 @@ import os
 import re
 import sys
 import tempfile
-from collections.abc import Callable, Generator, Sequence
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from weakref import WeakSet
 
 import click
 
 from phlo.cli.output import json_envelope, user_error
 from phlo.cli.unreachable import unreachable
-from phlo.config.secrets import MissingSecretError
 from phlo.hostjobs.lines import JSON_LINES_ENV
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Sequence
 
 _CONFIGURED_COMMANDS: WeakSet[click.Command] = WeakSet()
 _GLOBAL_OPTION_COMMANDS: WeakSet[click.Command] = WeakSet()
@@ -533,14 +534,6 @@ class _InvocationBoundary(click.Command):
     def invoke(self, ctx: click.Context) -> Any:
         try:
             return super().invoke(ctx)
-        except MissingSecretError as exc:
-            # A project that was never initialised, or lost a credential: say how to fix it.
-            raise user_error(
-                f"{exc.name} is not set",
-                details=[f"Set it with `phlo secrets set {exc.name}`, or in the environment."],
-                run="phlo services init",
-                reason_code="missing_secret",
-            ) from exc
         except (click.Abort, KeyboardInterrupt, EOFError):
             # Cancelling is not a failure: say so plainly and exit 130 like other
             # programs stopped by Ctrl+C. Machine output reports it in its envelope.
@@ -549,6 +542,16 @@ class _InvocationBoundary(click.Command):
             click.echo("Cancelled.", err=True)
             ctx.exit(CANCELLED_EXIT_CODE)
         except Exception as exc:
+            secrets_mod = sys.modules.get("phlo.config.secrets")
+            missing_cls = getattr(secrets_mod, "MissingSecretError", None)
+            if missing_cls is not None and isinstance(exc, missing_cls):
+                # A project that was never initialised, or lost a credential: say how to fix it.
+                raise user_error(
+                    f"{exc.name} is not set",
+                    details=[f"Set it with `phlo secrets set {exc.name}`, or in the environment."],
+                    run="phlo services init",
+                    reason_code="missing_secret",
+                ) from exc
             if ctx.parent is None and (said := unreachable(exc)) is not None:
                 raise said from exc
             raise

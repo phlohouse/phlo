@@ -10,13 +10,12 @@ Both are found through phlo's plugin entry points.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import ObjectStoreAddressing, ObjectStoreUnreachable, S3Access
 from phlo.config.secrets import require_secret
-from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint, secret_ref
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 
@@ -29,6 +28,9 @@ from phlo_s3.settings import (
     generate_provides,
     selected,
 )
+
+if TYPE_CHECKING:
+    from phlo.connect.context import ConnectContext
 
 S3ServicePlugin = service_plugin_class(
     "S3ServicePlugin",

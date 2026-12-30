@@ -18,14 +18,16 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import anyio
 import httpx
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _DEFAULT_API_BASE_URL = "http://127.0.0.1:4000"
 _DEFAULT_DAGSTER_URL = "http://127.0.0.1:3000/graphql"

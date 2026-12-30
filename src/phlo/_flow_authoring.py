@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Callable, Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetSpec, MaterializeResult, RunSpec
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.references import LogicalRelation
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 AssetDependency = str | LogicalRelation
 

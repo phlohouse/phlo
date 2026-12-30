@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -28,6 +27,9 @@ from phlo.operations.stack_move import (
     new_record,
     require_uv_project,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def project_stack(root: Path) -> ProjectStack:

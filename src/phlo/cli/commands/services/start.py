@@ -11,7 +11,6 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Collection, Sequence
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
@@ -87,7 +86,7 @@ from phlo.project_layout import refuse_old_layout
 from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
-    pass
+    from collections.abc import Collection, Sequence
 
 logger = get_logger(__name__)
 

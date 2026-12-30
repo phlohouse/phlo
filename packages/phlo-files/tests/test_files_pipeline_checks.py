@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.pipeline_validation import check_pipeline_file
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _write(root: Path, body: str) -> Path:

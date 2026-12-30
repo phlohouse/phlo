@@ -53,7 +53,7 @@ Example:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaChange, SchemaMigrationPlan
 from phlo.hooks.emitters import SchemaMigrationEventContext, SchemaMigrationEventEmitter
@@ -67,8 +67,6 @@ from phlo.schema_migration.planning import (
     plan_schema_migration,
 )
 from pyiceberg.expressions import IsNull
-from pyiceberg.table import Table
-from pyiceberg.table.update.schema import UpdateSchema
 from pyiceberg.types import (
     BinaryType,
     BooleanType,
@@ -86,6 +84,10 @@ from pyiceberg.types import (
 
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.settings import get_settings
+
+if TYPE_CHECKING:
+    from pyiceberg.table import Table
+    from pyiceberg.table.update.schema import UpdateSchema
 
 logger = get_logger(__name__)
 

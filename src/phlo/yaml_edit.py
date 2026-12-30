@@ -7,16 +7,18 @@ only that. A file they cannot change that way is refused, never rewritten.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from textwrap import indent
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml, yaml_line
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
 
 Step = str | int
 

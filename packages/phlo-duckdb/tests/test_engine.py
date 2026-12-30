@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import os
-from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import duckdb
 import pytest
@@ -31,6 +30,9 @@ from phlo_duckdb.engine import (
     open_connection,
     setup_statements,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 def test_attach_sql_quotes_values_and_skips_false_options() -> None:

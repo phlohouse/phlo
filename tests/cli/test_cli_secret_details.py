@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -18,6 +17,9 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.secret_ages import secret_ages, set_secret_ages
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.secret_readers import readers_of_containers
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LONG_AGO = "2026-01-01T00:00:00+00:00"
 CODE = [{"source": "phlo-project-secrets", "target": "/run/secrets/x"}]

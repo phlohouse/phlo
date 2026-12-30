@@ -9,8 +9,7 @@ can resolve it without importing this package directly.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from jsonschema import ValidationError, validate
 from phlo.capabilities import SettingsStoreSpec
@@ -25,6 +24,9 @@ from phlo.plugins.observatory_settings import (
 )
 
 from phlo_postgres.settings import get_settings as get_postgres_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

@@ -12,11 +12,13 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 
 from phlo._attempt import attempt_from_tags
 from phlo._correlation import resolve_project_identity
-from phlo.capabilities.support import CapabilitySupport
+
+if TYPE_CHECKING:
+    from phlo.capabilities.support import CapabilitySupport
 
 
 @dataclass(frozen=True, slots=True)

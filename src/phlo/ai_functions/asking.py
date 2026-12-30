@@ -7,15 +7,18 @@ import json
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.ai_functions.answers import AnswerStore
-from phlo.ai_functions.calls import Asked
 from phlo.asks import AskStore, month_start
 from phlo.assistant import Assistant, read_object
 from phlo.capabilities.model_providers import ModelQuestion, ModelTurn, ModelUnavailable
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.ai_functions.calls import Asked
 
 _AT_ONCE = 4
 _TOLD_EVERY = 0.5

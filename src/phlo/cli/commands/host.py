@@ -13,7 +13,6 @@ import secrets
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -25,6 +24,8 @@ from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, has_terminal, json_option, report, user_error
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from phlo.capabilities.hosts import HostPlan, HostState
     from phlo.hosting.client import HostedProject, Version
 

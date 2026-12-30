@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base import IngestionPipeline, PipelineFinding
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _SNAKE_CASE = re.compile(r"^[a-z_][a-z0-9_]*$")
 

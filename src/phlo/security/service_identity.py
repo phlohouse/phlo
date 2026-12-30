@@ -27,17 +27,19 @@ import json
 import os
 import stat
 import time
-from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import uuid4
 
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
 
 logger = get_logger(__name__)
 

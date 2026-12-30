@@ -9,10 +9,14 @@ nullable, so pre-change batches validate unchanged against the same model.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 READING_VALUE_MIN = -50.0
 READING_VALUE_MAX = 150.0

@@ -12,11 +12,13 @@ blocks readiness without ever being counted as a failed control.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.data_product.evidence import EvidenceRecord
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.data_product.evidence import EvidenceRecord
 
 SEVERITY_BLOCKER = "blocker"
 SEVERITY_WARNING = "warning"

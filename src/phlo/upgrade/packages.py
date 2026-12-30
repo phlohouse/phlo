@@ -16,14 +16,16 @@ import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.operations.stack_move import StackMoveError, require_uv_project
 from phlo.upgrade.engine import UPGRADES_DIR, UpgradeError
 from phlo.upgrade.whats_new import whats_new
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

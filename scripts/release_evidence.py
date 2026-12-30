@@ -20,9 +20,12 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import release_candidate_bom
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 EVIDENCE_SCHEMA = "phlo.release-candidate-evidence/v1"
 

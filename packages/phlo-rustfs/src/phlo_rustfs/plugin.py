@@ -20,14 +20,16 @@ imported directly; exposes S3 object-store capabilities via phlo.capabilities.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
 from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.config.secrets import require_secret
-from phlo.connect import ConnectContext, ConnectEndpoint
 from phlo.connect.storage import object_store_endpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
+
+if TYPE_CHECKING:
+    from phlo.connect import ConnectContext, ConnectEndpoint
 
 RustfsServicePlugin = service_plugin_class(
     "RustfsServicePlugin",

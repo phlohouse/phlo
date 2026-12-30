@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
 
-from mcp.server.mcpserver import MCPServer
-
-from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.models import ToolContract
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from mcp.server.mcpserver import MCPServer
+
+    from phlo_mcp.api_client import Environment, PhloApiClient
 
 
 def _register_introspection_resources(

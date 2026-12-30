@@ -13,16 +13,18 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from urllib.parse import quote
 
 import httpx
 from phlo.config_schema import EnvironmentId
 from pydantic import Field
 
-from phlo_mcp.config import McpConfig
 from phlo_mcp.errors import PhloMcpError, map_httpx_error
 from phlo_mcp.tracing import CanonicalTracer, get_tracer
+
+if TYPE_CHECKING:
+    from phlo_mcp.config import McpConfig
 
 Environment = Annotated[
     EnvironmentId,

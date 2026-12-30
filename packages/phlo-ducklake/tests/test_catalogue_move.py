@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import os
 import uuid
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 import pyarrow as pa
@@ -30,6 +30,9 @@ from phlo_ducklake.connection import lake_attachment, lake_connection, secret_sq
 from phlo_ducklake.copies import copy_settings, create_copy, drop_copy
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 IN_BUCKET = {
     "ducklake_data_path": "s3://far/shop/",

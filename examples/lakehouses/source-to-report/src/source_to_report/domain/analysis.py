@@ -12,8 +12,7 @@ from __future__ import annotations
 import csv
 import json
 from datetime import date
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from source_to_report import domain, paths, provenance
 from source_to_report.charts import PALETTE, Series, bar_chart, line_chart
@@ -26,7 +25,11 @@ from source_to_report.domain import (
 )
 from source_to_report.facts import Facts
 from source_to_report.report import render
-from source_to_report.warehouse import Warehouse
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from source_to_report.warehouse import Warehouse
 
 PM25 = "PM2.5"
 NO2 = "NO2"

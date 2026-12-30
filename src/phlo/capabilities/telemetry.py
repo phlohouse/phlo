@@ -11,15 +11,18 @@ Imported by phlo core (capabilities package, hooks telemetry) and the phlo-api o
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.process import get_process_settings
-from phlo.hooks.events import TelemetryEvent
 from phlo.logging_context import get_logger, redact_sensitive_fields
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo.hooks.events import TelemetryEvent
 
 logger = get_logger(__name__)
 

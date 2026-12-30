@@ -14,12 +14,11 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from importlib.resources import files
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.hosts import (
     BootFiles,
@@ -39,6 +38,9 @@ from phlo_core.fly.api import (
     wake_time,
 )
 from phlo_core.fly.waker import SOON
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 # Has uv and git, and a Python that every version of phlo runs on.
 _IMAGE = "ghcr.io/astral-sh/uv:python3.13-bookworm"

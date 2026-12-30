@@ -22,11 +22,10 @@ import hashlib
 import json
 import re
 import shutil
-from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.registry import register_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
@@ -39,6 +38,9 @@ from phlo.helpers.artifacts import (
 )
 from phlo.logging import get_logger
 from phlo.pipeline_validation import cron_problems
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
 logger = get_logger(__name__)
 

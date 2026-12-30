@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -15,6 +15,9 @@ from phlo.data_product_state import (
 )
 from phlo.project_records import RECORDS, FileSettingsStore, ProjectRecordsUnavailable
 from phlo.schema_registry import FileSchemaRegistry, SchemaRegistry, project_schema_registry
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

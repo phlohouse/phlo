@@ -9,8 +9,7 @@ store being killed and restarted, and SeaweedFS must refuse unsigned requests.
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import botocore.session
 import pytest
@@ -18,6 +17,9 @@ import requests
 from botocore.config import Config
 from phlo_testing.live import LiveProject, live_project
 from pyarrow import fs
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

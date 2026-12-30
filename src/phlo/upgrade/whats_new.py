@@ -14,12 +14,14 @@ import shutil
 import subprocess
 import tempfile
 import tomllib
-from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator
 
 logger = get_logger(__name__)
 

@@ -7,10 +7,12 @@ This is for the parts of phlo that need them without it.
 from __future__ import annotations
 
 import tomllib
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.split_files import Folder, SplitFormat, merge
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 WORKSPACE_FILE = "phlo.toml"
 CONTRACTS = "contracts"

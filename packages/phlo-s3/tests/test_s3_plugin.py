@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -10,6 +10,9 @@ from phlo.config.secrets import MissingSecretError
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 from phlo_s3.plugin import S3ObjectStore, S3ResourceProvider, S3ServicePlugin
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **secrets: str) -> None:

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -22,6 +21,9 @@ from phlo.runs.normal import reduce
 from phlo.runs.render import render_answer, render_tree
 from phlo.runs.tree import build_run_tree
 from phlo.runs.why import explain, find_subject
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ASSET = "dlt_events"
 RUN = "run-one"

@@ -14,7 +14,7 @@ Builds on phlo.config.* and resolves query-engine mappings via phlo_openmetadata
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
@@ -27,6 +27,9 @@ from phlo_openmetadata.capabilities import (
     resolve_query_engine_catalog,
     resolve_query_engine_service_type,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class OpenMetadataProcessSettings(BaseSettings):

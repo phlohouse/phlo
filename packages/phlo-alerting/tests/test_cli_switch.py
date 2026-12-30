@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -15,6 +15,9 @@ from phlo.config.project_secrets import read_project_secrets, update_project_sec
 from phlo.yaml_reader import load_yaml
 
 import phlo_alerting.cli_switch as switch
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 URL = "https://hooks.example.org/secret-part"
 

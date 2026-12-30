@@ -41,12 +41,16 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from typing import TYPE_CHECKING
+
 from course_accounts import Accounts  # noqa: E402  # reason: it is next to this file
 from course_browser import Browser  # noqa: E402  # reason: it is next to this file
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
 
 ROOT = Path(__file__).resolve().parents[1]
 COURSE = ROOT / "docs" / "learn"

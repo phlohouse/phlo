@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -13,6 +13,9 @@ from phlo.plugins.compose import project_state as project_state_module
 from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.project_state import apply_state_label, mounts_project
 from phlo.plugins.discovery import ServiceDefinition, ServiceDiscovery
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _EntryPoint:

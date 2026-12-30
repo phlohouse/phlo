@@ -10,10 +10,13 @@ does not hold the rows either. The first load after the run was published takes 
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.refs import is_owned_ref, is_wap_ref
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _FOLDER = "unpublished"
 

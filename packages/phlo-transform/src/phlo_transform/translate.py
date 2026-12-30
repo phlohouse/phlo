@@ -8,12 +8,16 @@ workspace is produced by exactly the command the docs describe.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.exceptions import PhloCapabilitySetupError
 
 from phlo_transform.binary import Invocation, require_binary, run_cli
-from phlo_transform.settings import TransformSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo_transform.settings import TransformSettings
 
 
 def dbt_projects(project_root: Path) -> list[Path]:

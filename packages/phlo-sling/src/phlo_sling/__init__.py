@@ -24,20 +24,37 @@ Example:
             pass
 """
 
-from collections.abc import Callable
-from typing import Any
+from __future__ import annotations
 
-from phlo_sling.authorization import SlingSurfaceAdapter
-from phlo_sling.authorization import get_adapter as get_sling_adapter
-from phlo_sling.helpers import (
-    ConnectionSummary,
-    ReplicationPlan,
-    build_partition_where,
-    build_replication_plan,
-    summarize_connections,
-    table_name_from_stream,
-)
-from phlo_sling.registry import SlingReplication
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo_sling.authorization import SlingSurfaceAdapter
+    from phlo_sling.authorization import get_adapter as get_sling_adapter
+    from phlo_sling.helpers import (
+        ConnectionSummary,
+        ReplicationPlan,
+        build_partition_where,
+        build_replication_plan,
+        summarize_connections,
+        table_name_from_stream,
+    )
+    from phlo_sling.registry import SlingReplication
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "ConnectionSummary": ("phlo_sling.helpers", "ConnectionSummary"),
+    "ReplicationPlan": ("phlo_sling.helpers", "ReplicationPlan"),
+    "SlingReplication": ("phlo_sling.registry", "SlingReplication"),
+    "SlingSurfaceAdapter": ("phlo_sling.authorization", "SlingSurfaceAdapter"),
+    "build_partition_where": ("phlo_sling.helpers", "build_partition_where"),
+    "build_replication_plan": ("phlo_sling.helpers", "build_replication_plan"),
+    "get_sling_adapter": ("phlo_sling.authorization", "get_adapter"),
+    "summarize_connections": ("phlo_sling.helpers", "summarize_connections"),
+    "table_name_from_stream": ("phlo_sling.helpers", "table_name_from_stream"),
+}
 
 
 def phlo_sling_assets(*args: Any, **kwargs: Any) -> Callable[..., Any]:
@@ -75,3 +92,17 @@ __all__ = [
     "summarize_connections",
     "table_name_from_stream",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

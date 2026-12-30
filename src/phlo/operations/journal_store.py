@@ -12,8 +12,10 @@ import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
-from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from types import ModuleType
 
 try:  # POSIX-only; Windows raises ImportError at import time.
     import fcntl as _fcntl

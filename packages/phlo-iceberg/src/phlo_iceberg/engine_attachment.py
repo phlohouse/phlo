@@ -10,12 +10,13 @@ Credentials are registered as temporary DuckDB secrets on each connection.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 
 from phlo.capabilities.interfaces import EngineAttachment, EngineFilesystem, EngineSecret
 
-from phlo_iceberg.settings import IcebergSettings
+if TYPE_CHECKING:
+    from phlo_iceberg.settings import IcebergSettings
 
 # The catalog name DuckDB tables live under, as Trino's catalog is named, so
 # ``iceberg.raw.events`` reads the same table on both engines.

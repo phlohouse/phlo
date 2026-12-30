@@ -13,9 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.resolver import list_capabilities
 from phlo.run_evidence.contracts import CANONICAL_STAGES as CANONICAL_STAGES
@@ -30,6 +29,9 @@ from phlo.run_evidence.reconciliation import (
     RequiredEvidenceRecord,
     RequiredEvidenceStage,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 PROFILE_SCHEMA_VERSION = "1"
 

@@ -6,10 +6,11 @@ that implements branches and publishing from them counts, on every stack.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.cli.templates.stacks import ProjectStack
 
 WAP_OFFER = (

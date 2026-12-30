@@ -14,13 +14,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal
 from functools import partial
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandera.pandas as pandera
 import pyarrow as pa
 import pyarrow.parquet as pq
-import pytest
 from pandera.typing import Series
 
 from phlo_dlt import dlt_helpers, partitioned_sql
@@ -31,6 +29,11 @@ from phlo_dlt.partitioned_sql import (
     run_partitioned_sql,
     run_partitioned_sql_batches,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 @dataclass

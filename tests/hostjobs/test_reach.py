@@ -5,13 +5,16 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.hostjobs import reach
 from phlo.infrastructure.container_activity import ContainerDetail, parse_detail
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 _LISTEN = (
     "import socket, sys\n"

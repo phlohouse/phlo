@@ -3,13 +3,16 @@ fake publish target, including config error paths."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 
 import phlo
 from phlo.exceptions import PhloConfigError
 from phlo.helpers import governance_publish_readiness, publish_table
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.core_regression
 

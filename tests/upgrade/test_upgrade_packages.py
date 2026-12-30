@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -12,6 +11,9 @@ from phlo.upgrade import packages
 from phlo.upgrade.engine import UpgradeError
 from phlo.upgrade.overview import overview
 from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packages
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 OLD = '[[package]]\nname = "phlo"\nversion = "1.0"\nsource = {git = "https://x/phlo#aaaaaaaaaa"}\n'
 NEW = OLD.replace("aaaaaaaaaa", "bbbbbbbbbb") + '[[package]]\nname = "more"\nversion = "2"\n'

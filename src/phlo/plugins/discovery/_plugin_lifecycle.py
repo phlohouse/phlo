@@ -8,11 +8,13 @@ Imported by phlo.plugins.discovery._plugin_loading.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.logging_context import get_logger, log_event, suppress_log_routing
-from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.discovery.registry import get_global_registry
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.plugin import Plugin
 
 logger = get_logger(__name__)
 

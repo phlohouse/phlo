@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import AssetCheckSpec, AssetSpec, IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionProviderPlugin,
     PluginMetadata,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+
+    from phlo.capabilities import AssetCheckSpec, AssetSpec, IngestionSupport
 
 
 class AirbyteAssetProvider(AssetProviderPlugin):

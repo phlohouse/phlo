@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 
 class ServicePlugin(Plugin, ABC):

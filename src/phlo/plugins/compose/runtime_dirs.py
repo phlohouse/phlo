@@ -8,10 +8,13 @@ upgrade`` runs create them first.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.layout import env_defaults_path
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 # Commits from Observatory (opt-in PHLO_NOTEBOOK_GIT_COMMIT=1) write the
 # project's git directory, which `phlo services init` then binds writable into

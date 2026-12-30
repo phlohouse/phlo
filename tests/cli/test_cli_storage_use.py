@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -24,6 +23,9 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 R2 = "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
 KEYS = "the-id\nthe-key\n"

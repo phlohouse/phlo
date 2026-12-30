@@ -8,8 +8,8 @@ required.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from phlo.audit.events import CanonicalAuditEvent
 from phlo.compliance.audit import (
     InMemoryAuditStore,
     TamperEvidentAuditSink,
@@ -38,6 +38,9 @@ from phlo.compliance.signatures import (
     StepUpResult,
 )
 from phlo.compliance.signatures.step_up import StepUpAuthChallenge
+
+if TYPE_CHECKING:
+    from phlo.audit.events import CanonicalAuditEvent
 
 _TEST_KEY = b"test-evidence-hmac-key-0123456789"
 _WRONG_KEY = b"wrong-evidence-hmac-key-9876543210"

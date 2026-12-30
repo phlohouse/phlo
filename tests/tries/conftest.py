@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
@@ -13,6 +11,10 @@ from phlo.capabilities import CapabilitySupport, TableStoreSpec, register_capabi
 from phlo.capabilities.interfaces import PrivateRunAsset, PrivateRunResult, QueryRows
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.specs import AssetSpec, QueryEngineSpec
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Sequence
+    from pathlib import Path
 
 LIVE = "main"
 

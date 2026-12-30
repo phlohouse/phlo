@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.operations.generated_stack import BASELINE, digest
 from phlo.plugins.compose.local_edits import describe, find_local_edits, keep_copies
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BUNDLED = "query.max-memory-per-node=256MB\nspill-enabled=true\n"
 

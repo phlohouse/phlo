@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -13,8 +12,12 @@ from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
 from phlo.cli.output import user_error
 from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Mapping
+
+    from phlo.plugins.discovery.tool_card import ToolCard
 
 
 def cards_of(names: Iterable[str]) -> dict[str, ToolCard]:

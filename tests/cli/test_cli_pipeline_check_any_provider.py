@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import sys
 import types
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -20,6 +19,9 @@ from phlo import pipeline_validation
 from phlo.capabilities.specs import AssetSpec, RunSpec
 from phlo.cli.commands.pipeline import check_pipeline_cmd
 from phlo.plugins.base import IngestionProviderPlugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _REGISTERED: list[AssetSpec] = []
 

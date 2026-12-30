@@ -10,10 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -39,6 +38,9 @@ from phlo.cli.output import (
 from phlo.logging import get_logger
 from phlo.storage.buckets import BucketPlace, r2_place, s3_place
 from phlo.storage.places import size_text
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping
 
 logger = get_logger(__name__)
 

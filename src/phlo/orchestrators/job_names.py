@@ -7,10 +7,14 @@ the project gives in ``descriptions/`` (:mod:`phlo.descriptions`) wins over thes
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from phlo.backup.cron import in_words
-from phlo.capabilities.orchestrator_reads import OrchestratorAsset
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from phlo.capabilities.orchestrator_reads import OrchestratorAsset
 
 #: The job that builds whichever tables it is asked for.
 SELECTED_TABLES = "Selected tables"

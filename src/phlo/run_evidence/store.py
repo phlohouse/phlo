@@ -17,13 +17,12 @@ import sqlite3
 import threading
 import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from collections.abc import Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Self
+from typing import TYPE_CHECKING, Any, Self
 
 from phlo.config.process import RunEvidencePoolSettings, get_process_settings
 from phlo.logging_context import get_logger
@@ -64,6 +63,9 @@ from phlo.run_evidence.stored import (
     StoredStage,
     parse_stored_row,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterator, Mapping
 
 _RUN_EVIDENCE_MIGRATIONS = (
     (1, "002_create_run_evidence.sql", "002_create_run_evidence_sqlite.sql"),

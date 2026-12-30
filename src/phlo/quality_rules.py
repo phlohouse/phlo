@@ -9,13 +9,15 @@ a rule can reach a pipeline.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.helpers.quality import QualityRule
 from phlo.helpers.sql import table_ref_sql
 from phlo.references import LogicalRelation
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from datetime import datetime
 
 
 def not_null(*columns: str) -> QualityRule:

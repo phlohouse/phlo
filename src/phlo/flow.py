@@ -10,9 +10,8 @@ specs are drained into the governance surface.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo._flow_authoring import (
     AssetDependency,
@@ -32,6 +31,9 @@ from phlo.capabilities.specs import (
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.row_counts import row_count_check
 from phlo.wap_approval import approval_tags
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 @dataclass(frozen=True, slots=True)

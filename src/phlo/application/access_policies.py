@@ -4,8 +4,7 @@ and describe what they mean for one table."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,7 +14,6 @@ from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
 from phlo.config.project import as_current_format
 from phlo.config.settings import get_settings
 from phlo.rbac.files import AccessPlan, AccessRefused, plan_access
-from phlo.rbac.statements import AccessChange
 from phlo.security.access_policy import (
     CAPABILITY,
     KEY,
@@ -31,6 +29,11 @@ from phlo.security.access_policy import (
     with_tables,
 )
 from phlo.security.reader import current_reader
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.rbac.statements import AccessChange
 
 QUERY_ENGINE = "query_engine"
 

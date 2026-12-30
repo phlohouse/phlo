@@ -11,10 +11,7 @@ from __future__ import annotations
 
 import sys
 import threading
-from collections.abc import Callable
-from datetime import timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -32,6 +29,11 @@ from phlo.runs.tree import (
     retry_number,
     step_key,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import timedelta
+    from pathlib import Path
 
 _LIVE_EVENTS = {STEP_EVENT, STAGE_EVENT, LOG_EVENT, "iceberg.commit", "table.commit", "trino.query"}
 

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 
@@ -16,6 +15,9 @@ from phlo_pandera.checks import (
     RangeCheck,
     UniqueCheck,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def supports_aggregation(check: QualityCheck) -> bool:

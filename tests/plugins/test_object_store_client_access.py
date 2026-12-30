@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import socket
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo.config.object_store import ObjectStoreAddressing, S3Access
 from phlo.plugins import object_store
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Store:

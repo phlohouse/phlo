@@ -6,10 +6,13 @@ import io
 import zipfile
 from email.message import EmailMessage
 from functools import cache
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @cache

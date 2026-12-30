@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import logging
 import sys
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -16,6 +15,9 @@ from phlo.runs import capture, journal
 from phlo.runs.live import _live_line
 from phlo.runs.render import kept_detail, plain, render_tree
 from phlo.runs.tree import build_run_tree
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 RUN = "run-one"
 ASSET = "dlt_events"

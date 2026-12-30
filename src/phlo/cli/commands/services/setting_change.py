@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import redirect_stdout
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -31,8 +31,10 @@ from phlo.config.project_secrets import read_project_secrets, update_project_sec
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.project_settings import ORCHESTRATOR
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery.setting_card import SettingCard
 
 logger = get_logger(__name__)
 

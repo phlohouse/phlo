@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities.workbook_readers import NoLayoutFits, WorkbookInvalid, WorkbookProblem
 
 from phlo_stencil.authoring import CONTRIBUTION_ID, WorkbooksAuthoringProvider
 from phlo_stencil.reader import StencilWorkbookReader
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 READER = StencilWorkbookReader()
 

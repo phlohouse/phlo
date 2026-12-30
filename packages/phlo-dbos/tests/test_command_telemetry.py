@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.cli.commands.services import tool_containers
 from phlo.config.settings import reload_settings
 
 from phlo_dbos.project import _send_telemetry
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 STORE = {
     "OTEL_EXPORTER_OTLP_ENDPOINT": "http://127.0.0.1:14317",

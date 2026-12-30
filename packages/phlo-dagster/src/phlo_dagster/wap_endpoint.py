@@ -8,10 +8,14 @@ shared network configuration.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from phlo.config.network import resolve_host
-from phlo.config_schema import WapConfig
 
 from phlo_dagster.settings import get_settings
+
+if TYPE_CHECKING:
+    from phlo.config_schema import WapConfig
 
 DAGSTER_SERVICE = "dagster"
 # The port the webserver listens on inside the stack network (service.yaml);

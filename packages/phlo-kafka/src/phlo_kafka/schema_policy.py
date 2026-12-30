@@ -8,12 +8,14 @@ migration is required before the pipeline resumes.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 # Each declared type: the kinds of JSON value it holds, and its Arrow type. The
 # Arrow type is None where the values themselves decide it.

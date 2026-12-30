@@ -21,11 +21,10 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.capabilities.interfaces import CodeDeployOrchestrator
 from phlo.config.committed_project import committed_file_names
@@ -35,6 +34,9 @@ from phlo.deploy import roles
 from phlo.deploy.answers import last_json
 from phlo.logging import get_logger
 from phlo.runs.code_version import CodeVersion, git, read_code_version, tag_of
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
 logger = get_logger(__name__)
 

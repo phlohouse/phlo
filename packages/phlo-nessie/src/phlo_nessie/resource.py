@@ -22,13 +22,12 @@ Classes:
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import islice
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import requests
@@ -46,6 +45,9 @@ from phlo.wap_identity import canonical_endpoint
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
 from phlo_nessie.settings import get_settings, ref_segment
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterator
 
 logger = get_logger(__name__)
 

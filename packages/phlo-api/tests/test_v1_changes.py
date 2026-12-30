@@ -6,9 +6,8 @@ import copy
 import json
 from collections import OrderedDict
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import security_test_support
@@ -26,6 +25,9 @@ from test_v1_transform import _node
 
 from phlo_api import security_manifest
 from phlo_api.api import operation_controls, v1_assets, v1_changes
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 MODEL = "customer_dimension"
 FILE = "domains/customer360/transform/customer360/customer_dimension.sql"

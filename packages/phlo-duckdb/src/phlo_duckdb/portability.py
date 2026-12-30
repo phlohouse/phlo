@@ -10,10 +10,13 @@ same check on a dbt project.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo import sql_portability
 from phlo.sql_portability import PortabilityIssue, strip_jinja
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 __all__ = ["PortabilityIssue", "check_paths", "check_sql", "strip_jinja"]
 

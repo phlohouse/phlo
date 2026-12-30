@@ -11,8 +11,7 @@ import importlib
 import sys
 from dataclasses import dataclass
 from datetime import date
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -23,6 +22,9 @@ from phlo_dlt.partitioned_sql import (
     load_sql_template,
     run_partitioned_sql,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class FakeCursor:

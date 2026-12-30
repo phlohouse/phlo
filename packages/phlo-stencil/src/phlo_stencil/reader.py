@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from importlib.resources import files
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.workbook_readers import (
     DrawnRange,
@@ -19,9 +20,7 @@ from phlo.exceptions import PhloConfigError
 from sheetmap import Preview, SheetmapError
 from sheetmap import draw as draw_sheets
 from stencilpy.errors import StencilError
-from stencilpy.inspection import Inspection
 from stencilpy.mapping import sheet_map
-from stencilpy.schema import StencilSchema
 
 from phlo_stencil.stencils import (
     FitsNone,
@@ -34,6 +33,10 @@ from phlo_stencil.stencils import (
     stencil_paths,
 )
 from phlo_stencil.tables import column_words, rows_of, tables_of
+
+if TYPE_CHECKING:
+    from stencilpy.inspection import Inspection
+    from stencilpy.schema import StencilSchema
 
 # Enough of a long sheet to see what the ranges are, and sharp on every screen.
 _PREVIEW = Preview(rows=200, columns=60)

@@ -22,15 +22,13 @@ destination records.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterator, Sequence
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 from phlo.capabilities import AssetSpec, MaterializeResult, RunSpec
 from phlo.capabilities.interfaces import SourceOffsetRange, TableSchemaObserver
 from phlo.capabilities.resolver import resolve_capability
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.table_store import schema_policy_kwargs
 from phlo.exceptions import PhloConfigError
 from phlo.helpers.tables import table_exists
@@ -38,9 +36,15 @@ from phlo.logging import get_logger, log_event
 from phlo.operations.arrow_types import conform_table
 
 from phlo_kafka.checkpoints import KafkaCheckpointAdapter
-from phlo_kafka.resource import UnreadableMessage
 from phlo_kafka.schema_policy import check_declared_types, evaluate_field_types, records_table
 from phlo_kafka.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Sequence
+
+    from phlo.capabilities.runtime import RuntimeContext
+
+    from phlo_kafka.resource import UnreadableMessage
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_kafka_assets(), which tests and plugin reloads use to reset state.

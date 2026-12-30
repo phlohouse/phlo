@@ -19,8 +19,6 @@ from phlo.capabilities.specs import (
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 from phlo.security.access_policy import AccessPolicySurface
 
-from phlo_duckdb.engine import DuckDBEngine
-
 # Runs in-process, so there is no host or port to publish; no refs either.
 DUCKDB_QUERY_ENGINE_SUPPORT = CapabilitySupport(supports_time_travel=True)
 
@@ -39,9 +37,13 @@ class DuckDBResourceProvider(ResourceProviderPlugin):
         )
 
     def get_resources(self) -> list[ResourceSpec]:
+        from phlo_duckdb.engine import DuckDBEngine
+
         return [ResourceSpec(name="duckdb", resource=DuckDBEngine())]
 
     def get_query_engines(self) -> list[QueryEngineSpec]:
+        from phlo_duckdb.engine import DuckDBEngine
+
         return [
             QueryEngineSpec(
                 name="duckdb",

@@ -7,10 +7,9 @@ scheduled asset is late.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from phlo.backup import cron
 from phlo.capabilities.specs import NO_SCHEDULE, AssetSpec, PartitionSpec
@@ -20,6 +19,9 @@ from phlo.descriptions import described, project_descriptions
 from phlo.orchestrators.asset_selection import reachable, resolve_selection
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 from phlo.orchestrators.turned_off import TURNED_OFF_TAG
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 
 # How long one look at a watched source may take. A source that does not answer
 # must not keep phlo from ever looking at it again.

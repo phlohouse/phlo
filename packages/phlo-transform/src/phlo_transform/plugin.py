@@ -2,23 +2,26 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities import (
-    AssetSpec,
-    EvidenceProfileContributionSpec,
-    PipelineWizardContribution,
-)
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
-from phlo.plugins.base.transformation_provider import ViewBuilder
 
 from phlo_transform import __version__
 from phlo_transform.assets import build_transform_asset_specs
 from phlo_transform.cli_plugin import TransformCliPlugin
 from phlo_transform.evidence import evidence_profile_contributions
 from phlo_transform.wizard import get_pipeline_wizard_contributions
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable
+    from pathlib import Path
+
+    from phlo.capabilities import (
+        AssetSpec,
+        EvidenceProfileContributionSpec,
+        PipelineWizardContribution,
+    )
+    from phlo.plugins.base.transformation_provider import ViewBuilder
 
 
 def _metadata() -> PluginMetadata:

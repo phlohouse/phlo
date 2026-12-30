@@ -18,8 +18,7 @@ so a receiver can see one table of a run before the next.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities.export_destinations import (
@@ -34,6 +33,9 @@ from phlo.capabilities.export_destinations import (
     table_loads,
 )
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCHEME = "connection"
 RUN_COLUMN = "_phlo_export_run"

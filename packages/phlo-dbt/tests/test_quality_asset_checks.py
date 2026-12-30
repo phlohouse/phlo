@@ -7,7 +7,7 @@ metadata (counts, sample, schema).
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pytest
@@ -19,6 +19,9 @@ from phlo_pandera.schemas.base import PhloSchema
 
 from phlo_dbt.asset_checks import extract_dbt_asset_checks
 from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 
 class DemoSchema(PhloSchema):

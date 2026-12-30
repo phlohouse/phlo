@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import phlo.telemetry as phlo_observe
-import pytest
 
 from phlo_dbt import telemetry as dbt_telemetry
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_nested_dbt_results_keep_ambient_run(monkeypatch: pytest.MonkeyPatch) -> None:

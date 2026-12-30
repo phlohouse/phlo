@@ -14,14 +14,16 @@ Builds on phlo.config.base, phlo.config.cache, and phlo.config.network URL resol
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
 from phlo.config.secrets import require_secret
 from pydantic import Field, PrivateAttr
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class DeltaSettings(BaseConfig):

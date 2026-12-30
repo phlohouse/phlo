@@ -21,17 +21,20 @@ from __future__ import annotations
 import ipaddress
 import json
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 import yaml
 
 from phlo.capabilities.model_providers import ModelEndpoint, ModelProvider, is_hosted
-from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config.project_file import read_project_document
 from phlo.config.secret_references import SecretReferenceError, project_secret_lookup
 from phlo.config_schema import AssistantConfig
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.capabilities.specs import ModelProviderSpec
 
 KEY = "PHLO_ASSISTANT_KEY"
 CHAT_KEY = "PHLO_ASSISTANT_CHAT_KEY"

@@ -14,7 +14,6 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -27,6 +26,8 @@ from phlo.cli.output import confirm_action, json_envelope, only_looks, user_erro
 from phlo.cli.starts_runs import starts_runs
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from phlo.tries.compare import TableComparison
     from phlo.tries.plan import TryPlan
     from phlo.tries.records import TryRecord

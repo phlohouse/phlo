@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities.interfaces import LakeCopyStore
@@ -13,7 +14,9 @@ from phlo.exceptions import PhloConfigError
 
 from phlo_ducklake import copies
 from phlo_ducklake.connection import attach_options_sql, lake_connection, quote_literal
-from phlo_ducklake.resource import DuckLakeResource
+
+if TYPE_CHECKING:
+    from phlo_ducklake.resource import DuckLakeResource
 
 ROWS = 5000
 

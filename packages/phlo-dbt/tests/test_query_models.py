@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities.model_promotion import (
@@ -15,6 +15,9 @@ from phlo.yaml_reader import load_yaml
 
 from phlo_dbt.plugin import DbtTransformationProvider
 from phlo_dbt.query_models import NEW_MODELS, DbtModelPromotion
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SQL = (
     "SELECT t.modality, count(*) AS n FROM lake.silver.stg_trials AS t "

@@ -7,14 +7,17 @@ config and the generated compose file stay mutually consistent at every step.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from subprocess import CompletedProcess
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
 from click.testing import CliRunner
 
 from tests.support import FakeDiscovery, _service
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

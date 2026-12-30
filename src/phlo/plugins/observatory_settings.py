@@ -9,10 +9,8 @@ never imports a provider package and contains no database driver or SQL code.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
-from datetime import datetime
 from threading import RLock
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from jsonschema import ValidationError, validate
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator
@@ -24,6 +22,10 @@ from phlo.config.base import BaseConfig
 from phlo.config.project import get_environment_targets, project_timezone
 from phlo.config.project_database import project_has_database
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
 
 logger = get_logger(__name__)
 

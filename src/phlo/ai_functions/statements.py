@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import sqlglot
 
@@ -22,6 +21,10 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 _BUDGET = ReadOnlyQueryBudget(
     rows=MOST_TEXTS,

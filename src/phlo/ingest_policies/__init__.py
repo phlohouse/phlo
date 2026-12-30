@@ -10,12 +10,10 @@ the declaration itself.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.change_merge import ChangeMergePolicy
-from phlo.capabilities.support import IngestionSupport
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies.pii import (
     PII_KEY_NAME,
@@ -33,6 +31,11 @@ from phlo.ingest_policies.schema_change import (
     apply_arrow_schema_change,
     resolve_store_schema_policy,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.capabilities.support import IngestionSupport
 
 __all__ = [
     "ON_SCHEMA_CHANGE_VALUES",

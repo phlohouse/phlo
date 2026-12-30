@@ -78,12 +78,15 @@ nor uses.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterable
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.engine_roles import ENGINE
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable
+
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 _PLACEHOLDER = re.compile(r"\{\{\s*([a-z][a-z0-9_]*)\.([A-Za-z0-9_]+)(\?)?\s*\}\}")
 

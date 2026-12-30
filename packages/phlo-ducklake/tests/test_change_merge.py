@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pyarrow.parquet as pq
-import pytest
 from phlo.capabilities import ChangeMergeTableStore
 from phlo.capabilities.change_merge import ChangeMergePolicy, require_change_merge_support
 
 from phlo_ducklake import resource as resource_module
-from phlo_ducklake.resource import DuckLakeResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from phlo_ducklake.resource import DuckLakeResource
 
 SCHEMA = pa.schema(
     [

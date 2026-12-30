@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -19,6 +19,9 @@ from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample
 from phlo.plugins.compose import native
 from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TRINO = usage.ServiceUsage(service="trino", running=True, mark="ok")
 

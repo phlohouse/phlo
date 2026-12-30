@@ -16,12 +16,11 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Generator, Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
 from phlo._correlation import resolve_project_identity
@@ -39,6 +38,9 @@ from phlo.orchestrators.wap.context import (
     validate_wap_context,
 )
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable
 
 WAP_BRANCH_TAG = "phlo/wap_branch"
 WAP_REF_TAG = "phlo/ref"

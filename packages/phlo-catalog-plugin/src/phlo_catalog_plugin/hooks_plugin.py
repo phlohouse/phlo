@@ -18,9 +18,8 @@ from __future__ import annotations
 import logging
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.process import CoreProcessSettings
 from phlo.config.settings import Settings
@@ -42,6 +41,9 @@ from phlo_catalog_plugin.asset_facts import (
     registered_asset_facts,
 )
 from phlo_catalog_plugin.client import CatalogClient, catalog_base_url, catalog_ingest_token
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _default_project_name() -> str:

@@ -11,8 +11,10 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
+if TYPE_CHECKING:
+    import pytest
 
 SCRIPT_PATH = Path(__file__).parents[2] / "scripts" / "check_version_drift.py"
 SPEC = importlib.util.spec_from_file_location("check_version_drift", SCRIPT_PATH)

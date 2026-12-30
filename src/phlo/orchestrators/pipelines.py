@@ -16,13 +16,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloDiscoveryError
 from phlo.logging import get_logger
 from phlo.project_layout import DOMAINS, importing, refuse_old_layout
 
 if TYPE_CHECKING:
     from phlo.capabilities.registry import CapabilityRegistry
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 
 logger = get_logger(__name__)
 

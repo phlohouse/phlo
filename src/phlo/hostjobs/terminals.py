@@ -17,16 +17,19 @@ import json
 import os
 import shutil
 import uuid
-from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from phlo.config.project_file import settings_or_empty
 from phlo.hostjobs import store
 from phlo.hostjobs.shared_folder import held_folder, read_file
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 ASKED = store.REQUESTS / "terminals"
 SAID = store.RECORDS / "terminals"

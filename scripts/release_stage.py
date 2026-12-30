@@ -10,12 +10,15 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import github_api as github
 import release_candidate_bom as bom
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 
 def validate_candidate(sha: str) -> None:

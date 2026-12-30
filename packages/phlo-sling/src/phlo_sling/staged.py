@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import list_capabilities, resolve_capability
 from phlo.capabilities.change_merge import require_change_merge_support
@@ -33,7 +32,10 @@ from phlo.ingest_policies import (
 from phlo.operations.arrow_types import conform_table, plain_columns
 from phlo.operations.merge_keys import require_merge_key_values
 
-from phlo_sling.registry import ReplicationConfig
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Sequence
+
+    from phlo_sling.registry import ReplicationConfig
 
 
 @contextmanager

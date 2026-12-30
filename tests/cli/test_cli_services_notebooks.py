@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -19,6 +19,9 @@ from phlo.config_schema import ProjectConfig
 from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from tests.support import _service
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 KERNELS = _service("phlo-notebook-kernels")
 API = _service("phlo-api")

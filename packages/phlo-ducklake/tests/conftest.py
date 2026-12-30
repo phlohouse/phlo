@@ -6,14 +6,17 @@ import shutil
 import subprocess
 import time
 import uuid
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from pyarrow import fs
 
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 MINIO = "ghcr.io/phlohouse/phlo-minio:0.17.7"
 KEY_ID = "phlotest"

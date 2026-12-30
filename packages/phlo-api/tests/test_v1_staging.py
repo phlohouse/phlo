@@ -6,12 +6,10 @@ import asyncio
 import json
 import subprocess
 import sys
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
-from fastapi.testclient import TestClient
 from phlo.capabilities import AuthPrincipal
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.identity.authority import IdentityAuthority
@@ -21,6 +19,11 @@ from security_test_support import authenticated_client
 from phlo_api.api import v1_admin_identity, v1_branches, v1_staging
 from phlo_api.api.v1_branches import BranchCheck
 from phlo_api.errors import BackendUnavailableError
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 
 def _git(path: Path, *args: str) -> str:

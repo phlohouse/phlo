@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -11,6 +11,9 @@ from phlo import assistant
 from phlo.assistant import AssistantNotReady, installed_providers, ready_assistant
 from phlo.config_schema import AssistantConfig
 from phlo.project_settings import settings_of, value_of, with_values
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _OWN = "assistant: {enabled: true, provider: own, address: 'http://localhost:11434/v1', model: m}\n"
 

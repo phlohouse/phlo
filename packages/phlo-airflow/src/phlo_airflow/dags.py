@@ -29,12 +29,10 @@ published as one commit.
 from __future__ import annotations
 
 import functools
-from collections.abc import Iterable, Mapping
 from datetime import timedelta
 from graphlib import TopologicalSorter
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import WATCH_LIMIT_SECONDS
@@ -54,6 +52,11 @@ from phlo_airflow import (
 from phlo_airflow.runs import plan_runs
 from phlo_airflow.runtime import CONF_DUE, CONF_TAGS
 from phlo_airflow.timetables import START_DATE, cron_timetable
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, ResourceSpec
 
 logger = get_logger(__name__)
 

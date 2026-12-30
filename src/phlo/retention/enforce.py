@@ -11,14 +11,16 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import RetentionTableStore
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
-from phlo.retention.collect import TablePolicy
+
+if TYPE_CHECKING:
+    from phlo.retention.collect import TablePolicy
 
 logger = get_logger(__name__)
 

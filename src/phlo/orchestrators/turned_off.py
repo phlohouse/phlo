@@ -8,15 +8,18 @@ stay out, and an asset asks once more right before it writes.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.specs import AssetSpec
 from phlo.config.env import resolve_project_root
 from phlo.descriptions import described, project_descriptions
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.asset_selection import SelectionError, resolve_selection
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 TURNED_OFF_TAG = "phlo/turned_off"
 # The schedule that the asset has once it is turned on again.

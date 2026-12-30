@@ -6,9 +6,8 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner, Result
@@ -21,6 +20,9 @@ from phlo.config import age_keys
 from phlo.config import project_secrets as store
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.secret_rotation import RotationPlan, SecretPlan
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

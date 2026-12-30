@@ -30,7 +30,6 @@ import os
 import tempfile
 import threading
 import time
-from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -45,6 +44,8 @@ from phlo.config.secret_ages import set_secret_ages
 
 if TYPE_CHECKING:
     # phlo.capabilities imports configuration, so it is imported where used.
+    from collections.abc import Generator, Mapping, Sequence
+
     from phlo.capabilities.secrets import SecretBackend, SecretBackendContext
 
 ENCRYPTED_SECRETS_FILE = "secrets.sops.env"

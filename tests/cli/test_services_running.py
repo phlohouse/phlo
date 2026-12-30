@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import subprocess
-from datetime import datetime
-from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -14,6 +13,10 @@ import pytest
 from phlo.cli.commands.services import first_start, running
 from phlo.cli.commands.services.first_start import NotStarted, finish_setup
 from phlo.infrastructure.container_backend import ServiceStatus
+
+if TYPE_CHECKING:
+    from datetime import datetime
+    from pathlib import Path
 
 COMPOSE = """\
 services:

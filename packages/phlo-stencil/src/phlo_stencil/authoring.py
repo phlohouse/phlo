@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import PipelineContributionMode, PipelineWizardContribution
 from phlo.capabilities.specs import PipelineAuthoringSpec
 from phlo.project_layout import INGEST, part_of
 
 from phlo_stencil.stencils import FOLDER, SUFFIX, stencil_path
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 CONTRIBUTION_ID = "stencil.workbooks"
 

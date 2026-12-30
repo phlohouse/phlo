@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner, Result
@@ -21,6 +20,9 @@ from tests.changes.conftest import (
     a_change,
     root,  # noqa: F401  # reason: fixture
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PLAN = {"data": {"assets": ["orders", "daily"], "left_out": ["send_orders"]}}
 

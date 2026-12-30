@@ -4,17 +4,20 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
 
 from phlo_api.api import v1_assets as assets
-from phlo_api.api.v1_assets import AssetView
 from phlo_api.errors import BackendUnavailableError, BadGatewayError, NotFoundError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo_api.api.v1_assets import AssetView
 
 
 @pytest.fixture

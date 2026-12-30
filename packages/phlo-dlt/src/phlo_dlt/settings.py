@@ -34,11 +34,14 @@ Package-local settings module built on the shared phlo.config base and caching m
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class DltSettings(BaseConfig):

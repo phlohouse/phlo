@@ -11,11 +11,10 @@ Drives phlo.rbac sync over phlo.application.discovery with mutation authorizatio
 from __future__ import annotations
 
 import sys
-from collections.abc import Mapping
 from contextlib import chdir, suppress
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -44,6 +43,9 @@ from phlo.rbac.statements import (
 )
 from phlo.rbac.sync import SyncController
 from phlo.security.policies_now import project_policies, settings_now
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 logger = get_logger(__name__)
 

@@ -7,10 +7,9 @@ refuses fields that its schemas lack, and wants full names and ids.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote, urlsplit
 
 import pytest
@@ -20,6 +19,9 @@ from phlo.logging import suppress_log_routing
 
 from phlo_openmetadata.hooks_plugin import OpenMetadataHookPlugin
 from phlo_openmetadata.openmetadata import OpenMetadataClient, OpenMetadataTable
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 FIELDS = {
     "testDefinitions": {"name", "displayName", "entityType", "description", "testPlatforms"},

@@ -6,13 +6,16 @@ line can still stop them.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.project import runs_without_containers
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+    from pathlib import Path
 
 
 def needs_in_containers(root: Path) -> dict[str, set[str]]:

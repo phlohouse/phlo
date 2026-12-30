@@ -10,7 +10,6 @@ import asyncio
 import os
 import signal
 import time
-from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -50,6 +49,8 @@ from phlo.plugins.compose.native import forget_stopped, note_stopped, stopped_pr
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
+
     from phlo.plugins.compose.native import NativeProcessManager
 
 logger = get_logger(__name__)

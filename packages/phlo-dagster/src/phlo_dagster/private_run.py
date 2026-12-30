@@ -11,10 +11,14 @@ The child process is :mod:`phlo_dagster.private_run_child`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-from phlo.capabilities.interfaces import PrivateRunResult
 from phlo.orchestrators.private_runs import run_in_child
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from phlo.capabilities.interfaces import PrivateRunResult
 
 # On the failure of a step that builds several assets: each failed asset's own error.
 ASSET_ERRORS_METADATA = "phlo/asset_errors"

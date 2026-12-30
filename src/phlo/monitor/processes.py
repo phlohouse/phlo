@@ -10,9 +10,9 @@ from __future__ import annotations
 import contextlib
 import os
 import subprocess
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.hostjobs.processes import Process, list_processes, service_processes
 from phlo.hostjobs.usage import Processors, ServiceUsage, service_usage
@@ -27,6 +27,9 @@ from phlo.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _LOGS = Path(".phlo") / "native-logs"
 _READ_FROM_THE_END = 256 * 1024

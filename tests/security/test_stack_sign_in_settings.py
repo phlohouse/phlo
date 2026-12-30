@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -13,6 +13,9 @@ from phlo.config.project import clear_config_cache, get_configured_authenticatio
 from phlo.infrastructure.sign_in import authentication_env
 from phlo.security.mode import requires_http_authorization
 from phlo.security.production_preflight import _service_environment, load_effective_environment
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _JWT = {
     "issuer": "https://identity.example.com",

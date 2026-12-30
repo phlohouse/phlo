@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.project_file import PROJECT_FILE, ProjectFileError, names_in, read_files
 from phlo.config.split_files import matching
 from phlo.runs.code_version import git
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def read_committed_document(root: Path, commit: str) -> dict[str, Any]:

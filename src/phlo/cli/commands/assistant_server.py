@@ -8,19 +8,22 @@ from __future__ import annotations
 
 import os
 import shutil
-from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 import click
 
 from phlo.capabilities.model_servers import LocalModel, ModelServer, ModelServerError, model_for
 from phlo.cli.output import user_error
-from phlo.config_schema import AssistantConfig
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
+
+    from phlo.config_schema import AssistantConfig
 
 logger = get_logger(__name__)
 

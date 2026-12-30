@@ -7,13 +7,15 @@ The only differences are the arguments.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from source_to_report.dbt import run as run_dbt
 from source_to_report.ingest import load_assets, quiet_library_logs
 from source_to_report.warehouse import Warehouse
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def run_stages(

@@ -7,12 +7,14 @@ which it is, so they are judged together here, in one place.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from phlo.infrastructure.container_activity import ContainerDetail
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.infrastructure.container_activity import ContainerDetail
 
 State = Literal["healthy", "starting", "restarting", "unhealthy", "failed", "stopped", "completed"]
 

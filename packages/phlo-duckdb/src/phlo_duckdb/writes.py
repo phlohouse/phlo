@@ -12,7 +12,7 @@ columns or rows cannot be changed, and a copy of one holds what is not hidden.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import duckdb
 from phlo.capabilities.read_only_query import (
@@ -31,6 +31,9 @@ from phlo_duckdb.sessions import (
     policies_in_force,
     rejected,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _COUNTS_ROWS = frozenset({"insert", "update", "delete", "merge", "create_table"})
 # How long a stopped change gets to end, so its outcome is known.

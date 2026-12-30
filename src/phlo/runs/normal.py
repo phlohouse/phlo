@@ -24,11 +24,13 @@ import contextlib
 import json
 import os
 import re
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+    from pathlib import Path
 
 # A service must have been watched this long before anything it writes is
 # called new, and this much longer before a line that is not a warning or an

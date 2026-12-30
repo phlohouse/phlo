@@ -11,11 +11,9 @@ import json
 import re
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
 from datetime import datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -42,6 +40,10 @@ from tests.upgrade.test_upgrade_engine import (
     FakeWorld,
     _lock,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+    from pathlib import Path
 
 _API = UpgradeMigration(
     id="api.004",

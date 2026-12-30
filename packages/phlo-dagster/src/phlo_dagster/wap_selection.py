@@ -12,9 +12,8 @@ sealed is exactly what that code location can execute.
 from __future__ import annotations
 
 import warnings
-from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.asset_roles import FULL_REFRESH_TAG, SUPPORTED, tag_list_declares
 from phlo.orchestrators.asset_selection import SelectionError
@@ -22,6 +21,9 @@ from phlo.orchestrators.turned_off import TURNED_OFF_TAG, leave_out
 
 from phlo_dagster.operations import _graphql
 from phlo_dagster.selection import selection_terms, unmatched_term
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ASSET_NODES_QUERY = """
 query PhloWapAssetNodes {

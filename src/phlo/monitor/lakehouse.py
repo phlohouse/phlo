@@ -17,12 +17,14 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 from uuid import uuid4
 
 import httpx
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _TIMEOUT = httpx.Timeout(20.0, connect=3.0)
 _ACTION_TIMEOUT = httpx.Timeout(120.0, connect=3.0)

@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from phlo.capabilities import (
     AssetSpec,
@@ -28,7 +28,6 @@ from phlo.capabilities import (
     MaterializeResult,
     RunSpec,
 )
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import WatchSpec
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import resolve_ingest_policies
@@ -37,6 +36,9 @@ from phlo.retention import normalize_retention, retention_metadata
 
 from phlo_fivetran.client import FivetranClient, FivetranError, SyncEvidence
 from phlo_fivetran.secrets import SecretLookup, reference_name
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 logger = get_logger(__name__)
 

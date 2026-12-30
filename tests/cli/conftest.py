@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import json
 import time
-from collections.abc import Callable, Iterator
 from copy import deepcopy
-from pathlib import Path
 from subprocess import CompletedProcess
+from typing import TYPE_CHECKING
 
-import click
 import pytest
 from click.testing import CliRunner
 
@@ -20,6 +18,12 @@ from phlo.config.project_secrets import ProjectSecretsError
 from phlo.hostjobs.helper import JOB_ENV
 from phlo.orchestrators import selection
 from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+    import click
 
 
 @pytest.fixture(autouse=True)

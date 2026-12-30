@@ -6,10 +6,13 @@ Verifies that built wheels ship the bundled support status manifest.
 from __future__ import annotations
 
 import zipfile
-from pathlib import Path
 from shutil import which
+from typing import TYPE_CHECKING
 
 import pytest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.integration

@@ -7,9 +7,8 @@ destination (:mod:`phlo_clickhouse.export_destination`).
 from __future__ import annotations
 
 import io
-from collections.abc import Sequence
 from datetime import UTC, date, datetime
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -17,6 +16,9 @@ import pyarrow.parquet as pq
 from phlo.capabilities.export_destinations import json_nested_columns
 from phlo.exceptions import PhloConfigError
 from phlo.operations.arrow_types import is_number, to_decimal
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _WRAPPERS = ("Nullable(", "LowCardinality(")
 _ARROW_TYPES = {

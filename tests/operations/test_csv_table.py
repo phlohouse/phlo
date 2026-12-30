@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from pydantic import ValidationError
@@ -22,6 +22,9 @@ from phlo.operations.csv_table import (
     suggest_columns,
 )
 from phlo.operations.csv_upload import parse_csv
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _columns(text: str):

@@ -11,8 +11,7 @@ auto-discovery, service loading, and the manifest resolver.
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.settings import get_settings
 from phlo.logging_context import get_logger, suppress_log_routing
@@ -22,6 +21,9 @@ from phlo.plugins.discovery._entry_points import entry_points_for_group
 from phlo.plugins.discovery._plugin_constants import ENTRY_POINT_GROUPS, PLUGIN_EXPECTED_TYPES
 from phlo.plugins.discovery._plugin_lifecycle import register_plugin_with_lifecycle
 from phlo.plugins.discovery.registry import PluginRegistry, get_global_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 logger = get_logger(__name__)
 _COMPLETED: dict[

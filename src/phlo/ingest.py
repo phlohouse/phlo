@@ -6,8 +6,10 @@ installed after this process started are still visible without a restart.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def _discover_ingestion_providers() -> None:

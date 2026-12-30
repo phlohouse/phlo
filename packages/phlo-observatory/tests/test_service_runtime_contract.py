@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
 from importlib import resources
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 _ROOT_USER_SPECS = frozenset({"root", "0", "0:0", "root:root"})
 _APK_ADD_DOCKER_CLI = re.compile(r"\bapk\s+add\b[^&|;]*\bdocker-cli(?=[=<\s&|;]|$)")

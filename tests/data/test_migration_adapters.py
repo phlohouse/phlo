@@ -7,8 +7,7 @@ resolution that returns None for unknown source types.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -19,6 +18,9 @@ from phlo.migrations.specs import (
     MigrationSourceError,
     MigrationSourceValue,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _csv_source(path: str | None = None, **kwargs: Any) -> MigrationSourceValue:

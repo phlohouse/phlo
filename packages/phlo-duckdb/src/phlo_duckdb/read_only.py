@@ -17,8 +17,7 @@ not a schema of the lakehouse, such as the hidden DuckLake catalogue, is refused
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalogRelations,
@@ -43,6 +42,9 @@ from phlo_duckdb.sessions import (
     policies_in_force,
     rejected,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _MAX_SQL_BYTES = 64 * 1024
 # Where a caller's validated SQL goes in a statement, once access policies apply.

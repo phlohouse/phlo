@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import fnmatch
-from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.rbac.files import ACTIONS, table_rules
 from phlo.rbac.hidden import whom
 from phlo.rbac.models import BUILT_IN_ROLES, CanonicalRBAC, PolicyRule
 from phlo.rbac.statements import Privilege, Show, StatementInvalid, Tables
 from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, policies_for_table
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 _PRIVILEGES: tuple[Privilege, ...] = ("select", "write")
 _GRANTS = ("privilege", "on", "role", "rule")

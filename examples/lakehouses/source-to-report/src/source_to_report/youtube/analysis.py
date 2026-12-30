@@ -12,15 +12,17 @@ import json
 import statistics
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from source_to_report import paths, provenance, youtube
 from source_to_report.charts import PALETTE, Series, bar_chart, line_chart
 from source_to_report.facts import Facts
 from source_to_report.report import render
-from source_to_report.warehouse import Warehouse
 from source_to_report.youtube import PERIOD_END, PERIOD_START
 from source_to_report.youtube.sources import export_path, read_channel
+
+if TYPE_CHECKING:
+    from source_to_report.warehouse import Warehouse
 
 FORMAT_LABEL = {"tutorial": "Tutorial", "interview": "Interview", "demo": "Demo"}
 

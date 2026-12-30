@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
@@ -58,7 +59,9 @@ from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import never_in_container
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.plugins.registry_client import RegistryPlugin
+
+if TYPE_CHECKING:
+    from phlo.plugins.registry_client import RegistryPlugin
 
 logger = get_logger(__name__)
 

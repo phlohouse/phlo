@@ -11,10 +11,14 @@ a physical bound so one contract covers both firmware generations.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 TEMPERATURE_MIN_C = -40.0
 TEMPERATURE_MAX_C = 85.0

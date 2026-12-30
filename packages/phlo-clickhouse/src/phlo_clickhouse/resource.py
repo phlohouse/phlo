@@ -23,10 +23,8 @@ import hashlib
 import json
 import time
 import uuid
-from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import clickhouse_connect
@@ -62,6 +60,9 @@ from phlo_clickhouse.dropped import dropped_tables, names_in_use, restore_droppe
 from phlo_clickhouse.settings import get_settings as get_clickhouse_settings
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
+    from pathlib import Path
+
     from clickhouse_connect.driver import Client
     from pandera.pandas import DataFrameModel
 

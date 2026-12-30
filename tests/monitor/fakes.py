@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import ContainerUsageSample, RuntimeCapacity
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def detail(service: str, **changes: Any) -> ContainerDetail:

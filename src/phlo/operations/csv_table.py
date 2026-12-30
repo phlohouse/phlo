@@ -12,11 +12,10 @@ from __future__ import annotations
 import hashlib
 import math
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +23,9 @@ from phlo.operations.csv_upload import csv_value, inspect_csv_columns, parse_csv
 from phlo.project_layout import INGEST, part_of
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 FOLDER = part_of("files", INGEST)
 ROW_KEY = "source_row"

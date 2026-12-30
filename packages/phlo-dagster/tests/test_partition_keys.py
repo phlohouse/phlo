@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta, timezone
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import dagster as dg
 import pytest
@@ -13,6 +13,9 @@ from phlo.capabilities.specs import AssetSpec, PartitionSpec, RunSpec
 
 from phlo_dagster.adapter import _asset_policies
 from phlo_dagster.partition_keys import last_daily_partition_key
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.mark.parametrize(

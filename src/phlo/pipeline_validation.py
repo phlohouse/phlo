@@ -17,10 +17,9 @@ import importlib.machinery
 import importlib.util
 import itertools
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.specs import NO_SCHEDULE
 from phlo.plugins.base.ingestion_provider import (
@@ -28,6 +27,9 @@ from phlo.plugins.base.ingestion_provider import (
     IngestionProviderPlugin,
     PipelineFinding,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 _module_counter = itertools.count()
 

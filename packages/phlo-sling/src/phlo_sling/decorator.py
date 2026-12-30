@@ -23,11 +23,9 @@ Private Functions:
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Iterator, Mapping
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from phlo.capabilities import AssetSpec, MaterializeResult, PartitionSpec, RunSpec
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import resolve_ingest_policies
@@ -38,6 +36,11 @@ from phlo.wap_approval import approval_tags
 from phlo_sling.registry import SLING_INGESTION_SUPPORT, ReplicationConfig, SlingReplication
 from phlo_sling.settings import get_settings
 from phlo_sling.staged import refuse_narrowed_soft_delete
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Mapping
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 # Populated at decoration time and kept for the process lifetime. Cleared only
 # by clear_sling_assets(), which tests and plugin reloads use to reset state.

@@ -19,11 +19,9 @@ process forgets its pooled connections in a child, which opens its own.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from dagster._core.storage.config import PostgresStorageConfig, pg_config
-from dagster._serdes import ConfigurableClassData
 from dagster_postgres.storage import DagsterPostgresStorage
 from dagster_postgres.utils import (
     create_pg_engine,
@@ -31,6 +29,11 @@ from dagster_postgres.utils import (
     pg_url_from_config,
 )
 from sqlalchemy import event, exc
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from dagster._serdes import ConfigurableClassData
 
 #: Idle connections kept per engine and process.
 POOL_SIZE = 1

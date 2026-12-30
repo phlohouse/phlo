@@ -6,12 +6,16 @@ that enabled them must get a clear way out instead of an unknown-name error.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 import yaml
 from click.testing import CliRunner
 
-from phlo.plugins.discovery import ServiceDefinition
 from tests.support import FakeDiscovery, _service
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery import ServiceDefinition
 
 
 class RustfsOnly(FakeDiscovery):

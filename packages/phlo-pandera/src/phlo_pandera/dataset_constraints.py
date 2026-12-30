@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
-from phlo.capabilities.runtime import RuntimeContext
-from phlo.helpers.quality import QualityRule
 from phlo.helpers.sql import literal, quote_identifier
 from phlo.quality_rules import constraint_relation_sql
 from phlo.references import LogicalRelation
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from phlo.capabilities.runtime import RuntimeContext
+    from phlo.helpers.quality import QualityRule
 
 
 def _filtered(query: str, filters: Mapping[str, Any]) -> str:

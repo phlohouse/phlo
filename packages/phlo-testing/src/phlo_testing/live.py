@@ -41,17 +41,19 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping, Sequence
 
 #: Seconds allowed for a phlo command that does not start containers.
 COMMAND_TIMEOUT = 300.0

@@ -13,12 +13,11 @@ from __future__ import annotations
 import io
 from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
 from phlo.application.discovery import discover_capabilities
-from phlo.capabilities.interfaces import PipelineValidator
 from phlo.capabilities.resolver import resolve_capability
 from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
@@ -35,6 +34,9 @@ from phlo.pipeline_validation import (
     validate_pipeline_file,
 )
 from phlo.project_layout import DOMAINS, INGEST, SCHEMAS
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import PipelineValidator
 
 logger = get_logger(__name__)
 

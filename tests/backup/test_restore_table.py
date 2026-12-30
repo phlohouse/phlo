@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -15,6 +13,10 @@ from phlo.backup import create_backup, tables
 from phlo.backup.errors import BackupError
 from phlo.backup.table_copy import FOLDER, ProjectCopy, StackCopy, copy_config, needed_services
 from phlo.backup.table_copy_processes import FolderCopy
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 
 def _said(answer: dict[str, Any], code: int = 0) -> subprocess.CompletedProcess[str]:

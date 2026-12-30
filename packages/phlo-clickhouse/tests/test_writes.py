@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -15,6 +14,9 @@ from phlo.exceptions import PhloConfigError
 
 from phlo_clickhouse.columns import TableColumn, column_definitions, fitted, partition_key
 from phlo_clickhouse.resource import ClickHouseResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ORDERS = [("id", "String", ""), ("qty", "Nullable(Int64)", "")]
 

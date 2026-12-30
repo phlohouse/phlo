@@ -17,10 +17,8 @@ import os
 import re
 import shutil
 import subprocess
-from collections.abc import Callable, Collection, Iterable
 from dataclasses import replace
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -53,7 +51,12 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.native import forget_stopped, note_stopped
 from phlo.plugins.compose.service_files import ServiceFilePlan, prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.plugins.discovery.tool_card import ToolCard
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable
+    from pathlib import Path
+
+    from phlo.plugins.discovery.tool_card import ToolCard
 
 _OBSERVER_PORT = 10010
 

@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
-
-import pytest
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import LakeSize, RetentionTableStore, TableSize, TableSizeStore
 from phlo.retention import static as retention_static
 from phlo.storage import files as storage_files
 from phlo.storage import home as storage_home
 from phlo.storage import lake as storage_lake
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_bucket_files_builds_minio_client_closes_response_and_reads_probe(

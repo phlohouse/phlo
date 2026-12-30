@@ -15,10 +15,9 @@ import contextlib
 import hashlib
 import json
 import os
-from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.alerts.core import (
     AlertsConfigError,
@@ -31,6 +30,9 @@ from phlo.alerts.core import (
 from phlo.capabilities.alerts import AlertDeliveryError, AlertEvent
 from phlo.logging_context import get_logger
 from phlo.process_lock import hold_lock
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 logger = get_logger(__name__)
 

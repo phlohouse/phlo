@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import subprocess
 import tomllib
-from collections.abc import Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from packaging.requirements import InvalidRequirement, Requirement
@@ -29,6 +29,9 @@ from phlo.logging import get_logger
 from phlo.plugins import project_install
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = get_logger(__name__)
 

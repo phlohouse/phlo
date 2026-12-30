@@ -14,9 +14,7 @@ Contributes Sling asset and ingestion providers plus wizard pipelines via phlo.c
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     PipelineContributionMode,
@@ -30,7 +28,6 @@ from phlo.capabilities.specs import (
     PipelineAuthoringSpec,
     ResourceSpec,
 )
-from phlo.capabilities.support import IngestionSupport
 from phlo.plugins.base import (
     AssetProviderPlugin,
     IngestionPipeline,
@@ -43,6 +40,12 @@ from phlo.project_layout import INGEST, part_of
 
 from phlo_sling.decorator import clear_sling_assets, get_sling_assets
 from phlo_sling.registry import SLING_INGESTION_SUPPORT
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+    from pathlib import Path
+
+    from phlo.capabilities.support import IngestionSupport
 
 
 def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:

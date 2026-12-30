@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 import sqlalchemy as sa
@@ -14,6 +14,9 @@ from phlo_dbos import engine
 from phlo_dbos.locks import PostgresLocks, is_free
 from phlo_dbos.settings import DbosSettings
 from phlo_dbos.store import Store, asset_runs, launches
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.integration
 

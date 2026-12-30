@@ -24,13 +24,15 @@ as a file the entrypoint reads.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.query_auth import project_query_auth_enabled
 from phlo.plugins.compose.query_auth import project_identity_provider
 
 from phlo_trino.guardrails import CONFIG_PROPERTIES, bundled_config_properties
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 PASSWORD_AUTHENTICATOR = "trino/password-authenticator.properties"
 GROUP_PROVIDER = "trino/group-provider.properties"

@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pytest
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import (
@@ -20,6 +18,11 @@ from hypothesis.stateful import (
 from phlo.orchestrators.wap import launch as wap_launch
 from phlo.orchestrators.wap.launch import WapStatus, write_wap_report
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 _TERMINAL = {
     WapStatus.PROMOTED.value,

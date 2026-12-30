@@ -14,10 +14,12 @@ import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import github_api as github
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 WORKFLOW = "optional-checks.yml"
 MERGES_SHOWN = 50

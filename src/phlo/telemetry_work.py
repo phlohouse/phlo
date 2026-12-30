@@ -11,11 +11,13 @@ from __future__ import annotations
 import contextlib
 import json
 from collections import OrderedDict
-from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.hooks.events import HookCorrelation, WorkEvent
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 _KINDS = {"pipeline.run": "run", "pipeline.step": "step", "pipeline.stage": "stage"}
 _MOST_STEPS = 1_000

@@ -6,13 +6,16 @@ import hashlib
 import io
 import json
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
-from urllib.request import Request
 
 import pytest
 
 from phlo_monitor import screen as phlo_monitor
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from urllib.request import Request
 
 
 @pytest.mark.parametrize(

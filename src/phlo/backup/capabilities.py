@@ -37,10 +37,13 @@ Compose files and never names a service or consults installed plugins:
 from __future__ import annotations
 
 import os
-from collections.abc import Mapping
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.backup.stack import POSTGRES_SERVICE, ComposeStack, ServiceSpec
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 ONLINE_LABEL = "phlo.backup.online"
 PITR_LABEL = "phlo.backup.pitr"

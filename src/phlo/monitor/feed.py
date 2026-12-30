@@ -14,14 +14,12 @@ from __future__ import annotations
 
 import json
 import secrets
-import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 from phlo.monitor.lakehouse import ApiError, LakehouseApi
 from phlo.monitor.runs import RunsSnapshot, RunsSource
@@ -29,6 +27,10 @@ from phlo.monitor.services import ServiceMonitor, ServiceRow, ServiceSnapshot, u
 from phlo.monitor.text import span
 from phlo.orchestrators.job_names import SELECTED_TABLES
 from phlo.runs.journal import short_run_id
+
+if TYPE_CHECKING:
+    import subprocess
+    from collections.abc import Callable, Iterable, Mapping
 
 SERVICES_SECONDS = 1.0
 RUNS_SECONDS = 2.0

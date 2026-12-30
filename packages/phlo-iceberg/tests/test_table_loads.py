@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -13,6 +13,9 @@ from pyiceberg.catalog.sql import SqlCatalog
 
 from phlo_iceberg.schema_conversion import pandera_to_iceberg
 from phlo_iceberg.tables import ensure_table, merge_to_table
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

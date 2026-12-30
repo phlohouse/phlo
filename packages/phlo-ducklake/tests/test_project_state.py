@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from importlib.metadata import entry_points
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_ducklake.project_state import state_paths
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DUCKLAKE_CONFIG = "name: p\ncapabilities:\n  defaults:\n    table_store: ducklake\n"
 

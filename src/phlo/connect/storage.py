@@ -7,8 +7,12 @@ and delete objects, so the endpoint says so.
 
 from __future__ import annotations
 
-from phlo.connect.context import ConnectContext
+from typing import TYPE_CHECKING
+
 from phlo.connect.model import ConnectCredential, ConnectEndpoint
+
+if TYPE_CHECKING:
+    from phlo.connect.context import ConnectContext
 
 _KEYS = (
     "These are the object store's own keys: a tool holding them can change and delete "

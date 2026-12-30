@@ -12,15 +12,17 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.hooks.bus import get_hook_bus
 from phlo.hooks.events import HookCorrelation, RunEvidenceObservationEvent, normalize_attempt
 from phlo.hooks.step_try import step_try_identity
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 logger = get_logger(__name__)
 

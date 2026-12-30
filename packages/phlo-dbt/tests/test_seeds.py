@@ -6,8 +6,8 @@ import json
 import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.logging import get_logger
@@ -24,6 +24,9 @@ from phlo_dbt.seeds import (
     unchanged_seeds,
 )
 from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture(autouse=True)

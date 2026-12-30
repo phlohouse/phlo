@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import os
 import time
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from pyarrow.fs import LocalFileSystem, SubTreeFileSystem
 
 from phlo_iceberg import tables
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TABLE_LOCATION = "s3://bucket/warehouse/raw/events"
 DATA_PREFIX = "bucket/warehouse/raw/events/data"

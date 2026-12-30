@@ -5,14 +5,17 @@ from __future__ import annotations
 import os
 import shutil
 from collections import defaultdict
-from collections.abc import Collection
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.hostjobs.health import disk_mark
-from phlo.infrastructure.container_backend import ContainerBackend
 from phlo.infrastructure.container_disk import ContainerDisk, DiskUse, SharedUse
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
+    from phlo.infrastructure.container_backend import ContainerBackend
 
 # A service that keeps less than this only has its settings, which phlo wrote.
 _WORTH_A_LINE = 1_000_000

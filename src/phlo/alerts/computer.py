@@ -6,14 +6,16 @@ The helper on the host keeps how the computer is doing in the project's folder
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.alerts import AlertEvent
 from phlo.hostjobs.health import Health, HealthMark, Machine, last_health
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Mapping
+    from pathlib import Path
 
 # The helper reads every five minutes. Something older says nothing about now.
 _STILL_TRUE = timedelta(minutes=15)

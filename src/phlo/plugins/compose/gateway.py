@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.discovery._service_definition import ServiceDefinition, ServicePort
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 GATEWAY_SERVICE = "gateway"
 SIGN_IN_SERVICE = "oauth2-proxy"

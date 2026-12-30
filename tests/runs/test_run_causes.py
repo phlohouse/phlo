@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -14,6 +13,9 @@ from phlo.runs.causes import reason_for
 from phlo.runs.index import RunIndex
 from phlo.runs.lines import tree_lines
 from phlo.runs.tree import Cause, build_run_tree
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 NOW = datetime(2026, 12, 22, 20, 30, tzinfo=UTC)
 

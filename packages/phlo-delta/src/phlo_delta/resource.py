@@ -19,14 +19,9 @@ from __future__ import annotations
 
 import hashlib
 import importlib
-from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
-from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-import pyarrow as pa
-from pandera.pandas import DataFrameModel
 from phlo.capabilities.interfaces import (
     TableColumn,
     TableDetails,
@@ -53,6 +48,14 @@ from phlo_delta.tables import (
     remove_orphan_files,
     rollback_table_to_version,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from datetime import datetime
+    from pathlib import Path
+
+    import pyarrow as pa
+    from pandera.pandas import DataFrameModel
 
 logger = get_logger(__name__)
 

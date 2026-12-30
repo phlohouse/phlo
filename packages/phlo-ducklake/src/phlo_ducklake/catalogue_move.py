@@ -8,10 +8,10 @@ history, and its files stay where they are.
 from __future__ import annotations
 
 import re
-from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 from phlo.capabilities.interfaces import CatalogueHome, CatalogueMoveError, HostedCatalogue
@@ -35,7 +35,11 @@ from phlo_ducklake.connection import (
 )
 from phlo_ducklake.copies import open_copies
 from phlo_ducklake.files_move import files_home, first_line, read_every_table
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 logger = get_logger(__name__)
 

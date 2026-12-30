@@ -11,15 +11,17 @@ same policy from one place.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.asset_roles import supports_private_run
 from phlo.capabilities.refs import is_try_ref
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetSpec, MaterializeResult
 from phlo.capabilities.write_scope import table_write_scope
 from phlo.exceptions import PhloConfigError, non_retryable_cause, retry_refusal
 from phlo.wap_approval import requires_approval
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 
 class NonRetryableRunError(RuntimeError):

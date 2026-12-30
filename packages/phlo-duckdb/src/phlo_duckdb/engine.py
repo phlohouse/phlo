@@ -10,11 +10,10 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 from phlo.cache_folders import mark_cache
@@ -30,6 +29,9 @@ from phlo.capabilities.refs import is_owned_ref
 from phlo.exceptions import PhloConfigError, redact_sensitive_text
 
 from phlo_duckdb.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
 
 ENGINE_NAME = "duckdb"
 

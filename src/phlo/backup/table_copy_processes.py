@@ -15,10 +15,8 @@ import shutil
 import socket
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Sequence
 from contextlib import suppress
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import volumes
 from phlo.backup.capabilities import holds_tables
@@ -36,12 +34,17 @@ from phlo.backup.table_copy import (
     tools_config,
     with_needs,
 )
-from phlo.backup.volumes import Progress
 from phlo.hostjobs import steps
 from phlo.infrastructure.container_backend import environment_of_the_shell, project_compose_paths
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.discovery._service_definition import ServicePort
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Sequence
+    from pathlib import Path
+
+    from phlo.backup.volumes import Progress
 
 _PORT = re.compile(r"\$\{([A-Z0-9_]*PORT)\b")
 _START_SECONDS = 600

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo.capabilities.specs import AssetSpec
 from phlo.domains import Placed, domains, domains_of_specs, same_domain
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _load(key: str, group: str, **more: Any) -> Placed:

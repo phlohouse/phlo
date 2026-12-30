@@ -5,10 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -27,6 +26,9 @@ from phlo.capabilities.model_providers import (
 from phlo.model_providers.chat_completions import ChatCompletions
 from phlo.model_providers.messages import Messages
 from phlo.model_providers.responses import Responses
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 KEY = "a-key-for-tests"
 OWN = ChatCompletions("Your own server")

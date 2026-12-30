@@ -45,10 +45,9 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, get_args, get_origin
+from typing import TYPE_CHECKING, Any, get_args, get_origin
 
 from pandera.engines import pandas_engine
-from pandera.pandas import DataFrameModel
 from phlo.capabilities.schema import column_annotations
 from phlo.logging import get_logger
 from phlo.operations.arrow_types import declared_decimal
@@ -64,6 +63,9 @@ from pyiceberg.types import (
     StringType,
     TimestamptzType,
 )
+
+if TYPE_CHECKING:
+    from pandera.pandas import DataFrameModel
 
 logger = get_logger(__name__)
 

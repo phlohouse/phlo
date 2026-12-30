@@ -5,14 +5,18 @@ Owns the backend-name to compiler-class mapping.
 
 from __future__ import annotations
 
-from phlo.capabilities.interfaces import GovernanceBackend
-from phlo.rbac.compiler import GovernanceCompiler
+from typing import TYPE_CHECKING
+
 from phlo.rbac.compilers import (
     MinioCompiler,
     NessieCompiler,
     PostgresCompiler,
     TrinoCompiler,
 )
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import GovernanceBackend
+    from phlo.rbac.compiler import GovernanceCompiler
 
 COMPILER_REGISTRY: dict[str, type[GovernanceCompiler]] = {
     "trino": TrinoCompiler,

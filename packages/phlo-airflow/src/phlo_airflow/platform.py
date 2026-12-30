@@ -22,12 +22,9 @@ exists only when the project opts in, exactly as there:
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.alerts import AlertEvent
-from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
 from phlo.orchestrators.platform_jobs import (
     HEARTBEAT_SECONDS,
@@ -40,6 +37,12 @@ from phlo.orchestrators.platform_jobs import (
 )
 
 from phlo_airflow import alerting, naming
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
+    from phlo.capabilities.alerts import AlertEvent
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

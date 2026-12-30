@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -11,6 +11,9 @@ from click.testing import CliRunner
 from phlo.cli.commands import _query_client as query_client
 from phlo.cli.commands import semantic as semantic_cli
 from phlo.semantic.sinks import SemanticPublishReport, SemanticSinkUnavailable
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LAYER = """
 semantic_models:

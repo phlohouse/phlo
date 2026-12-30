@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from sqlglot import exp
 from sqlglot.dialects.dialect import Dialect
@@ -14,6 +13,9 @@ from sqlglot.errors import SqlglotError
 from sqlglot.tokens import TokenType
 
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 FunctionName = Literal["ai_classify", "ai_filter", "ai_extract", "ai_complete"]
 USAGE: dict[FunctionName, str] = {

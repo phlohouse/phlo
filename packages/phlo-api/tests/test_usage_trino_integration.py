@@ -8,7 +8,7 @@ import threading
 import time
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 import pytest
@@ -19,6 +19,9 @@ from trino.exceptions import TrinoQueryError
 
 from phlo_api.api.v1_query_sql import bound_workspace_query
 from phlo_api.usage import _completed_event, catalog_version
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _ready(url: str, *, trino: bool = False) -> None:

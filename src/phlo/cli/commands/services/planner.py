@@ -8,13 +8,16 @@ project identity before startup.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
 from phlo.cli.commands.services.utils import get_enabled_disabled_service_names
 from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
 from phlo.utils import dedupe_preserve_order
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dataclass(frozen=True, slots=True)

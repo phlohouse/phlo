@@ -8,10 +8,9 @@ import os
 import shutil
 import stat
 import subprocess
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from hypothesis import given
@@ -35,6 +34,9 @@ from phlo.cache_folders import mark_cache
 from phlo.config.layout import env_defaults_path
 from phlo.config.project_secrets import project_env_values
 from phlo.logging import LogRouterHandler
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 GIB = 1024**3
 DOCKER = "com.docker.compose.project"

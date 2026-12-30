@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
@@ -21,6 +20,8 @@ from phlo.logging import get_logger
 from phlo.secret_readers import SecretReaders, readers_of_containers, readers_of_processes
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 logger = get_logger(__name__)

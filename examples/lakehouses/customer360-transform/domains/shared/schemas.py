@@ -7,10 +7,14 @@ casing and plus-suffixes; canonicalization happens in SQL, not at ingest.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 
 class SupportTicketSchema(pa.DataFrameModel):

@@ -13,9 +13,8 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import sqlglot
 from sqlglot import exp
@@ -38,6 +37,9 @@ from phlo.semantic.expressions import (
     render,
     restricted_filter,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Sequence
 
 MAX_ITEMS = 50
 _COUNTS = frozenset({"count", "count_distinct", "sum_boolean"})

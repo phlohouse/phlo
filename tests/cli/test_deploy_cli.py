@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import pytest
@@ -18,7 +17,6 @@ from phlo.deploy.engine import DeployError, Deployment, WrittenTable
 from phlo.deploy.hold import current_hold, lift_hold, place_hold, running_commands
 from phlo.upgrade.engine import CommandResult
 from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
-    Repository,
     deployment,
     loads,
     orchestrator,
@@ -26,6 +24,13 @@ from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
     said,
     services,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
+        Repository,
+    )
 
 pytestmark = pytest.mark.usefixtures("loads")
 

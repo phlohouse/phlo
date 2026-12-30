@@ -15,8 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.runs.code_version import CodeVersion, from_attributes
 from phlo.runs.journal import (
@@ -33,6 +32,9 @@ from phlo.runs.services import (
     describe,
     report_from_events,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 STEP_EVENT = "pipeline.step"
 STAGE_EVENT = "pipeline.stage"

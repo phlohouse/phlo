@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -14,6 +13,9 @@ from click.testing import CliRunner
 from phlo.cli.commands.operations import maintenance_group
 from phlo.config import _get_config
 from phlo.operations.maintenance import maintenance_plan_digest
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _signed(plan: dict[str, Any], *, expires_in: timedelta = timedelta(hours=1)) -> dict[str, Any]:

@@ -13,11 +13,9 @@ import contextlib
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ValidationError
 
@@ -33,6 +31,10 @@ from phlo.infrastructure.container_usage import ContainerUsage
 from phlo.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose import beside_processes
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from fnmatch import fnmatchcase
 from graphlib import TopologicalSorter
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.registry import assets_read_through
 from phlo.config.workspace_files import read_workspace_document
@@ -23,7 +23,9 @@ from phlo.pipeline_validation import cron_problems
 from phlo.project_layout import CHECKS, DOMAINS
 
 from phlo_transform.binary import find_binary, require_binary, run_json
-from phlo_transform.settings import TransformSettings
+
+if TYPE_CHECKING:
+    from phlo_transform.settings import TransformSettings
 
 logger = get_logger(__name__)
 

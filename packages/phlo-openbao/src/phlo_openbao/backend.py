@@ -39,9 +39,8 @@ from __future__ import annotations
 
 import os
 import threading
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import httpx
@@ -52,6 +51,9 @@ from phlo.capabilities.secrets import (
 )
 from phlo.capabilities.specs import SecretBackendSpec
 from phlo.capabilities.support import CapabilitySupport
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 NAME = "openbao"
 _SETTINGS = frozenset(

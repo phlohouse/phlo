@@ -28,14 +28,16 @@ import threading
 import traceback
 import uuid
 from collections import deque
-from collections.abc import Callable
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.env import resolve_project_root
 from phlo.exceptions import redact_sensitive_text
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _CAPTURING: ContextVar[bool] = ContextVar("phlo_user_capture", default=False)
 _EMITTING: ContextVar[bool] = ContextVar("phlo_user_capture_emitting", default=False)

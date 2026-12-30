@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
-from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.changes import live, records
 from phlo.descriptions import project_jobs, read_descriptions
@@ -19,6 +17,11 @@ from security_test_support import authenticated_client
 from test_v1_changes import FILE, MODEL, _helper, root  # noqa: F401  # reason: a fixture
 
 from phlo_api.api import v1_assets, v1_descriptions, v1_jobs
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 _ASSET_NODES = v1_assets._asset_nodes
 

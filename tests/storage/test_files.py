@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Callable
 from contextlib import nullcontext
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO
 
 import minio
 import pytest
@@ -26,6 +24,10 @@ from urllib3.exceptions import HTTPError
 from phlo.capabilities.interfaces import FilesMoveError
 from phlo.storage import files
 from phlo.storage.files import Bucket, Folder, copy_files
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 @pytest.fixture(autouse=True)

@@ -14,11 +14,14 @@ import re
 import secrets
 import shlex
 import subprocess
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import AccessPolicy
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.interfaces import AccessPolicy
 
 logger = get_logger(__name__)
 

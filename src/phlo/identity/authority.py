@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRecord, SignatureRequest
 from phlo.plugins.observatory_settings import (
@@ -22,6 +21,9 @@ from phlo.plugins.observatory_settings import (
     get_settings_service,
 )
 from phlo.security.mode import needs_second_factor
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _NAMESPACE = "phlo.identity.authority"
 _SCHEMA_VERSION = 1

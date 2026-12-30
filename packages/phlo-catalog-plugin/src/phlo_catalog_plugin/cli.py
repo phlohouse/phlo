@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import httpx
@@ -21,6 +20,9 @@ from phlo_catalog_plugin.client import (
     default_catalog_url,
 )
 from phlo_catalog_plugin.hooks_plugin import _asset_upsert, _observe_table_columns, build_asset_urn
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 
 def _client_from_options(url: str | None, token: str | None) -> CatalogClient:

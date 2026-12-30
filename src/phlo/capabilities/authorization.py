@@ -16,7 +16,6 @@ from __future__ import annotations
 import fnmatch
 import threading
 import time
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +33,8 @@ from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
     from phlo.rbac.config import RBACConfigLoader
 
 logger = get_logger(__name__)

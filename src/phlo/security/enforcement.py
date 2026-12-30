@@ -17,13 +17,14 @@ Core enforcement must NOT import FastAPI, Click, or Dagster/Starlette types.
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
 from phlo.security.adapters import EnforcementResult
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from phlo.capabilities.interfaces import (
         AuthorizationDecision,
         AuthorizationPolicyBackend,

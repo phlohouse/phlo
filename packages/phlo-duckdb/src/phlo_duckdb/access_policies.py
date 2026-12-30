@@ -19,11 +19,10 @@ module cannot place in the lakehouse is refused rather than read unmasked.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import sqlglot
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
-from phlo.capabilities.sql_write import SqlChange
 from phlo.security.access_policy import (
     KEY,
     AccessPolicies,
@@ -35,6 +34,9 @@ from phlo.security.reader import current_reader
 from phlo.sql_changes import is_cte, refuse_table_functions, target_table
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
+
+if TYPE_CHECKING:
+    from phlo.capabilities.sql_write import SqlChange
 
 DIALECT = "duckdb"
 _MAX_VIEW_DEPTH = 16

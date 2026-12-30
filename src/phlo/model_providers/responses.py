@@ -9,9 +9,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterator
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.model_providers import (
     ModelAnswer,
@@ -24,6 +23,9 @@ from phlo.capabilities.model_providers import (
     WebPage,
 )
 from phlo.model_providers import wire
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 # What OpenAI calls its models for pictures, sound, search and texts that are not a chat.
 _OTHER_WORK = re.compile(

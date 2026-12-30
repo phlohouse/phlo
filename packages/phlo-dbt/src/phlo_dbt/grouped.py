@@ -6,13 +6,10 @@ materialisation or passing check; failed nodes do not hide successful siblings.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from hashlib import sha256
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.full_refresh import full_refresh_parts
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import RunGroupResult
 
 from phlo_dbt.asset_checks import dbt_asset_outcomes
@@ -27,7 +24,14 @@ from phlo_dbt.seeds import (
 )
 from phlo_dbt.selection import node_selectors
 from phlo_dbt.transformer import DbtTransformer
-from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    from phlo.capabilities.runtime import RuntimeContext
+
+    from phlo_dbt.translator import DbtSpecTranslator
 
 
 def run_dbt_group(

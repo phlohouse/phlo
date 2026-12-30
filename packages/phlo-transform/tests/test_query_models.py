@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo.capabilities.model_promotion import (
@@ -12,6 +12,9 @@ from phlo.capabilities.model_promotion import (
 )
 
 from phlo_transform.query_models import QueryModels
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

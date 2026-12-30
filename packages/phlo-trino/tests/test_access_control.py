@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -25,6 +25,9 @@ from phlo_trino.access_control import (
     preview_table_rules,
     render_table_rules,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _block(*tables: dict) -> dict:

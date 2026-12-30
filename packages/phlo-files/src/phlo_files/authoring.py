@@ -9,9 +9,7 @@ into code, and credentials must be ``${NAME}`` references to project secrets.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     PipelineContributionMode,
@@ -23,6 +21,10 @@ from phlo.project_layout import INGEST, part_of
 
 from phlo_files.decorator import NAME_PATTERN
 from phlo_files.locations import validate_location
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 CONTRIBUTION_ID = "files.source"
 _REFERENCE = re.compile(r"^\$\{[A-Za-z_][A-Za-z0-9_]*\}$")

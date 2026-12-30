@@ -7,11 +7,9 @@ report transitions, and catalogue state invariants on every pass.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -19,6 +17,10 @@ from phlo.capabilities.interfaces import CommitMetadata, IndependentReviewRequir
 from phlo.orchestrators.wap import launch as wap_launch
 from phlo.orchestrators.wap import promotion as wap_promotion
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # In-memory fakes recording every external call in order

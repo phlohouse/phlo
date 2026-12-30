@@ -10,16 +10,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 
 from phlo.runs import journal
 from phlo.runs.interrupted import note_interrupted
-from phlo.runs.journal import RunSummary
 from phlo.runs.now import Running, Unusual, build_view
 from phlo.runs.render import render_answer, render_tree
 from phlo.runs.tree import build_run_tree
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.runs.journal import RunSummary
 
 WINDOW = timedelta(days=1)
 VIEW_WINDOW = timedelta(hours=1)

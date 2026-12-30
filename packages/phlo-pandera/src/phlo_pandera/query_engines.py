@@ -18,10 +18,9 @@ comes from the registered engine of the same name, else ``isnan(x)``.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import nullcontext
 from importlib import metadata
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 from phlo.capabilities import QueryRows, RuntimeContext, TabularQueryEngine
@@ -33,6 +32,9 @@ from phlo.capabilities.resolver import (
     resolve_capability,
 )
 from phlo.capabilities.runtime import routing_from_context
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 class CursorQueryEngine:

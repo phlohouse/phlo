@@ -9,8 +9,7 @@ allow/deny list in settings.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from importlib.resources.abc import Traversable
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -19,6 +18,9 @@ from phlo.logging import get_logger
 from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.base.plugin_api import plugin_api_mismatch
 from phlo.plugins.discovery._entry_points import entry_points_for_group
+
+if TYPE_CHECKING:
+    from importlib.resources.abc import Traversable
 
 logger = get_logger(__name__)
 

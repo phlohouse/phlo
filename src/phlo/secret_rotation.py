@@ -31,16 +31,18 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.config import project_secrets as store
 from phlo.config.project_file import read_project_document
 from phlo.config.secret_ages import secret_ages, set_secret_ages
-from phlo.plugins.discovery._service_definition import SecretRotation
 from phlo.runs.recorder import Asked
 from phlo.secret_readers import readers_of_containers
 from phlo.upgrade.engine import CommandResult, ComposeStack, subprocess_runner
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery._service_definition import SecretRotation
 
 PREVIOUS_PREFIX = store.ROTATION_PREVIOUS_PREFIX
 JOURNAL = Path(".phlo") / "state" / "secret-rotation.json"

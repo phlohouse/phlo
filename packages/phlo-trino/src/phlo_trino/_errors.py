@@ -6,7 +6,10 @@ classify Trino failures by the originating error rather than the wrapper.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 def iter_exception_chain(exc: BaseException) -> Iterable[BaseException]:

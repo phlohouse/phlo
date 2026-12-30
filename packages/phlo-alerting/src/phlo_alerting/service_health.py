@@ -17,15 +17,17 @@ from __future__ import annotations
 import json
 import re
 import socket
-from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import requests
 from phlo.capabilities.alerts import AlertEvent
 from phlo.logging_context import get_logger
 from phlo.orchestrators.selection import runs_in_container
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 logger = get_logger(__name__)
 

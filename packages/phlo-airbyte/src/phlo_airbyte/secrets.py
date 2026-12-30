@@ -13,9 +13,12 @@ from __future__ import annotations
 
 import os
 import re
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 REFERENCE = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 

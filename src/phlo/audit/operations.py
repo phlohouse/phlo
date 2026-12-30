@@ -10,10 +10,12 @@ import errno
 import json
 import os
 import time
-from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+    from pathlib import Path
 
 
 def operations_log(project_root: Path) -> Path:

@@ -9,10 +9,9 @@ own (:mod:`phlo.backup.tables` starts them).
 from __future__ import annotations
 
 import tempfile
-from collections.abc import Sequence
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import DroppedTableStore, OutsideTableStore, TableTransferStore
 from phlo.exceptions import PhloConfigError
@@ -25,6 +24,9 @@ from phlo.operations.table_migration import (
     selected_table_store_name,
 )
 from phlo.plugins.observatory_settings import get_operational_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def _store() -> tuple[str, TableTransferStore]:

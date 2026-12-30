@@ -13,9 +13,9 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ValidationError
 
@@ -23,6 +23,9 @@ from phlo.config.project import load_project_model, runs_without_containers
 from phlo.hosting.machine import on_host
 from phlo.hostjobs import store, usage
 from phlo.process_lock import lock_file, lock_is_free
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 DOMAIN = "phlo.localhost"
 #: Where a browser looks first, and what an ordinary user of Linux may have instead.

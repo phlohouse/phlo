@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_dbt.selection import node_selectors
 from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _node(name: str, *folders: str, **more: object) -> dict[str, object]:

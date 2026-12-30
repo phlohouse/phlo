@@ -12,7 +12,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo._correlation import resolve_project_identity
 from phlo.capabilities.runtime import (
@@ -24,10 +24,12 @@ from phlo.capabilities.runtime import (
     configured_project_id,
     runtime_ref_from_tags,
 )
-from phlo.capabilities.specs import PartitionSpec
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 
 from phlo_airflow import naming
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import PartitionSpec
 
 # Keys of a DAG run's conf that phlo reads.
 CONF_PARTITION = "partition"

@@ -14,14 +14,17 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.interfaces import SchemaMigrator
 from phlo.capabilities.specs import FieldSpec, NormalizedSchema, SchemaMigrationPlan
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.interfaces import SchemaMigrator
 
 CONTRACT_VERSION = 1
 MIGRATION_SCAFFOLD_VERSION = 1

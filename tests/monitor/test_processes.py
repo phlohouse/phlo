@@ -8,8 +8,8 @@ import signal
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -19,6 +19,9 @@ from phlo.monitor import processes
 from phlo.monitor.lakehouse import ApiTarget, resolve_target
 from phlo.monitor.processes import ProcessRuntime
 from phlo.monitor.services import ServiceMonitor
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="reads the process list with ps")
 

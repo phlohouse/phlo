@@ -6,9 +6,8 @@ What a drop leaves behind is for the project's table store to say
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import DroppedTable, DroppedTableStore
 from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
@@ -16,6 +15,9 @@ from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 from phlo.installed_packages import entry_points
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

@@ -6,8 +6,8 @@ import subprocess
 from collections import namedtuple
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import psutil
 import pytest
@@ -16,6 +16,9 @@ from phlo.hostjobs import health, usage
 from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_machine import MachineReading
 from phlo.infrastructure.container_usage import RuntimeCapacity
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 GB = 1024**3
 Times = namedtuple("Times", "user system idle")

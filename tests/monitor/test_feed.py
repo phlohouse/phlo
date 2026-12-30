@@ -6,8 +6,7 @@ import io
 import json
 import subprocess
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -18,6 +17,9 @@ from phlo.monitor.services import ServiceMonitor
 from phlo.runs import journal
 from phlo.runs.now import Unusual
 from tests.monitor.fakes import FakeRuntime, detail
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 NIGHTLY = {"id": "nightly", "name": "Orders, every day at 02:00"}
 

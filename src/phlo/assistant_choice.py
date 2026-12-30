@@ -7,11 +7,15 @@ after a change, so that a key only ever goes to the provider it belongs to.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 from phlo.assistant import CHAT_KEY, KEY
-from phlo.config_schema import AssistantConfig
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
+    from phlo.config_schema import AssistantConfig
 
 
 @dataclass(frozen=True, slots=True)

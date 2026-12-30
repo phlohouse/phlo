@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -27,6 +26,9 @@ from phlo.row_counts import (
     row_count_check,
     validate_watched_tables,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Engine:

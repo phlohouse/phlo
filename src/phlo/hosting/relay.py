@@ -15,9 +15,12 @@ import asyncio
 import contextlib
 import struct
 import sys
-from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
 
 # What the machine says first. Whatever the way there prints comes before it.
 HELLO = b"\x00phlo-relay-1\x00\n"

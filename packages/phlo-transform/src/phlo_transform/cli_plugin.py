@@ -9,8 +9,8 @@ the CLI cannot drift from the engine's compiler or planner.
 from __future__ import annotations
 
 import json
-from collections.abc import Generator, Iterator
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from phlo.ai_functions.in_models import ModelTexts, engine_reader
@@ -54,6 +54,9 @@ from phlo_transform.model_answers import (
 from phlo_transform.settings import TransformSettings, get_settings
 from phlo_transform.translate import translate_dbt_project
 from phlo_transform.workspace import TransformWorkspace, load_workspace
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterator
 
 
 def _project_root() -> Path:

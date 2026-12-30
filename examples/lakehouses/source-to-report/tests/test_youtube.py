@@ -6,10 +6,13 @@ import hashlib
 import json
 import subprocess
 import sys
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from source_to_report.youtube.runner import run
 from source_to_report.youtube.sources import read_videos
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _generate(root: Path) -> Path:

@@ -10,7 +10,7 @@ checkout, not from a pip-installed package).
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.project_secrets import is_managed, secrets_form, update_project_secrets
@@ -42,6 +42,9 @@ from phlo_testing.harness_core import (
     wait_for_tcp,
     write_file,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 __all__ = [
     "apply_env_updates",

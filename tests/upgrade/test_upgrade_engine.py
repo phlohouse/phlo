@@ -5,8 +5,8 @@ from __future__ import annotations
 import io
 import json
 import subprocess
-from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -37,6 +37,9 @@ from phlo.upgrade.migrations import (
     discover_migrations,
 )
 from phlo.upgrade.overview import _past, note_newest, overview
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 OLD = {"phlo": "0.19.0", "phlo-dagster": "0.19.0"}
 ADOPTIONS = (

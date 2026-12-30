@@ -7,13 +7,16 @@ assertions follow what `phlo doctor --security` reads from generated files.
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
 
 from phlo.cli.commands import security_advisor as advisor
 from phlo.security.advisor import AdvisorCheck, AdvisorState
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _REAL_PROVIDER_CHECKS = advisor._provider_checks
 

@@ -8,16 +8,20 @@ row (``sling: {use_bulk: false}``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
-from phlo_testing.live import LiveProject
 from phlo_testing.warehouse_emulators import SNOWFLAKE_ACCOUNT
 from phlo_testing.warehouse_emulators.round_trip import (
     WarehouseCase,
     WarehouseRoundTrip,
     warehouse_project,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

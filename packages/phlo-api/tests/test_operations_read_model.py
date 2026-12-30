@@ -6,15 +6,17 @@ import json
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
 
 from phlo_api.observatory_api import observatory
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth, ObservatoryOperation
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

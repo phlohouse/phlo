@@ -10,8 +10,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from functools import lru_cache
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -26,6 +25,9 @@ from phlo.config.split_files import (
 )
 from phlo.config.yaml_blocks import render_changes
 from phlo.yaml_reader import load_yaml_once
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PROJECT_FILE = "phlo.yaml"
 FORMAT_KEY = "format_version"

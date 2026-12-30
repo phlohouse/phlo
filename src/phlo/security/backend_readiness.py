@@ -8,16 +8,18 @@ RBAC policy; ``failed`` or ``unavailable`` then blocks it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.security.readiness import (
     BackendReadinessProvider,
     BackendReadinessResult,
     BackendReadinessState,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 @dataclass(frozen=True, slots=True)

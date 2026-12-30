@@ -11,8 +11,10 @@ ordering and cycle diagnostics stay together so callers only supply definitions.
 from __future__ import annotations
 
 from collections import deque
+from typing import TYPE_CHECKING
 
-from phlo.plugins.discovery._service_definition import ServiceDefinition
+if TYPE_CHECKING:
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 
 def resolve_service_dependencies(

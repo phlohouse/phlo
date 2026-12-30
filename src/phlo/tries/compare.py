@@ -10,13 +10,16 @@ and one added. The SQL is standard (``IS DISTINCT FROM``, ``EXCEPT ALL``,
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from phlo.capabilities.interfaces import QueryRows
 from phlo.helpers.sql import quote_identifier
-from phlo.security.access_policy import AccessPolicies
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from phlo.capabilities.interfaces import QueryRows
+    from phlo.security.access_policy import AccessPolicies
 
 # Sums of floating point numbers depend on the order rows are read in, so two
 # correct builds of one model can differ in the last digits.

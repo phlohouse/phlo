@@ -6,11 +6,13 @@ The new server cannot read the old data directory, so the upgrade's backup
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.upgrade.migrations import DataReload
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 
 def reload_from_backup(

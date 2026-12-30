@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 from phlo.infrastructure.container_usage import parse_size
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
 
 # The runtime adds up every volume's files for this, which is slow on a busy disk.
 _TIMEOUT_SECONDS = 120.0

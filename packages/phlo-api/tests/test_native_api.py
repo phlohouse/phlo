@@ -6,9 +6,8 @@ import asyncio
 import json
 import os
 import threading
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import requests
@@ -17,6 +16,9 @@ from phlo.plugins.observatory_settings import StorageUnavailableError
 
 from phlo_api import native
 from phlo_api.api import authentication
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _status(scope: dict[str, Any]) -> tuple[bool, list[dict[str, Any]]]:

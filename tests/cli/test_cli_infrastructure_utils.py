@@ -8,12 +8,15 @@ explicit override over the "{project}_{service}" pattern.
 
 from __future__ import annotations
 
-from pathlib import Path
-
-import pytest
+from typing import TYPE_CHECKING
 
 from phlo.cli.infrastructure import utils as infra_utils
 from phlo.infrastructure import containers as infra_containers
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_parse_env_file_ignores_comments_and_strips_quotes(tmp_path: Path) -> None:

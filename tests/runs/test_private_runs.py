@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -13,6 +12,9 @@ from phlo.runs.diff import earlier_good_runs
 from phlo.runs.render import render_runs
 from phlo.runs.tree import build_run_tree
 from phlo.runs.why import explain, find_subject
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LIVE, TRY = "11111111-live", "22222222-try"
 

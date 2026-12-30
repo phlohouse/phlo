@@ -8,11 +8,9 @@ stack's services, in the stack's ``dbos-worker`` container.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import Activity, HeldProject, PrivateRunResult, WakeTime
-from phlo.capabilities.load_history import AssetLoad
 from phlo.capabilities.orchestrator_reads import OrchestratorReadModelSpec
 from phlo.capabilities.specs import (
     AssetCheckSpec,
@@ -22,6 +20,11 @@ from phlo.capabilities.specs import (
     ResourceSpec,
 )
 from phlo.plugins.base import OrchestratorAdapterPlugin, PluginMetadata
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+
+    from phlo.capabilities.load_history import AssetLoad
 
 # Answers a deploy's questions where runs execute; never imported on this side.
 _CODE_DEPLOY = "phlo_dbos.code_deploy"

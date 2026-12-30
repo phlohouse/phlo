@@ -7,20 +7,24 @@ would find no checks and refuse to publish a table that passed them.
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 import psycopg2
 from phlo.capabilities import DataProductEvidenceSourceSpec
 from phlo.capabilities.runtime import configured_project_id
 from phlo.config.process import get_process_settings
 from phlo.config.secrets import MissingSecretError
-from phlo.data_product.evidence import EvidenceRecord
 from phlo.data_product_projection import EVIDENCE_KIND_QUALITY, latest_quality_evidence
 from phlo.logging import get_logger
 from phlo.run_evidence.store import PostgresRunEvidenceStore
 
 from phlo_postgres.settings import get_settings as get_postgres_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
+    from phlo.data_product.evidence import EvidenceRecord
 
 logger = get_logger(__name__)
 

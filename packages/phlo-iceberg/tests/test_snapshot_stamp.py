@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
 
 from phlo_iceberg import tables
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_snapshot_stamp_names_the_run(monkeypatch: pytest.MonkeyPatch) -> None:

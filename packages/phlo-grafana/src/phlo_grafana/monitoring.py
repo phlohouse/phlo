@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities import MonitoringSourceSpec, ServiceWebAddress
 from phlo.capabilities.interfaces import DashboardLink
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _WEB = ServiceWebAddress(
     service="grafana",

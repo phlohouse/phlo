@@ -12,10 +12,8 @@ import copy
 import fnmatch
 import os
 import uuid
-from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -49,6 +47,10 @@ from phlo.rbac.statements import (
     Tables,
 )
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Iterator, Mapping, Sequence
+    from pathlib import Path
 
 ACTIONS: Mapping[Privilege, str] = {
     "select": CanonicalAction.TABLE_QUERY.value,

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 from hypothesis import settings
@@ -17,6 +16,9 @@ from hypothesis.stateful import (
     run_state_machine_as_test,
 )
 from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _SOURCES = ("schedule:daily", "watch:inbox", None)
 _ASSETS = ("raw.orders", "raw.customers", "gold.summary")

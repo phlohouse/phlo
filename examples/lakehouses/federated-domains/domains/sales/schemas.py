@@ -7,10 +7,14 @@ stage fails exactly one invariant instead of tripping the schema contract.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 
 class DealSchema(pa.DataFrameModel):

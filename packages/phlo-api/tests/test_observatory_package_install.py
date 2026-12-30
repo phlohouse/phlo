@@ -9,9 +9,12 @@ and uv-managed projects install through `uv add`.
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo_api.observatory_api import package_install
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_observatory_package_install_prefers_uv_add_for_uv_projects(

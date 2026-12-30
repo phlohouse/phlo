@@ -10,10 +10,9 @@ Tests the full pipeline:
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -39,6 +38,10 @@ from phlo.security.enforcement import EnforcementContext
 from phlo.security.validation import (
     run_regulated_validation,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 
 class MockRegulatedSurfaceAdapter:

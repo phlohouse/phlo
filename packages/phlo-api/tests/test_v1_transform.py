@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import copy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pytest
 from security_test_support import authenticated_client
 
 from phlo_api.api import v1_assets
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def _node() -> dict[str, Any]:

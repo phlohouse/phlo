@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-import pytest
+from typing import TYPE_CHECKING
 
 from phlo.helpers.observability import emit_metric
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_emit_metric_uses_phlo_observe(

@@ -10,9 +10,12 @@ and know nothing of those to come.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
 
 BACKFILL_TAG = "phlo/backfill"
 BACKFILL_SIZE_TAG = "phlo/backfill_size"

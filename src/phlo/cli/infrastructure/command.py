@@ -9,13 +9,16 @@ output.
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from subprocess import CompletedProcess
+from typing import TYPE_CHECKING
 
 from phlo.exceptions import redact_sensitive_text
 from phlo.hostjobs import steps
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 logger = get_logger(__name__)
 

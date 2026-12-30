@@ -8,18 +8,21 @@ in the workbook gets a table of its own, ``<stencil>_<field>``.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 from phlo.exceptions import PhloConfigError
 from phlo_files import FilledTable
-from stencilpy.inspection import Inspection
-from stencilpy.schema import FieldDef, StencilSchema
 
 from phlo_stencil.stencils import FOLDER, SUFFIX, schema_name
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from stencilpy.inspection import Inspection
+    from stencilpy.schema import FieldDef, StencilSchema
 
 VERSION_COLUMN = "stencil_version"
 

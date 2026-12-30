@@ -14,10 +14,8 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable
 from datetime import timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from hypothesis import given, settings
@@ -45,6 +43,10 @@ from phlo.retention.policy import format_duration, parse_duration
 from phlo.run_evidence.redaction import redact_payload
 from phlo.schema_migration.planning import _WIDEN_PAIRS
 from phlo.upgrade.paths import SUPPORTED_SKIP, untested_upgrade_path
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from pathlib import Path
 
 OPERATIONS = [f"op:{number}" for number in range(8)]
 LIVE = {"claimed", "submitted", "unknown"}

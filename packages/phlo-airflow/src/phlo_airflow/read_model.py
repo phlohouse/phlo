@@ -27,10 +27,9 @@ This module imports nothing from Airflow.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import httpx
@@ -68,6 +67,9 @@ from phlo.orchestrators.turned_off import says_off
 from phlo_airflow import descriptor, naming
 from phlo_airflow.naming import phlo_run_id, split_run_id
 from phlo_airflow.wap import BATCH_TAG
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
 
 DEFAULT_API_URL = "http://airflow:8080"
 LOCATION = "airflow"

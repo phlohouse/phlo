@@ -6,14 +6,16 @@ Every step goes through what the project's table store says it can do
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import RetentionTableStore, TableSize, TableSizeStore
 from phlo.capabilities.resolver import resolve_capability
 from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Sequence
 
 logger = get_logger(__name__)
 

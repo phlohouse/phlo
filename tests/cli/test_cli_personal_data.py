@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
@@ -20,6 +19,9 @@ from phlo.capabilities.read_only_query import (
 from phlo.cli.commands import personal_data as command
 from phlo.cli.commands.authz import authz_group
 from phlo.semantic import run
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Engine:

@@ -5,12 +5,15 @@ from __future__ import annotations
 import os
 import subprocess
 import uuid
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.changes import records
 from phlo.changes.model_files import checked_path, prepare, read
 from phlo.changes.records import Change, ChangedFile, Outcome, PutLive, state_of
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def check_ready(root: Path, change: Change, *, review_required: bool) -> None:

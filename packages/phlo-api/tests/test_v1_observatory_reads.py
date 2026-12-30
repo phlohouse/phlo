@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +18,9 @@ from phlo_api.main import app
 from phlo_api.observatory_api import extension_settings, extensions
 from phlo_api.observatory_api.observatory_models import ObservatoryHealth, ObservatoryOperation
 from phlo_api.run_evidence import default_run_evidence_store
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 LOCATIONS = {"prod": ("prod_loc", "main"), "staging": ("stage_loc", "candidate")}
 

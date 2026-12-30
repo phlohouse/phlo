@@ -8,14 +8,16 @@ table again. No catalogue is named here.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import resolve_capability
 from phlo.capabilities.interfaces import CatalogDroppedTables, DroppedTable
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 logger = get_logger(__name__)
 

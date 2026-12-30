@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -20,6 +20,9 @@ from phlo.config import sharing as kept
 from phlo.config.project import clear_config_cache, get_configured_authentication_provider_name
 from phlo.config.sharing import Sharing, SharingUnreadableError
 from phlo.infrastructure.sign_in import NO_AUTH_AUTHENTICATION, gateway_auth_headers
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

@@ -13,9 +13,8 @@ The file is about this computer and not about the project, so it is not in Git.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from phlo.capabilities.private_networks import (
@@ -24,6 +23,10 @@ from phlo.capabilities.private_networks import (
     PrivateNetworkError,
 )
 from phlo.config.sharing import DOORS, RECORD, VISIT, Sharing
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
 #: Where the address passes on to the API. Every other path leads to Observatory.
 SIGN_IN_PATH = "/phlo-sign-in"

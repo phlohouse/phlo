@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
+
 from domains.retail.schemas import InventorySchema, ProductsSchema, SalesSchema
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 def validate_retail(

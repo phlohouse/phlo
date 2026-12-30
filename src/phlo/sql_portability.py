@@ -30,11 +30,9 @@ import ast
 import logging
 import re
 from collections import Counter
-from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from sqlglot import ErrorLevel, exp
@@ -42,6 +40,10 @@ from sqlglot.errors import ParseError, SqlglotError, UnsupportedError
 from sqlglot.tokens import Token, TokenType
 
 from phlo.sql_function_names import FUNCTIONS
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
+    from pathlib import Path
 
 __all__ = [
     "PortResult",

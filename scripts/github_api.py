@@ -8,7 +8,10 @@ import io
 import json
 import subprocess
 import zipfile
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 REPOSITORY = "phlohouse/phlo"
 RELEASE_BRANCH = "relx/release/monorepo/main-release-set"

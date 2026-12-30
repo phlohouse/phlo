@@ -13,12 +13,14 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.runs import journal
 from phlo.runs.normal import parse_time
 from phlo.runs.tree import STEP_EVENT
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _RUN_EVENT = "pipeline.run"
 _WRITE_EVENT = "asset.materialize"

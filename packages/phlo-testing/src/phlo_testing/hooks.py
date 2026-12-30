@@ -18,8 +18,8 @@ direct import.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from phlo.hooks import (
     HookEvent,
@@ -33,6 +33,9 @@ from phlo.hooks import (
 )
 from phlo.hooks.bus import HookBus
 from phlo.plugins.hooks import HookFilter, HookRegistration
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 class MockHookBus(HookBus):

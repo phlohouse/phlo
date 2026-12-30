@@ -9,8 +9,10 @@ hides nothing and opens nothing.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 NOT_PERSONAL_KEY = "not_personal_data"
 _COLUMN = re.compile(r"[^.\s]+\.[^.\s]+\.[^.]*[^.\s]")

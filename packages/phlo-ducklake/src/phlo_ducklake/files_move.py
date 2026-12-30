@@ -7,9 +7,8 @@ were copied to another place under the same names is the same lakehouse there, w
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 from phlo.capabilities.interfaces import BucketAddress, CopiedFiles, FilesHome, FilesMoveError
@@ -28,6 +27,9 @@ from phlo_ducklake.connection import (
     trust_stack_ca,
 )
 from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 _AWS = "https://s3.amazonaws.com"
 # The settings that say where the files are, and the secrets that go with them.

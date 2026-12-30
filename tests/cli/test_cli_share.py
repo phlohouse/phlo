@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Mapping
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -17,6 +16,10 @@ from phlo.config.project import clear_config_cache
 from phlo.config.sharing import RECORD, shared
 from phlo.infrastructure.sign_in import NO_AUTH_AUTHENTICATION
 from phlo.rbac.config import RBACConfigLoader
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
 SETTINGS = {
     "name": "shop",

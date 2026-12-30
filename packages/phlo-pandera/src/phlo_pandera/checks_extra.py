@@ -52,14 +52,16 @@ See Also:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pandas as pd
 import pandera.errors as pa_errors
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.logging import get_logger
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 logger = get_logger(__name__)
 

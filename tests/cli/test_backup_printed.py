@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -13,6 +12,9 @@ from phlo.backup import BackupError
 from phlo.cli.commands import backup as commands
 from phlo.cli.commands import backup_tables
 from phlo.cli.commands.backup import backup_group, restore_cmd
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ID = "20261202T215903Z-5216c0"
 NEW_ID = "20261203T080000Z-aa11bb"

@@ -11,13 +11,13 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from rich.console import Console
 from rich.table import Table
 
 from phlo.capabilities.schema import CLASSIFICATION_ORDER
-from phlo.capabilities.specs import NormalizedSchema
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
@@ -31,6 +31,9 @@ from phlo.schema_registry import (
     deserialize_schema,
     project_schema_registry,
 )
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import NormalizedSchema
 
 console = Console()
 logger = get_logger(__name__)

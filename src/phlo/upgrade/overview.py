@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup.stack import StackError
 from phlo.config.project import runs_without_containers
@@ -24,6 +23,9 @@ from phlo.upgrade.engine import (
 )
 from phlo.upgrade.packages import installed_phlo, planned_packages
 from phlo.upgrade.whats_new import whats_new
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 _LOOKED = "looked.json"
 _WHATS_NEW = "whats-new.json"

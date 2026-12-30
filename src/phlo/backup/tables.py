@@ -8,17 +8,19 @@ column. Nothing else in the project changes, and the copy is removed again.
 from __future__ import annotations
 
 import json
-import subprocess
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.backup import engine, project_files
 from phlo.backup.errors import BackupError
 from phlo.backup.table_copy import EXPORTS, FOLDER
 from phlo.hostjobs import steps
+
+if TYPE_CHECKING:
+    import subprocess
+    from pathlib import Path
 
 Progress = Callable[[str], None]
 Run = Callable[[Sequence[str]], "subprocess.CompletedProcess[str]"]

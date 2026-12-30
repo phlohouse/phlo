@@ -12,8 +12,8 @@ import ipaddress
 import re
 import struct
 import subprocess
-from collections.abc import Collection
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.project import runs_without_containers
 from phlo.hostjobs.processes import list_processes, service_processes
@@ -22,6 +22,9 @@ from phlo.infrastructure.container_backend import select_project_container_backe
 from phlo.infrastructure.utils import get_project_name
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 UNKNOWN = "phlo cannot tell whether other computers can open it."
 _LISTENS = "0A"

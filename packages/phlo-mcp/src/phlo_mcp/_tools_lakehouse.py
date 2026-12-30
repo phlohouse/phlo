@@ -5,15 +5,18 @@ Each reads the same API route as Observatory. ``_tools_actions`` changes them.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 from urllib.parse import quote
 
-from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
 from phlo_mcp.api_client import Environment, PhloApiClient, asset_path
 from phlo_mcp.tracing import CanonicalTracer, trace_tool
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from mcp.server.mcpserver import MCPServer
 
 
 def _part(value: str) -> str:

@@ -10,16 +10,19 @@ describes one instant.
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.backup import project_files, settings_files
-from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.deploy import hold
 from phlo.hostjobs import steps
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping, Sequence
+
+    from phlo.backup.stack import ComposeStack
 
 # How long a backup waits for the runs that someone started in a terminal.
 _WAIT_SECONDS = 1800

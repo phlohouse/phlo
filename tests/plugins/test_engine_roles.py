@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.plugins.discovery.engine_roles import bind_engine_roles
 from phlo.plugins.discovery.service_roles import RoleBinder, ServiceRoleError
 from tests.support import _service as service_definition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

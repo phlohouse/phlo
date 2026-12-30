@@ -6,11 +6,15 @@ through the bundled_stack_harness fixture.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import psycopg2
 import pytest
-from phlo_testing.profile_harness import BundledStackHarness
 from phlo_trino import TrinoResource
 from psycopg2 import sql
+
+if TYPE_CHECKING:
+    from phlo_testing.profile_harness import BundledStackHarness
 
 pytestmark = pytest.mark.integration
 

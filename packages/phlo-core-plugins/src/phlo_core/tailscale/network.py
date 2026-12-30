@@ -18,11 +18,10 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Mapping
 from email.errors import HeaderParseError
 from email.header import decode_header, make_header
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.private_networks import (
     NetworkHere,
@@ -31,6 +30,9 @@ from phlo.capabilities.private_networks import (
     PrivateNetworkError,
     Visitor,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 _SOCKET = Path("/var/run/tailscale/tailscaled.sock")
 _CONNECTIONS = Path("/proc/net/tcp")

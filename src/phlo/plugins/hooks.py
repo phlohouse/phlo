@@ -8,13 +8,16 @@ callables, async callables, or HookProvider plugins.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from phlo.hooks.events import HookEvent
 from phlo.plugins.base.plugin import Plugin
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Iterable
+
+    from phlo.hooks.events import HookEvent
 
 
 class FailurePolicy(StrEnum):

@@ -7,14 +7,13 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 from time import time as _time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from packaging.utils import canonicalize_name
 
 from phlo.config.settings import get_settings
 from phlo.logging import get_logger
-from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.project_install import release_versions
 from phlo.plugins.registry_models import (
     RegistryDocument,
@@ -22,6 +21,9 @@ from phlo.plugins.registry_models import (
     RegistryServiceEntry,
     parse_registry,
 )
+
+if TYPE_CHECKING:
+    from phlo.plugins.discovery.tool_card import ToolCard
 
 logger = get_logger(__name__)
 

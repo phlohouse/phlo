@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pytest
-
-from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.exceptions import PhloCapabilitySetupError, PhloConfigError
 from phlo.operations import stack_checks
 from phlo.operations.stack_checks import change_tracking_problems, sql_problems
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+    from phlo.capabilities.change_merge import ChangeMergePolicy
 
 
 def _sql(root: Path, name: str, text: str) -> None:

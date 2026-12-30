@@ -10,7 +10,6 @@ commands act on it. phlo brings the network's program to it and signs it in.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -30,6 +29,8 @@ from phlo.cli.output import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping
+
     from phlo.capabilities.private_networks import NetworkHere, PrivateNetwork
     from phlo.config.sharing import Sharing
     from phlo.rbac.files import AccessPlan

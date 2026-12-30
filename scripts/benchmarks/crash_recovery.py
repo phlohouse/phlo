@@ -38,11 +38,13 @@ import sys
 import threading
 import time
 import urllib.request
-from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 BENCHMARKS_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = BENCHMARKS_DIR.parent

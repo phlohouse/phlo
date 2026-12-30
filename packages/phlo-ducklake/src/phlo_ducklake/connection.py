@@ -17,11 +17,10 @@ import random
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 from phlo.cache_folders import mark_cache
@@ -30,6 +29,9 @@ from phlo.exceptions import redact_sensitive_text
 from phlo.helpers.sql import quote_identifier
 
 from phlo_ducklake.settings import DuckLakeSettings, get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Iterable, Mapping
 
 # What a version of a table carries when a person made it with SQL, and no run did.
 CHANGED_WITH_SQL = {"changed_with": "sql"}

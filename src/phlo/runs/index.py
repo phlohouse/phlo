@@ -14,17 +14,19 @@ from __future__ import annotations
 
 import threading
 from collections import deque
-from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.runs import journal
 from phlo.runs.causes import Reason, run_reasons
 from phlo.runs.journal import SETTLES_AFTER, SILENT_AFTER
 from phlo.runs.lines import LoggedLine, logged_line
 from phlo.runs.tree import build_run_tree
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+    from pathlib import Path
 
 _DAY = timedelta(days=1)
 # The newest lines kept for searching; a busy lakehouse writes more than fits.

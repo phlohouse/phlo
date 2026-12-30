@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier, Event
+from typing import TYPE_CHECKING
 
 import duckdb
 import pytest
@@ -15,7 +15,11 @@ from phlo.capabilities.interfaces import EngineAttachment, EngineSecret
 
 from phlo_ducklake import connection
 from phlo_ducklake.connection import lake_connection
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 
 @pytest.fixture(autouse=True)

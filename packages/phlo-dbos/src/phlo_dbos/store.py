@@ -12,14 +12,16 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlalchemy as sa
 from sqlalchemy import event
 from sqlalchemy.dialects import postgresql, sqlite
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable, Mapping, Sequence
 
 UNFINISHED = ("waiting", "running")
 SCHEMA = "phlo_dbos"

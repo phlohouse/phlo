@@ -8,8 +8,7 @@ until somebody adds it here.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from sqlglot import exp
@@ -19,6 +18,9 @@ from sqlglot.tokens import TokenType
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, unreadable_sql
 from phlo.capabilities.sql_write import ChangeKind, SqlChange
 from phlo.sql_literals import with_exact_decimals
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 MAX_SQL_BYTES = 64 * 1024
 # Where an engine looks for a table that a query names without its schema.

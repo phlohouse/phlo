@@ -31,7 +31,7 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
 from dbos import DBOS, DBOSConfig, SetWorkflowID
@@ -44,9 +44,11 @@ from sqlalchemy.exc import OperationalError
 from phlo_dbos import reporting, steps, wap
 from phlo_dbos.calls import Calls, GroupFailed, StepFailed
 from phlo_dbos.locks import FileLocks, Locks, PostgresLocks, acquire_within
-from phlo_dbos.project import Project
 from phlo_dbos.settings import DbosSettings, get_settings
 from phlo_dbos.store import Store
+
+if TYPE_CHECKING:
+    from phlo_dbos.project import Project
 
 logger = get_logger(__name__)
 

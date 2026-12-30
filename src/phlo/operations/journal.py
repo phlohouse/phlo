@@ -13,9 +13,10 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from threading import RLock
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
-from phlo.capabilities.maintenance import MaintenanceOperationResult
+if TYPE_CHECKING:
+    from phlo.capabilities.maintenance import MaintenanceOperationResult
 
 # Upper bound on distinct rate-limit buckets any shared control store keeps.
 RATE_BUCKET_CAP = 4096

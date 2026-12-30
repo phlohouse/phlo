@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import tomllib
 from importlib import metadata
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -16,6 +16,9 @@ from hypothesis import strategies as st
 from phlo.cli.main import cli
 from phlo.cli.templates.builtin import package_name
 from phlo.cli.templates.existing import put_project
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

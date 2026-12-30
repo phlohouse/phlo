@@ -25,8 +25,7 @@ import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.infrastructure.container_activity import (
     ContainerActivity,
@@ -35,6 +34,9 @@ from phlo.infrastructure.container_activity import (
 )
 from phlo.runs import journal, recorder
 from phlo.runs.normal import level_of
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 EVENT = "service.event"
 OUTPUT = "service.output"

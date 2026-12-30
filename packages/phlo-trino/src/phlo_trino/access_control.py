@@ -17,9 +17,8 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Collection, Iterable, Mapping, Sequence
 from itertools import combinations
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from phlo.capabilities.sql_write import engine_user
@@ -36,6 +35,9 @@ from phlo.security.access_policy import (
 )
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterable, Mapping, Sequence
 
 ACCESS_CONTROL_PROPERTIES = "trino/access-control.properties"
 ACCESS_CONTROL_JSON = "trino/access-control.json"

@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import redirect_stdout
 from dataclasses import replace
 from pathlib import Path
@@ -67,13 +66,15 @@ from phlo.logging import get_logger
 from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.compose.native import NativeProcessManager, forget_stopped, stopped_processes
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
 from phlo.project_layout import refuse_old_layout
 from phlo.upgrade.engine import CommandResult
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+
     from phlo.backup.stack import ComposeStack
+    from phlo.plugins.discovery.tool_card import ToolCard
     from phlo.secret_rotation import RotationStack
 
 logger = get_logger(__name__)

@@ -10,10 +10,12 @@ from __future__ import annotations
 
 import functools
 import subprocess
-from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 _SHORT = 10
 _GIT_SECONDS = 20

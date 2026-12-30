@@ -8,7 +8,7 @@ authorization before any container is touched.
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import yaml
@@ -20,6 +20,9 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import declares_secret_env, with_secret_env
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

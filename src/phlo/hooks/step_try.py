@@ -12,9 +12,12 @@ when it is a retry, so first tries keep their existing identities.
 
 from __future__ import annotations
 
-from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 _STEP_TRY: ContextVar[int] = ContextVar("phlo_step_try", default=0)
 

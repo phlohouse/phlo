@@ -8,12 +8,8 @@ from __future__ import annotations
 
 import copy
 import re
-from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
-from typing import Any
-
-import click
+from typing import TYPE_CHECKING, Any
 
 from phlo.cli.commands.services.ports import (
     _is_host_port_available,
@@ -35,6 +31,12 @@ from phlo.plugins.compose.artifacts import host_identity_home
 from phlo.plugins.compose.beside_processes import is_job
 from phlo.plugins.discovery.services import ServiceDefinition, disabled_with_dependents
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+    from pathlib import Path
+
+    import click
 
 logger = get_logger(__name__)
 

@@ -6,13 +6,16 @@ blacklist), load failures, and registration against the global registry.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo.plugins import PluginMetadata, SourceConnectorPlugin
 from phlo.plugins.discovery import _plugin_loading
 from phlo.plugins.discovery.registry import get_global_registry
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = pytest.mark.core_regression
 

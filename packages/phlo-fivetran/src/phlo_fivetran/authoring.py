@@ -11,9 +11,7 @@ asset's lineage names them before the first sync.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     PipelineContributionMode,
@@ -32,6 +30,10 @@ from phlo_fivetran.decorator import (
     SCHEDULES,
     TABLE_PATTERN,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

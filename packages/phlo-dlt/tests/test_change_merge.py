@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dlt
 import pyarrow as pa
@@ -22,6 +21,9 @@ from phlo_dlt.dlt_helpers import (
     validate_merge_config,
 )
 from phlo_dlt.registry import TableConfig
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCHEMA = pa.schema([pa.field("id", pa.int64()), pa.field("name", pa.string())])
 POLICY = ChangeMergePolicy(change_detection=True, hash_exclude=("name",), soft_delete=True)

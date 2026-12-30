@@ -9,14 +9,12 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Iterable, Mapping
-from typing import Any, get_args
+from typing import TYPE_CHECKING, Any, get_args
 
 from pydantic import TypeAdapter, ValidationError
 
 from phlo.capabilities.model_providers import is_hosted
-from phlo.capabilities.specs import ModelProviderSpec
 from phlo.config_schema import AlertEventKind
-from phlo.plugins.discovery.services import ServiceDefinition
 from phlo.plugins.discovery.setting_card import (
     SWITCH,
     SettingCard,
@@ -24,6 +22,10 @@ from phlo.plugins.discovery.setting_card import (
     has_value,
     same,
 )
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import ModelProviderSpec
+    from phlo.plugins.discovery.services import ServiceDefinition
 
 # Stands for whichever service runs the project's pipelines.
 ORCHESTRATOR = "orchestrator"

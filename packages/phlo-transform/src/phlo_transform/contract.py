@@ -12,9 +12,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from phlo.cli.output import user_error
@@ -23,8 +21,13 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from phlo_transform.binary import run_json
-from phlo_transform.settings import TransformSettings
-from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    from phlo_transform.settings import TransformSettings
+    from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 
 # How the engine spells a type in a contract; it reads any other name as unknown.
 _TYPES = frozenset(

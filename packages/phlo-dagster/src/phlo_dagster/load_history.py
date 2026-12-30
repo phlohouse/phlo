@@ -10,10 +10,9 @@ for new, and name the original run in their metadata.
 from __future__ import annotations
 
 import os
-from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 from dagster import DagsterEventType, DagsterInstance
@@ -25,6 +24,9 @@ from phlo.config.env import resolve_project_root
 from phlo.wap_evidence import WapEvidence
 
 from phlo_dagster.cli_dev import dev_dagster_home
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
 
 RUN_ID_METADATA = "phlo/loaded_by_run"
 _BATCH = 500

@@ -10,9 +10,11 @@ give the same key.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
-from phlo.capabilities.specs import PartitionSpec
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import PartitionSpec
 
 DAILY_START_DATE = "2025-01-01"
 

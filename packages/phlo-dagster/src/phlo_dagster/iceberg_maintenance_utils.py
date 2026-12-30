@@ -8,15 +8,17 @@ than importing a concrete provider package.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 import dagster as dg
 from phlo.capabilities import MaintenanceDiscovery, resolve_capability
 from phlo.hooks import HookCorrelation, TelemetryEventContext, TelemetryEventEmitter
 from phlo.logging import get_logger
-from phlo.operations.journal import OperationJournalStore
 from phlo.operations.journal_store import FileOperationJournalStore, project_journal_directory
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from phlo.operations.journal import OperationJournalStore
 
 logger = get_logger(__name__)
 

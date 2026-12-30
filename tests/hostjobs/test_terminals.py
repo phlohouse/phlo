@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 
 pytest.importorskip("termios", reason="a terminal needs macOS or Linux")
 
+from typing import TYPE_CHECKING
+
 from phlo.hostjobs import store, terminal_process, terminals
 from phlo.hostjobs.helper import Helper
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
 
 ON = "name: shop\nterminal:\n  enabled: true\n"
 SIZE = terminals.Size(columns=90, rows=20)

@@ -14,7 +14,6 @@ role mapping behavior is unsupported.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -22,6 +21,8 @@ from phlo.logging import get_logger
 from phlo.rbac.models import BUILT_IN_ROLES
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from phlo.capabilities.interfaces import AuthPrincipal, Principal
     from phlo.rbac.models import CanonicalRBAC
 

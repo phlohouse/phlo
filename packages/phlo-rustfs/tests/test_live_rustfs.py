@@ -9,12 +9,14 @@ container anywhere in the stack.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo_testing.live import LiveProject, free_port, live_project
 from pyarrow import fs
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

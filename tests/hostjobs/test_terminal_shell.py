@@ -7,16 +7,19 @@ import shutil
 import sys
 import time
 import venv
-from pathlib import Path
 
 import pytest
 
 pytest.importorskip("termios", reason="a terminal needs macOS or Linux")
 
 import pty
+from typing import TYPE_CHECKING
 
 from phlo.hostjobs import terminal_shell
 from phlo.hostjobs.terminal_shell import environment_folder, how_to_start
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Each puts a folder with another phlo first, as a package manager's setup does.
 FILES = {

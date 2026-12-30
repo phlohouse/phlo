@@ -25,15 +25,18 @@ import functools
 import hashlib
 import json
 import time
-from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
-from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
 
 from phlo_airflow import naming
 from phlo_airflow.timetables import run_moment
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

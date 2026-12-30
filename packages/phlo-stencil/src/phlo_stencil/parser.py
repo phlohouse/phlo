@@ -10,13 +10,11 @@ from __future__ import annotations
 
 import hashlib
 from functools import cached_property
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.env import resolve_project_root
 from phlo_files import FileInfo, FilledTable, Parsed
 from phlo_files.parsing import ParserError
-from stencilpy.inspection import Inspection
-from stencilpy.schema import StencilSchema
 
 from phlo_stencil.stencils import (
     FOLDER,
@@ -29,6 +27,12 @@ from phlo_stencil.stencils import (
     stencil_paths,
 )
 from phlo_stencil.tables import rows_of, tables_of
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from stencilpy.inspection import Inspection
+    from stencilpy.schema import StencilSchema
 
 # Changes when the same stencil and workbook would give other rows.
 _READING = "1"

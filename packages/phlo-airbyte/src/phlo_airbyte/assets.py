@@ -10,11 +10,9 @@ store; phlo never stores them.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import AssetSpec, IngestionSupport, MaterializeResult, RunSpec
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.exceptions import PhloConfigError
 from phlo.ingest_policies import resolve_ingest_policies
 from phlo.logging import log_event
@@ -22,6 +20,11 @@ from phlo.retention import normalize_retention, retention_metadata
 
 from phlo_airbyte.client import AirbyteClient
 from phlo_airbyte.secrets import SecretLookup, reference_name
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator, Mapping
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 DEFAULT_CLIENT_ID = "${AIRBYTE_CLIENT_ID}"
 DEFAULT_CLIENT_SECRET = "${AIRBYTE_CLIENT_SECRET}"

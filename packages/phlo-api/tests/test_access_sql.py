@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import FastAPI, Request
@@ -31,6 +31,9 @@ from phlo_api.api import (
     v1_query,
 )
 from phlo_api.errors import PhloApiError, error_envelope
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ROLES = """\
 version: 1

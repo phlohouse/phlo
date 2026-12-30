@@ -7,8 +7,8 @@ but an import failure must prevent an incomplete asset graph from loading.
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 from unittest.mock import patch
 
 import dagster as dg
@@ -17,6 +17,9 @@ from phlo.exceptions import PhloDiscoveryError
 
 from phlo_dagster.adapter import DagsterOrchestratorAdapter
 from phlo_dagster.framework.discovery import discover_user_pipelines
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture

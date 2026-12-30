@@ -18,7 +18,6 @@ import subprocess
 import sys
 import time
 import traceback
-from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -43,6 +42,8 @@ from phlo.hosting import machine
 from phlo.logging import get_logger
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
     from phlo.sharing import BroughtNetwork
 
 logger = get_logger(__name__)

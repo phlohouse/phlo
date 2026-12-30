@@ -7,12 +7,14 @@ pipelines are not: those belong in git.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.layout import ACCESS
 from phlo.config.project_file import PROJECT_FILE, project_file_names
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 def paths(project_dir: Path) -> list[Path]:

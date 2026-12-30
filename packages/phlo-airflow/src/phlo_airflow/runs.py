@@ -16,12 +16,10 @@ import argparse
 import json
 import sys
 import time
-from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.asset_roles import supports_full_refresh
-from phlo.capabilities.specs import AssetSpec
 from phlo.orchestrators.asset_selection import (
     SelectionError,
     partition_batches,
@@ -31,6 +29,11 @@ from phlo.orchestrators.backfills import backfill_tags
 from phlo.orchestrators.turned_off import is_turned_off, left_out_words, resolve_launch
 
 from phlo_airflow.naming import CANCEL_NOTE_PREFIX, phlo_run_id
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 TERMINAL_STATES = {"success", "failed"}
 POLL_SECONDS = 2.0

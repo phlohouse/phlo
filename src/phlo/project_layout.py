@@ -20,12 +20,15 @@ that folder's name says nothing about a table.
 from __future__ import annotations
 
 import re
-from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path, PurePath
+from typing import TYPE_CHECKING
 
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 DOMAINS = "domains"
 SHARED = "shared"

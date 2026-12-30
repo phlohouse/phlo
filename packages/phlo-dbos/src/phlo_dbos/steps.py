@@ -7,14 +7,12 @@ raises :class:`~phlo_dbos.calls.StepFailed` when it fails.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
 from contextlib import suppress
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
 from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import runtime_ref_from_tags
-from phlo.capabilities.specs import AssetSpec
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger
@@ -39,8 +37,14 @@ from phlo.runs.capture import capture_user_output, describe_error
 
 from phlo_dbos import wap
 from phlo_dbos.calls import GroupFailed, LaunchStopped, StepFailed, stoppable
-from phlo_dbos.project import Project
 from phlo_dbos.runtime import DbosRuntime
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+
+    from phlo.capabilities.specs import AssetSpec
+
+    from phlo_dbos.project import Project
 
 logger = get_logger(__name__)
 

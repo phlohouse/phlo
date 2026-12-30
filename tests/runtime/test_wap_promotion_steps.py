@@ -12,9 +12,8 @@ import json
 import subprocess
 import threading
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -37,6 +36,9 @@ from phlo.wap_approval import (
     unpublished_runs,
 )
 from phlo.wap_evidence import WapEvidence
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _make_run(

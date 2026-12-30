@@ -23,10 +23,9 @@ from __future__ import annotations
 import itertools
 import re
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from datetime import timedelta
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import pyarrow as pa
 from phlo.capabilities import AssetSpec, RunResult, RuntimeContext, WatchSpec
@@ -35,7 +34,6 @@ from phlo.capabilities.full_refresh import is_full_refresh
 from phlo.capabilities.interfaces import TableStateObserver
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import resolve_runtime_ref
-from phlo.contracts import SLA, Consumer
 from phlo.exceptions import PhloConfigError
 from phlo.plugins.base import IngestionProviderPlugin, RowAssetRequest, loads_python_rows
 
@@ -49,6 +47,11 @@ from phlo_files.source import (
     FilesSourceConfig,
     table_part,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+
+    from phlo.contracts import SLA, Consumer
 
 _FILE_ASSETS: list[AssetSpec] = []
 NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,62}$")

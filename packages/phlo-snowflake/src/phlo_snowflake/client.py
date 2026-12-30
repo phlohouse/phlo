@@ -18,12 +18,13 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import requests
 from phlo.exceptions import PhloConfigError
 
-from phlo_snowflake.settings import SnowflakeSettings
+if TYPE_CHECKING:
+    from phlo_snowflake.settings import SnowflakeSettings
 
 _JWT_LIFETIME = timedelta(hours=1)
 _JWT_REFRESH = timedelta(minutes=5)

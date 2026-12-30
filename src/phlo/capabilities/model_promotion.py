@@ -11,13 +11,15 @@ project's active provider for it, and keeps the planned files as a change
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from phlo.config.transformation import active_transformation_provider
 from phlo.installed_packages import entry_points
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 TRANSFORMATION_PROVIDER_GROUP = "phlo.plugins.transformation_providers"
 

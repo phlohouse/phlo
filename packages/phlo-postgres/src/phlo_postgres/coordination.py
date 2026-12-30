@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
 from contextlib import contextmanager
+from typing import TYPE_CHECKING
 
 from phlo.capabilities import CoordinationLockSpec, OperationControlStoreSpec
 
 from phlo_postgres.operation_controls import PostgresOperationControls
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 
 class PostgresCoordinationLock:

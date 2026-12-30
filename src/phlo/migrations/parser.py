@@ -7,8 +7,7 @@ one failure mode for malformed specs.
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -20,6 +19,9 @@ from phlo.migrations.specs import (
     MigrationSpec,
 )
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class MigrationSpecError(ValueError):

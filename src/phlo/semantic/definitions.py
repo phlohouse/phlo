@@ -15,8 +15,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -25,6 +24,9 @@ from phlo.project_layout import METRICS, folders_of
 from phlo.semantic.errors import SemanticDefinitionError, SemanticError
 from phlo.semantic.expressions import check_expression, column_names
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 NAME_PATTERN = r"^[a-z][a-z0-9_]{0,62}$"
 _NAME = re.compile(NAME_PATTERN)

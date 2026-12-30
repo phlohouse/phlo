@@ -13,12 +13,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo._attempt import attempt_from_tags
 from phlo._correlation import ProjectIdentity, resolve_project_identity
@@ -62,6 +61,9 @@ from phlo.wap_approval import (
     WapApprovals,
 )
 from phlo.wap_evidence import VerifiedWapEvidence, WapEvidence
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 logger = get_logger(__name__)
 

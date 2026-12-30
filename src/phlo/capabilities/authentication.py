@@ -20,9 +20,8 @@ import threading
 import time
 from datetime import UTC, datetime
 from functools import lru_cache
-from pathlib import Path
 from time import monotonic
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import (
     AuthenticatedSession,
@@ -43,6 +42,9 @@ from phlo.config.project import (
 from phlo.config.sharing import ISSUER, NOBODY_LOOKS, PROVIDER, Sharing, shared, someone_came
 from phlo.logging_context import get_logger
 from phlo.security.oidc_identity import OIDCIdentityValidator
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

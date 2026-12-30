@@ -12,10 +12,8 @@ import contextlib
 import subprocess
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -34,6 +32,10 @@ from phlo.logging import get_logger
 from phlo.plugins.compose import beside_processes
 from phlo.plugins.compose.native import read_native_state, stopped_processes
 from phlo.plugins.discovery.services import ServiceDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

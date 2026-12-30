@@ -38,8 +38,7 @@ observability is disabled; translation failures are logged by the hook bus
 from __future__ import annotations
 
 import importlib
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
 from phlo.hooks.events import (
@@ -56,6 +55,9 @@ from phlo.hooks.events import (
 )
 from phlo.plugins.base import PluginMetadata
 from phlo.plugins.hooks import FailurePolicy, HookPlugin, HookRegistration
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 _OUTCOME_SUCCESS = {"success", "succeeded", "ok", "done", "complete", "completed", "no_data"}
 _OUTCOME_FAILURE = {"failure", "failed", "error", "errored"}

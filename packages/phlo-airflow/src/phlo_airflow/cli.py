@@ -12,8 +12,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from collections.abc import Callable, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 from phlo.cli.backfill import Backfill, backfill_command, stopped_elsewhere
@@ -25,6 +24,9 @@ from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.orchestrators.backfill_stops import stoppable
 from phlo.orchestrators.backfills import BACKFILL_TAG, backfill_tags
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 SCHEDULER = "airflow-scheduler"
 

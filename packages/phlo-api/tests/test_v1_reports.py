@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import duckdb
 import pytest
@@ -29,6 +29,9 @@ from phlo.security.reader import Reader
 
 from phlo_api.api import v1_reports
 from phlo_api.errors import NotFoundError, PhloApiError, error_envelope
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SALES = "# Sales\n$ city=Leeds\n> rows: select city, email from marts.sales where city = $city"
 NOBODY = {"users": [], "roles": [], "everyone": False}

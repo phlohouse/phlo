@@ -7,7 +7,7 @@ which dropped every comment the user and ``phlo init`` wrote.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -15,6 +15,9 @@ from click.testing import CliRunner
 
 from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.config.yaml_blocks import render_changes
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _FILE = """\
 # phlo project configuration

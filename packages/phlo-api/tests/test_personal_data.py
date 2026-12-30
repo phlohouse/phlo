@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from fastapi import FastAPI, Request
@@ -25,6 +25,9 @@ from phlo_api import engine_columns, personal_data
 from phlo_api.api import v1, v1_personal_data
 from phlo_api.errors import NotFoundError, PhloApiError, error_envelope
 from phlo_api.observatory_api import observatory_durable_state
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _TABLES = {
     "sales.customers": {

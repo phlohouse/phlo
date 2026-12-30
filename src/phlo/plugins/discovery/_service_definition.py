@@ -11,17 +11,19 @@ command utilities.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.plugins._service_yaml import load_service_yaml
 from phlo.plugins._service_yaml import refresh as refresh_yaml
 from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.discovery.web_page import WebPage
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 
 def service_manifest_paths(root: Path) -> tuple[Path, ...]:

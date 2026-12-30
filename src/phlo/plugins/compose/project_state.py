@@ -7,9 +7,7 @@ never silently leaves a package's state behind.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.installed_packages import entry_points
 from phlo.plugins.base.project_state import (
@@ -17,6 +15,10 @@ from phlo.plugins.base.project_state import (
     STATE_LABEL,
     validate_state_path,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 # Compose volume sources that mean "the whole project" from .phlo/.
 _PROJECT_SOURCES = frozenset({"..", "../", "${PWD}/..", "./.."})

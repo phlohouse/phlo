@@ -24,12 +24,14 @@ Or use the enforce_mutation context manager for more control:
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable
-from typing import Any, ParamSpec, TypeVar
+from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar
 
 from phlo.cli.command_log import record_command
 from phlo.cli.output import user_error
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

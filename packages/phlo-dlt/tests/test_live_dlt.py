@@ -8,10 +8,13 @@ loaded again does not add them twice. A load over its limit publishes nothing.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 from phlo_testing.live import LiveProject, live_project
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

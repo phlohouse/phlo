@@ -11,8 +11,7 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 from http.server import ThreadingHTTPServer
 from importlib.resources import files
-from pathlib import Path
-from types import ModuleType
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -21,6 +20,10 @@ from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 from phlo.plugins.discovery.services import ServiceDiscovery
 
 from phlo_trino.query_audit import parse_audit_log
+
+if TYPE_CHECKING:
+    from pathlib import Path
+    from types import ModuleType
 
 BUNDLED_CONFIG = files("phlo_trino").joinpath("config.properties").read_text(encoding="utf-8")
 SINK_SOURCE = files("phlo_trino").joinpath("audit/sink.py")

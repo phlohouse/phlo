@@ -7,14 +7,17 @@ each check, and one check's in-place edits must not leak into the next.
 from __future__ import annotations
 
 import warnings
-from collections.abc import Iterator
 from contextlib import nullcontext
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pytest
 
 from phlo_dlt.executor import StagedFrameLoader, _evaluate_domain_quality_checks
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 @pytest.fixture(params=[True] if int(pd.__version__.split(".")[0]) >= 3 else [True, False])

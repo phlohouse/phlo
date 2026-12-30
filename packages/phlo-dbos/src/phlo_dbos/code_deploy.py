@@ -10,10 +10,12 @@ reachable: this machine, or the worker's container.
 from __future__ import annotations
 
 import sys
-from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.deploy.answers import answer
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def _running(hold_id: str) -> dict[str, Any]:

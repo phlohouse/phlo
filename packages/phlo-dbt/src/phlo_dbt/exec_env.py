@@ -16,10 +16,13 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo_dbt.model_answers import dbt_command
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 MODULE = "phlo_dbt.exec_env"
 

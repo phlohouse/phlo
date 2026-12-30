@@ -13,15 +13,17 @@ import os
 import signal
 import subprocess
 import uuid
-from collections.abc import Callable, Iterator
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import requests
 from phlo_testing.live import LiveProject, free_port, live_project
 
 from phlo_seaweedfs.plugin import SeaweedfsServicePlugin
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

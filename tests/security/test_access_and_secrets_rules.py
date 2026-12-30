@@ -7,8 +7,7 @@ import hmac
 import json
 import time
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from click.testing import CliRunner
@@ -27,6 +26,9 @@ from phlo.security import (
     personal_data,
     service_identity,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_proxy_auth_rejects_expired_and_future_timestamps_and_defaults_remote_addr() -> None:

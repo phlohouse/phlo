@@ -6,9 +6,9 @@ import os
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.cli.commands.services.utils import UV_LOCK_METADATA_FILES, PlannedStack
 from phlo.config.layout import (
@@ -26,6 +26,9 @@ from phlo.logging import get_logger
 from phlo.operations.generated_stack import BASELINE
 from phlo.plugins.compose.artifacts import HOST_OVERRIDES
 from phlo.plugins.compose.tls import CA_BUNDLE_FILE, TRUSTSTORE_FILE, tls_services
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 logger = get_logger(__name__)
 

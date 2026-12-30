@@ -9,9 +9,8 @@ import json
 import os
 import re
 import time
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 from phlo.capabilities.model_servers import (
@@ -23,6 +22,9 @@ from phlo.capabilities.model_servers import (
 from phlo.logging import get_logger
 
 from phlo_core.ollama import program
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 logger = get_logger(__name__)
 

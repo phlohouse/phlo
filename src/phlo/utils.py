@@ -6,8 +6,10 @@ occurrences in input order.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 def compact_dict(d: Mapping[str, Any]) -> dict[str, Any]:

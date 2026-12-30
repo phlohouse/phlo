@@ -17,8 +17,11 @@ with its owner in ``tests/cli/test_cli_authorization.py``.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Generator
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 
 @contextlib.contextmanager

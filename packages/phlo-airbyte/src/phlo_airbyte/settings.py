@@ -8,13 +8,16 @@ them as ``${NAME}`` references to project secrets (see
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.config.network import resolve_url
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DEFAULT_API_URL = "https://api.airbyte.com/v1"
 CONTAINER_HOST_ALIAS = "host.docker.internal"

@@ -16,20 +16,24 @@ import os
 import shutil
 import sqlite3
 import tempfile
-from collections.abc import Iterable, Mapping
 from contextlib import closing
 from dataclasses import replace
 from pathlib import Path
 from threading import Lock
+from typing import TYPE_CHECKING
 
 from phlo.capabilities import RuntimeContext, routing_from_context
-from phlo.capabilities.interfaces import EngineSession
 from phlo.capabilities.refs import is_try_ref
 from phlo.config.workspace_files import workspace_file_names
 from phlo.exceptions import PhloConfigError
 
-from phlo_transform.settings import TransformSettings
-from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from phlo.capabilities.interfaces import EngineSession
+
+    from phlo_transform.settings import TransformSettings
+    from phlo_transform.workspace import TransformWorkspace, WorkspaceModel
 
 STATE_VARIABLE = "PHLO_STATE_URL"
 _STATE = Path(".phlo") / "transform" / "state.db"

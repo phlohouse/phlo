@@ -9,11 +9,14 @@ precipitation) fail closed at ingest.
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 TEMP_MIN_C = -90.0
 TEMP_MAX_C = 140.0  # Fahrenheit-flagged rows store raw Fahrenheit until staging

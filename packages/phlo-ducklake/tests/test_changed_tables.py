@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pyarrow as pa
@@ -21,7 +20,11 @@ from phlo_ducklake import resource as resource_module
 from phlo_ducklake.copies import copy_settings
 from phlo_ducklake.names import TableName
 from phlo_ducklake.resource import DuckLakeResource
-from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+    from phlo_ducklake.settings import DuckLakeSettings
 
 CUTOFF = datetime(2026, 1, 1, tzinfo=UTC)
 ORDERS = pa.schema([("id", pa.int64()), ("qty", pa.int64()), ("discount", pa.int64())])

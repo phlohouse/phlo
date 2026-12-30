@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -19,6 +18,9 @@ from phlo.security.validation import (
     require_regulated_validation,
     run_regulated_validation,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ROLES = {"version": 1, "roles": {"analyst": {"inherits": []}}}
 RULE = {

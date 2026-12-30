@@ -10,11 +10,15 @@ asset.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping, Sequence
 from graphlib import TopologicalSorter
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.full_refresh import full_refresh_tags
-from phlo.capabilities.specs import AssetSpec
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping, Sequence
+
+    from phlo.capabilities.specs import AssetSpec
 
 
 class SelectionError(ValueError):

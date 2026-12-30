@@ -6,10 +6,13 @@ Shared by the orchestrator adapters without partitions of their own.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.runtime import DataInterval
-from phlo.capabilities.specs import PartitionSpec
 from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
+
+if TYPE_CHECKING:
+    from phlo.capabilities.specs import PartitionSpec
 
 
 def scheduled_partition_key(

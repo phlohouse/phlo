@@ -13,13 +13,11 @@ or ran out of memory.
 from __future__ import annotations
 
 from collections import deque
-from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from time import monotonic
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
-from phlo.infrastructure.container_activity import ContainerDetail
 from phlo.infrastructure.container_usage import (
     ContainerUsage,
     ContainerUsageSample,
@@ -27,6 +25,11 @@ from phlo.infrastructure.container_usage import (
     UsageStream,
 )
 from phlo.monitor.text import parse_time
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Sequence
+
+    from phlo.infrastructure.container_activity import ContainerDetail
 
 HISTORY = 60
 # CPU above this share of one core for a few samples in a row, after being

@@ -7,10 +7,9 @@ packages are not installed, so they are listed too.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -30,8 +29,12 @@ from phlo.cli.templates.stacks import STACKS, can_run_here
 from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import RegistryPlugin, list_registry_plugins
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.plugins.discovery.tool_card import ToolCard
 
 GROUPS = {
     "look": "Look at data",

@@ -16,7 +16,7 @@ import os
 import socket
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.capabilities import ConnectEndpointSpec, ObjectStoreSpec, ResourceSpec
@@ -26,7 +26,6 @@ from phlo.config.object_store import (
     ObjectStoreAddressing,
     ObjectStoreUnreachable,
 )
-from phlo.connect.context import ConnectContext
 from phlo.connect.model import ConnectCredential, ConnectEndpoint
 from phlo.plugins import PluginMetadata, ResourceProviderPlugin, service_plugin_class
 
@@ -40,6 +39,9 @@ from phlo_gcs.settings import (
     parse_key,
     selected,
 )
+
+if TYPE_CHECKING:
+    from phlo.connect.context import ConnectContext
 
 GCSServicePlugin = service_plugin_class(
     "GCSServicePlugin",

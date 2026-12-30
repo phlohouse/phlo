@@ -7,7 +7,10 @@ Imported by the phlo.plugins.discovery registry to serialize plugin metadata for
 
 from __future__ import annotations
 
-from phlo.plugins.base.plugin import Plugin
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from phlo.plugins.base.plugin import Plugin
 
 
 def plugin_metadata_to_dict(plugin: Plugin) -> dict:

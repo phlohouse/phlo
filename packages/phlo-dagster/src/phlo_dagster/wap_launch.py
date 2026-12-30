@@ -6,9 +6,8 @@ lives in :mod:`phlo.orchestrators.wap.launch`.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.config_schema import WapConfig
 from phlo.orchestrators.wap.launch import WapLaunch, WapLaunchError
 
 from phlo_dagster.operations import (
@@ -16,6 +15,9 @@ from phlo_dagster.operations import (
     launch_materialize,
     partition_run_config,
 )
+
+if TYPE_CHECKING:
+    from phlo.config_schema import WapConfig
 
 
 async def submit_wap_launch(

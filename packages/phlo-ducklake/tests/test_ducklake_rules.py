@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pyarrow as pa
 import pytest
@@ -20,6 +19,9 @@ from phlo_ducklake import (
     resource,
     revisions,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_ducklake_resource_unquote_and_require_key() -> None:

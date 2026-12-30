@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import dagster as dg
 import pandas as pd
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from pandera.typing import Series
 
 GRID_TABLE = "raw.control_tower_shipment_grid"
 

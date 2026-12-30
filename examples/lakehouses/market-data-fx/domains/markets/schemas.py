@@ -7,10 +7,14 @@ precision and cross-rate tolerances are validated in the quality modules.
 
 from __future__ import annotations
 
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import pandera.pandas as pa
-from pandera.typing import Series
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from pandera.typing import Series
 
 PRICE_MAX = 1_000_000.0
 RATE_MIN = 0.10

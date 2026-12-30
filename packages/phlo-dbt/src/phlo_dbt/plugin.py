@@ -23,8 +23,8 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
@@ -32,8 +32,6 @@ from phlo.capabilities import (
     PipelineWizardContribution,
     PipelineWizardField,
 )
-from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
-from phlo.description_files import PlannedFile, WordsFor
 from phlo.plugins.base import (
     AssetProviderPlugin,
     PluginMetadata,
@@ -41,6 +39,12 @@ from phlo.plugins.base import (
 )
 
 from phlo_dbt.assets import build_dbt_asset_specs, build_dbt_source_checks
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+    from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+    from phlo.description_files import PlannedFile, WordsFor
 
 
 def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:

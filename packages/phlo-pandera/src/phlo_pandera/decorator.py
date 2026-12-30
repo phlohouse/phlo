@@ -8,8 +8,7 @@ by automatically generating Dagster asset checks from declarative quality check 
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from weakref import WeakKeyDictionary
 
 from phlo.capabilities import (
@@ -19,7 +18,6 @@ from phlo.capabilities import (
     register_capability,
 )
 from phlo.capabilities.registry import check_asset_key
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.contracts import SLA, Consumer, normalize_consumers, serialize_sla
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
@@ -43,6 +41,11 @@ from phlo_pandera.decorator_helpers import (
 from phlo_pandera.helpers import freshness_check_from_sla
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, get_partition_key
 from phlo_pandera.severity import severity_for_pandera_contract, severity_for_quality_check
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 # Orchestrator loggers (such as Dagster's) reject structured keyword fields.
 logger = get_logger(__name__)

@@ -19,9 +19,8 @@ boundary.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.config.process import get_process_settings
 from phlo.data_product.models import (
@@ -49,6 +48,9 @@ from phlo.plugins.observatory_settings import (
     StorageCorruptionError,
 )
 from phlo.project_records import FileSettingsStore, keeps_records_in_a_file
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 logger = get_logger(__name__)
 

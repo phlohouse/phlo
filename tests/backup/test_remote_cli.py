@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -11,6 +11,9 @@ from click.testing import CliRunner
 from phlo.backup import engine
 from phlo.backup.remote import RemoteError
 from phlo.cli.commands.backup import backup_group
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 BACKUP_ID = "20261203T120000Z-abcdef"
 

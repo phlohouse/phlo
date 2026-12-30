@@ -29,13 +29,12 @@ import sys
 import time
 import tomllib
 import uuid
-from collections.abc import Callable, Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as installed_version
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import click
 from packaging.version import InvalidVersion, Version
@@ -52,7 +51,6 @@ from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import steps
 from phlo.metadata_schema.ledger import overall_state
 from phlo.plugins.compose.runtime_dirs import prepare_runtime_directories
-from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 from phlo.process_lock import hold_lock, lock_is_free
 from phlo.project_layout import DOMAINS
 from phlo.upgrade.migrations import (
@@ -65,6 +63,11 @@ from phlo.upgrade.migrations import (
 )
 from phlo.upgrade.paths import untested_upgrade_path
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Mapping, Sequence
+
+    from phlo.plugins.discovery._service_definition import ServiceUpgradePolicy
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"

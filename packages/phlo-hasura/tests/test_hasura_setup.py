@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import requests
@@ -12,6 +11,9 @@ from click.testing import CliRunner, Result
 
 from phlo_hasura.cli import hasura
 from phlo_hasura.track import HasuraTableTracker
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TABLES = ["customers", "orders"]
 KEYS = {

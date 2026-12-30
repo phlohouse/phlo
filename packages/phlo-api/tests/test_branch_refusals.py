@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import base64
 import json
-from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from fastapi import HTTPException
@@ -20,6 +19,9 @@ from phlo_api.api import v1_branches as branches
 from phlo_api.api.v1_branches import BranchCheck, BranchReference
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
 from phlo_api.v1_contract import EnvironmentTarget
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 HERE = "/api/v1/branches"
 TARGET = EnvironmentTarget(dagster_location="prod_loc", nessie_ref="main")

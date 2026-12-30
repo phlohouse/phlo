@@ -8,12 +8,10 @@ in the engine plan do not emit unrequested asset results.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from contextlib import closing
 from dataclasses import replace
 from graphlib import TopologicalSorter
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.ai_functions.in_models import ModelTexts, engine_reader
 from phlo.capabilities import (
@@ -81,6 +79,10 @@ from phlo_transform.workspace import (
     load_workspace,
     reported_errors,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

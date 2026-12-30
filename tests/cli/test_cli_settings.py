@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
@@ -22,6 +21,9 @@ from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.discovery.setting_card import SettingCard
 from tests.support import FakeDiscovery
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _LIMIT = {
     "key": "env.ENGINE_RUNS",

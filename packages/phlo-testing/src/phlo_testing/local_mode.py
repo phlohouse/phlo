@@ -14,14 +14,16 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo_testing.mock_dlt import MockDLTResource, mock_dlt_source
 from phlo_testing.mock_iceberg import MockIcebergCatalog
 from phlo_testing.mock_trino import MockTrinoResource
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 
 class LocalTestMode:

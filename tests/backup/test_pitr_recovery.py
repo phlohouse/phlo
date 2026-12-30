@@ -7,11 +7,9 @@ import io
 import json
 import tarfile
 import time
-from collections.abc import Callable, Sequence
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -19,6 +17,10 @@ from phlo.backup import capabilities, engine, pitr, recovery
 from phlo.backup.pitr import PitrError
 from phlo.backup.stack import Mount, ServiceSpec, StackError, StackModel
 from phlo.logging import LogRouterHandler
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+    from pathlib import Path
 
 _WAL_1 = "000000010000000000000002"
 _WAL_2 = "000000010000000000000005"

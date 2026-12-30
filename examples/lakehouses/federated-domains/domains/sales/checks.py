@@ -8,7 +8,10 @@ fixtures and operators can run them as diagnostics against live tables. The
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 DEAL_STAGES = ("prospecting", "qualification", "proposal", "negotiation", "won", "lost")
 

@@ -41,11 +41,10 @@ import contextlib
 import random
 import time
 import warnings
-from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import phlo.telemetry as phlo_observe
 import pyarrow as pa
@@ -70,8 +69,6 @@ from pyiceberg.expressions import (
 )
 from pyiceberg.io.pyarrow import schema_to_pyarrow
 from pyiceberg.partitioning import PartitionField, PartitionSpec
-from pyiceberg.schema import Schema
-from pyiceberg.table import Table
 from pyiceberg.transforms import (
     DayTransform,
     HourTransform,
@@ -93,6 +90,12 @@ from phlo_iceberg.schema_alignment import (
     without_commit_retries,
 )
 from phlo_iceberg.storage import list_storage_files, storage_path_key
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
+
+    from pyiceberg.schema import Schema
+    from pyiceberg.table import Table
 
 # Several tables may commit at once in one process (threaded steps).
 iceberg_concurrency.install()

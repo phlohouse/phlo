@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.deploy import hold as holds
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 FILES = (ROLES_FILE, POLICIES_FILE)
 _ASIDE = "roles-kept.json"

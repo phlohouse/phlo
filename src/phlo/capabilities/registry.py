@@ -11,14 +11,12 @@ phlo-api consumers.
 
 from __future__ import annotations
 
-import builtins
 import itertools
 import threading
-from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.asset_roles import (
     EXTERNAL_DEPS_METADATA_KEY,
@@ -89,6 +87,10 @@ from phlo.capabilities.specs import (
     UiContributionSpec,
     WorkbookReaderSpec,
 )
+
+if TYPE_CHECKING:
+    import builtins
+    from collections.abc import Generator
 
 CAPABILITY_FAMILIES: dict[str, CapabilityFamilyDefinition[Any, Any]] = {
     "asset": CapabilityFamilyDefinition(

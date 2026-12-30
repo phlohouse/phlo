@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -27,6 +26,9 @@ from phlo.tries import (
 )
 from phlo.tries.records import write_record
 from tests.tries.conftest import LIVE, Lake, Orchestrator, model
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ASSETS = [model("clean", unique_key=["id"]), model("daily", "clean", unique_key=["country"])]
 CLEAN = "SELECT * FROM (VALUES (1, 'GB', 10), (2, 'GB', 5), (3, 'DE', 7)) t(id, country, amount)"

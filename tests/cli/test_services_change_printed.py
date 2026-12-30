@@ -6,14 +6,17 @@ from collections.abc import Callable
 from pathlib import Path
 from subprocess import CompletedProcess
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
-import click
 import pytest
 
 from phlo.cli.commands.services import add, change_plan, first_start, processes, remove, running
 from phlo.cli.commands.services.add import add_cmd
 from phlo.cli.commands.services.remove import remove_cmd
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+
+if TYPE_CHECKING:
+    import click
 
 Shown = Callable[..., str]
 

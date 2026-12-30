@@ -9,15 +9,17 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec, CheckResult, MaterializeResult
 from phlo.decimals import plain_decimal
 from phlo.exceptions import PhloConfigError
 from phlo.load_sizes import note_load
 from phlo.orchestrators.execution import failure_detail, measured_work
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 _FAILED_STATUSES = {"failure", "failed", "error"}
 

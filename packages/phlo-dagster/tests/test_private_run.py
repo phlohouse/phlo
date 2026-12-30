@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 import pytest
@@ -14,6 +13,9 @@ from phlo.capabilities.interfaces import PrivateRunOrchestrator
 from phlo.capabilities.specs import AssetCheckSpec, RunGroupResult, RunGroupSpec
 
 from phlo_dagster import adapter, private_run_child
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 REF = "try-orders-1-20261222120000"
 

@@ -15,8 +15,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from sqlglot import exp
@@ -38,6 +37,9 @@ from phlo.security.reader import current_reader
 from phlo.sql_changes import is_cte, table_name, table_sources, tables_read
 from phlo.sql_literals import with_exact_decimals
 from phlo.sql_text import strip_sql_literals_and_comments
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 #: What a page can hold. A report that needs more should aggregate in its SQL.
 MAX_ROWS = 100_000

@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pytest
 from phlo.sql_portability import PortabilityIssue
 
 from phlo_dbt.adopt import AdoptReport
 from phlo_dbt.cli_adopt import _print_report
+
+if TYPE_CHECKING:
+    import pytest
 
 
 def test_everything_that_adopting_did_is_printed(capsys: pytest.CaptureFixture[str]) -> None:

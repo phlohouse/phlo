@@ -28,12 +28,11 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-from collections.abc import Callable, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from phlo.config.layout import POLICIES_FILE, ROLES_FILE
 from phlo.config.project import (
@@ -52,6 +51,9 @@ from phlo.hostjobs import steps
 from phlo.operations.generated_stack import BASELINE, file_digest
 from phlo.operations.run_history import history_dir
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
 
 # A stack's first start installs packages in its containers, which takes minutes on
 # a busy machine. Giving up on it would throw the copied tables away.

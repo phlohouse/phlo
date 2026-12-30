@@ -13,7 +13,10 @@ only accept short ``[A-Za-z0-9_.-]`` tag values, so a list cannot be one value.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 EVIDENCE_PROVIDER_TAG_PREFIX = "phlo/evidence."
 DECLARED = "declared"

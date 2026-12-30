@@ -9,7 +9,10 @@ beside it.
 from __future__ import annotations
 
 import shutil
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _IGNORE = ".gitignore"
 _README = "README.md"

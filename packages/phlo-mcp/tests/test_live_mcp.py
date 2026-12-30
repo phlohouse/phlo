@@ -12,13 +12,14 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]

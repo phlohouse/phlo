@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pytest
@@ -14,6 +14,9 @@ from phlo_ducklake.plugin import DuckLakeResourceProvider
 from phlo_ducklake.resource import DuckLakeResource
 from phlo_ducklake.schema import pandera_to_arrow
 from phlo_ducklake.settings import DuckLakeSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _settings(tmp_path: Path, **values: str) -> DuckLakeSettings:

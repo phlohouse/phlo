@@ -12,10 +12,12 @@ import sqlite3.dbapi2
 import threading
 import traceback
 import weakref
-from collections.abc import Generator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 _connect = sqlite3.connect
 _running = "no test"

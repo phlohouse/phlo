@@ -11,11 +11,10 @@ import json
 import os
 import subprocess
 import tempfile
-from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, TYPE_CHECKING, Any
 
 from phlo.config.project_file import read_project_document
 from phlo.hostjobs import steps
@@ -26,6 +25,9 @@ from phlo.infrastructure.container_backend import (
 )
 from phlo.infrastructure.utils import stack_name
 from phlo.runs.recorder import Asked
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable, Mapping, Sequence
 
 POSTGRES_SERVICE = "postgres"
 _ALL_PROFILES = ("*",)

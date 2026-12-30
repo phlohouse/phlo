@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
 from types import ModuleType, SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import click
 import pytest
 import yaml
 from click.testing import CliRunner
@@ -20,6 +18,11 @@ from phlo.config.layout import SHARED_LAYOUT_MARKER
 from phlo.plugins.discovery import ServiceDefinition
 from phlo.plugins.discovery.tool_card import ToolCard
 from tests.support import FakeDiscovery
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import click
 
 
 def _service(name: str, **parts: object) -> ServiceDefinition:

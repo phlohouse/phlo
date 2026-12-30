@@ -9,8 +9,6 @@ ClickException error handling.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Collection, Mapping
-from pathlib import Path
 from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING, Any
 
@@ -26,6 +24,8 @@ from phlo.yaml_reader import load_yaml
 
 if TYPE_CHECKING:
     import subprocess
+    from collections.abc import Callable, Collection, Mapping
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

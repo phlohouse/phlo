@@ -4,11 +4,14 @@ and endpoints stay explicit for local stacks."""
 from __future__ import annotations
 
 import socket
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo_iceberg.settings import IcebergSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @pytest.fixture(autouse=True)

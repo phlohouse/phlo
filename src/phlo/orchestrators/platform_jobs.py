@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import cron
 from phlo.capabilities.alerts import AlertEvent
-from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import due_since, freshness, with_named_limits
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterable
+
+    from phlo.capabilities.specs import AssetSpec
 
 logger = get_logger(__name__)
 

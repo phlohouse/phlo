@@ -11,14 +11,12 @@ somebody saves it in Observatory again.
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import AuthPrincipal, Principal
-from phlo.capabilities.report_renderers import ReportOutline
 from phlo.identity.bridge import (
     ROLE_IN_USE,
     IdentityBridge,
@@ -27,8 +25,13 @@ from phlo.identity.bridge import (
     create_regulated_bridge,
 )
 from phlo.project_files import digest
-from phlo.reports.files import People, ReportFile
 from phlo.security.reader import Reader
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.capabilities.report_renderers import ReportOutline
+    from phlo.reports.files import People, ReportFile
 
 SAVES = Path(".phlo") / "report-saves"
 

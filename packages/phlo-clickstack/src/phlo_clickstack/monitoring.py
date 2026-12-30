@@ -8,7 +8,7 @@ read-only account the project generated.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from typing import TYPE_CHECKING
 
 import requests
 from phlo.capabilities import (
@@ -27,6 +27,9 @@ from phlo_clickstack.observability_backend import (
     clickstack_query_auth,
     clickstack_query_url,
 )
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 _WEB = ServiceWebAddress(
     service="clickstack",

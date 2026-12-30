@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 import pytest
@@ -18,6 +18,9 @@ from phlo.capabilities.secrets import (
 
 from phlo_openbao import OpenBaoSecretBackend, secret_backend_spec
 from phlo_openbao.plugin import OpenBaoResourceProvider
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TOKEN = "s.test-token"
 

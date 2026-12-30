@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
 
 from phlo_transform import cli_plugin
 from phlo_transform.binary import Invocation
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class _Registry:

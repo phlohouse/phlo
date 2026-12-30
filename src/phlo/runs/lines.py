@@ -9,15 +9,18 @@ are the same events as in the tree, one line each, for every orchestrator.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.runs import journal, normal
 from phlo.runs.render import duration
 from phlo.runs.services import SERVICE_EVENTS, describe
-from phlo.runs.tree import Node, RunTree
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.runs.tree import Node, RunTree
 
 Level = Literal["debug", "info", "warning", "error"]
 

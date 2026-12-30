@@ -11,11 +11,9 @@ attempts write nothing, and every attempt appends an audit event.
 
 from __future__ import annotations
 
-from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
-from phlo.data_product.evidence import DataProductEvidenceSource, EvidenceRecord
 from phlo.data_product.models import (
     DATA_PRODUCT_STATE_SCHEMA_VERSION,
     PUBLICATION_ACTIONS,
@@ -43,6 +41,11 @@ from phlo.data_product.store import (
     StoreWrite,
     StoreWriteStatus,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
+
+    from phlo.data_product.evidence import DataProductEvidenceSource, EvidenceRecord
 
 MAX_CAS_ATTEMPTS = 3
 """Bounded retries when a concurrent writer wins the compare-and-set race."""

@@ -15,6 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from typing import TYPE_CHECKING
+
 from _data_product_test_backends import FileLockSettingsStore
 from phlo.data_product import (
     DataProductPolicy,
@@ -23,8 +25,10 @@ from phlo.data_product import (
     TransitionRequest,
     state_store_namespace,
 )
-from phlo.data_product.evidence import EvidenceRecord
 from phlo.data_product_state import SettingsDataProductStateStore
+
+if TYPE_CHECKING:
+    from phlo.data_product.evidence import EvidenceRecord
 
 
 class NoEvidence:

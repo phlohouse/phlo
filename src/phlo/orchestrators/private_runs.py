@@ -15,17 +15,19 @@ import subprocess
 import sys
 import tempfile
 import uuid
-from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import psutil
 
 from phlo.capabilities.interfaces import PrivateRunAsset, PrivateRunResult
 from phlo.capabilities.refs import is_try_ref
 from phlo.exceptions import PhloInfrastructureError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
 
 _LAST_LINES = 15
 _SECONDS_TO_STOP = 30

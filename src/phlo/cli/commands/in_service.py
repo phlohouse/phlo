@@ -6,9 +6,12 @@ to its services, so a command that reads or changes tables runs there.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 import click
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 
 def orchestrator_command(child: Sequence[str]) -> list[str] | None:

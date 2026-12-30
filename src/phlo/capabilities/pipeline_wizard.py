@@ -13,8 +13,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 PipelineStage = Literal["source", "transform", "quality", "publish"]
 PipelineFieldType = Literal["text", "textarea", "select", "checkbox", "fields"]

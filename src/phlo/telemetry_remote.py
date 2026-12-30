@@ -20,8 +20,10 @@ import contextlib
 import threading
 import time
 from collections import deque
-from collections.abc import Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 # Events held for a remote drain that is behind. Past this the oldest are
 # given up (critical ones go to the spool), so an unreachable observer can

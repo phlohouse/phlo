@@ -9,9 +9,11 @@ surfaced by assert_no_reference_gap instead of silently dropped.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 
 def _coerce_date(value: date | datetime | str | None) -> date | None:

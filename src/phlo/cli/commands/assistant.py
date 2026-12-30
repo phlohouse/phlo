@@ -9,9 +9,8 @@ from __future__ import annotations
 import asyncio
 import os
 import sys
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 
@@ -32,7 +31,6 @@ from phlo.capabilities.model_providers import (
     is_hosted,
 )
 from phlo.capabilities.model_servers import LocalModel, ModelServerError
-from phlo.capabilities.specs import ModelProviderSpec
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands import assistant_server as servers
 from phlo.cli.contract import PhloCommand, PhloGroup
@@ -47,6 +45,11 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.config.project_secrets import read_project_secrets
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.capabilities.specs import ModelProviderSpec
 
 # Enough for the names, columns and descriptions of a project with a lot of tables.
 READS = 16_384

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.cli.output import user_error
 from phlo.config.project_file import (
@@ -12,6 +11,10 @@ from phlo.config.project_file import (
     refuse_edited_meanwhile,
     write_changes,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from pathlib import Path
 
 
 def write_settings(root: Path, changes: Iterable[FileChange]) -> None:

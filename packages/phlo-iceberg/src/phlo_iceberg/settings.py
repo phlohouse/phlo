@@ -37,8 +37,7 @@ and phlo.config.network; consumed through get_settings() rather than imported wi
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 
 from phlo.config.base import BaseConfig
@@ -49,6 +48,9 @@ from phlo.config.tls import ca_file, tls_enabled
 from pydantic import AliasChoices, Field
 
 from phlo_iceberg.compatibility import validate_pyiceberg_rest_catalog_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _STACK_HOSTS = frozenset({"minio", "nessie", "localhost", "127.0.0.1"})
 

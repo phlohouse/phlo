@@ -13,7 +13,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from phlo.capabilities.interfaces import (
@@ -39,6 +39,9 @@ from phlo.capabilities.specs import (
 )
 from phlo.capabilities.support import CapabilitySupport
 from phlo.config.process import get_process_settings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _PUBLIC_HOST_ENV = "PHLO_OBSERVABILITY_PUBLIC_HOST"
 _PUBLIC_SCHEME_ENV = "PHLO_OBSERVABILITY_PUBLIC_SCHEME"

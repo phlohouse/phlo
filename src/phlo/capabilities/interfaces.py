@@ -10,15 +10,17 @@ and phlo-delta; builds its object inventory on phlo.capabilities.inventory.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
-from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Literal, NoReturn, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Literal, NoReturn, Protocol, runtime_checkable
 
-from phlo.capabilities.history import HistoryPolicy
-from phlo.capabilities.inventory import ObjectInventory
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+    from contextlib import AbstractContextManager
+    from datetime import datetime
+    from pathlib import Path
+
+    from phlo.capabilities.history import HistoryPolicy
+    from phlo.capabilities.inventory import ObjectInventory
 
 
 def _unsupported(provider: object, operation: str) -> NoReturn:

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -12,6 +11,9 @@ from phlo.connect.context import ConnectContext
 from phlo.connect.web_pages import web_addresses
 from phlo.plugins.compose.gateway import apply_sign_in_gateway
 from phlo.plugins.discovery.services import ServiceDefinition
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 TOOL = {"title": "Charts", "does": "Draw.", "group": "look", "opens": "8088", "first": "Sign in."}
 

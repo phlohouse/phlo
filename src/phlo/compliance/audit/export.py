@@ -6,7 +6,6 @@ Provides export functionality for sealed audit records.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from phlo.logging import get_logger
@@ -14,6 +13,8 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.compliance.audit.sealed import AuditStore, SealedAuditRecord
 
 

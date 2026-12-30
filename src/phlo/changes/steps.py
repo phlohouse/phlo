@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.changes.records import Step
 from phlo.logging import get_logger
 from phlo.runs.journal import journal_root, list_runs, run_events
 from phlo.runs.tree import build_run_tree, step_cause
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Iterable
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

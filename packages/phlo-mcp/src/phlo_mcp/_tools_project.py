@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
-from phlo_mcp.api_client import Environment, PhloApiClient
 from phlo_mcp.tracing import trace_tool
+
+if TYPE_CHECKING:
+    from mcp.server.mcpserver import MCPServer
+
+    from phlo_mcp.api_client import Environment, PhloApiClient
 
 
 def _register_project_tools(client: PhloApiClient, mcp: MCPServer) -> None:

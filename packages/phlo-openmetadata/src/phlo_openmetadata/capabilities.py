@@ -13,8 +13,12 @@ Example:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from phlo.capabilities import resolve_capability
-from phlo.capabilities.interfaces import CatalogScanner
+
+if TYPE_CHECKING:
+    from phlo.capabilities.interfaces import CatalogScanner
 
 
 def _discover_capabilities() -> None:

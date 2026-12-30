@@ -25,10 +25,12 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.backup import capabilities
-from phlo.backup.stack import ComposeStack
+
+if TYPE_CHECKING:
+    from phlo.backup.stack import ComposeStack
 
 Progress = Callable[[str], None]
 

@@ -28,14 +28,12 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable, Collection, Generator, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from fnmatch import fnmatchcase
 from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import quote, unquote
-from zoneinfo import ZoneInfo
 
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.refs import is_owned_ref, is_try_ref
@@ -43,6 +41,10 @@ from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.config.env import resolve_project_root
 from phlo.logging import get_logger
 from phlo.process_lock import hold_lock
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Collection, Generator, Mapping, Sequence
+    from zoneinfo import ZoneInfo
 
 logger = get_logger(__name__)
 

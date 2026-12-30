@@ -8,10 +8,12 @@ Sling can make about its replication functions.
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base import IngestionPipeline, PipelineFinding
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
 def check_sling_pipeline(pipeline: IngestionPipeline) -> list[PipelineFinding]:

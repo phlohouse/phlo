@@ -7,16 +7,13 @@ import json
 import sys
 import time
 from collections import OrderedDict
-from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
 import yaml
-from fastapi.testclient import TestClient
 from phlo.hostjobs import store as host_store
 from phlo.hostjobs.kinds import KINDS
 from security_test_support import authenticated_client, client_that_stays
@@ -30,6 +27,12 @@ from phlo_api.errors import BadGatewayError
 from phlo_api.main import app
 from phlo_api.second_factor import takes_factor
 from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
 
 LIST = {"env": "dev", "name": "Daily", "tables": ["orders"]}
 

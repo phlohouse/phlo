@@ -5,8 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import time
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jwt
 import pytest
@@ -15,6 +14,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from phlo.capabilities import RequestContext
 from phlo.capabilities.authentication import JWTAuthenticationProvider
 from phlo.compliance.signatures.step_up import RecentMfaClaimsChallenge
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class _Response:

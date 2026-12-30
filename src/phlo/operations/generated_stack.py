@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict
 
 from phlo.installed_packages import installed_phlo_packages
 from phlo.operations.api_runtime import ApiRuntimeDirectory
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 BASELINE = "upgrade-baseline.json"
 # Provider commands that rewrite a generated file record the rewrite here, so a

@@ -23,10 +23,13 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Generator, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.private_networks import PrivateNetworkError
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator, Sequence
 
 VERSION = "1.106.6"
 _DOWNLOADS = {

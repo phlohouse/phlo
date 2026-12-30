@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -12,6 +11,9 @@ from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
 from phlo.failed_rows import failed_rows, rows_text, without_rows
 from phlo.semantic import run as semantic_run
 from phlo.semantic.run import SemanticEngine
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ROWS = [{"day": "2025-03-04", "revenue": -5}, {"day": "2025-03-05", "revenue": None}]
 

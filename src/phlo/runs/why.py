@@ -11,8 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.runs import journal, services
 from phlo.runs.causes import unreachable_host
@@ -20,6 +19,9 @@ from phlo.runs.diff import RunDiff, compare, earlier_good_runs, ranked
 from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import short_run_id
 from phlo.runs.tree import Cause, Node, RunTree, build_run_tree
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 MAX_GUESSES = 3
 # What an error says when something the run talks to was not there to answer.

@@ -7,9 +7,12 @@ pytest and against diagnostic reads of replicated tables in live runs.
 
 from __future__ import annotations
 
-import pandas as pd
+from typing import TYPE_CHECKING
 
 from domains.commerce.schemas import OrderLineSchema, OrderSchema, PaymentSchema
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 PAYMENT_TOLERANCE = 0.01
 

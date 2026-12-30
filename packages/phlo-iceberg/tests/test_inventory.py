@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
-import pytest
 from pyiceberg.catalog.memory import InMemoryCatalog
 
 from phlo_iceberg.resource import IcebergResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
 
 
 def test_a_table_is_described_with_the_columns_that_partition_it(

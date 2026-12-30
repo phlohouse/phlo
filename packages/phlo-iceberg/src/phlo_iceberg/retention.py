@@ -10,17 +10,20 @@ through the catalogue capability), never a hard-wired engine or catalogue.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import resolve_capability
 from phlo.exceptions import PhloConfigError
 from pyiceberg.exceptions import NoSuchTableError
-from pyiceberg.schema import Schema
 from pyiceberg.types import DateType, TimestampType, TimestamptzType
 
 from phlo_iceberg.catalog import get_catalog
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from pyiceberg.schema import Schema
 
 # A writer that commits between the plan and its execution makes the plan stale;
 # it is then made again, this many times in all.

@@ -31,8 +31,7 @@ from __future__ import annotations
 
 import importlib.util
 import multiprocessing
-from collections.abc import Iterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dagster as dg
 from dagster._core.definitions.executor_definition import (
@@ -40,6 +39,9 @@ from dagster._core.definitions.executor_definition import (
     _core_multiprocess_executor_creation,
 )
 from dagster._core.executor.base import Executor
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 #: Third-party libraries every phlo step imports; the forkserver imports them
 #: once. phlo's own packages are left out on purpose: importing them sets up

@@ -7,9 +7,7 @@ hard error, so an image is never silently built without what a package needs.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.installed_packages import entry_points
 from phlo.plugins.base.image_build import (
@@ -18,6 +16,10 @@ from phlo.plugins.base.image_build import (
     STAGES_MARKER,
     ImageBuildContribution,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+    from pathlib import Path
 
 
 def image_build_contributions(project_root: Path) -> tuple[ImageBuildContribution, ...]:

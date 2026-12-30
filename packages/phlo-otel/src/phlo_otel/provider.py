@@ -20,14 +20,16 @@ import os
 import random
 import socket
 import threading
-from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from phlo.config import get_settings
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 logger = get_logger(__name__)
 

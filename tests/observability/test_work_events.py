@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
 
 from phlo import telemetry
 from phlo.hooks import WorkEvent, get_hook_bus
 from phlo.plugins.hooks import HookFilter, HookRegistration
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 pytest.importorskip("observe_core", reason="SDK not installed")
 

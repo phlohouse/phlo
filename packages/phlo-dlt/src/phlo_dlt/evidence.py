@@ -8,12 +8,14 @@ explicitly observed dlt metrics so evidence never contains guessed values.
 from __future__ import annotations
 
 import hashlib
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit, urlunsplit
 
 from phlo.capabilities.interfaces import TableStateObserver, TableStore
 from phlo.run_evidence.redaction import canonical_json, redact_payload
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # The provider named by this package's evidence profile contribution. Every
 # event the dlt executor emits carries it, so the recorded stages satisfy the

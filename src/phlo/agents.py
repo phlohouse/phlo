@@ -7,15 +7,17 @@ command line and the API read and write it the same way.
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
 from phlo.config.project_file import read_project_document
 from phlo.config_schema import AgentLevel, AgentsConfig
 from phlo.exceptions import PhloConfigError
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
 
 #: Where the project says nothing.
 USUAL: AgentLevel = "ask"

@@ -6,51 +6,55 @@ This module defines plugin types that provide asset and resource specifications.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
-from phlo.capabilities.specs import (
-    AlertDestinationSpec,
-    AlertSinkSpec,
-    AlertSourceSpec,
-    ApiBackendSpec,
-    AssetCheckSpec,
-    AssetSpec,
-    AuthenticationProviderSpec,
-    AuthorizationPolicyBackendSpec,
-    CatalogScannerSpec,
-    CatalogSpec,
-    ConnectClientSpec,
-    ConnectEndpointSpec,
-    ConnectionTypeSpec,
-    DataMigrationSourceSpec,
-    EventSourceSpec,
-    ExportDestinationSpec,
-    GovernanceBackendSpec,
-    LineageSinkSpec,
-    MaintenanceExecutorSpec,
-    MaintenanceReadModelSpec,
-    MetadataCatalogSpec,
-    ModelProviderSpec,
-    ModelServerSpec,
-    MonitoringSourceSpec,
-    ObjectStoreSpec,
-    ObservabilityBackendSpec,
-    PrivateNetworkSpec,
-    ProjectHostSpec,
-    PublishTargetSpec,
-    QualityBackendSpec,
-    QueryEngineSpec,
-    ReadOnlyQuerySpec,
-    ReportRendererSpec,
-    ResourceSpec,
-    SchemaMigrationSpec,
-    SecretBackendSpec,
-    SemanticSinkSpec,
-    SqlWriteSpec,
-    TableStoreSpec,
-    WorkbookReaderSpec,
-)
 from phlo.plugins.base.plugin import Plugin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from phlo.capabilities.specs import (
+        AlertDestinationSpec,
+        AlertSinkSpec,
+        AlertSourceSpec,
+        ApiBackendSpec,
+        AssetCheckSpec,
+        AssetSpec,
+        AuthenticationProviderSpec,
+        AuthorizationPolicyBackendSpec,
+        CatalogScannerSpec,
+        CatalogSpec,
+        ConnectClientSpec,
+        ConnectEndpointSpec,
+        ConnectionTypeSpec,
+        DataMigrationSourceSpec,
+        EventSourceSpec,
+        ExportDestinationSpec,
+        GovernanceBackendSpec,
+        LineageSinkSpec,
+        MaintenanceExecutorSpec,
+        MaintenanceReadModelSpec,
+        MetadataCatalogSpec,
+        ModelProviderSpec,
+        ModelServerSpec,
+        MonitoringSourceSpec,
+        ObjectStoreSpec,
+        ObservabilityBackendSpec,
+        PrivateNetworkSpec,
+        ProjectHostSpec,
+        PublishTargetSpec,
+        QualityBackendSpec,
+        QueryEngineSpec,
+        ReadOnlyQuerySpec,
+        ReportRendererSpec,
+        ResourceSpec,
+        SchemaMigrationSpec,
+        SecretBackendSpec,
+        SemanticSinkSpec,
+        SqlWriteSpec,
+        TableStoreSpec,
+        WorkbookReaderSpec,
+    )
 
 
 class AssetProviderPlugin(Plugin, ABC):

@@ -5,9 +5,8 @@ https://platform.claude.com/docs/en/api/messages
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.model_providers import (
     ModelAnswer,
@@ -20,6 +19,9 @@ from phlo.capabilities.model_providers import (
     WebPage,
 )
 from phlo.model_providers import wire
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 VERSION = "2026-10-21"
 _WEB_TOOLS = (

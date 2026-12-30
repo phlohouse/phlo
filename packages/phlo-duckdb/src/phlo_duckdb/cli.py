@@ -10,9 +10,9 @@ from __future__ import annotations
 import csv
 import io
 import json
-from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import duckdb
@@ -30,6 +30,9 @@ from phlo.cli.sql import is_mutating_sql
 from phlo.decimals import plain_decimal
 
 from phlo_duckdb.authorization import get_adapter
+
+if TYPE_CHECKING:
+    from collections.abc import Generator
 
 DEFAULT_COMPILED = Path("dbt/target/compiled")
 

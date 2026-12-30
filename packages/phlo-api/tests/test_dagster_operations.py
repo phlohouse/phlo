@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
@@ -14,6 +13,9 @@ from fastapi import HTTPException
 from phlo_api.api.operation_controls import MutationDeferred
 from phlo_api.errors import BackendUnavailableError
 from phlo_api.observatory_api import dagster
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 pytestmark = pytest.mark.anyio
 URL = "http://dagster.test/graphql"

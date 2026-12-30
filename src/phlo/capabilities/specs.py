@@ -12,61 +12,62 @@ plugins such as phlo-clickhouse, phlo-dbt, phlo-dlt, plus delta/iceberg migrator
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from phlo.capabilities.alerts import AlertDestination, AlertSource
-from phlo.capabilities.connection_types import ConnectionType
-from phlo.capabilities.export_destinations import ExportDestination
-from phlo.capabilities.hosts import ProjectHost
-from phlo.capabilities.interfaces import (
-    AlertSink,
-    ApiBackend,
-    AuthenticationProvider,
-    AuthorizationPolicyBackend,
-    CatalogScanner,
-    CoordinationLockProvider,
-    GovernanceBackend,
-    LineageSink,
-    MaintenanceExecutor,
-    MaintenanceReadModel,
-    MetadataCatalog,
-    NamespaceResolver,
-    ObjectStore,
-    ObservabilityBackend,
-    OperationControlStoreProvider,
-    OrchestratorLauncherProvider,
-    OrchestratorOperationsProvider,
-    PipelineAuthoringProvider,
-    PipelineValidator,
-    PublishTarget,
-    QualityBackend,
-    QueryEngine,
-    SchemaDiscoveryProvider,
-    SchemaMigrator,
-    SlingConnection,
-    SnapshotPromotionCatalog,
-    TableStore,
-    VersionedCatalog,
-)
-from phlo.capabilities.model_providers import ModelProvider
-from phlo.capabilities.model_servers import ModelServer
-from phlo.capabilities.private_networks import PrivateNetwork
-from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
 from phlo.capabilities.refs import is_owned_ref
-from phlo.capabilities.report_renderers import ReportRenderer
-from phlo.capabilities.runtime import RuntimeContext
-from phlo.capabilities.secrets import SecretBackend
-from phlo.capabilities.sql_write import SqlWriteEngine
 from phlo.capabilities.support import CapabilitySupport
-from phlo.capabilities.workbook_readers import WorkbookReader
 from phlo.project_layout import folder_being_imported
 
 if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+    from datetime import date
+
+    from phlo.capabilities.alerts import AlertDestination, AlertSource
+    from phlo.capabilities.connection_types import ConnectionType
+    from phlo.capabilities.export_destinations import ExportDestination
+    from phlo.capabilities.hosts import ProjectHost
+    from phlo.capabilities.interfaces import (
+        AlertSink,
+        ApiBackend,
+        AuthenticationProvider,
+        AuthorizationPolicyBackend,
+        CatalogScanner,
+        CoordinationLockProvider,
+        GovernanceBackend,
+        LineageSink,
+        MaintenanceExecutor,
+        MaintenanceReadModel,
+        MetadataCatalog,
+        NamespaceResolver,
+        ObjectStore,
+        ObservabilityBackend,
+        OperationControlStoreProvider,
+        OrchestratorLauncherProvider,
+        OrchestratorOperationsProvider,
+        PipelineAuthoringProvider,
+        PipelineValidator,
+        PublishTarget,
+        QualityBackend,
+        QueryEngine,
+        SchemaDiscoveryProvider,
+        SchemaMigrator,
+        SlingConnection,
+        SnapshotPromotionCatalog,
+        TableStore,
+        VersionedCatalog,
+    )
+    from phlo.capabilities.model_providers import ModelProvider
+    from phlo.capabilities.model_servers import ModelServer
+    from phlo.capabilities.private_networks import PrivateNetwork
+    from phlo.capabilities.read_only_query import ReadOnlyQueryEngine
+    from phlo.capabilities.report_renderers import ReportRenderer
+    from phlo.capabilities.runtime import RuntimeContext
+    from phlo.capabilities.secrets import SecretBackend
     from phlo.capabilities.settings import SettingsStore
+    from phlo.capabilities.sql_write import SqlWriteEngine
+    from phlo.capabilities.workbook_readers import WorkbookReader
     from phlo.data_product.evidence import DataProductEvidenceSource
     from phlo.data_product.store import DataProductStateStore, DataProductStateStoreProvider
     from phlo.migrations.specs import SourceAdapter

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo_pandera.cli_schema_utils import _schema_files
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _touch(path: Path) -> Path:

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -29,6 +29,9 @@ from phlo_azure.plugin import (
     listed_page,
 )
 from phlo_azure.settings import container_from_config
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Azurite's published development key, not a secret.
 KEY = "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw=="

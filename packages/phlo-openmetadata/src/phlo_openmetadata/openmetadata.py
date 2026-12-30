@@ -25,16 +25,19 @@ from __future__ import annotations
 import base64
 import re
 from dataclasses import asdict, dataclass
-from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urljoin
 
 import requests
-from phlo.hooks import LineageEvent, QualityResultEvent
 from phlo.logging import get_logger
 from phlo.utils import compact_dict
 from requests import exceptions as requests_exceptions
 from requests.auth import HTTPBasicAuth
+
+if TYPE_CHECKING:
+    from datetime import datetime
+
+    from phlo.hooks import LineageEvent, QualityResultEvent
 
 logger = get_logger(__name__)
 

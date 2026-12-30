@@ -24,9 +24,6 @@ from phlo.capabilities import (
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 
-from phlo_delta.resource import DeltaResource
-from phlo_delta.schema_migrator import DeltaSchemaMigrator
-
 
 class DeltaResourceProvider(ResourceProviderPlugin):
     def get_sling_connections(self) -> list[SlingConnectionSpec]:
@@ -63,10 +60,14 @@ class DeltaResourceProvider(ResourceProviderPlugin):
 
     def get_resources(self) -> list[ResourceSpec]:
         """Expose a single "table_store" resource backed by DeltaResource."""
+        from phlo_delta.resource import DeltaResource
+
         return [ResourceSpec(name="table_store", resource=DeltaResource())]
 
     def get_table_stores(self) -> list[TableStoreSpec]:
         """Expose the Delta table-store spec with snapshot, evolution, and time-travel support."""
+        from phlo_delta.resource import DeltaResource
+
         return [
             TableStoreSpec(
                 name="delta",
@@ -83,6 +84,8 @@ class DeltaResourceProvider(ResourceProviderPlugin):
 
     def get_schema_migrators(self) -> list[SchemaMigrationSpec]:
         """Expose the Delta schema-migrator spec with schema-evolution support."""
+        from phlo_delta.schema_migrator import DeltaSchemaMigrator
+
         return [
             SchemaMigrationSpec(
                 name="delta",

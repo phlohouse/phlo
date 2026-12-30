@@ -16,14 +16,16 @@ Example:
 from __future__ import annotations
 
 import re
-from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pandas as pd
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Sequence
 
 logger = get_logger(__name__)
 

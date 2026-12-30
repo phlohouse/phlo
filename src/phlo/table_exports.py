@@ -13,7 +13,6 @@ import csv
 import json
 import re
 from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.export_destinations import TableLoadingDestination
@@ -28,6 +27,8 @@ from phlo.export_delivery import serving_targets
 from phlo.exports import ExportContext, export
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from phlo.config_schema import ExportsConfig, TableExportConfig
 
 DESTINATION = ".phlo/exports"

@@ -44,15 +44,18 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
-from phlo.capabilities.change_merge import ChangeMergePolicy
 from phlo.capabilities.support import IngestionSupport
-from phlo.ingest_policies import RejectedRowsPolicy
 
 from phlo_dlt.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from phlo.capabilities.change_merge import ChangeMergePolicy
+    from phlo.ingest_policies import RejectedRowsPolicy
 
 # DLT runs inside the phlo process, so phlo attaches row transforms and schema
 # contracts before anything is staged.

@@ -83,13 +83,15 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date
 from decimal import Decimal, localcontext
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 import pandas as pd
-from phlo.capabilities.runtime import RuntimeContext
 
 from phlo_pandera.checks import QualityCheck, QualityCheckResult
 from phlo_pandera.partitioning import PartitionScope, scope_condition
+
+if TYPE_CHECKING:
+    from phlo.capabilities.runtime import RuntimeContext
 
 Fetch = Callable[[str], pd.DataFrame]
 

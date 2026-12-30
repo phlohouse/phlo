@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.dotenv import parse_dotenv
 from phlo.config.layout import project_env_paths
@@ -23,6 +23,9 @@ from phlo.config.process_base import ProjectRootProcessSettings
 from phlo.config.project_file import project_file_stamps, settings_or_empty
 from phlo.config.project_secrets import file_stamp, project_env_layers, settings_layers
 from phlo.config.source_cache import fall_back_on, per_environment
+
+if TYPE_CHECKING:
+    from collections.abc import Generator, Mapping
 
 # Per-context project root, consulted by resolve_project_root when callers
 # pass no explicit root. A ContextVar keeps nested settings construction

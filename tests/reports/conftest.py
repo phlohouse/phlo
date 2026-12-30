@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import duckdb
 import pytest
@@ -21,6 +20,9 @@ from phlo.capabilities.report_renderers import RenderedReport, ReportInvalid, Re
 from phlo.capabilities.runtime import RuntimeRouting
 from phlo.capabilities.specs import RunSpec
 from phlo.reports import builds as built
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TODAY = datetime(2026, 1, 2, 9, tzinfo=UTC)
 

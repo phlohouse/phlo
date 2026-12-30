@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.capabilities.read_only_query import (
     ReadOnlyQueryEngine,
@@ -14,6 +14,9 @@ from phlo.semantic.definitions import project_semantic_layer
 from phlo.semantic.errors import SemanticError
 from phlo.semantic.sql import parse_semantic_sql
 from phlo.semantic.tables import Allowed, compile_on
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 async def rewrite_query_sql(

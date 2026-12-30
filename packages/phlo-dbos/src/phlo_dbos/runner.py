@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import contextlib
 import sys
+from typing import TYPE_CHECKING
 
 import click
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError
 
-from phlo_dbos.store import Store
+if TYPE_CHECKING:
+    from phlo_dbos.store import Store
 
 
 def _could_not_load(store: Store, launch_id: str, job: str, error: Exception) -> int:

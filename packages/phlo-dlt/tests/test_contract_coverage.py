@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pandas as pd
 import pandera.pandas as pa
@@ -21,6 +21,9 @@ from phlo_dlt.contract_coverage import (
 from phlo_dlt.decorator import clear_ingestion_assets, get_ingestion_assets, phlo_ingestion
 from phlo_dlt.dlt_helpers import PHLO_LOAD_COLUMNS, DltStagingResult, _table_schema_for_write
 from phlo_dlt.executor import DltIngester
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class WideSchema(pa.DataFrameModel):

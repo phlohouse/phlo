@@ -7,7 +7,7 @@ start preflight plan carries the compose inputs and resolved backend.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 import pytest
@@ -17,6 +17,9 @@ from phlo.cli.commands.services.planner import (
     build_start_preflight_plan,
 )
 from phlo.plugins.discovery import ServiceDefinition
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

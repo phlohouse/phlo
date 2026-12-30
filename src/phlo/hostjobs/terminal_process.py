@@ -19,10 +19,9 @@ import struct
 import sys
 import termios
 import time
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import ValidationError
 
@@ -30,6 +29,9 @@ from phlo.hostjobs import store, terminals
 from phlo.hostjobs.shared_folder import held_folder
 from phlo.hostjobs.terminal_shell import how_to_start
 from phlo.logging import get_logger
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 logger = get_logger(__name__)
 

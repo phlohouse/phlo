@@ -29,11 +29,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
 from dataclasses import replace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import pandas as pd
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.helpers.lineage import PHLO_PARTITION_COLUMN
 from phlo.helpers.sql import quote_identifier
@@ -58,12 +56,18 @@ from phlo_pandera.checks import (
     QualityCheckResult,
     RangeCheck,
 )
-from phlo_pandera.contract import QualityCheckContract
 from phlo_pandera.dataset_constraints import DatasetConstraintCheck
 from phlo_pandera.evidence import EVIDENCE_PROVIDER
 from phlo_pandera.partitioning import PartitionScope, apply_partition_scope, scope_condition
 from phlo_pandera.query_engines import load_frame, query_engine_name, resolve_query_engine
 from phlo_pandera.reconciliation import CheckedTable, SourceComparison
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Sequence
+
+    import pandas as pd
+
+    from phlo_pandera.contract import QualityCheckContract
 
 logger = get_logger(__name__)
 

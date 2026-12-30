@@ -16,15 +16,18 @@ step has reported. The note is journal-only; the observer still gets its
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import dagster as dg
 from dagster._core.definitions.executor_definition import ExecutorDefinition
 from dagster._core.events import DagsterEventType
 from dagster._core.executor.base import Executor
 from phlo import telemetry
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    import dagster as dg
 
 RUN_EVENT = "pipeline.run"
 # How long the run's last events may take to reach the journal before its result.

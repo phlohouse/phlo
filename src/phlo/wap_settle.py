@@ -12,11 +12,13 @@ published is published again through every check and approval.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from pathlib import Path
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from phlo.wap_requests import WapRequestError, WapRequests
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
+    from pathlib import Path
 
 Outcome = Literal["published", "not_published"]
 

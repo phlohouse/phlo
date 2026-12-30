@@ -7,7 +7,10 @@ leave the folder out without a list of names.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 TAG = "CACHEDIR.TAG"
 # The first line is fixed by the convention; tools check it.

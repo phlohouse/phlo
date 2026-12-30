@@ -47,9 +47,6 @@ from phlo.capabilities import (
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 
-from phlo_iceberg.resource import IcebergResource
-from phlo_iceberg.schema_migrator import IcebergSchemaMigrator
-
 ICEBERG_COMPATIBILITY_METADATA = {
     "target": "apache-iceberg-1.11",
     "rest_catalog": {
@@ -166,6 +163,8 @@ class IcebergResourceProvider(ResourceProviderPlugin):
                     # Use spec.resource for table operations
 
         """
+        from phlo_iceberg.resource import IcebergResource
+
         return [ResourceSpec(name="table_store", resource=IcebergResource())]
 
     def get_table_stores(self) -> list[TableStoreSpec]:
@@ -183,6 +182,8 @@ class IcebergResourceProvider(ResourceProviderPlugin):
                     # Access store.provider for IcebergResource
 
         """
+        from phlo_iceberg.resource import IcebergResource
+
         return [
             TableStoreSpec(
                 name="iceberg",
@@ -214,6 +215,8 @@ class IcebergResourceProvider(ResourceProviderPlugin):
                     # migrator.provider.diff_schema(...)
 
         """
+        from phlo_iceberg.schema_migrator import IcebergSchemaMigrator
+
         return [
             SchemaMigrationSpec(
                 name="iceberg",

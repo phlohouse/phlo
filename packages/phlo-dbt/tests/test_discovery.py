@@ -6,9 +6,12 @@ by direct search and by get_dbt_project_dir when DBT_PROJECT_DIR is unset.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo_dbt.discovery import find_dbt_projects, get_dbt_project_dir
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def test_find_dbt_projects_discovers_nested_transforms_project(tmp_path: Path) -> None:

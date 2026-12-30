@@ -8,9 +8,13 @@ raw table it reads through Trino.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
-from phlo_testing.profile_harness import BundledStackHarness
 from phlo_trino import TrinoResource
+
+if TYPE_CHECKING:
+    from phlo_testing.profile_harness import BundledStackHarness
 
 pytestmark = pytest.mark.integration
 

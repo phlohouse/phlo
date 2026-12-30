@@ -34,11 +34,14 @@ Builds on phlo.config.base and phlo.config.cache for project-root-cached setting
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from pydantic import Field
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class AlertingSettings(BaseConfig):

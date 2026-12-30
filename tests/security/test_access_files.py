@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 import yaml
@@ -27,6 +27,9 @@ from phlo.rbac.statements import (
     is_own_sql,
     read_statements,
 )
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _ROLES = """\
 version: 1

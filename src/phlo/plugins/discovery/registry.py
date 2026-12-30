@@ -10,14 +10,18 @@ service-loading, and manifest modules; hosts the global PluginRegistry singleton
 
 from __future__ import annotations
 
-import builtins
 from threading import RLock
+from typing import TYPE_CHECKING
 
 from phlo.logging_context import get_logger
-from phlo.plugins.base.plugin import Plugin
 from phlo.plugins.discovery._plugin_constants import PLUGIN_FAMILIES, plugin_family
 from phlo.plugins.discovery._registry_metadata import plugin_metadata_to_dict
 from phlo.plugins.discovery._registry_validation import validate_plugin_interface
+
+if TYPE_CHECKING:
+    import builtins
+
+    from phlo.plugins.base.plugin import Plugin
 
 logger = get_logger(__name__)
 

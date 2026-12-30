@@ -9,14 +9,16 @@ auto-configuration never depends on undeclared configuration.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo_dagster.plugin import DagsterServicePlugin
 from phlo_minio.plugin import MinioServicePlugin
 from phlo_nessie.plugin import NessieServicePlugin
 from phlo_postgres.plugin import PostgresServicePlugin
 from phlo_trino.plugin import TrinoServicePlugin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
 
 REQUIRED_PLACEHOLDER_RE = re.compile(r"\$\{([A-Z0-9_]+)\}")
 

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from phlo.capabilities.registry import CapabilityRegistry
@@ -17,8 +16,12 @@ from phlo_transform.assets import build_workspace_asset_specs
 from phlo_transform.binary import Invocation
 from phlo_transform.evidence import CONTRIBUTION_ID, evidence_profile_contributions
 from phlo_transform.plugin import TransformAssetProvider
-from phlo_transform.settings import TransformSettings
 from phlo_transform.workspace import WorkspaceTest
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo_transform.settings import TransformSettings
 
 
 def _invocation(returncode: int = 0) -> Invocation:

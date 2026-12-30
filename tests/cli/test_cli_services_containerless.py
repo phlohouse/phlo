@@ -12,11 +12,9 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator
 from dataclasses import replace
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import click
 import httpx
@@ -41,6 +39,10 @@ from phlo.config.project import clear_config_cache, runs_without_containers
 from phlo.config.project_secrets import read_project_secrets
 from phlo.plugins.compose import native
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 

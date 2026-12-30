@@ -7,8 +7,7 @@ long that takes is what the last job of the same kind did.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,6 +15,9 @@ from phlo.hostjobs import store
 from phlo.hostjobs.helper import can_stop
 from phlo.hostjobs.kinds import KINDS, ATool, Services
 from phlo.hostjobs.steps import Progress, ServiceNow, numbered
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 StepState = Literal["worked", "running", "failed", "stopped", "coming", "not_reached"]
 # A step that takes longer than it did is not done yet.

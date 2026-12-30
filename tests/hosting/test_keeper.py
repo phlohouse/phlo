@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -23,6 +21,10 @@ from phlo.hosting import keeper as keeping
 from phlo.hosting import machine
 from phlo.hosting.keeper import Keeper, backup_due, commands_from_outside, next_wake
 from phlo.sharing import keep
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 LONDON = ZoneInfo("Europe/London")
 PLAN = HostPlan("shop", "lhr", "small", 2048, 5)

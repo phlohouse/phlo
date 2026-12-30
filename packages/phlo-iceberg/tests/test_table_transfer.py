@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -15,6 +15,9 @@ from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField, StringType
 
 from phlo_iceberg.resource import IcebergResource
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 SCHEMA = Schema(
     NestedField(1, "id", LongType(), required=True),

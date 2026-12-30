@@ -8,15 +8,17 @@ require the compiled dependency. ``confluent-kafka`` is a dependency of phlo-kaf
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.interfaces import SourceOffsetRange
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
 from phlo_kafka.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 _CONSUME_POLL_TIMEOUT_SECONDS = 5.0
 _BROKER_TIMEOUT_SECONDS = 10.0

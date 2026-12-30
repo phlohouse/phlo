@@ -8,12 +8,15 @@ import re
 import shutil
 import ssl
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 
 import phlo_api.preview_bootstrap as preview_bootstrap
 from phlo_api.preview_bootstrap import bootstrap, derive_password
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 pytestmark = pytest.mark.skipif(shutil.which("openssl") is None, reason="needs openssl")
 

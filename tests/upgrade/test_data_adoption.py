@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import io
 import subprocess
-from collections.abc import Sequence
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -15,6 +13,10 @@ from phlo.infrastructure import container_backend
 from phlo.upgrade import engine
 from phlo.upgrade.engine import CommandResult, ComposeStack, UpgradeError
 from phlo.upgrade.migrations import DataAdoption
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from pathlib import Path
 
 REFUSED = CommandResult(1, "", "no space left")
 ADOPTION = DataAdoption(

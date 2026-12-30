@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from pydantic import ValidationError
@@ -16,6 +16,9 @@ from phlo.orchestrators.partition_keys import last_daily_partition_key
 from phlo.orchestrators.partition_windows import partition_interval, scheduled_partition_key
 from phlo.orchestrators.read_model_support import daily_partition_keys
 from phlo.plugins.observatory_settings import operational_schedule_slot
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DAILY = PartitionSpec(kind="daily")
 # 21:00 on 10 March in New York, where the 10th is not over yet.

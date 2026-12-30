@@ -9,12 +9,10 @@ import os
 import sys
 import tarfile
 import threading
-from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 import pytest
@@ -28,6 +26,10 @@ from phlo.capabilities.model_servers import (
 
 from phlo_core.ollama import program, serve
 from phlo_core.ollama.server import MODELS, Ollama
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 SMALL = "hf.co/someone/Tiny-GGUF:Q4_K_M"
 COPY = "phlo-tiny-gguf-q4-k-m"

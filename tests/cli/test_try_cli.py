@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from dataclasses import replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -22,6 +21,10 @@ from tests.tries.conftest import (  # noqa: F401  # reason: fixtures
     orchestrator,
     project,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 ORDERS = (
     "SELECT * FROM (VALUES (1, 'GB', 10.5::DOUBLE), (2, 'DE', 7::DOUBLE)) t(id, country, amount)"

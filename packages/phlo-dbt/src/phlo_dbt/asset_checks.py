@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import AssetCheckSpec, CheckResult, MaterializeResult, RuntimeContext
 from phlo.capabilities.full_refresh import is_full_refresh
@@ -32,7 +32,9 @@ from phlo.failed_rows import failed_rows, rows_text
 from phlo.logging import get_logger
 
 from phlo_dbt.seeds import UNCHANGED_SEED_STATUS
-from phlo_dbt.translator import DbtSpecTranslator
+
+if TYPE_CHECKING:
+    from phlo_dbt.translator import DbtSpecTranslator
 
 logger = get_logger(__name__)
 

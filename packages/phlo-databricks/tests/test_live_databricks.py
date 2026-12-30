@@ -10,16 +10,20 @@ an emulator gap, so the connection loads row by row
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from typing import TYPE_CHECKING
 
 import pytest
-from phlo_testing.live import LiveProject
 from phlo_testing.warehouse_emulators import DATABRICKS_HOST, DATABRICKS_HTTP_PATH
 from phlo_testing.warehouse_emulators.round_trip import (
     WarehouseCase,
     WarehouseRoundTrip,
     warehouse_project,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from phlo_testing.live import LiveProject
 
 pytestmark = [pytest.mark.integration, pytest.mark.live]
 

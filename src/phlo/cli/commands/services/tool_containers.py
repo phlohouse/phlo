@@ -7,9 +7,7 @@ from __future__ import annotations
 
 import re
 import socket
-from collections.abc import Callable, Iterable, Mapping
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from phlo.cli.commands.services import utils
@@ -27,6 +25,10 @@ from phlo.plugins.discovery._service_definition import ServicePort
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.secret_rotation import RotationStack
 from phlo.upgrade.engine import subprocess_runner
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+    from pathlib import Path
 
 __all__ = [
     "containers_in",

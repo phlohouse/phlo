@@ -24,8 +24,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities import (
     AccessPolicyEnforcerSpec,
@@ -51,6 +50,9 @@ from phlo_trino.query_audit import (
 from phlo_trino.resource import TRINO_QUERY_ENGINE_SUPPORT, TrinoResource
 from phlo_trino.settings import get_settings as get_trino_settings
 from phlo_trino.sign_in import with_query_auth
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 TRINO_COMPATIBILITY_METADATA = {
     "target": "apache-iceberg-1.11",

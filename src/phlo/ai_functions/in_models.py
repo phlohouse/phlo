@@ -11,8 +11,7 @@ from __future__ import annotations
 import asyncio
 import threading
 from collections.abc import Callable, Coroutine, Mapping, Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import sqlglot
 from sqlglot import exp
@@ -29,10 +28,14 @@ from phlo.capabilities.interfaces import RefQueryCatalogManager, TabularQueryEng
 from phlo.capabilities.read_only_query import ReadOnlyQueryInvalid, ReadOnlyQueryRejected
 from phlo.capabilities.refs import is_owned_ref
 from phlo.capabilities.resolver import resolve_capability
-from phlo.capabilities.runtime import RuntimeContext
 from phlo.config.project import get_default_environment_ref
 from phlo.exceptions import PhloConfigError
 from phlo.logging_context import get_logger
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo.capabilities.runtime import RuntimeContext
 
 logger = get_logger(__name__)
 

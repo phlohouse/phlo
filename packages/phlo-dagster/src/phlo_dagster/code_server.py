@@ -11,8 +11,7 @@ from __future__ import annotations
 
 import logging
 import time
-from threading import Event
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from dagster._cli.code_server import start_command
 from dagster._core.errors import DagsterUserCodeUnreachableError
@@ -20,6 +19,9 @@ from dagster._core.remote_representation.grpc_server_registry import ServerRegis
 from dagster._grpc import client as grpc_client
 from dagster._grpc import proxy_server
 from dagster._grpc.__generated__ import dagster_api_pb2
+
+if TYPE_CHECKING:
+    from threading import Event
 
 logger = logging.getLogger("dagster.code_server")
 

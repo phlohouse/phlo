@@ -30,9 +30,8 @@ job has in its address in Observatory::
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -43,6 +42,10 @@ from phlo.logging_context import get_logger
 from phlo.yaml_edit import Put, YamlNotEditable, edit
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

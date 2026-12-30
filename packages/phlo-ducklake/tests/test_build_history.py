@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 from phlo.capabilities import BuildSnapshotStore
 from phlo.capabilities.write_scope import table_write_scope
 
-from phlo_ducklake.resource import DuckLakeResource
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from phlo_ducklake.resource import DuckLakeResource
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
 SCHEMA = pa.schema([pa.field("id", pa.int64(), nullable=False), pa.field("name", pa.string())])

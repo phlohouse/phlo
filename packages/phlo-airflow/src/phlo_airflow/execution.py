@@ -10,20 +10,14 @@ and the Observatory read.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from threading import Event
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import phlo.telemetry as phlo_observe
 from phlo.capabilities.refs import is_try_ref, is_wap_ref
 from phlo.capabilities.runtime import runtime_ref_from_tags
-from phlo.capabilities.specs import (
-    AssetCheckSpec,
-    AssetSpec,
-    RunGroupSpec,
-)
 from phlo.exceptions import PhloConfigError
 from phlo.hooks.step_try import step_try_scope
 from phlo.logging import get_logger, setup_logging
@@ -49,6 +43,15 @@ from phlo.runs.capture import capture_user_output, describe_error
 from phlo_airflow import alerting, descriptor, naming
 from phlo_airflow.run_end import note_run_end
 from phlo_airflow.runtime import AirflowRuntime
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+
+    from phlo.capabilities.specs import (
+        AssetCheckSpec,
+        AssetSpec,
+        RunGroupSpec,
+    )
 
 logger = get_logger(__name__)
 

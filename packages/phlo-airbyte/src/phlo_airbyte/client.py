@@ -16,13 +16,15 @@ before it expires.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 from phlo.logging import get_logger
 
 from phlo_airbyte.settings import AirbyteSettings, get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = get_logger(__name__)
 

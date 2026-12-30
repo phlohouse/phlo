@@ -7,7 +7,7 @@ sanitisation, same-process recovery, and DSN override.
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -21,6 +21,9 @@ from phlo.plugins.observatory_settings import (
 
 from phlo_postgres.plugin import PostgresResourceProvider
 from phlo_postgres.settings_store import PostgresSettingsStore, get_settings_stores
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # ---------------------------------------------------------------------------
 # Construction and DSN resolution

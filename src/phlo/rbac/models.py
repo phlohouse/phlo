@@ -10,10 +10,12 @@ The canonical RBAC model consists of:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Literal, get_args
+from typing import TYPE_CHECKING, Any, Literal, get_args
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 # The roles phlo gives people from Observatory. Each exists without being in roles.yaml.
 BuiltInRole = Literal["admin", "operator", "developer", "analyst", "viewer", "service"]

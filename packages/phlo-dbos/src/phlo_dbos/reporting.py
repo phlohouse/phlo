@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo import telemetry
 from phlo.capabilities.alerts import AlertEvent
 from phlo.logging import get_logger
 
-from phlo_dbos.store import Store
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+
+    from phlo_dbos.store import Store
 
 logger = get_logger(__name__)
 

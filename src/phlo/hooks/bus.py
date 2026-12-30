@@ -11,9 +11,8 @@ import inspect
 import threading
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.hooks.events import HookEvent
 from phlo.logging_context import get_logger
 from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.hooks import (
@@ -24,6 +23,9 @@ from phlo.plugins.hooks import (
     HookProvider,
     HookRegistration,
 )
+
+if TYPE_CHECKING:
+    from phlo.hooks.events import HookEvent
 
 logger = get_logger(__name__)
 

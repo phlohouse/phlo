@@ -18,8 +18,7 @@ compatibility mapping before it is served here.
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Collection, Mapping
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.capabilities.runtime import configured_project_id
 from phlo.config.env import resolve_project_root
@@ -41,13 +40,17 @@ from phlo.data_product.policy import (
     TransitionPolicy,
 )
 from phlo.data_product.service import DataProductService, StaticPolicySource
-from phlo.data_product.store import DataProductStateStore
 from phlo.data_product_state import resolve_data_product_state_store
 from phlo.governance.surface import GovernanceSurface, GovernedTable, build_governance_surface
 from phlo.logging import get_bound_correlation_context, get_logger
 from phlo.run_evidence.emit import emit_observation
 from phlo.run_evidence.report import RunReportNotFound, RunReportStore, build_run_report
 from phlo.run_evidence.store import shared_run_evidence_store
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Mapping
+
+    from phlo.data_product.store import DataProductStateStore
 
 logger = get_logger(__name__)
 

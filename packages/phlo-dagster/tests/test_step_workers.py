@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import dagster as dg
 import pytest
@@ -16,6 +16,9 @@ from dagster._core.executor.in_process import InProcessExecutor
 from dagster._core.executor.multiprocess import MultiprocessExecutor
 
 from phlo_dagster import step_workers
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 @dg.op

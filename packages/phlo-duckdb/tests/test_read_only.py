@@ -6,8 +6,7 @@ import asyncio
 import contextlib
 import dataclasses
 import threading
-from collections.abc import Iterator
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 import pytest
@@ -25,6 +24,10 @@ from phlo_duckdb.engine import load_extensions
 from phlo_duckdb.read_only import DuckDBReadOnlyQuery
 from phlo_duckdb.sessions import lock_down
 from phlo_duckdb.settings import get_settings
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
 
 QUERY = DuckDBReadOnlyQuery()
 

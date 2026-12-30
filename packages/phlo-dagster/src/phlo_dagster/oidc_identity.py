@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import httpx
-from phlo.capabilities import AuthPrincipal
 from phlo.security.oidc_identity import OIDCIdentityValidator as CoreOIDCIdentityValidator
 from phlo.security.oidc_identity import OIDCVerificationUnavailable
 
 from phlo_dagster.settings import DagsterOidcTimingSettings, get_process_settings
+
+if TYPE_CHECKING:
+    from phlo.capabilities import AuthPrincipal
 
 OIDC_ISSUER_ENV = "PHLO_DAGSTER_OIDC_ISSUER"
 OIDC_AUDIENCE_ENV = "PHLO_DAGSTER_OIDC_AUDIENCE"

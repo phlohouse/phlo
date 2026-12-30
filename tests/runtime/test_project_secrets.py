@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 import tarfile
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner
@@ -15,6 +15,9 @@ from pyrage import x25519
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
 from phlo.config.layout import SHARED_LAYOUT_MARKER
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 _PRINT_ENV = (
     "import os, sys; "

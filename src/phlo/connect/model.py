@@ -23,9 +23,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
-from phlo.connect.context import ConnectContext
+if TYPE_CHECKING:
+    from phlo.connect.context import ConnectContext
 
 SignIn = Literal["none", "password", "token", "access_key", "file"]
 Access = Literal["read", "write"]

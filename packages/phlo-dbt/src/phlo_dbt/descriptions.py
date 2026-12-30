@@ -5,14 +5,16 @@ This module never imports dbt, so the phlo API can plan a change without loading
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Sequence
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from phlo.description_files import PlannedFile, WordsFor
 from phlo.yaml_edit import Add, Put, edit
 from phlo.yaml_reader import load_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Collection, Iterator, Sequence
+    from pathlib import Path
 
 
 def plan_descriptions(

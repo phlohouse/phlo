@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from phlo.infrastructure import container_backend
 from phlo.upgrade import engine
 from phlo.upgrade.engine import CommandResult, UpgradeError
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class Backend:

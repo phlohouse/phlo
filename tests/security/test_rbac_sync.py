@@ -7,8 +7,8 @@ reported rather than raised, and unknown backends are refused.
 
 from __future__ import annotations
 
-from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -23,6 +23,9 @@ from phlo.rbac.models import (
     VerifyResult,
 )
 from phlo.rbac.sync import SyncController
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 def _make_rbac() -> CanonicalRBAC:

@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 from pydantic import TypeAdapter, ValidationError
@@ -20,7 +19,6 @@ from pydantic import TypeAdapter, ValidationError
 from phlo.config.project_file import settings_or_empty
 from phlo.config_schema import ServiceFileOverride
 from phlo.logging import get_logger
-from phlo.plugins.base.image_build import ImageBuildContribution
 from phlo.plugins.compose.artifacts import files_in
 from phlo.plugins.compose.image_build import (
     contributions_for,
@@ -28,9 +26,14 @@ from phlo.plugins.compose.image_build import (
     image_build_contributions,
     render_dockerfile,
 )
-from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from phlo.plugins.base.image_build import ImageBuildContribution
+    from phlo.plugins.discovery._service_definition import ServiceDefinition
 
 logger = get_logger(__name__)
 _OVERRIDES = TypeAdapter(dict[str, ServiceFileOverride])

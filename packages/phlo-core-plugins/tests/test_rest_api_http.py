@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
 
 from phlo_core.sources.rest_api import RestAPIPlugin
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 
 class _Handler(BaseHTTPRequestHandler):

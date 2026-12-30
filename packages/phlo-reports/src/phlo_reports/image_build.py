@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import tomllib
-from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from phlo.plugins.base.image_build import ImageBuildContribution
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 # Docker does not let a process make the namespaces that Chromium's own sandbox needs,
 # and its /dev/shm is small. It opens nothing but reports, which hold no HTML of their

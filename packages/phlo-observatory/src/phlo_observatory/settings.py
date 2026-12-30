@@ -9,11 +9,14 @@ Loaded within phlo_observatory (settings service and package init) through get_s
 
 from __future__ import annotations
 
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from phlo.config.base import BaseConfig
 from phlo.config.cache import project_root_cached
 from phlo.plugins.observatory_settings import ObservatoryDatabaseSettings
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 
 class ObservatorySettings(ObservatoryDatabaseSettings, BaseConfig):

@@ -22,8 +22,10 @@ import struct
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from pathlib import Path
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Literal, Protocol, runtime_checkable
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 DeliveryLayout = Literal["runs", "latest"]
 DELIVERY_LAYOUTS: tuple[str, ...] = ("runs", "latest")

@@ -10,7 +10,7 @@ import json
 import os
 import shutil
 import subprocess
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 import click
 from pydantic import TypeAdapter
@@ -24,6 +24,9 @@ from phlo.plugins.compose.artifacts import host_identity_home
 from phlo.plugins.compose.image_build import extension_point
 from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.plugins.registry_client import get_plugin
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = get_logger(__name__)
 

@@ -7,10 +7,12 @@ somebody removed does not come back.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from phlo.rbac.models import BuiltInRole
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping, Sequence
+
+    from phlo.rbac.models import BuiltInRole
 
 _ANYWHERE = "everywhere"
 # How the ids begin of the rules that phlo writes, those of the first administrator included.

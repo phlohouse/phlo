@@ -12,10 +12,10 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 import pytest
 from click.testing import CliRunner, Result
@@ -26,6 +26,9 @@ from phlo.cli.commands import host
 from phlo.cli.main import cli
 from phlo.config.project import clear_config_cache, load_project_model
 from phlo.hosting import machine
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 MACHINE_KEY = str(x25519.Identity.generate().to_public())
 TELL_TIMES = host._tell_times

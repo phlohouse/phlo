@@ -6,9 +6,8 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -17,6 +16,9 @@ from phlo.infrastructure import container_backend
 from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.secret_rotation import RotationContext, RotationError, RotationPlan, SecretPlan
 from phlo.upgrade.engine import CommandResult
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 ENGINE = """#!{python}
 import json, os, sys
