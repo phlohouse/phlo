@@ -19,7 +19,7 @@ def capability_pages(*, promotes: bool = False) -> list[CapabilityPage]:
     pages = []
     branches = project_branches()
     if branches is not None:
-        actions = sorted(branches.actions)
+        actions: list[str] = sorted(branches.actions)
         pages.append(CapabilityPage(page="branches", provider=branches.title, actions=actions))
         if promotes:
             pages.append(CapabilityPage(page="staging", provider=branches.title, actions=actions))
