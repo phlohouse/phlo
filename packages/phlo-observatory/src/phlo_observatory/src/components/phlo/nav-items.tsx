@@ -82,7 +82,7 @@ const areas: Array<OwnArea> = [
     Icon: DatabaseIcon,
     pages: [
       { label: 'Tables', to: '/assets', covers: ['/file-tables'] },
-      { label: 'Sources', to: '/sources', covers: ['/workbooks'] },
+      { label: 'Sources', to: '/sources' },
       {
         label: 'Data products',
         to: '/data-products',
@@ -157,6 +157,19 @@ export function navAreas(
     .flatMap(({ manifest }) =>
       (manifest.ui?.nav ?? []).filter(({ to }) => addedPage(extensions, to)),
     )
+  // A page of a package that is not in the menu can belong to one that is.
+  const covered = extensions
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ manifest }) => manifest.ui?.routes ?? [])
+  const covering = (page: NavPage): NavPage => {
+    const more = covered.filter(({ under: to }) => to === page.to)
+    return more.length
+      ? {
+          ...page,
+          covers: [...(page.covers ?? []), ...more.map(({ path }) => path)],
+        }
+      : page
+  }
   return areas.map((area) => ({
     ...area,
     pages: [
@@ -168,7 +181,7 @@ export function navAreas(
       ...added
         .filter((item) => item.area === area.id)
         .map(({ title, to }): NavPage => ({ label: title, to })),
-    ],
+    ].map(covering),
   }))
 }
 

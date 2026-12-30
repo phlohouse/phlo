@@ -1,8 +1,11 @@
-/** Discovers real endpoint methods and evaluates their production Zod parsers. */
+/**
+ * Discovers real endpoint methods and evaluates their production Zod parsers: those of
+ * Observatory, and those in the observatory_ui/api.ts of every package that brings a page.
+ */
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { resolve, dirname } from 'node:path'
+import { dirname, relative, resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { z } from 'zod'
@@ -12,6 +15,7 @@ const apiDir = resolve(
   dirname(new URL(import.meta.url).pathname),
   '../src/lib/data/api',
 )
+const packages = resolve(apiDir, '../../../../../../..')
 const normalize = (path) =>
   `/${path
     .replace(/^\//, '')
@@ -82,8 +86,13 @@ export function discoverContracts() {
         jsonTextDefinition = node.initializer
       if (
         ts.isCallExpression(node) &&
-        node.expression.getText(tree) === 'phloApi'
+        ['phloApi', 'askApi'].includes(node.expression.getText(tree)) &&
+        // This one passes on what a package asks, which is looked at where it is asked.
+        node.arguments[0].getText(tree) !== '`/api/v1/${path}`'
       ) {
+        // What a package asks is below /api/v1/ already.
+        const below =
+          node.expression.getText(tree) === 'askApi' ? '/api/v1/' : ''
         const [path, parser, options] = node.arguments
         let schema = parser
         assert(path && schema, 'API call needs a response parser')
@@ -99,7 +108,9 @@ export function discoverContracts() {
                 ? 'POST'
                 : 'GET',
             ]
-        const paths = alternatives(path, tree).map(normalize)
+        const paths = alternatives(path, tree).map((found) =>
+          normalize(below + found),
+        )
         let text = props.some(
           (p) =>
             p.name?.getText(tree) === 'responseType' &&
@@ -206,6 +217,7 @@ export function discoverContracts() {
             return { createServerFn: serverFn, createServerOnlyFn: (fn) => fn }
           if (name === '@tanstack/react-start/server')
             return { getRequestHeader: () => undefined }
+          if (name === '@phlo/observatory') return {}
           if (name.startsWith('.'))
             return load(resolve(dirname(filename), `${name}.ts`))
           return require(name)
@@ -215,11 +227,18 @@ export function discoverContracts() {
     )
     return module.exports
   }
-  return readdirSync(apiDir)
+  const own = readdirSync(apiDir)
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-    .flatMap((f) =>
-      load(resolve(apiDir, f)).__contracts.map((c) => ({ ...c, file: f })),
-    )
+    .map((f) => resolve(apiDir, f))
+  const ofPackages = readdirSync(packages)
+    .map((name) => resolve(packages, name, 'observatory_ui/api.ts'))
+    .filter((file) => existsSync(file))
+  return [...own, ...ofPackages].flatMap((file) =>
+    load(file).__contracts.map((c) => ({
+      ...c,
+      file: relative(packages, file),
+    })),
+  )
 }
 
 function dereference(schema, document) {

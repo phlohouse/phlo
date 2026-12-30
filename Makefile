@@ -26,6 +26,7 @@ CHECK_CMD = scripts/run-parallel \
 	"ts lint" "$(NPM_OBSERVATORY) run lint -- --max-warnings 0" \
 	"ts format" "$(NPM_OBSERVATORY) run format -- --check ." \
 	"ts typecheck" "$(NPM_OBSERVATORY) run typecheck" \
+	"ts pages of packages" "$(NPM_OBSERVATORY) run extensions -- --check" \
 	"ts unused" "$(NPM_OBSERVATORY) run knip"
 CORE_REGRESSION_TEST_PATHS ?= tests
 CORE_REGRESSION_PYTEST_ARGS ?= --tb=short

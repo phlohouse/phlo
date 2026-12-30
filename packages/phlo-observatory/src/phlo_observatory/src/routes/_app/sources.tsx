@@ -12,7 +12,8 @@ import { getBranchesPage } from '@/lib/data/api/branches'
 import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
-import { getWorkbookLayouts } from '@/lib/data/api/workbooks'
+import { AddedTabPage, useAddedTabs } from '@/components/phlo/extension-slots'
+import { leadsTo } from '@/lib/added-pages'
 import { getLoads } from '@/lib/data/api/loads'
 import { LoadsInventory } from '@/components/sources/loads'
 import {
@@ -22,7 +23,6 @@ import {
 import { CsvUploadReview } from '@/components/sources/csv-upload'
 import { UploadInventory } from '@/components/sources/upload-history'
 import { SourcePane, SourceRows } from '@/components/sources/source-list'
-import { WorkbookLayouts } from '@/components/sources/workbook-layouts'
 import { SourceKindPicker } from '@/components/sources/source-kinds'
 import { buttonVariants } from '@/components/ui/button'
 import { Said } from '@/components/ui/notice'
@@ -37,7 +37,8 @@ import type { SourceKind } from '@/lib/data/api/sources'
 export const Route = createFileRoute('/_app/sources')({
   validateSearch: z.object({
     tab: z
-      .enum(['connected', 'add', 'upload', 'loads', 'retained', 'workbooks'])
+      // One of its own, or one that an installed package adds.
+      .string()
       .default('connected')
       .catch('connected'),
     archived: z.boolean().optional().catch(undefined),
@@ -68,10 +69,6 @@ export const Route = createFileRoute('/_app/sources')({
       loads:
         deps.tab === 'loads'
           ? await getLoads({ data: { env: deps.env } })
-          : null,
-      layouts:
-        deps.tab === 'workbooks'
-          ? await optionalRead(getWorkbookLayouts({ data: { env: deps.env } }))
           : null,
       retained:
         deps.tab === 'retained'
@@ -114,22 +111,15 @@ const views = {
   connected: 'Connected',
   loads: 'Loads',
   retained: 'Files',
-  workbooks: 'Excel',
   add: 'Add a source',
 }
-type View = keyof typeof views
-const shownViews: Array<View> = [
-  'connected',
-  'loads',
-  'retained',
-  'workbooks',
-  'add',
-]
+const slot = 'sources.tabs'
 
 function SourcesPage() {
   const { env, items, kinds, upload } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
+  const tabs = useAddedTabs(slot)
   if (search.tab === 'upload')
     return (
       <>
@@ -150,38 +140,35 @@ function SourcesPage() {
         />
       </>
     )
-  const connected = `${views.connected} ${number(items.length)}`
+  const { connected, add, ...others } = views
+  const options = [
+    { value: 'connected', label: `${connected} ${number(items.length)}` },
+    ...Object.entries(others).map(([value, label]) => ({ value, label })),
+    ...tabs.map(({ name, title }) => ({ value: name, label: title })),
+    { value: 'add', label: add },
+  ]
+  const button = tabs.find(({ name }) => name === search.tab)?.button
   return (
     <>
       <PageHeader
         title="Sources"
         views={
-          <Segmented<View>
+          <Segmented
             aria-label="What to show"
-            value={search.tab}
+            value={
+              options.some(({ value }) => value === search.tab)
+                ? search.tab
+                : 'connected'
+            }
             onValueChange={(tab) => void navigate({ search: { env, tab } })}
-            options={shownViews
-              .filter(
-                (value) =>
-                  value !== 'workbooks' ||
-                  value === search.tab ||
-                  offers(kinds, 'workbooks'),
-              )
-              .map((value) => ({
-                value,
-                label: value === 'connected' ? connected : views[value],
-              }))}
+            options={options}
           />
         }
         actions={
-          search.tab === 'workbooks' ? (
-            <Link
-              to="/workbooks/new"
-              search={{ env }}
-              className={buttonVariants()}
-            >
+          button ? (
+            <Link {...leadsTo(button.to, { env })} className={buttonVariants()}>
               <UploadIcon />
-              Choose a workbook
+              {button.title}
             </Link>
           ) : offers(kinds, 'csv-table') ? (
             <Link
@@ -200,12 +187,14 @@ function SourcesPage() {
   )
 }
 
-function Shown({ view }: { view: View }) {
+function Shown({ view }: { view: string }) {
   const data = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const router = useRouter()
   const { env } = data
+  const added = useAddedTabs(slot).find(({ name }) => name === view)
+  if (added) return <AddedTabPage key={view} tab={added} props={{ env }} />
   if (view === 'loads' && data.loads)
     return <LoadsInventory key={env} data={data.loads} />
   if (view === 'retained' && data.retained)
@@ -222,17 +211,15 @@ function Shown({ view }: { view: View }) {
         }
       />
     )
-  if (view === 'workbooks' && data.layouts)
-    return <WorkbookLayouts env={env} read={data.layouts} />
   if (view === 'add')
     return (
       <SourceKindPicker
         kinds={data.kinds}
-        onUpload={(flow) =>
-          void (flow === 'csv-table'
-            ? navigate({ to: '/file-tables/new', search: { env } })
-            : flow === 'workbooks'
-              ? navigate({ to: '/workbooks/new', search: { env } })
+        onUpload={({ flow, page }) =>
+          void (page
+            ? navigate(leadsTo(page, { env }))
+            : flow === 'csv-table'
+              ? navigate({ to: '/file-tables/new', search: { env } })
               : navigate({ search: { env, tab: 'upload' } }))
         }
       />

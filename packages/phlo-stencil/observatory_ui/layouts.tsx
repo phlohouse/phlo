@@ -1,19 +1,23 @@
-/** The layouts of Excel workbooks that the project knows. */
+/** The layouts of Excel workbooks that the project knows: the Excel tab of Sources. */
+import {
+  DataTable,
+  EmptyState,
+  ListPad,
+  PageBody,
+  PageSkeleton,
+  Pane,
+  PanelUnavailable,
+  counted,
+  leadsTo,
+  rowLinkClass,
+  useRead,
+} from '@phlo/observatory'
 import { Link } from '@tanstack/react-router'
-import { PageBody } from '@/components/phlo/page'
-import { EmptyState, PanelUnavailable } from '@/components/phlo/states'
-import { ListPad, Pane } from '@/components/ui/split'
-import { DataTable, rowLinkClass } from '@/components/ui/table'
-import { counted } from '@/lib/words'
-import type { Column } from '@/components/ui/table'
-import type { WorkbookLayoutName } from '@/lib/data/api/workbooks'
-import type { Env } from '@/lib/data/types'
+import { getWorkbookLayouts } from './api'
+import type { Column } from '@phlo/observatory'
+import type { WorkbookLayoutName } from './api'
 
-type Read =
-  | { state: 'available'; data: { items: Array<WorkbookLayoutName> } }
-  | { state: 'unavailable'; error: string }
-
-const columns = (env: Env): Array<Column<WorkbookLayoutName>> => [
+const columns = (env: string): Array<Column<WorkbookLayoutName>> => [
   {
     key: 'name',
     head: 'Layout',
@@ -21,9 +25,7 @@ const columns = (env: Env): Array<Column<WorkbookLayoutName>> => [
     width: '30%',
     cell: ({ name }) => (
       <Link
-        to="/workbooks/$name"
-        params={{ name }}
-        search={{ env }}
+        {...leadsTo(`/workbooks/${name}`, { env })}
         className={rowLinkClass}
       >
         {name}
@@ -53,14 +55,18 @@ const columns = (env: Env): Array<Column<WorkbookLayoutName>> => [
   },
 ]
 
-export function WorkbookLayouts({ env, read }: { env: Env; read: Read }) {
-  if (read.state === 'unavailable')
+export function WorkbookLayouts({ env }: { env: string }) {
+  const { value, error } = useRead(['workbooks', env], () =>
+    getWorkbookLayouts(env),
+  )
+  if (error)
     return (
       <ListPad>
-        <PanelUnavailable title="Excel workbooks" message={read.error} />
+        <PanelUnavailable title="Excel workbooks" message={error} />
       </ListPad>
     )
-  const { items } = read.data
+  if (!value) return <PageSkeleton />
+  const { items } = value
   if (!items.length)
     return (
       <PageBody>

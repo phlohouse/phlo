@@ -60,9 +60,8 @@ import { Route as AppSettingsAuditLogRouteImport } from './routes/_app/settings/
 import { Route as AppUpgradesIndexRouteImport } from './routes/_app/upgrades/index'
 import { Route as AppUpgradesMoveRouteImport } from './routes/_app/upgrades/move'
 import { Route as AppWorkJobIdRouteImport } from './routes/_app/work/$jobId'
-import { Route as AppWorkbooksNewRouteImport } from './routes/_app/workbooks/new'
+import { Route as IoApiSplatRouteImport } from './routes/io.api.$'
 import { Route as IoTerminalsIdRouteImport } from './routes/io.terminals.$id'
-import { Route as IoWorkbookEditorSplatRouteImport } from './routes/io.workbook-editor.$'
 import { Route as AppFileTablesTableIndexRouteImport } from './routes/_app/file-tables/$table.index'
 import { Route as AppFileTablesTableAskRouteImport } from './routes/_app/file-tables/$table.ask'
 import { Route as AppFileTablesTableChecksRouteImport } from './routes/_app/file-tables/$table.checks'
@@ -72,10 +71,7 @@ import { Route as AppReportsNameIndexRouteImport } from './routes/_app/reports/$
 import { Route as AppReportsNameEditRouteImport } from './routes/_app/reports/$name.edit'
 import { Route as AppRunsCausesCauseIdRouteImport } from './routes/_app/runs/causes.$causeId'
 import { Route as AppRunsLoadsLoadIdRouteImport } from './routes/_app/runs/loads.$loadId'
-import { Route as AppWorkbooksNameIndexRouteImport } from './routes/_app/workbooks/$name.index'
-import { Route as AppWorkbooksNameEditRouteImport } from './routes/_app/workbooks/$name.edit'
 import { Route as IoReportsNamePdfRouteImport } from './routes/io.reports.$name.pdf'
-import { Route as IoWorkbooksNameFileRouteImport } from './routes/io.workbooks.$name.$file'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -332,20 +328,15 @@ const AppWorkJobIdRoute = AppWorkJobIdRouteImport.update({
   path: '/work/$jobId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppWorkbooksNewRoute = AppWorkbooksNewRouteImport.update({
-  id: '/workbooks/new',
-  path: '/workbooks/new',
-  getParentRoute: () => AppRoute,
+const IoApiSplatRoute = IoApiSplatRouteImport.update({
+  id: '/io/api/$',
+  path: '/io/api/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const IoTerminalsIdRoute = IoTerminalsIdRouteImport.update({
   id: '/$id',
   path: '/$id',
   getParentRoute: () => IoTerminalsRoute,
-} as any)
-const IoWorkbookEditorSplatRoute = IoWorkbookEditorSplatRouteImport.update({
-  id: '/io/workbook-editor/$',
-  path: '/io/workbook-editor/$',
-  getParentRoute: () => rootRouteImport,
 } as any)
 const AppFileTablesTableIndexRoute = AppFileTablesTableIndexRouteImport.update({
   id: '/file-tables/$table/',
@@ -393,24 +384,9 @@ const AppRunsLoadsLoadIdRoute = AppRunsLoadsLoadIdRouteImport.update({
   path: '/runs/loads/$loadId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppWorkbooksNameIndexRoute = AppWorkbooksNameIndexRouteImport.update({
-  id: '/workbooks/$name/',
-  path: '/workbooks/$name/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppWorkbooksNameEditRoute = AppWorkbooksNameEditRouteImport.update({
-  id: '/workbooks/$name/edit',
-  path: '/workbooks/$name/edit',
-  getParentRoute: () => AppRoute,
-} as any)
 const IoReportsNamePdfRoute = IoReportsNamePdfRouteImport.update({
   id: '/io/reports/$name/pdf',
   path: '/io/reports/$name/pdf',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IoWorkbooksNameFileRoute = IoWorkbooksNameFileRouteImport.update({
-  id: '/io/workbooks/$name/$file',
-  path: '/io/workbooks/$name/$file',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -456,9 +432,8 @@ export interface FileRoutesByFullPath {
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/work/$jobId': typeof AppWorkJobIdRoute
-  '/workbooks/new': typeof AppWorkbooksNewRoute
+  '/io/api/$': typeof IoApiSplatRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
-  '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/changes/': typeof AppChangesIndexRoute
   '/data-products/': typeof AppDataProductsIndexRoute
@@ -475,12 +450,9 @@ export interface FileRoutesByFullPath {
   '/reports/$name/edit': typeof AppReportsNameEditRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
-  '/workbooks/$name/edit': typeof AppWorkbooksNameEditRoute
   '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
-  '/io/workbooks/$name/$file': typeof IoWorkbooksNameFileRoute
   '/file-tables/$table/': typeof AppFileTablesTableIndexRoute
   '/reports/$name/': typeof AppReportsNameIndexRoute
-  '/workbooks/$name/': typeof AppWorkbooksNameIndexRoute
 }
 export interface FileRoutesByTo {
   '/healthz': typeof HealthzRoute
@@ -524,9 +496,8 @@ export interface FileRoutesByTo {
   '/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/upgrades/move': typeof AppUpgradesMoveRoute
   '/work/$jobId': typeof AppWorkJobIdRoute
-  '/workbooks/new': typeof AppWorkbooksNewRoute
+  '/io/api/$': typeof IoApiSplatRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
-  '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
   '/assets': typeof AppAssetsIndexRoute
   '/changes': typeof AppChangesIndexRoute
   '/data-products': typeof AppDataProductsIndexRoute
@@ -543,12 +514,9 @@ export interface FileRoutesByTo {
   '/reports/$name/edit': typeof AppReportsNameEditRoute
   '/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
-  '/workbooks/$name/edit': typeof AppWorkbooksNameEditRoute
   '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
-  '/io/workbooks/$name/$file': typeof IoWorkbooksNameFileRoute
   '/file-tables/$table': typeof AppFileTablesTableIndexRoute
   '/reports/$name': typeof AppReportsNameIndexRoute
-  '/workbooks/$name': typeof AppWorkbooksNameIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -594,9 +562,8 @@ export interface FileRoutesById {
   '/_app/settings/audit-log': typeof AppSettingsAuditLogRoute
   '/_app/upgrades/move': typeof AppUpgradesMoveRoute
   '/_app/work/$jobId': typeof AppWorkJobIdRoute
-  '/_app/workbooks/new': typeof AppWorkbooksNewRoute
+  '/io/api/$': typeof IoApiSplatRoute
   '/io/terminals/$id': typeof IoTerminalsIdRoute
-  '/io/workbook-editor/$': typeof IoWorkbookEditorSplatRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/changes/': typeof AppChangesIndexRoute
   '/_app/data-products/': typeof AppDataProductsIndexRoute
@@ -613,12 +580,9 @@ export interface FileRoutesById {
   '/_app/reports/$name/edit': typeof AppReportsNameEditRoute
   '/_app/runs/causes/$causeId': typeof AppRunsCausesCauseIdRoute
   '/_app/runs/loads/$loadId': typeof AppRunsLoadsLoadIdRoute
-  '/_app/workbooks/$name/edit': typeof AppWorkbooksNameEditRoute
   '/io/reports/$name/pdf': typeof IoReportsNamePdfRoute
-  '/io/workbooks/$name/$file': typeof IoWorkbooksNameFileRoute
   '/_app/file-tables/$table/': typeof AppFileTablesTableIndexRoute
   '/_app/reports/$name/': typeof AppReportsNameIndexRoute
-  '/_app/workbooks/$name/': typeof AppWorkbooksNameIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -664,9 +628,8 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/upgrades/move'
     | '/work/$jobId'
-    | '/workbooks/new'
+    | '/io/api/$'
     | '/io/terminals/$id'
-    | '/io/workbook-editor/$'
     | '/assets/'
     | '/changes/'
     | '/data-products/'
@@ -683,12 +646,9 @@ export interface FileRouteTypes {
     | '/reports/$name/edit'
     | '/runs/causes/$causeId'
     | '/runs/loads/$loadId'
-    | '/workbooks/$name/edit'
     | '/io/reports/$name/pdf'
-    | '/io/workbooks/$name/$file'
     | '/file-tables/$table/'
     | '/reports/$name/'
-    | '/workbooks/$name/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/healthz'
@@ -732,9 +692,8 @@ export interface FileRouteTypes {
     | '/settings/audit-log'
     | '/upgrades/move'
     | '/work/$jobId'
-    | '/workbooks/new'
+    | '/io/api/$'
     | '/io/terminals/$id'
-    | '/io/workbook-editor/$'
     | '/assets'
     | '/changes'
     | '/data-products'
@@ -751,12 +710,9 @@ export interface FileRouteTypes {
     | '/reports/$name/edit'
     | '/runs/causes/$causeId'
     | '/runs/loads/$loadId'
-    | '/workbooks/$name/edit'
     | '/io/reports/$name/pdf'
-    | '/io/workbooks/$name/$file'
     | '/file-tables/$table'
     | '/reports/$name'
-    | '/workbooks/$name'
   id:
     | '__root__'
     | '/_app'
@@ -801,9 +757,8 @@ export interface FileRouteTypes {
     | '/_app/settings/audit-log'
     | '/_app/upgrades/move'
     | '/_app/work/$jobId'
-    | '/_app/workbooks/new'
+    | '/io/api/$'
     | '/io/terminals/$id'
-    | '/io/workbook-editor/$'
     | '/_app/assets/'
     | '/_app/changes/'
     | '/_app/data-products/'
@@ -820,21 +775,17 @@ export interface FileRouteTypes {
     | '/_app/reports/$name/edit'
     | '/_app/runs/causes/$causeId'
     | '/_app/runs/loads/$loadId'
-    | '/_app/workbooks/$name/edit'
     | '/io/reports/$name/pdf'
-    | '/io/workbooks/$name/$file'
     | '/_app/file-tables/$table/'
     | '/_app/reports/$name/'
-    | '/_app/workbooks/$name/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   HealthzRoute: typeof HealthzRoute
   IoTerminalsRoute: typeof IoTerminalsRouteWithChildren
-  IoWorkbookEditorSplatRoute: typeof IoWorkbookEditorSplatRoute
+  IoApiSplatRoute: typeof IoApiSplatRoute
   IoReportsNamePdfRoute: typeof IoReportsNamePdfRoute
-  IoWorkbooksNameFileRoute: typeof IoWorkbooksNameFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1196,12 +1147,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorkJobIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/workbooks/new': {
-      id: '/_app/workbooks/new'
-      path: '/workbooks/new'
-      fullPath: '/workbooks/new'
-      preLoaderRoute: typeof AppWorkbooksNewRouteImport
-      parentRoute: typeof AppRoute
+    '/io/api/$': {
+      id: '/io/api/$'
+      path: '/io/api/$'
+      fullPath: '/io/api/$'
+      preLoaderRoute: typeof IoApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/io/terminals/$id': {
       id: '/io/terminals/$id'
@@ -1209,13 +1160,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/io/terminals/$id'
       preLoaderRoute: typeof IoTerminalsIdRouteImport
       parentRoute: typeof IoTerminalsRoute
-    }
-    '/io/workbook-editor/$': {
-      id: '/io/workbook-editor/$'
-      path: '/io/workbook-editor/$'
-      fullPath: '/io/workbook-editor/$'
-      preLoaderRoute: typeof IoWorkbookEditorSplatRouteImport
-      parentRoute: typeof rootRouteImport
     }
     '/_app/file-tables/$table/': {
       id: '/_app/file-tables/$table/'
@@ -1280,32 +1224,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRunsLoadsLoadIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/workbooks/$name/': {
-      id: '/_app/workbooks/$name/'
-      path: '/workbooks/$name'
-      fullPath: '/workbooks/$name/'
-      preLoaderRoute: typeof AppWorkbooksNameIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/workbooks/$name/edit': {
-      id: '/_app/workbooks/$name/edit'
-      path: '/workbooks/$name/edit'
-      fullPath: '/workbooks/$name/edit'
-      preLoaderRoute: typeof AppWorkbooksNameEditRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/io/reports/$name/pdf': {
       id: '/io/reports/$name/pdf'
       path: '/io/reports/$name/pdf'
       fullPath: '/io/reports/$name/pdf'
       preLoaderRoute: typeof IoReportsNamePdfRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/io/workbooks/$name/$file': {
-      id: '/io/workbooks/$name/$file'
-      path: '/io/workbooks/$name/$file'
-      fullPath: '/io/workbooks/$name/$file'
-      preLoaderRoute: typeof IoWorkbooksNameFileRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -1351,7 +1274,6 @@ interface AppRouteChildren {
   AppSettingsAuditLogRoute: typeof AppSettingsAuditLogRoute
   AppUpgradesMoveRoute: typeof AppUpgradesMoveRoute
   AppWorkJobIdRoute: typeof AppWorkJobIdRoute
-  AppWorkbooksNewRoute: typeof AppWorkbooksNewRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppChangesIndexRoute: typeof AppChangesIndexRoute
   AppDataProductsIndexRoute: typeof AppDataProductsIndexRoute
@@ -1368,10 +1290,8 @@ interface AppRouteChildren {
   AppReportsNameEditRoute: typeof AppReportsNameEditRoute
   AppRunsCausesCauseIdRoute: typeof AppRunsCausesCauseIdRoute
   AppRunsLoadsLoadIdRoute: typeof AppRunsLoadsLoadIdRoute
-  AppWorkbooksNameEditRoute: typeof AppWorkbooksNameEditRoute
   AppFileTablesTableIndexRoute: typeof AppFileTablesTableIndexRoute
   AppReportsNameIndexRoute: typeof AppReportsNameIndexRoute
-  AppWorkbooksNameIndexRoute: typeof AppWorkbooksNameIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -1414,7 +1334,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAuditLogRoute: AppSettingsAuditLogRoute,
   AppUpgradesMoveRoute: AppUpgradesMoveRoute,
   AppWorkJobIdRoute: AppWorkJobIdRoute,
-  AppWorkbooksNewRoute: AppWorkbooksNewRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppChangesIndexRoute: AppChangesIndexRoute,
   AppDataProductsIndexRoute: AppDataProductsIndexRoute,
@@ -1431,10 +1350,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsNameEditRoute: AppReportsNameEditRoute,
   AppRunsCausesCauseIdRoute: AppRunsCausesCauseIdRoute,
   AppRunsLoadsLoadIdRoute: AppRunsLoadsLoadIdRoute,
-  AppWorkbooksNameEditRoute: AppWorkbooksNameEditRoute,
   AppFileTablesTableIndexRoute: AppFileTablesTableIndexRoute,
   AppReportsNameIndexRoute: AppReportsNameIndexRoute,
-  AppWorkbooksNameIndexRoute: AppWorkbooksNameIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -1455,9 +1372,8 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   HealthzRoute: HealthzRoute,
   IoTerminalsRoute: IoTerminalsRouteWithChildren,
-  IoWorkbookEditorSplatRoute: IoWorkbookEditorSplatRoute,
+  IoApiSplatRoute: IoApiSplatRoute,
   IoReportsNamePdfRoute: IoReportsNamePdfRoute,
-  IoWorkbooksNameFileRoute: IoWorkbooksNameFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

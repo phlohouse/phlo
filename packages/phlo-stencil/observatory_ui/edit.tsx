@@ -1,52 +1,53 @@
 /** Changes where phlo finds the values in workbooks with one layout. */
+import {
+  ActionButton,
+  EmptyState,
+  Notice,
+  PageBody,
+  PageHeader,
+  PageSkeleton,
+  Quiet,
+  buttonVariants,
+  errorWords,
+  leadsTo,
+} from '@phlo/observatory'
 import * as React from 'react'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { z } from 'zod'
-import { getWorkbookLayout, saveWorkbookLayout } from '@/lib/data/api/workbooks'
-import { sorted } from '@/lib/workbooks'
-import { errorWords } from '@/lib/words'
-import { Quiet } from '@/components/file-tables/path'
-import { ActionButton } from '@/components/phlo/action-button'
-import { PageBody, PageHeader } from '@/components/phlo/page'
-import { EmptyState, PageSkeleton } from '@/components/phlo/states'
-import { buttonVariants } from '@/components/ui/button'
-import { Notice } from '@/components/ui/notice'
-import { LayoutDraft } from '@/components/workbooks/layout-draft'
-import { NoWorkbooks } from '@/components/workbooks/none'
-import { useWorkbooks } from '@/components/workbooks/use-workbooks'
-import type { Env } from '@/lib/data/types'
+import { Link } from '@tanstack/react-router'
+import { getWorkbookLayout, saveWorkbookLayout, workbookFile } from './api'
+import { useOnce } from './use-once'
+import { layouts, sorted, word } from './words'
+import { LayoutDraft } from './layout-draft'
+import { NoLayout } from './none'
+import { useWorkbooks } from './use-workbooks'
+import type { PageProps } from './words'
+import type { WorkbookLayout } from './api'
 
-export const Route = createFileRoute('/_app/workbooks/$name/edit')({
-  validateSearch: z.object({
-    /** The workbook to show it on. */
-    file: z.string().max(255).optional().catch(undefined),
-  }),
-  loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ params: { name }, deps: { env } }) =>
-    getWorkbookLayout({ data: { env, name } }),
-  // What someone is marking is not read again under their hands.
-  staleTime: Infinity,
-  gcTime: 0,
-  head: ({ params }) => ({
-    meta: [{ title: `Change ${params.name} · phlo` }],
-  }),
-  pendingComponent: PageSkeleton,
-  notFoundComponent: NoWorkbooks,
-  component: EditLayout,
-})
+/** What someone is marking is not read again under their hands, so this reads the layout once. */
+export function Edit({
+  env,
+  name,
+  search,
+}: Omit<PageProps, 'path'> & { name: string }) {
+  const { value, error } = useOnce(() => getWorkbookLayout({ env, name }))
+  if (!value && !error) return <PageSkeleton />
+  return value?.state === 'ok' ? (
+    <EditLayout env={env} layout={value.data} file={word(search.file)} />
+  ) : (
+    <NoLayout env={env} answer={value ?? undefined} error={error} />
+  )
+}
 
 /** Gets the workbook from its folder, which the browser then hands to the editor. */
-function useStored(env: Env, name: string, filename: string | undefined) {
+function useStored(env: string, name: string, filename: string | undefined) {
   const [stored, setStored] = React.useState<File | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   React.useEffect(() => {
     if (filename === undefined) return
     const leaving = new AbortController()
     const get = async () => {
-      const answer = await fetch(
-        `/io/workbooks/${name}/${encodeURIComponent(filename)}?${new URLSearchParams({ env })}`,
-        { signal: leaving.signal },
-      )
+      const answer = await fetch(workbookFile({ env, name, file: filename }), {
+        signal: leaving.signal,
+      })
       if (!answer.ok) throw new Error('The workbook could not be read.')
       setStored(new File([await answer.blob()], filename))
     }
@@ -58,9 +59,16 @@ function useStored(env: Env, name: string, filename: string | undefined) {
   return { stored, error }
 }
 
-function EditLayout() {
-  const layout = Route.useLoaderData()
-  const { env, file } = Route.useSearch()
+function EditLayout({
+  env,
+  layout,
+  file,
+}: {
+  env: string
+  layout: WorkbookLayout
+  /** The workbook to show it on. */
+  file: string | undefined
+}) {
   const { name } = layout
   const { wrong, leftOut, fit } = sorted(layout.files)
   const files = [...wrong, ...leftOut, ...fit]
@@ -70,18 +78,13 @@ function EditLayout() {
   const { doing, error, load } = useWorkbooks(env)
   const others = files.length - 1
   const header = {
-    crumbs: [
-      { label: 'Excel', to: '/sources', search: { tab: 'workbooks' as const } },
-      { label: name, to: `/workbooks/${name}` },
-    ],
+    crumbs: [layouts, { label: name, to: `/workbooks/${name}` }],
     title: 'Change the layout',
     meta: shown ? `On ${shown.name}` : undefined,
   }
   const cancel = (
     <Link
-      to="/workbooks/$name"
-      params={{ name }}
-      search={{ env, file }}
+      {...leadsTo(`/workbooks/${name}`, { env, file })}
       className={buttonVariants({ variant: 'outline' })}
     >
       Cancel
@@ -90,7 +93,7 @@ function EditLayout() {
   const save = (text: string) =>
     void load(
       name,
-      () => saveWorkbookLayout({ data: { env, name, text } }),
+      () => saveWorkbookLayout({ env, name, text }),
       () => {
         saved.current = true
       },

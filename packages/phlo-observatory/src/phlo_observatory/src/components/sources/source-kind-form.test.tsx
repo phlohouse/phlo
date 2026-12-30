@@ -37,6 +37,8 @@ const kind: SourceKind = {
   label: 'Example replication',
   description: 'Replicate example streams.',
   flow: 'fields',
+  page: null,
+  next: null,
   provider: 'example',
   fields: [
     field('domain', 'Domain'),

@@ -33,6 +33,14 @@ export default [
   ...tanstackConfig,
   jsxA11y.flatConfigs.recommended,
   {
+    files: ['*/observatory_ui/**/*.{ts,tsx}'],
+    languageOptions: {
+      parserOptions: {
+        project: `${import.meta.dirname}/tsconfig.extensions.json`,
+      },
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/no-unnecessary-condition': 'off',
       complexity: ['error', 15],
@@ -47,7 +55,8 @@ export default [
     },
   },
   {
-    files: ['src/**/*.tsx'],
+    // Pages in other packages follow the same rule. scripts/extensions.mjs checks those.
+    files: ['src/**/*.tsx', '*/observatory_ui/**/*.tsx'],
     ignores: ['src/components/ui/**', '**/*.test.tsx'],
     rules: {
       'no-restricted-syntax': [

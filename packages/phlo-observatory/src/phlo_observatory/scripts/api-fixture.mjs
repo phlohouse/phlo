@@ -5,6 +5,7 @@ import { branchAnswer, branchPages } from './branches-fixture.mjs'
 import { fileTableAnswers } from './file-table-fixture.mjs'
 import { hostAnswers } from './host-fixture.mjs'
 import { modelAnswers } from './models-fixture.mjs'
+import { packageAnswer } from './packages-fixture.mjs'
 import { peopleAnswers } from './people-fixture.mjs'
 import { requestAnswers } from './requests-fixture.mjs'
 import { semanticByDay } from './semantic-fixture.mjs'
@@ -729,8 +730,14 @@ export function startApiFixture({
   const peopleAnswer = peopleAnswers()
   const requestAnswer = requestAnswers()
   const terminalAnswer = terminalAnswers()
-  // Branches are there only when something keeps them.
-  const controls = { delayMs: 0, overrides: new Map(), branches: false }
+  const controls = {
+    delayMs: 0,
+    overrides: new Map(),
+    // Branches are there only when something keeps them.
+    branches: false,
+    // The pages of packages are there only when those are installed.
+    packages: false,
+  }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://fixture')
     const env = url.searchParams.get('env') ?? 'prod'
@@ -1345,6 +1352,7 @@ export function startApiFixture({
     const response =
       responses[url.pathname] ??
       branchAnswer(url, env, controls.branches) ??
+      packageAnswer(url, env, controls.packages) ??
       fileTableAnswer(req.method, url, env) ??
       modelAnswer(req.method, url, env, body) ??
       hostAnswer(req.method, url, body) ??
@@ -1363,6 +1371,15 @@ export function startApiFixture({
         .end(
           JSON.stringify({ detail: `Unimplemented fixture ${url.pathname}` }),
         )
+      return
+    }
+    if (typeof response === 'string') {
+      // A page or its code, and not data.
+      res.setHeader(
+        'content-type',
+        url.pathname.endsWith('.html') ? 'text/html' : 'text/javascript',
+      )
+      res.end(response)
       return
     }
     res.end(JSON.stringify(response))

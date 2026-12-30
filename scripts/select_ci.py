@@ -135,7 +135,9 @@ def select(paths: set[str], root: Path = ROOT) -> dict[str, object]:
     affected = with_dependents(package_changes)
     frontend = "phlo-api" in affected or any(
         # The pages that other packages bring are tested with Observatory's own.
-        path.startswith("packages/phlo-observatory/") or "/observatory_assets/" in path
+        path.startswith("packages/phlo-observatory/")
+        or "/observatory_ui/" in path
+        or "/observatory_assets/" in path
         for path in paths
     )
     integration = bool(affected & INTEGRATION_PACKAGES)

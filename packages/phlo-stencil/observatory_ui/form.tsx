@@ -1,29 +1,7 @@
 /** The workbooks with one layout: which of them fit, what phlo reads in each, and their tables. */
-import * as React from 'react'
-import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
-import { CheckIcon, EllipsisIcon, TriangleAlertIcon } from 'lucide-react'
-import { z } from 'zod'
 import {
-  addWorkbook,
-  getWorkbook,
-  getWorkbookLayout,
-  leaveWorkbooksOut,
-  setWorkbookAside,
-  takeWorkbooksBack,
-} from '@/lib/data/api/workbooks'
-import { getTableAbout } from '@/lib/data/api/tables'
-import { ago, moment, useTimeZone } from '@/lib/time'
-import { useRead } from '@/lib/use-read'
-import { useRefresh } from '@/lib/use-refresh'
-import { layoutWords, sorted } from '@/lib/workbooks'
-import { counted, errorWords, listed } from '@/lib/words'
-import { PickFile } from '@/components/file-tables/pick-file'
-import { useActionPermission } from '@/components/phlo/action-availability'
-import { ActionButton } from '@/components/phlo/action-button'
-import { PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
-import { Button, buttonVariants } from '@/components/ui/button'
-import {
+  ActionButton,
+  Button,
   Dialog,
   DialogBody,
   DialogContent,
@@ -31,51 +9,58 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from '@/components/ui/menu'
-import { Notice, Said } from '@/components/ui/notice'
-import {
   Line,
   Lines,
   ListPad,
   ListStrip,
+  Notice,
+  PageHeader,
+  PageSkeleton,
+  PickFile,
   PickHeader,
   PickLine,
   PickLines,
+  Said,
   Split,
+  ago,
+  buttonVariants,
+  counted,
+  errorWords,
+  getTableAbout,
+  leadsTo,
+  listed,
+  moment,
+  readAgain,
+  useActionPermission,
   usePicked,
-} from '@/components/ui/split'
-import { NoWorkbooks } from '@/components/workbooks/none'
+  useRead,
+  useRefresh,
+  useTimeZone,
+} from '@phlo/observatory'
+import * as React from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
+import { CheckIcon, EllipsisIcon, TriangleAlertIcon } from 'lucide-react'
 import {
-  useWorkbooks,
-  workbookForm,
-} from '@/components/workbooks/use-workbooks'
-import { WorkbookLooked } from '@/components/workbooks/workbook-look'
-import type { TableAbout } from '@/lib/data/api/tables'
-import type { WorkbookFile, WorkbookLayout } from '@/lib/data/api/workbooks'
-import type { Env } from '@/lib/data/types'
-
-export const Route = createFileRoute('/_app/workbooks/$name/')({
-  validateSearch: z.object({
-    file: z.string().max(255).optional().catch(undefined),
-    /** The load that was just started. */
-    run: z.string().optional().catch(undefined),
-  }),
-  loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: async ({ params: { name }, deps: { env } }) => ({
-    layout: await getWorkbookLayout({ data: { env, name } }),
-    now: new Date().toISOString(),
-  }),
-  head: ({ params }) => ({ meta: [{ title: `${params.name} · phlo` }] }),
-  pendingComponent: PageSkeleton,
-  notFoundComponent: NoWorkbooks,
-  component: WorkbooksPage,
-})
+  addWorkbook,
+  excel,
+  getWorkbook,
+  getWorkbookLayout,
+  leaveWorkbooksOut,
+  setWorkbookAside,
+  takeWorkbooksBack,
+  workbookFile,
+} from './api'
+import { layoutWords, layouts, sorted, word } from './words'
+import { NoLayout } from './none'
+import { useWorkbooks } from './use-workbooks'
+import { WorkbookLooked } from './workbook-look'
+import type { PageProps } from './words'
+import type { TableAbout } from '@phlo/observatory'
+import type { WorkbookFile, WorkbookLayout } from './api'
 
 const going = (about: TableAbout | null, run: string | undefined) =>
   about?.runs.some(({ state }) => state === 'running' || state === 'waiting') ||
@@ -93,7 +78,7 @@ function News({
   about,
   loading,
 }: {
-  env: Env
+  env: string
   layout: WorkbookLayout
   about: TableAbout | null
   loading: boolean
@@ -163,13 +148,13 @@ function Shown({
   name,
   file,
 }: {
-  env: Env
+  env: string
   name: string
   file: WorkbookFile
 }) {
   const read = useRead(
     ['workbook', env, name, file.name, file.modified_at],
-    () => getWorkbook({ data: { env, name, file: file.name } }),
+    () => getWorkbook({ env, name, file: file.name }),
     true,
     { withPage: false },
   )
@@ -191,7 +176,7 @@ function Shown({
 }
 
 /** The tables that the workbooks fill. */
-const Tables = ({ env, layout }: { env: Env; layout: WorkbookLayout }) => (
+const Tables = ({ env, layout }: { env: string; layout: WorkbookLayout }) => (
   <>
     <ListStrip title="Tables" level={3}>
       {sorted(layout.files).leftOut.length
@@ -226,11 +211,11 @@ function TakeBack({
   layout,
   onClose,
 }: {
-  env: Env
+  env: string
   layout: WorkbookLayout
   onClose: () => void
 }) {
-  const navigate = Route.useNavigate()
+  const navigate = useNavigate()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const { name, tables, files, folder } = layout
@@ -238,9 +223,12 @@ function TakeBack({
     setBusy(true)
     setError(null)
     try {
-      const answer = await takeWorkbooksBack({ data: { env, name } })
+      const answer = await takeWorkbooksBack({ env, name })
       if (answer.state === 'refused') setError(answer.message)
-      else await navigate({ to: '/sources', search: { env, tab: 'workbooks' } })
+      else {
+        void readAgain('workbooks', env)
+        await navigate({ to: '/sources', search: { env, tab: 'workbooks' } })
+      }
     } catch (reason) {
       setError(errorWords(reason))
     } finally {
@@ -286,7 +274,7 @@ function LoadButton({
   layout: { name, problem, files },
   work: { doing, load },
 }: {
-  env: Env
+  env: string
   layout: WorkbookLayout
   work: ReturnType<typeof useWorkbooks>
 }) {
@@ -302,7 +290,7 @@ function LoadButton({
         void load(
           name,
           without
-            ? () => leaveWorkbooksOut({ data: { env, name, files: misfits } })
+            ? () => leaveWorkbooksOut({ env, name, files: misfits })
             : undefined,
         )
       }
@@ -324,7 +312,7 @@ function Actions({
   work,
   onTakeBack,
 }: {
-  env: Env
+  env: string
   layout: WorkbookLayout
   file?: string
   work: ReturnType<typeof useWorkbooks>
@@ -338,7 +326,7 @@ function Actions({
   return (
     <>
       <PickFile
-        kind="excel"
+        kind={excel}
         variant="outline"
         disabled={doing !== null || problem !== null || !mayAdd.allowed}
         title={mayAdd.reason ?? undefined}
@@ -347,12 +335,10 @@ function Actions({
           void load(name, () =>
             addWorkbook({
               // A corrected workbook takes the place of the one before it.
-              data: workbookForm(env, chosen, {
-                name,
-                replace: String(
-                  files.some((item) => item.name === chosen.name),
-                ),
-              }),
+              env,
+              name,
+              file: chosen,
+              replace: files.some((item) => item.name === chosen.name),
             }),
           )
         }
@@ -361,9 +347,7 @@ function Actions({
       </PickFile>
       {files.length && !problem && mayChange ? (
         <Link
-          to="/workbooks/$name/edit"
-          params={{ name }}
-          search={{ env, file }}
+          {...leadsTo(`/workbooks/${name}/edit`, { env, file })}
           className={buttonVariants({ variant: 'outline' })}
         >
           Change the layout
@@ -469,7 +453,7 @@ function FileHeader({
   onBack,
   onAside,
 }: {
-  env: Env
+  env: string
   name: string
   file: WorkbookFile
   busy: boolean
@@ -486,7 +470,7 @@ function FileHeader({
       actions={
         <>
           <a
-            href={`/io/workbooks/${name}/${encodeURIComponent(file.name)}?${new URLSearchParams({ env })}`}
+            href={workbookFile({ env, name, file: file.name })}
             download={file.name}
             className={buttonVariants({
               variant: 'outline',
@@ -514,11 +498,46 @@ function FileHeader({
   )
 }
 
-function WorkbooksPage() {
-  const { layout, now } = Route.useLoaderData()
-  const { env, file: asked, run } = Route.useSearch()
-  const navigate = Route.useNavigate()
-  const router = useRouter()
+/** The workbooks of one layout, read again with the page around them. */
+export function Form({
+  env,
+  name,
+  search,
+}: Omit<PageProps, 'path'> & { name: string }) {
+  const { value, error } = useRead(['workbooks', env, name], async () => ({
+    answer: await getWorkbookLayout({ env, name }),
+    now: new Date().toISOString(),
+  }))
+  if (!value && !error) return <PageSkeleton />
+  if (value?.answer.state === 'ok')
+    return (
+      <Workbooks
+        env={env}
+        layout={value.answer.data}
+        now={value.now}
+        asked={word(search.file)}
+        run={word(search.run)}
+      />
+    )
+  return <NoLayout env={env} answer={value?.answer} error={error} />
+}
+
+function Workbooks({
+  env,
+  layout,
+  now,
+  asked,
+  run,
+}: {
+  env: string
+  layout: WorkbookLayout
+  now: string
+  /** The workbook that is open. */
+  asked: string | undefined
+  /** The load that was just started. */
+  run: string | undefined
+}) {
+  const navigate = useNavigate()
   const [leaving, setLeaving] = React.useState(false)
   const work = useWorkbooks(env)
   const { name, folder, loaded } = layout
@@ -534,7 +553,7 @@ function WorkbooksPage() {
   useRefresh(loading ? 3 : 30, work.doing === null)
   const show = (file: string | undefined) =>
     void navigate({
-      search: (previous) => ({ ...previous, file }),
+      ...leadsTo(`/workbooks/${name}`, { env, run, file }),
       replace: asked !== undefined && file !== undefined,
       resetScroll: false,
     })
@@ -544,10 +563,13 @@ function WorkbooksPage() {
   const aside = async (file: string) => {
     work.setError(null)
     try {
-      const answer = await setWorkbookAside({ data: { env, name, file } })
+      const answer = await setWorkbookAside({ env, name, file })
       if (answer.state === 'refused') work.setError(answer.message)
-      await navigate({ search: { env }, replace: true })
-      await router.invalidate()
+      await navigate({
+        ...leadsTo(`/workbooks/${name}`, { env }),
+        replace: true,
+      })
+      await readAgain('workbooks', env)
     } catch (reason) {
       work.setError(errorWords(reason))
     }
@@ -555,13 +577,7 @@ function WorkbooksPage() {
   return (
     <>
       <PageHeader
-        crumbs={[
-          {
-            label: 'Excel',
-            to: '/sources',
-            search: { tab: 'workbooks' },
-          },
-        ]}
+        crumbs={[layouts]}
         title={name}
         meta={
           layout.problem

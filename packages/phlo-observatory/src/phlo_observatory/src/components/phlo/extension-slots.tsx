@@ -1,24 +1,45 @@
 /** Generic fail-open host for Observatory extension UI slots and settings panels. */
 import * as React from 'react'
+import * as JsxRuntime from 'react/jsx-runtime'
+import * as Router from '@tanstack/react-router'
+import * as Zod from 'zod'
 import {
   getExtensionAssetSource,
   proxyExtensionApi,
 } from '@/lib/data/api/extensions'
 import { InstalledExtensions } from '@/lib/added-pages'
-import type { InstalledExtension } from '@/lib/data/api/extensions'
+import { Said } from '@/components/ui/notice'
+import { ListPad } from '@/components/ui/split'
+import type {
+  ExtensionTab,
+  InstalledExtension,
+} from '@/lib/data/api/extensions'
 
 type LoadedModule = Record<string, unknown>
 
 const moduleCache = new Map<string, Promise<LoadedModule>>()
 
-/** What the code of a package finds while it runs: this React, and a way to ask the API. */
-function ensureExtensionRuntime() {
+/**
+ * What the code of a package finds while it runs: a way to ask the API, this React, and the
+ * modules that the build of its pages (scripts/extensions.mjs) leaves out.
+ */
+async function ensureExtensionRuntime() {
   const g = globalThis as Record<string, unknown>
   g.__phloReact = React
+  g.__phloModules ??= {
+    react: React,
+    'react/jsx-runtime': JsxRuntime,
+    '@tanstack/react-router': Router,
+    zod: Zod,
+    '@phlo/observatory': await import('@/lib/extension-kit'),
+  }
   if (!g.__phloApiFetch) {
     g.__phloApiFetch = async (
       path: string,
-      init?: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: string },
+      init?: {
+        method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+        body?: string
+      },
     ) => {
       const resp = await proxyExtensionApi({
         data: {
@@ -30,7 +51,7 @@ function ensureExtensionRuntime() {
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}: ${resp.text}`)
       }
-      return resp.text ? JSON.parse(resp.text) : null
+      return JSON.parse(resp.text)
     }
   }
 }
@@ -70,10 +91,10 @@ function loadExtensionModule(
   const existing = moduleCache.get(key)
   if (existing) return existing
   const promise = (async () => {
-    ensureExtensionRuntime()
-    const source = await getExtensionAssetSource({
-      data: { name: extensionName, assetPath },
-    })
+    const [source] = await Promise.all([
+      getExtensionAssetSource({ data: { name: extensionName, assetPath } }),
+      ensureExtensionRuntime(),
+    ])
     return loadBrowserExtensionModule(source)
   })()
   moduleCache.set(key, promise)
@@ -84,8 +105,7 @@ function loadExtensionModule(
   return promise
 }
 
-/** One component of a package. It says so when the package has none of that name. */
-export async function loadExtensionComponent(
+async function loadExtensionComponent(
   extensionName: string,
   modulePath: string,
   exportName = 'default',
@@ -95,6 +115,41 @@ export async function loadExtensionComponent(
   if (typeof candidate !== 'function')
     throw new Error(`${modulePath} has no component '${exportName}'.`)
   return candidate as React.ComponentType<Record<string, unknown>>
+}
+
+/** One component of a package, once it is read. It says so when it cannot be. */
+export function useExtensionComponent(
+  extensionName: string,
+  modulePath: string,
+  exportName?: string,
+) {
+  const [read, setRead] = React.useState<{
+    Component: React.ComponentType<Record<string, unknown>> | null
+    error: string | null
+  }>({ Component: null, error: null })
+  React.useEffect(() => {
+    let here = true
+    setRead({ Component: null, error: null })
+    loadExtensionComponent(extensionName, modulePath, exportName).then(
+      (Component) => {
+        if (here) setRead({ Component, error: null })
+      },
+      (caught: unknown) => {
+        if (here)
+          setRead({
+            Component: null,
+            error:
+              caught instanceof Error
+                ? caught.message
+                : 'It could not be read.',
+          })
+      },
+    )
+    return () => {
+      here = false
+    }
+  }, [extensionName, modulePath, exportName])
+  return read
 }
 
 function MountedExtensionComponent({
@@ -108,26 +163,56 @@ function MountedExtensionComponent({
   exportName: string
   componentProps: Record<string, unknown>
 }) {
-  const [Component, setComponent] = React.useState<React.ComponentType<
-    Record<string, unknown>
-  > | null>(null)
+  const { Component } = useExtensionComponent(
+    extensionName,
+    modulePath,
+    exportName,
+  )
+  // A page stays whole without what a package adds to it.
+  return Component ? <Component {...componentProps} /> : null
+}
 
-  React.useEffect(() => {
-    let active = true
-    loadExtensionComponent(extensionName, modulePath, exportName).then(
-      (component) => {
-        if (active) setComponent(() => component)
-      },
-      // A page stays whole without what a package adds to it.
-      () => undefined,
+type AddedTab = ExtensionTab & {
+  extension: string
+  module: string
+  export?: string
+}
+
+/** The tabs that installed packages add to a page. */
+export const useAddedTabs = (slotId: string): Array<AddedTab> =>
+  React.useContext(InstalledExtensions)
+    .filter(({ enabled }) => enabled)
+    .flatMap(({ name, manifest }) =>
+      (manifest.ui?.slots ?? []).flatMap(({ slot_id, tab, ...code }) =>
+        slot_id === slotId && tab ? [{ ...tab, ...code, extension: name }] : [],
+      ),
     )
-    return () => {
-      active = false
-    }
-  }, [extensionName, modulePath, exportName])
 
-  if (!Component) return null
-  return <Component {...componentProps} />
+/** What is on such a tab. */
+export function AddedTabPage({
+  tab,
+  props,
+}: {
+  tab: AddedTab
+  props: Record<string, unknown>
+}) {
+  const { Component, error } = useExtensionComponent(
+    tab.extension,
+    tab.module,
+    tab.export,
+  )
+  if (Component) return <Component {...props} />
+  return (
+    <ListPad>
+      {error ? (
+        <Said tone="bad" data-check="unread">
+          The tab that {tab.extension} brings did not open. {error}
+        </Said>
+      ) : (
+        <Said>Opening {tab.title}…</Said>
+      )}
+    </ListPad>
+  )
 }
 
 /** Renders all enabled extension components registered for a given `slotId`. */

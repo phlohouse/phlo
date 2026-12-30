@@ -92,6 +92,18 @@ describe('the pages of packages', () => {
     })
   })
 
+  it('puts a page that is not in the menu under the one that its package names', () => {
+    const { manifest } = orchard
+    const routes = [
+      { path: '/trees', module: '/a.js', whole_page: true, under: '/sources' },
+    ]
+    const trees = { ...orchard, manifest: { ...manifest, ui: { routes } } }
+    const at = (...installed: Array<InstalledExtension>) =>
+      currentPage(navAreas(features, installed, []), '/trees/oak')
+    expect(at(trees)).toEqual({ area: 'data', page: '/sources' })
+    expect(at({ ...trees, enabled: false })).toBeNull()
+  })
+
   it('lists no page whose package brings nothing to open', () => {
     const { manifest } = orchard
     const empty = {

@@ -1,50 +1,45 @@
 /** A workbook becomes tables: one that phlo knows the layout of, or a new one to mark. */
+import {
+  ActionButton,
+  Button,
+  InOrder,
+  Input,
+  Notice,
+  PageBody,
+  PageHeader,
+  PageSkeleton,
+  PageTitle,
+  Pane,
+  PickFile,
+  Quiet,
+  cn,
+  counted,
+  errorWords,
+  fileProblem,
+} from '@phlo/observatory'
 import * as React from 'react'
-import { createFileRoute } from '@tanstack/react-router'
 import { FileSpreadsheetIcon } from 'lucide-react'
 import {
   addWorkbook,
   createWorkbookLayout,
+  excel,
   getWorkbookLayouts,
   lookAtWorkbook,
-} from '@/lib/data/api/workbooks'
-import { layoutName, layoutNameProblem } from '@/lib/workbooks'
-import { cn } from '@/lib/utils'
-import { counted, errorWords } from '@/lib/words'
-import { PageTitle } from '@/components/activity/panel'
-import { InOrder, Quiet } from '@/components/file-tables/path'
-import { PickFile, fileProblem } from '@/components/file-tables/pick-file'
-import { ActionButton } from '@/components/phlo/action-button'
-import { PageBody, PageHeader } from '@/components/phlo/page'
-import { PageSkeleton } from '@/components/phlo/states'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Notice } from '@/components/ui/notice'
-import { Pane } from '@/components/ui/split'
-import { LayoutDraft } from '@/components/workbooks/layout-draft'
-import {
-  useWorkbooks,
-  workbookForm,
-} from '@/components/workbooks/use-workbooks'
-import { WorkbookLooked } from '@/components/workbooks/workbook-look'
-import type { WorkbookLook } from '@/lib/data/api/workbooks'
-import type { Env } from '@/lib/data/types'
-
-export const Route = createFileRoute('/_app/workbooks/new')({
-  loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ deps }) => getWorkbookLayouts({ data: deps }),
-  // What someone is marking is not read again under their hands.
-  staleTime: Infinity,
-  gcTime: 0,
-  head: () => ({ meta: [{ title: 'Tables from Excel workbooks · phlo' }] }),
-  pendingComponent: PageSkeleton,
-  component: NewWorkbooks,
-})
+} from './api'
+import { useOnce } from './use-once'
+import { NoLayout } from './none'
+import { layoutName, layoutNameProblem, layouts } from './words'
+import { LayoutDraft } from './layout-draft'
+import { useWorkbooks } from './use-workbooks'
+import { WorkbookLooked } from './workbook-look'
+import type { PageProps } from './words'
+import type { WorkbookLook } from './api'
 
 type Chosen = { file: File; look: WorkbookLook }
 
-function NewWorkbooks() {
-  const { env, items } = Route.useLoaderData()
+export function NewWorkbooks({ env }: PageProps) {
+  // Only the names, so that a new one is not taken. The API looks at that too.
+  const { value: known, error: unread } = useOnce(() => getWorkbookLayouts(env))
   const [chosen, setChosen] = React.useState<Chosen | null>(null)
   const [fresh, setFresh] = React.useState(false)
   const [reading, setReading] = React.useState(false)
@@ -53,7 +48,7 @@ function NewWorkbooks() {
     setReading(true)
     setError(null)
     try {
-      const answer = await lookAtWorkbook({ data: workbookForm(env, file) })
+      const answer = await lookAtWorkbook({ env, file })
       if (answer.state === 'refused') setError(answer.message)
       else {
         setFresh(answer.data.layout === null)
@@ -66,19 +61,12 @@ function NewWorkbooks() {
     }
   }
   const again = () => setChosen(null)
+  if (unread) return <NoLayout env={env} error={unread} />
+  if (!known) return <PageSkeleton />
   if (!chosen)
     return (
       <>
-        <PageHeader
-          crumbs={[
-            {
-              label: 'Excel',
-              to: '/sources',
-              search: { tab: 'workbooks' },
-            },
-          ]}
-          title="Choose a workbook"
-        />
+        <PageHeader crumbs={[layouts]} title="Choose a workbook" />
         <PageBody>
           <Choose
             reading={reading}
@@ -94,7 +82,7 @@ function NewWorkbooks() {
       <Mark
         env={env}
         file={chosen.file}
-        taken={items.map(({ name }) => name)}
+        taken={known.items.map(({ name }) => name)}
         onAgain={again}
       />
     )
@@ -125,7 +113,7 @@ function Choose({
     setOver(false)
     const file = event.dataTransfer.files[0]
     if (!file || reading) return
-    const problem = fileProblem(file, 'excel')
+    const problem = fileProblem(file, excel)
     onProblem(problem)
     if (!problem) onPick(file)
   }
@@ -154,7 +142,7 @@ function Choose({
           aria-hidden
         />
         <PickFile
-          kind="excel"
+          kind={excel}
           disabled={reading}
           onProblem={onProblem}
           onPick={onPick}
@@ -197,7 +185,7 @@ function Known({
   onAgain,
   onFresh,
 }: {
-  env: Env
+  env: string
   file: File
   look: WorkbookLook
   onAgain: () => void
@@ -209,13 +197,7 @@ function Known({
   return (
     <>
       <PageHeader
-        crumbs={[
-          {
-            label: 'Excel',
-            to: '/sources',
-            search: { tab: 'workbooks' },
-          },
-        ]}
+        crumbs={[layouts]}
         title={file.name}
         actions={
           <>
@@ -234,9 +216,7 @@ function Known({
                 disabled={doing !== null}
                 onClick={() =>
                   void load(name, () =>
-                    addWorkbook({
-                      data: workbookForm(env, file, { name, replace: 'false' }),
-                    }),
+                    addWorkbook({ env, name, file, replace: false }),
                   )
                 }
               >
@@ -277,7 +257,7 @@ function Mark({
   taken,
   onAgain,
 }: {
-  env: Env
+  env: string
   file: File
   taken: Array<string>
   onAgain: () => void
@@ -289,8 +269,7 @@ function Mark({
   const make = (text: string) =>
     void load(
       name,
-      () =>
-        createWorkbookLayout({ data: workbookForm(env, file, { name, text }) }),
+      () => createWorkbookLayout({ env, name, file, text }),
       () => {
         saved.current = true
       },
@@ -303,9 +282,7 @@ function Mark({
       workbook={file}
       saved={saved}
       header={{
-        crumbs: [
-          { label: 'Excel', to: '/sources', search: { tab: 'workbooks' } },
-        ],
+        crumbs: [layouts],
         title: file.name,
       }}
       actions={({ text, fits, tables }) => (

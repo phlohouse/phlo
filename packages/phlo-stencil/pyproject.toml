@@ -29,6 +29,9 @@ name = "phlo Team"
 [project.entry-points."phlo.file_parsers"]
 stencil = "phlo_stencil.parser:StencilParser"
 
+[project.entry-points."phlo.plugins.observatory"]
+stencil = "phlo_stencil.observatory_plugin:StencilObservatoryExtension"
+
 [project.entry-points."phlo.plugins.resources"]
 stencil = "phlo_stencil.plugin:StencilProvider"
 
@@ -47,6 +50,9 @@ extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
 
+
+[tool.setuptools.package-data]
+phlo_stencil = ["observatory_assets/*"]
 
 [tool.setuptools.package-dir]
 "" = "src"

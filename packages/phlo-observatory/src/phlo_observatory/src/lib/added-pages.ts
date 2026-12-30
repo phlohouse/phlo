@@ -37,7 +37,7 @@ export function addedPage(
   const named = extension.manifest.ui?.nav?.find(({ to }) => to === route.path)
   return {
     extension: extension.name,
-    title: named?.title ?? extension.name,
+    title: named?.title ?? route.title ?? extension.name,
     route,
   }
 }
