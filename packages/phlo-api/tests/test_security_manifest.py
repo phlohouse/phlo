@@ -42,7 +42,7 @@ class _Backend:
         self.calls: list[tuple[str, str, str]] = []
         self.contexts = []
 
-    def explain_decision(self, principal, action, resource, context=None):  # noqa: ANN001
+    def explain_decision(self, principal, action, resource, context=None):
         self.calls.append((principal.subject, action, resource.resource_id))
         self.contexts.append(context)
         return AuthorizationDecision(
@@ -60,7 +60,7 @@ def _regulated_manifest_boundary(monkeypatch):
 
     monkeypatch.setattr(security_manifest, "is_regulated", lambda: True)
 
-    def enforce_with_test_backend(*, principal, action, resource, context, **_kwargs):  # noqa: ANN001
+    def enforce_with_test_backend(*, principal, action, resource, context, **_kwargs):
         backend = security_manifest.get_authorization_backend()
         if backend is None:
             return EnforcementResult.error(reason_code="backend_unavailable")
@@ -412,7 +412,7 @@ def test_regulated_route_uses_auth_principal_and_actual_policy_target(
     auth, _canonical = _principal("operator")
     calls: list[tuple[object, str, str, str]] = []
 
-    def enforce_call(*, principal, action, resource, **_kwargs):  # noqa: ANN001
+    def enforce_call(*, principal, action, resource, **_kwargs):
         calls.append((principal, action, resource.resource_type, resource.resource_id))
         assert isinstance(principal, AuthPrincipal)
         if decision == "allow":
@@ -664,7 +664,7 @@ class _RecordingEmitter:
         self.fail = fail
         self.events: list[dict] = []
 
-    def emit_authorization(self, **event):  # noqa: ANN003  # reason: records whatever the emitter is given
+    def emit_authorization(self, **event):  # reason: records whatever the emitter is given
         if self.fail:
             raise RuntimeError("audit store unavailable")
         self.events.append(event)

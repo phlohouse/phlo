@@ -53,7 +53,7 @@ def test_clickstack_backend_uses_container_url_in_container(monkeypatch) -> None
 def test_clickstack_backend_queries_trace_spans(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    def fake_post(url: str, data: bytes, auth: tuple[str, str] | None, timeout: int):  # noqa: ANN001
+    def fake_post(url: str, data: bytes, auth: tuple[str, str] | None, timeout: int):
         captured["url"] = url
         captured["query"] = data.decode("utf-8")
         captured["auth"] = auth

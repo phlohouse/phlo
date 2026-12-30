@@ -821,7 +821,7 @@ def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tupl
     def follow(handle: Any) -> None:
         try:
             result["state"] = handle.get_result(polling_interval_sec=RESULT_POLL_SECONDS)
-        except BaseException as error:  # noqa: BLE001  # reason: reported as the launch's error
+        except BaseException as error:  # reason: reported as the launch's error
             result["error"] = error
         ended.set()
 

@@ -266,7 +266,7 @@ class NessieResource:
                 created_raw = metadata.get("createdAt") or metadata.get("created_at")
                 if isinstance(created_raw, str):
                     try:
-                        created_at = datetime.fromisoformat(created_raw.replace("Z", "+00:00"))
+                        created_at = datetime.fromisoformat(created_raw)
                     except ValueError:
                         logger.warning(
                             "nessie_resource_branch_created_at_parse_failed",
@@ -1266,7 +1266,7 @@ def _parse_time(value: object) -> datetime | None:
     if not isinstance(value, str):
         return None
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)

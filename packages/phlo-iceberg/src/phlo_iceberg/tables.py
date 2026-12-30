@@ -113,7 +113,7 @@ def _current_snapshot_id(table) -> str | None:
     try:
         snapshot = table.current_snapshot()
         return str(snapshot.snapshot_id) if snapshot is not None else None
-    except Exception:  # noqa: BLE001 - snapshot introspection must not break writes
+    except Exception:
         return None
 
 
@@ -131,7 +131,7 @@ def _catalog_system_for_ref() -> str:
         name = str(getattr(resolution, "name", "") or "")
         if name:
             return name
-    except Exception:  # noqa: BLE001  # reason: entity naming must never break writes
+    except Exception:  # reason: entity naming must never break writes
         logger.debug("iceberg_catalog_system_fallback", exc_info=True)
     return "nessie"
 
@@ -180,7 +180,7 @@ def _finish_iceberg_commit(scope, table) -> None:
     try:
         scope.set(snapshot_id_after=snapshot_after, **_snapshot_sizes(table))
         scope.set_correlation(snapshot_id=snapshot_after)
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
 
 
@@ -289,7 +289,7 @@ def _may_hold_keys(table: Table, unique_key: str | Sequence[str], rows: pa.Table
                 LessThanOrEqual(term=Reference(name), value=high),
             )
         return any(True for _ in table.scan(row_filter=within).plan_files())
-    except Exception:  # noqa: BLE001  # reason: an unprovable miss takes the full delete
+    except Exception:  # reason: an unprovable miss takes the full delete
         return True
 
 

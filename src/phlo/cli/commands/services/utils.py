@@ -947,7 +947,7 @@ def installed_query_engines() -> tuple[str, ...]:
         try:
             provider = entry_point.load()()
             specs = provider.get_query_engines() if hasattr(provider, "get_query_engines") else []
-        except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
+        except Exception:  # reason: a broken plugin must not block services init
             continue
         names.update(spec.name for spec in specs if spec.name in published)
     return tuple(sorted(names))
@@ -982,7 +982,7 @@ def installed_page_makers() -> tuple[str, ...]:
         try:
             plugin = entry_point.load()()
             found = [*plugin.get_report_renderers(), *plugin.get_workbook_readers()]
-        except Exception:  # noqa: BLE001  # reason: a broken plugin must not block services init
+        except Exception:  # reason: a broken plugin must not block services init
             continue
         if found:
             names.add(entry_point.name)

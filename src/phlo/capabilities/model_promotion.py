@@ -84,7 +84,7 @@ def _promotions(project_root: Path) -> dict[str, tuple[ModelPromotion, bool]]:
             promotion = provider.get_model_promotion()
             used = any(folder.is_dir() for folder in provider.get_model_folders(project_root))
         # reason: one broken provider must not hide another's promotion.
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
         if promotion is not None:
             found[entry_point.name] = (promotion, used)

@@ -87,7 +87,7 @@ def _dlt_normalization_hint(failure_cases: pd.DataFrame, schema: Any) -> str | N
                 f"staging; type {sorted(hinted)} as Series[datetime] (or coerce the "
                 "source before returning it)."
             )
-    except Exception:  # noqa: BLE001 - hints are best-effort only
+    except Exception:
         return None
     return None
 
@@ -477,7 +477,7 @@ def reject_failing_rows(
                 broken.setdefault(int(case["index"]), []).append(
                     (column, rule_words(str(case["check"])))
                 )
-        except Exception:  # noqa: BLE001,S112 # reason: the contract check that follows reports it
+        except Exception:  # reason: the contract check that follows reports it
             continue
     if not broken:
         return None
@@ -589,7 +589,7 @@ def evaluate_pandera_contract(
             sample=sample,
             error=error_text,
         )
-    except Exception as exc:  # noqa: BLE001 - surface validation errors in check metadata
+    except Exception as exc:
         return PanderaContractEvaluation(
             passed=False,
             failed_count=1,

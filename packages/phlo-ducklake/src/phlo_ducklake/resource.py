@@ -1842,7 +1842,7 @@ def _rollback(conn: Any) -> None:
     """
     try:
         conn.execute("ROLLBACK")
-    except Exception as exc:  # noqa: BLE001  # reason: the original error is re-raised by the caller
+    except Exception as exc:  # reason: the original error is re-raised by the caller
         logger.debug("ducklake_rollback_skipped", error=str(exc))
 
 

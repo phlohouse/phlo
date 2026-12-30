@@ -188,7 +188,7 @@ def _event_time(raw: Mapping[str, Any]) -> str:
         return _iso(datetime.fromtimestamp(seconds, tz=UTC))
     text = str(raw.get("Time") or "")
     try:
-        return _iso(datetime.fromisoformat(text.replace("Z", "+00:00")))
+        return _iso(datetime.fromisoformat(text))
     except ValueError:
         return ""
 

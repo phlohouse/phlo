@@ -27,7 +27,7 @@ except ModuleNotFoundError:  # Bare python3 may not have the project environment
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY_PATHS = ("registry/plugins.json", "src/phlo/plugins/registry_data.json")
 SUPPORT_MANIFEST_PATH = ROOT / "registry" / "support" / "v1.json"
-DYNAMIC_VERSION_RE = re.compile(r'^__version__ = version\("[^"]+"\)$', re.M)
+DYNAMIC_VERSION_RE = re.compile(r'^__version__ = version\("[^"]+"\)$', re.MULTILINE)
 
 
 def workspace_distributions() -> dict[str, str]:

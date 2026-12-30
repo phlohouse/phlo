@@ -28,7 +28,7 @@ def _check_literals(value: object) -> None:
     if isinstance(value, dict):
         for key, item in value.items():
             if (
-                re.search(r"password|secret|token|credential|private.key", str(key), re.I)
+                re.search(r"password|secret|token|credential|private.key", str(key), re.IGNORECASE)
                 and isinstance(item, (str, int))
                 and str(item)
                 and not str(item).startswith("${")

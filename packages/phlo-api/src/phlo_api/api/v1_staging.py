@@ -318,7 +318,11 @@ async def _state() -> dict[str, Any]:
         _git(staging, "status", "--porcelain"),
     )
     prod_head, staging_head = prod_head.strip(), staging_head.strip()
-    if Path(prod_common.strip()).resolve() != Path(staging_common.strip()).resolve():
+    prod_common_dir, staging_common_dir = await asyncio.gather(
+        asyncio.to_thread(Path(prod_common.strip()).resolve),
+        asyncio.to_thread(Path(staging_common.strip()).resolve),
+    )
+    if prod_common_dir != staging_common_dir:
         raise HTTPException(
             503, "The folders of staging and production are not worktrees of one Git repository."
         )

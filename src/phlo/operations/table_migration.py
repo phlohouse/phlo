@@ -172,7 +172,7 @@ def _migrate_one(
                 scratch=Path(scratch),
                 override_ref=target_ref,
             )
-    except Exception as exc:  # noqa: BLE001  # reason: report the table and carry on
+    except Exception as exc:  # reason: report the table and carry on
         result.state = "failed"
         result.message = str(exc) or type(exc).__name__
     return result

@@ -101,7 +101,7 @@ def test_authenticated_run_report_isolated_by_attempt_and_path_identity(
         assert authenticated_client("viewer").get(path).status_code == 404
 
     class _DenyBackend:
-        def explain_decision(self, *_args, **_kwargs):  # noqa: ANN002, ANN003
+        def explain_decision(self, *_args, **_kwargs):
             from phlo.capabilities.interfaces import AuthorizationDecision
 
             return AuthorizationDecision(

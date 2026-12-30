@@ -146,7 +146,7 @@ def load_policies(path: str | Path) -> list[NamespacePolicy]:
     """
     try:
         from phlo.yaml_reader import load_yaml
-    except Exception as exc:  # noqa: BLE001 - runtime guidance for optional dependency
+    except Exception as exc:
         raise RuntimeError(
             "Policy loading requires PyYAML. Install phlo-dagster[policies] or pyyaml."
         ) from exc

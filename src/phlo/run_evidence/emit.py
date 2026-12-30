@@ -59,7 +59,7 @@ def current_evidence_scope() -> dict[str, Any] | None:
 def _safe_text(value: object) -> str:
     try:
         return str(value)
-    except Exception:  # noqa: BLE001 - logging must not escape the evidence boundary
+    except Exception:
         return "<unavailable>"
 
 
@@ -80,7 +80,7 @@ def emit_lifecycle_safely(emitter: object, method_name: str, **kwargs: Any) -> N
     try:
         method = getattr(emitter, method_name)
         method(**kwargs)
-    except Exception as exc:  # noqa: BLE001 - evidence boundary must contain all sink failures
+    except Exception as exc:
         logger.error(
             "run_evidence_lifecycle_persist_failed",
             operation=_safe_text(method_name),
@@ -179,7 +179,7 @@ def emit_observation(
             ),
         )
         get_hook_bus().emit(event)
-    except Exception as exc:  # noqa: BLE001 - provider result already committed
+    except Exception as exc:
         logger.error(
             "run_evidence_observation_persist_failed",
             project_id=_safe_text(project_id),

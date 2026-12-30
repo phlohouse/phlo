@@ -150,10 +150,10 @@ def test_inherited_dagster_http_routes_are_classified_by_method_and_path() -> No
 
 
 def test_inherited_websocket_routes_are_classified_or_rejected() -> None:
-    async def graphql(_scope, _receive, _send):  # noqa: ANN001
+    async def graphql(_scope, _receive, _send):
         return None
 
-    async def future(_scope, _receive, _send):  # noqa: ANN001
+    async def future(_scope, _receive, _send):
         return None
 
     manifest = build_dagster_http_manifest([WebSocketRoute("/graphql", graphql)])
@@ -186,7 +186,7 @@ def test_inherited_http_route_enforces_before_handler(
     monkeypatch.setenv("PHLO_REGULATED", "true")
     called = False
 
-    async def endpoint(_request):  # noqa: ANN001
+    async def endpoint(_request):
         nonlocal called
         called = True
         return JSONResponse({"ok": True})
@@ -226,7 +226,7 @@ def test_regulated_graphql_http_boundary_preserves_validated_principal_for_graph
     middleware = MagicMock()
     middleware._extract_principal.return_value = principal
 
-    async def endpoint(request):  # noqa: ANN001
+    async def endpoint(request):
         propagated = request.scope.get("phlo_authenticated_principal")
         return JSONResponse({"subject": propagated.subject if propagated else None})
 
@@ -243,7 +243,7 @@ def test_regulated_graphql_http_boundary_preserves_validated_principal_for_graph
 def test_development_graphql_http_allows_unauthenticated_execution(monkeypatch) -> None:
     called = False
 
-    async def endpoint(_request):  # noqa: ANN001
+    async def endpoint(_request):
         nonlocal called
         called = True
         return JSONResponse({"ok": True})
@@ -293,7 +293,7 @@ def test_dagster_log_keys_bind_http_authorization_to_the_run_before_handler(monk
     calls: list[str] = []
     called_runs: list[str] = []
 
-    async def endpoint(request):  # noqa: ANN001
+    async def endpoint(request):
         called_runs.append(request.path_params["path"])
         return JSONResponse({"ok": True})
 
@@ -303,7 +303,7 @@ def test_dagster_log_keys_bind_http_authorization_to_the_run_before_handler(monk
         subject="viewer", principal_type="user"
     )
 
-    def enforce(**kwargs):  # noqa: ANN003
+    def enforce(**kwargs):
         calls.append(kwargs["resource"].resource_id)
         if kwargs["resource"].resource_id == "runId=run-allowed":
             return EnforcementResult.allow()
@@ -544,7 +544,7 @@ def test_graphql_ws_asgi_protocol_authenticates_connection_init(monkeypatch) -> 
     )
     middleware = DagsterGraphQLAuthorizationMiddleware()
 
-    async def endpoint(websocket):  # noqa: ANN001
+    async def endpoint(websocket):
         await websocket.receive()
         await websocket.accept(subprotocol="graphql-ws")
         init = await websocket.receive_json()
@@ -567,7 +567,7 @@ def test_graphql_ws_asgi_protocol_authenticates_connection_init(monkeypatch) -> 
 
 
 def _websocket_downstream():
-    async def endpoint(websocket):  # noqa: ANN001
+    async def endpoint(websocket):
         await websocket.receive()
         await websocket.accept(subprotocol="graphql-ws")
         await websocket.receive_json()
@@ -646,7 +646,7 @@ def test_server_info_readiness_tracks_expired_jwks_refresh(monkeypatch) -> None:
     monkeypatch.setenv("PHLO_DAGSTER_OIDC_REQUIRED", "true")
     responses = [JWKSResponse(jwks)]
 
-    def stream(*_args, **_kwargs):  # noqa: ANN001, ANN202
+    def stream(*_args, **_kwargs):
         if responses:
             return responses.pop(0)
         raise httpx.HTTPError("JWKS unavailable")
@@ -781,7 +781,7 @@ def test_production_graphql_http_accepts_scoped_phlo1_token_through_webserver_wi
         credentials=load_service_identity_credentials(),
     )
 
-    async def endpoint(request):  # noqa: ANN001
+    async def endpoint(request):
         principal = request.scope.get("phlo_authenticated_principal")
         return JSONResponse(
             {

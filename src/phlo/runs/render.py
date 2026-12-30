@@ -26,7 +26,7 @@ def plain(text: str, **_: object) -> str:
 def clock(moment: str) -> str:
     """Local wall-clock time of an event."""
     try:
-        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(moment)
     except ValueError:
         return ""
     return parsed.astimezone().strftime("%H:%M:%S")
@@ -35,7 +35,7 @@ def clock(moment: str) -> str:
 def _started(moment: str) -> str:
     """Local date and time a run started, or a dash when it is not known."""
     try:
-        parsed = datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(moment)
     except ValueError:
         return "-"
     return parsed.astimezone().strftime("%Y-%m-%d %H:%M:%S")
@@ -77,7 +77,7 @@ def _line(node: Node, style: Style) -> str:
         if node.attributes.get("stream"):
             tag = "print"
         text = f"{tag:<5} {node.summary}"
-        return style(text, fg=colour) if colour else style(text, dim=tag in {"debug"})
+        return style(text, fg=colour) if colour else style(text, dim=tag == "debug")
     parts = [style(node.label, bold=node.kind == "stage")]
     if node.summary:
         parts.append(node.summary)

@@ -116,7 +116,7 @@ def import_tables(folder: Path, as_name: str | None = None) -> dict[str, Any]:
                     verify_values=True,
                     scratch=Path(scratch),
                 )
-        except Exception as exc:  # noqa: BLE001  # reason: report every table that fails
+        except Exception as exc:  # reason: report every table that fails
             result.state, result.message = "failed", _message(exc)
         results.append(asdict(result))
     return {"store": store_name, "tables": results}

@@ -350,7 +350,7 @@ def send_to(target: ResolvedDestination, event: AlertEvent) -> str | None:
     }
     try:
         target.destination.send(target.url, event)
-    except Exception as exc:  # noqa: BLE001  # reason: one destination must not block the others
+    except Exception as exc:  # reason: one destination must not block the others
         logger.error("alert_delivery_failed", **about, error=str(exc))
         return f"{target.label}: {exc}"
     logger.info("alert_sent", **about)

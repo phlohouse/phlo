@@ -46,7 +46,7 @@ def send(events: list[AlertEvent]) -> None:
     try:
         if alerts_enabled():
             deliver(events)
-    except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
+    except Exception as exc:  # reason: an alert outage must not change the run's outcome
         logger.warning("airflow_alert_delivery_failed", error=str(exc), events=len(events))
 
 
@@ -133,7 +133,7 @@ def _record(prefix: str, asset_key: str, at: datetime | None = None) -> None:
     moment = (at or datetime.now(UTC)).astimezone(UTC).isoformat()
     try:
         Variable.set(_variable_key(prefix, asset_key), moment)
-    except Exception as exc:  # noqa: BLE001  # reason: bookkeeping must not fail a successful run
+    except Exception as exc:  # reason: bookkeeping must not fail a successful run
         logger.warning("airflow_materialized_record_failed", asset_key=asset_key, error=str(exc))
 
 

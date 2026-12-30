@@ -76,7 +76,7 @@ def test_contracts_snapshot_authorizes_before_schema_file_read(monkeypatch, tmp_
     schema_file.write_text('{"fields": []}', encoding="utf-8")
     authorization_call: tuple[tuple[object, ...], dict[str, object]] | None = None
 
-    def deny_before_side_effect(*args, **kwargs) -> None:  # noqa: ANN002, ANN003
+    def deny_before_side_effect(*args, **kwargs) -> None:
         nonlocal authorization_call
         authorization_call = (args, kwargs)
         raise SystemExit(1)
@@ -115,7 +115,7 @@ def test_contracts_check_wraps_registry_failures(monkeypatch) -> None:
         def __init__(self, db_url: str) -> None:
             self.db_url = db_url
 
-        def get_latest_snapshots(self, table: str, limit: int = 2):  # noqa: ANN201
+        def get_latest_snapshots(self, table: str, limit: int = 2):
             raise RuntimeError("database unavailable")
 
     monkeypatch.setenv("PHLO_REGISTRY_DB_URL", "postgresql://example")
@@ -136,7 +136,7 @@ def test_contracts_check_wraps_schema_parse_failures(monkeypatch) -> None:
         def __init__(self, db_url: str) -> None:
             self.db_url = db_url
 
-        def get_latest_snapshots(self, table: str, limit: int = 2):  # noqa: ANN201
+        def get_latest_snapshots(self, table: str, limit: int = 2):
             return [
                 SimpleNamespace(schema_json="{bad json"),
                 SimpleNamespace(schema_json="{bad json"),

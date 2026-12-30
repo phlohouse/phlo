@@ -52,7 +52,7 @@ def clear_capability_registries() -> None:
             continue
         try:
             clear_fn()
-        except Exception as exc:  # noqa: BLE001  # reason: one provider must not block the rest
+        except Exception as exc:  # reason: one provider must not block the rest
             logger.warning(
                 "asset_provider_registry_clear_failed",
                 provider_name=name,

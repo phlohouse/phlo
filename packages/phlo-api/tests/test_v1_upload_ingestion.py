@@ -1137,7 +1137,7 @@ def test_candidate_run_query_matches_installed_dagster_schema():
     import re
 
     source = inspect.getsource(ingestion._run)
-    query = re.search(r'"""(query CsvCandidateRun.*?)"""', source, re.S).group(1)
+    query = re.search(r'"""(query CsvCandidateRun.*?)"""', source, re.DOTALL).group(1)
     assert validate(create_schema().graphql_schema, parse(query)) == []
 
 

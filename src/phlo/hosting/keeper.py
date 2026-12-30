@@ -307,7 +307,7 @@ class Keeper:
         self._asked_at = now
         try:
             activity = self.orchestrator.activity(Project(self.root), since=self.woke_at)
-        except Exception as exc:  # noqa: BLE001  # reason: shown; a project that does not load must not keep the machine awake for ever
+        except Exception as exc:  # reason: shown; a project that does not load must not keep the machine awake for ever
             activity = Activity(starting=(f"the orchestrator, which says: {exc}",))
         names = activity.runs or (activity.starting if starting else ())
         return ", ".join(names[:3]) or None
@@ -454,7 +454,9 @@ def main() -> int:
     root = Path.cwd()
     try:
         _run(root)
-    except Exception:  # noqa: BLE001  # reason: whatever is wrong with the project, its owner must get in to repair it
+    except (
+        Exception
+    ):  # reason: whatever is wrong with the project, its owner must get in to repair it
         traceback.print_exc()
         say("The project does not start. Staying up for a while, so that it can be repaired")
         if _leave_open(root):

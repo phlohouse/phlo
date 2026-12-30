@@ -651,7 +651,7 @@ class DbtTransformer(BaseTransformer):
         ensure_source_routing(self.project_dir, required=bool(ref))
         # Model names for event context are approximated from --select; the
         # resolved dbt selection is not known before the build runs.
-        model_names = select_args if select_args else ["all"]
+        model_names = select_args or ["all"]
         # Evidence is kept per project and logical run (WAP launches share one
         # logical id across physical runs), so both come from routing.
         routing = routing_from_context(self.context) if self.context is not None else None

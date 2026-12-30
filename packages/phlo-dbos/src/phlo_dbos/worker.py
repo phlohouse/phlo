@@ -309,7 +309,7 @@ def main(supervisor: int | None = None) -> int:
         read_at = time.time()
         files = project_files(root, pipelines)
         settings = get_settings()
-    except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
+    except Exception as exc:  # reason: shown, and tried again once a file changes
         _warn(f"The project's settings could not be read; nothing runs until they change:\n{exc}")
         return _wait_for_change(root, pipelines, files, stopping)
     store = _open_store(settings, stopping)
@@ -325,7 +325,7 @@ def main(supervisor: int | None = None) -> int:
             project = load_project()
             schedules = Schedules(project, store, locks, _say)
             publish(project, schedules, store, read_at=read_at)
-        except Exception as exc:  # noqa: BLE001  # reason: shown, and tried again once a file changes
+        except Exception as exc:  # reason: shown, and tried again once a file changes
             _warn(f"The pipelines could not be loaded; nothing runs until they change:\n{exc}")
             code = _wait_for_change(root, pipelines, files, stopping, store)
             if code == 0:

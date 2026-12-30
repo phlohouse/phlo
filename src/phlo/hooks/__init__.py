@@ -153,7 +153,7 @@ if TYPE_CHECKING:
     )
 
 
-def __getattr__(name: str):  # noqa: ANN001
+def __getattr__(name: str):
     """Lazily resolve exports from hook submodules.
 
     Raises: AttributeError when the name is not an exported hook symbol.

@@ -102,7 +102,7 @@ def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> N
                 # Unreadable statistics are reported, never silently dropped.
                 try:
                     entry["stats"] = store.get_table_stats(table_name=table_name, ref=ref)
-                except Exception as exc:  # noqa: BLE001  # reason: any provider failure is reported per table
+                except Exception as exc:  # reason: any provider failure is reported per table
                     entry["stats_unavailable"] = f"{type(exc).__name__}: {exc}"
                 inventory.append(entry)
 

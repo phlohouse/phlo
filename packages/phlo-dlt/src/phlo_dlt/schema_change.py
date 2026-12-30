@@ -217,7 +217,7 @@ def contract_violation(exc: BaseException) -> str | None:
 
 def schema_change_error(message: str, *, table_name: str, mode: str) -> SchemaChangeError:
     """Build the user-facing error for a contract violation raised by DLT."""
-    detail = re.search(r"(Column: `[^`]+` .*?)(?:\n|Offending|$)", message, re.S)
+    detail = re.search(r"(Column: `[^`]+` .*?)(?:\n|Offending|$)", message, re.DOTALL)
     reason = re.search(r"(Can't [^\n]*?\.)(?: Offending|\n|$)", message)
     found = (
         (reason.group(1) if reason else detail.group(1) if detail else message).strip().rstrip(".")

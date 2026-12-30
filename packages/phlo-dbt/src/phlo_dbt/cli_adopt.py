@@ -88,7 +88,7 @@ def known_functions(dialect: str) -> frozenset[str]:
     try:
         discover_resources()
         specs = get_capability_registry().list("query_engine")
-    except Exception:  # noqa: BLE001  # reason: no engine installed means no extra names
+    except Exception:  # reason: no engine installed means no extra names
         return frozenset()
     names: set[str] = set()
     for spec in specs:
@@ -98,7 +98,7 @@ def known_functions(dialect: str) -> frozenset[str]:
             continue
         try:
             names.update(str(name).upper() for name in lister())
-        except Exception:  # noqa: BLE001  # reason: a failing list only means fewer known names
+        except Exception:  # reason: a failing list only means fewer known names
             continue
     return frozenset(names)
 
