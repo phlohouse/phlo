@@ -1,5 +1,6 @@
 /** Takes someone from checks to a try to a signed merge of a branch into the live tables. */
 import * as React from 'react'
+import { ColumnChoices } from '@/components/branches/column-choices'
 import { ActionButton } from '@/components/phlo/action-button'
 import { SigningNote, useSigning } from '@/components/phlo/signing'
 import { Mono } from '@/components/phlo/status'
@@ -36,16 +37,22 @@ function checksStand(checks?: Array<BranchCheck>): Standing {
   }
 }
 
+/** The tables that stand in the way, because they changed on both branches. */
+function changedOnBoth(trial?: BranchAction) {
+  if (!trial || trial.status === 'succeeded') return []
+  const { conflicts } = trial.details
+  return Array.isArray(conflicts) ? conflicts.map(String) : []
+}
+
 function trialStands(trial?: BranchAction): Standing {
   if (!trial) return { says: 'Not tried yet', tone: 'none' }
   if (trial.status === 'succeeded')
     return { says: 'It fits. Nothing was changed.', tone: 'ok' }
-  const { conflicts } = trial.details
+  const tables = changedOnBoth(trial)
   return {
-    says:
-      Array.isArray(conflicts) && conflicts.length
-        ? `Both sides changed ${conflicts.join(', ')}`
-        : 'It does not fit',
+    says: tables.length
+      ? `Both sides changed ${tables.join(', ')}`
+      : 'It does not fit',
     tone: 'bad',
   }
 }
@@ -171,6 +178,18 @@ export function MergeDialog({
               </ActionButton>
             </Step>
           </ol>
+          {changedOnBoth(trial).length && !underWay ? (
+            <ColumnChoices
+              key={`${branch.hash}:${target.hash}`}
+              branch={branch}
+              target={target}
+              tables={changedOnBoth(trial)}
+              onDecided={() => {
+                setStarted('trial')
+                onTrial(message.trim())
+              }}
+            />
+          ) : null}
           <SigningNote />
           {error ? <Said tone="bad">{error}</Said> : null}
         </DialogBody>

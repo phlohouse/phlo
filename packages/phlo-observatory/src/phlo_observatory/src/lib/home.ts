@@ -3,8 +3,10 @@ import { standingReasons } from '@/components/phlo/nav-badges'
 import { standingJobs } from './reasons'
 import { are, counted, listed, number } from './words'
 import type { Activity, FailureReason } from './data/api/activity'
+import type { Problem } from './data/api/problems'
 
-export type Problem = {
+/** What loads fail for, as far as it is about the domains that Home shows. */
+export type FailedFor = {
   reason: FailureReason
   /** How many tables and exported files it stops, and how many of those are files. */
   stopped: number
@@ -24,7 +26,7 @@ export function homeView(activity: Activity, domains: Array<string> | null) {
   const late = sum('late')
   const neverLoaded = sum('never_loaded')
   const off = sum('off')
-  const problems: Array<Problem> = standingReasons(activity)
+  const problems: Array<FailedFor> = standingReasons(activity)
     .map((reason) => {
       const ours = reason.domains.filter((row) => mine(row.domain))
       return {
@@ -51,11 +53,54 @@ export function homeView(activity: Activity, domains: Array<string> | null) {
 }
 export type HomeView = ReturnType<typeof homeView>
 
-/** `short` is what the computer is running out of, the worst first. */
+const isAbout = (domains: Array<string> | null) => (problem: Problem) =>
+  !domains || problem.domains.some((domain) => domains.includes(domain))
+
+/** A person waits for an answer to a report, so none is hidden behind many checks. */
+const order = { load: 0, report: 1, check: 2, late: 3 } satisfies Record<
+  Problem['kind'],
+  number
+>
+
+/** What needs someone besides the loads that fail, which Home knows more about. */
+export const homeProblems = (
+  problems: Array<Problem>,
+  domains: Array<string> | null,
+) =>
+  problems
+    .filter(({ kind }) => kind !== 'load')
+    .filter(isAbout(domains))
+    .toSorted((a, b) => order[a.kind] - order[b.kind])
+
+const day = 24 * 3600 * 1000
+
+/** Those that were over in the last 24 hours, the latest first. */
+export const solvedLately = (
+  problems: Array<Problem>,
+  domains: Array<string> | null,
+  now: string,
+) =>
+  problems
+    .filter(
+      ({ kind, ended_at: ended }) =>
+        kind !== 'load' &&
+        ended !== null &&
+        Date.parse(now) - Date.parse(ended) < day,
+    )
+    .filter(isAbout(domains))
+    .toSorted(
+      (a, b) => Date.parse(b.ended_at ?? '') - Date.parse(a.ended_at ?? ''),
+    )
+
+/**
+ * `short` is what the computer is running out of, the worst first, and `others` how many more
+ * things need someone though no load fails.
+ */
 export function homeTitle(
   view: HomeView,
   down: number,
   short: ReadonlyArray<{ title: string }> = [],
+  others = 0,
 ) {
   const { problems, stopped, total } = view
   if (problems.length) {
@@ -75,6 +120,8 @@ export function homeTitle(
   if (down)
     return `Tables are fine, but ${counted(down, 'service')} ${are(down)} down`
   if (!total) return 'There are no tables yet'
+  if (others)
+    return `Every load works, but ${counted(others, 'problem')} ${are(others, 'needs', 'need')} someone`
   if (short.length) {
     const { title } = short[0]
     return `Nothing is broken, but ${title[0].toLowerCase()}${title.slice(1)}`

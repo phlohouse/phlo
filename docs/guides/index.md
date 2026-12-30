@@ -65,7 +65,7 @@ If you have not used phlo before, these pages are the wrong place to start. Take
 | --- | --- |
 | Find out why something failed | [Monitor and debug](monitor-and-debug.md) |
 | See what runs now, without a browser | [Watch your lakehouse in a terminal](watch-in-a-terminal.md) |
-| Write down a problem, and who looks at it | [Keep track of a problem](track-an-incident.md) |
+| Say who looks at a problem, report one, and write down what it was | [Keep track of a problem](keep-track-of-a-problem.md) |
 | Know what a table is built from, and what a change would break | [See what a table is built from](see-what-a-table-is-built-from.md) |
 | Look up a `PHLO-` code | [Troubleshoot phlo errors](troubleshoot-errors.md) |
 | Repair a failed run | [Recover a failed run](recover-a-failed-run.md) |

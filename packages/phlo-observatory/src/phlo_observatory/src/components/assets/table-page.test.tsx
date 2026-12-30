@@ -28,8 +28,12 @@ vi.mock('@/lib/data/api/assets', async (original) => ({
   ...(await original()),
   ...api,
 }))
+vi.mock('@/lib/data/api/problems', () => ({
+  getProblemsOf: () => Promise.resolve({ items: [] }),
+}))
 vi.mock('@tanstack/react-router', async (original) => ({
   ...(await original()),
+  useRouterState: () => 1,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
     <a href={to}>{children}</a>
   ),

@@ -1,8 +1,12 @@
 /** What a notification says in a line or two, and the page that it leads to. */
 import { linkOptions } from '@tanstack/react-router'
-import { eventName } from '@/components/incidents/events'
 import { reasonStory } from '@/components/activity/reason'
-import type { AlertItem, NotificationItem } from '@/lib/data/api/notifications'
+import { problemPlace } from '@/components/problems/line'
+import type {
+  AlertItem,
+  NotificationItem,
+  ProblemItem,
+} from '@/lib/data/api/notifications'
 import type { Env } from '@/lib/data/types'
 import type { NameOfJob } from '@/components/jobs/job-name'
 
@@ -61,18 +65,31 @@ export function noticeLink(item: NotificationItem, env: Env) {
           search: { env, range: '7d' },
         }),
       }
-    case 'incident':
+    case 'problem':
       return {
-        says: 'Open incident',
-        link: linkOptions({
-          to: '/incidents/$incidentId',
-          params: { incidentId: item.incident_id },
-          search: { env },
-        }),
+        says: 'See the problem',
+        link: problemPlace(item.problem_id, env),
       }
     case 'alert':
       return alertLink(item, env)
   }
+}
+
+const did: Record<string, string> = {
+  reported: 'reported a problem',
+  handed_over: 'handed a problem over',
+  let_go: 'let go of a problem',
+  noted: 'wrote a note',
+  checked: 'ran the check again',
+  solved: 'solved a problem',
+  reopened: 'opened a problem again',
+}
+
+/** What happened to a problem, and who did it. */
+export function problemNews({ kind, actor_name: who }: ProblemItem) {
+  if (kind === 'over') return 'It works again'
+  const what = did[kind] ?? 'changed a problem'
+  return `${who ?? 'phlo'} ${what}`
 }
 
 export function noticeWords(item: NotificationItem, nameOf?: NameOfJob) {
@@ -82,8 +99,8 @@ export function noticeWords(item: NotificationItem, nameOf?: NameOfJob) {
         title: `Loads fail: ${item.reason.title}`,
         body: reasonStory(item.reason, { nameOf }),
       }
-    case 'incident':
-      return { title: eventName(item.kind), body: item.title }
+    case 'problem':
+      return { title: problemNews(item), body: item.title }
     case 'alert':
       return { title: item.title, body: item.message }
   }

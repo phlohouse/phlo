@@ -6,7 +6,7 @@ Your role decides what you can do on a page. [The roles to start with](auth-and-
 
 ## Home
 
-What needs someone now: each problem once, with how many tables it stops. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** opens Sources.
+What [needs someone](../guides/keep-track-of-a-problem.md) now: loads that failed, checks that fail, late tables and what people reported. Each problem is there once, with who is on it. Below it are things to do when you have a minute, such as making a first backup, and what will run in the next hour. **Write a query** opens Query, and **Add data** opens Sources.
 
 **Running now** has what is running, how far it is and about how long is left.
 
@@ -26,7 +26,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Tables** | Find a table under its [domain](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and see [who can see it](access-policies.md). [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Tables** | Find a table under its [domain](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), see [who can see it](access-policies.md), and [report a problem](../guides/keep-track-of-a-problem.md#report-a-problem) with it. [More](../guides/set-up-observatory-locally.md#find-a-table) |
 | **Sources** | See where the data of each domain comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) when an installed package can load one, as phlo-dlt does, or [load Excel workbooks](../guides/load-excel-workbooks.md) |
 | **Data products** | [Group tables](../guides/govern-a-data-product.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
 | **Reports** | Read, write and share [reports](../guides/write-reports.md). It is there once you add Reports |
@@ -64,7 +64,6 @@ On **Query**:
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
 | **Checked first** | See the runs that are [checked before they go live](../concepts/write-audit-publish.md), and approve or reject one that waits. It is there when `wap.enabled` is on |
-| **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
 | **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
 

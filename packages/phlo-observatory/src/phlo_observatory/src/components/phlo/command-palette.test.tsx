@@ -28,10 +28,18 @@ vi.mock('@/lib/data/api/tables', () => ({
 vi.mock('@/lib/data/api/jobs', () => ({
   getJobs: () => Promise.resolve({ jobs: [] }),
 }))
-vi.mock('@/lib/data/api/incidents', () => ({
-  getIncidentList: () => Promise.resolve({ incidents: [] }),
-}))
 afterEach(cleanup)
+
+const build = [
+  {
+    label: 'Build',
+    Icon: () => null,
+    pages: [
+      { label: 'Query', to: '/query' },
+      { label: 'Notebooks', to: '/notebooks' },
+    ],
+  },
+] as unknown as React.ComponentProps<typeof CommandPaletteProvider>['menu']
 
 it.each([true, false])(
   'offers a new branch when this person may make one: %s',
@@ -44,14 +52,14 @@ it.each([true, false])(
           actions: { v1_branch_create: { allowed, reason: null } },
         }}
       >
-        <CommandPaletteProvider env="sandbox" menu={[]}>
+        <CommandPaletteProvider env="sandbox" menu={build}>
           Page
         </CommandPaletteProvider>
       </ActionAvailabilityProvider>,
       { wrapper: WithBranches },
     )
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-    expect(await screen.findByText('New incident')).toBeTruthy()
+    expect(await screen.findByText('Notebooks')).toBeTruthy()
     expect(screen.queryByText('New branch') !== null).toBe(allowed)
   },
 )
@@ -65,26 +73,15 @@ it('offers no new branch where no package brings the Branches page', async () =>
         actions: { v1_branch_create: { allowed: true, reason: null } },
       }}
     >
-      <CommandPaletteProvider env="sandbox" menu={[]}>
+      <CommandPaletteProvider env="sandbox" menu={build}>
         Page
       </CommandPaletteProvider>
     </ActionAvailabilityProvider>,
   )
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
-  expect(await screen.findByText('New incident')).toBeTruthy()
+  expect(await screen.findByText('Notebooks')).toBeTruthy()
   expect(screen.queryByText('New branch')).toBeNull()
 })
-
-const build = [
-  {
-    label: 'Build',
-    Icon: () => null,
-    pages: [
-      { label: 'Query', to: '/query' },
-      { label: 'Notebooks', to: '/notebooks' },
-    ],
-  },
-] as unknown as React.ComponentProps<typeof CommandPaletteProvider>['menu']
 
 const search = (menu: typeof build) => {
   render(
@@ -145,7 +142,7 @@ it('opens another tool in a new tab, or says why it does not', async () => {
     >
       <CommandPaletteProvider
         env="sandbox"
-        menu={[]}
+        menu={build}
         tools={[charts, { ...grids, shut: 'stopped' }]}
       >
         Page

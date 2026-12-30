@@ -1,22 +1,16 @@
 // @vitest-environment jsdom
-/** Checks that a limit, a description and what happened can be said where they are missing. */
+/** Checks that a limit and a description can be said where they are missing. */
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
-import {
-  IncidentOwner,
-  WhatHappened,
-} from '@/components/incidents/what-happened'
 import { about, listed } from '@/lib/table.fixture'
 import { LateAfterOf } from './late-after'
 import { WhatItIs } from './said'
-import type { IncidentRecord } from '@/lib/data/api/incidents'
 import type { ListedTable, TableAbout } from '@/lib/data/api/tables'
 
 const fakes = vi.hoisted(() => ({
   save: vi.fn(),
-  update: vi.fn(),
   invalidate: vi.fn(),
   allowed: { value: true },
 }))
@@ -27,10 +21,6 @@ vi.mock('@/lib/data/api/assistant', async (original) => ({
 vi.mock('@/lib/data/api/tables', async (original) => ({
   ...(await original()),
   getTables: () => Promise.resolve({ items: [], domains: [] }),
-}))
-vi.mock('@/lib/data/api/incidents', async (original) => ({
-  ...(await original()),
-  updateIncident: fakes.update,
 }))
 vi.mock('@/components/phlo/action-availability', () => ({
   useActionPermission: () => ({ allowed: fakes.allowed.value, reason: null }),
@@ -144,52 +134,10 @@ it('says what a table or a column is', async () => {
   expect(screen.queryByRole('button')).toBeNull()
 })
 
-it('writes what happened, and keeps the words when that fails', async () => {
-  const incident = {
-    id: 'i-1',
-    title: 'Orders are late',
-    version: 3,
-    description: '',
-  } as IncidentRecord
-  render(<WhatHappened env="prod" incident={incident} />)
-  await press('Write it')
-  const field = screen.getByLabelText('What happened')
-  await userEvent.type(field, 'The shop was down.')
-  fakes.update.mockRejectedValueOnce(new Error('Someone changed it.'))
-  await press('Save')
-  expect(await screen.findByText('Someone changed it.')).toBeTruthy()
-  expect(field).toHaveProperty('value', 'The shop was down.')
-  await press('Save')
-  await closed()
-  expect(fakes.update.mock.lastCall?.[0].data).toMatchObject({
-    id: 'i-1',
-    version: 3,
-    update: { description: 'The shop was down.' },
-  })
-})
-
 it('offers nothing to someone who may not change it', () => {
   fakes.allowed.value = false
   limit({}, { next_at: null })
   render(<WhatItIs env="prod" table="dlt_orders" text={null} />)
   expect(screen.getByText(/Nobody has said what this is yet/)).toBeTruthy()
   expect(screen.queryByRole('button')).toBeNull()
-})
-
-it('names who looks after an incident', async () => {
-  const incident = {
-    id: 'i-1',
-    title: 'Orders are late',
-    version: 3,
-    owner: 'Sales',
-  } as IncidentRecord
-  render(<IncidentOwner env="prod" incident={incident} />)
-  await press('Change the owner of Orders are late')
-  await press('Take the owner off')
-  await closed()
-  expect(fakes.update.mock.lastCall?.[0].data).toMatchObject({
-    id: 'i-1',
-    version: 3,
-    update: { owner: null },
-  })
 })

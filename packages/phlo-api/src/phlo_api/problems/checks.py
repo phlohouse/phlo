@@ -33,9 +33,8 @@ class CheckState:
     passed: bool
     run_id: str
     at: datetime
-    # Since when it fails without a break, and in how many results.
-    began_at: datetime
-    times: int
+    # When it failed without a break, the latest first.
+    failed_at: tuple[datetime, ...]
     failed_rows: int | None
     all_rows: int | None
 
@@ -124,8 +123,7 @@ def state_of(
         passed=bool(latest.passed),
         run_id=latest.run_id,
         at=latest.timestamp,
-        began_at=(failing or told)[-1 if failing else 0].timestamp,
-        times=len(failing),
+        failed_at=tuple(result.timestamp for result in failing),
         failed_rows=_count(latest, "failed_count", "failed_rows"),
         all_rows=_count(latest, "total_count", "rows_validated"),
     )

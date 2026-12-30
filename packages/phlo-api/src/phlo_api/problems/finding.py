@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any, Literal
 
@@ -27,6 +27,19 @@ class Found:
     assets: tuple[str, ...]
     run_id: str | None = None
     facts: dict[str, Any] = field(default_factory=dict)
+    # Each time that it was seen, the latest first, where that is known.
+    seen_at: tuple[datetime, ...] = ()
+
+    def since(self, moment: datetime) -> Found:
+        """The same without what was seen before ``moment``, when it was over for a while."""
+        seen = tuple(at for at in self.seen_at if at > moment)
+        return replace(self, seen_at=seen, began_at=seen[-1]) if seen else self
+
+    def facts_from(self, began_at: datetime) -> dict[str, Any]:
+        """Its facts, with how often it was seen since it began."""
+        if not self.seen_at:
+            return self.facts
+        return {**self.facts, "times": sum(at >= began_at for at in self.seen_at)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,7 +84,7 @@ def _check(state: CheckState) -> Found:
         about=about_check(state.asset, state.name),
         title=check_title(state.name, state.description, rows),
         says=state.description or "",
-        began_at=state.began_at,
+        began_at=state.failed_at[-1],
         last_at=state.at,
         assets=(state.asset,),
         run_id=state.run_id,
@@ -79,8 +92,8 @@ def _check(state: CheckState) -> Found:
             "check": state.name,
             "failed_rows": rows,
             "all_rows": state.all_rows,
-            "times": state.times,
         },
+        seen_at=state.failed_at,
     )
 
 

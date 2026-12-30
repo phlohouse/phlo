@@ -266,7 +266,7 @@ Ordinary `phlo services start` honours the saved provider and enabled services.
 Without a caller session it reports infrastructure startup and
 `verification_required`, not authenticated dashboard readiness. Sign in through
 the configured ingress and inspect `/api/v1/readiness?env=<configured-id>`.
-All orchestration and incident checks must be `ready`; disabled query preview
+All orchestration and problem checks must be `ready`; disabled query preview
 does not block the dashboard. A local authenticated deployment with loopback
 API/UI ports can use its existing `PHLO_AUTHZ_TOKEN` for the same non-mutating
 checks on startup. The token is never saved or forwarded across redirects.

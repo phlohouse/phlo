@@ -152,7 +152,7 @@ On a phone, the chat always fills the screen.
 
 Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers to fix it, and shows you exactly what would happen.
 
-The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, pause a schedule, make a branch or close an incident. When it knows all the steps, it offers them as one plan, and you approve the plan once.
+The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, pause a schedule, make a branch or note what you found about a problem. When it knows all the steps, it offers them as one plan, and you approve the plan once.
 
 - **To approve**, press the button that says what happens, such as **Run a command**. phlo does it as you, with your permissions.
 - **To say no**, choose **Dismiss**. If you tell the chat what should be different, it offers something else.
@@ -203,7 +203,7 @@ Before you use **Approve all actions**, know the risks:
 
 ### Let the chat open a page
 
-You can ask the chat to take you to a page, or to a particular table, model, run, change, incident, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
+You can ask the chat to take you to a page, or to a particular table, model, run, change, problem, job or notebook. The page opens beside the chat, and the chat stays open. On a phone, the chat covers the page, so it closes instead. Your conversation is still there when you open the chat again.
 
 When the chat has made something new, such as a table, its answer has a button that takes you there, such as **Open gold.orders_by_city**. You stay on your current page until you press the button.
 

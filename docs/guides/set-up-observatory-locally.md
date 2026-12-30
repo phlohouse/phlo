@@ -22,7 +22,7 @@ If Observatory is not ready within three minutes, the command fails and says wha
 | **Home** | See what needs someone, and how fresh the tables are. |
 | **Data** | Find a table, look at its rows, checks and history, and add a source. |
 | **Build** | Write queries, notebooks, models and metrics. |
-| **Runs** | See what ran, why something failed, and the logs. Jobs, schedules and incidents are here too. |
+| **Runs** | See what ran, why something failed, and the logs. Jobs and schedules are here too. |
 | **Lakehouse** | See the services, add tools, make backups, and change passwords, settings and who has access. |
 
 [Pages of Observatory](../reference/observatory-pages.md) says what every page is for.

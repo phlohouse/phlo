@@ -736,11 +736,8 @@ function BranchesPage() {
                     targetHash: target.hash,
                     message,
                     confirmed: true,
-                    idempotencyKey: operationKey(
-                      env,
-                      'trial',
-                      `${selected.name}@${selected.hash}->${target.name}@${target.hash}:${message}`,
-                    ),
+                    // It changes nothing, and what people decide in between counts.
+                    idempotencyKey: crypto.randomUUID(),
                   },
                 }),
               ),

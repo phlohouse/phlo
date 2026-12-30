@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { activity } from '@/lib/activity.fixture'
 import { forgetReads } from '@/lib/use-read'
+import { problem } from '@/lib/problem.fixture'
 import { listed, page } from '@/lib/table.fixture'
 import { Route as HomeRoute } from './_app/index'
 import { Route as ServicesRoute } from './_app/services'
@@ -220,6 +221,7 @@ beforeEach(() => {
   state.app = { env: 'prod', activity: activity(), services }
   state.data = {
     approvals: [],
+    solved: [],
     upcoming: null,
     seen,
     host: null,
@@ -259,6 +261,34 @@ describe('Home', () => {
       screen.getByRole('button', { name: 'The column clicks is missing' }),
     )
     expect(wentTo().pick).toBe('reason:clicks')
+  })
+
+  it('lists what else needs someone once, with who is on it', () => {
+    const maya = { id: 'maya', name: 'Maya Lin', you: false }
+    state.app = {
+      ...state.app,
+      problems: [
+        // Its reason is in the list already, and says more.
+        problem({
+          id: 'load',
+          kind: 'load',
+          reason_id: 'shop-db',
+          taker: maya,
+        }),
+        problem(),
+        ...Array.from({ length: 24 }, (_, index) =>
+          problem({ id: `check-${index}`, kind: 'check', title: 'Is null' }),
+        ),
+      ],
+    }
+    show(HomeRoute)
+    const list = screen.getByRole('list', { name: 'Needs someone' })
+    const [first] = list.children
+    expect(first.textContent).toContain('shop-db did not answer')
+    expect(first.textContent).toContain('ML')
+    expect(screen.getAllByText('Refunds look doubled')).toHaveLength(1)
+    expect(screen.getAllByText('Is null')).toHaveLength(19)
+    expect(screen.getByRole('button', { name: 'Show 5 more' })).toBeTruthy()
   })
 
   it('says so when nothing needs anyone', () => {

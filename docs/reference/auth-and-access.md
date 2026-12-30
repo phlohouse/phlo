@@ -330,7 +330,7 @@ api:
 Off by default. When it is on, these changes need someone who signed in with a second factor, such as a code from their phone, in the last five minutes:
 
 - changing who may do what, on any page or with SQL, and making or stopping a token for a program
-- merging a branch, tagging a release, and closing an incident
+- merging a branch, tagging a release, and closing a report in regulated mode
 - putting a table back to an earlier snapshot, and loading one again in full
 
 Your sign-in service has to report the second factor to phlo in the token's `amr` and `auth_time`. phlo's own local sign-in has no second factor, so do not turn this on with it. `regulated: true` always turns it on.

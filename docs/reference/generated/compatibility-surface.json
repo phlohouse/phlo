@@ -15631,7 +15631,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 12,
-    "http_routes": 366,
+    "http_routes": 367,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15982,6 +15982,7 @@
     "POST /api/v1/problems",
     "GET /api/v1/problems/people",
     "GET /api/v1/problems/{problem_id}",
+    "GET /api/v1/problems/{problem_id}/changes",
     "POST /api/v1/problems/{problem_id}/check",
     "POST /api/v1/problems/{problem_id}/let-go",
     "POST /api/v1/problems/{problem_id}/notes",

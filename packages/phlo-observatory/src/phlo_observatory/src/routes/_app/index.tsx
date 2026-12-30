@@ -7,8 +7,9 @@ import { getUpcoming } from '@/lib/data/api/activity'
 import { getWapRuns } from '@/lib/data/api/branches'
 import { environmentServices, serviceHealthLabel } from '@/lib/data/api/client'
 import { getHostJobs, getHostServices } from '@/lib/data/api/host'
+import { getSolvedProblems } from '@/lib/data/api/problems'
 import { doneWords, goingMark, leftWords, shareDone } from '@/lib/backfills'
-import { homeTitle, homeView } from '@/lib/home'
+import { homeProblems, homeTitle, homeView, solvedLately } from '@/lib/home'
 import { failureMarks } from '@/lib/marks'
 import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
@@ -16,7 +17,7 @@ import { chooseDomains, useChosenDomains } from '@/lib/domains'
 import { servicesNow, troubled } from '@/lib/services'
 import { lacks, readSourceKinds } from '@/lib/source-kinds'
 import { linesOf, runningShort } from '@/lib/system-health'
-import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
+import { clock, lasting, moment, span, useTimeZone } from '@/lib/time'
 import { useNarrow } from '@/lib/use-narrow'
 import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
@@ -35,6 +36,13 @@ import { useServiceChange } from '@/components/host/service-change'
 import { HealthPane } from '@/components/host/health-pane'
 import { LastDay, ServicePane } from '@/components/host/service-pane'
 import { servicesDown } from '@/components/phlo/nav-badges'
+import {
+  ProblemLine,
+  faceOf,
+  problemOfPick,
+  problemPick,
+} from '@/components/problems/line'
+import { ProblemPane } from '@/components/problems/panes'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { PanelUnavailable } from '@/components/phlo/states'
 import { Badge } from '@/components/ui/badge'
@@ -58,10 +66,11 @@ import {
 import { Segmented } from '@/components/ui/toggle-group'
 import { IfPage } from '@/components/phlo/if-page'
 import type { Steps } from '@/components/activity/cause'
-import type { HomeView, Problem } from '@/lib/home'
+import type { FailedFor, HomeView } from '@/lib/home'
 import type { Activity, FailureReason, Upcoming } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { HostHealth, HostServices } from '@/lib/data/api/host'
+import type { Person, Problem } from '@/lib/data/api/problems'
 import type { Env } from '@/lib/data/types'
 import type { ServiceNow } from '@/lib/services'
 import type { Short } from '@/lib/system-health'
@@ -79,7 +88,7 @@ export const Route = createFileRoute('/_app/')({
   loaderDeps: ({ search }) => ({ env: search.env }),
   // Everything else on this page is what the menu's numbers are made of too.
   loader: async ({ deps }) => {
-    const [approvals, upcoming, seen, host] = await Promise.all([
+    const [approvals, upcoming, seen, host, solved] = await Promise.all([
       getWapRuns({ data: deps }).then(
         ({ items }) =>
           items.filter((run) => run.approval?.state === 'awaiting'),
@@ -91,8 +100,12 @@ export const Route = createFileRoute('/_app/')({
         items: [],
       })),
       getHostJobs({ data: deps }).catch(() => null),
+      getSolvedProblems({ data: deps }).then(
+        ({ items }) => items,
+        () => [],
+      ),
     ])
-    return { approvals, upcoming, seen, host }
+    return { approvals, upcoming, seen, host, solved }
   },
   staleTime: 10_000,
   head: () => ({ meta: [{ title: 'Home · phlo' }] }),
@@ -100,7 +113,7 @@ export const Route = createFileRoute('/_app/')({
 })
 
 function HomePage() {
-  const { env, activity, services, health } =
+  const { env, activity, services, health, problems } =
     getRouteApi('/_app').useLoaderData()
   const { host } = Route.useLoaderData()
   const { ask } = Route.useSearch()
@@ -142,6 +155,7 @@ function HomePage() {
           activity={activity}
           services={services}
           health={health}
+          problems={problems ?? []}
         />
       )}
       {alerts}
@@ -272,13 +286,15 @@ function Home({
   activity,
   services,
   health,
+  problems,
 }: {
   env: Env
   activity: Activity
   services: Services | null
   health: HostHealth | null
+  problems: Array<Problem>
 }) {
-  const { approvals, upcoming, seen, host } = Route.useLoaderData()
+  const { approvals, upcoming, seen, host, solved } = Route.useLoaderData()
   const { pick } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
@@ -289,6 +305,14 @@ function Home({
   useRefresh(activity.runs.running ? 10 : 30, !asking)
   const domains = useDomains(env, activity)
   const view = homeView(activity, domains.shown)
+  const others = homeProblems(problems, domains.shown)
+  const over = solvedLately(solved, domains.shown, now)
+  const takers = new Map(
+    // The one that goes on wins over the times before.
+    [...solved.toReversed(), ...problems].map(
+      ({ reason_id: reason, taker }) => [reason, taker] as const,
+    ),
+  )
   const wrong = troubled(all)
   const down = wrong.filter(({ mark }) => mark === 'bad').length
   const short = health ? runningShort(health) : []
@@ -324,9 +348,14 @@ function Home({
       <CausePane env={env} id={reason.id} range="24h" {...steps} />
     ),
   })
+  const problemPane = (id: string): Pickable => ({
+    id: problemPick(id),
+    pane: (steps) => <ProblemPane env={env} id={id} now={now} {...steps} />,
+  })
   const rows: Array<Pickable> = [
     { id: 'day', pane: (steps) => <Day {...day} steps={steps} /> },
     ...view.problems.map(({ reason }) => reasonPane(reason)),
+    ...others.map(({ id }) => problemPane(id)),
     ...wrong.map((service) => ({
       id: `service:${service.id}`,
       pane: (steps: Steps) => (
@@ -360,10 +389,19 @@ function Home({
           <RunPane env={env} id={run.run_id} {...steps} />
         ),
     })),
+    ...over.map(({ id }) => problemPane(id)),
     ...fixed.map(reasonPane),
   ]
+  // A link leads to any problem, also to one that was over long ago.
+  const linked = problemOfPick(pick)
+  if (linked && !rows.some(({ id }) => id === pick))
+    rows.push(problemPane(linked))
   const needs =
-    view.problems.length + wrong.length + short.length + approvals.length
+    view.problems.length +
+    others.length +
+    wrong.length +
+    short.length +
+    approvals.length
   // What someone picked can be over by now.
   const chosen = rows.some(({ id }) => id === pick)
   const picking = usePicked(
@@ -378,40 +416,10 @@ function Home({
   })
   return (
     <>
-      <PageHeader
-        title="Home"
-        views={
-          domains.known.length > 1 ? (
-            <Segmented
-              aria-label="Whose tables to show"
-              value={domains.only ? 'mine' : 'everyone'}
-              onValueChange={(value) =>
-                remember(`phlo:only-mine:${env}`, value === 'mine')
-              }
-              options={[
-                { value: 'everyone', label: 'Everyone' },
-                { value: 'mine', label: 'My domains' },
-              ]}
-            />
-          ) : null
-        }
-        meta={homeTitle(view, down, short)}
-        actions={
-          <>
-            <IfPage name="query">
-              <Link
-                to="/query"
-                search={{ env }}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                <SquareTerminalIcon /> Write a query
-              </Link>
-            </IfPage>
-            <Link to="/sources" search={{ env }} className={buttonVariants()}>
-              <PlusIcon /> Add data
-            </Link>
-          </>
-        }
+      <HomeHeader
+        env={env}
+        domains={domains}
+        says={homeTitle(view, down, short, others.length)}
       />
       <Split
         name="home"
@@ -446,50 +454,18 @@ function Home({
             </div>
             <ListStrip title="Needs someone">{number(needs)}</ListStrip>
             {needs ? (
-              <PickLines label="Needs someone">
-                {view.problems.map((problem) => (
-                  <ProblemLine
-                    key={problem.reason.id}
-                    problem={problem}
-                    activity={activity}
-                    zone={zone}
-                    {...line(`reason:${problem.reason.id}`)}
-                  />
-                ))}
-                {wrong.map((service) => (
-                  <ServiceLine
-                    key={service.id}
-                    service={service}
-                    zone={zone}
-                    now={now}
-                    {...line(`service:${service.id}`)}
-                  />
-                ))}
-                {short.map(({ id, mark, title, says }) => (
-                  <PickLine
-                    key={id}
-                    mark={<StateMark tone={mark} />}
-                    title={title}
-                    {...line(`health:${id}`)}
-                  >
-                    {says}
-                  </PickLine>
-                ))}
-                {approvals.map((run) => (
-                  <PickLine
-                    key={run.logical_run_id}
-                    mark={<StateMark tone="warn" />}
-                    title="A load is waiting for approval"
-                    when={ago(
-                      run.approval?.requested_at ?? run.created_at,
-                      now,
-                    )}
-                    {...line(`approval:${run.logical_run_id}`)}
-                  >
-                    {approvalSays(run)}
-                  </PickLine>
-                ))}
-              </PickLines>
+              <NeedsSomeone
+                failures={view.problems}
+                others={others}
+                services={wrong}
+                short={short}
+                approvals={approvals}
+                takers={takers}
+                activity={activity}
+                zone={zone}
+                line={line}
+                picked={picking.id}
+              />
             ) : (
               <ListPad>
                 <Said>Nothing. phlo says so here when something does.</Said>
@@ -501,11 +477,19 @@ function Home({
               waiting={activity.runs.waiting}
               line={line}
             />
-            <Over reasons={fixed} now={now} line={line} />
+            <Over
+              problems={over}
+              reasons={fixed}
+              takers={takers}
+              zone={zone}
+              now={now}
+              line={line}
+            />
             <TeamsBehind env={env} view={view} />
             <Later
               env={env}
-              view={view}
+              // Each of these is in the list above.
+              view={others.length ? { ...view, late: 0 } : view}
               tables={activity.tables}
               domains={domains.shown}
               helperRuns={host?.helper.running ?? false}
@@ -532,6 +516,132 @@ function Home({
       />
       {question}
     </>
+  )
+}
+
+function HomeHeader({
+  env,
+  domains,
+  says,
+}: {
+  env: Env
+  domains: ReturnType<typeof useDomains>
+  says: React.ReactNode
+}) {
+  return (
+    <PageHeader
+      title="Home"
+      views={
+        domains.known.length > 1 ? (
+          <Segmented
+            aria-label="Whose tables to show"
+            value={domains.only ? 'mine' : 'everyone'}
+            onValueChange={(value) =>
+              remember(`phlo:only-mine:${env}`, value === 'mine')
+            }
+            options={[
+              { value: 'everyone', label: 'Everyone' },
+              { value: 'mine', label: 'My domains' },
+            ]}
+          />
+        ) : null
+      }
+      meta={says}
+      actions={
+        <>
+          <IfPage name="query">
+            <Link
+              to="/query"
+              search={{ env }}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <SquareTerminalIcon /> Write a query
+            </Link>
+          </IfPage>
+          <Link to="/sources" search={{ env }} className={buttonVariants()}>
+            <PlusIcon /> Add data
+          </Link>
+        </>
+      }
+    />
+  )
+}
+
+function NeedsSomeone({
+  failures,
+  others,
+  services,
+  short,
+  approvals,
+  takers,
+  activity,
+  zone,
+  line,
+  picked,
+}: {
+  failures: Array<FailedFor>
+  others: Array<Problem>
+  services: ReturnType<typeof troubled>
+  short: ReturnType<typeof runningShort>
+  approvals: Array<Held>
+  /** Who is on what loads fail for, by the id of the reason. */
+  takers: ReadonlyMap<string | null, Person | null>
+  activity: Activity
+  zone: string
+  line: LineOf
+  picked: string | undefined
+}) {
+  const now = activity.observed_at
+  return (
+    <PickLines label="Needs someone">
+      {failures.map((problem) => (
+        <FailureLine
+          key={problem.reason.id}
+          problem={problem}
+          activity={activity}
+          zone={zone}
+          who={faceOf(takers.get(problem.reason.id))}
+          {...line(`reason:${problem.reason.id}`)}
+        />
+      ))}
+      <OtherProblems
+        problems={others}
+        zone={zone}
+        now={now}
+        line={line}
+        picked={picked}
+      />
+      {services.map((service) => (
+        <ServiceLine
+          key={service.id}
+          service={service}
+          zone={zone}
+          now={now}
+          {...line(`service:${service.id}`)}
+        />
+      ))}
+      {short.map(({ id, mark, title, says }) => (
+        <PickLine
+          key={id}
+          mark={<StateMark tone={mark} />}
+          title={title}
+          {...line(`health:${id}`)}
+        >
+          {says}
+        </PickLine>
+      ))}
+      {approvals.map((run) => (
+        <PickLine
+          key={run.logical_run_id}
+          mark={<StateMark tone="warn" />}
+          title="A load is waiting for approval"
+          when={lasting(run.approval?.requested_at ?? run.created_at, now)}
+          {...line(`approval:${run.logical_run_id}`)}
+        >
+          {approvalSays(run)}
+        </PickLine>
+      ))}
+    </PickLines>
   )
 }
 
@@ -653,28 +763,85 @@ function runningSays({ backfill, slow, usual_seconds: usual, doing }: Running) {
   return [than, doing].filter(Boolean).join(' ')
 }
 
-function Over({
-  reasons,
-  now,
+const shownOthers = 20
+
+/** What needs someone though no load failed, such as a check, a late table or a report. */
+function OtherProblems({
+  problems,
+  picked,
   line,
+  ...at
 }: {
-  reasons: Array<FailureReason>
+  problems: Array<Problem>
+  picked: string | undefined
+  zone: string
   now: string
   line: LineOf
 }) {
-  if (!reasons.length) return null
+  const [all, setAll] = React.useState(false)
+  const more = problems.length - shownOthers
+  const shown = problems.filter(
+    ({ id }, index) => all || index < shownOthers || problemPick(id) === picked,
+  )
+  return (
+    <>
+      {shown.map((problem) => (
+        <ProblemLine
+          key={problem.id}
+          problem={problem}
+          {...at}
+          {...line(problemPick(problem.id))}
+        />
+      ))}
+      {more > 0 ? (
+        <li className="border-b border-line-soft px-3 py-1.5">
+          <Button variant="link" onClick={() => setAll((before) => !before)}>
+            {all ? 'Show fewer' : `Show ${number(more)} more`}
+          </Button>
+        </li>
+      ) : null}
+    </>
+  )
+}
+
+function Over({
+  problems,
+  reasons,
+  takers,
+  zone,
+  now,
+  line,
+}: {
+  problems: Array<Problem>
+  reasons: Array<FailureReason>
+  takers: Map<string | null, Problem['taker']>
+  zone: string
+  now: string
+  line: LineOf
+}) {
+  if (!reasons.length && !problems.length) return null
   return (
     <>
       <ListStrip title="Over in the last 24 hours">
-        {number(reasons.length)}
+        {number(reasons.length + problems.length)}
       </ListStrip>
       <PickLines label="Over in the last 24 hours">
+        {problems.map((problem) => (
+          <ProblemLine
+            key={problem.id}
+            problem={problem}
+            zone={zone}
+            now={now}
+            {...line(problemPick(problem.id))}
+          />
+        ))}
         {reasons.map((reason) => (
           <PickLine
             key={reason.id}
             mark={<StateMark tone={reason.replaced_count ? 'warn' : 'ok'} />}
             title={reason.title}
-            when={ago(reason.last_failed_at, now)}
+            who={faceOf(takers.get(reason.id))}
+            when={lasting(reason.last_failed_at, now)}
             {...line(`reason:${reason.id}`)}
           >
             {counted(reason.run_count, 'run')} failed. {overWords(reason)}
@@ -685,12 +852,17 @@ function Over({
   )
 }
 
-function ProblemLine({
+function FailureLine({
   problem: { reason, stopped, files, domains, jobs },
   activity,
   zone,
   ...line
-}: LineProps & { problem: Problem; activity: Activity; zone: string }) {
+}: LineProps & {
+  problem: FailedFor
+  activity: Activity
+  zone: string
+  who: React.ComponentProps<typeof PickLine>['who']
+}) {
   const now = activity.observed_at
   const what = [
     stopped
@@ -712,7 +884,7 @@ function ProblemLine({
           )}
         />
       }
-      when={ago(reason.last_failed_at, now)}
+      when={lasting(reason.last_failed_at, now)}
       {...line}
     >
       {what.join(', ')}. {counted(reason.run_count, 'run')} failed since{' '}

@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 366,
+  "endpoint_count": 367,
   "endpoints": [
     {
       "deprecated": false,
@@ -2569,6 +2569,17 @@
       "operation_id": "v1_problem_api_v1_problems__problem_id__get",
       "path": "/api/v1/problems/{problem_id}",
       "summary": "V1 Problem",
+      "tags": [
+        "v1 problems"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "List what changed in the code of its tables in the week before a problem began.",
+      "method": "GET",
+      "operation_id": "v1_problem_changes_api_v1_problems__problem_id__changes_get",
+      "path": "/api/v1/problems/{problem_id}/changes",
+      "summary": "V1 Problem Changes",
       "tags": [
         "v1 problems"
       ]

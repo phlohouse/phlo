@@ -747,11 +747,11 @@ try {
       error: {
         code: 'backend_unavailable',
         message:
-          'Incident storage schema is unavailable. Apply the API schema migrations, then check again.',
+          'Its storage schema is unavailable. Apply the API schema migrations, then check again.',
       },
     },
   }
-  fixture.controls.overrides.set('/api/v1/incidents', storageFailure)
+  fixture.controls.overrides.set('/api/v1/problems', storageFailure)
   fixture.controls.overrides.set('/api/v1/run-activity', storageFailure)
   await browser('open', `${base}/?env=staging`)
   await browser('wait', '--text', 'Runs unavailable')
@@ -810,7 +810,7 @@ try {
               'Load the configured Dagster code location, then check again.',
           },
         ],
-        incidents: [
+        problems: [
           {
             state: 'unavailable',
             reason_code: 'schema_missing',

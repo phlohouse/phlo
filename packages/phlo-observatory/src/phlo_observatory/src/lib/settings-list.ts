@@ -128,10 +128,6 @@ const app: Array<AppSetting> = [
   fresh('bronze'),
   fresh('silver'),
   fresh('gold'),
-  plain('tables', 'openIncidentOnBreach', 'Open an incident for a late table'),
-  plain('tables', 'holdDownstream', 'Wait for a late table', {
-    does: 'Runs that read it do not start until it is fresh again.',
-  }),
   plain('tables', 'compactNightly', 'Join small files every night', {
     does: 'At 02:00, for tables with 200 small files or more. They read faster then.',
   }),
@@ -160,8 +156,6 @@ const app: Array<AppSetting> = [
     does: 'Such as Daily at 08:00.',
     placeholder: 'Never',
   }),
-  plain('alerts', 'notifyOwners', 'Tell the owner of a table that fails'),
-  plain('alerts', 'notifyConsumers', 'Tell those who use a late table'),
   plain('security', 'retention', 'Keep the audit log for', {
     unit: 'years',
     placeholder: 'Always',
@@ -178,8 +172,6 @@ const aboutBranches = new Set([
 
 /** What the orchestrator does all the time, where it does. */
 const aboutUpkeep = new Set([
-  'openIncidentOnBreach',
-  'holdDownstream',
   'compactNightly',
   'fileSize',
   'expireDays',

@@ -60,8 +60,11 @@ def keep_result(
     if problem.ended_at is not None:
         raise ConflictError("It is over already.")
     now = datetime.now(UTC)
-    facts = {**problem.facts, "failed_rows": view.rows, "checked_at": now.isoformat()}
-    title = check_title(view.name, problem.says, view.rows) if view.rows else problem.title
+    facts = {**problem.facts, "checked_at": now.isoformat()}
+    title = problem.title
+    if not view.passed:
+        facts["failed_rows"] = view.rows
+        title = check_title(view.name, problem.says, view.rows)
     store.set_facts(cur, env, problem.problem_id, title, facts)
     if view.passed:
         store.end(cur, env, problem.problem_id, now)

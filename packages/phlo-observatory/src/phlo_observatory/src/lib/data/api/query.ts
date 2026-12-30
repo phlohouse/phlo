@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { accessChangeSchema } from './admin'
 import { PhloApiError, environmentSchema, phloApi } from './client'
 import { readReadable } from './catalog'
-import { getIncidentList, updateIncident } from './incidents'
 import { readinessSchema } from './readiness'
 import { queryViewSchema, savedQueryMetadata } from './query-view'
 
@@ -14,7 +13,7 @@ export const queryRows = 1000
 const downloadRows = 100_000
 
 const columnSchema = z.object({ name: z.string(), type: z.string().nullable() })
-const resultSchema = z.object({
+export const queryResultSchema = z.object({
   columns: z.array(columnSchema),
   rows: z.array(z.record(z.string(), z.json())),
   has_more: z.boolean(),
@@ -59,7 +58,7 @@ const sessionSchema = z.object({
   updated_at: z.string(),
   /** What takes long now, such as a model that reads texts. */
   doing: z.string().nullish(),
-  result: resultSchema.nullable(),
+  result: queryResultSchema.nullable(),
   /** What the SQL changes, when it is not a query, and what it did in words. */
   change: changeSchema.nullish(),
   said: z.string().nullish(),
@@ -131,7 +130,7 @@ const saveInputSchema = queryInputSchema.extend({
 })
 
 export type QuerySession = z.infer<typeof sessionSchema>
-export type QueryResult = z.infer<typeof resultSchema>
+export type QueryResult = z.infer<typeof queryResultSchema>
 export type SavedQuery = z.infer<typeof savedQuerySchema>
 export type SavedScope = z.infer<typeof savedScopeSchema>
 /** Whether someone can keep queries to themselves, and change those of the workspace. */
@@ -271,29 +270,6 @@ export const getQuerySession = createServerFn({ method: 'GET' })
   .validator(sessionInputSchema)
   .handler(({ data }) => readSession(data))
 
-export const getQueryIncidentTargets = createServerFn({ method: 'GET' })
-  .validator(inputSchema)
-  .handler(({ data }) => getIncidentList({ data: data.env }))
-
-export const pinQueryToIncident = createServerFn({ method: 'POST' })
-  .validator(
-    sessionInputSchema.extend({
-      incident_id: z.string().min(1),
-      version: z.number().int().positive(),
-      idempotency_key: z.string().min(1),
-    }),
-  )
-  .handler(({ data }) =>
-    updateIncident({
-      data: {
-        env: data.env,
-        id: data.incident_id,
-        version: data.version,
-        idempotency_key: data.idempotency_key,
-        update: { query_id: data.id },
-      },
-    }),
-  )
 export const cancelQuery = createServerFn({ method: 'POST' })
   .validator(sessionInputSchema)
   .handler(({ data }) =>

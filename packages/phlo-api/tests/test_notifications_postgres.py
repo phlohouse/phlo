@@ -75,7 +75,8 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
         )
         assigned = _listed(request, "prod", "for_you", 100)
         watching = _listed(request, "prod", "watching", 100)
-        assert [item.id for item in assigned.items] == ["event-assigned"]
+        # Whoever asks to be told about a problem hears of it with their own.
+        assert {item.id for item in assigned.items} == {"event-assigned", "event-watched"}
         assert [item.id for item in watching.items] == ["event-watched"]
         assert [(item.actor, item.actor_name) for item in watching.items] == [
             ("sam", "sam@example.com")
@@ -84,7 +85,8 @@ def test_notification_filters_and_read_receipts_are_durable_and_actor_scoped(mon
             request, notifications.NotificationReadInput(event_ids=["event-assigned"]), "prod"
         )
         database.initialize_database()
-        assert _listed(request, "prod", "for_you", 100).items[0].read
+        read = {item.id: item.read for item in _listed(request, "prod", "for_you", 100).items}
+        assert read == {"event-assigned": True, "event-watched": False}
         subject["value"] = "bob"
         bob = _listed(request, "prod", "all", 100)
         assert all(not item.read for item in bob.items)

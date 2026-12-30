@@ -330,7 +330,6 @@ export function useQueries({
         session: undefined,
         error: undefined,
         trouble: undefined,
-        pinnedIncident: undefined,
       })
       const session = await (mode === 'plan' ? explainQuery : submitQuery)({
         data: { env, sql: item.sql },
@@ -577,7 +576,6 @@ export function useQueries({
     select: setActiveId,
     write: (text: string) => patch(tab.id, { sql: text, dirty: true }),
     shape: (view: QueryView) => patch(tab.id, { view, dirty: true }),
-    pinned: (id: string) => patch(tab.id, { pinnedIncident: id }),
     addNew: () =>
       add({ id: freshId(), name: freeTitle(tabs), sql: '', mode: 'results' }),
     run: () => start(tab),

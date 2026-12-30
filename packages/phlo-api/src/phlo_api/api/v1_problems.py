@@ -8,6 +8,7 @@ notes for whoever looks next, and the schedules that wait until it is over.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
@@ -39,7 +40,7 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
-from phlo_api.problems import again, pauses, store, watching
+from phlo_api.problems import again, changes, pauses, store, watching
 from phlo_api.problems.finding import Found, Kind
 from phlo_api.v1_contract import Environment, WireModel
 
@@ -47,8 +48,10 @@ logger = get_logger(__name__)
 router = APIRouter(tags=["v1 problems"], lifespan=watching.lifespan)
 
 _ENV = frozenset({"env"})
-_LIST = frozenset({"env", "state", "asset", "kind", "limit", "after"})
+_LIST = frozenset({"env", "state", "asset", "kind", "reason", "limit", "after"})
 _LISTED_TABLES = 5
+_LISTED_CHANGES = 20
+_CHANGED_TABLES = 50
 IdempotencyKey = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=200)]
 
 
@@ -172,6 +175,24 @@ class WaitingSchedules(WireModel):
     items: list[WaitingSchedule]
 
 
+class CodeChange(WireModel):
+    """A change to a file that makes or describes a table."""
+
+    commit: str
+    at: AwareDatetime
+    by: str
+    # What whoever made it wrote about it.
+    about: str
+    path: str
+    asset_id: str
+
+
+class ChangesBefore(WireModel):
+    env: Environment
+    problem_id: str
+    items: list[CodeChange]
+
+
 class PeoplePage(WireModel):
     env: Environment
     items: list[Person]
@@ -243,6 +264,10 @@ class _People:
 Tables = Mapping[str, Table]
 
 
+def _moment(kept: str | None) -> datetime | None:
+    return None if kept is None else datetime.fromisoformat(kept)
+
+
 def _problem(
     problem: store.Problem,
     tables: Tables,
@@ -263,8 +288,8 @@ def _problem(
         failed_rows=facts.get("failed_rows"),
         all_rows=facts.get("all_rows"),
         times=facts.get("times"),
-        due_at=facts.get("due_at"),
-        updated_at=facts.get("updated_at"),
+        due_at=_moment(facts.get("due_at")),
+        updated_at=_moment(facts.get("updated_at")),
         tables=problem.asset_ids[:_LISTED_TABLES],
         table_count=len(problem.asset_ids),
         domains=sorted(
@@ -423,6 +448,9 @@ async def v1_problems(
     state: Literal["open", "over", "all"] = "open",
     asset: Annotated[str | None, Query(max_length=512)] = None,
     kind: Kind | None = None,
+    reason: Annotated[
+        str | None, Query(max_length=512, description="Only of loads that fail for this reason.")
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
     after: str | None = None,
 ) -> ProblemPage:
@@ -441,7 +469,8 @@ async def v1_problems(
                 env,
                 over=None if state == "all" else state == "over",
                 asset=asset,
-                kind=kind,
+                kind="load" if reason is not None else kind,
+                about=reason,
                 before=position,
                 limit=limit + 1,
             )
@@ -498,6 +527,30 @@ async def v1_problem_schedules(
             )
             for one in found
         ],
+    )
+
+
+@router.get("/problems/{problem_id}/changes", response_model=ChangesBefore)
+async def v1_problem_changes(
+    request: Request, problem_id: str, env: Environment = Query()
+) -> ChangesBefore:
+    """List what changed in the code of its tables in the week before a problem began."""
+
+    def read() -> store.Problem:
+        with transaction() as connection, connection.cursor() as cur:
+            return store.one(cur, env, problem_id)
+
+    problem = await run_sync(read)
+    tables = await _tables(request, env)
+    inputs = [
+        one for asset in problem.asset_ids if asset in tables for one in tables[asset].built_from
+    ]
+    assets = list(dict.fromkeys([*problem.asset_ids, *inputs]))[:_CHANGED_TABLES]
+    found = await run_sync(changes.changes_before, project_root(), assets, problem.began_at)
+    return ChangesBefore(
+        env=env,
+        problem_id=problem_id,
+        items=[CodeChange(**asdict(one)) for one in found[:_LISTED_CHANGES]],
     )
 
 

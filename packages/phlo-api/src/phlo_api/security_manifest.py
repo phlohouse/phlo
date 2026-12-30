@@ -971,7 +971,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_problem", "v1_problem_schedules"),
+        ("v1_problem", "v1_problem_schedules", "v1_problem_changes"),
         action=CanonicalAction.RUN_READ.value,
         resource_type="run",
         resource_keys=("env", "problem_id"),

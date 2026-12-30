@@ -10,6 +10,7 @@ import {
   TableDialogs,
   TableTabs,
 } from '@/components/assets/view'
+import { ReportsAbout } from '@/components/problems/reports-about'
 import { DroppedHere } from '@/components/tables/dropped'
 import { PageHeader } from '@/components/phlo/page'
 import { Missing, PageSkeleton } from '@/components/phlo/states'
@@ -19,7 +20,7 @@ import { Tabs, TabsContent } from '@/components/ui/tabs'
 const searchSchema = z.object({
   tab: assetTabSchema.default('overview').catch('overview'),
   dialog: z
-    .enum(['materialize', 'backfill', 'audit', 'off'])
+    .enum(['materialize', 'backfill', 'audit', 'off', 'report'])
     .optional()
     .catch(undefined),
   /** The column that is open beside the others. */
@@ -96,6 +97,7 @@ function TablePage() {
           }
         >
           <TableTabs tab={tab} kind={kind} />
+          <ReportsAbout env={page.env} table={asset.id} />
           <TabsContent
             value={tab}
             className="@container flex flex-col overflow-y-auto"

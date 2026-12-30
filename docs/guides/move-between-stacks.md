@@ -68,7 +68,7 @@ What runs your loads (DBOS, Dagster or Airflow) and what builds your models (phl
 | Where each load stopped, so the next one continues from there | |
 | Secrets | |
 | Runs in `phlo logs` | |
-| Observatory, also to a puddle, where it is [an extra](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | What Observatory keeps for itself: incidents, query history and settings |
+| Observatory, also to a puddle, where it is [an extra](run-a-puddle-or-pond.md#add-observatory-to-a-puddle) | What Observatory keeps for itself: problems and their notes, query history and settings |
 
 ## Go back
 

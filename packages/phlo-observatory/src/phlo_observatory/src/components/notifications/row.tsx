@@ -1,4 +1,4 @@
-/** One notification: loads that fail for one reason, an alert, or what happened to an incident. */
+/** One notification: loads that fail for one reason, an alert, or what happened to a problem. */
 import { Link } from '@tanstack/react-router'
 import { CheckIcon } from 'lucide-react'
 import { useJobName } from '@/components/jobs/job-name'
@@ -6,16 +6,15 @@ import { isRetrying, isStanding, overWords } from '@/lib/reasons'
 import { dayAndClock, useTimeZone, whenWords } from '@/lib/time'
 import { counted } from '@/lib/words'
 import { reasonStory } from '@/components/activity/reason'
-import { eventName } from '@/components/incidents/events'
-import { noticeLink } from '@/components/notifications/words'
+import { noticeLink, problemNews } from '@/components/notifications/words'
 import { Button } from '@/components/ui/button'
 import { StateMark } from '@/components/ui/marks'
 import type * as React from 'react'
 import type {
   AlertItem,
   FailedLoadItem,
-  IncidentItem,
   NotificationItem,
+  ProblemItem,
 } from '@/lib/data/api/notifications'
 
 type RowProps = {
@@ -36,8 +35,8 @@ export function NotificationRow({
       return <FailedLoadRow item={item} {...row} />
     case 'alert':
       return <AlertRow item={item} {...row} />
-    case 'incident':
-      return <IncidentRow item={item} {...row} />
+    case 'problem':
+      return <ProblemRow item={item} {...row} />
   }
 }
 
@@ -212,33 +211,37 @@ function FailedLoadRow({
   )
 }
 
-function IncidentRow({
+const over = new Set(['over', 'solved'])
+
+function ProblemRow({
   item,
   env,
   now: _,
   onOpen,
   ...row
-}: RowProps & { item: IncidentItem }) {
+}: RowProps & { item: ProblemItem }) {
   const zone = useTimeZone()
   return (
     <Row
       read={item.read}
-      mark={<StateMark tone="none" />}
+      mark={<StateMark tone={over.has(item.kind) ? 'ok' : 'warn'} />}
       title={
         <>
-          <span className="font-medium">{eventName(item.kind)}</span> ·{' '}
+          <span className="font-medium">{problemNews(item)}</span> ·{' '}
           {item.title}
         </>
       }
       link={<NextPage item={item} env={env} onOpen={onOpen} />}
       {...row}
     >
-      <p className="mt-1 mb-0 break-all font-mono text-xs text-text-3">
-        {item.asset_id}
-      </p>
+      {item.asset_id ? (
+        <p className="mt-1 mb-0 break-all font-mono text-xs text-text-3">
+          {item.asset_id}
+        </p>
+      ) : null}
       <p className={small}>
         {item.domain ? `${item.domain}. ` : ''}
-        {dayAndClock(item.occurred_at, zone)}, {item.actor_name}
+        {dayAndClock(item.occurred_at, zone)}.
       </p>
     </Row>
   )

@@ -27,7 +27,6 @@ const destinations = {
   t: { to: '/assets', label: 'Tables' },
   r: { to: '/runs', label: 'Runs' },
   l: { to: '/logs', label: 'Logs' },
-  i: { to: '/incidents', label: 'Incidents' },
   j: { to: '/jobs', label: 'Jobs and schedules' },
   s: { to: '/settings', label: 'Settings' },
 } as const

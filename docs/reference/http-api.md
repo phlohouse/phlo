@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (366)
+## Endpoints (367)
 
 ### action-availability
 
@@ -488,6 +488,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/problems` | Report a problem with a table. Everyone who opens the table sees it until it is solved. |
 | `GET /api/v1/problems/people` | List the people who can take a problem over: everyone who has done something in phlo. |
 | `GET /api/v1/problems/{problem_id}` | Describe one problem, with its notes and the earlier times that the same was wrong. |
+| `GET /api/v1/problems/{problem_id}/changes` | List what changed in the code of its tables in the week before a problem began. |
 | `POST /api/v1/problems/{problem_id}/check` | Run a failing check again on the table as it is now. The problem is over if it passes. |
 | `POST /api/v1/problems/{problem_id}/let-go` | Say that you are not on a problem any more, so that somebody else can take it. |
 | `POST /api/v1/problems/{problem_id}/notes` | Write a note on a problem, for whoever looks at it next. |

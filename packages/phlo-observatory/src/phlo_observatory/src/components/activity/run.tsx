@@ -56,6 +56,7 @@ import { FactStrip, Facts } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
 import { SpanBars, StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
+import { WhoIsOnRun } from '@/components/problems/on-run'
 import { Ready } from '@/components/ui/ready'
 import {
   BackToList,
@@ -153,6 +154,9 @@ export function RunView({
         </Notice>
       ))}
       <FactStrip items={topFacts(story, zone, now)} />
+      {run.state === 'failed' && story.reason ? (
+        <WhoIsOnRun env={env} reason={story.reason.id} now={now} />
+      ) : null}
       <Tabs
         value={tab}
         onValueChange={(next: RunTab) => setTab(next)}

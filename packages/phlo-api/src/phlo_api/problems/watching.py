@@ -45,8 +45,12 @@ def keep(scene: Scene, checks: CheckStates) -> bool:
                 store.end(cur, env, problem.problem_id, at)
                 store.note_event(cur, env, problem.problem_id, None, "over")
         for found in now.values():
-            if found.kind != "check" or not store.over_since(cur, env, found):
+            over = store.last_end(cur, env, found) if found.kind == "check" else None
+            if over is None:
                 store.add(cur, env, found)
+            # A check that ran again without a load can be over since its last result.
+            elif over < found.last_at:
+                store.add(cur, env, found.since(over))
     return True
 
 

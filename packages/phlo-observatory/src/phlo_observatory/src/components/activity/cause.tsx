@@ -1,5 +1,5 @@
 /** One reason that loads failed: what it holds up, what to check, and starting all of it again. */
-import { Link, getRouteApi } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { getReason, getRunPage } from '@/lib/data/api/activity'
 import { fixesFor } from '@/lib/fixes'
 import { runBars, stepTicks } from '@/lib/marks'
@@ -11,13 +11,13 @@ import { are, counted, number, tableName, tablesAndFiles } from '@/lib/words'
 import { CommandLine } from '@/components/activity/command-line'
 import { FewLines } from '@/components/activity/few-lines'
 import { HeldTables } from '@/components/activity/held-tables'
-import { Owner } from '@/components/activity/owner'
 import { filesIn, reasonStory } from '@/components/activity/reason'
 import {
   RetryButtons,
   RetryProgress,
   useRetries,
 } from '@/components/activity/retry'
+import { OnItFor } from '@/components/problems/on-it'
 import { FixRowLink } from '@/components/file-tables/fix-link'
 import { FactStrip, Facts } from '@/components/ui/facts'
 import { ColumnBars, StateMark } from '@/components/ui/marks'
@@ -131,6 +131,7 @@ export function CauseView({
       </PickHeader>
       <RetryProgress env={env} retries={retries} />
       <FactStrip items={topFacts(reason, zone, now)} />
+      <OnItFor env={env} reason={reason.id} now={now} />
       <BlockPair>
         <Block title={`Failures ${every(reason.bucket_seconds / 3600)}`}>
           <ColumnBars
@@ -194,16 +195,9 @@ export function CauseView({
         </Block>
       ) : null}
       {reason.jobs.length ? <Jobs env={env} jobs={reason.jobs} /> : null}
-      <BlockPair>
-        <Block title="Around the time it began">
-          <Around env={env} reason={reason} zone={zone} now={now} />
-        </Block>
-        {reason.tables.length ? (
-          <Block title="Who’s on it">
-            <OnIt env={env} reason={reason} />
-          </Block>
-        ) : null}
-      </BlockPair>
+      <Block title="Around the time it began">
+        <Around env={env} reason={reason} zone={zone} now={now} />
+      </Block>
       <Block title="From the terminal">
         <CommandLine
           command={`phlo why ${(waiting[0] ?? reason.tables[0])?.asset_id ?? reason.latest_run_id}`}
@@ -385,19 +379,5 @@ function Around({
         </ul>
       ) : null}
     </>
-  )
-}
-
-function OnIt({ env, reason }: { env: Env; reason: ReasonDetail }) {
-  const { incidents, me } = getRouteApi('/_app').useLoaderData()
-  return (
-    <div className="flex flex-col gap-2">
-      <Owner
-        env={env}
-        reason={reason}
-        incidents={incidents}
-        me={me.email ?? me.subject}
-      />
-    </div>
   )
 }

@@ -79,7 +79,6 @@ export function LateAfter({
 /** What counts until someone sets it here. */
 const elsewhere: Record<NonNullable<Place>, string> = {
   descriptions: '',
-  incident_policy: 'as set for incidents',
   code: 'as its code says',
   settings: 'as the settings say for its layer',
 }

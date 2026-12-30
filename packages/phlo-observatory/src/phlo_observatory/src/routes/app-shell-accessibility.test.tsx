@@ -47,7 +47,7 @@ vi.mock('@tanstack/react-router', () => ({
         usable_roles: ['admin'],
         permissions: {},
       },
-      incidents: [],
+      problems: [],
     }),
   }),
   Link: ({

@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg2
@@ -16,6 +16,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorCheck,
     OrchestratorCheckExecution,
     OrchestratorJob,
+    OrchestratorMaterialization,
     OrchestratorSchedule,
 )
 from phlo.table_checks import TableCheck
@@ -24,7 +25,7 @@ from testcontainers.community.postgres import PostgresContainer
 from phlo_api import activity, database
 from phlo_api.api import v1, v1_problems
 from phlo_api.checks_after_change import CheckView
-from phlo_api.problems import again, checks, kept, pauses, watching
+from phlo_api.problems import again, changes, checks, kept, pauses, watching
 
 pytestmark = pytest.mark.integration
 DOWN = activity_api.DOWN
@@ -48,6 +49,8 @@ class House:
         self.http, self.house, self.subject = http, house, "ana"
         self.checks: list[OrchestratorCheckExecution] = []
         self.running = {"nightly": True}
+        self.late_after: int | None = None
+        self.writes: list[OrchestratorMaterialization] = []
         listed = house.list_assets
 
         async def assets() -> list[Any]:
@@ -55,7 +58,9 @@ class House:
                 replace(
                     asset,
                     checks=(OrchestratorCheck(name="has_an_order", description="It has an order"),),
-                    dependencies=(("shop_0",),) if asset.key == ("finance_0",) else (),
+                    freshness_fail_seconds=self.late_after if asset.key == ("shop_0",) else None,
+                    deps=(("shop_0",),) if asset.key == ("finance_0",) else (),
+                    job_ids=("nightly",) if asset.key == ("finance_0",) else asset.job_ids,
                 )
                 for asset in await listed()
             ]
@@ -79,11 +84,22 @@ class House:
             self.running[schedule_id] = running
             return next(one for one in await schedules() if one.schedule_id == schedule_id)
 
+        async def writes(_: Any, *, limit_per_asset: int) -> list[Any]:
+            return self.writes
+
         house.model.list_assets = assets
+        house.model.list_materializations = writes
         house.model.list_check_executions = results
         house.model.list_jobs = jobs
         house.model.list_schedules = schedules
         house.model.set_schedule_running = turn
+
+    def loaded(self, run_id: str, asset: str, minutes_ago: float) -> None:
+        """Place a load that worked, with what it wrote."""
+        self.house.ran(run_id, asset, minutes_ago)
+        run = self.house.runs[-1]
+        # The orchestrator lists the newest write first.
+        self.writes.insert(0, OrchestratorMaterialization((asset,), run_id, run.ended_at, run))
 
     def checked(self, run_id: str, asset: str, minutes_ago: float, failed_rows: int) -> None:
         """Place what the check of a table found after a load that worked."""
@@ -210,6 +226,21 @@ def test_a_check_that_fails_without_stopping_the_load_is_a_problem(shop) -> None
     assert shop.listed() == []
 
 
+def test_a_late_table_is_a_problem_until_it_has_loaded(shop) -> None:
+    shop.late_after = 1800
+    shop.loaded("s0", "shop_0", 50)
+    [late] = shop.listed()
+    assert _titles([late]) == [("late", "shop_0 is late")]
+    updated, due = (datetime.fromisoformat(late[one]) for one in ("updated_at", "due_at"))
+    assert due - updated == timedelta(minutes=30)
+    assert late["began_at"] == late["due_at"]
+
+    shop.loaded("s0-later", "shop_0", 1)
+    assert shop.listed() == []
+    [over] = shop.listed("?state=over")
+    assert over["id"] == late["id"] and over["ended_by"] is None
+
+
 def test_a_check_can_be_run_again_without_a_load(shop, monkeypatch) -> None:
     shop.checked("c1", "shop_0", 30, 12)
     [problem] = shop.listed()
@@ -230,10 +261,17 @@ def test_a_check_can_be_run_again_without_a_load(shop, monkeypatch) -> None:
     assert shop.ask(path)["title"] == "3 rows fail “It has an order”"
     # The result of the last load is older than that.
     assert _titles(shop.listed()) == [("check", "3 rows fail “It has an order”")]
-    assert shop.ask(path)["ended_at"] is not None
+    over = shop.ask(path)
+    # What it was about stays known.
+    assert over["ended_at"] is not None and over["failed_rows"] == 3
     assert shop.listed() == []
     shop.checked("c2", "shop_0", -1, 4)
-    assert _titles(shop.listed()) == [("check", "4 rows fail “It has an order”")]
+    [later] = shop.listed()
+    assert _titles([later]) == [("check", "4 rows fail “It has an order”")]
+    # The loads that failed before it was over belong to the one before.
+    assert later["began_at"] > over["ended_at"] and later["times"] == 1
+    shop.checked("c3", "shop_0", -2, 4)
+    assert [one["times"] for one in shop.listed()] == [2]
 
 
 def test_one_person_is_on_it_at_a_time(shop) -> None:
@@ -391,3 +429,43 @@ def test_what_was_found_stays_while_the_orchestrator_is_away(shop, monkeypatch) 
     monkeypatch.setattr(v1_problems, "inventory", away)
     [still] = shop.listed()
     assert still["id"] == problem["id"]
+
+
+def test_the_latest_problem_of_a_reason_can_be_asked_for(shop) -> None:
+    shop.house.ran("s0", "shop_0", 50, failed=DOWN.format("0"))
+    [first] = shop.listed()
+    shop.house.ran("s0-later", "shop_0", 40)
+    assert shop.listed() == []
+    shop.house.ran("again", "shop_0", 5, failed=DOWN.format("0"))
+    [second] = shop.listed()
+
+    of_reason = f"?state=all&reason={first['reason_id']}"
+    assert [one["id"] for one in shop.listed(of_reason)] == [second["id"], first["id"]]
+    assert shop.listed("?state=all&reason=another") == []
+
+
+def test_a_problem_shows_what_changed_in_the_code_that_its_table_is_built_from(
+    shop, monkeypatch
+) -> None:
+    asked = []
+    change = changes.FileChange(
+        commit="abc",
+        at=datetime(2026, 12, 28, tzinfo=UTC),
+        by="Sam",
+        about="Take refunds off",
+        path="shop_0.sql",
+        asset_id="shop_0",
+    )
+
+    def before(_root: Any, assets: list[str], at: datetime) -> list[changes.FileChange]:
+        asked.append((assets, at))
+        return [change]
+
+    monkeypatch.setattr(changes, "changes_before", before)
+    report = shop.ask("", {"asset_id": "finance_0", "title": "Doubled", "says": ""}, status=201)
+    found = activity_api._get(shop.http, f"problems/{report['id']}/changes")
+
+    assert [(one["about"], one["asset_id"]) for one in found["items"]] == [
+        ("Take refunds off", "shop_0")
+    ]
+    assert asked == [(["finance_0", "shop_0"], datetime.fromisoformat(report["began_at"]))]

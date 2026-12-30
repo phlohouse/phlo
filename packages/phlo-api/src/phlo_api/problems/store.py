@@ -79,6 +79,7 @@ def listed(
     over: bool | None,
     asset: str | None = None,
     kind: Kind | None = None,
+    about: str | None = None,
     before: tuple[datetime, str] | None = None,
     limit: int = 500,
 ) -> list[Problem]:
@@ -93,6 +94,9 @@ def listed(
     if kind is not None:
         where.append("kind=%s")
         given.append(kind)
+    if about is not None:
+        where.append("about=%s")
+        given.append(about)
     if before is not None:
         where.append("(began_at,problem_id)<(%s,%s)")
         given.extend(before)
@@ -234,7 +238,7 @@ def add(cur: Any, env: Environment, found: Found, *, reporter: str | None = None
             found.title,
             found.says,
             json.dumps(found.assets),
-            json.dumps(found.facts),
+            json.dumps(found.facts_from(found.began_at)),
             found.run_id,
             found.began_at,
             found.last_at,
@@ -254,7 +258,8 @@ def go_on(cur: Any, env: Environment, problem: Problem, found: Found) -> None:
     if checked is not None and datetime.fromisoformat(checked) >= found.last_at:
         return  # Somebody ran the check again since.
     assets = sorted({*problem.asset_ids, *found.assets})
-    now = (found.title, found.says, assets, found.facts, found.run_id, found.last_at)
+    facts = found.facts_from(problem.began_at)
+    now = (found.title, found.says, assets, facts, found.run_id, found.last_at)
     was = (
         problem.title,
         problem.says,
@@ -272,7 +277,7 @@ def go_on(cur: Any, env: Environment, problem: Problem, found: Found) -> None:
             found.title,
             found.says,
             json.dumps(assets),
-            json.dumps(found.facts),
+            json.dumps(facts),
             found.run_id,
             found.last_at,
             env,
@@ -320,13 +325,13 @@ def set_facts(
     )
 
 
-def over_since(cur: Any, env: Environment, found: Found) -> bool:
-    """Whether it was over after what tells of it now, such as a check that ran again."""
+def last_end(cur: Any, env: Environment, found: Found) -> datetime | None:
+    """When the same thing was over the last time."""
     cur.execute(
-        "SELECT 1 FROM phlo.problem WHERE env=%s AND kind=%s AND about=%s AND ended_at>=%s LIMIT 1",
-        (env, found.kind, found.about, found.last_at),
+        "SELECT max(ended_at) FROM phlo.problem WHERE env=%s AND kind=%s AND about=%s",
+        (env, found.kind, found.about),
     )
-    return cur.fetchone() is not None
+    return cur.fetchone()[0]
 
 
 def set_issue(cur: Any, env: Environment, problem_id: str, issue: Mapping[str, Any]) -> None:

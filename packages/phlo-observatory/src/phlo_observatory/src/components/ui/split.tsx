@@ -4,6 +4,7 @@ import { ArrowDownIcon, ArrowLeftIcon, ArrowUpIcon, XIcon } from 'lucide-react'
 import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { ActionGroup } from '@/components/ui/action-group'
+import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Heading } from '@/components/ui/heading'
 import { ResizeLine } from '@/components/ui/resize'
@@ -224,6 +225,7 @@ export function PickLine({
   mark,
   title,
   marks,
+  who,
   when,
   picked,
   onPick,
@@ -233,6 +235,8 @@ export function PickLine({
   title: string
   /** How it went lately. */
   marks?: React.ReactNode
+  /** Who is on it. Null keeps their place in a list where others have someone. */
+  who?: { name: string; initials: string; you: boolean } | null
   when?: React.ReactNode
   picked: boolean
   onPick: () => void
@@ -256,6 +260,15 @@ export function PickLine({
           {title}
         </RowButton>
         {marks}
+        {who ? (
+          <Avatar
+            initials={who.initials}
+            tone={who.you ? 'dark' : 'teal'}
+            title={`${who.name} ${who.you ? 'are' : 'is'} on it`}
+          />
+        ) : who === null ? (
+          <span className="size-5 shrink-0" />
+        ) : null}
         {when ? (
           <span className="min-w-12 shrink-0 text-right text-[12.5px] text-muted-foreground tabular-nums">
             {when}

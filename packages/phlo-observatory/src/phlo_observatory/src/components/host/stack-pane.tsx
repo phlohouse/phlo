@@ -142,7 +142,9 @@ function WhatComes({ here, stack }: { here: Stack; stack: Stack }) {
             'Older versions of each table. The old stack keeps them until you delete it.',
             ...(here.containers === stack.containers
               ? []
-              : ['Incidents, query history and the settings of these pages']),
+              : [
+                  'Notes about problems, query history and the settings of these pages',
+                ]),
           ]}
         />
       </Block>

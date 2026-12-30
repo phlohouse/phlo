@@ -33,7 +33,6 @@ const whole = {
   terminal: '/terminal',
   runs: '/runs',
   checked_first: '/checked-first',
-  incidents: '/incidents',
   jobs: '/jobs',
   logs: '/logs',
   services: '/services',
@@ -68,12 +67,6 @@ const at = {
     linkOptions({ to: '/runs/$runId', params: { runId: of }, search }),
   changes: (of: string, search: Look) =>
     linkOptions({ to: '/changes/$changeId', params: { changeId: of }, search }),
-  incidents: (of: string, search: Look) =>
-    linkOptions({
-      to: '/incidents/$incidentId',
-      params: { incidentId: of },
-      search,
-    }),
   jobs: (of: string, search: Look) =>
     linkOptions({ to: '/jobs/$jobName', params: { jobName: of }, search }),
 }
