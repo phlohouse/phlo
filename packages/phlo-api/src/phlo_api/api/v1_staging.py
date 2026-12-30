@@ -300,8 +300,16 @@ async def _signed_release_tag(prod: Path, state: dict[str, Any], signature_id: s
     return tag
 
 
+def _leaves_the_project(root: Path, value: str) -> bool:
+    """Whether a changed file is reached through a link, or lies outside the project."""
+    path = root / value
+    return not path.resolve(strict=False).is_relative_to(root) or any(
+        parent.is_symlink() for parent in [path, *path.parents] if parent != root
+    )
+
+
 async def _state() -> dict[str, Any]:
-    prod, staging, prod_ref, staging_ref, location = _configured()
+    prod, staging, prod_ref, staging_ref, location = await asyncio.to_thread(_configured)
     (
         prod_common,
         staging_common,
@@ -348,10 +356,7 @@ async def _state() -> dict[str, Any]:
                 422, f"Staging changes a file that may not go live from here: {value}"
             )
         for root in (prod, staging):
-            path = root / value
-            if not path.resolve(strict=False).is_relative_to(root) or any(
-                parent.is_symlink() for parent in [path, *path.parents] if parent != root
-            ):
+            if await asyncio.to_thread(_leaves_the_project, root, value):
                 raise HTTPException(
                     422,
                     "Staging holds a link, or a path outside the project, which cannot go live from here.",
@@ -722,7 +727,7 @@ async def resync(
     auth = require_scope(request, "lakehouse:operate")
     _promotion_target(request, env)
     branches = require_branches("move")
-    _, _, prod_ref, staging_ref, _ = _configured()
+    _, _, prod_ref, staging_ref, _ = await asyncio.to_thread(_configured)
     target = _operation_target(
         auth["subject"], "staging.resync", payload.model_dump(), idempotency_key
     )
@@ -802,7 +807,7 @@ async def promote(
         )
         from phlo_api.api import v1_admin_identity
 
-        prod, _, _, _, location = _configured()
+        prod, _, _, _, location = await asyncio.to_thread(_configured)
         async with _PROMOTION_LOCK:
             with before_change():
                 if (await _state())["candidate_id"] != payload.candidate_id:
