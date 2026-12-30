@@ -62,16 +62,30 @@ def _moves(kwargs: Mapping[str, Any]) -> bool:
     return not kwargs.get("check")
 
 
-@click.group("use", cls=PhloGroup)
+class _PlacesGroup(PhloGroup):
+    """The places phlo knows itself, and the services that the installed table stores add."""
+
+    # By name, asked each time: storage.py sets it.
+    service_commands: Callable[[], Mapping[str, click.Command]] = staticmethod(dict)
+
+    def list_commands(self, ctx: click.Context) -> list[str]:
+        return sorted({*super().list_commands(ctx), *self.service_commands()})
+
+    def get_command(self, ctx: click.Context, cmd_name: str) -> click.Command | None:
+        known = super().get_command(ctx, cmd_name)
+        return known if known is not None else self.service_commands().get(cmd_name)
+
+
+@click.group("use", cls=_PlacesGroup)
 def use_group() -> None:
     """Choose where the files of the tables are, and their catalogue.
 
-    The files are in the project or in a bucket. MotherDuck can keep the catalogue. The
-    tables stay the same, with their history, and nothing at the old place is deleted.
+    The files are in the project or in a bucket. Some table stores can also keep their
+    catalogue at a service, which is then a command here too. The tables stay the same,
+    with their history, and nothing at the old place is deleted.
 
     Examples:
         phlo storage use r2
-        phlo storage use motherduck
         phlo storage use here
     """
 

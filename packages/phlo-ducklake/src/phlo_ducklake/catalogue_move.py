@@ -14,7 +14,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
-from phlo.capabilities.interfaces import CatalogueHome, CatalogueMoveError, HostedCatalogue
+from phlo.capabilities.interfaces import (
+    CatalogueHome,
+    CatalogueMoveError,
+    CatalogueService,
+    HostedCatalogue,
+)
 from phlo.config.env import use_project_root
 from phlo.config.project_database import project_database_url, project_has_database
 from phlo.config.secrets import MissingSecretError
@@ -40,6 +45,19 @@ from phlo_ducklake.settings import DuckLakeSettings
 logger = get_logger(__name__)
 
 MOTHERDUCK = "motherduck"
+SERVICES = (
+    CatalogueService(
+        name=MOTHERDUCK,
+        title="MotherDuck",
+        token_help="Make one with read and write access in MotherDuck, under Settings > Access tokens.",
+        token_url="https://app.motherduck.com/settings/tokens",
+        changes=(
+            "Queries take some seconds longer, and loads of small tables several times as long, "
+            "because phlo asks MotherDuck at each step.",
+        ),
+        stays=("DuckDB answers on this computer, as before.",),
+    ),
+)
 _DATABASE_NAME = re.compile(r"[a-z][a-z0-9_]{0,62}")
 
 

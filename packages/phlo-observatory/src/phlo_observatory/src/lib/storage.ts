@@ -2,7 +2,12 @@
 import { size } from '@/lib/table-facts'
 import { counted } from '@/lib/words'
 import type { HostChange } from '@/components/host/change-dialog'
-import type { Place, Storage, TableSize } from '@/lib/data/api/storage'
+import type {
+  CatalogueService,
+  Place,
+  Storage,
+  TableSize,
+} from '@/lib/data/api/storage'
 
 export type Lake = Extract<Storage['lake'], { problem: null }>
 
@@ -90,35 +95,41 @@ export function tidying(
   }
 }
 
-export type MotherDuckForm = {
+export type CatalogueForm = {
   database: string
   token: string
   shareKeys: boolean
 }
 
-/** Whether enough is filled in to try MotherDuck. */
-export const canTryMotherDuck = ({ database, token }: MotherDuckForm) =>
+/** Whether enough is filled in to try the service. */
+export const canTryService = ({ database, token }: CatalogueForm) =>
   token !== '' && !/\s/.test(token) && /^([a-z][a-z0-9_]*)?$/.test(database)
 
 /**
- * Keeping the catalogue in MotherDuck. `there` is the database it is in already,
+ * Keeping the catalogue at a service. `there` is the database it is in already,
  * where only the token and the keys are new.
  */
-export function usingMotherDuck(
-  { database, token, shareKeys }: MotherDuckForm,
+export function usingService(
+  { name, title, changes, stays }: CatalogueService,
+  { database, token, shareKeys }: CatalogueForm,
   there: string | null,
 ): HostChange {
   const keys = shareKeys
     ? 'It gets the keys of the bucket too, so that it can read the tables itself.'
     : 'It does not get the keys of the bucket, so it cannot read the tables itself.'
   const command = [
-    'phlo storage use motherduck',
+    `phlo storage use ${name}`,
     ...(database ? [`--database ${database}`] : []),
     ...(shareKeys ? [] : ['--keep-keys']),
   ].join(' ')
   const shared = {
-    kind: 'storage.use.motherduck',
-    details: { database: database || null, token, share_keys: shareKeys },
+    kind: 'storage.use.catalogue',
+    details: {
+      service: name,
+      database: database || null,
+      token,
+      share_keys: shareKeys,
+    },
     command,
   }
   if (there)
@@ -128,8 +139,8 @@ export function usingMotherDuck(
       changes: [
         'phlo tries the token first. If that does not work, nothing changes.',
         shareKeys
-          ? 'MotherDuck gets the keys of the bucket as they are now.'
-          : 'MotherDuck gets no new keys of the bucket.',
+          ? `${title} gets the keys of the bucket as they are now.`
+          : `${title} gets no new keys of the bucket.`,
         pauseForCatalogue,
       ],
       stays: ['Every table, with its rows and its history.'],
@@ -139,21 +150,21 @@ export function usingMotherDuck(
     }
   return {
     ...shared,
-    title: 'Keep the catalogue in MotherDuck',
+    title: `Keep the catalogue in ${title}`,
     changes: [
       'phlo tries the token first. If that does not work, nothing changes.',
-      `MotherDuck gets the names, columns and history of the tables. ${keys}`,
+      `${title} gets the names, columns and history of the tables. ${keys}`,
       pauseForCatalogue,
-      'Queries take some seconds longer, and loads of small tables several times as long, because phlo asks MotherDuck at each step.',
+      ...changes,
     ],
     stays: [
       'Every table, with its rows and its history.',
       'The files, in your bucket.',
-      'DuckDB answers on this computer, as before.',
+      ...stays,
     ],
     action: 'Try it and move the catalogue',
     doing: 'Moving the catalogue',
-    done: 'The catalogue is in MotherDuck.',
+    done: `The catalogue is in ${title}.`,
   }
 }
 
@@ -161,21 +172,24 @@ const pauseForCatalogue =
   'Loads stop meanwhile, and these pages lose their data for a moment.'
 
 /** Bringing the catalogue back from `there` into the project. */
-export const leavingMotherDuck = (there: string): HostChange => ({
-  kind: 'storage.use.motherduck.back',
-  details: {},
+export const leavingService = (
+  { name, title }: CatalogueService,
+  there: string,
+): HostChange => ({
+  kind: 'storage.use.catalogue.back',
+  details: { service: name },
   title: 'Bring the catalogue back',
   changes: [
     'The catalogue goes back into the project, with what changed since.',
-    'MotherDuck loses the keys of the bucket, and phlo forgets the token.',
+    `${title} loses the keys of the bucket, and phlo forgets the token.`,
     pauseForCatalogue,
   ],
   stays: [
     'Every table, with its rows and its history.',
     'The files, in your bucket.',
-    `The database ${there} in MotherDuck. Nothing uses it any more.`,
+    `The database ${there} in ${title}. Nothing uses it any more.`,
   ],
-  command: 'phlo storage use motherduck --back',
+  command: `phlo storage use ${name} --back`,
   action: 'Bring it back',
   doing: 'Bringing the catalogue back',
   done: 'The catalogue is in the project again.',

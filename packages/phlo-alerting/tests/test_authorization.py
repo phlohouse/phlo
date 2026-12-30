@@ -48,5 +48,6 @@ class TestAlertingSurfaceAdapter:
             "alerts.test",
             "alerts.list",
             "alerts.status",
+            "alerts.places",
         }
         assert all_alerting == READ_COMMANDS

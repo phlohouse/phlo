@@ -38,6 +38,17 @@ const placeSchema = z.object({
 })
 export type Place = z.infer<typeof placeSchema>
 
+const catalogueServiceSchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  token_help: z.string(),
+  token_url: z.string().nullable(),
+  // What keeping the catalogue there makes different, and what it leaves alone.
+  changes: z.array(z.string()),
+  stays: z.array(z.string()),
+})
+export type CatalogueService = z.infer<typeof catalogueServiceSchema>
+
 const storageSchema = z.object({
   disk: z.object({
     total_bytes: z.number(),
@@ -55,6 +66,8 @@ const storageSchema = z.object({
     .object({
       service: z.string().nullable(),
       database: z.string().nullable(),
+      // Those that could keep it, as the table store says.
+      services: z.array(catalogueServiceSchema),
     })
     .nullable(),
   // Why there are no tables to show, or the tables.

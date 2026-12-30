@@ -1,4 +1,4 @@
-"""`phlo storage use motherduck` moves the catalogue in an order that a failure cannot spoil."""
+"""`phlo storage use SERVICE` moves the catalogue in an order that a failure cannot spoil."""
 
 from __future__ import annotations
 
@@ -9,15 +9,27 @@ import pytest
 import yaml
 from click.testing import CliRunner, Result
 
-from phlo.capabilities.interfaces import CatalogueHome, CatalogueMoveError, HostedCatalogue
-from phlo.cli.commands import storage, storage_use_motherduck
+from phlo.capabilities.interfaces import (
+    CatalogueHome,
+    CatalogueMoveError,
+    CatalogueService,
+    HostedCatalogue,
+)
+from phlo.cli.commands import storage, storage_use_catalogue
 from phlo.config.project_secrets import read_project_secrets, update_project_secrets
 
-THERE = "the MotherDuck database shop"
+THERE = "the Attic database shop"
+# One that no package of phlo has.
+ATTIC = CatalogueService(
+    name="attic",
+    title="The Attic",
+    token_help="Ask in the attic.",
+    changes=("Queries climb the stairs.",),
+)
 
 
 class Store:
-    """A table store whose catalogue MotherDuck can keep."""
+    """A table store whose catalogue The Attic can keep."""
 
     def __init__(self) -> None:
         self.happened: list[str] = []
@@ -31,12 +43,15 @@ class Store:
         if what in self.fails:
             raise self.fails[what]
 
+    def catalogue_services(self) -> tuple[CatalogueService, ...]:
+        return (ATTIC,)
+
     def catalogue_home(self) -> CatalogueHome | None:
         return self.home
 
     def plan_catalogue_move(self, to: HostedCatalogue | None) -> Store:
         self.asked = to
-        self.settings = {"LAKE_CATALOGUE": f"motherduck:{to.database}" if to else None}
+        self.settings = {"LAKE_CATALOGUE": f"attic:{to.database}" if to else None}
         self.secrets = {"LAKE_TOKEN": to.token if to else None}
         if to is None:
             self.source, self.target = self.target, self.source
@@ -69,14 +84,15 @@ def store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Store:
         "env": {"OTHER": 1},
     }
     (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
-    monkeypatch.setattr(storage_use_motherduck, "table_store", lambda: ("ducklake", found))
+    monkeypatch.setattr(storage_use_catalogue, "table_store", lambda: ("loft", found))
+    monkeypatch.setattr(storage_use_catalogue, "_movable_stores", lambda: {"loft": found})
     for name in ("LAKE_CATALOGUE", "LAKE_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     return found
 
 
 def _use(*words: str, typed: str = "the-token\n") -> Result:
-    return CliRunner().invoke(storage.storage_group, ["use", "motherduck", *words], input=typed)
+    return CliRunner().invoke(storage.storage_group, ["use", "attic", *words], input=typed)
 
 
 def _settings() -> dict[str, object]:
@@ -91,8 +107,8 @@ def test_the_settings_change_once_every_table_was_read_there(store: Store) -> No
     result = _use("--stdin", "--yes", "--json")
     assert result.exit_code == 0, result.output
     assert store.happened == ["check", "copy", "read", "finish"]
-    assert store.asked == HostedCatalogue("motherduck", "my_shop", "the-token", share_files=True)
-    assert _settings() == {"OTHER": 1, "LAKE_CATALOGUE": "motherduck:my_shop"}
+    assert store.asked == HostedCatalogue("attic", "my_shop", "the-token", share_files=True)
+    assert _settings() == {"OTHER": 1, "LAKE_CATALOGUE": "attic:my_shop"}
     assert _secrets() == {"LAKE_TOKEN": "the-token"}
     data = json.loads(result.stdout)["data"]
     assert (data["moved"], data["to"], data["tables"]) == (True, THERE, 7)
@@ -102,8 +118,9 @@ def test_the_settings_change_once_every_table_was_read_there(store: Store) -> No
     assert (store.asked, _settings(), _secrets()) == (None, {"OTHER": 1}, {})
 
 
-def test_it_says_what_motherduck_gets_before_it_asks(store: Store) -> None:
+def test_it_says_what_the_service_gets_before_it_asks(store: Store) -> None:
     shared = _use("--stdin")
+    assert "Queries climb the stairs." in shared.output
     assert "and the bucket's keys" in shared.output and "--yes" in shared.output
     assert "bucket's keys" not in _use("--stdin", "--keep-keys").output
     assert store.asked is not None and not store.asked.share_files
@@ -111,7 +128,7 @@ def test_it_says_what_motherduck_gets_before_it_asks(store: Store) -> None:
 
 
 def test_a_new_token_is_for_the_database_that_is_used(store: Store) -> None:
-    store.home = CatalogueHome("motherduck", "other_name", "there")
+    store.home = CatalogueHome("attic", "other_name", "there")
     assert _use("--stdin", "--check").exit_code == 0
     assert store.asked is not None and store.asked.database == "other_name"
 
@@ -119,7 +136,7 @@ def test_a_new_token_is_for_the_database_that_is_used(store: Store) -> None:
 def test_a_check_moves_nothing(store: Store) -> None:
     result = _use("--stdin", "--check", "--database", "shop")
     assert (result.exit_code, store.happened) == (0, ["check"])
-    assert "The MotherDuck database shop works. Nothing was moved." in result.output
+    assert "The Attic database shop works. Nothing was moved." in result.output
 
 
 @pytest.mark.parametrize("step", ["copy", "read"])
@@ -163,7 +180,15 @@ def test_what_is_missing_or_wrong_is_said_first(
 def test_another_table_store_says_where_it_works(
     store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(storage_use_motherduck, "table_store", lambda: ("iceberg", object()))
+    monkeypatch.setattr(storage_use_catalogue, "table_store", lambda: ("iceberg", object()))
     result = _use("--stdin", "--yes")
-    assert "the iceberg table store cannot keep its catalogue in MotherDuck" in result.output
-    assert "puddle or a pond" in result.output
+    assert "the iceberg table store cannot keep its catalogue in The Attic" in result.output
+    assert "It works with the table store loft" in result.output
+
+
+def test_each_service_of_an_installed_table_store_is_a_command(store: Store) -> None:
+    helped = CliRunner().invoke(storage.storage_group, ["use", "--help"]).output
+    assert "attic" in helped and "r2" in helped and "motherduck" not in helped
+    assert "Ask in the attic." in _use("--help").output
+    nowhere = CliRunner().invoke(storage.storage_group, ["use", "cellar"])
+    assert nowhere.exit_code != 0 and "No such command" in nowhere.output

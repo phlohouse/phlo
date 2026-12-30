@@ -81,7 +81,7 @@ def cli_docs(root: Path) -> tuple[dict[str, object], str]:
     try:
         import click
 
-        from phlo.cli.commands.commands import describe_commands
+        from phlo.cli.commands.commands import commands_of, describe_commands
         from phlo.cli.contract import GlobalOption
         from phlo.cli.main import cli
     except Exception as exc:
@@ -98,9 +98,8 @@ def cli_docs(root: Path) -> tuple[dict[str, object], str]:
         owner = distributions.get(module.partition(".")[0], [owner])[0]
         concrete[" ".join(path)] = command
         owners[" ".join(path)] = owner
-        for name, child in sorted(getattr(command, "commands", {}).items()):
-            if not child.hidden:
-                visit(child, [*path, name], owner)
+        for name, child in commands_of(command) if isinstance(command, click.Group) else ():
+            visit(child, [*path, name], owner)
 
     visit(cli, ["phlo"], "phlo")
     for command in commands:

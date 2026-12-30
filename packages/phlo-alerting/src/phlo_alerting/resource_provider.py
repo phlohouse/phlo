@@ -83,11 +83,12 @@ class AlertingResourceProvider(ResourceProviderPlugin):
         )
 
         return [
+            # In the order that Observatory offers them.
             AlertDestinationSpec(name="observatory", provider=ObservatoryDestination()),
-            AlertDestinationSpec(name="webhook", provider=WebhookDestination()),
             AlertDestinationSpec(name="slack", provider=SlackDestination()),
-            AlertDestinationSpec(name="pagerduty", provider=PagerDutyDestination()),
             AlertDestinationSpec(name="email", provider=EmailDestination()),
+            AlertDestinationSpec(name="pagerduty", provider=PagerDutyDestination()),
+            AlertDestinationSpec(name="webhook", provider=WebhookDestination()),
         ]
 
     def get_alert_sources(self) -> list[AlertSourceSpec]:

@@ -2,9 +2,9 @@
 import * as React from 'react'
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { z } from 'zod'
+import { CatalogueServiceDialog } from '@/components/host/catalogue-service'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { FilesMoveDialog } from '@/components/host/files-move'
-import { MotherDuckDialog } from '@/components/host/motherduck'
 import { ListTop } from '@/components/host/list-top'
 import { NotSeen } from '@/components/host/not-seen'
 import { PlacePane, TablePane } from '@/components/host/storage-pane'
@@ -41,7 +41,12 @@ import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, number } from '@/lib/words'
 import type { Lake } from '@/lib/storage'
-import type { Place, Storage, TableSize } from '@/lib/data/api/storage'
+import type {
+  CatalogueService,
+  Place,
+  Storage,
+  TableSize,
+} from '@/lib/data/api/storage'
 import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/storage')({
@@ -120,7 +125,7 @@ function StoragePage() {
 }
 
 /** The tables to tidy, or the files or the catalogue of all of them, which can move. */
-type Asked = Array<TableSize> | 'files' | 'catalogue'
+type Asked = Array<TableSize> | 'files' | CatalogueService
 
 function AskedDialog({
   asked,
@@ -136,9 +141,10 @@ function AskedDialog({
   const lake = lakeOf(found)
   if (asked === 'files')
     return found.home ? <FilesMoveDialog home={found.home} {...common} /> : null
-  if (asked === 'catalogue')
+  if ('title' in asked)
     return found.home && found.catalogue ? (
-      <MotherDuckDialog
+      <CatalogueServiceDialog
+        service={asked}
         there={found.catalogue.database}
         inBucket={!found.home.in_project}
         {...common}
@@ -147,13 +153,19 @@ function AskedDialog({
   return lake ? <TidyDialog tables={asked} lake={lake} {...common} /> : null
 }
 
-function facts({ disk, home, catalogue }: Storage) {
+/** The service that keeps the catalogue now, if one does. */
+const keeperOf = ({ catalogue }: Storage) =>
+  catalogue?.services.find(({ name }) => name === catalogue.service)
+
+function facts(found: Storage) {
+  const { disk, home, catalogue } = found
+  const keeper = keeperOf(found)
   const files = home?.in_project ? home.place : home?.url
   return [
     `${size(disk.free_bytes)} free of ${size(disk.total_bytes)}`,
     ...(files ? [`Table files in ${files}`] : []),
-    ...(catalogue?.database
-      ? [`Catalogue in MotherDuck, as ${catalogue.database}`]
+    ...(keeper && catalogue?.database
+      ? [`Catalogue in ${keeper.title}, as ${catalogue.database}`]
       : []),
   ].join(' · ')
 }
@@ -167,10 +179,12 @@ function Header({
   found: Storage | null
   helperRuns: boolean
   onTidy: (tables: Array<TableSize>) => void
-  onAsk: (what: 'files' | 'catalogue') => void
+  onAsk: (what: 'files' | CatalogueService) => void
 }) {
   const home = found?.home
-  const inMotherDuck = found?.catalogue?.database
+  const keeper = found ? keeperOf(found) : undefined
+  // Files that a service reads stay in their bucket.
+  const services = keeper ? [keeper] : (found?.catalogue?.services ?? [])
   const untidy = (lakeOf(found)?.tables ?? []).filter(isUntidy)
   return (
     <PageHeader
@@ -178,16 +192,20 @@ function Header({
       meta={found ? facts(found) : undefined}
       actions={
         <>
-          {home && !inMotherDuck ? (
+          {home && !keeper ? (
             <Button variant="outline" onClick={() => onAsk('files')}>
               Move the files
             </Button>
           ) : null}
-          {found?.catalogue ? (
-            <Button variant="outline" onClick={() => onAsk('catalogue')}>
-              {inMotherDuck ? 'MotherDuck' : 'Use MotherDuck'}
+          {services.map((service) => (
+            <Button
+              key={service.name}
+              variant="outline"
+              onClick={() => onAsk(service)}
+            >
+              {keeper ? service.title : `Use ${service.title}`}
             </Button>
-          ) : null}
+          ))}
           {untidy.length ? (
             <Button disabled={!helperRuns} onClick={() => onTidy(untidy)}>
               Tidy {counted(untidy.length, 'table')}

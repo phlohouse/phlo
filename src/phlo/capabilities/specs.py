@@ -692,6 +692,7 @@ class SecretBackendSpec:
     """Secret backend capability: keeps a project's secrets in a secret manager.
 
     ``name`` is the value of ``secrets.provider`` in phlo.yaml that selects it.
+    ``metadata["compatible"]`` lists the vaults it works with, as people call them.
     """
 
     name: str

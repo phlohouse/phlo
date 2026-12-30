@@ -205,6 +205,7 @@ def test_an_open_try_keeps_the_catalogue_here(tmp_path: Path) -> None:
 def test_a_move_says_what_it_would_set_and_what_is_secret(tmp_path: Path) -> None:
     store = DuckLakeResource(_settings(tmp_path, **IN_BUCKET))
     assert isinstance(store, MovableCatalogueStore)
+    assert [service.name for service in store.catalogue_services()] == [TO_SHOP.service]
     assert store.catalogue_home() is None
     move = store.plan_catalogue_move(TO_SHOP)
     assert (move.source, move.target) == (
