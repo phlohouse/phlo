@@ -50,7 +50,7 @@ without runner starvation:
 
 - Every job waits for a runner of its own, so each link in a chain of jobs adds
   one queue wait. `pr / required` waits for at most three in a row, and a test
-  holds it there. Every lane waits for `pr / changed lanes`, so that job only
+  holds it there. The test lanes wait for `pr / changed lanes`, so that job only
   selects them; commit identity and introduced dependency risk run beside it in
   `pr / commits and dependencies`. Workflow checks share `quality / source and file contracts`.
 - Pull requests run unit tests for only the affected packages and their reverse
