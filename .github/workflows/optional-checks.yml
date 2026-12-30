@@ -236,8 +236,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read
+      # Starts the repair.
+      actions: write
       issues: write
+      # Sees whether a repair is open already.
+      pull-requests: read
     env:
       # A job that ran out of time counts as cancelled.
       RED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
@@ -260,3 +263,19 @@ jobs:
           outcome: ${{ env.RED == 'true' && 'red' || 'green' }}
           details: ${{ steps.details.outputs.details }}
           github-token: ${{ github.token }}
+      - name: See whether this run broke something new
+        id: repair
+        if: env.RED == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/main_checks.py repair >> "$GITHUB_OUTPUT"
+      # The agent opens at most one draft pull request, which somebody still reviews.
+      - name: Ask the agent for a repair
+        if: steps.repair.outputs.repair == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh workflow run agent-maintenance.yml --repo "$GITHUB_REPOSITORY" --ref main
+          --field scope=repair --field run="$GITHUB_RUN_ID"

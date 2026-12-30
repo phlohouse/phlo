@@ -8,9 +8,11 @@ plan (`opencode-go/deepseek-v4.1-flash`).
 | --- | --- | --- |
 | `agent-review.yml` | A pull request is opened, reopened or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request; one triage comment and labels per issue; a reply, and a title or description change when asked |
 | `agent-maintenance.yml` | Mondays 07:30 UTC, or a manual run with scope `all` or `security` | At most one draft pull request on an `agent/*` branch, or one issue |
+| `agent-maintenance.yml`, scope `repair` | The slow checks on `main` fail in a job that passed or did not run the time before | At most one draft pull request on an `agent/repair-*` branch, which runs the slow checks |
 
 The agent's instructions are the skills in `.agents/skills/`:
-`phlo-reviewing-github-events`, `phlo-upstream-sync` and `phlo-repo-health`.
+`phlo-reviewing-github-events`, `phlo-upstream-sync`, `phlo-repo-health` and
+`phlo-repair-main`.
 Any tool that reads `AGENTS.md` and `.agents/skills/` can run them locally.
 
 ## Trust boundary
@@ -37,7 +39,11 @@ writes:
   A separate publish job applies that patch to a clean checkout and runs the
   default branch's `scripts/agent_github.py`, which refuses changes under
   `.github/`, `.agents/`, `.devcontainer/` and `security/`, more than 50
-  files, and a new draft while an `agent/*` draft is still open.
+  files, and a new draft while an `agent/*` draft is still open. A repair and
+  the weekly draft do not wait for each other.
+- A repair reads the failed jobs' logs and the titles of the merges from files
+  that an earlier step wrote. Its draft is a proposal: a person or a thread
+  reviews it, marks it ready and merges it.
 - Comments only start a run when they begin with `@phlo-agent` and come from
   an owner, member or collaborator. Pull requests from forks are skipped.
 

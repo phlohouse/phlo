@@ -251,10 +251,40 @@ def test_maintenance_opens_one_issue_and_never_a_second_draft(tmp_path, monkeypa
 
     result["kind"] = "pull_request"
     (tmp_path / "result.json").write_text(json.dumps(result))
-    github = FakeGitHub(pulls=[{"head": {"ref": "agent/older-fix-202612010000"}}])
+    github = FakeGitHub(
+        pulls=[{"head": {"ref": "agent/older-fix-202612010000", "repo": {"full_name": "o/r"}}}]
+    )
     monkeypatch.setattr(agent, "api", github)
     with pytest.raises(agent.AgentOutputError, match="already open"):
         agent.publish_maintenance("o/r", "t", tmp_path, tmp_path)
+
+
+def test_a_repair_opens_a_draft_that_runs_the_slow_checks(tmp_path, monkeypatch) -> None:
+    result = {"kind": "pull_request", "title": "fix(course): wait for Trino", "body": "Evidence."}
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    pulls = [
+        {"head": {"ref": "agent/fix-deps-202612010000", "repo": {"full_name": "o/r"}}}
+    ]  # the weekly draft
+    github = FakeGitHub(pulls=pulls)
+    monkeypatch.setattr(agent, "api", github)
+    monkeypatch.setattr(agent, "apply_changes", lambda *_: ["src/phlo/x.py"])
+    monkeypatch.setattr(agent.subprocess, "run", lambda *_, **__: None)
+    agent.publish_maintenance("o/r", "t", tmp_path, tmp_path, repair=True)
+    opened, labelled = github.writes()
+    assert "agent/repair-fix-course-wait-for-trino-" in str(opened)
+    assert "slow-checks" in str(labelled)
+
+    pulls[0]["head"]["ref"] = "agent/repair-older-202612010000"
+    with pytest.raises(agent.AgentOutputError, match="already open"):
+        agent.publish_maintenance("o/r", "t", tmp_path, tmp_path, repair=True)
+
+
+def test_a_run_without_a_change_says_what_it_found(tmp_path) -> None:
+    (tmp_path / "result.json").write_text(
+        json.dumps({"kind": "none", "body": "A registry failed."})
+    )
+    message = agent.publish_maintenance("o/r", "t", tmp_path, tmp_path, repair=True)
+    assert message.endswith("A registry failed.")
 
 
 def test_branch_names_are_agent_scoped_slugs() -> None:
@@ -322,7 +352,11 @@ def test_the_client_id_may_be_a_variable_or_a_secret(name) -> None:
 def test_maintenance_agent_job_cannot_write_and_publish_runs_only_trusted_code() -> None:
     """The agent may rewrite anything in its checkout, so nothing from it runs with a token."""
     jobs = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())["jobs"]
-    assert jobs["agent"]["permissions"] == {"contents": "read", "id-token": "write"}
+    assert jobs["agent"]["permissions"] == {
+        "contents": "read",
+        "actions": "read",
+        "id-token": "write",
+    }
     steps = jobs["agent"]["steps"]
     after = steps[[step.get("name") for step in steps].index("Run the agent") + 1 :]
     for step in after:

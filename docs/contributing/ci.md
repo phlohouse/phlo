@@ -94,6 +94,9 @@ Merge when `pr / required` passes; turn on auto-merge when you open the pull req
 - A red run opens the issue `ci: main is broken`, or comments on it, with the failed
   jobs and the merges since the last green run. Fix it or revert the merge at once.
   The next green run closes the issue.
+  When a job fails that did not fail the time before, the
+  [maintenance agent](agent-automation.md) also gets its log, and may open a draft
+  pull request with a fix. Review that like any other: it is a proposal.
 
 To run the same lanes before a risky change merges, add the label `slow-checks` to
 its pull request and wait for them before you turn on auto-merge. They start once

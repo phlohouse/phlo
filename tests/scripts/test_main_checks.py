@@ -143,11 +143,97 @@ def test_main_runs_one_at_a_time_and_every_lane_is_reported() -> None:
     assert set(report["needs"]) == set(jobs) - {"report"}
     assert report["if"] == "${{ !cancelled() && github.event_name == 'push' }}"
     # Without the details, the issue still opens.
-    details, issue = report["steps"][1:]
+    details, issue = report["steps"][1:3]
     assert details["continue-on-error"] is True
     assert issue["uses"] == "./.github/actions/report-red-run"
     for result in ("failure", "cancelled"):
         assert f"contains(needs.*.result, '{result}')" in report["env"]["RED"]
+
+
+def _broken(*names: str) -> list[dict]:
+    return [{"name": name, "conclusion": "failure"} for name in names]
+
+
+@pytest.mark.parametrize(
+    "before,now,expected",
+    [
+        (_broken(), _broken("wap / dagster"), ["wap / dagster"]),
+        # It failed after the merge before too, and was asked for then.
+        (_broken("wap / dagster"), _broken("wap / dagster"), []),
+        (_broken("wap / dagster"), _broken("wap / dagster", "course / all"), ["course / all"]),
+    ],
+)
+def test_a_repair_is_for_what_a_run_broke_itself(monkeypatch, before, now, expected) -> None:
+    runs = {"success": [_run(2, "success")], "failure": [_run(3, "failure"), _run(9, "failure")]}
+    monkeypatch.setattr(
+        main_checks.github,
+        "api",
+        lambda path: {"workflow_runs": runs[path.split("&status=")[1].split("&")[0]]},
+    )
+    monkeypatch.setattr(main_checks, "_jobs", lambda run_id: {3: before, 5: now}[run_id])
+    assert main_checks.newly_failed(5) == expected
+
+
+def test_no_second_repair_while_one_waits_for_review(monkeypatch) -> None:
+    head = {"ref": "agent/repair-fix-course-202612301200"}
+    head["repo"] = {"full_name": main_checks.github.REPOSITORY}
+    pulls = [{"head": head}]
+    monkeypatch.setattr(main_checks.github, "pages", lambda *_: pulls)
+    monkeypatch.setattr(main_checks, "newly_failed", lambda _: ["wap / dagster"])
+    assert not main_checks.needs_repair(5)
+    # A fork can give its branch any name, and a deleted fork has no repository.
+    for repository in ({"full_name": "someone/phlo"}, None):
+        pulls.append({"head": {**head, "repo": repository}})
+    head["ref"] = "agent/fix-deps-202612301200"  # the weekly draft
+    assert main_checks.needs_repair(5)
+
+
+def test_the_evidence_shows_each_log_up_to_its_first_error(monkeypatch, tmp_path) -> None:
+    log = ["setting up", "the cause", "##[error]exit code 1", "tidying up", "##[error]later"]
+    monkeypatch.setattr(main_checks.github, "api", lambda _: {"head_sha": "abc"})
+    monkeypatch.setattr(main_checks, "last_green", lambda _: (1, "base"))
+    monkeypatch.setattr(main_checks, "red_run_details", lambda *_: "Failed jobs: one")
+    monkeypatch.setattr(
+        main_checks, "_jobs", lambda _: [{"id": 7, "name": "course / all", "conclusion": "failure"}]
+    )
+    raw = "\n".join(f"2026-12-30T15:00:00.1234567Z {line}" for line in log).encode()
+    monkeypatch.setattr(
+        main_checks.subprocess,
+        "run",
+        lambda command, **_: subprocess.CompletedProcess(command, 0, stdout=b"\xef\xbb\xbf" + raw),
+    )
+    main_checks.write_evidence(5, tmp_path)
+    assert (tmp_path / "logs/7.log").read_text().splitlines() == log
+    shown = (tmp_path / "context.md").read_text().split("~~~~~~~~")[1]
+    assert shown.strip().splitlines() == log[:3]
+
+
+def test_a_red_run_asks_for_a_repair_only_after_the_issue_is_open() -> None:
+    steps = OPTIONAL["jobs"]["report"]["steps"]
+    issue, check, start = steps[2:]
+    assert issue["uses"].endswith("report-red-run")
+    assert check["continue-on-error"] is start["continue-on-error"] is True
+    assert start["if"] == "steps.repair.outputs.repair == 'true'"
+    assert "agent-maintenance.yml" in start["run"]
+    maintenance = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())
+    inputs = maintenance[True]["workflow_dispatch"]["inputs"]
+    permissions = OPTIONAL["jobs"]["report"]["permissions"]
+    assert permissions["actions"] == "write" and permissions["pull-requests"] == "read"
+    assert "--field scope=repair" in start["run"] and "repair" in inputs["scope"]["options"]
+    assert "--field run=" in start["run"] and "run" in inputs
+
+
+def test_main_hands_each_lane_the_commit_where_it_last_passed() -> None:
+    """Only a push to main takes this path, so no pull request would show a wrong name."""
+    jobs = OPTIONAL["jobs"]
+    (select,) = [step for step in jobs["select"]["steps"] if step.get("id") == "select"]
+    assert "main_checks.py bases" in select["run"]
+    assert "s/^bases=//p" in select["run"]
+    assert '--bases "$bases"' in select["run"]
+    assert jobs["select"]["outputs"]["bases"] == "${{ steps.select.outputs.bases }}"
+    for lane in ("wap-matrix", "live-packages"):
+        assert f"['{lane}']" in jobs[lane]["with"]["base"]
+        assert lane in main_checks.LANE_PATHS
 
 
 def test_a_run_on_main_does_not_stop_nightly_or_a_release() -> None:

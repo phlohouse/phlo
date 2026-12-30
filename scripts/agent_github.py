@@ -42,6 +42,8 @@ DOMAIN_LABELS = frozenset(
     | {"tooling"}
 )
 PRIORITY_LABELS = frozenset({"P0", "P1", "P2", "P3"})
+REPAIR_BRANCH = "agent/repair-"
+SLOW_CHECKS_LABEL = "slow-checks"
 EXTRA_LABELS = frozenset({"ready-for-agent"})
 # Paths a maintenance run may never change: automation, policy, and git itself.
 PROTECTED_PREFIXES = (".github/", ".agents/", ".devcontainer/", ".git/", "security/")
@@ -323,15 +325,32 @@ def read_maintenance_result(directory: Path) -> dict:
     return result
 
 
-def branch_name(title: str, now: datetime) -> str:
+def branch_name(title: str, now: datetime, prefix: str = "agent/") -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].strip("-") or "maintenance"
-    return f"agent/{slug}-{now:%Y%m%d%H%M}"
+    return f"{prefix}{slug}-{now:%Y%m%d%H%M}"
 
 
-def publish_maintenance(repo: str, token: str, directory: Path, root: Path) -> str:
+def agent_branches(repo: str, pulls: list[dict]) -> list[str]:
+    """Return the branches of the agent's open drafts.
+
+    A fork can give its branch any name, so only branches in this repository count.
+    """
+    heads = [pull["head"] for pull in pulls]
+    return [
+        head["ref"]
+        for head in heads
+        # GitHub gives no repository for a fork that was deleted.
+        if head["ref"].startswith("agent/") and (head["repo"] or {}).get("full_name") == repo
+    ]
+
+
+def publish_maintenance(
+    repo: str, token: str, directory: Path, root: Path, *, repair: bool = False
+) -> str:
     result = read_maintenance_result(directory)
     if result["kind"] == "none":
-        return "The agent found nothing to publish"
+        found = str(result.get("body") or "").strip()[:MAX_COMMENT]
+        return "\n\n".join(filter(None, ["The agent found nothing to publish", found]))
     title, body = result["title"].strip(), result["body"].strip()
     if result["kind"] == "issue":
         open_issues = api("GET", f"/repos/{repo}/issues?state=open&per_page=100", token)
@@ -340,11 +359,13 @@ def publish_maintenance(repo: str, token: str, directory: Path, root: Path) -> s
         issue = api("POST", f"/repos/{repo}/issues", token, {"title": title, "body": body})
         return f"Opened issue #{issue['number']}"
     open_prs = api("GET", f"/repos/{repo}/pulls?state=open&per_page=100", token)
-    if any(pr["head"]["ref"].startswith("agent/") for pr in open_prs):
+    # A repair of main does not wait for the weekly draft, nor the other way round.
+    drafts = agent_branches(repo, open_prs)
+    if any(ref.startswith(REPAIR_BRANCH) is repair for ref in drafts):
         raise AgentOutputError("An agent draft pull request is already open; review it first")
     paths = apply_changes(root, directory / "changes.patch")
     check_changes(paths)
-    branch = branch_name(title, datetime.now(UTC))
+    branch = branch_name(title, datetime.now(UTC), REPAIR_BRANCH if repair else "agent/")
 
     def git(*args: str) -> None:
         subprocess.run(["git", *args], cwd=root, check=True)
@@ -367,6 +388,10 @@ def publish_maintenance(repo: str, token: str, directory: Path, root: Path) -> s
         token,
         {"title": title, "body": body, "head": branch, "base": "main", "draft": True},
     )
+    if repair:
+        # Runs the slow checks on the draft, since the pull request checks passed before too.
+        path = f"/repos/{repo}/issues/{pr['number']}/labels"
+        api("POST", path, token, {"labels": [SLOW_CHECKS_LABEL]})
     return f"Opened draft pull request #{pr['number']} from {branch}"
 
 
@@ -377,12 +402,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--root", type=Path, default=ROOT, help="Checkout that maintenance changes apply to"
     )
+    parser.add_argument(
+        "--repair", action="store_true", help="The maintenance run repaired a broken main"
+    )
     args = parser.parse_args(argv)
     repo = os.environ["GITHUB_REPOSITORY"]
     token = os.environ["GITHUB_TOKEN"]
     try:
         if args.command == "publish-maintenance":
-            message = publish_maintenance(repo, token, args.output, args.root)
+            message = publish_maintenance(repo, token, args.output, args.root, repair=args.repair)
         else:
             payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
             event = parse_event(os.environ["GITHUB_EVENT_NAME"], payload)

@@ -16,6 +16,7 @@ Run commands from the repository root unless the skill names another directory.
 | [phlo-reviewing-github-events](phlo-reviewing-github-events/SKILL.md) | Pull request review, issue triage, and `@phlo-agent` requests |
 | [phlo-upstream-sync](phlo-upstream-sync/SKILL.md) | Dependency advisories and upstream compatibility in scheduled maintenance |
 | [phlo-repo-health](phlo-repo-health/SKILL.md) | Grounded repository drift findings in scheduled maintenance |
+| [phlo-repair-main](phlo-repair-main/SKILL.md) | A draft fix when the slow checks break on `main` |
 
 The [contribution guide](../../CONTRIBUTING.md),
 [engineering map](../../docs/contributing/engineering-map.md), and
@@ -24,7 +25,7 @@ authoritative. Skills select and apply those contracts, rather than replace them
 Loading a skill grants no permission to publish, deploy, change shared settings,
 or mutate an existing deployment.
 
-The last three run in the [agent workflows](../../docs/contributing/agent-automation.md).
+The last four run in the [agent workflows](../../docs/contributing/agent-automation.md).
 
 ## Inspiration
 
