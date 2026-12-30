@@ -38,6 +38,20 @@ def config(tmp_path, observatory):
     )
 
 
+def test_every_page_of_the_browser_journey_exists(observatory):
+    pages = (
+        Path(__file__).resolve().parents[2]
+        / "packages/phlo-observatory/src/phlo_observatory/src/routes/_app"
+    )
+    missing = [
+        route
+        for route in observatory.ROUTES
+        if not (pages / f"{route or 'index'}.tsx").exists()
+        and not (pages / route / "index.tsx").exists()
+    ]
+    assert missing == []
+
+
 def test_private_acceptance_files_are_exclusive_and_private(tmp_path, observatory):
     path = tmp_path / "private" / "backup"
     observatory.private_file(path, "original")
