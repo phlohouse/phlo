@@ -12,6 +12,7 @@ from collections.abc import Iterator
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities import get_capability_registry
+from phlo.capabilities.model_promotion import active_model_promotion
 from phlo.capabilities.read_only_query import ReadOnlyQueryUnavailable
 from phlo.capabilities.resolver import list_capabilities, resolve_read_only_query
 from phlo.changes import records
@@ -84,7 +85,7 @@ def _of_models() -> Iterator[CapabilityPage]:
     named = [editor for editor in editors if editor.name == selected] or editors
     provider = " and ".join(sorted(editor.title for editor in named)) or None
     if editors:
-        creates = ["create"] if any(editor.creates for editor in editors) else []
+        creates = ["create"] if active_model_promotion(root) is not None else []
         yield CapabilityPage(page="models", provider=provider, actions=creates)
     # Words and metrics change the same way as models, in a project without models too.
     if editors or records.there_are_any(root):

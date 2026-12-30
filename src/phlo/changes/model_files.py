@@ -29,8 +29,6 @@ class ModelEditor:
     # What people call it, such as ``dbt``.
     title: str
     folders: tuple[Path, ...]
-    # Whether it can make a new model of a query.
-    creates: bool
 
 
 def model_editors(root: Path) -> list[ModelEditor]:
@@ -46,9 +44,7 @@ def model_editors(root: Path) -> list[ModelEditor]:
             continue
         if folders:
             title = promotion.label if promotion else entry_point.name
-            found.append(
-                ModelEditor(entry_point.name, title, folders, creates=promotion is not None)
-            )
+            found.append(ModelEditor(entry_point.name, title, folders))
     return found
 
 

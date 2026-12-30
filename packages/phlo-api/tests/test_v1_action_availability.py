@@ -1,6 +1,7 @@
 """Operation availability reflects manifest policy and local gates, never grants mutations."""
 
 import json
+from dataclasses import replace
 
 import pytest
 import security_test_support
@@ -138,7 +139,9 @@ def test_signing_says_what_someone_needs(configured, monkeypatch, asks, who, all
     assert says is None or says in signing["reason"]
 
 
-def test_staging_actions_follow_the_role(configured):
+def test_staging_actions_follow_the_role(configured, monkeypatch):
+    able = replace(MadeUpBranches(), actions=frozenset({"move"}))
+    monkeypatch.setattr(table_branches, "project_branches", lambda: able)
     for role, allowed in (("viewer", False), ("operator", True)):
         response = authenticated_client(role).get("/api/v1/action-availability?env=staging")
         actions = response.json()["actions"]
@@ -160,11 +163,14 @@ def test_branch_actions_follow_what_keeps_the_branches(configured, monkeypatch):
     assert offered["v1_branch_create"]["allowed"] is True
     assert offered["v1_branch_rebase"]["allowed"] is False
     assert offered["v1_branch_rebase"]["reason"] == "Orchard cannot do this with a branch."
+    assert offered["v1_staging_checks"]["allowed"] is True
+    assert offered["v1_staging_resync"]["reason"] == "Orchard cannot do this with a branch."
 
     monkeypatch.setattr(table_branches, "project_branches", lambda: None)
-    created = actions()["v1_branch_create"]
-    assert created["allowed"] is False
-    assert "no branches" in created["reason"]
+    for name in ("v1_branch_create", "v1_staging_checks"):
+        refused = actions()[name]
+        assert refused["allowed"] is False
+        assert "no branches" in refused["reason"]
 
 
 def test_availability_rechecks_configuration_and_never_overrides_mutation_policy(

@@ -29,6 +29,7 @@ from phlo_api.api.v1_upload_ingestion import _require_load_runtime
 from phlo_api.errors import BackendUnavailableError, UnprocessableInputError
 from phlo_api.observatory_api.observatory_pipeline_wizard import file_upload_source_kind
 from phlo_api.security_manifest import HTTP_ROUTE_MANIFEST, may_http_operation
+from phlo_api.table_branches import require_branches
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 readiness"])
@@ -229,6 +230,8 @@ def _local_prerequisites(
         require_scope(request, "project:write")
     if operation in _JOBS | _BRANCHES.keys() | _WAP | (_STAGING - {"v1_staging_promote"}):
         require_scope(request, "lakehouse:operate")
+    if operation in _STAGING:
+        require_branches("move" if operation == "v1_staging_resync" else None)
     if operation in _JOBS:
         _require_single_replica_actions()
     if operation in _BRANCHES:

@@ -12,6 +12,7 @@ import pytest
 from fastapi import HTTPException
 from phlo.capabilities import AuthPrincipal
 from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
+from phlo.capabilities.table_branches import BranchResult
 from phlo_nessie.table_branches import NessieBranches
 from test_v1_branches import _enable_branch_mutations, _passing_checks
 from test_v1_branches import branch_api as branch_api
@@ -179,6 +180,23 @@ def test_a_branch_without_commits_of_its_own_is_moved_forward(api: Api) -> None:
     )
     assert _changes(api) == ["PUT /api/v1/trees/branch/prod-feature"]
     assert api.heads() == {**HEADS, "prod-feature": "p3"}
+
+
+def test_a_provider_that_cannot_move_a_branch_is_asked_to_update_it(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[Any] = []
+
+    async def update(_self: Any, branch: Any, onto: Any, *, revisions: Any, scratch: str) -> Any:
+        asked.append((branch.name, onto.name, list(revisions)))
+        return BranchResult(succeeded=True, applied=False)
+
+    monkeypatch.setattr(NessieBranches, "actions", frozenset({"update"}))
+    monkeypatch.setattr(NessieBranches, "update", update)
+    body = _rebase(target="main", expected_target_hash="p3")
+    api.ask("POST", "/prod-feature/rebase", body)
+    assert asked == [("prod-feature", "main", [])]
+    assert _changes(api) == []
 
 
 @pytest.mark.parametrize(

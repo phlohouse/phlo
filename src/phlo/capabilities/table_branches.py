@@ -202,7 +202,8 @@ class TableBranches(Protocol):
     ) -> BranchResult:
         """Put the branch's own changes, oldest first, on top of ``onto``.
 
-        The branch changes only when all of them fit. ``scratch`` is a free name for a branch
+        With no revisions the branch only has to end where ``onto`` is. That happens with a
+        provider that cannot move a branch. The branch changes only when all of them fit. ``scratch`` is a free name for a branch
         to try them on, which is gone afterwards.
         """
         ...

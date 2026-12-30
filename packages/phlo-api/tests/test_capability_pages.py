@@ -13,6 +13,7 @@ from phlo.capabilities import (
     ReadOnlyQuerySpec,
     ReportRendererSpec,
     get_capability_registry,
+    model_promotion,
 )
 from phlo.changes import model_files, records
 
@@ -52,7 +53,8 @@ def project(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[SimpleN
         registry.clear(family)
 
     def transformers(*providers: Provider) -> None:
-        monkeypatch.setattr(model_files, "entry_points", lambda group: list(providers))
+        for module in (model_files, model_promotion):
+            monkeypatch.setattr(module, "entry_points", lambda group: list(providers))
 
     transformers()
     yield SimpleNamespace(root=tmp_path, registry=registry, transformers=transformers)
@@ -115,6 +117,14 @@ def test_a_transformer_brings_its_models_and_changes(project: SimpleNamespace) -
 
 def test_one_that_makes_no_model_of_a_query_does_not_offer_it(project: SimpleNamespace) -> None:
     project.transformers(Provider("loom", "weaves"))
+    assert _shown()["models"] == ("loom", [])
+
+
+def test_only_the_transformer_of_the_project_makes_models(
+    project: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project.transformers(Provider("loom", "weaves"), Provider("spindle", "yarns", label="Spindle"))
+    monkeypatch.setenv("PHLO_TRANSFORMATION_PROVIDER", "loom")
     assert _shown()["models"] == ("loom", [])
 
 

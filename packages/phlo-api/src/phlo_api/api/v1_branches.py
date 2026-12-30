@@ -1279,7 +1279,7 @@ async def v1_branch_rebase(
             "target_hash": target.hash,
         }
         branches = require_branches()
-        if not split.ahead:
+        if not split.ahead and "move" in branches.actions:
             await told(branches.move(source.point(), target.hash))
             return {
                 **said,
