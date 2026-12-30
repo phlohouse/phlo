@@ -6,6 +6,7 @@ of commands without an initialized .phlo directory.
 
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from phlo_clickstack.cli import clickstack_group
@@ -114,3 +115,15 @@ def test_clickstack_query_rejects_partial_phlo_directory(monkeypatch, tmp_path) 
     assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/docker-compose.yml" in result.output
     assert "Run: phlo services init" in result.output
+
+
+def test_every_public_name_of_the_package_still_resolves() -> None:
+    """Read all exported names through the package root, not only its submodules."""
+    import phlo_clickstack
+
+    assert set(phlo_clickstack.__all__) == set(phlo_clickstack._EXPORTS)
+    for name in phlo_clickstack.__all__:
+        assert getattr(phlo_clickstack, name) is not None
+        assert name in dir(phlo_clickstack)
+    with pytest.raises(AttributeError):
+        _ = phlo_clickstack.not_a_name  # type: ignore[attr-defined]  # reason: checks the miss
