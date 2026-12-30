@@ -77,9 +77,10 @@ Python checks them against the installed source by hash, so an old cache is safe
 Merge when `pr / required` passes; turn on auto-merge when you open the pull request.
 **Optional checks** (`optional-checks.yml`) then runs the slow lanes on `main`:
 
-- One run goes at a time, and only the newest merge waits for it. A run covers
-  everything merged since the last green run, so nothing is skipped, and a lane
-  that failed runs again after the next merge until it passes.
+- One run goes at a time, and only the newest merge waits for it. Each lane covers
+  everything merged since it last passed, so nothing is skipped. A lane that failed
+  runs again after the next merge until it passes; the lanes that passed beside it
+  run again only when something they check has changed.
 - It runs only the lanes those changes can break. `LANE_PATHS` in
   `scripts/select_optional_lanes.py` lists them. **Live packages** runs the
   packages whose code or live test changed, four at a time, or all of them when the shared

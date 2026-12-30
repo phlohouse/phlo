@@ -241,6 +241,12 @@ def wap_matrix(paths: set[str] | None) -> list[dict[str, object]]:
     )
 
 
+def lanes_since(bases: dict[str, str]) -> list[str]:
+    """Return the lanes that a change since each lane's own commit can break."""
+    changed = {base: changed_paths(base) for base in set(bases.values())}
+    return [lane for lane in LANE_PATHS if lane in optional_lanes(changed[bases[lane]])]
+
+
 def changed_paths(base: str, root: Path = ROOT) -> set[str]:
     """Return the files that differ between ``base`` and the checked-out commit."""
     output = subprocess.check_output(
@@ -254,7 +260,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("lane", choices=("lanes", "live", "wap"))
     parser.add_argument("--base", help="commit to compare with; omit to select every job")
+    parser.add_argument("--bases", help="JSON with a commit for each lane, to select lanes with")
     args = parser.parse_args()
+    if args.bases:
+        print(json.dumps(lanes_since(json.loads(args.bases)), separators=(",", ":")))
+        return
     paths = changed_paths(args.base) if args.base else None
     select = {"lanes": optional_lanes, "live": live_packages, "wap": wap_matrix}[args.lane]
     selection = select(paths)

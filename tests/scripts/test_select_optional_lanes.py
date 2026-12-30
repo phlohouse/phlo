@@ -333,3 +333,15 @@ def test_waiting_jobs_may_read_checks_and_runs() -> None:
         permissions = yaml.safe_load((WORKFLOWS / name).read_text())["jobs"][job]["permissions"]
         assert permissions["checks"] == permissions["actions"] == "read"
     assert (WORKFLOWS / "pr.yml").exists()
+
+
+def test_each_lane_compares_with_the_commit_where_it_last_passed(monkeypatch) -> None:
+    changed = {
+        "old": {"scripts/lived_in_project.py", "docs/learn/meta.json"},
+        "new": {"docs/index.md"},
+    }
+    monkeypatch.setattr(LANES, "changed_paths", changed.__getitem__)
+    bases = dict.fromkeys(LANES.LANE_PATHS, "old")
+    assert LANES.lanes_since(bases) == ["coverage", "course", "lived-in-project"]
+    assert LANES.lanes_since(bases | {"lived-in-project": "new"}) == ["coverage", "course"]
+    assert LANES.lanes_since(dict.fromkeys(LANES.LANE_PATHS, "new")) == []
