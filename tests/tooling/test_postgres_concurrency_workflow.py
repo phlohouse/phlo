@@ -242,15 +242,16 @@ def test_minio_build_preserves_checkout_source_in_shared_action() -> None:
     sent = (REPO_ROOT / f"{build['file']}.dockerignore").read_text(encoding="utf-8").splitlines()
     assert sent[1:] == ["*", "!Dockerfile", "!src/phlo_minio/Dockerfile"]
     assert build["tags"] == "${{ inputs.image }}"
-    assert build["platforms"] == "linux/amd64"
+    arch = "${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}"
+    assert build["platforms"] == f"linux/{arch}"
     assert build["load"] is True
     assert build["push"] is False
     assert build["no-cache-filters"] == "runtime"
     assert set(build["cache-from"].splitlines()) == {
-        "type=gha,scope=minio-amd64",
-        "type=gha,scope=integration-minio-amd64",
+        f"type=gha,scope=minio-{arch}",
+        f"type=gha,scope=integration-minio-{arch}",
     }
-    assert "scope=integration-minio-amd64" in build["cache-to"]
+    assert "scope=integration-minio-{0}," in build["cache-to"]
     assert "ignore-error=true" in build["cache-to"]
     assert build["cache-to"].startswith("${{ github.ref == 'refs/heads/main' &&")
     services = (WORKFLOW_ROOT / "build-service-images.yml").read_text(encoding="utf-8")

@@ -1,3 +1,7 @@
+# GitHub's own runners, newer than the pinned actionlint.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04-arm
 paths:
   .github/workflows/*.yml:
     ignore:

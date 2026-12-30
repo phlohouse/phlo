@@ -23,15 +23,15 @@ runs:
       with:
         context: packages/phlo-minio/src/phlo_minio
         file: packages/phlo-minio/src/phlo_minio/Dockerfile
-        platforms: linux/amd64
+        platforms: linux/${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
         tags: ${{ inputs.image }}
         load: true
         push: false
         # Reuse source compilation while retaining fresh runtime OS upgrades.
         no-cache-filters: runtime
         cache-from: |
-          type=gha,scope=minio-amd64
-          type=gha,scope=integration-minio-amd64
+          type=gha,scope=minio-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
+          type=gha,scope=integration-minio-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}
         # Other branches cannot read a branch's cache, uploading it takes longer
         # than the build it saves, and it pushes main's cache out of storage.
-        cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=integration-minio-amd64,mode=max,ignore-error=true' || '' }}
+        cache-to: ${{ github.ref == 'refs/heads/main' && format('type=gha,scope=integration-minio-{0},mode=max,ignore-error=true', runner.arch == 'ARM64' && 'arm64' || 'amd64') || '' }}

@@ -41,6 +41,29 @@ jobs:
         with:
           image: ghcr.io/phlohouse/phlo-minio:0.17.7
 
+  arm-caches:
+    name: nightly / caches of the ARM jobs
+    if: >-
+      github.repository == 'phlohouse/phlo' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    # The Python jobs of pull requests run on ARM and can only read what main has written.
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Refresh the installed and compiled Python packages
+        uses: ./.github/actions/python-workspace
+      - name: Refresh the MinIO build cache
+        uses: ./.github/actions/build-minio-image
+        with:
+          image: ghcr.io/phlohouse/phlo-minio:0.17.7
+
   upstream-compatibility:
     name: nightly / fresh provider dependencies
     if: github.event_name == 'schedule'

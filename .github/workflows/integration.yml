@@ -24,7 +24,7 @@ permissions:
 jobs:
   contracts:
     name: integration / storage and query contracts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     env:
       UV_PYTHON: "3.12"
@@ -71,7 +71,7 @@ jobs:
 
   operations:
     name: integration / api and operations
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04-arm
     timeout-minutes: 20
     env:
       UV_PYTHON: "3.12"

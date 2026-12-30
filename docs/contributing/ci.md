@@ -170,6 +170,11 @@ These runners store built images uncompressed, with Docker's `overlay2` store
 (`builds-images` in `.github/actions/docker-mirror`). Docker's default store
 compresses and unpacks every image, which took longer than building it.
 
+The Python and integration jobs run on GitHub's ARM runners, which are free for public
+repositories and faster than the x64 ones. The coverage lanes run the same unit tests on
+x64 after a merge and in Nightly. The JavaScript job stays on x64, because only those
+runners come with Chrome.
+
 Integration runs in two parallel jobs (`contracts` for storage and API query
 contracts; `operations` for API contracts, PostgreSQL concurrency, quickstart
 smoke, and the recovery drill). Pull requests whose diff does not touch
