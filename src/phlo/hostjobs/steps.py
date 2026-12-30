@@ -101,6 +101,14 @@ def went_wrong() -> None:
         _note("failed")
 
 
+def worked() -> None:
+    """Say that the step at hand worked, for a command that fails after it put things back."""
+    global _at_hand
+    if not _is_part():
+        _at_hand = None
+        _note("worked")
+
+
 def service(name: str, state: ServiceState) -> None:
     """Say how one service is while the command changes the services."""
     _note("service", name=name, state=state)
@@ -300,6 +308,8 @@ def _apply(progress: Progress, event: dict[str, Any], planned: list[str]) -> Non
             now.about = event["about"] if event["about"] != now.name else None
         case "failed" if now:
             now.state, now.ended_at = "failed", at
+        case "worked" if now:
+            now.state, now.ended_at = "worked", at
         case "coming":
             planned[:] = event["names"]
         case "service":

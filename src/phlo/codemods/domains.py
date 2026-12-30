@@ -17,8 +17,8 @@ import os
 import re
 import shlex
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping
-from contextlib import suppress
+from collections.abc import Generator, Iterable, Iterator, Mapping
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from difflib import unified_diff
 from pathlib import Path, PurePosixPath
@@ -201,6 +201,28 @@ def apply(planned: Plan) -> None:
         (root / path).unlink()
     for name in (OLD, "transforms", "semantic", "reports", "tests"):
         remove_empty(root / name)
+
+
+@contextmanager
+def moved(root: Path) -> Generator[Plan]:
+    """Move the project at ``root``, and put every file back when the work in here fails."""
+    planned = plan(root)
+    root = planned.root
+    old = {*planned.moves, *planned.dropped, *(edit.was_at for edit in planned.edits)}
+    kept = {path: ((root / path).read_bytes(), (root / path).stat().st_mode) for path in old}
+    new = {*planned.moves.values(), *planned.created} - old
+    try:
+        apply(planned)
+        yield planned
+    except BaseException:
+        for path in new:
+            (root / path).unlink(missing_ok=True)
+        for path, (content, mode) in kept.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(content)
+            (root / path).chmod(mode & 0o777)
+        remove_empty(root / DOMAINS)
+        raise
 
 
 def remove_empty(folder: Path) -> None:

@@ -196,6 +196,7 @@ class StackMove:
             self._begin("That failed. Putting the project back as it was")
             # Refused because someone edited the settings: nothing was written, and that edit stays.
             self._back(record, settings=not isinstance(exc, ProjectFileError))
+            steps.worked()
             if not isinstance(exc, Exception):
                 raise
             raise StackMoveError(
