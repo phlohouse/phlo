@@ -238,6 +238,9 @@ def test_minio_build_preserves_checkout_source_in_shared_action() -> None:
     build = steps[2]["with"]
     assert build["context"] == "packages/phlo-minio/src/phlo_minio"
     assert build["file"] == "packages/phlo-minio/src/phlo_minio/Dockerfile"
+    # Without this, any change to phlo-minio's Python compiles MinIO again.
+    sent = (REPO_ROOT / f"{build['file']}.dockerignore").read_text(encoding="utf-8").splitlines()
+    assert sent[1:] == ["*", "!Dockerfile", "!src/phlo_minio/Dockerfile"]
     assert build["tags"] == "${{ inputs.image }}"
     assert build["platforms"] == "linux/amd64"
     assert build["load"] is True

@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   changes:
-    # Every other lane waits for this job, so it holds only what they need.
+    # The test lanes wait for this job, so it holds only what they need.
     name: pr / changed lanes
     runs-on: ubuntu-latest
     timeout-minutes: 10

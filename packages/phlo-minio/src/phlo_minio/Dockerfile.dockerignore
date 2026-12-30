@@ -1,0 +1,4 @@
+# The build reads nothing else, and any other file here would start it over when it changes.
+*
+!Dockerfile
+!src/phlo_minio/Dockerfile

@@ -8,7 +8,7 @@ COPY package*.json ./
 COPY scripts/patch-eslint-minimatch.mjs ./scripts/patch-eslint-minimatch.mjs
 
 # Install dependencies
-RUN npm ci
+RUN npm ci --no-audit
 
 # Copy source files
 COPY . .
@@ -33,7 +33,7 @@ RUN apk upgrade --no-cache \
 # Install only the runtime dependency graph. The build-only Vite, Nitro, and
 # scaffolding packages remain in the builder stage.
 COPY --from=builder /app/package*.json ./
-RUN npm ci --omit=dev --ignore-scripts
+RUN npm ci --no-audit --omit=dev --ignore-scripts
 
 # Copy built application
 COPY --from=builder /app/.output /app/.output

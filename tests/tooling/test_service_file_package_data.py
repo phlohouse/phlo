@@ -76,6 +76,7 @@ def _setuptools_packages(*, with_definitions: bool = True) -> list[Path]:
 # settings of the Observatory front end); everything else must ship.
 DEV_ONLY = frozenset(
     {
+        "phlo_minio/Dockerfile.dockerignore",
         "phlo_observatory/.dockerignore",
         "phlo_observatory/.gitignore",
         "phlo_observatory/.prettierignore",
