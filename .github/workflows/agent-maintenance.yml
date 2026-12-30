@@ -1,7 +1,8 @@
 name: Agent maintenance
 
 # Weekly repository maintenance: dependency advisories first, then upstream
-# compatibility and repository health. The agent (opencode with
+# compatibility and repository health. When the slow checks break on main,
+# optional-checks.yml starts it too, to repair what broke. The agent (opencode with
 # .github/agent/maintenance.json) works in a checkout without credentials and
 # writes .artifacts/agent/result.json. Its job holds no write permission; a
 # separate publish job turns the result and the patch of its changes into at
@@ -16,16 +17,19 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: Run the advisory pass only, or every maintenance pass
+        description: Run the advisory pass only, every maintenance pass, or repair a red run
         type: choice
-        options: [all, security]
+        options: [all, security, repair]
         default: all
+      run:
+        description: For a repair, the ID of the red run of Optional checks on main
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: agent-maintenance
+  group: agent-maintenance-${{ inputs.scope == 'repair' && 'repair' || 'weekly' }}
   cancel-in-progress: false
 
 jobs:
@@ -35,6 +39,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+      actions: read
       id-token: write
     outputs:
       enabled: ${{ steps.configured.outputs.enabled }}
@@ -84,6 +89,13 @@ jobs:
         with:
           client-id: ${{ vars.OPENCODE_CLIENT_ID || secrets.OPENCODE_CLIENT_ID }}
 
+      - name: Collect the logs of the red run
+        if: steps.configured.outputs.enabled == 'true' && inputs.scope == 'repair'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: python3 scripts/main_checks.py evidence --run "$RUN" --output .artifacts/agent
+
       # Nothing from this checkout runs after this step: the agent may have
       # changed any file in it, including scripts and git configuration.
       - name: Run the agent
@@ -96,12 +108,16 @@ jobs:
           SCOPE: ${{ inputs.scope || 'all' }}
         run: |
           mkdir -p .artifacts/agent
+          if [ "$SCOPE" = repair ]; then
+            prompt="The slow checks failed on main. Load the phlo-repair-main skill and follow it. The evidence is in .artifacts/agent/context.md."
+          else
+            prompt="This is the scheduled phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes."
+          fi
           OPENCODE_CONFIG_CONTENT="$(cat .github/agent/maintenance.json)"
           export OPENCODE_CONFIG_CONTENT
           # The agent runs in its own session so that nothing it started
           # keeps running into the next steps.
-          setsid timeout 80m opencode run \
-            "This is the scheduled phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes." &
+          setsid timeout 80m opencode run "$prompt" &
           agent=$!
           status=0
           wait "$agent" || status=$?
@@ -181,10 +197,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
           HAS_APP_TOKEN: ${{ steps.app.outputs.token != '' }}
+          SCOPE: ${{ inputs.scope }}
         run: |
           if [ "$HAS_APP_TOKEN" != true ] && grep -q '"pull_request"' agent-output/result.json 2>/dev/null; then
             echo "::error::A draft pull request needs the phlo-agent App (PHLO_AGENT_APP_ID and PHLO_AGENT_PRIVATE_KEY)."
             exit 1
           fi
-          python3 .trusted/scripts/agent_github.py publish-maintenance \
-            --output agent-output --root work | tee -a "$GITHUB_STEP_SUMMARY"
+          options=(--output agent-output --root work)
+          if [ "$SCOPE" = repair ]; then options+=(--repair); fi
+          python3 .trusted/scripts/agent_github.py publish-maintenance "${options[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
