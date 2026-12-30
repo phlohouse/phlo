@@ -8,7 +8,10 @@ to all tests in the repository.
 import atexit
 import contextlib
 import dataclasses
+import functools
 import importlib
+import importlib.abc
+import importlib.machinery
 import importlib.metadata
 import importlib.util
 import logging
@@ -78,6 +81,15 @@ pytest_plugins = (
 
 
 def _register_workspace_plugins() -> None:
+    # Skip the eager phlo_dlt import (~285ms) when entry points already expose it.
+    try:
+        if any(
+            ep.name == "dlt" for ep in importlib.metadata.entry_points(group="phlo.plugins.assets")
+        ):
+            return
+    except Exception:
+        pass
+
     # Best effort: workspaces without the phlo_dlt package installed must
     # still be able to collect and run the rest of the suite.
     try:
@@ -131,7 +143,22 @@ if importlib.util.find_spec("hypothesis") is not None:
 # Import fixtures from phlo_testing - these are auto-discovered by pytest
 
 
-def pytest_collection_modifyitems(items):
+_SLOW_FILES: dict[str, int] = {
+    "tests/tooling/test_support_manifest.py": 26,
+    "packages/phlo-duckdb/tests/test_access_policies.py": 23,
+    "tests/security/test_production_preflight.py": 19,
+    "packages/phlo-api/tests/test_v1_staging.py": 17,
+    "packages/phlo-api/tests/test_v1_notebooks_api.py": 15,
+    "packages/phlo-dbos/tests/test_cli.py": 15,
+    "tests/cli/test_cli_services_upgrade.py": 15,
+    "tests/cli/test_cli_services_containerless.py": 12,
+    "tests/tooling/test_package_extra_artifacts.py": 12,
+    "packages/phlo-dbt/tests/test_model_answers.py": 11,
+    "tests/security/test_advisor.py": 11,
+}
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]):
     """Service integration directories must not leak into the default unit lane."""
     missing = [
         item.nodeid
@@ -142,6 +169,18 @@ def pytest_collection_modifyitems(items):
         raise pytest.UsageError(
             "Integration paths require the integration marker:\n" + "\n".join(missing)
         )
+    # Schedule known slow files first under xdist so no worker is left stranded at the tail.
+    if hasattr(config, "workerinput") and len(items) > 100:
+        root = config.rootpath
+        weights = {}
+        for item in items:
+            if item.path not in weights:
+                try:
+                    rel = item.path.relative_to(root).as_posix()
+                except ValueError:
+                    rel = ""
+                weights[item.path] = -_SLOW_FILES.get(rel, 0)
+        items.sort(key=lambda item: weights[item.path])
 
 
 @pytest.fixture(autouse=True)
@@ -153,9 +192,10 @@ def restore_environment():
     """
     saved = dict(os.environ)
     yield
-    for name in os.environ.keys() - saved.keys():
-        del os.environ[name]
-    os.environ.update(saved)
+    if os.environ != saved:
+        for name in os.environ.keys() - saved.keys():
+            del os.environ[name]
+        os.environ.update(saved)
 
 
 @pytest.fixture
@@ -245,34 +285,76 @@ def restore_capabilities():
         module._GLOBAL_REGISTRY._live = specs
 
 
+_SQLITE_TARGETS = {
+    "phlo.run_evidence.store": ("SQLiteRunEvidenceStore", lambda store: store.close()),
+    "pyiceberg.catalog.sql": ("SqlCatalog", lambda catalog: catalog.engine.dispose()),
+}
+_ACTIVE_SQLITE_RESOURCES: list[tuple[object, object]] | None = None
+_PATCHED_SQLITE_CLASSES: set[type] = set()
+
+
+def _patch_sqlite_target(module: object, class_name: str, release: object) -> None:
+    cls = getattr(module, class_name, None)
+    if cls is None or cls in _PATCHED_SQLITE_CLASSES:
+        return
+    original_init = cls.__init__
+
+    def tracking_init(self, *args, _init=original_init, _release=release, **kwargs):
+        _init(self, *args, **kwargs)
+        if _ACTIVE_SQLITE_RESOURCES is not None:
+            _ACTIVE_SQLITE_RESOURCES.append((self, _release))
+
+    cls.__init__ = tracking_init
+    _PATCHED_SQLITE_CLASSES.add(cls)
+
+
+class _LazySqliteTrackerFinder(importlib.abc.MetaPathFinder):
+    """Hook tracked SQLite classes on first import instead of eagerly importing pyiceberg."""
+
+    def find_spec(self, fullname, path, target=None):
+        entry = _SQLITE_TARGETS.get(fullname)
+        if entry is None:
+            return None
+        spec = importlib.machinery.PathFinder.find_spec(fullname, path, target)
+        if spec is None or spec.loader is None or not hasattr(spec.loader, "exec_module"):
+            return spec
+        class_name, release = entry
+        original_exec = spec.loader.exec_module
+
+        def exec_and_patch(module):
+            original_exec(module)
+            _patch_sqlite_target(module, class_name, release)
+
+        spec.loader.exec_module = exec_and_patch
+        return spec
+
+
+if not any(isinstance(finder, _LazySqliteTrackerFinder) for finder in sys.meta_path):
+    sys.meta_path.insert(0, _LazySqliteTrackerFinder())
+
+
 @pytest.fixture(autouse=True)
-def close_test_sqlite_connections(monkeypatch):
+def close_test_sqlite_connections():
     """Close the SQLite connections each test opens through run-evidence stores and catalogs.
 
     Python 3.13 reports unclosed SQLite connections as ResourceWarning, which the
-    pytest configuration turns into errors. Tracking construction covers stores
-    created indirectly by hooks and catalogs created inside fixtures.
+    pytest configuration turns into errors. Patching lazily on import avoids
+    paying pyiceberg's ~220ms import cost for tests that never touch it.
     """
-    opened = []
-    for module_name, class_name, release in (
-        ("phlo.run_evidence.store", "SQLiteRunEvidenceStore", lambda store: store.close()),
-        ("pyiceberg.catalog.sql", "SqlCatalog", lambda catalog: catalog.engine.dispose()),
-    ):
-        # Lightweight lanes (for example the Windows contract tests) omit pyiceberg.
-        try:
-            cls = getattr(importlib.import_module(module_name), class_name)
-        except ImportError:
-            continue
-        original_init = cls.__init__
-
-        def tracking_init(self, *args, _init=original_init, _release=release, **kwargs):
-            _init(self, *args, **kwargs)
-            opened.append((self, _release))
-
-        monkeypatch.setattr(cls, "__init__", tracking_init)
-    yield
-    for resource, release in opened:
-        release(resource)
+    global _ACTIVE_SQLITE_RESOURCES
+    for module_name, (class_name, release) in _SQLITE_TARGETS.items():
+        module = sys.modules.get(module_name)
+        if module is not None:
+            _patch_sqlite_target(module, class_name, release)
+    opened: list[tuple[object, object]] = []
+    previous = _ACTIVE_SQLITE_RESOURCES
+    _ACTIVE_SQLITE_RESOURCES = opened
+    try:
+        yield
+    finally:
+        _ACTIVE_SQLITE_RESOURCES = previous
+        for resource, release in opened:
+            release(resource)
 
 
 def _minio_container_endpoint(minio_service) -> str:
@@ -316,6 +398,7 @@ def configured_minio_object_store(minio_service, monkeypatch):
     return resolve_capability("object_store", "minio")
 
 
+@functools.lru_cache(maxsize=1)
 def _phlo_installed() -> bool:
     """Whether the phlo distribution is installed (not just on the path)."""
     try:
@@ -325,40 +408,42 @@ def _phlo_installed() -> bool:
     return True
 
 
-@pytest.fixture(autouse=True)
-def reset_test_env(monkeypatch):
-    """Reset environment variables before each test."""
-    monkeypatch.setenv("PHLO_ENV", "test")
-    monkeypatch.setenv("PHLO_LOG_LEVEL", "DEBUG")
-    # Provider mutation unit tests need isolated governance settings, not a
-    # connection to the production-default PostgreSQL settings store.
-    monkeypatch.setenv("PHLO_OBSERVATORY_SETTINGS_BACKEND", "memory")
-    settings = sys.modules.get("phlo.plugins.observatory_settings")
-    if settings is not None:
-        settings._reset_memory_service()
-    # Tests run as on the host: service names that do not resolve fall back
-    # to localhost there, even when the suite itself runs in a container.
-    # The release harness tests run in a venv with only pytest (as an
-    # operator's machine would), where phlo is not installed and nothing
-    # resolves service hosts, so there is nothing to patch.
+@pytest.fixture(scope="session", autouse=True)
+def _session_test_env():
+    """Set static test env defaults and host-mode network patch once per session."""
+    os.environ["PHLO_ENV"] = "test"
+    os.environ["PHLO_LOG_LEVEL"] = "DEBUG"
+    os.environ["PHLO_OBSERVATORY_SETTINGS_BACKEND"] = "memory"
+    os.environ["DLT__RUNTIME__DLTHUB_TELEMETRY"] = "False"
+    os.environ["DLT_TELEMETRY_DISABLED"] = "1"
+    os.environ["DAGSTER_TELEMETRY_ENABLED"] = "False"
+    os.environ["DAGSTER_DISABLE_TELEMETRY"] = "True"
     if _phlo_installed():
         from phlo.config import network
 
-        monkeypatch.setattr(network, "inside_container", lambda: False)
-    # Disable DLT telemetry
-    monkeypatch.setenv("DLT__RUNTIME__DLTHUB_TELEMETRY", "False")
-    monkeypatch.setenv("DLT_TELEMETRY_DISABLED", "1")
-
-    # Disable Dagster telemetry
-    monkeypatch.setenv("DAGSTER_TELEMETRY_ENABLED", "False")
-    monkeypatch.setenv("DAGSTER_DISABLE_TELEMETRY", "True")  # Older variants
+        orig = network.inside_container
+        network.inside_container = lambda: False
+        try:
+            yield
+        finally:
+            network.inside_container = orig
+    else:
+        yield
 
 
 @pytest.fixture(autouse=True)
-def mock_dns(monkeypatch):
+def reset_test_env():
+    """Reset in-memory observatory settings before each test."""
+    settings = sys.modules.get("phlo.plugins.observatory_settings")
+    if settings is not None:
+        settings._reset_memory_service()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def mock_dns():
     """
-    Mock DNS resolver to block external calls and force localhost for telemetry.
-    This prevents 'NameResolutionError' in restricted environments.
+    Mock DNS resolver once per session to block external calls and force localhost for telemetry.
+    This prevents 'NameResolutionError' in restricted environments without per-test monkeypatching.
     """
     import socket
 
@@ -371,16 +456,10 @@ def mock_dns(monkeypatch):
 
     def side_effect(host, port, family=0, type=0, proto=0, flags=0):
         text = _host_text(host)
-        # Allow local
         if text in ("localhost", "127.0.0.1", "::1"):
             return real_getaddrinfo(host, port, family, type, proto, flags)
-
-        # Block telemetry domains by routing to localhost (fails fast)
         if any(x in text for x in ("scalevector", "dlthub", "dagster", "segment")):
             return real_getaddrinfo("127.0.0.1", port, family, type, proto, flags)
-
-        # Fall back for internal service aliases commonly used in compose configs.
-        # This removes hidden dependence on local DNS entries during host-side tests.
         try:
             return real_getaddrinfo(host, port, family, type, proto, flags)
         except socket.gaierror:
@@ -388,7 +467,11 @@ def mock_dns(monkeypatch):
                 return real_getaddrinfo("127.0.0.1", port, family, type, proto, flags)
             raise
 
-    monkeypatch.setattr(socket, "getaddrinfo", side_effect)
+    socket.getaddrinfo = side_effect
+    try:
+        yield
+    finally:
+        socket.getaddrinfo = real_getaddrinfo
 
 
 @pytest.fixture

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import subprocess
 import sys
@@ -9,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+CACHE_PATH = ROOT / ".import_linter_cache/md_links_v1.json"
 LINK = re.compile(r"\[[^\]]*\]\((<[^>]+>|[^)]+)\)")
 REFERENCE = re.compile(r"^\s{0,3}\[[^\]]+\]:\s*(\S+)", re.MULTILINE)
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.MULTILINE)
@@ -38,7 +41,12 @@ def targets(text: str) -> list[str]:
     return [match.group(1).strip("<>") for match in LINK.finditer(text)] + REFERENCE.findall(text)
 
 
-def check_link(source: Path, target: str) -> str | None:
+def check_link(
+    source: Path,
+    target: str,
+    *,
+    anchor_cache: dict[Path, set[str]] | None = None,
+) -> str | None:
     parts = urlsplit(target)
     if parts.scheme or parts.netloc or not parts.path and not parts.fragment:
         if parts.scheme == "file":
@@ -66,19 +74,73 @@ def check_link(source: Path, target: str) -> str | None:
     if resolved.is_dir():
         return None
     if parts.fragment and resolved.suffix.lower() == ".md":
-        content = resolved.read_text()
-        anchors = [slug(heading) for heading in HEADING.findall(content)]
+        if anchor_cache is not None and resolved in anchor_cache:
+            anchors = anchor_cache[resolved]
+        else:
+            content = resolved.read_text()
+            anchors = {slug(heading) for heading in HEADING.findall(content)}
+            if anchor_cache is not None:
+                anchor_cache[resolved] = anchors
         if unquote(parts.fragment).lower() not in anchors:
             return f"heading #{parts.fragment} does not exist"
     return None
 
 
+def _load_md_cache() -> dict[str, list]:
+    try:
+        data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _save_md_cache(cache: dict[str, list]) -> None:
+    try:
+        CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = CACHE_PATH.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(CACHE_PATH)
+    except OSError:
+        pass
+
+
 def main() -> int:
     failures: list[str] = []
+    anchor_cache: dict[Path, set[str]] = {}
+    use_cache = __name__ == "__main__" and not os.environ.get("CI") and "--no-cache" not in sys.argv
+    disk_cache = _load_md_cache() if use_cache else {}
+    cache_dirty = False
+    file_targets: list[tuple[Path, list[str]]] = []
+
     for source in markdown_files():
-        content = source.read_text()
-        for target in targets(content):
-            error = check_link(source, target)
+        resolved_source = source.resolve()
+        key = str(resolved_source)
+        st = source.stat() if use_cache else None
+        entry = disk_cache.get(key) if use_cache else None
+        if (
+            st is not None
+            and entry is not None
+            and entry[0] == st.st_mtime_ns
+            and entry[1] == st.st_size
+        ):
+            anchors_list, link_targets = entry[2], entry[3]
+            anchor_cache[resolved_source] = set(anchors_list)
+        else:
+            content = source.read_text()
+            anchors = {slug(heading) for heading in HEADING.findall(content)}
+            link_targets = targets(content)
+            anchor_cache[resolved_source] = anchors
+            if st is not None:
+                disk_cache[key] = [st.st_mtime_ns, st.st_size, sorted(anchors), link_targets]
+                cache_dirty = True
+        file_targets.append((source, link_targets))
+
+    if use_cache and cache_dirty:
+        _save_md_cache(disk_cache)
+
+    for source, link_targets in file_targets:
+        for target in link_targets:
+            error = check_link(source, target, anchor_cache=anchor_cache)
             if error:
                 failures.append(f"{source.relative_to(ROOT)}: {target}: {error}")
     if failures:

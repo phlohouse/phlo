@@ -5,28 +5,40 @@
 SHELL := /bin/bash
 OBSERVATORY_DIR ?= packages/phlo-observatory/src/phlo_observatory
 NPM_OBSERVATORY := npm --prefix $(OBSERVATORY_DIR)
+OBS_BIN := $(OBSERVATORY_DIR)/node_modules/.bin
+VENV_BIN := .venv/bin
+PY_RUN := $(if $(wildcard $(VENV_BIN)/python),$(VENV_BIN)/python,uv run --locked python)
+RUFF_RUN := $(if $(wildcard $(VENV_BIN)/ruff),$(VENV_BIN)/ruff,uv run --locked ruff)
+TY_RUN := $(if $(wildcard $(VENV_BIN)/ty),$(VENV_BIN)/ty,uv run --locked ty)
+PYTEST_RUN := $(if $(wildcard $(VENV_BIN)/pytest),$(VENV_BIN)/pytest,uv run --locked pytest)
+ESLINT_RUN := $(if $(wildcard $(OBS_BIN)/eslint),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/eslint src --ext .ts,.tsx --cache --cache-location node_modules/.cache/eslint/.eslintcache --max-warnings 0),$(NPM_OBSERVATORY) run lint -- --max-warnings 0)
+PRETTIER_RUN := $(if $(wildcard $(OBS_BIN)/prettier),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/prettier --cache --cache-location node_modules/.cache/prettier/.prettiercache --check .),$(NPM_OBSERVATORY) run format -- --cache --cache-location node_modules/.cache/prettier/.prettiercache --check .)
+TSC_RUN := $(if $(wildcard $(OBS_BIN)/tsc),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/tsc --noEmit),$(NPM_OBSERVATORY) run typecheck)
+KNIP_RUN := $(if $(wildcard $(OBS_BIN)/knip),(cd $(OBSERVATORY_DIR) && ./node_modules/.bin/knip --no-progress),$(NPM_OBSERVATORY) run knip)
 TY_CHECK_SCOPE := src/phlo $(wildcard packages/*/src)
-CHECK_CMD = scripts/run-parallel \
+NON_TEST_CHECKS = \
+	"py typecheck" "$(TY_RUN) check --error-on-warning $(TY_CHECK_SCOPE)" \
+	"reference docs" "$(PY_RUN) scripts/generate_reference_docs.py --check" \
+	"ts typecheck" "$(TSC_RUN)" \
+	"ts lint" "$(ESLINT_RUN)" \
+	"ts unused" "$(KNIP_RUN)" \
+	"ts format" "$(PRETTIER_RUN)" \
+	"py imports" "$(PY_RUN) scripts/check_imports.py" \
+	"vocabulary" "python3 scripts/check_vocabulary.py" \
+	"markdown links" "python3 scripts/check_markdown_links.py" \
+	"example locks" "$(MAKE) check-example-locks" \
 	"support manifest" "python3 scripts/validate_support_manifest.py" \
 	"version drift" "python3 scripts/check_version_drift.py" \
-	"example locks" "$(MAKE) check-example-locks" \
-	"markdown links" "python3 scripts/check_markdown_links.py" \
+	"py lint" "$(RUFF_RUN) check ." \
+	"py format" "$(RUFF_RUN) format --check ." \
+	"py complexity" "$(RUFF_RUN) check --config pyproject.toml --select C901 ." \
+	"compatibility surface" "$(PY_RUN) scripts/check_compatibility_surface.py" \
 	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
-	"ADR index" "python3 scripts/check_adr_index.py" \
-	"vocabulary" "python3 scripts/check_vocabulary.py" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
-	"reference docs" "uv run --locked python scripts/generate_reference_docs.py --check" \
-	"compatibility surface" "uv run --locked python scripts/check_compatibility_surface.py" \
-	"py lint" "uv run --locked ruff check ." \
-	"py complexity" "uv run --locked ruff check --config pyproject.toml --select C901 ." \
-	"py imports" "uv run --locked python scripts/check_imports.py" \
-	"py format" "uv run --locked ruff format --check ." \
-	"py typecheck" "uv run --locked ty check --error-on-warning $(TY_CHECK_SCOPE)" \
-	"py test" "uv run --locked pytest -m 'not integration' $(PYTEST_PARALLEL_ARGS)" \
-	"ts lint" "$(NPM_OBSERVATORY) run lint -- --max-warnings 0" \
-	"ts format" "$(NPM_OBSERVATORY) run format -- --check ." \
-	"ts typecheck" "$(NPM_OBSERVATORY) run typecheck" \
-	"ts unused" "$(NPM_OBSERVATORY) run knip"
+	"ADR index" "python3 scripts/check_adr_index.py"
+CHECK_CMD = scripts/run-parallel \
+	"py test" "$(PYTEST_RUN) -m 'not integration' $(PYTEST_PARALLEL_ARGS)" \
+	$(NON_TEST_CHECKS)
 CORE_REGRESSION_TEST_PATHS ?= tests
 CORE_REGRESSION_PYTEST_ARGS ?= --tb=short
 QUICKSTART_SMOKE_PYTEST_ARGS ?= --tb=short
@@ -210,15 +222,15 @@ docs-reference-check:
 lint: lint-python lint-sql
 
 lint-python:
-	uv run --locked ruff check .
-	uv run --locked ruff check --config pyproject.toml --select C901 .
-	uv run --locked python scripts/check_imports.py
+	$(RUFF_RUN) check .
+	$(RUFF_RUN) check --config pyproject.toml --select C901 .
+	$(PY_RUN) scripts/check_imports.py
 
 format-python:
-	uv run --locked ruff format --check .
+	$(RUFF_RUN) format --check .
 
 typecheck-python:
-	uv run --locked ty check --error-on-warning $(TY_CHECK_SCOPE)
+	$(TY_RUN) check --error-on-warning $(TY_CHECK_SCOPE)
 
 dependency-refresh:
 	python3 scripts/dependency_refresh_plan.py --lane $(LANE)
@@ -227,29 +239,42 @@ dependency-refresh-check:
 	python3 scripts/dependency_refresh_plan.py --check
 
 check-example-locks:
-	@for lock in $$(git ls-files 'examples/**/uv.lock'); do \
-		uv lock --check --directory "$${lock%/*}" || exit $$?; \
-	done
+	@git ls-files -z 'examples/**/uv.lock' | xargs -0 -n 1 -P 8 bash -c 'uv lock --check --directory "$${1%/*}"' _
 
 validate-support-manifest:
 	python3 scripts/validate_support_manifest.py
 
 lint-ts:
-	$(NPM_OBSERVATORY) run lint -- --max-warnings 0
+	$(ESLINT_RUN)
 
 format-ts:
-	$(NPM_OBSERVATORY) run format -- --check .
+	$(PRETTIER_RUN)
 
 typecheck-ts:
-	$(NPM_OBSERVATORY) run typecheck
+	$(TSC_RUN)
 
 check-changed:
-	python3 scripts/check_changed.py --base "$(BASE)"
+	python3 scripts/check_changed.py --base "$(BASE)" --jobs 4
 
 check-quick:
-	python3 scripts/check_changed.py --quick --base "$(BASE)"
+	python3 scripts/check_changed.py --quick --base "$(BASE)" --jobs 4
 
-.PHONY: check-changed check-quick
+check-no-test:
+	@scripts/run-parallel $(NON_TEST_CHECKS)
+
+test-lf:
+	$(PYTEST_RUN) --lf --ff -q
+
+fast:
+	@py_files=$$(git diff --name-only --diff-filter=ACMR "$(BASE)" -- '*.py'; git diff --name-only --diff-filter=ACMR -- '*.py'; git ls-files --others --exclude-standard -- '*.py'); \
+	py_files=$$(printf '%s\n' "$$py_files" | sort -u | tr '\n' ' '); \
+	if [ -n "$$(echo $$py_files | tr -d ' ')" ]; then \
+		$(RUFF_RUN) check $$py_files && $(RUFF_RUN) format --check $$py_files; \
+	else \
+		echo "No changed Python files."; \
+	fi
+
+.PHONY: check-changed check-quick check-no-test test-lf fast
 
 check:
 	@$(CHECK_CMD)
