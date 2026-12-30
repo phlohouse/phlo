@@ -158,9 +158,9 @@ Each method returns a list. Write only those that you need.
 | Send exported files | [`get_export_destinations`](../guides/export-files.md#add-a-destination) |
 | Draw reports | [`get_report_renderers`](#draw-reports) |
 | Read workbooks that share a layout | [`get_workbook_readers`](#read-workbooks) |
-| Send alerts | [`get_alert_destinations`](../guides/send-alerts.md#send-alerts-somewhere-else), `get_alert_sinks` |
+| Send alerts | [`get_alert_destinations`](#a-place-for-alerts), `get_alert_sinks` |
 | Raise alerts | `get_alert_sources` |
-| Keep secrets | `get_secret_backends` |
+| Keep secrets | [`get_secret_backends`](#a-vault-for-secrets) |
 | Decide who someone is | `get_authentication_providers` |
 | Decide what they may do | `get_authorization_policy_backends`, `get_governance_backends` |
 | Run quality rules | `get_quality_backends` |
@@ -205,6 +205,19 @@ A package that keeps descriptions of tables in files of its own, as dbt does, ca
 
 A provider that also has the methods of `InstallsItself` works on a machine of [`phlo host add`](../guides/run-a-puddle-on-fly.md), which starts with nothing. `bring` installs the network's program there and runs it, `join` adds the machine to somebody's network by a link that they open, and `stop` ends the program. phlo never calls them on a person's own computer.
 
+### A place for alerts
+
+`get_alert_destinations` adds a place that alerts can go. Return an `AlertDestinationSpec` with a provider that has `match`, `check` and `send`. With two more methods, people can pick the place by name:
+
+- `place()` returns an `AlertPlace`: what the place is called, and an `AlertField` for each thing to fill in. A field with the kind `password` is never shown again.
+- `address(values)` makes the URL that `send` takes. Raise `ValueError` with a sentence for people when something is wrong, and do not repeat what they typed.
+
+The place is then in Observatory's **Settings**, under **Alerts**, and in `phlo alerts places`. Without these methods it works too, but people have to write the URL themselves. The types are in [`phlo.capabilities.alerts`](../../src/phlo/capabilities/alerts.py), and `phlo-alerting` has five examples.
+
+### A vault for secrets
+
+`get_secret_backends` adds a place to keep a project's secrets. List the vaults that it works with in the `metadata` of its `SecretBackendSpec`, as `compatible`: `{"compatible": ["OpenBao", "HashiCorp Vault"]}`. The page **Passwords and keys** names them. It does not mention vaults when no installed package can use one.
+
 ### Which package is used
 
 If two installed packages can do the same job, phlo chooses like this:
@@ -242,6 +255,7 @@ A table store can also do these jobs. Add the methods, and the feature works wit
 | `TableHistoryStore` | `table_snapshots` | The versions under **History** on a table's page |
 | `TableRevisionStore` | `get_catalog`, `rollback_table` | Reading a table on a branch, and going back to an earlier version |
 | `MovableFilesStore` | `files_home`, `plan_files_move` | [`phlo storage use`](../guides/run-a-puddle-or-pond.md#keep-the-data-in-a-bucket): where the files of the tables are, and moving them to a bucket or back |
+| `MovableCatalogueStore` | `catalogue_services`, `catalogue_home`, `plan_catalogue_move` | [`phlo storage use NAME`](../guides/run-a-puddle-or-pond.md#keep-the-catalogue-in-motherduck) and a button on the Storage page for each service that `catalogue_services` returns. Each has its name, what an access token is and what changes |
 | `TableTransferStore` | `list_table_names`, `export_table`, `import_table`, `count_rows` | [Moving to another stack](../guides/move-between-stacks.md), and [bringing back one table from a backup](../guides/back-up-and-restore.md#bring-back-one-table) |
 | `OutsideTableStore` | `outside_backup` | Saying where the tables are when that is outside the project, so that no backup has them |
 | `LakeCopyStore` | `create_lake_copy`, `list_lake_copies`, `drop_lake_copy` | [Trying a change to a model](../guides/try-a-model-change.md) on a private copy |

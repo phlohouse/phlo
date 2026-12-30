@@ -251,6 +251,21 @@
           "type": "boolean"
         },
         {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "place",
+          "nargs": 1,
+          "options": [
+            "--place"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,
@@ -265,6 +280,27 @@
           "secondary_options": [],
           "type": "boolean"
         },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "command": "phlo alerts places",
+      "package": "phlo-alerting",
+      "parameters": [
         {
           "default": false,
           "envvar": null,
@@ -15591,9 +15627,9 @@
     }
   ],
   "counts": {
-    "cli_commands": 280,
+    "cli_commands": 281,
     "entry_point_groups": 14,
-    "entry_points": 69,
+    "entry_points": 66,
     "hook_event_types": 12,
     "http_routes": 366,
     "python_api_names": 59
@@ -15628,11 +15664,7 @@
     "phlo.plugins.ingestion_providers": [
       "phlo-dlt: dlt = phlo_dlt.plugin:DLTIngestionProvider"
     ],
-    "phlo.plugins.observatory": [
-      "phlo-dagster: dagster = phlo_dagster.observatory_plugin:DagsterObservatoryExtension",
-      "phlo-pandera: pandera = phlo_pandera.observatory_plugin:PanderaObservatoryExtension",
-      "phlo-trino: trino = phlo_trino.observatory_plugin:TrinoObservatoryExtension"
-    ],
+    "phlo.plugins.observatory": [],
     "phlo.plugins.orchestrators": [
       "phlo-dagster: dagster = phlo_dagster.adapter:DagsterOrchestratorAdapter"
     ],

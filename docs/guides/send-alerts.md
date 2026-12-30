@@ -47,7 +47,7 @@ Paste the address when it asks. phlo sends a test there first. If the test does 
 - adds `${ALERTS_URL}` to `alerts` in `phlo.yaml`,
 - restarts the services that run your loads, which takes about half a minute. A load that is going on right then is cut off.
 
-You can also do it in Observatory: open **Settings**, choose **Alerts**, and press **Tell me by email or in a chat**.
+You can also do it in Observatory: open **Settings**, choose **Alerts**, and press **Tell me by email or in a chat**. You pick a place there and fill in what it needs, so you do not have to write an address. `uv run phlo alerts places` lists the same places, and `uv run phlo alerts on --place email` asks for the same things.
 
 These forms work:
 
@@ -146,7 +146,7 @@ Observatory marks the same loads on Home and on the page of the table, also with
 
 ## Send alerts somewhere else
 
-If you write a package, it can add another destination, or another reason to send an alert. In its resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. See [Plugin API](../reference/plugin-api.md).
+If you write a package, it can add another destination, or another reason to send an alert. In its resource provider, return `AlertDestinationSpec` objects from `get_alert_destinations()`, or `AlertSourceSpec` objects from `get_alert_sources()`. A destination can also say what people fill in, and is then in Observatory beside the others. See [Plugin API](../reference/plugin-api.md#a-place-for-alerts).
 
 ## Related
 

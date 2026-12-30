@@ -492,6 +492,9 @@ under **Add a source**. Its `metadata` says how it works:
 | `browser_flow` | `fields` (a form, the default), `csv-table` (a table made from a file) or `file-upload` (a file that someone reviews on a branch) |
 | `needs_branches` | `True` if it writes to a branch. Observatory then offers it only where the tables have branches, so not on a puddle or a pond |
 
+The pages come with it: the one that makes a table from a file is there only when a
+package offers `csv-table`, and the one for reviewed uploads only with `file-upload`.
+
 ## Related
 
 - [Choose your stack](choose-your-stack.md) for provider capabilities and service selection.
