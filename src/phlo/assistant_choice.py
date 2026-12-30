@@ -47,7 +47,10 @@ class Choice:
             "address": self.address,
             "model": self.writer.model,
             "chat_provider": chat.provider if chat and not same else "",
-            "chat_model": chat.model if chat and chat.model != self.writer.model else "",
+            # Only a model of the same provider can go without saying.
+            "chat_model": chat.model
+            if chat and not (same and chat.model == self.writer.model)
+            else "",
         }
 
     def secrets(self) -> dict[str, str | None]:

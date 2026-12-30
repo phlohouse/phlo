@@ -37,6 +37,7 @@ def _read_back(choice: Choice) -> Choice:
     [
         Choice(HERE, None, "http://localhost:1/v1"),
         Choice(HERE, CLAUDE, "http://localhost:1/v1"),
+        Choice(HERE, Who("anthropic", HERE.model, "claude-key"), "http://localhost:1/v1"),
         Choice(OPENAI, OPENAI),
         Choice(OPENAI, Who("openai", "gpt-large", "openai-key")),
         Choice(OPENAI, CLAUDE),

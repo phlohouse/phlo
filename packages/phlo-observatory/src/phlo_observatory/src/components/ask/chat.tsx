@@ -862,7 +862,7 @@ function Empty({ onAsk }: { onAsk: (words: string, about: AskAbout) => void }) {
         <div>
           <Heading level={full ? 2 : 3}>Ask about your lakehouse</Heading>
           <p className="m-0 mt-1 text-muted-foreground">
-            It looks up tables, metrics, runs
+            Flo looks up tables, metrics, runs
             {state?.shows_files ? ' and the project’s files' : ''} that you may
             see{state?.searches_web ? ', searches the web' : ''}, and offers to
             do things for you. You approve each one first, unless you choose

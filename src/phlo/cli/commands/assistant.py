@@ -67,7 +67,7 @@ _change = require_mutation_authorization("assistant.configure")
 
 @click.group("assistant", cls=PhloGroup)
 def assistant_group() -> None:
-    """Choose the language model that helps in Observatory, or turn it off.
+    """Choose the language model behind Flo, the AI helper in Observatory, or turn it off.
 
     It is off until you set it up. One model writes SQL and drafts: it can run on this
     computer. The chat needs a company's model.

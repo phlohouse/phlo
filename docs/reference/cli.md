@@ -12,7 +12,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo airbyte`](#phlo-airbyte) | Check your Airbyte, list its connections, or run one sync. |
 | [`phlo alerts`](#phlo-alerts) | Alert management and configuration. |
 | [`phlo assets`](#phlo-assets) | List the project's assets, say their domain, and turn them off and on. |
-| [`phlo assistant`](#phlo-assistant) | Choose the language model that helps in Observatory, or turn it off. |
+| [`phlo assistant`](#phlo-assistant) | Choose the language model behind Flo, the AI helper in Observatory, or turn it off. |
 | [`phlo audit`](#phlo-audit) | Inspect local phlo audit records. |
 | [`phlo authz`](#phlo-authz) | Manage RBAC authorization policies and backend synchronization. |
 | [`phlo backfill`](#phlo-backfill) | Run asset materialization across a date range with parallel execution. |
@@ -505,7 +505,7 @@ Supports `--json`.
 ## `phlo assistant`
 
 ```text
-Choose the language model that helps in Observatory, or turn it off.
+Choose the language model behind Flo, the AI helper in Observatory, or turn it off.
 
 It is off until you set it up. One model writes SQL and drafts: it can run on this
 computer. The chat needs a company's model.

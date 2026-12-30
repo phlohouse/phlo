@@ -806,7 +806,7 @@
         "json": false
       },
       "command": "phlo assistant",
-      "description": "Choose the language model that helps in Observatory, or turn it off.",
+      "description": "Choose the language model behind Flo, the AI helper in Observatory, or turn it off.",
       "kind": "group",
       "package": "phlo",
       "parameters": [

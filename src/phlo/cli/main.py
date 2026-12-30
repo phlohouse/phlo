@@ -127,7 +127,7 @@ _BUILTIN_COMMANDS = {
     ),
     "assistant": (
         "phlo.cli.commands.assistant:assistant_group",
-        "Choose the language model that helps in Observatory, or turn it off.",
+        "Choose the language model behind Flo, the AI helper in Observatory, or turn it off.",
     ),
     "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local phlo audit records."),
     "authz": (
