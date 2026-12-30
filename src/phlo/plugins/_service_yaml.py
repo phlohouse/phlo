@@ -1,5 +1,6 @@
 """Shared, mtime-aware YAML reads for package and directory service manifests."""
 
+from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -8,12 +9,14 @@ from phlo.yaml_reader import load_yaml
 
 
 def _clone(value: Any) -> Any:
-    """Fast recursive copy for YAML-safe dicts, lists, and immutable scalars."""
+    """Copy the dicts, lists and scalars of a manifest, faster than ``deepcopy`` does."""
     if isinstance(value, dict):
         return {k: _clone(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_clone(item) for item in value]
-    return value
+    if value is None or isinstance(value, (str, int, float)):
+        return value
+    return deepcopy(value)  # YAML can also hold sets, and tuples of dicts
 
 
 @lru_cache(maxsize=256)
