@@ -375,7 +375,8 @@ def test_browser_setup_uses_runner_chrome_without_installing_browser_or_os(
     output = tmp_path / "env"
     actual = subprocess.run(
         ["/bin/bash", ROOT / "scripts/install_browser_driver.sh"],
-        env=dict(os.environ, PATH=str(binary), GITHUB_ENV=str(output)),
+        # The x64 runners are those with Chrome, whatever this test runs on.
+        env=dict(os.environ, HOSTTYPE="x86_64", PATH=str(binary), GITHUB_ENV=str(output)),
         capture_output=True,
         text=True,
     )
