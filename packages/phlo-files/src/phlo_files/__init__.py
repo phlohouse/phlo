@@ -9,16 +9,32 @@ files change. Parsers for more formats are packages that register under the
 
 from __future__ import annotations
 
-from phlo_files.decorator import files, get_file_assets
-from phlo_files.parsing import (
-    ChildFile,
-    FileInfo,
-    FileParser,
-    FilledTable,
-    Parsed,
-    ParserRegistry,
-    Part,
-)
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_files.decorator import files, get_file_assets
+    from phlo_files.parsing import (
+        ChildFile,
+        FileInfo,
+        FileParser,
+        FilledTable,
+        Parsed,
+        ParserRegistry,
+        Part,
+    )
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "files": ("phlo_files.decorator", "files"),
+    "get_file_assets": ("phlo_files.decorator", "get_file_assets"),
+    "ChildFile": ("phlo_files.parsing", "ChildFile"),
+    "FileInfo": ("phlo_files.parsing", "FileInfo"),
+    "FileParser": ("phlo_files.parsing", "FileParser"),
+    "FilledTable": ("phlo_files.parsing", "FilledTable"),
+    "Parsed": ("phlo_files.parsing", "Parsed"),
+    "ParserRegistry": ("phlo_files.parsing", "ParserRegistry"),
+    "Part": ("phlo_files.parsing", "Part"),
+}
 
 __all__ = [
     "ChildFile",
@@ -31,3 +47,17 @@ __all__ = [
     "files",
     "get_file_assets",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

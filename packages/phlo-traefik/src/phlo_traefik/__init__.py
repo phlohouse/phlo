@@ -11,6 +11,32 @@ Example:
     Exposes TraefikServicePlugin for the reverse proxy service.
 """
 
-from phlo_traefik.plugin import TraefikServicePlugin
+from __future__ import annotations
 
-__all__ = ["TraefikServicePlugin"]
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_traefik.plugin import TraefikServicePlugin
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "TraefikServicePlugin": ("phlo_traefik.plugin", "TraefikServicePlugin"),
+}
+
+__all__ = [
+    "TraefikServicePlugin",
+]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

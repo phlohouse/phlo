@@ -18,13 +18,23 @@ Examples:
 
 """
 
-from phlo_alerting.manager import (
-    Alert,
-    AlertManager,
-    AlertSeverity,
-    get_alert_manager,
-)
-from phlo_alerting.settings import AlertingSettings, get_settings
+from __future__ import annotations
+
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_alerting.manager import Alert, AlertManager, AlertSeverity, get_alert_manager
+    from phlo_alerting.settings import AlertingSettings, get_settings
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "Alert": ("phlo_alerting.manager", "Alert"),
+    "AlertManager": ("phlo_alerting.manager", "AlertManager"),
+    "AlertSeverity": ("phlo_alerting.manager", "AlertSeverity"),
+    "get_alert_manager": ("phlo_alerting.manager", "get_alert_manager"),
+    "AlertingSettings": ("phlo_alerting.settings", "AlertingSettings"),
+    "get_settings": ("phlo_alerting.settings", "get_settings"),
+}
 
 __all__ = [
     "AlertManager",
@@ -34,3 +44,17 @@ __all__ = [
     "get_alert_manager",
     "get_settings",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

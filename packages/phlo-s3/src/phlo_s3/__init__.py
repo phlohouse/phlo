@@ -6,6 +6,34 @@ it replaces the bundled MinIO for every service and for phlo's own code; see
 plugins it registers.
 """
 
-from phlo_s3.settings import S3Bucket, bucket_from_config
+from __future__ import annotations
 
-__all__ = ["S3Bucket", "bucket_from_config"]
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_s3.settings import S3Bucket, bucket_from_config
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "S3Bucket": ("phlo_s3.settings", "S3Bucket"),
+    "bucket_from_config": ("phlo_s3.settings", "bucket_from_config"),
+}
+
+__all__ = [
+    "S3Bucket",
+    "bucket_from_config",
+]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])
