@@ -53,13 +53,17 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+    outputs:
+      result: ${{ steps.build.outcome }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
       - name: Refresh the installed and compiled Python packages
         uses: ./.github/actions/python-workspace
+      # Skipped when the step before it fails, so its outcome stands for both.
       - name: Refresh the MinIO build cache
+        id: build
         uses: ./.github/actions/build-minio-image
         with:
           image: ghcr.io/phlohouse/phlo-minio:0.17.7
@@ -405,6 +409,7 @@ jobs:
     if: always()
     needs:
       - minio-cache
+      - arm-caches
       - upstream-compatibility
       - full-integration
       - release-golden-path
@@ -432,6 +437,7 @@ jobs:
       - name: Require every nightly check to succeed
         env:
           MINIO_CACHE: ${{ needs.minio-cache.outputs.result || needs.minio-cache.result }}
+          ARM_CACHES: ${{ needs.arm-caches.outputs.result || needs.arm-caches.result }}
           UPSTREAM_COMPATIBILITY: ${{ needs.upstream-compatibility.result }}
           EVENT_NAME: ${{ github.event_name }}
           FULL_INTEGRATION: ${{ needs.full-integration.result }}
@@ -456,8 +462,11 @@ jobs:
           JOB_TIMES: ${{ needs.job-times.result }}
         run: |
           set -euo pipefail
-          echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
-          echo "Optional MinIO cache build: $MINIO_CACHE (cache export is best effort; not qualification evidence)." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY"
+            echo "Optional MinIO cache build: $MINIO_CACHE (cache export is best effort; not qualification evidence)."
+            echo "Optional caches of the ARM jobs: $ARM_CACHES (without them pull requests are slower, not wrong)."
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EVENT_NAME" = schedule ] && [ "$UPSTREAM_COMPATIBILITY" != success ]; then
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
