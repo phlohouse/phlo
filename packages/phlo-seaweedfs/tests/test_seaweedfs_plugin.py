@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from phlo.connect import ConnectContext
 
 from phlo_seaweedfs.plugin import (
@@ -120,3 +121,15 @@ def test_the_post_start_hook_sets_the_unfinished_upload_rule() -> None:
     (hook,) = _definition()["hooks"]["post_start"]
     assert hook["command"] == ["python3", "-m", "phlo_seaweedfs.hooks", "expire-uploads"]
     assert hook["requires"] == "phlo_seaweedfs"
+
+
+def test_every_public_name_of_the_package_still_resolves() -> None:
+    """Read all exported names through the package root, not only its submodules."""
+    import phlo_seaweedfs
+
+    assert set(phlo_seaweedfs.__all__) == set(phlo_seaweedfs._EXPORTS)
+    for name in phlo_seaweedfs.__all__:
+        assert getattr(phlo_seaweedfs, name) is not None
+        assert name in dir(phlo_seaweedfs)
+    with pytest.raises(AttributeError):
+        _ = phlo_seaweedfs.not_a_name  # type: ignore[attr-defined]  # reason: checks the miss

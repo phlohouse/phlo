@@ -12,6 +12,8 @@ Functions:
     test_rustfs_resource_provider_exposes_object_store: Tests object store capability.
 """
 
+import pytest
+
 from phlo_rustfs.plugin import RustfsResourceProvider, RustfsServicePlugin, RustfsSetupServicePlugin
 
 
@@ -170,3 +172,15 @@ def test_clients_get_the_published_address_and_the_stores_own_keys(monkeypatch) 
     assert (access.access_key, access.secret_key) == ("lake-user", "generated")
     assert access.secret_name == "RUSTFS_SECRET_KEY"
     assert "generated" not in repr(access)
+
+
+def test_every_public_name_of_the_package_still_resolves() -> None:
+    """Read all exported names through the package root, not only its submodules."""
+    import phlo_rustfs
+
+    assert set(phlo_rustfs.__all__) == set(phlo_rustfs._EXPORTS)
+    for name in phlo_rustfs.__all__:
+        assert getattr(phlo_rustfs, name) is not None
+        assert name in dir(phlo_rustfs)
+    with pytest.raises(AttributeError):
+        _ = phlo_rustfs.not_a_name  # type: ignore[attr-defined]  # reason: checks the miss

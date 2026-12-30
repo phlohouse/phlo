@@ -4,6 +4,8 @@ Validates service-definition defaults (name, proxy profile) and plugin
 metadata tags.
 """
 
+import pytest
+
 from phlo_traefik.plugin import TraefikServicePlugin
 
 
@@ -34,3 +36,15 @@ def test_traefik_trusted_forwarded_headers_are_configurable():
         in defn["compose"]["command"]
     )
     assert defn["env_vars"]["TRAEFIK_TRUSTED_IPS"]["default"] == ""
+
+
+def test_every_public_name_of_the_package_still_resolves() -> None:
+    """Read all exported names through the package root, not only its submodules."""
+    import phlo_traefik
+
+    assert set(phlo_traefik.__all__) == set(phlo_traefik._EXPORTS)
+    for name in phlo_traefik.__all__:
+        assert getattr(phlo_traefik, name) is not None
+        assert name in dir(phlo_traefik)
+    with pytest.raises(AttributeError):
+        _ = phlo_traefik.not_a_name  # type: ignore[attr-defined]  # reason: checks the miss
