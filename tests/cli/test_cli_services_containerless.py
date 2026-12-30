@@ -370,7 +370,8 @@ def test_a_failed_add_puts_moved_roles_back(project: Path, services) -> None:
         failed = _phlo("services", "add", "runner")
 
     assert failed.exit_code != 0
-    assert "Moved who may do what" in failed.output
+    # Nobody has to commit what went back.
+    assert "Moved who may do what" not in failed.output
     assert (old / "roles.yaml").read_text() == "roles: {admin: {}}\n"
     assert not (project / "access" / "roles.yaml").exists()
 
