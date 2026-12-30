@@ -10,6 +10,8 @@ name: Optional checks
 #
 # The label `slow-checks` runs the same lanes on a pull request before it merges.
 # ReleaseX's pull request always runs them, because merging it publishes.
+# An automatic repair of main carries the label. When its lanes pass it merges by itself,
+# unless scripts/repair_guard.py made it a draft for a person to look at.
 #
 # GitHub runs 20 jobs at a time for the whole organisation, in the order they
 # were asked for, so the lanes start when no pull request or merge queue entry
@@ -270,7 +272,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/main_checks.py repair >> "$GITHUB_OUTPUT"
-      # The agent opens at most one draft pull request, which somebody still reviews.
+      # The agent opens at most one repair.
       - name: Ask the agent for a repair
         if: steps.repair.outputs.repair == 'true'
         continue-on-error: true
@@ -279,3 +281,58 @@ jobs:
         run: >-
           gh workflow run agent-maintenance.yml --repo "$GITHUB_REPOSITORY" --ref main
           --field scope=repair --field run="$GITHUB_RUN_ID"
+
+  merge-repair:
+    name: optional / merge a repair of main
+    needs:
+      - select
+      - wait
+      - coverage
+      - provider-artifacts
+      - ducklake-stack
+      - lived-in-project
+      - scale-benchmark
+      - crash-recovery
+      - transform-stack
+      - wap-matrix
+      - live-packages
+      - platform-support
+      - course
+      - release-build
+    # The agent can't change workflows, and its publisher decided whether this is a draft.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && needs.select.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && startsWith(github.head_ref, 'agent/repair-')
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login == 'phlo-agent[bot]'
+      && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # A merge made with the workflow token would not start the checks on main.
+      - name: Mint the phlo-agent token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          app-id: ${{ vars.PHLO_AGENT_APP_ID }}
+          private-key: ${{ secrets.PHLO_AGENT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Merge it once the required checks pass
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Somebody may have turned it into a draft, or closed it, while the lanes ran.
+          if [ "$(gh pr view "$NUMBER" --json isDraft,state --jq '"\(.state) \(.isDraft)"')" != "OPEN false" ]; then
+            echo "::notice::This repair is closed or a draft now, so it is left to a person."
+            exit 0
+          fi
+          gh pr merge "$NUMBER" --auto --squash --match-head-commit "$HEAD_SHA"

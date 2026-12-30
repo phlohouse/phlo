@@ -153,7 +153,7 @@ def test_a_change_starts_only_the_lanes_it_can_break(paths, expected) -> None:
 def test_optional_lanes_wait_for_the_required_checks() -> None:
     """Every lane is wired to its selection, and none takes a runner early."""
     jobs = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]
-    assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS, "report"}
+    assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS, "report", "merge-repair"}
     assert "wait_for_required_check.py" in jobs["wait"]["steps"][-1]["run"]
     nightly = yaml.safe_load((WORKFLOWS / "nightly.yml").read_text())["jobs"]
     nightly_uses = {job.get("uses") for job in nightly.values()}

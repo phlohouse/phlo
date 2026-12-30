@@ -140,7 +140,7 @@ def test_main_runs_one_at_a_time_and_every_lane_is_reported() -> None:
     assert "github.event_name == 'push' && 'main'" in concurrency["group"]
     jobs = OPTIONAL["jobs"]
     report = jobs["report"]
-    assert set(report["needs"]) == set(jobs) - {"report"}
+    assert set(report["needs"]) == set(jobs) - {"report", "merge-repair"}
     assert report["if"] == "${{ !cancelled() && github.event_name == 'push' }}"
     # Without the details, the issue still opens.
     details, issue = report["steps"][1:3]

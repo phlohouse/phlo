@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
 SPEC = importlib.util.spec_from_file_location("agent_github", ROOT / "scripts/agent_github.py")
 assert SPEC and SPEC.loader
 agent = importlib.util.module_from_spec(SPEC)
@@ -259,7 +260,10 @@ def test_maintenance_opens_one_issue_and_never_a_second_draft(tmp_path, monkeypa
         agent.publish_maintenance("o/r", "t", tmp_path, tmp_path)
 
 
-def test_a_repair_opens_a_draft_that_runs_the_slow_checks(tmp_path, monkeypatch) -> None:
+@pytest.mark.parametrize("held", [[], ["`tests/test_x.py` deletes a test file"]])
+def test_a_repair_runs_the_slow_checks_and_is_a_draft_only_when_held(
+    tmp_path, monkeypatch, held
+) -> None:
     result = {"kind": "pull_request", "title": "fix(course): wait for Trino", "body": "Evidence."}
     (tmp_path / "result.json").write_text(json.dumps(result))
     pulls = [
@@ -269,14 +273,49 @@ def test_a_repair_opens_a_draft_that_runs_the_slow_checks(tmp_path, monkeypatch)
     monkeypatch.setattr(agent, "api", github)
     monkeypatch.setattr(agent, "apply_changes", lambda *_: ["src/phlo/x.py"])
     monkeypatch.setattr(agent.subprocess, "run", lambda *_, **__: None)
+    monkeypatch.setattr(agent.repair_guard, "reasons", lambda root: held)
     agent.publish_maintenance("o/r", "t", tmp_path, tmp_path, repair=True)
     opened, labelled = github.writes()
+    assert opened[2]["draft"] is bool(held)
+    assert opened[2]["body"].startswith("Evidence.")
+    assert all(reason in opened[2]["body"] for reason in held)
     assert "agent/repair-fix-course-wait-for-trino-" in str(opened)
     assert "slow-checks" in str(labelled)
 
     pulls[0]["head"]["ref"] = "agent/repair-older-202612010000"
     with pytest.raises(agent.AgentOutputError, match="already open"):
         agent.publish_maintenance("o/r", "t", tmp_path, tmp_path, repair=True)
+
+
+def test_the_weekly_run_always_opens_a_draft(tmp_path, monkeypatch) -> None:
+    result = {"kind": "pull_request", "title": "fix(deps): bump x", "body": "Evidence."}
+    (tmp_path / "result.json").write_text(json.dumps(result))
+    github = FakeGitHub()
+    monkeypatch.setattr(agent, "api", github)
+    monkeypatch.setattr(agent, "apply_changes", lambda *_: ["src/phlo/x.py"])
+    monkeypatch.setattr(agent.subprocess, "run", lambda *_, **__: None)
+    agent.publish_maintenance("o/r", "t", tmp_path, tmp_path)
+    (opened,) = github.writes()
+    assert opened[2]["draft"] is True
+
+
+def test_only_a_green_repair_from_the_agent_that_is_no_draft_merges() -> None:
+    jobs = yaml.safe_load((ROOT / ".github/workflows/optional-checks.yml").read_text())["jobs"]
+    job = jobs["merge-repair"]
+    # Every lane that main waits for counts here too.
+    assert job["needs"] == jobs["report"]["needs"]
+    for condition in (
+        "needs.select.result == 'success'",
+        "!contains(needs.*.result, 'failure')",
+        "!contains(needs.*.result, 'cancelled')",
+        f"startsWith(github.head_ref, '{agent.REPAIR_BRANCH}')",
+        "github.event.pull_request.head.repo.full_name == github.repository",
+        "github.event.pull_request.user.login == 'phlo-agent[bot]'",
+        "!github.event.pull_request.draft",
+    ):
+        assert condition in job["if"]
+    assert not any("checkout" in step.get("uses", "") for step in job["steps"])
+    assert "--match-head-commit" in job["steps"][-1]["run"]
 
 
 def test_a_run_without_a_change_says_what_it_found(tmp_path) -> None:
