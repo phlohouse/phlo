@@ -236,8 +236,8 @@ export function IncidentActions({
             <Button
               disabled={!comment.trim() || pending}
               onClick={() =>
-                run(() =>
-                  resolveIncident({
+                run(async () => {
+                  await resolveIncident({
                     data: {
                       env,
                       id: incident.id,
@@ -250,8 +250,10 @@ export function IncidentActions({
                         `${incident.version}:${comment.trim()}`,
                       ),
                     },
-                  }),
-                )
+                  })
+                  setResolving(false)
+                  setComment('')
+                })
               }
             >
               Sign and resolve
