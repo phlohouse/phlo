@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /** Checks what the page of a form offers while some of its workbooks do not fit. */
+import { getTableAbout, readAgain } from '@phlo/observatory'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { getTableAbout, readAgain } from '@phlo/observatory'
 import * as React from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import {

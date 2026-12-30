@@ -24,6 +24,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { compile } from '@tailwindcss/node'
 import { Scanner } from '@tailwindcss/oxide'
 import { build } from 'vite'
+import './page-libraries.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const packages = resolve(root, '../../..')
@@ -130,27 +131,29 @@ async function missingClasses() {
 /** The checks of Observatory's own source, run over the pages in every package. */
 function sourceProblems() {
   const run = (cwd, tool, ...options) =>
-    spawnSync(join(root, 'node_modules/.bin', tool), options, {
+    spawnSync(join(root, 'node_modules/.bin/bun'), [tool, ...options], {
       cwd,
       stdio: 'inherit',
     }).status === 0
       ? []
-      : [`${tool} found problems in the pages of packages.`]
+      : [`bun ${tool} found problems in the pages of packages.`]
   const sources = [...new Set(pages.map(({ from }) => dirname(from)))]
-  // ESLint passes over files that are not below the folder it runs in.
+  // Bun's linter, like ESLint, passes over files that are not below the folder it runs in.
   const own = (name) => ['--config', join(root, name)]
   return [
-    ...run(root, 'tsc', '--project', 'tsconfig.extensions.json'),
+    ...run(root, 'check', '--no-script', '-p', 'tsconfig.extensions.json'),
     ...run(
       packages,
-      'eslint',
+      'lint',
+      '--no-script',
       ...own('eslint.config.js'),
       '--max-warnings=0',
       ...sources,
     ),
     ...run(
       packages,
-      'prettier',
+      'fmt',
+      '--no-script',
       ...own('prettier.config.js'),
       '--check',
       ...sources,

@@ -1,0 +1,2 @@
+[test]
+preload = ["./scripts/package-pages.preload.mjs"]

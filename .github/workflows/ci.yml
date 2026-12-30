@@ -99,7 +99,7 @@ jobs:
           fi
       - name: Run remaining file hooks
         env:
-          SKIP: ruff,ruff-complexity,ruff-format,generated-reference-docs,prettier-observatory,zizmor,sqlfluff-dbt
+          SKIP: ruff,ruff-complexity,ruff-format,generated-reference-docs,format-observatory,zizmor,sqlfluff-dbt
         run: uvx --from prek==0.5.3 prek run --all-files
       - name: Audit workflow hardening
         run: make zizmor
@@ -234,9 +234,9 @@ jobs:
         if: ${{ !cancelled() && steps.observatory_install.outcome == 'success' }}
         run: >-
           ${{ github.workspace }}/scripts/run-parallel
-          "Prettier" "npx prettier --check ."
-          "ESLint" "npm run lint -- --max-warnings 0"
-          "TypeScript" "npx tsc --noEmit"
+          "Formatting" "npm run format -- --check"
+          "Lint" "npm run lint"
+          "Types" "npm run typecheck"
           "Pages of packages" "npm run extensions -- --check"
           "knip" "npm run knip"
           "Production bundle" "npm run build"

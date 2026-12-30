@@ -9,6 +9,9 @@
     "scripts/browser-smoke.mjs",
     // Run by `make observatory-server`, which builds the server for the published package.
     "scripts/third-party-licenses.mjs",
+    // Bun reads these: the formatter's settings, and what its tests load first (bunfig.toml).
+    "prettier.config.js",
+    "scripts/package-pages.preload.mjs",
   ],
   "ignoreBinaries": [
     // Optional local browser driver the manual smoke check shells out to.
