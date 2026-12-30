@@ -168,6 +168,13 @@ describe('Start', () => {
     })
   })
 
+  it('has no way to begin with a file where no package can take one', () => {
+    render(<Start env="prod" files={false} />)
+    expect(screen.queryByText('Upload a file')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Load the sample' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'See the sources' })).toBeTruthy()
+  })
+
   it('says why it cannot take a file', () => {
     render(<Start env="prod" />)
     fireEvent.change(screen.getByLabelText('A CSV file from your computer'), {

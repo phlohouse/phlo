@@ -14,9 +14,11 @@ import { isRetrying, isStanding, missingWords, overWords } from '@/lib/reasons'
 import { remember, useRemembered } from '@/lib/remembered'
 import { chooseDomains, useChosenDomains } from '@/lib/domains'
 import { servicesNow, troubled } from '@/lib/services'
+import { lacks, readSourceKinds } from '@/lib/source-kinds'
 import { linesOf, runningShort } from '@/lib/system-health'
 import { ago, clock, moment, span, useTimeZone } from '@/lib/time'
 import { useNarrow } from '@/lib/use-narrow'
+import { useRead } from '@/lib/use-read'
 import { useRefresh } from '@/lib/use-refresh'
 import { cn } from '@/lib/utils'
 import { are, counted, number, tableName } from '@/lib/words'
@@ -177,6 +179,7 @@ function NewProject({
   health: HostHealth | null
 }) {
   useRefresh(30)
+  const kinds = useRead(['source-kinds'], readSourceKinds)
   const short = health ? runningShort(health) : []
   const described = activity.tables.total
   return (
@@ -200,7 +203,12 @@ function NewProject({
         }
       />
       <PageBody>
-        <Start env={env} />
+        {kinds.pending ? null : (
+          <Start
+            env={env}
+            files={!(kinds.value && lacks(kinds.value, 'csv-table'))}
+          />
+        )}
         {described ? (
           <p className="m-0 text-[13px] text-text-3">
             Your project already describes {counted(described, 'table')} that{' '}

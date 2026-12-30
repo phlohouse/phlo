@@ -77,6 +77,7 @@ describe('retained CSV review', () => {
       <UploadInventory
         env="sandbox"
         branches
+        tables
         items={[
           {
             ...upload,

@@ -7,8 +7,7 @@ import {
 } from '@tanstack/react-router'
 import { UploadIcon } from 'lucide-react'
 import { z } from 'zod'
-import { getSourceKinds, getSources } from '@/lib/data/api/sources'
-import { getBranchesPage } from '@/lib/data/api/branches'
+import { getSources } from '@/lib/data/api/sources'
 import { optionalRead } from '@/lib/data/api/client'
 import { PageHeader } from '@/components/phlo/page'
 import { PageSkeleton } from '@/components/phlo/states'
@@ -30,9 +29,9 @@ import { ListPad, Split, usePicked } from '@/components/ui/split'
 import { Segmented } from '@/components/ui/toggle-group'
 import { useDomains } from '@/components/phlo/domain'
 import { NO_DOMAIN } from '@/lib/domains'
+import { lacks, offers, readSourceKinds } from '@/lib/source-kinds'
 import { useTimeZone } from '@/lib/time'
 import { number } from '@/lib/words'
-import type { SourceKind } from '@/lib/data/api/sources'
 
 export const Route = createFileRoute('/_app/sources')({
   validateSearch: z.object({
@@ -56,15 +55,16 @@ export const Route = createFileRoute('/_app/sources')({
     archived: search.archived,
   }),
   loader: async ({ deps }) => {
-    // Without branches there is nothing to try a load on: the file becomes a table.
-    if (deps.tab === 'upload' && !(await hasBranches(deps.env)))
+    const kinds = await readSourceKinds()
+    // Where nothing loads a file on a branch, it becomes a table right away.
+    if (deps.tab === 'upload' && lacks(kinds, 'file-upload'))
       throw redirect({
         to: '/file-tables/new',
         search: { env: deps.env, upload: deps.upload },
       })
     return {
       ...(await getSources({ data: { env: deps.env } })),
-      kinds: await readSourceKinds(),
+      kinds,
       loads:
         deps.tab === 'loads'
           ? await getLoads({ data: { env: deps.env } })
@@ -97,18 +97,6 @@ export const Route = createFileRoute('/_app/sources')({
   pendingComponent: PageSkeleton,
   component: SourcesPage,
 })
-async function hasBranches(env: string) {
-  const read = await optionalRead(getBranchesPage({ data: { env } }))
-  return read.state !== 'available' || read.data.branches.length > 0
-}
-type Kinds = Awaited<ReturnType<typeof readSourceKinds>>
-/** Whether an installed package loads a file this way. */
-const offers = (kinds: Kinds, flow: SourceKind['flow']) =>
-  kinds.state === 'available' &&
-  kinds.data.items.some((kind) => kind.flow === flow)
-function readSourceKinds() {
-  return optionalRead(getSourceKinds())
-}
 
 const views = {
   connected: 'Connected',
@@ -213,6 +201,7 @@ function Shown({ view }: { view: View }) {
       <UploadInventory
         env={env}
         branches={offers(data.kinds, 'file-upload')}
+        tables={!lacks(data.kinds, 'csv-table')}
         items={data.retained.items}
         total={data.retained.total}
         archived={Boolean(search.archived)}
