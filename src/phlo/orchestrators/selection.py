@@ -8,6 +8,7 @@ unknown names raise PhloConfigError with install suggestions.
 
 from __future__ import annotations
 
+import os
 from typing import cast
 
 from phlo.config.settings import get_settings
@@ -31,12 +32,14 @@ def _configured_name() -> str | None:
         value = str(getattr(settings, "phlo_orchestrator", "") or "").strip()
         if value:
             return value
+    env_value = os.environ.get("PHLO_ORCHESTRATOR") or os.environ.get("PHLO_ORCHESTRATOR_NAME")
+    if env_value and env_value.strip():
+        return env_value.strip()
     try:
-        from phlo.config.env import project_env_value
+        from phlo.config.env import load_project_env
 
-        value = project_env_value("PHLO_ORCHESTRATOR") or project_env_value(
-            "PHLO_ORCHESTRATOR_NAME"
-        )
+        project_env = load_project_env(include_os=False)
+        value = project_env.get("PHLO_ORCHESTRATOR") or project_env.get("PHLO_ORCHESTRATOR_NAME")
     except (OSError, ValueError):
         value = None
     return value.strip() if value and value.strip() else None
