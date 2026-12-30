@@ -1,8 +1,8 @@
 ### Added
-- phlo-observatory: let Ask phlo look into a problem from the problem's own page. It
+- phlo-observatory: let Flo look into a problem from the problem's own page. It
   says what is wrong and why, links to what that rests on, asks what only a person can
   know, and offers a fix that you can try on a private copy first.
-- phlo-observatory: let Ask phlo write a first version of an issue and of a solution,
+- phlo-observatory: let Flo write a first version of an issue and of a solution,
   and add facts to a report. A report also shows whether someone reported the same
   table already.
 - phlo-api: keep what a person, a program or an agent found out about a problem

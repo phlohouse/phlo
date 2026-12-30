@@ -47,7 +47,7 @@ The quickest way is to start from a query:
 
 The first build takes a few seconds. After that, phlo builds the report again about a minute after one of its tables loads.
 
-**How to write one**, at the top of the editor, lists everything you can put in a report. You can also ask [Ask phlo](ask-phlo.md) or [another agent](let-agents-ask.md) to write it.
+**How to write one**, at the top of the editor, lists everything you can put in a report. You can also ask [Flo, the AI helper](ask-flo.md) or [another agent](let-agents-ask.md) to write it.
 
 ## 3. Share it
 

@@ -15,7 +15,7 @@ What each file in a phlo project is for, which ones you edit, and which template
 | `phlo.toml` | The settings of your SQL models, if you use phlo-transform |
 | `stencils/` | [Where the values are](../guides/load-excel-workbooks.md) in the Excel workbooks that you load, if you load any |
 | `contracts/` | Promises about tables that other people use. With phlo-transform, [one file for each table](../guides/transform-with-phlo-transform.md#promise-a-models-columns). |
-| `descriptions/` | [Who owns a table](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-phlo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-phlo.md#name-a-job), in `descriptions/jobs/` |
+| `descriptions/` | [Who owns a table](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [which domain it is in](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), [when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), and what tables and columns are when nothing else in the project says it: [one file for each table](../guides/ask-flo.md#descriptions-without-a-model). [What jobs are called](../guides/ask-flo.md#name-a-job), in `descriptions/jobs/` |
 | `access/` | Who may do what (`roles.yaml` and `policies.yaml`), once permissions are on, and [who sees which data](access-policies.md) (`tables/`) |
 | `data/` | Small files that the project reads, such as a sample CSV |
 | `plugins/` | Packages of your own that add to phlo |

@@ -13,7 +13,7 @@ export const isOld = ({ changed_at }: Secret, now: string) =>
   Date.parse(now) - Date.parse(changed_at) > OLD_DAYS * day
 
 /** The key to the backups' bucket is changed where the bucket is chosen. */
-/** The two that the guided setup of Ask phlo fills in, and which step does. */
+/** The two that the guided setup of Flo fills in, and which step does. */
 export const stepFor = ({ name }: Pick<Secret, 'name'>) =>
   name === 'PHLO_ASSISTANT_KEY'
     ? 'use'

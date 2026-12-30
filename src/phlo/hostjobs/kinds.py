@@ -1080,7 +1080,7 @@ KINDS: dict[str, HostJobKind] = {
         ),
         HostJobKind(
             name="assistant.off",
-            title="Turn Ask phlo off",
+            title="Turn Flo off",
             details=TurningOff,
             command=lambda details: Command(
                 [

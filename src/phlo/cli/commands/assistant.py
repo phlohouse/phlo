@@ -1,4 +1,4 @@
-"""``phlo assistant``: set up the language models of Ask phlo, or turn it off.
+"""``phlo assistant``: set up the language models of Flo, or turn it off.
 
 Nothing in ``phlo.yaml`` changes before the model has answered a question, so a set-up that
 fails leaves the project as it was. What was downloaded until then stays, for the next try.
@@ -136,7 +136,7 @@ def _who_answers(root: Path) -> dict[str, Any]:
 def _describe(data: Mapping[str, Any]) -> None:
     here = data["here"]
     if not data["enabled"]:
-        click.echo("Ask phlo is off.")
+        click.echo("Flo is off.")
         if here:
             wanted = sum(here[key] for key in ("model_bytes", "program_bytes"))
             first = f"{_size(wanted)} to download" if wanted else "nothing left to download"
@@ -148,7 +148,7 @@ def _describe(data: Mapping[str, Any]) -> None:
         return
     writer, chat = data["writer"], data["chat"]
     if not writer:
-        click.echo(f"Ask phlo is on, but cannot answer. {data['why']}")
+        click.echo(f"Flo is on, but cannot answer. {data['why']}")
         return
     click.echo(f"SQL and drafts: {writer['model']}, from {writer['where']}")
     if chat:
@@ -167,7 +167,7 @@ def _describe(data: Mapping[str, Any]) -> None:
 @json_option
 @_change
 def use(who: str, model: str | None, from_stdin: bool, yes: bool, output_json: bool) -> None:
-    """Turn Ask phlo on. WHO writes SQL and drafts: here, openai or anthropic.
+    """Turn on Flo, the AI helper. WHO writes SQL and drafts: here, openai or anthropic.
 
     With "here" it is a model on this computer, and questions stay there. phlo uses the model
     server that runs here or gets one, and downloads the model that suits the project's query
@@ -209,7 +209,7 @@ def _use_here(root: Path, model: str | None, *, yes: bool) -> tuple[str, dict[st
     except click.ClickException:
         servers.undo(place)
         raise
-    said = f"Ask phlo is on. {chosen.title} on this computer writes SQL and drafts."
+    said = f"Flo is on. {chosen.title} on this computer writes SQL and drafts."
     if choice.chat:
         said += f" The chat still goes to {_title(choice.chat.provider)}."
     else:
@@ -225,7 +225,7 @@ def _use_company(
     choice = choices.with_company(now, who)
     restarted = _save(root, choice)
     servers.retire(root)
-    said = f"Ask phlo is on. {who.model} from {spec.provider.title} writes SQL and drafts"
+    said = f"Flo is on. {who.model} from {spec.provider.title} writes SQL and drafts"
     if choice.chat == who:
         said += ", and answers in the chat."
     elif choice.chat:
@@ -454,7 +454,7 @@ def chat(who: str, model: str | None, from_stdin: bool, output_json: bool) -> No
 @json_option
 @_change
 def off(delete_model: bool, output_json: bool) -> None:
-    """Turn Ask phlo off. Its keys, chats and settings stay for when you turn it on again.
+    """Turn off Flo, the AI helper. Its keys, chats and settings stay for when you turn it on again.
 
     Examples:
         phlo assistant off
@@ -465,7 +465,7 @@ def off(delete_model: bool, output_json: bool) -> None:
         deleted = delete_model and servers.delete(root, assistant_settings(root))
         restarted = _save(root, None, on=False)
         servers.retire(root)
-    said = "Ask phlo is off."
+    said = "Flo is off."
     if deleted:
         said += " The model is deleted."
     elif delete_model:

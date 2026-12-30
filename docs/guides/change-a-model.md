@@ -33,7 +33,7 @@ If a model fails, the page says why. Sometimes the SQL names a column that does 
 
 This step is optional. Use it when models belong together, for example when a new model reads another new one.
 
-- **To add a model**, choose **Add a model** in the change. You can change an existing model, write a new one as a query, or pick one that phlo [suggests](ask-phlo.md#suggestions-wait-for-you). A change holds up to 20 models.
+- **To add a model**, choose **Add a model** in the change. You can change an existing model, write a new one as a query, or pick one that phlo [suggests](ask-flo.md#suggestions-wait-for-you). A change holds up to 20 models.
 - **To leave a model out**, open it and choose **Leave it out**. It moves to **Left out**, with its SQL. phlo does not try it or put it live.
 - **To put it back**, open it under **Left out** and choose **Put it in**.
 

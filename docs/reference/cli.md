@@ -578,7 +578,7 @@ Supports `--json`.
 ## `phlo assistant off`
 
 ```text
-Turn Ask phlo off. Its keys, chats and settings stay for when you turn it on again.
+Turn off Flo, the AI helper. Its keys, chats and settings stay for when you turn it on again.
 
 Examples:
     phlo assistant off
@@ -619,7 +619,7 @@ Supports `--json`.
 ## `phlo assistant use`
 
 ```text
-Turn Ask phlo on. WHO writes SQL and drafts: here, openai or anthropic.
+Turn on Flo, the AI helper. WHO writes SQL and drafts: here, openai or anthropic.
 
 With "here" it is a model on this computer, and questions stay there. phlo uses the model
 server that runs here or gets one, and downloads the model that suits the project's query

@@ -1,4 +1,4 @@
-/** Ask phlo as a whole page. The chat itself is in the shell, so that it goes on beside other pages. */
+/** Flo as a whole page. The chat itself is in the shell, so that it goes on beside other pages. */
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { useAssistant } from '@/components/ask/assistant'
@@ -10,7 +10,7 @@ export const Route = createFileRoute('/_app/ask')({
   validateSearch: z.object({
     chat: z.string().max(128).optional().catch(undefined),
   }),
-  head: () => ({ meta: [{ title: 'Ask phlo · phlo' }] }),
+  head: () => ({ meta: [{ title: 'Flo · phlo' }] }),
   component: AskPage,
 })
 
@@ -21,10 +21,10 @@ function AskPage() {
   if (full || (allowed && !state && !error)) return <PageSkeleton />
   return (
     <>
-      <PageHeader title="Ask phlo" />
+      <PageHeader title="Flo" />
       <PageBody>
         {!allowed ? (
-          <EmptyState title="Your role may not use Ask phlo">
+          <EmptyState title="Your role may not use Flo">
             Someone who gives people their roles can change that, in People and
             access.
           </EmptyState>
@@ -32,7 +32,7 @@ function AskPage() {
           <Notice tone="bad">{error}</Notice>
         ) : (
           <EmptyState
-            title="Ask phlo is off"
+            title="Flo is off"
             action={
               <Link
                 to="/settings"

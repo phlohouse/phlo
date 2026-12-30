@@ -121,7 +121,7 @@ async function shown(
   return onClose
 }
 
-describe('setting Ask phlo up', () => {
+describe('setting Flo up', () => {
   it('goes from a model here to a company and into the chat', async () => {
     const onClose = await shown('a', 'use')
     expect(asks()).toEqual(['assistant.use.here', { model: 'small' }, true])

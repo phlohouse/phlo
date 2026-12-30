@@ -219,7 +219,9 @@ def test_a_hosted_model_gets_no_texts_until_the_project_allows_it(shop):
 
 def test_the_functions_are_off_with_the_assistant(shop):
     shop.settings(enabled=False)
-    with pytest.raises(ReadOnlyQueryInvalid, match="ai_classify needs a model. Ask phlo is off"):
+    with pytest.raises(
+        ReadOnlyQueryInvalid, match="ai_classify needs a model. Flo, the AI helper, is off"
+    ):
         shop.run()
 
 

@@ -1,5 +1,5 @@
 name: ollama
-description: Runs the language model for Ask phlo
+description: Runs the language model for Flo, the AI helper
 category: optional
 default: false
 # Ollama asks nobody who they are, so --production closes its port.

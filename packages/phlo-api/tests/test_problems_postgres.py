@@ -497,6 +497,6 @@ def test_what_was_found_is_for_everyone_unless_it_rests_on_rows(shop) -> None:
 
     shop.ask(path, {**found, "only_me": True}, status=201)
     seen = shop.one(report["id"])["finding"]
-    assert (seen["only_you"], seen["from_ask_phlo"]) == (True, True)
+    assert (seen["only_you"], seen["from_assistant"]) == (True, True)
     shop.subject = "ana"
     assert shop.one(report["id"])["finding"] is None

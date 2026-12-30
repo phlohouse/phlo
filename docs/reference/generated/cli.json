@@ -977,7 +977,7 @@
         "json": true
       },
       "command": "phlo assistant off",
-      "description": "Turn Ask phlo off.",
+      "description": "Turn off Flo, the AI helper.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -1051,7 +1051,7 @@
         "json": true
       },
       "command": "phlo assistant use",
-      "description": "Turn Ask phlo on.",
+      "description": "Turn on Flo, the AI helper.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

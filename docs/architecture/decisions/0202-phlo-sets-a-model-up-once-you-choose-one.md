@@ -5,11 +5,11 @@
 Accepted (2026-12-27). Amends [ADR 0190](0190-people-can-ask-a-model-of-their-choice.md), points 1 and 2.
 
 - Decision owner: phlo project maintainers
-- Applies to `phlo assistant`, the `model_server` capability, the `ollama` service, the OpenAI provider, and the setup of Ask phlo in Observatory.
+- Applies to `phlo assistant`, the `model_server` capability, the `ollama` service, the OpenAI provider, and the setup of Flo in Observatory.
 
 ## Context
 
-Ask phlo was off, and turning it on was left to people: install a model server, pick and download a model, raise how much it reads, find its address, type both into Settings. For the chat they saved a key under the right name on one page, and typed the name of a company's model on another. Nothing led from one step to the next. The button for the chat stayed hidden until everything was right, without a word about what was missing.
+Flo was off, and turning it on was left to people: install a model server, pick and download a model, raise how much it reads, find its address, type both into Settings. For the chat they saved a key under the right name on one page, and typed the name of a company's model on another. Nothing led from one step to the next. The button for the chat stayed hidden until everything was right, without a word about what was missing.
 
 A model that reads too little answers with an error, and Ollama's default depends on the graphics memory: 4,096 tokens with less than 24 GiB, and more above that.
 
@@ -23,7 +23,7 @@ OpenAI's newest models take tools only over its Responses API, so the chat could
 4. **A model server is a capability.** A package names its server, its service and the models it recommends for each kind of query engine. phlo's own is Ollama, in `phlo-core-plugins`.
 5. **On a Mac the server is a process, also beside containers.** A container there cannot use the graphics processor, and a model without it is too slow.
 6. **One guided setup.** Observatory asks who writes SQL, then who answers in the chat, tries the key, lists the models that it opens, and ends with the open chat. Every place that shows a part of this leads to it. The commands do the same.
-7. **The button shows whenever Ask phlo is on.** Without a model for the chat it says so, and sets one up.
+7. **The button shows whenever Flo is on.** Without a model for the chat it says so, and sets one up.
 8. **OpenAI is asked over its Responses API.** Nothing is stored there, and the model's sealed thoughts go back with what it looked up. Other servers keep to chat completions.
 
 ## Consequences

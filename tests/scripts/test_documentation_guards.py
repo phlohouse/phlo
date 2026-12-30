@@ -196,6 +196,7 @@ def test_a_command_or_option_with_its_old_name_is_found() -> None:
         "phlo wap settle r-1 --not-published\n"
         "Phlo starts the lake.\n"
         "PhloConfigError, X-Phlo-Run and # Phlo shared layout v1\n"
+        "Choose Ask phlo, or ask phlo to list them.\n"
     )
     found = check_vocabulary.retired_words(text)
     assert [(number, instead) for number, _word, instead in found] == [
@@ -204,6 +205,7 @@ def test_a_command_or_option_with_its_old_name_is_found() -> None:
         (4, "--live or --not-live"),
         (5, "phlo"),
         (5, "lakehouse, or a lake"),
+        (7, "Flo, or Ask Flo on a button"),
     ]
 
 

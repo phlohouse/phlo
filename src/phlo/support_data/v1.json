@@ -1678,7 +1678,7 @@
       "scope": "optional",
       "target_status": "preview",
       "current_maturity": "preview",
-      "reason": "Runs a language model for Ask phlo once someone sets one up on this computer; it was tried live with and without containers on Linux, not on a Mac.",
+      "reason": "Runs a language model for Flo once someone sets one up on this computer; it was tried live with and without containers on Linux, not on a Mac.",
       "evidence": [
         "packages/phlo-core-plugins/src/phlo_core/ollama/service.yaml",
         "packages/phlo-core-plugins/tests/test_ollama.py"

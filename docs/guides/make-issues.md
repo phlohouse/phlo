@@ -63,7 +63,7 @@ Run `uv run phlo services start` after you change a package, a secret or a setti
 
 1. On **Home**, choose the problem, and then **Create issue**.
 2. Choose where the issue goes.
-3. Read the title and the text, and change anything you want. phlo fills in what it knows: the table, what is failing and since when. It never adds rows of data. If your project uses [Ask phlo](ask-phlo.md), it writes the text instead, using the problem, its notes and what it found.
+3. Read the title and the text, and change anything you want. phlo fills in what it knows: the table, what is failing and since when. It never adds rows of data. If your project uses [Flo, the AI helper](ask-flo.md), it writes the text instead, using the problem, its notes and what it found.
 4. Choose **Create issue**.
 
 The problem now shows a link to the issue, so that nobody makes a second one. phlo does not close the issue when the problem is over, and closing the issue does not end the problem.

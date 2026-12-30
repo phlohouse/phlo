@@ -35,7 +35,7 @@ const query = { q: { to: '/query', label: 'Query' } } as const
 /** Only where the tables have branches. */
 const branches = { b: { to: '/branches', label: 'Branches' } } as const
 /** Only where there is a model to ask. */
-const ask = { a: { to: '/ask', label: 'Ask phlo, as a page' } } as const
+const ask = { a: { to: '/ask', label: 'Ask Flo, as a page' } } as const
 
 /** Keys that someone types somewhere, or that belong to a longer shortcut. */
 function isTyping(event: KeyboardEvent) {
@@ -123,7 +123,7 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       name: 'Everywhere',
       items: [
         ['Search or do', '⌘ / Ctrl K'],
-        ...(shows ? [['Ask phlo', '⌘ / Ctrl J'] as const] : []),
+        ...(shows ? [['Ask Flo', '⌘ / Ctrl J'] as const] : []),
         ['Show keyboard shortcuts', '?'],
         ...Object.entries(places).map(([key, value]) => [
           `Go to ${value.label}`,

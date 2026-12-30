@@ -90,7 +90,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Keep phlo from suggesting to hide a column | `not_personal_data` | [Find personal data](access-policies.md#find-personal-data) |
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |
-| Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Ask phlo](../guides/ask-phlo.md) |
+| Let a language model write SQL and drafts in Observatory | [`assistant`](#assistant) | [Flo](../guides/ask-flo.md) |
 | Let SQL sort and read texts with that model | [`assistant`](#assistant) | [Sort and read texts with SQL](../guides/ask-a-model-in-sql.md) |
 | Choose what agents may do without a person | [`agents`](#agents) | [Let an agent work](../guides/let-agents-ask.md) |
 | Let notebooks reach the network | [`notebooks`](#notebooks) | [Use notebooks](../guides/use-notebooks.md) |
@@ -448,11 +448,11 @@ agents:
 
 ### `assistant`
 
-The language models that help in Observatory and [read texts in SQL](../guides/ask-a-model-in-sql.md). They are off until you turn them on. [Ask phlo](../guides/ask-phlo.md) has the steps, and says what the model sees.
+The language models that help in Observatory and [read texts in SQL](../guides/ask-a-model-in-sql.md). They are off until you turn them on. [The guide to Flo](../guides/ask-flo.md), the AI helper, has the steps, and says what the model sees.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Turns on the drafts of descriptions, SQL, models and metrics, and **Ask phlo**, the chat, when a hosted model is there for it. |
+| `enabled` | `false` | Turns on the drafts of descriptions, SQL, models and metrics, and Flo's chat, when a hosted model is there for it. |
 | `provider` | `own` | Who writes SQL and drafts: `own` for a server that speaks OpenAI's chat completions, such as Ollama, `openai`, `anthropic`, or one that another package adds. |
 | `address` | none | Where your own server is, as the computer that runs phlo opens it, such as `http://localhost:11434/v1`. A hosted provider needs none. |
 | `model` | none | The model that writes SQL and drafts. |

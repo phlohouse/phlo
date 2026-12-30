@@ -1,4 +1,4 @@
-"""Who answers for Ask phlo, as ``phlo assistant use`` changes it.
+"""Who answers for Flo, as ``phlo assistant use`` changes it.
 
 Two do the work: the writer, for SQL and drafts, and the one in the chat, which is always a
 company's model. This works out what ``phlo.yaml`` and the project's secrets have to say

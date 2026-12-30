@@ -1,4 +1,4 @@
-/** What Ask phlo found out about a problem, what that rests on, and what it offers to do. */
+/** What Flo found out about a problem, what that rests on, and what it offers to do. */
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
@@ -33,7 +33,7 @@ import type {
 import type { Asking } from '@/lib/use-ask'
 import type { Env } from '@/lib/data/types'
 
-/** The mark of what Ask phlo wrote. */
+/** The mark of what Flo wrote. */
 export const FromAsk = ({ children }: { children: React.ReactNode }) => (
   <span className="flex items-center gap-1.5">
     <SparklesIcon className="size-3.5 text-link" aria-hidden /> {children}
@@ -87,7 +87,7 @@ export function FoundOut({ env, problem, now, changing }: Props) {
   return (
     <Block
       title={
-        found ? <WhoFound finding={finding} /> : <FromAsk>Ask phlo</FromAsk>
+        found ? <WhoFound finding={finding} /> : <FromAsk>Ask Flo</FromAsk>
       }
       aside={finding ? <When finding={finding} now={now} /> : null}
     >
@@ -114,21 +114,21 @@ export function FoundOut({ env, problem, now, changing }: Props) {
 }
 
 const WhoFound = ({ finding }: Pick<ProblemDetail, 'finding'>) =>
-  finding && !finding.from_ask_phlo ? (
+  finding && !finding.from_assistant ? (
     'What was found'
   ) : (
-    <FromAsk>What Ask phlo found</FromAsk>
+    <FromAsk>What Flo found</FromAsk>
   )
 
 function When({
-  finding: { at, by, from_ask_phlo: fromAsk },
+  finding: { at, by, from_assistant: fromAssistant },
   now,
 }: {
   finding: NonNullable<ProblemDetail['finding']>
   now: string
 }) {
   const zone = useTimeZone()
-  const who = fromAsk
+  const who = fromAssistant
     ? by.you
       ? ''
       : `, for ${nameInside(by)}`
@@ -194,7 +194,7 @@ function WhatItFound({
       {ask && !busy ? <Offers env={env} ask={ask} /> : null}
       {problem.finding?.only_you ? (
         <Said>
-          Only you see this, because Ask phlo looked at rows. A note shows it to
+          Only you see this, because Flo looked at rows. A note shows it to
           everyone who opens the problem.
         </Said>
       ) : null}
@@ -212,7 +212,7 @@ function WhatItFound({
               void changing.change({
                 do: 'notes',
                 text: note,
-                by_assistant: problem.finding?.from_ask_phlo ?? true,
+                by_assistant: problem.finding?.from_assistant ?? true,
               })
             }
           >

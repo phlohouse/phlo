@@ -5,7 +5,7 @@
 Accepted (2026-12-27).
 
 - Decision owner: phlo project maintainers
-- Applies to every page of Observatory, and to the tool `open_page` of Ask phlo.
+- Applies to every page of Observatory, and to the tool `open_page` of Flo.
 - Builds on [ADR 0025](0025-observatory-responsive-layout.md), and changes point 10 of [ADR 0203](0203-the-chat-offers-and-a-person-does.md): the chat may now open several pages, at a tab and with filters.
 
 ## Context
@@ -16,7 +16,7 @@ Observatory showed one page at a time. Finding out why a load failed takes the r
 
 1. **The room decides how many there are.** There is no fixed number. A page needs at least 400 by 260 pixels, and a new one goes beside the page that someone works in, or into the largest one when that page is already small. When there is no room, a link opens in a new browser tab and the chat shows a button.
 2. **The browser's address is about one page, the main one.** Each other page has its own router, with a history that only it knows. So one page alone works as it always did: its address, its links, the Back button and what the server draws.
-3. **The menu, search and Ask phlo follow the page that someone works in.** A page that is clicked or reached with the keyboard is that page.
+3. **The menu, search and Flo follow the page that someone works in.** A page that is clicked or reached with the keyboard is that page.
 4. **A page fits its own width, not that of the window.** Breakpoints of pages are container queries. The shell around them still follows the window.
 5. **Work that is not saved is safe.** Query, Notebooks, Terminal, Settings and Table files keep work of their own, or share one thing, so each is open once and a link goes to where it is. Closing any page asks the same questions as leaving it.
 6. **All pages show the same environment.** Two environments beside each other would look alike, and someone would change the wrong one. Changing it closes the other pages, after asking about what is not saved.

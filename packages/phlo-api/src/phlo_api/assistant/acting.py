@@ -159,7 +159,7 @@ class Acting:
         asked = {
             "steps": steps,
             "title": (one_line(title) or None) if len(steps) == 1 else one_line(title) or "A plan",
-            "why": one_line(why) or "Suggested by Ask phlo",
+            "why": one_line(why) or "Suggested by Flo",
             "through": "chat",
             # What it read there may have talked it into this.
             "wait": WEB in self.asking.shown,

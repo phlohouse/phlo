@@ -178,7 +178,7 @@ function useAddress(problem: Problem, env: Env) {
   return `\n\nIn phlo: ${window.location.origin}${href}`
 }
 
-/** What the issue says: phlo's own words, then Ask phlo's, and always what someone typed. */
+/** What the issue says: phlo's own words, then Flo's, and always what someone typed. */
 function useText(env: Env, problem: Problem) {
   const address = useAddress(problem, env)
   const draft = useRead(
@@ -260,7 +260,7 @@ function IssueForm({
                 />
                 <WrittenBy
                   written={written}
-                  says="Ask phlo wrote this from the failure and its notes. Read it before you create the issue."
+                  says="Flo wrote this from the failure and its notes. Read it before you create the issue."
                 />
                 <FieldDescription>
                   {written.words

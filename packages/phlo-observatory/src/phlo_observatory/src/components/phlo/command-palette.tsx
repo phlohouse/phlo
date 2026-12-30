@@ -144,9 +144,9 @@ function buildCommands(
     })
   if (canSetUp)
     actions.push({
-      id: 'ask-phlo',
+      id: 'set-up-flo',
       group: 'Actions',
-      label: 'Set up Ask phlo, the AI helper',
+      label: 'Set up Flo, the AI helper',
       hint: 'Choose a model',
       icon: <SparklesIcon className="size-4" />,
       run: (nav) =>
@@ -159,7 +159,7 @@ function buildCommands(
     actions.push({
       id: 'page:/ask',
       group: 'Pages',
-      label: 'Ask phlo',
+      label: 'Ask Flo',
       hint: 'The chat as a whole page',
       icon: icon(SparklesIcon),
       run: (nav) => nav({ to: '/ask', search: { env } }),

@@ -1181,7 +1181,7 @@ class AssistantConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     enabled: bool = Field(
         default=False,
-        description="Turns on Ask phlo, and the drafts of descriptions, SQL, models and metrics.",
+        description="Turns on Flo, the AI helper, and the drafts of descriptions, SQL, models and metrics.",
     )
     provider: str = Field(
         default="own",

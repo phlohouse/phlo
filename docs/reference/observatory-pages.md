@@ -26,7 +26,7 @@ When memory or a disk runs short, that is a line under what needs someone.
 
 | Page | What you do there |
 | --- | --- |
-| **Tables** | Find a table under its [domain](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-phlo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), see [who can see it](access-policies.md), and [report a problem](../guides/keep-track-of-a-problem.md#report-a-problem) with it. [More](../guides/set-up-observatory-locally.md#find-a-table) |
+| **Tables** | Find a table under its [domain](../guides/govern-a-data-product.md#say-which-domain-a-table-is-in), look at its rows, columns, checks and history, [say what it is](../guides/ask-flo.md#descriptions-without-a-model), [name its owner](../guides/govern-a-data-product.md#name-an-owner-in-observatory), [set when it is late](../concepts/freshness-and-service-levels.md#how-phlo-does-it), see [who can see it](access-policies.md), and [report a problem](../guides/keep-track-of-a-problem.md#report-a-problem) with it. [More](../guides/set-up-observatory-locally.md#find-a-table) |
 | **Sources** | See where the data of each domain comes from. Add a source, [turn a CSV file into a table](../guides/set-up-observatory-locally.md#turn-a-file-into-a-table) when an installed package can load one, as phlo-dlt does, or [load Excel workbooks](../guides/load-excel-workbooks.md) |
 | **Data products** | [Group tables](../guides/govern-a-data-product.md#group-tables-into-a-data-product) that belong together, with an owner and a purpose |
 | **Reports** | Read, write and share [reports](../guides/write-reports.md). It is there once you add Reports |
@@ -64,7 +64,7 @@ On **Query**:
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
 | **Checked first** | See the runs that are [checked before they go live](../concepts/write-audit-publish.md), and approve or reject one that waits. It is there when `wap.enabled` is on |
-| **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
+| **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-flo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |
 
 A number beside **Runs** in the menu says how many runs are going.
@@ -91,7 +91,7 @@ These pages are mostly for administrators.
 | **Audit log** | See who changed what, and save the list as a CSV file. It is empty until you [turn it on](auth-and-access.md#record-who-did-what) |
 | **Settings** | Change the settings that people change most. See [Configuration](configuration.md#change-a-setting) |
 
-**What people asked** opens from Settings, under **Ask phlo and drafts**. It has every question to the language model, who asked it and what the model was shown.
+**What people asked** opens from Settings, under **Flo, the AI helper**. It has every question to the language model, who asked it and what the model was shown.
 
 ## Open pages beside each other
 
@@ -107,7 +107,7 @@ Look at a failed run next to its table, or keep a map open while you write a que
 | Go to another open page | Click it, or press `G` and then its number, counted from the left |
 | Close a page | Choose **Close** on its bar, or press `G` and then `X` |
 
-- The menu, the search box and Ask phlo act on the page you used last. That page has a darker bar.
+- The menu, the search box and Flo act on the page you used last. That page has a darker bar.
 - Query, Notebooks, Terminal, Settings and Table files can each be open only once, so your work stays in one place. If one is already open, a link to it takes you there.
 - If a page has changes that you have not saved, phlo asks before you close it.
 - If the window gets too small, you see one page at a time, with the others as tabs above it. On a phone, pages do not open beside each other.
@@ -133,10 +133,10 @@ Start something that takes a while, and a bar at the bottom of every page says h
 
 ## On every page
 
-- **Ask phlo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-phlo.md). It can also [have the whole page](../guides/ask-phlo.md#give-the-chat-the-whole-page).
+- **Ask Flo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-flo.md). It can also [have the whole page](../guides/ask-flo.md#give-the-chat-the-whole-page).
 - `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
-- **Drag the line** beside the menu, Ask phlo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys or all the way with `Home` and `End`, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.
+- **Drag the line** beside the menu, Flo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys or all the way with `Home` and `End`, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.
 - The menu at the top changes the [environment](../guides/set-up-observatory-locally.md#show-more-than-one-environment), if your project has more than one.
 
 ## Open a tool

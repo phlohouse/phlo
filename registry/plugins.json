@@ -272,7 +272,7 @@
     "ollama": {
       "type": "service",
       "package": "phlo-core-plugins",
-      "description": "Runs the language model for Ask phlo",
+      "description": "Runs the language model for Flo, the AI helper",
       "author": "phlo Team",
       "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-core-plugins",
       "tags": ["service", "ai"],

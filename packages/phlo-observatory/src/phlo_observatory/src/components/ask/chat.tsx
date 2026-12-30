@@ -1,4 +1,4 @@
-/** Ask phlo: a chat beside any page, that looks things up and offers to do things. */
+/** Flo: a chat beside any page, that looks things up and offers to do things. */
 import * as React from 'react'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
@@ -156,7 +156,7 @@ export function ChatPanel() {
   // It stays in place while it is closed, so that the chat goes on where it was.
   return shows ? (
     <section
-      aria-label="Ask phlo"
+      aria-label="Ask Flo"
       {...(full ? { role: 'main', id: 'main-content', tabIndex: -1 } : {})}
       hidden={!open && !full}
       className={cn(
@@ -196,7 +196,7 @@ function Edge({ env, full }: { env: Env; full: boolean }) {
   ) : (
     <ResizeLine
       name="chat"
-      label="Width of Ask phlo"
+      label="Width of Flo"
       sizes="from-left-edge"
       className="lg:block min-[87.5rem]:-left-[9px]"
     />
@@ -223,9 +223,8 @@ function NobodyAnswers({ env, why }: { env: Env; why: string | null }) {
             goes on writing SQL and drafts.
           </p>
           <p className="m-0 text-muted-foreground">
-            In the chat you can ask about your data in your own words. phlo
-            looks up the tables, runs and metrics that you may see, and shows
-            the SQL.
+            In the chat you can ask about your data in your own words. Flo looks
+            up the tables, runs and metrics that you may see, and shows the SQL.
           </p>
         </>
       )}
@@ -280,7 +279,7 @@ function Top({
       title={
         <span className="flex items-center gap-2.5">
           <SparklesIcon className="size-4 text-link" aria-hidden />
-          Ask phlo
+          Flo
         </span>
       }
       actions={buttons}
@@ -290,7 +289,7 @@ function Top({
     <header className="flex min-h-[42px] shrink-0 items-center gap-1 border-b border-line py-1 pr-2 pl-3">
       <SparklesIcon className="mr-1.5 size-4 text-link" aria-hidden />
       <Heading level={2} className="mr-auto">
-        Ask phlo
+        Flo
       </Heading>
       {buttons}
     </header>
@@ -944,7 +943,7 @@ function Composer({
       <div className="rounded-xl border border-input bg-card focus-within:border-primary">
         <Textarea
           ref={field}
-          aria-label="Ask phlo"
+          aria-label="Ask Flo"
           rows={2}
           maxLength={8000}
           placeholder={
@@ -1107,7 +1106,7 @@ function Earlier({
   )
 }
 
-/** Opens the chat from the menu. It shows once Ask phlo is on. */
+/** Opens the chat from the menu. It shows once Flo is on. */
 export function AskButton() {
   const { shows, open, setOpen, full, leave } = useAssistant()
   return shows ? (
@@ -1119,7 +1118,7 @@ export function AskButton() {
       className="w-full justify-start gap-2.5 px-2.5 aria-pressed:border-primary-line aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
     >
       <SparklesIcon className="size-4 text-link" />
-      <span>Ask phlo</span>
+      <span>Ask Flo</span>
       <Kbd className="ml-auto">⌘J</Kbd>
     </Button>
   ) : null
@@ -1132,7 +1131,7 @@ export function AskIconButton() {
     <Button
       variant="ghost"
       size="icon"
-      aria-label="Ask phlo"
+      aria-label="Ask Flo"
       className="size-11"
       onClick={() => setOpen(true)}
     >

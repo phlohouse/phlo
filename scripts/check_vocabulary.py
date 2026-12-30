@@ -45,6 +45,7 @@ RETIRED = (
         "lakehouse, or a lake",
     ),
     (re.compile(r"\bWrite-Audit-Publish\b"), "write-audit-publish"),
+    (re.compile(r"\bAsk phlo\b"), "Flo, or Ask Flo on a button"),
     # Headers and the markers in generated files are read by programs.
     (re.compile(r"(?<![\w-])Phlo(?![\w-]| shared layout)"), "phlo"),
 )
@@ -98,7 +99,7 @@ RELEASED_SQL = re.compile(r"/sql/\w+\.sql$")
 # Most files have none of these, which is quick to see.
 HINT = re.compile(
     r"workflow|materiali|dataset|/pipelines|pipelines\.<|plugins? [lsiu]|\bwap |infrastructure"
-    r"| lake\b|write-audit| catalog|(?-i:\bPhlo\b)",
+    r"| lake\b|write-audit| catalog|ask phlo|(?-i:\bPhlo\b)",
     re.IGNORECASE,
 )
 

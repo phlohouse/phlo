@@ -66,7 +66,7 @@ export const Route = createFileRoute('/_app/settings/')({
   validateSearch: z.object({
     /** The part of the list that shows. */
     show: z.enum(views).optional().catch(undefined),
-    /** The step of setting up Ask phlo that is open. */
+    /** The step of setting up Flo that is open. */
     setup: z.enum(setupSteps).optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),

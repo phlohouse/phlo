@@ -5,7 +5,7 @@
 Accepted (2026-12-27).
 
 - Decision owner: phlo project maintainers
-- Applies to the chat of Ask phlo, `/project-files` and `/assistant/asks/{id}/offers` in phlo-api, `phlo approved`, and `assistant.show_files`.
+- Applies to the chat with Flo, `/project-files` and `/assistant/asks/{id}/offers` in phlo-api, `phlo approved`, and `assistant.show_files`.
 - Builds on [ADR 0190](0190-people-can-ask-a-model-of-their-choice.md), and changes two of its points: the chat may run a query that only reads when the project shows it rows, and what it writes can now be more than SQL and descriptions.
 
 ## Context

@@ -15,6 +15,6 @@
 - phlo-api: a saved query keeps its comments and layout, and saving one that somebody else changed or deleted says so
 - phlo-api: an answer with infinity, NaN or a very large number no longer fails
 - phlo-observatory: a query whose record could not be kept shows its answer, and a page that lost the API stops waiting
-- phlo-observatory: **Stop** in Ask phlo no longer sends the question again
+- phlo-observatory: **Stop** in the chat no longer sends the question again
 - phlo-observatory: a new terminal starts empty instead of with the text of another one, and people who may not open one read why
 - phlo-observatory: the notebooks, models and menu say what is wrong instead of something else, and what to do about it

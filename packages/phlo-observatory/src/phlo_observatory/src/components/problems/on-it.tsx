@@ -353,7 +353,7 @@ function Note({
 }) {
   return (
     <li className="group leading-snug">
-      <span className="font-medium">{assistant ? 'Ask phlo' : nameOf(by)}</span>{' '}
+      <span className="font-medium">{assistant ? 'Flo' : nameOf(by)}</span>{' '}
       <span className="text-[12.5px] text-muted-foreground">
         {moment(at, zone, now)}
         {assistant ? `, kept by ${by.you ? 'you' : by.name}` : ''}

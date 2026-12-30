@@ -157,4 +157,4 @@ To use an OpenMetadata that you already run, set `OPENMETADATA_HOST`, `OPENMETAD
 ## Related
 
 - [Govern a data product](govern-a-data-product.md) to say who owns a table and who uses it
-- [Ask phlo](ask-phlo.md), which can draft descriptions for you
+- [Flo, the AI helper](ask-flo.md), which can draft descriptions for you

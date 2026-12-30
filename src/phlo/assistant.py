@@ -161,7 +161,7 @@ def ready_assistant(root: Path) -> Assistant:
     """The project's models. Raises :class:`AssistantNotReady` with what is missing."""
     settings = assistant_settings(root)
     if not settings.enabled:
-        raise AssistantNotReady("Ask phlo is off. An admin can turn it on in Settings.")
+        raise AssistantNotReady("Flo, the AI helper, is off. An admin can turn it on in Settings.")
     return configured_assistant(root, settings)
 
 

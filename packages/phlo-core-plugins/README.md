@@ -1,6 +1,6 @@
 # phlo-core-plugins
 
-Core plugins for phlo (quality checks, source connectors, and Ollama for [Ask phlo](https://phlohouse.com/docs/guides/ask-phlo)).
+Core plugins for phlo (quality checks, source connectors, and Ollama for [Flo, the AI helper](https://phlohouse.com/docs/guides/ask-flo)).
 
 ## Description
 
@@ -41,7 +41,7 @@ This package is **fully auto-configured**:
 
 | Service  | What it does                                                                        |
 | -------- | ----------------------------------------------------------------------------------- |
-| `ollama` | Runs a language model for Ask phlo. `phlo assistant use here` adds it when you need it |
+| `ollama` | Runs a language model for Flo. `phlo assistant use here` adds it when you need it |
 
 ## Usage
 

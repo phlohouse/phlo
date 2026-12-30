@@ -19,7 +19,7 @@ Do the steps on your own computer. If you followed chapter 5, do not commit the 
 
 ## 1. See where the tables are now
 
-Ask phlo:
+Look it up:
 
 ```bash
 uv run phlo storage show
