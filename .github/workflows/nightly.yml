@@ -53,13 +53,17 @@ jobs:
     continue-on-error: true
     permissions:
       contents: read
+    outputs:
+      result: ${{ steps.build.outcome }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
       - name: Refresh the installed and compiled Python packages
         uses: ./.github/actions/python-workspace
+      # Skipped when the step before it fails, so its outcome stands for both.
       - name: Refresh the MinIO build cache
+        id: build
         uses: ./.github/actions/build-minio-image
         with:
           image: ghcr.io/phlohouse/phlo-minio:0.17.7
@@ -382,11 +386,30 @@ jobs:
           -m integration --tb=short
           packages/phlo-trino/tests/test_integration_trino.py -k TestTrinoIntegrationReal
 
+  job-times:
+    name: nightly / time limits of the pull request jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Fail when the median of a job is above its limit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 scripts/check_job_times.py --repository "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
+
   nightly-status:
     name: nightly / status
     if: always()
     needs:
       - minio-cache
+      - arm-caches
       - upstream-compatibility
       - full-integration
       - release-golden-path
@@ -407,12 +430,14 @@ jobs:
       - wap-matrix
       - leak-check
       - trino-integration
+      - job-times
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Require every nightly check to succeed
         env:
           MINIO_CACHE: ${{ needs.minio-cache.outputs.result || needs.minio-cache.result }}
+          ARM_CACHES: ${{ needs.arm-caches.outputs.result || needs.arm-caches.result }}
           UPSTREAM_COMPATIBILITY: ${{ needs.upstream-compatibility.result }}
           EVENT_NAME: ${{ github.event_name }}
           FULL_INTEGRATION: ${{ needs.full-integration.result }}
@@ -434,15 +459,19 @@ jobs:
           WAP_MATRIX: ${{ needs.wap-matrix.result }}
           LEAK_CHECK: ${{ needs.leak-check.result }}
           TRINO_INTEGRATION: ${{ needs.trino-integration.result }}
+          JOB_TIMES: ${{ needs.job-times.result }}
         run: |
           set -euo pipefail
-          echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY" >> "$GITHUB_STEP_SUMMARY"
-          echo "Optional MinIO cache build: $MINIO_CACHE (cache export is best effort; not qualification evidence)." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Fresh dependency resolution: $UPSTREAM_COMPATIBILITY"
+            echo "Optional MinIO cache build: $MINIO_CACHE (cache export is best effort; not qualification evidence)."
+            echo "Optional caches of the ARM jobs: $ARM_CACHES (without them pull requests are slower, not wrong)."
+          } >> "$GITHUB_STEP_SUMMARY"
           if [ "$EVENT_NAME" = schedule ] && [ "$UPSTREAM_COMPATIBILITY" != success ]; then
             echo "::error::Scheduled fresh resolution failed: $UPSTREAM_COMPATIBILITY"
             exit 1
           fi
-          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK" "$TRINO_INTEGRATION"; do
+          for result in "$FULL_INTEGRATION" "$RELEASE_GOLDEN_PATH" "$OPERATIONS_EVIDENCE" "$NEWER_PYTHON" "$PACKAGE_TESTS" "$WINDOWS_PORTABILITY" "$SCALE_ENVELOPE" "$PLATFORM_SUPPORT" "$CRASH_RECOVERY" "$DUCKLAKE_STACK" "$TRANSFORM_STACK" "$LIVE_PACKAGES" "$LIVED_IN_PROJECT" "$COURSE" "$COVERAGE" "$PROVIDER_ARTIFACTS" "$WAP_MATRIX" "$LEAK_CHECK" "$TRINO_INTEGRATION" "$JOB_TIMES"; do
             if [ "$result" != "success" ]; then
               echo "::error::Required nightly check finished with result: $result"
               exit 1

@@ -1,0 +1,10 @@
+{
+  "ci / behaviour / JavaScript": 180,
+  "ci / python / unit tests (shard 0)": 210,
+  "ci / python / unit tests (shard 1)": 210,
+  "ci / python / unit tests (shard 2)": 210,
+  "ci / python / unit tests (shard 3)": 210,
+  "ci / quality / source and file contracts": 135,
+  "integration / integration / api and operations": 215,
+  "integration / integration / storage and query contracts": 200
+}

@@ -169,6 +169,22 @@ def test_nightly_minio_cache_uses_the_shared_build_only_on_trusted_main() -> Non
     )
 
 
+def test_nightly_writes_the_caches_of_the_arm_jobs_only_on_trusted_main() -> None:
+    nightly = yaml.safe_load((WORKFLOW_ROOT / "nightly.yml").read_text())
+    job = nightly["jobs"]["arm-caches"]
+    assert job["if"] == nightly["jobs"]["minio-cache"]["if"]
+    assert job["continue-on-error"] is True
+    pull_request = yaml.safe_load((WORKFLOW_ROOT / "integration.yml").read_text())
+    assert {job["runs-on"]} == {other["runs-on"] for other in pull_request["jobs"].values()}
+    assert job["steps"][-1]["id"] == "build"
+    assert job["outputs"]["result"] == "${{ steps.build.outcome }}"
+    summary = nightly["jobs"]["nightly-status"]
+    assert "arm-caches" in summary["needs"]
+    assert summary["steps"][-1]["env"]["ARM_CACHES"] == (
+        "${{ needs.arm-caches.outputs.result || needs.arm-caches.result }}"
+    )
+
+
 @pytest.mark.parametrize("cache_result", ["success", "failure", "cancelled", "skipped", ""])
 def test_optional_minio_cache_result_is_reported_without_replacing_nightly_gates(
     tmp_path, cache_result
@@ -180,6 +196,7 @@ def test_optional_minio_cache_result_is_reported_without_replacing_nightly_gates
         env.update(
             EVENT_NAME="schedule",
             MINIO_CACHE=cache_result,
+            ARM_CACHES=cache_result,
             FULL_INTEGRATION=correctness_result,
             GITHUB_STEP_SUMMARY=str(summary),
         )
@@ -191,6 +208,7 @@ def test_optional_minio_cache_result_is_reported_without_replacing_nightly_gates
             f"Optional MinIO cache build: {cache_result} "
             "(cache export is best effort; not qualification evidence)."
         ) in summary.read_text().splitlines()
+        assert f"Optional caches of the ARM jobs: {cache_result} " in summary.read_text()
 
 
 def test_release_smoke_runs_every_golden_path_part_and_merges_their_evidence() -> None:

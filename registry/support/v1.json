@@ -2649,13 +2649,14 @@
       ],
       "tested": [
         "ubuntu-latest (x86-64)",
-        "ubuntu-24.04-arm (arm64)"
+        "ubuntu-24.04-arm (arm64)",
+        "ubuntu-26.04-arm (arm64)"
       ],
       "unverified": [
         "native Windows",
         "other Linux distributions"
       ],
-      "reason": "Required CI runs on ubuntu-latest. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, which uses the same linux/arm64 images that Colima and Docker Desktop run on Apple Silicon. No CI lane runs on macOS, because GitHub often has no macOS runner free: macOS is supported for local use on the maintainer's own use of it (ADR 0053), and its platform-specific choices are tested on Linux.",
+      "reason": "Required CI runs the Python and integration tests on ubuntu-26.04-arm and Observatory's on ubuntu-latest; the Python tests run on ubuntu-latest too, after merging and every night. The nightly platform lanes run the golden path from a fresh project on arm64 Linux, which uses the same linux/arm64 images that Colima and Docker Desktop run on Apple Silicon. No CI lane runs on macOS, because GitHub often has no macOS runner free: macOS is supported for local use on the maintainer's own use of it (ADR 0053), and its platform-specific choices are tested on Linux.",
       "evidence": [
         ".github/workflows/ci.yml",
         ".github/workflows/platform-support.yml",
