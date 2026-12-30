@@ -7,7 +7,7 @@ import { useAsk } from '@/lib/use-ask'
 import { useRead } from '@/lib/use-read'
 import { ownerName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
-import { FromAsk, SeenAt, Working } from '@/components/problems/found'
+import { Facts, FromAsk, Working } from '@/components/problems/found'
 import { nameInside } from '@/components/problems/people'
 import { problemKey } from '@/components/problems/use-problem'
 import { Dot } from '@/components/phlo/status'
@@ -109,30 +109,13 @@ export function AddsToReport({
           Flo adds this{owner ? ` for ${ownerName(owner)}` : ''}
         </FromAsk>
       </span>
-      <Lines label="What Flo adds">
-        {facts.map((fact) => (
-          <Line
-            key={fact.says}
-            wraps
-            mark={<Dot tone="neutral" />}
-            aside={
-              <span className="flex gap-3">
-                <SeenAt env={env} source={fact.source} />
-                <Button
-                  type="button"
-                  variant="link"
-                  aria-label={`Leave out: ${fact.says}`}
-                  onClick={() => onFacts(facts.filter((one) => one !== fact))}
-                >
-                  Leave out
-                </Button>
-              </span>
-            }
-          >
-            {fact.says}
-          </Line>
-        ))}
-      </Lines>
+      <Facts
+        env={env}
+        where={{ table }}
+        label="What Flo adds"
+        facts={facts}
+        onLeaveOut={(out) => onFacts(facts.filter((one) => one !== out))}
+      />
     </div>
   )
 }

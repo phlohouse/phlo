@@ -162,7 +162,7 @@ class Acting:
             "why": one_line(why) or "Suggested by Flo",
             "through": "chat",
             # What it read there may have talked it into this.
-            "wait": WEB in self.asking.shown,
+            "wait": self.asking.waits or WEB in self.asking.shown,
         }
         if instead_of is None:
             same = next(

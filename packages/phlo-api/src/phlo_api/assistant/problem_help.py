@@ -94,6 +94,8 @@ _SAW_ROWS = frozenset({ROWS, FILE_DATA})
 async def look_into(asking: Asking) -> dict[str, Any]:
     """Find out what a problem is, keep that with it, and offer what would put it right."""
     await asking.doing("Reading what is known")
+    # The button says that it changes nothing.
+    asking.waits = True
     said = asking.given.get("text")
     # Who only wants another look gets a fresh one. A model repeats what it reads of its last.
     about = await about_problem(asking, asking.given["problem_id"], before=bool(said))

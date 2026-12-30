@@ -3,7 +3,11 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { SparklesIcon } from 'lucide-react'
 import { chatPartsSchema, getAsk } from '@/lib/data/api/assistant'
-import { foundSchema, getChangesBefore } from '@/lib/data/api/problems'
+import {
+  foundSchema,
+  getChangesBefore,
+  getChangesOf,
+} from '@/lib/data/api/problems'
 import { moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
 import { useRead } from '@/lib/use-read'
@@ -185,7 +189,12 @@ function WhatItFound({
       <p className="m-0 max-w-[90ch] [overflow-wrap:anywhere]">
         <b className="font-medium">{found.headline}</b> {found.why}
       </p>
-      <Rests env={env} problem={problem} evidence={found.evidence} />
+      <Facts
+        env={env}
+        where={{ problem: problem.id }}
+        label="What it rests on"
+        facts={found.evidence}
+      />
       {onLook && found.needs ? (
         <GoOn needs={found.needs} busy={busy} onLook={onLook} />
       ) : found.needs ? (
@@ -304,52 +313,89 @@ function Offers({ env, ask }: { env: Env; ask: string }) {
   )
 }
 
-function Rests({
+/** Whose changes to look through for one that a fact names. */
+type Where = { problem: string } | { table: string }
+
+/** Facts, each with the place where someone can check it. */
+export function Facts({
   env,
-  problem,
-  evidence,
+  where,
+  label,
+  facts,
+  onLeaveOut,
 }: {
   env: Env
-  problem: ProblemDetail
-  evidence: Array<Evidence>
+  where: Where
+  label: string
+  facts: Array<Evidence>
+  onLeaveOut?: (fact: Evidence) => void
 }) {
   const [open, setOpen] = React.useState<string>()
-  if (!evidence.length) return null
+  if (!facts.length) return null
+  // One that was left out takes its lines along.
+  const shown = facts.some(({ source }) => source?.of === open) && open
   return (
     <div className="flex flex-col gap-2">
-      <Lines label="What it rests on">
-        {evidence.map(({ says, source }, at) => (
+      <Lines label={label}>
+        {facts.map((fact, at) => (
           <Line
             key={at}
             wraps
             mark={<Dot tone="neutral" />}
             aside={
-              source?.kind === 'change' ? (
-                <Button
-                  variant="link"
-                  aria-expanded={open === source.of}
-                  onClick={() =>
-                    setOpen(open === source.of ? undefined : source.of)
-                  }
-                >
-                  Change
-                </Button>
-              ) : (
-                <SeenAt env={env} source={source} />
-              )
+              <span className="flex gap-3">
+                {fact.source?.kind === 'change' ? (
+                  <ShowChange
+                    commit={fact.source.of}
+                    open={open}
+                    onOpen={setOpen}
+                  />
+                ) : (
+                  <SeenAt env={env} source={fact.source} />
+                )}
+                {onLeaveOut ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    aria-label={`Leave out: ${fact.says}`}
+                    onClick={() => onLeaveOut(fact)}
+                  >
+                    Leave out
+                  </Button>
+                ) : null}
+              </span>
             }
           >
-            {says}
+            {fact.says}
           </Line>
         ))}
       </Lines>
-      {open ? <CodeChanged env={env} problem={problem} commit={open} /> : null}
+      {shown ? <CodeChanged env={env} where={where} commit={shown} /> : null}
     </div>
   )
 }
 
+const ShowChange = ({
+  commit,
+  open,
+  onOpen,
+}: {
+  commit: string
+  open?: string
+  onOpen: (commit?: string) => void
+}) => (
+  <Button
+    type="button"
+    variant="link"
+    aria-expanded={open === commit}
+    onClick={() => onOpen(open === commit ? undefined : commit)}
+  >
+    Change
+  </Button>
+)
+
 /** The page on which someone can check it. */
-export function SeenAt({ env, source }: { env: Env; source: Source | null }) {
+function SeenAt({ env, source }: { env: Env; source: Source | null }) {
   switch (source?.kind) {
     case 'run':
       return (
@@ -391,16 +437,19 @@ export function SeenAt({ env, source }: { env: Env; source: Source | null }) {
 /** The lines of a change to the code, for people who may read it. */
 function CodeChanged({
   env,
-  problem: { id },
+  where,
   commit,
 }: {
   env: Env
-  problem: ProblemDetail
+  where: Where
   commit: string
 }) {
   const read = useRead(
-    problemKey(env, id, 'lines'),
-    () => getChangesBefore({ data: { env, id, lines: true } }),
+    problemKey(env, JSON.stringify(where), 'lines'),
+    () =>
+      'problem' in where
+        ? getChangesBefore({ data: { env, id: where.problem, lines: true } })
+        : getChangesOf({ data: { env, asset: where.table } }),
     true,
     { withPage: false },
   )

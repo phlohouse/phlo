@@ -20,6 +20,7 @@ import type { ProblemDetail } from '@/lib/data/api/problems'
 const api = vi.hoisted(() => ({
   changeProblem: vi.fn(),
   getChangesBefore: vi.fn(),
+  getChangesOf: vi.fn(),
   getProblemSchedules: vi.fn(),
   getProblemsOf: vi.fn(),
   reportProblem: vi.fn(),
@@ -395,7 +396,24 @@ describe('the words it writes', () => {
     await userEvent.type(screen.getAllByRole('textbox')[0], 'Refunds doubled')
     await userEvent.click(add)
     expect(await screen.findByText(/Flo adds this for/)).toBeTruthy()
+    api.getChangesOf.mockResolvedValue({
+      items: [
+        {
+          commit: 'abc',
+          path: 'daily_sales.sql',
+          about: 'Add refunds',
+          by: 'Sam',
+          lines: '@@ -1 +1,2 @@\n from orders\n+left join refunds',
+        },
+      ],
+    })
+    await press('Change')
+    expect(await screen.findByText('left join refunds')).toBeTruthy()
+    expect(api.getChangesOf).toHaveBeenCalledWith({
+      data: { env: 'prod', asset: 'daily_sales' },
+    })
     await press('Leave out: Sam changed it')
+    expect(screen.queryByText('left join refunds')).toBeNull()
     await press('Report it')
     await waitFor(() =>
       expect(api.reportProblem.mock.lastCall?.[0].data.facts).toEqual([
