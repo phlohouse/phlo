@@ -165,7 +165,7 @@ def test_a_launch_waits_for_an_earlier_one_of_the_same_assets(shop, lake, asset,
     )
     shop.store.finish_launch(first, "success", None)
     assert shop.run(second) == "success"
-    assert [e["waiting_for"] for e in shop.events if e["event"] == "wap_waiting"][0] == [
+    assert next(e["waiting_for"] for e in shop.events if e["event"] == "wap_waiting") == [
         f"dbos-{first}"
     ]
     assert lake.contents("main") == ["first", "a"]

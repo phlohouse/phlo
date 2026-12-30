@@ -1323,7 +1323,9 @@ def test_every_schema_check_of_a_table_is_kept():
 def test_two_files_cannot_give_one_check_name_to_a_table():
     def checks_of(path: str):
         namespace: dict = {}
-        exec(compile("def checks():\n    pass\n", path, "exec"), namespace)  # noqa: S102  # reason: two source files
+        exec(
+            compile("def checks():\n    pass\n", path, "exec"), namespace
+        )  # reason: two source files
         return namespace["checks"]
 
     declare = phlo_pandera("raw.orders", [CountCheck(min_rows=1)])

@@ -306,7 +306,7 @@ def run_cli(
             env[key] = value
     try:
         # reason: the executable path is resolved from settings or PATH, not shell input.
-        completed = subprocess.run(  # noqa: S603 - the executable path is resolved locally
+        completed = subprocess.run(
             command,
             capture_output=True,
             text=True,
@@ -398,7 +398,7 @@ def install_from_source(
         ]
         logger.info("phlo_transform_engine_build_started", revision=ENGINE_REVISION)
         # reason: cargo is resolved from PATH and the arguments are fixed here.
-        completed = subprocess.run(command, check=False)  # noqa: S603
+        completed = subprocess.run(command, check=False)
         built = Path(temporary) / "bin" / binary_name()
         if completed.returncode != 0 or not built.is_file():
             raise PhloCapabilitySetupError(

@@ -117,7 +117,7 @@ def _default_started_at() -> datetime | None:
     if completed.returncode != 0:
         return None
     try:
-        return datetime.fromisoformat(completed.stdout.strip().replace("Z", "+00:00"))
+        return datetime.fromisoformat(completed.stdout.strip())
     except ValueError:
         return None
 

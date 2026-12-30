@@ -252,7 +252,7 @@ def take_requests(store: Store, project: Project, say: Callable[[str], None]) ->
                     job="materialize",
                     tags={"phlo/trigger": "observatory", **(asked.get("tags") or {})},
                 )
-            except Exception as exc:  # noqa: BLE001  # reason: recorded as the request's outcome
+            except Exception as exc:  # reason: recorded as the request's outcome
                 record_failed_request(name, exc)
                 say(f"run: could not start what the Observatory asked for: {exc}")
             else:

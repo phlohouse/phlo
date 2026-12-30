@@ -25,7 +25,7 @@ def model_folders(root: Path) -> list[Path]:
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
             folders = entry_point.load()().get_model_folders(root)
-        except Exception:  # noqa: BLE001  # reason: one broken provider must not hide another's
+        except Exception:  # reason: one broken provider must not hide another's
             logger.warning("model_folders_unknown", provider=entry_point.name, exc_info=True)
             continue
         for folder in folders:
@@ -45,7 +45,7 @@ def prepare(root: Path, paths: list[str]) -> None:
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
             provider = entry_point.load()()
-        except Exception:  # noqa: BLE001  # reason: one broken provider must not stop another's
+        except Exception:  # reason: one broken provider must not stop another's
             logger.warning("model_provider_unknown", provider=entry_point.name, exc_info=True)
             continue
         provider.before_models(root, paths)

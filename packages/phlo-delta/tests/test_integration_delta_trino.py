@@ -12,7 +12,6 @@ Requires Docker.  Run with:
 
 from __future__ import annotations
 
-# ruff: noqa: E402
 import os
 import time
 from contextlib import suppress

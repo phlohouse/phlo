@@ -150,7 +150,7 @@ class _UserLogHandler(logging.Handler):
             return
         try:
             message = record.getMessage()
-        except Exception:  # noqa: BLE001  # reason: a bad format string is the user's line as written
+        except Exception:  # reason: a bad format string is the user's line as written
             message = str(record.msg)
         with contextlib.suppress(Exception):
             _emit(
@@ -172,7 +172,7 @@ def _held_message(record: logging.LogRecord) -> str:
 
     try:
         message, fields = _extract_message_and_extra(record)
-    except Exception:  # noqa: BLE001  # reason: a bad format string is the line as written
+    except Exception:  # reason: a bad format string is the line as written
         return str(record.msg)
     shown = [
         f"{key}={value}"
@@ -278,7 +278,7 @@ class _HeldDetail(logging.Handler):
                     "attributes": attributes,
                 }
             )
-        except Exception:  # noqa: BLE001  # reason: holding detail must never fail the step
+        except Exception:  # reason: holding detail must never fail the step
             return
 
 

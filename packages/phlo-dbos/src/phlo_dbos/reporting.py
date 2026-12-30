@@ -40,7 +40,7 @@ def send(events: list[AlertEvent]) -> None:
     try:
         if alerts_enabled():
             deliver(events)
-    except Exception as exc:  # noqa: BLE001  # reason: an alert outage must not change the run's outcome
+    except Exception as exc:  # reason: an alert outage must not change the run's outcome
         logger.warning("dbos_alert_delivery_failed", error=str(exc), events=len(events))
 
 
@@ -105,7 +105,7 @@ def run_ended(run: Mapping[str, Any]) -> None:
     """Note a run's result, which ``phlo logs`` reads."""
     try:
         _emit_run(run)
-    except Exception as exc:  # noqa: BLE001  # reason: noting the result must never fail the run
+    except Exception as exc:  # reason: noting the result must never fail the run
         logger.warning("dbos_run_end_not_noted", run_id=run["run_id"], error=str(exc))
 
 

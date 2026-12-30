@@ -170,7 +170,7 @@ def _execute(request: Mapping[str, Any]) -> dict[str, Any]:
     scheduled = None
     try:
         scheduled = next_scheduled_run(project, keys, live, datetime.now(UTC))
-    except Exception:  # noqa: BLE001  # reason: a note for the user, never worth failing the run
+    except Exception:  # reason: a note for the user, never worth failing the run
         logger.warning("private_run_schedules_unreadable", exc_info=True)
     return {
         "run_id": run_id,

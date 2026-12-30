@@ -137,7 +137,7 @@ def _last_written(asset: AssetSpec) -> datetime | None:
         return None
     try:
         snapshots = store.provider.list_snapshots(table_name=".".join(relation), limit=1)
-    except Exception:  # noqa: BLE001  # reason: only a warning depends on this, and views have none
+    except Exception:  # reason: only a warning depends on this, and views have none
         return None
     return _snapshot_time(snapshots[0]) if snapshots else None
 
@@ -325,7 +325,7 @@ def _suggest_columns(
                 if relation
                 for name, _ in lake.engine.relation_columns(catalog, *relation)
             }
-        except Exception:  # noqa: BLE001  # reason: the error itself is shown either way
+        except Exception:  # reason: the error itself is shown either way
             logger.warning("try_columns_unknown", asset=tried["key"], exc_info=True)
             continue
         missing = column.rsplit(".", 1)[-1]
@@ -358,7 +358,7 @@ def _compare(
                     lake.engine, relation, before_catalog=before, after_catalog=after, key=columns
                 )
             )
-        except Exception as exc:  # noqa: BLE001  # reason: one table must not hide the others' result
+        except Exception as exc:  # reason: one table must not hide the others' result
             logger.warning("try_comparison_failed", asset=asset.key, exc_info=True)
             comparisons.append(
                 TableComparison(table=".".join(relation), note=f"could not be compared: {exc}")

@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, NoReturn, cast
 
 import click
 
-import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
+import phlo.cli._interrupts  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
 from phlo.cli.lazy import COMMAND_LINE, LazyPhloGroup

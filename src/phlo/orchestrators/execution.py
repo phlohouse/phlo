@@ -191,6 +191,6 @@ def _runtime_value(runtime: RuntimeContext, name: str) -> str | None:
     """Read a label for table writes; a runtime that cannot tell gives none."""
     try:
         value = getattr(runtime, name, None)
-    except Exception:  # noqa: BLE001  # reason: labels are descriptive, never required
+    except Exception:  # reason: labels are descriptive, never required
         return None
     return str(value) if value else None

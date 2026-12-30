@@ -486,7 +486,7 @@ def _generate_missing_secrets(
             rf"^{re.escape(name)}=[ \t]*$",
             lambda _, line=f"{name}={value}": line,
             text,
-            flags=re.M,
+            flags=re.MULTILINE,
         )
         if not count:
             appended.append(f"{name}={value}")

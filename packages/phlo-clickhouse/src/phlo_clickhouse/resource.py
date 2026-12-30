@@ -269,7 +269,7 @@ class ClickHouseResource(TableStore):
                     port=self.port or settings.clickhouse_http_port,
                 )
                 return
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 last_error = exc
                 logger.debug(
                     "clickhouse_wait_ready_retry",

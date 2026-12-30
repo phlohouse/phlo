@@ -33,7 +33,7 @@ class _Delivery:
     def deliver(self, batch: list[Any]) -> None:
         try:
             self.drain.emit_batch(batch)
-        except Exception:  # noqa: BLE001  # reason: mirrors the runtime's drain isolation
+        except Exception:  # reason: mirrors the runtime's drain isolation
             self.spooled.extend(event for event in batch if event.delivery == CRITICAL)
 
     def maybe_replay(self) -> None:

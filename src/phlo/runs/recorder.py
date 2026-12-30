@@ -72,7 +72,7 @@ def _stamp(moment: datetime) -> str:
 
 def _parse(moment: str) -> datetime | None:
     try:
-        return datetime.fromisoformat(moment.replace("Z", "+00:00"))
+        return datetime.fromisoformat(moment)
     except ValueError:
         return None
 
@@ -479,7 +479,7 @@ def ensure_running(
                 **options,
             )
         return True
-    except Exception:  # noqa: BLE001  # reason: watching services must never fail the command
+    except Exception:  # reason: watching services must never fail the command
         return False
 
 

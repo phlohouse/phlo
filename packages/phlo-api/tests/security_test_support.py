@@ -117,7 +117,7 @@ class _AuthenticatedTestClient(TestClient):
     def __init__(self, principal: PrincipalName) -> None:
         super().__init__(app, headers={"X-Test-Principal": principal})
 
-    def request(self, *args: Any, **kwargs: Any):  # noqa: ANN201
+    def request(self, *args: Any, **kwargs: Any):
         if os.environ.get("PHLO_AUTHENTICATION_PROVIDER") == _TEST_CLIENT:
             return super().request(*args, **kwargs)
         # Swapping per request keeps tests that exercise real providers isolated from these.

@@ -201,7 +201,7 @@ def _carry_out(root: Path, move: CatalogueMove) -> int:
             raise
         try:
             move.finish()
-        except Exception as exc:  # noqa: BLE001  # reason: the move itself is done and works
+        except Exception as exc:  # reason: the move itself is done and works
             logger.warning("catalogue_move_clean_up_failed", error=str(exc))
             click.echo(
                 "MotherDuck may still have the bucket's keys: see its settings, under Secrets."
@@ -212,6 +212,6 @@ def _carry_out(root: Path, move: CatalogueMove) -> int:
 def _abandon(move: CatalogueMove) -> None:
     try:
         move.abandon()
-    except Exception as exc:  # noqa: BLE001  # reason: what stopped the move is what to report
+    except Exception as exc:  # reason: what stopped the move is what to report
         logger.warning("catalogue_move_not_undone", error=str(exc))
         click.echo(f"What was copied to {move.target} could not be removed again.")

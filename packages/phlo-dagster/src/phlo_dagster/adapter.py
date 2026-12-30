@@ -281,7 +281,7 @@ class DagsterRuntime(RuntimeContext):
         """How many times the orchestrator has retried this step in this run."""
         try:
             number = self.context.retry_number
-        except Exception:  # noqa: BLE001  # reason: contexts without a step have no retry count
+        except Exception:  # reason: contexts without a step have no retry count
             return 0
         return (
             number if isinstance(number, int) and not isinstance(number, bool) and number > 0 else 0

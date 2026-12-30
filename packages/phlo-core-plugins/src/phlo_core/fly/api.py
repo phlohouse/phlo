@@ -59,7 +59,7 @@ class App:
     def _call(
         self, method: str, path: str, body: Mapping[str, Any] | None = None, *, seconds: float = 60
     ) -> Any:
-        request = urllib.request.Request(  # noqa: S310  # reason: the address is the API's, not a person's
+        request = urllib.request.Request(  # reason: the address is the API's, not a person's
             f"{self._base}/v1/apps{path}",
             data=None if body is None else json.dumps(body).encode(),
             method=method,
@@ -70,7 +70,7 @@ class App:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=seconds) as answer:  # noqa: S310  # reason: as above
+            with urllib.request.urlopen(request, timeout=seconds) as answer:  # reason: as above
                 said = answer.read()
         except urllib.error.HTTPError as exc:
             with exc:

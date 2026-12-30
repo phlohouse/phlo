@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 
 try:
     pass
-except Exception as exc:  # noqa: BLE001 - optional dependency
+except Exception as exc:
     raise ImportError("Dagster is required for phlo_dagster.logging") from exc
 
 T = TypeVar("T")

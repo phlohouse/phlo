@@ -120,7 +120,7 @@ class DetachedDrain:
                     with contextlib.suppress(Exception):
                         self.drain.flush()
                 self._delivery.maybe_replay()
-            except Exception:  # noqa: BLE001  # reason: the delivery thread must outlive any failure
+            except Exception:  # reason: the delivery thread must outlive any failure
                 pass
             finally:
                 with self._condition:
@@ -147,7 +147,7 @@ def detach_remote_drains(runtime: Any) -> int:
     try:
         from observe_core.backends import DrainDelivery
         from observe_core.models import Delivery
-    except Exception:  # noqa: BLE001  # reason: an SDK without these keeps its own delivery
+    except Exception:  # reason: an SDK without these keeps its own delivery
         return 0
     settings = getattr(runtime, "settings", None)
     moved = 0
@@ -161,7 +161,7 @@ def detach_remote_drains(runtime: Any) -> int:
                 getattr(runtime, "spool", None),
                 replay_interval_s=float(getattr(settings, "spool_replay_interval_s", 30.0)),
             )
-        except Exception:  # noqa: BLE001  # reason: keep the drain as the SDK built it
+        except Exception:  # reason: keep the drain as the SDK built it
             continue
         drains[index] = DetachedDrain(drain, delivery, critical=Delivery.CRITICAL)
         moved += 1

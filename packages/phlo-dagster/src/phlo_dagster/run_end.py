@@ -143,7 +143,7 @@ def _note(plan_context: Any, *, failed: bool, started: datetime) -> None:
             job=run.job_name,
             partition=tags.get(_PARTITION_TAG),
         )
-    except Exception:  # noqa: BLE001  # reason: noting the result must never fail the run
+    except Exception:  # reason: noting the result must never fail the run
         return
 
 

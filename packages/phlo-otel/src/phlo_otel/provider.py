@@ -338,7 +338,9 @@ def shutdown_otel() -> None:
             if callable(shutdown):
                 try:
                     shutdown()
-                except Exception:  # noqa: BLE001  # reason: one provider failing to flush must not skip remaining providers
+                except (
+                    Exception
+                ):  # reason: one provider failing to flush must not skip remaining providers
                     logger.warning("otel_provider_shutdown_failed", exc_info=True)
 
         _logger_provider = None

@@ -338,7 +338,7 @@ def test_destructive_graphql_operations_use_least_privilege(
         operation_kind="mutation",
     )
 
-    def decision(**call_kwargs):  # noqa: ANN001
+    def decision(**call_kwargs):
         return (
             EnforcementResult.allow()
             if call_kwargs["action"] == action

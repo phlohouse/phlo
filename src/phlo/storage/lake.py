@@ -158,7 +158,7 @@ def _tidy(store: TableSizeStore, table: TableSize, *, keep_days: int, check: boo
                 result.status = "failed"
         if result.old_bytes_removed is None and check:
             result.old_bytes_removed = table.freeable_bytes
-    except Exception as exc:  # noqa: BLE001  # reason: the other tables still get their turn
+    except Exception as exc:  # reason: the other tables still get their turn
         logger.warning("table_tidy_failed", table_name=table.table, error=str(exc))
         result.status = "failed"
         notes.append(str(exc))

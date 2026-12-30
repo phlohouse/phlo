@@ -250,7 +250,7 @@ def test_audit_queries(shown: Shown, tmp_path: Path) -> None:
     failed = shown(audit_group, "queries", "--status", "error", "--limit", "1", "--json")
     assert f"data.items = {json.dumps(new[2:], sort_keys=True)}\n" in failed
     ana = shown(audit_group, "queries", "--user", "ana", "--since", "2026-12-01T09:00:00Z")
-    assert re.findall(r"^\d.*", ana, re.M) == [
+    assert re.findall(r"^\d.*", ana, re.MULTILINE) == [
         "2026-12-01T09:00:00Z  ana                         -             -         - rows  SELECT 1"
     ]
     assert "--limit: must be greater than 0" in shown(audit_group, "queries", "--limit", "0")

@@ -154,7 +154,7 @@ def _run_step(events: queue.Queue[Any], key: str, step_context: Any) -> None:
             events.put((key, event))
         for event in _trigger_hook(step_context, step_events):
             events.put((key, event))
-    except BaseException:  # noqa: BLE001  # reason: reported as the step failure
+    except BaseException:  # reason: reported as the step failure
         # An interrupt is re-raised after Dagster recorded it as the step failure.
         if not any(event.is_step_failure for event in step_events):
             error = serializable_error_info_from_exc_info(sys.exc_info())

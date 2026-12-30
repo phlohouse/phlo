@@ -676,10 +676,27 @@ select = [
     "B",
     "DTZ",
     "PTH",
+    "PLE",
+    "ISC002",
+    "ISC003",
     "TC001",
     "TC002",
     "TC003",
+    "TC004",
     "TC005",
+    "RUF006",
+    "RUF015",
+    "RUF019",
+    "RUF100",
+    "PERF102",
+    "FURB",
+    "ASYNC210",
+    "ASYNC220",
+    "ASYNC221",
+    "ASYNC222",
+    "ASYNC230",
+    "ASYNC240",
+    "ASYNC251",
 ]
 
 [tool.ruff.lint.flake8-type-checking]
@@ -733,8 +750,8 @@ max-complexity = 15
 [tool.ruff.lint.per-file-ignores]
 "examples/**" = ["TC001", "TC002", "TC003"]
 "packages/phlo-api/src/**" = ["TC001", "TC002", "TC003"]
-"packages/*/tests/**" = ["C901"]
-"tests/**" = ["C901"]
+"packages/*/tests/**" = ["C901", "ASYNC240"]
+"tests/**" = ["C901", "ASYNC240"]
 
 [tool.ty.environment]
 extra-paths = [

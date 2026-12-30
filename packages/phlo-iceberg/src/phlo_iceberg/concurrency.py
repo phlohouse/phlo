@@ -45,7 +45,7 @@ class InlineNestedThreadPool(ThreadPoolExecutor):
             future: Future[Any] = Future()
             try:
                 future.set_result(fn(*args, **kwargs))
-            except BaseException as error:  # noqa: BLE001  # reason: delivered through the future
+            except BaseException as error:  # reason: delivered through the future
                 future.set_exception(error)
             return future
         return super().submit(fn, *args, **kwargs)

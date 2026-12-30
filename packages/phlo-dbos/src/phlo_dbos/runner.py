@@ -51,7 +51,7 @@ def main(argv: list[str]) -> int:
             with engine.stopping_at_once(store, launch_id):
                 try:
                     project = load_project()
-                except Exception as exc:  # noqa: BLE001  # reason: recorded as the launch's failure
+                except Exception as exc:  # reason: recorded as the launch's failure
                     return _could_not_load(store, launch_id, job, exc)
                 state = engine.run_launch(
                     launch_id,

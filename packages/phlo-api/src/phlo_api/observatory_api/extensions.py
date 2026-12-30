@@ -39,7 +39,7 @@ from phlo.logging import get_logger
 
 try:
     from phlo.plugins.observatory import discover_observatory_extensions
-except Exception:  # noqa: BLE001 - observatory package is optional
+except Exception:
 
     def discover_observatory_extensions() -> list[Any]:
         """Return no extensions when Observatory package is unavailable."""

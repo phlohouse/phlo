@@ -43,7 +43,7 @@ def _working_tables() -> Callable[[str], bool]:
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
             checks.append(entry_point.load()().is_working_table)
-        except Exception:  # noqa: BLE001  # reason: one broken provider must not hide the list
+        except Exception:  # reason: one broken provider must not hide the list
             logger.warning("working_tables_unknown", provider=entry_point.name, exc_info=True)
     return lambda name: any(check(name) for check in checks)
 

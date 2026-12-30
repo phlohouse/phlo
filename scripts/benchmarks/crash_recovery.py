@@ -844,7 +844,7 @@ def with_object_store(
 def _use_object_store(services: tuple[str, ...]) -> None:
     """Restart the object store's services, not MinIO's, after every crash."""
     # reason: every scenario reads the stack's service set from this module global.
-    global ALL_SERVICES  # noqa: PLW0603
+    global ALL_SERVICES
     ALL_SERVICES = (*CATALOG, *services, *QUERY_ENGINE, *ORCHESTRATOR)
 
 

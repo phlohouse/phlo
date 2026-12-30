@@ -78,7 +78,7 @@ class CursorQueryEngine:
 def _duckdb() -> Any:
     try:
         import duckdb
-    except Exception as exc:  # noqa: BLE001  # reason: surface the missing engine cleanly
+    except Exception as exc:  # reason: surface the missing engine cleanly
         raise ValueError("The duckdb engine needs the duckdb package installed") from exc
     return duckdb.connect()
 
@@ -97,7 +97,7 @@ def _runtime_resource(runtime: RuntimeContext, name: str) -> Any | None:
     if found is None and hasattr(runtime, "get_resource"):
         try:
             found = runtime.get_resource(name)
-        except Exception:  # noqa: BLE001  # reason: an absent resource
+        except Exception:  # reason: an absent resource
             found = None
     return found
 

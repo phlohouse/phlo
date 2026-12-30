@@ -58,7 +58,7 @@ def test_copy_csv_keeps_nulls_apart_from_empty_strings() -> None:
             "text": pa.array(["", None, 'say "hi"'], pa.string()),
             "blob": pa.array([b"\x00\x01", None, b"z"], pa.binary()),
             "tags": pa.array([["a"], None, []], pa.list_(pa.string())),
-            "amount": pa.array([decimal.Decimal("1.50"), None, decimal.Decimal("0")]),
+            "amount": pa.array([decimal.Decimal("1.50"), None, decimal.Decimal(0)]),
             "day": pa.array([datetime.date(2026, 1, 2), None, None]),
         }
     )

@@ -126,10 +126,10 @@ def pypi_project_exists(project: str) -> bool:
     """True when PyPI has the project at all, whatever its versions."""
     url = f"https://pypi.org/pypi/{project}/json"
     # reason: fixed https PyPI URL; only the project name varies.
-    request = urllib.request.Request(url, method="HEAD")  # noqa: S310
+    request = urllib.request.Request(url, method="HEAD")
     try:
         # reason: same fixed https PyPI URL as above.
-        with urllib.request.urlopen(request, timeout=30):  # noqa: S310
+        with urllib.request.urlopen(request, timeout=30):
             return True
     except urllib.error.HTTPError as exc:
         exc.close()

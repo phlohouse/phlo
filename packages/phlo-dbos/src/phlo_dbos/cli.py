@@ -238,7 +238,7 @@ def _refresh_contracts(keys: list[str], warnings: list[str], *, quiet: bool) -> 
 
     try:
         count = refresh_contracts_for_selection(selection=",".join(keys), force=True)
-    except Exception as exc:  # noqa: BLE001  # reason: a refresh failure must not stop the run
+    except Exception as exc:  # reason: a refresh failure must not stop the run
         warnings.append(f"Schema contract refresh failed: {exc}")
         if not quiet:
             click.echo(f"Warning: {warnings[-1]}", err=True)

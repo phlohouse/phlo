@@ -56,7 +56,7 @@ def keep_out_of_builds(phlo_dir: Path, owner: str, paths: Iterable[str]) -> None
         current = target.read_text(encoding="utf-8")
     except OSError:
         current = ""
-    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
+    pattern = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.DOTALL)
     kept = pattern.sub("", current)
     if kept and not kept.endswith("\n"):
         kept += "\n"

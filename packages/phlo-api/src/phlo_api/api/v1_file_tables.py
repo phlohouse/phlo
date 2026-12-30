@@ -522,7 +522,7 @@ async def _relations_taken(
     try:
         known = await engine_columns.read_columns(env, target)
     # reason: the assets are asked too, so this only finds tables made by hand.
-    except Exception:  # noqa: BLE001
+    except Exception:
         logger.info("relations_not_known", exc_info=True)
         return set()
     return asked & {relation.split(".")[-1] for relation in known}

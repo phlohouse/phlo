@@ -98,7 +98,7 @@ authz_group.add_command(personal_data)
 @click.option("--why", help="The reason, for the commit")
 @json_option
 @require_mutation_authorization("authz.sql", when=lambda given: not given["check_only"])
-def access_sql(  # noqa: PLR0913 # reason: one parameter per option
+def access_sql(  # reason: one parameter per option
     statements: str | None,
     from_stdin: bool,
     check_only: bool,

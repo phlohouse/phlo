@@ -287,7 +287,7 @@ def _engine_sign_in(
         return None
     try:
         resolution = resolve_capability("query_engine", runtime=runtime)
-    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+    except Exception:  # reason: no engine selected keeps the defaults
         return None
     if resolution is None or str(getattr(resolution, "name", "")).lower() != engine_type.lower():
         return None
@@ -340,7 +340,7 @@ def _engine_supplied_output(
     explicit = getattr(settings, "model_fields_set", None) or set()
     try:
         resolution = resolve_capability("query_engine", runtime=runtime)
-    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+    except Exception:  # reason: no engine selected keeps the defaults
         return {}
     if resolution is None or str(getattr(resolution, "name", "")).lower() != engine_type.lower():
         return {}
@@ -367,7 +367,7 @@ def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> t
         return engine_type, host, port
     try:
         resolution = resolve_capability("query_engine", runtime=runtime)
-    except Exception:  # noqa: BLE001  # reason: no engine selected keeps the defaults
+    except Exception:  # reason: no engine selected keeps the defaults
         resolution = None
     name = getattr(resolution, "name", None)
     if not isinstance(name, str) or not name:

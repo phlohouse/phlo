@@ -163,7 +163,7 @@ def emit_mutation(
                 payload_checksum(metrics or {}),
             ),
         )
-    except Exception as exc:  # noqa: BLE001 - evidence must not alter provider outcome
+    except Exception as exc:
         logger.error(
             "iceberg_mutation_evidence_persist_failed",
             operation=operation,

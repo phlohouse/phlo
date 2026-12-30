@@ -314,7 +314,7 @@ def test_evaluation_never_mutates_files(project: Path, isolated_preflight: Path)
 
 def test_full_production_posture_passes(isolated_preflight: Path) -> None:
     report = _run(isolated_preflight)
-    failing = [c.id.value for c in report.checks if c.state in (ProductionReadinessState.FAILED,)]
+    failing = [c.id.value for c in report.checks if c.state == ProductionReadinessState.FAILED]
     assert failing == []
     # Workload identity checks are now reference-level evaluations.
     for check in report.checks:

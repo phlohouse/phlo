@@ -50,7 +50,7 @@ class ConnectionConfig:
         host = str(self.config.get("host") or "localhost")
         port = self.config.get("port")
         database = quote(str(self.config.get("database") or self.config.get("dbname") or ""))
-        auth = user if user else ""
+        auth = user or ""
         if password:
             auth = f"{auth}:{password}"
         if auth:

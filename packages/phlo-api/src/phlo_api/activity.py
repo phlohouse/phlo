@@ -591,7 +591,7 @@ async def inventory(
     also when a command or an editor wrote it: a table that was turned off must
     not be called stopped until the list is read again.
     """
-    global _descriptions  # noqa: PLW0603  # Reason: what the kept lists were read with.
+    global _descriptions  # Reason: what the kept lists were read with.
     said = await run_sync(project_descriptions, project_root())
     if said is not _descriptions:
         _descriptions = said

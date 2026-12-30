@@ -76,7 +76,7 @@ def _plugin_package(plugin: Any) -> str:
     """Resolve the installed distribution owning a discovered service plugin."""
     top_level = plugin.__class__.__module__.split(".", 1)[0]
     distributions = importlib.metadata.packages_distributions().get(top_level, [])
-    return sorted(distributions)[0] if distributions else plugin.metadata.name
+    return min(distributions) if distributions else plugin.metadata.name
 
 
 def _service_inventory() -> tuple[dict[str, str], list[str]]:
@@ -571,7 +571,7 @@ def _check_remote_service_images(
     return service_results
 
 
-def check_generated_containers(  # noqa: C901
+def check_generated_containers(
     *,
     project_parent: Path | None = None,
     service_files: dict[str, str] | None = None,

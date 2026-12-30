@@ -37,7 +37,7 @@ def build_history_store(runtime: Any) -> BuildSnapshotStore | None:
         return None
     try:
         resolution = resolve_capability("table_store", runtime=runtime)
-    except Exception:  # noqa: BLE001  # reason: no table store selected means nothing to squash
+    except Exception:  # reason: no table store selected means nothing to squash
         return None
     provider = resolution.provider if resolution is not None else None
     return provider if isinstance(provider, BuildSnapshotStore) else None
@@ -52,7 +52,7 @@ def take_build_marker(store: BuildSnapshotStore | None, log: Any = None) -> Any:
         return None
     try:
         return store.build_snapshot_marker()
-    except Exception as exc:  # noqa: BLE001  # reason: optional history upkeep never blocks a build
+    except Exception as exc:  # reason: optional history upkeep never blocks a build
         log_event(
             log or logger,
             "warning",
@@ -104,7 +104,7 @@ def squash_build_history(
         result = dict(
             store.squash_build_snapshots(marker, schemas=sorted(schemas), succeeded=succeeded)
         )
-    except Exception as exc:  # noqa: BLE001  # reason: cleanup after a finished build
+    except Exception as exc:  # reason: cleanup after a finished build
         log_event(
             log or logger,
             "warning",

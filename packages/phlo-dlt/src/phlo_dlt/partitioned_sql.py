@@ -241,7 +241,7 @@ def column_hints(resource: Any) -> dict[str, Mapping[str, Any]]:
     """Return the resource's column hints that name a data type."""
     try:
         columns = resource.compute_table_schema().get("columns", {})
-    except Exception:  # noqa: BLE001  # reason: dynamic hints need an item; rows apply them
+    except Exception:  # reason: dynamic hints need an item; rows apply them
         return {}
     return {name: hint for name, hint in columns.items() if hint.get("data_type")}
 

@@ -101,7 +101,7 @@ def read_dbt_project_name(project_dir: str | Path) -> str:
         return project_path.name
     try:
         payload = load_yaml(project_file.read_text(encoding="utf-8")) or {}
-    except Exception:  # noqa: BLE001 - a malformed project file falls back to the dir name
+    except Exception:
         return project_path.name
     name = payload.get("name") if isinstance(payload, Mapping) else None
     if isinstance(name, str) and name:

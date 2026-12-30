@@ -104,7 +104,7 @@ class LiveRunView:
                 line = _live_line(event, style)
                 if line is not None:
                     click.echo(line)
-        except Exception:  # noqa: BLE001  # reason: the view must never fail the command it watches
+        except Exception:  # reason: the view must never fail the command it watches
             return
 
     def finish(self) -> list[RunTree]:

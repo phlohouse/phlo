@@ -718,7 +718,7 @@ def _end(node: Node) -> str:
     if node.duration_ms is None:
         return node.at
     try:
-        start = datetime.fromisoformat(node.at.replace("Z", "+00:00"))
+        start = datetime.fromisoformat(node.at)
     except ValueError:
         return node.at
     ended = start + timedelta(milliseconds=float(node.duration_ms))
@@ -763,8 +763,8 @@ def _span_ms(start: str, end: str) -> float | None:
     from datetime import datetime
 
     try:
-        first = datetime.fromisoformat(start.replace("Z", "+00:00"))
-        last = datetime.fromisoformat(end.replace("Z", "+00:00"))
+        first = datetime.fromisoformat(start)
+        last = datetime.fromisoformat(end)
     except ValueError:
         return None
     return max((last - first).total_seconds() * 1000.0, 0.0)

@@ -405,7 +405,7 @@ class ImapLocation:
         unknown = set(credentials) - {"username", "password"}
         if unknown:
             raise PhloConfigError(
-                message=f"files: unknown IMAP credential {sorted(unknown)[0]!r}",
+                message=f"files: unknown IMAP credential {min(unknown)!r}",
                 suggestions=["IMAP takes username and password"],
             )
         self.scheme = parts.scheme.lower()

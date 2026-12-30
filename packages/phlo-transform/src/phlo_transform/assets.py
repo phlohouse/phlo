@@ -210,7 +210,7 @@ def _query_engine_resolution(runtime: RuntimeContext | None, *, discover: bool =
             resolution = resolve_capability("query_engine", runtime=runtime)
         return resolution
     # reason: capability lookup must not break discovery; settings fallback follows.
-    except Exception:  # noqa: BLE001 - adapter resolution failure falls back to settings
+    except Exception:
         logger.warning("phlo_transform_query_engine_resolution_failed", exc_info=True)
         return None
 

@@ -63,7 +63,7 @@ def _current(name: str, ref: str) -> _Current | str | None:
                 found.sizes[storage_path_key(str(file.file_path))] = int(file.file_size_in_bytes)
     except NoSuchTableError:
         return None
-    except Exception as exc:  # noqa: BLE001  # reason: one broken table must not hide the others
+    except Exception as exc:  # reason: one broken table must not hide the others
         logger.warning("iceberg_table_size_unavailable", table_name=name, error=str(exc))
         return f"{name} could not be read: {exc}"
     return found

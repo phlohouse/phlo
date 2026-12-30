@@ -194,9 +194,9 @@ def _pypi_release_files(
 ) -> dict[str, tuple[str, str]]:
     """Return {filename: (sha256 hex, download url)} for one PyPI release."""
     url = f"https://pypi.org/pypi/{project}/{version}/json"
-    request = urllib.request.Request(url, headers={"Accept": "application/json"})  # noqa: S310
+    request = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=PYPI_TIMEOUT_SECONDS) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=PYPI_TIMEOUT_SECONDS) as response:
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         exc.close()
@@ -244,7 +244,7 @@ def _download_distribution(
             "source": f"staged:{filename}",
         }
     try:
-        with urllib.request.urlopen(url, timeout=PYPI_TIMEOUT_SECONDS) as response:  # noqa: S310
+        with urllib.request.urlopen(url, timeout=PYPI_TIMEOUT_SECONDS) as response:
             payload = response.read()
     except urllib.error.URLError as exc:
         if isinstance(exc, urllib.error.HTTPError):

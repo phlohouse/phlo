@@ -389,7 +389,7 @@ def test_archive_reader_scopes_to_requested_month(data_dir: Path) -> None:
 
 def test_zip_members_read_back_as_csv_frames(data_dir: Path) -> None:
     with zipfile.ZipFile(data_dir / "weather" / f"weather-{DRIFT_MONTH}.zip") as archive:
-        member = sorted(archive.namelist())[0]
+        member = min(archive.namelist())
         frame = pd.read_csv(io.BytesIO(archive.read(member)))
     assert list(frame.columns) == [
         "station_id",

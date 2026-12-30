@@ -62,7 +62,7 @@ from golden_path_common import (  # noqa: E402
 from golden_path_common import SHARED_LAYOUT_MARKER as SHARED_LAYOUT_MARKER  # noqa: E402
 
 # reason: kept as this module's parse_env_values, which its tests call.
-from golden_path_common import read_env_file as parse_env_values  # noqa: E402, F401
+from golden_path_common import read_env_file as parse_env_values  # noqa: E402
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -778,7 +778,7 @@ def graphql(url: str, query: str, variables: dict[str, object], token: str) -> d
         method="POST",
     )
     try:
-        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=10) as response:
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         with exc:
@@ -1036,7 +1036,7 @@ def fetch_run_report(config: RunConfig, wap_run: WapRun, token: str) -> dict[str
                 url,
                 headers={"Authorization": f"Bearer {token}"},
             )
-            with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+            with urllib.request.urlopen(request, timeout=10) as response:
                 payload = json.load(response)
             if isinstance(payload, dict) and payload.get("run_id") == wap_run.logical_run_id:
                 return payload
@@ -1067,7 +1067,7 @@ def verify_run_report(config: RunConfig, wap_run: WapRun) -> None:
         headers={"Authorization": f"Bearer {config.report_token}"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=10):  # noqa: S310
+        with urllib.request.urlopen(request, timeout=10):
             pass
     except urllib.error.HTTPError as exc:
         with exc:
@@ -1089,7 +1089,9 @@ def api_response(url: str, token: str | None = None) -> tuple[int, object]:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     request = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310  # reason: URL is the local stack API
+        with urllib.request.urlopen(
+            request, timeout=30
+        ) as response:  # reason: URL is the local stack API
             raw = response.read()
             status = response.status
     except urllib.error.HTTPError as exc:
@@ -2330,7 +2332,7 @@ def verify_support_boundary(config: RunConfig) -> dict[str, object]:
         )
         tree_dir.mkdir(parents=True, exist_ok=True)
         with tarfile.open(archive_path) as archive:
-            archive.extractall(tree_dir, filter="data")  # noqa: S202
+            archive.extractall(tree_dir, filter="data")
     manifest_path = tree_dir / bom_module.SUPPORT_MANIFEST_PATH
     expected = bom_artifacts(bom, bom_module.KIND_SUPPORT_MANIFEST)
     if len(expected) != 1 or bom_module.file_sha256(manifest_path) != expected[0]["digest"]:

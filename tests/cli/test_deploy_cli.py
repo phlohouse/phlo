@@ -28,7 +28,7 @@ from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from tests.deploy.conftest import (  # noqa: F401  # reason: fixtures
+    from tests.deploy.conftest import (  # reason: fixtures
         Repository,
     )
 

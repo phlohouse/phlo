@@ -317,7 +317,7 @@ def run_retention(
         except LookupError as exc:
             outcome.status = SKIPPED
             outcome.detail = str(exc) or "table does not exist yet"
-        except Exception as exc:  # noqa: BLE001  # reason: one bad table must not block the others
+        except Exception as exc:  # reason: one bad table must not block the others
             outcome.status = ERROR
             outcome.detail = f"{type(exc).__name__}: {exc}"
             logger.warning("retention_table_failed", table=item.table, exc_info=True)

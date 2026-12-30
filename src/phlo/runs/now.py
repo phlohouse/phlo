@@ -424,7 +424,7 @@ def _with_services(root: Path, run_id: str) -> list[dict[str, Any]]:
     """A run's events with what the services did, or without when that cannot be read."""
     try:
         return services.run_events(root, run_id)
-    except Exception:  # noqa: BLE001  # reason: a run can always be read without its services
+    except Exception:  # reason: a run can always be read without its services
         return journal.run_events(root, run_id)
 
 
@@ -746,7 +746,7 @@ def build_view(
     up: set[str] = set()
     try:
         up = _services(root, view, start, now)
-    except Exception:  # noqa: BLE001  # reason: runs can always be shown without the services
+    except Exception:  # reason: runs can always be shown without the services
         view.note = "the container runtime did not answer, so the services were not looked at"
     _runs(root, view, start, now, up, failures=failures)
     view.unusual.sort(key=lambda item: item.at, reverse=True)

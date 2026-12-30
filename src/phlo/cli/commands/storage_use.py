@@ -321,7 +321,7 @@ def _carry_out(root: Path, move: FilesMove) -> dict[str, Any]:
             change_settings()
             try:
                 move.finish()
-            except Exception as exc:  # noqa: BLE001  # reason: the move itself is done and works
+            except Exception as exc:  # reason: the move itself is done and works
                 logger.warning("files_move_note_failed", error=str(exc))
     return {
         "tables": tables,

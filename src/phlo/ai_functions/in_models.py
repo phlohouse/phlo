@@ -145,7 +145,7 @@ class ModelTexts:
         try:
             columns, found = self._run(limited.sql(dialect=dialect), dialect)
         # reason: every engine's driver has errors of its own
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise ReadOnlyQueryRejected(f"phlo could not read its texts. {exc}") from exc
         rows = [dict(zip(columns, row, strict=True)) for row in found]
         return {"columns": list(columns), "rows": rows[:limit], "has_more": len(rows) > limit}
@@ -201,7 +201,7 @@ def _wait_for[T](work: Coroutine[Any, Any, T]) -> T:
         try:
             done.append(asyncio.run(work))
         # reason: raised again below, in the thread that waits
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             failed.append(exc)
 
     thread = threading.Thread(target=run, name="phlo-ai-functions")

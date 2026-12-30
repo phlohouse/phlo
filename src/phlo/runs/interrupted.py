@@ -35,7 +35,7 @@ def note_interrupted(runs: Iterable[RunSummary | RunTree]) -> None:
         if not isinstance(orchestrator, InterruptedRuns):
             return
         found = orchestrator.interrupted_runs()
-    except Exception as exc:  # noqa: BLE001  # reason: runs are shown as the journal has them
+    except Exception as exc:  # reason: runs are shown as the journal has them
         logger.debug("interrupted_runs_unknown", error=str(exc))
         return
     for run in open_runs:

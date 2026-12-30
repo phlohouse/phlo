@@ -357,7 +357,7 @@ class NativeProcessManager:
             if self.log_dir is not None:
                 self.log_dir.mkdir(parents=True, exist_ok=True)
                 log_path = self.log_dir / f"{service.name}.log"
-                log_file = log_path.open("a", encoding="utf-8")  # noqa: SIM115
+                log_file = log_path.open("a", encoding="utf-8")
                 stdout = log_file
             restore_child_signal_mask: Callable[[], object] | None = None
             if hasattr(signal, "pthread_sigmask"):

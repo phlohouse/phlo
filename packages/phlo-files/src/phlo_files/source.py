@@ -392,11 +392,11 @@ class FilesSource:
                 parsed = parser.parse(data, visit.info)
                 metadata = dict(parsed.metadata)
                 status = PARSED
-            except Exception as exc:  # noqa: BLE001  # reason: a bad file is recorded, not fatal
+            except Exception as exc:  # reason: a bad file is recorded, not fatal
                 status, error = ERROR, f"{type(exc).__name__}: {exc}"
         try:
             metadata.update(self._hook_metadata(visit.info, metadata))
-        except Exception as exc:  # noqa: BLE001  # reason: the hook's failure is recorded per file
+        except Exception as exc:  # reason: the hook's failure is recorded per file
             status, error = ERROR, f"metadata hook failed: {type(exc).__name__}: {exc}"
         yield self._row(visit, version, parser, metadata, status, error, previous, entries, now)
         old_children = {
@@ -629,7 +629,7 @@ class FilesSource:
                 parsed = parser.parse(payload, info)
                 if wanted:
                     yield from self._content(path, entry, parser, parsed)
-            except Exception as exc:  # noqa: BLE001  # reason: a bad file becomes an error row
+            except Exception as exc:  # reason: a bad file becomes an error row
                 if wanted:
                     yield self._content_row(
                         path,

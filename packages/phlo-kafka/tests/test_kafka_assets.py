@@ -624,7 +624,7 @@ def test_asset_scopes_promotion_and_retries_without_committing_offsets(monkeypat
             assert catalog.releases == {}
             catalog.outcome = "success"
 
-        result = list(spec.run.fn(runtime))[0]
+        result = next(iter(spec.run.fn(runtime)))
 
         assert catalog.candidates == {"bronze.other": 99}
         assert set(catalog.releases) == {"bronze.events"}
@@ -721,7 +721,7 @@ def test_asset_recovers_offset_commit_without_skipping_new_records(monkeypatch, 
         client.records = (
             [{"event_id": "first"}, {"event_id": "new"}] if changed_batch else client.records
         )
-        result = list(spec.run.fn(runtime))[0]
+        result = next(iter(spec.run.fn(runtime)))
 
         assert result.metadata["status"] == ("committed" if changed_batch else "already_committed")
         assert client.committed == [retry_ranges]

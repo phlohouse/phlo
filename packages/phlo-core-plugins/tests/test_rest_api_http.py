@@ -22,7 +22,7 @@ class _Handler(BaseHTTPRequestHandler):
     seen: list[dict[str, Any]] = []
 
     # reason: http.server dispatches to do_GET by this exact name.
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         url = urlsplit(self.path)
         self.seen.append(
             {"path": url.path, "query": parse_qs(url.query), "headers": dict(self.headers)}

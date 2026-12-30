@@ -341,7 +341,7 @@ def note_load(runtime: RuntimeContext, asset_key: str, rows: int | None) -> None
     """
     try:
         _note_load(runtime, asset_key, rows)
-    except Exception:  # noqa: BLE001  # reason: what is usual must never fail a load
+    except Exception:  # reason: what is usual must never fail a load
         logger.warning("load_size_not_noted", asset_key=asset_key, exc_info=True)
 
 

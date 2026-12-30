@@ -106,10 +106,10 @@ def test_the_api_reads_the_run_logs_from_clickstack(project: LiveProject) -> Non
     run_ids = {entry["metadata"].get("run_id") for entry in entries} - {None}
     assert run_ids, entries[:2]
 
-    run_logs = _api(project, f"/api/v1/logs/runs/{sorted(run_ids)[0]}", limit=50)
+    run_logs = _api(project, f"/api/v1/logs/runs/{min(run_ids)}", limit=50)
     assert run_logs.status_code == 200, run_logs.text
     assert all(
-        entry["metadata"].get("run_id") in run_ids or sorted(run_ids)[0] in entry["message"]
+        entry["metadata"].get("run_id") in run_ids or min(run_ids) in entry["message"]
         for entry in run_logs.json()["entries"]
     )
     assert run_logs.json()["entries"]

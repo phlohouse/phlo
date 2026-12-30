@@ -209,7 +209,7 @@ def parse_list_page(page: Any) -> ObjectListPage:
         modified = None
         if updated is not None:
             try:
-                modified = datetime.fromisoformat(str(updated).replace("Z", "+00:00"))
+                modified = datetime.fromisoformat(str(updated))
             except ValueError:
                 raise ValueError(
                     f"Cloud Storage object {item['name']} has a malformed update time."

@@ -219,7 +219,7 @@ class DagsterHTTPAuthenticationASGI:
             SimpleNamespace(context=SimpleNamespace(request=request))
         )
 
-    async def __call__(self, scope: dict[str, Any], receive, send) -> None:  # noqa: ANN001
+    async def __call__(self, scope: dict[str, Any], receive, send) -> None:
         if scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
@@ -311,12 +311,12 @@ class DagsterHTTPAuthenticationASGI:
 class GraphQLWebSocketAuthenticationASGI:
     """Authenticate graphql-ws connection_init before handing off to Dagster."""
 
-    def __init__(self, app: Callable[..., Awaitable[None]], middleware) -> None:  # noqa: ANN001
+    def __init__(self, app: Callable[..., Awaitable[None]], middleware) -> None:
         self.app = app
         self.middleware = middleware
         self.connection_init_timeout = DagsterWebsocketSettings().init_timeout_seconds
 
-    async def __call__(self, scope: dict[str, Any], receive, send) -> None:  # noqa: ANN001
+    async def __call__(self, scope: dict[str, Any], receive, send) -> None:
         if scope.get("type") != "websocket" or scope.get("path") != "/graphql":
             await self.app(scope, receive, send)
             return
@@ -371,14 +371,14 @@ class GraphQLWebSocketAuthenticationASGI:
 
         replay = iter((connect, init))
 
-        async def receive_with_replay():  # noqa: ANN202
+        async def receive_with_replay():
             """Replay captured connect and init messages before live receives."""
             try:
                 return next(replay)
             except StopIteration:
                 return await receive()
 
-        async def send_without_duplicate_accept(message):  # noqa: ANN001, ANN202
+        async def send_without_duplicate_accept(message):
             """Forward sends while suppressing the upstream websocket accept."""
             if message.get("type") == "websocket.accept":
                 return
@@ -446,7 +446,7 @@ class PhloDagsterWebserver(DagsterWebserver):
     def _oidc_required() -> bool:
         return get_process_settings().phlo_dagster_oidc_required
 
-    async def webserver_info_endpoint(self, _request):  # noqa: ANN001, ANN201
+    async def webserver_info_endpoint(self, _request):
         """Report webserver health, including OIDC validator readiness."""
         middleware = self._get_graphql_authorization_middleware()
         if self._oidc_required() and not middleware._oidc_validator.readiness():
@@ -456,7 +456,7 @@ class PhloDagsterWebserver(DagsterWebserver):
             )
         return JSONResponse({"status": "healthy"})
 
-    def create_asgi_app(self, **kwargs: Any):  # noqa: ANN202
+    def create_asgi_app(self, **kwargs: Any):
         """Wrap the Dagster ASGI app with phlo HTTP and WebSocket auth boundaries."""
         app = super().create_asgi_app(**kwargs)
         middleware = self._get_graphql_authorization_middleware()

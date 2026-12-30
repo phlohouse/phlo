@@ -148,7 +148,7 @@ def _attach_services(sources, backend_name: str | None) -> None:
     try:
         backend = select_project_container_backend(cli_backend=backend_name)
         project_name = get_project_name()
-    except Exception as exc:  # noqa: BLE001  # reason: the other tabs work without a runtime
+    except Exception as exc:  # reason: the other tabs work without a runtime
         sources.services_note = f"No container runtime, so services are not shown: {exc}"
         return
     if not isinstance(backend, ContainerActivity):

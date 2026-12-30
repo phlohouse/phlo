@@ -108,7 +108,7 @@ def _cause_lines(run_id: str) -> list[str]:
     hint = f"  More: phlo logs --run {short}"
     try:
         cause = build_run_tree(run_id, journal.run_events(root, run_id)).cause()
-    except Exception:  # noqa: BLE001  # reason: the run's own result stands without its cause
+    except Exception:  # reason: the run's own result stands without its cause
         return [hint]
     if cause is None:
         return [hint]

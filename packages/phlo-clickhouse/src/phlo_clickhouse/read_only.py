@@ -138,7 +138,7 @@ class ClickHouseReadOnlyQuery:
         try:
             client.command("KILL QUERY WHERE query_id = {id:String}", parameters={"id": query_id})
         # reason: best effort; the server's own time limit still bounds the query
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         finally:
             client.close()

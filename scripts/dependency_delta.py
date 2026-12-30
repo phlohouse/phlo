@@ -350,7 +350,7 @@ def assess_existing(
             raise ValueError("Risk fields must be nonempty strings")
         if type(record["exploited"]) is not bool or record["severity"] not in windows:
             raise ValueError("Unknown severity or exploitation status")
-        if re.search(r"agent|\[bot\]", record["owner"], re.I):
+        if re.search(r"agent|\[bot\]", record["owner"], re.IGNORECASE):
             raise ValueError("A waiver must be owned by a human maintainer")
         first = datetime.fromisoformat(record["first_seen"])
         expires = datetime.fromisoformat(record["expires"])

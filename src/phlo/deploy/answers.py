@@ -18,7 +18,7 @@ def answer(work: Callable[[], Mapping[str, Any]]) -> int:
     """Print what ``work`` returns, or the error it raised, and return the exit code."""
     try:
         said = dict(work())
-    except Exception as exc:  # noqa: BLE001  # reason: whatever is wrong is the answer
+    except Exception as exc:  # reason: whatever is wrong is the answer
         said = {"error": str(exc) or type(exc).__name__}
     print(json.dumps(said), flush=True)
     return 0

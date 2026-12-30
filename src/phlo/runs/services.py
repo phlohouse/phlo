@@ -580,7 +580,7 @@ def _project() -> tuple[object, str] | None:
 
     try:
         return select_project_container_backend(), get_project_name()
-    except Exception:  # noqa: BLE001  # reason: a run can always be read without a runtime
+    except Exception:  # reason: a run can always be read without a runtime
         return None
 
 

@@ -250,14 +250,14 @@ class ParserRegistry:
         ]
         if not candidates:
             return None
-        return sorted(
+        return min(
             candidates,
             key=lambda parser: (
                 -parser.priority,
                 0 if extension and extension in parser.extensions else 1,
                 parser.name,
             ),
-        )[0]
+        )
 
 
 def iter_parts(parts: Iterable[Part], limit: int | None) -> Iterator[Part]:

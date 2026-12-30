@@ -326,7 +326,7 @@ def _apply_catalog(
             bring_up(added, output_json=output_json, new=True)
         return
     try:
-        stack().remove_orphans(sorted(running)[0])
+        stack().remove_orphans(min(running))
     except RotationError as exc:
         raise click.ClickException(str(exc)) from exc
 

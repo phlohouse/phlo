@@ -157,7 +157,7 @@ def _checked_tables(source: FilesSource) -> list[tuple[str, FilledTable]]:
             )
         if taken := {field.name for field in ORIGIN_COLUMNS} & set(table.schema.names):
             raise PhloConfigError(
-                message=f"files: {table.name} cannot have a column {sorted(taken)[0]!r}, "
+                message=f"files: {table.name} cannot have a column {min(taken)!r}, "
                 "which phlo fills itself",
                 suggestions=["Give that field another name"],
             )
@@ -427,7 +427,7 @@ def _destination(runtime: RuntimeContext, table_name: str | None) -> tuple[str |
         return ref, False
     try:
         observed = store.observe_table_state(table_name=table_name, override_ref=ref)
-    except Exception:  # noqa: BLE001  # reason: the write itself reports a store that is down
+    except Exception:  # reason: the write itself reports a store that is down
         return ref, False
     state = observed.get("state") if isinstance(observed, dict) else observed.state
     return ref, state == "absent"

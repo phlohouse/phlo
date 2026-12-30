@@ -108,15 +108,15 @@ def _map_dlt_type(dlt_type: str) -> tuple[str, str | None]:
         return "int", None
     if normalized in {"double", "float", "real"}:
         return "float", None
-    if normalized in {"decimal"}:
+    if normalized == "decimal":
         return "Decimal", "from decimal import Decimal"
     if normalized in {"bool", "boolean"}:
         return "bool", None
-    if normalized in {"date"}:
+    if normalized == "date":
         return "date", "from datetime import date"
-    if "timestamp" in normalized or normalized in {"datetime"}:
+    if "timestamp" in normalized or normalized == "datetime":
         return "datetime", "from datetime import datetime"
-    if normalized in {"json"}:
+    if normalized == "json":
         return "dict[str, Any]", "from typing import Any"
     if normalized in {"binary", "bytes"}:
         return "bytes", None
@@ -260,7 +260,7 @@ def _limit_sample(dlt_obj: Any, max_records: int, dlt_source: type, dlt_resource
 def _select_table(schema: Any, table_name: str | None) -> str:
     """Pick the inferred table to generate; ClickException when ambiguous or absent."""
     candidate_tables = [
-        t for t in schema.tables if not t.startswith("_dlt_") and t not in {"_dlt_pipeline_state"}
+        t for t in schema.tables if not t.startswith("_dlt_") and t != "_dlt_pipeline_state"
     ]
 
     selected_table = table_name

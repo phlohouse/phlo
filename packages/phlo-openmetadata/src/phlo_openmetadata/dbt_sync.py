@@ -232,8 +232,8 @@ class DbtManifestParser:
         return OpenMetadataTable(
             name=table_name,
             description=description,
-            columns=columns if columns else None,
-            tags=tags if tags else None,
+            columns=columns or None,
+            tags=tags or None,
         )
 
     def sync_to_openmetadata(

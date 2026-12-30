@@ -212,7 +212,9 @@ def _public_roots() -> list[tuple[str, x509.Certificate]]:
     except (ImportError, OSError, UnicodeError):
         return []
     roots: list[tuple[str, x509.Certificate]] = []
-    for block in re.findall(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", text, re.S):
+    for block in re.findall(
+        r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", text, re.DOTALL
+    ):
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")

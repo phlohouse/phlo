@@ -46,8 +46,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from typing import TYPE_CHECKING
 
-from course_accounts import Accounts  # noqa: E402  # reason: it is next to this file
-from course_browser import Browser  # noqa: E402  # reason: it is next to this file
+from course_accounts import Accounts  # reason: it is next to this file
+from course_browser import Browser  # reason: it is next to this file
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -323,7 +323,9 @@ def _break_and_repair_the_model(reader: Reader) -> None:
     printed = reader.type("uv run phlo try run orders")
     for table in ("silver.orders", "gold.fct_sales"):
         # The reader's own yesterday is in it, so the numbers are not exactly the page's.
-        row = re.search(rf"^\s*{re.escape(table)}\s+(\d+)\s+(\d+)\s+0\s+(\d+)", printed, re.M)
+        row = re.search(
+            rf"^\s*{re.escape(table)}\s+(\d+)\s+(\d+)\s+0\s+(\d+)", printed, re.MULTILINE
+        )
         if not row or int(row[3]) < 30 or int(row[1]) - int(row[2]) != int(row[3]):
             reader.problem(f"`phlo try` does not say which rows of {table} disappear")
     reader.edit(model, lambda _text: before)
@@ -350,9 +352,9 @@ def _end_of_phlo_yaml(setting: str) -> Callable[[Reader], None]:
 
     def change(reader: Reader) -> None:
         text = (COURSE / f"{reader.page}.md").read_text(encoding="utf-8")
-        block = re.findall(rf"```yaml\n({setting}:.*?)```", text, re.S)[0]
+        block = re.findall(rf"```yaml\n({setting}:.*?)```", text, re.DOTALL)[0]
         if setting == "exports":
-            shutil.rmtree("/tmp/finance", ignore_errors=True)  # noqa: S108  # reason: the page's own folder
+            shutil.rmtree("/tmp/finance", ignore_errors=True)  # reason: the page's own folder
         reader.edit("phlo.yaml", lambda content: f"{content.rstrip()}\n\n{block}")
 
     return change
@@ -707,7 +709,7 @@ def look_at_an_empty_shop(reader: Reader) -> None:
 # version it was added at. Move it on only when an update is meant to need more than UPDATE
 # does: since then the project's code moved to a folder for each domain.
 OLDER_PHLO = "e7e2aa3d7a7172070ba5730beebc3a43d7328048"
-VERSION = re.compile(r'^(version = "\d+\.\d+\.)(\d+)"', re.M)
+VERSION = re.compile(r'^(version = "\d+\.\d+\.)(\d+)"', re.MULTILINE)
 UPDATE = """uv run phlo services stop
 uv lock --upgrade
 uv sync

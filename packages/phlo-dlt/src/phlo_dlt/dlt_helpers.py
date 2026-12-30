@@ -1388,7 +1388,7 @@ def merge_to_table_store(
                 merge_metrics[metric] += file_metrics.get(metric, 0)
         log.info(
             f"Merged {merge_metrics['rows_inserted']} rows to {table_name} "
-            + f"(deleted {merge_metrics['rows_deleted']} existing duplicates)"
+            f"(deleted {merge_metrics['rows_deleted']} existing duplicates)"
         )
     logger.debug(
         "dlt_merge_to_table_store_finished",

@@ -88,10 +88,13 @@ _ABOUT = _set_of(
 _ASKS = frozenset({"is", "has", "had", "num", "count", "total", "can", "allow", "accepts", "wants"})
 
 _TEXT = re.compile(
-    r"(?:nullable\(|lowcardinality\()*(?:n?varchar|string|text|bpchar)(?:\(\d+\))?\)*", re.I
+    r"(?:nullable\(|lowcardinality\()*(?:n?varchar|string|text|bpchar)(?:\(\d+\))?\)*",
+    re.IGNORECASE,
 )
 # Types that hold nothing to look at.
-_NEVER = re.compile(r"(?:nullable\()?(?:bool|time\b|interval|blob|varbinary|binary|bytea)", re.I)
+_NEVER = re.compile(
+    r"(?:nullable\()?(?:bool|time\b|interval|blob|varbinary|binary|bytea)", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,19 +133,22 @@ def _named(*phrases: str) -> tuple[tuple[str, ...], ...]:
 _EMAIL_TEXT = r"[A-Za-z0-9._%+'-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.)+[A-Za-z]{2,24}"
 _EMAIL = re.compile(_EMAIL_TEXT)
 _EMAIL_INSIDE = re.compile(rf"(?<![A-Za-z0-9._%+@-]){_EMAIL_TEXT}(?![A-Za-z0-9@-])")
-_PHONE = re.compile(r"(?:\+|00)?\(?\d[\d\s().\-/]{5,20}\d(?:\s*(?:x|ext\.?)\s*\d{1,6})?", re.I)
+_PHONE = re.compile(
+    r"(?:\+|00)?\(?\d[\d\s().\-/]{5,20}\d(?:\s*(?:x|ext\.?)\s*\d{1,6})?", re.IGNORECASE
+)
 _ISO_DATE = re.compile(r"\d{4}-\d{2}(?:-\d{2})?(?:[T ].*)?|\d{1,2}[./]\d{1,2}[./]\d{2,4}")
 _SSN = re.compile(r"(?!000|666|9)\d{3}-(?!00)\d{2}-(?!0000)\d{4}")
 _NINO = re.compile(
-    r"(?!BG|GB|KN|NK|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\s?(?:\d{2}\s?){3}[A-D]", re.I
+    r"(?!BG|GB|KN|NK|NT|TN|ZZ)[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]\s?(?:\d{2}\s?){3}[A-D]",
+    re.IGNORECASE,
 )
-_UK_POSTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?\s*\d[ABD-HJLNP-UW-Z]{2}", re.I)
-_ZIP = re.compile(r"(?=.*\d)[A-Z\d][A-Z\d\s-]{1,9}", re.I)
+_UK_POSTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?\s*\d[ABD-HJLNP-UW-Z]{2}", re.IGNORECASE)
+_ZIP = re.compile(r"(?=.*\d)[A-Z\d][A-Z\d\s-]{1,9}", re.IGNORECASE)
 _IBAN = re.compile(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}")
 _CARD = re.compile(r"(?:3[47]|3[068]|4|5[1-5]|2[2-7]|6)\d{11,17}")
 _A_NAME = re.compile(r"[^\W\d_][^\W\d_.'’-]*(?:[ ,.'’-]+[^\W\d_.'’-]*){0,6}")
-_HASH = re.compile(r"[0-9a-f]{32,128}", re.I)
-_HIDDEN = re.compile(r"[*x•#-]{3,}|\[?redacted]?|\[?hidden]?|\[?removed]?", re.I)
+_HASH = re.compile(r"[0-9a-f]{32,128}", re.IGNORECASE)
+_HIDDEN = re.compile(r"[*x•#-]{3,}|\[?redacted]?|\[?hidden]?|\[?removed]?", re.IGNORECASE)
 
 
 def _is_phone(value: str) -> bool:
@@ -472,6 +478,6 @@ def suggested_mask(type_name: str | None) -> str:
     The result has the type of the column, as every engine asks of a mask.
     """
     kind = (type_name or "varchar").strip()
-    if re.match(r"n?char\b", kind, re.I):
+    if re.match(r"n?char\b", kind, re.IGNORECASE):
         return f"CAST('***' AS {kind})"
     return "'***'" if is_text(kind) else f"CAST(NULL AS {kind})"

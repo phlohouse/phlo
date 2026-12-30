@@ -34,7 +34,7 @@ def execute(run_id="run-1", **routing):
         tags={},
         partition_key=None,
     )
-    return list(spec.run.fn(runtime))[0]
+    return next(iter(spec.run.fn(runtime)))
 
 
 def test_complete_export_has_named_checksummed_artifacts(tmp_path):

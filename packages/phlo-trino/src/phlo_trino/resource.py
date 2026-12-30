@@ -832,7 +832,7 @@ class TrinoResource:
                 f"SELECT snapshot_id FROM {history_relation} "
                 "WHERE is_current_ancestor ORDER BY made_current_at DESC LIMIT 1"
             )
-        except Exception as exc:  # noqa: BLE001 - no mutation was submitted
+        except Exception as exc:
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.PREFLIGHT, exc) from exc
         current_snapshot_id = int(snapshot_rows[0][0]) if snapshot_rows else None
         if expected_revision != current_snapshot_id:
@@ -850,7 +850,7 @@ class TrinoResource:
         )
         try:
             rows = self.execute(sql)
-        except Exception as exc:  # noqa: BLE001 - DDL submission outcome is ambiguous
+        except Exception as exc:
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.SUBMISSION, exc) from exc
         return {
             "table_name": table_name,
@@ -902,7 +902,7 @@ class TrinoResource:
                 f"SELECT snapshot_id FROM {history_relation} "
                 "WHERE is_current_ancestor ORDER BY made_current_at DESC LIMIT 1"
             )
-        except Exception as exc:  # noqa: BLE001 - no mutation was submitted
+        except Exception as exc:
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.PREFLIGHT, exc) from exc
         current_snapshot_id = int(snapshot_rows[0][0]) if snapshot_rows else None
         if expected_revision != current_snapshot_id:
@@ -934,7 +934,7 @@ class TrinoResource:
             }
         try:
             rows = self.execute(sql, session_properties=session_properties)
-        except Exception as exc:  # noqa: BLE001 - DDL submission outcome is ambiguous
+        except Exception as exc:
             raise MaintenanceExecutionError(MaintenanceExecutionPhase.SUBMISSION, exc) from exc
         return {
             "table_name": table_name,
@@ -974,7 +974,7 @@ class TrinoResource:
                 cursor.execute(sql, params_list)
                 columns = _columns_from_description(cursor.description)
                 rows = [] if cursor.description is None else cursor.fetchall()
-        except Exception as exc:  # noqa: BLE001  # reason: attach query context for pipeline authors
+        except Exception as exc:  # reason: attach query context for pipeline authors
             raise RuntimeError(f"Trino query failed for {context}: {exc}") from exc
 
         try:
@@ -982,7 +982,7 @@ class TrinoResource:
             if schema_class is not None:
                 frame = apply_schema_types(frame, schema_class)
             return frame
-        except Exception as exc:  # noqa: BLE001  # reason: attach query context for pipeline authors
+        except Exception as exc:  # reason: attach query context for pipeline authors
             schema_context = (
                 f" with schema {schema_class.__name__}" if schema_class is not None else ""
             )
@@ -1049,7 +1049,7 @@ class TrinoResource:
                     schema=schema,
                 )
                 return
-            except Exception as exc:  # noqa: BLE001 - surface real error after timeout
+            except Exception as exc:
                 if not _is_transient_trino_error(exc):
                     logger.exception(
                         "trino_wait_ready_non_transient_error",

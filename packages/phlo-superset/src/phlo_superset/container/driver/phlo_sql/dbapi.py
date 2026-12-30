@@ -33,7 +33,7 @@ class Error(Exception):
 
 
 # reason: PEP 249 asks for this name
-class Warning(UserWarning):  # noqa: A001
+class Warning(UserWarning):
     """Not raised; PEP 249 asks for it."""
 
 

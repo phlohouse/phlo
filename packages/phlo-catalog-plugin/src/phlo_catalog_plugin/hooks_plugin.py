@@ -105,8 +105,7 @@ def _active_table_store_name() -> str:
 def _engine_from_producer(producer: str | None) -> str:
     """Map an event producer (``phlo-dlt``, ``phlo-sling``) to its engine name."""
     name = str(producer or "").strip()
-    if name.startswith("phlo-"):
-        name = name[len("phlo-") :]
+    name = name.removeprefix("phlo-")
     return "" if name == "phlo" else name
 
 
