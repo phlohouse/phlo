@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,7 @@ from phlo.cli.commands.migrate import migrate_group
 from phlo.codemods.domains import apply, plan
 from phlo.exceptions import PhloConfigError
 from phlo.orchestrators.pipelines import import_project_pipelines
+from phlo.project_layout import refuse_old_layout
 
 
 def _project(root: Path, files: dict[str, str]) -> Path:
@@ -266,6 +268,75 @@ def test_two_files_are_never_put_in_one_place(tmp_path: Path) -> None:
     )
     with pytest.raises(PhloConfigError, match="which is there already"):
         plan(root)
+
+
+def test_what_an_install_wrote_stays_as_it_is(tmp_path: Path) -> None:
+    """A container installs the project as root, so nobody else can change these files."""
+    sources = "shop.egg-info/SOURCES.txt"
+    root = _project(tmp_path, SHOP | {sources: "workflows/ingestion/shop/orders.py\n"})
+    planned = plan(root)
+    assert sources not in {edit.was_at for edit in planned.edits}
+    apply(planned)
+    assert (root / sources).read_text() == "workflows/ingestion/shop/orders.py\n"
+
+
+@pytest.mark.parametrize("locked", ["tests/test_orders.py", "workflows/schemas"])
+def test_files_that_only_root_can_change_are_named_before_anything_moves(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, locked: str
+) -> None:
+    root = _project(tmp_path, SHOP)
+    monkeypatch.setattr(os, "access", lambda path, _mode: Path(path) != root / locked)
+    with pytest.raises(PhloConfigError, match=f"You may not change {locked}") as refused:
+        plan(root)
+    assert f"sudo chown -R $(id -u):$(id -g) {locked}" in str(refused.value)
+    assert _files(root) == set(SHOP)
+
+
+def test_a_locked_folder_that_only_gets_a_new_file_is_named_too(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path, {"workflows/ingestion/shop/orders.py": _load("orders", "shop")})
+    (root / "domains/shop/ingest").mkdir(parents=True)
+    monkeypatch.setattr(os, "access", lambda path, _mode: Path(path) != root / "domains")
+    with pytest.raises(PhloConfigError, match=r"change domains\n"):
+        plan(root)
+
+
+def test_a_file_that_cannot_be_read_never_moves_as_if_it_were_empty(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path, SHOP | {"notes.md": "workflows/"})
+    secret = {root / "notes.md"}
+    read = Path.read_bytes
+
+    def refused(path: Path) -> bytes:
+        if path in secret:
+            raise PermissionError(path)
+        return read(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    assert "notes.md is not yours to read. Check it for the old folders." in plan(root).notes
+    secret.add(root / "workflows/schemas/shop.py")
+    with pytest.raises(PhloConfigError, match="You may not change workflows/schemas/shop.py"):
+        plan(root)
+
+
+def test_compiled_files_of_a_container_do_not_stop_the_move(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    compiled = "workflows/schemas/__pycache__/shop.cpython-312.pyc"
+    root = _project(tmp_path, SHOP | {compiled: ""})
+    unlink = Path.unlink
+
+    def refused(path: Path, missing_ok: bool = False) -> None:
+        if path.suffix == ".pyc":
+            raise PermissionError(path)
+        unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", refused)
+    apply(plan(root))
+    assert {path for path in _files(root) if path.startswith("workflows/")} == {compiled}
+    refuse_old_layout(root)
 
 
 def test_the_command_shows_first_and_writes_when_told(

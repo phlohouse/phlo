@@ -15,8 +15,10 @@ from __future__ import annotations
 import ast
 import os
 import re
+import shlex
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from difflib import unified_diff
 from pathlib import Path, PurePosixPath
@@ -173,7 +175,8 @@ def plan(root: Path, domain: str | None = None) -> Plan:
     ``domain`` is where the files go that no folder for a topic holds. Without it, they go by
     their group and their tables.
 
-    Raises PhloConfigError when two files would end up in one place.
+    Raises PhloConfigError when two files would end up in one place, or when one of them
+    may not be changed by who runs this.
     """
     return _Planner(root.resolve(), domain).plan()
 
@@ -201,18 +204,23 @@ def apply(planned: Plan) -> None:
 
 
 def remove_empty(folder: Path) -> None:
-    """Remove ``folder`` when no file is left in it, with its empty folders and compiled files."""
+    """Remove ``folder`` when no file is left in it, with its empty folders and compiled files.
+
+    Compiled files that a container wrote as root stay: only root can remove them.
+    """
     if not folder.is_dir() or folder.is_symlink():
         return
     for path in list(folder.iterdir()):
         if path.name == "__pycache__":
-            for compiled in path.glob("*.pyc"):
-                compiled.unlink()
+            with suppress(PermissionError):
+                for compiled in path.glob("*.pyc"):
+                    compiled.unlink()
             remove_empty(path)
         elif path.is_dir():
             remove_empty(path)
     if not any(folder.iterdir()):
-        folder.rmdir()
+        with suppress(PermissionError):
+            folder.rmdir()
 
 
 class _Planner:
@@ -222,6 +230,7 @@ class _Planner:
         self.result = Plan(root)
         self.files = sorted(_files(root))
         self.texts: dict[str, str] = {}
+        self.unreadable: set[str] = set()
         # Which domain each table is in, by ``schema.table`` and by its own name.
         self.tables: dict[str, set[str]] = {}
         self.known: set[str] = set()
@@ -240,6 +249,7 @@ class _Planner:
             if path not in self.result.dropped and _is_text(self.root / path):
                 self._edit(path, modules)
         self._add_packages()
+        self._refuse_files_of_others()
         return self.result
 
     # Which domains there are, and which tables they have.
@@ -248,6 +258,9 @@ class _Planner:
         if path not in self.texts:
             try:
                 self.texts[path] = (self.root / path).read_bytes().decode()
+            except PermissionError:
+                self.texts[path] = ""
+                self.unreadable.add(path)
             except (OSError, UnicodeDecodeError):
                 self.texts[path] = ""
         return self.texts[path]
@@ -533,6 +546,32 @@ class _Planner:
                     suggestions=["Move or rename one of the two first"],
                 )
 
+    def _refuse_files_of_others(self) -> None:
+        """A container that runs as root leaves files that only root can change. Say so before
+        anything has moved, and not halfway."""
+        planned = self.result
+        gone = [*planned.moves, *planned.dropped]
+        written = [edit.was_at for edit in planned.edits if edit.was_at not in planned.moves]
+        new = [*planned.moves.values(), *planned.created]
+        folders = {_folder_there(self.root, path) for path in (*gone, *new)}
+        locked = [path for path in written if not os.access(self.root / path, os.W_OK)]
+        locked += self.unreadable.intersection(gone)
+        planned.notes += [
+            f"{path} is not yours to read. Check it for the old folders."
+            for path in sorted(self.unreadable.difference(gone))
+        ]
+        locked += [
+            folder.relative_to(self.root).as_posix()
+            for folder in folders
+            if not os.access(folder, os.W_OK | os.X_OK)
+        ]
+        if locked:
+            names = " ".join(shlex.quote(path) for path in sorted(locked))
+            raise PhloConfigError(
+                message=f"You may not change {', '.join(sorted(locked))}",
+                suggestions=[f"Make them yours: sudo chown -R $(id -u):$(id -g) {names}"],
+            )
+
     def _modules(self) -> dict[str, str]:
         found = {OLD: DOMAINS}
         if (self.root / OLD / DOMAINS).is_dir():
@@ -723,6 +762,7 @@ def _files(root: Path) -> Iterator[str]:
             name
             for name in folders
             if name not in _SKIPPED
+            and not name.endswith((".egg-info", ".dist-info"))
             and (not name.startswith(".") or name in {".github", ".agents"})
             and not (here / name).is_symlink()
             and not (here / name / "pyvenv.cfg").exists()
@@ -731,6 +771,14 @@ def _files(root: Path) -> Iterator[str]:
             path = here / name
             if path.is_file() and not path.is_symlink() and name not in _LOCKS:
                 yield path.relative_to(root).as_posix()
+
+
+def _folder_there(root: Path, path: str) -> Path:
+    """The folder that ``path`` is in, or the nearest one above it that exists."""
+    folder = (root / path).parent
+    while not folder.is_dir():
+        folder = folder.parent
+    return folder
 
 
 def _is_text(path: Path) -> bool:
