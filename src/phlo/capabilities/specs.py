@@ -52,6 +52,7 @@ from phlo.capabilities.interfaces import (
     TableStore,
     VersionedCatalog,
 )
+from phlo.capabilities.issue_trackers import IssueTracker
 from phlo.capabilities.model_providers import ModelProvider
 from phlo.capabilities.model_servers import ModelServer
 from phlo.capabilities.private_networks import PrivateNetwork
@@ -606,6 +607,16 @@ class WorkbookReaderSpec:
 
     name: str
     provider: WorkbookReader
+    metadata: dict[str, Any] = field(default_factory=dict)
+    support: CapabilitySupport = field(default_factory=CapabilitySupport)
+
+
+@dataclass(frozen=True, slots=True)
+class IssueTrackerSpec:
+    """Issue tracker capability: makes issues where the team keeps its work."""
+
+    name: str
+    provider: IssueTracker
     metadata: dict[str, Any] = field(default_factory=dict)
     support: CapabilitySupport = field(default_factory=CapabilitySupport)
 

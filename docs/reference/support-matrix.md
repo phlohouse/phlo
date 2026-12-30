@@ -273,6 +273,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Applicable gates: none.
 - Blockers: none.
 
+### `phlo-github`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
+- Blockers: none.
+
 ### `phlo-grafana`
 
 - Target profile: `optional`; target status: `preview`.
@@ -292,6 +299,13 @@ Run `make docs-reference-generate` to regenerate it with the other references. `
 - Target profile: `blessed_core`; target status: `supported`.
 - Current maturity: `alpha`; readiness: `passed`.
 - Applicable gates: `security`, `upgrade_restore`, `golden_path`, `run_evidence`, `maintenance`.
+- Blockers: none.
+
+### `phlo-jira`
+
+- Target profile: `outside_v1`; target status: `preview`.
+- Current maturity: `preview`; readiness: `not gated`.
+- Applicable gates: none.
 - Blockers: none.
 
 ### `phlo-kafka`

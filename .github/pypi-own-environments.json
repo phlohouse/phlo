@@ -5,6 +5,8 @@
   "phlo-databricks",
   "phlo-dbos",
   "phlo-gcs",
+  "phlo-github",
+  "phlo-jira",
   "phlo-monitor",
   "phlo-reports",
   "phlo-s3",

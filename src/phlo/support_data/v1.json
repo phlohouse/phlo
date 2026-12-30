@@ -32,6 +32,8 @@
       {"name": "phlo-fivetran", "version": "0.2.0"},
       {"name": "phlo-reports", "version": "0.1.0"},
       {"name": "phlo-stencil", "version": "0.1.0"},
+      {"name": "phlo-github", "version": "0.1.0"},
+      {"name": "phlo-jira", "version": "0.1.0"},
       {"name": "phlo-snowflake", "version": "0.1.0"},
       {"name": "phlo-bigquery", "version": "0.1.0"},
       {"name": "phlo-databricks", "version": "0.1.0"},
@@ -205,6 +207,8 @@
         "package:phlo-fivetran",
         "package:phlo-reports",
         "package:phlo-stencil",
+        "package:phlo-github",
+        "package:phlo-jira",
         "package:phlo-snowflake",
         "package:phlo-bigquery",
         "package:phlo-databricks",
@@ -534,6 +538,28 @@
       "evidence": [
         "packages/phlo-stencil/pyproject.toml",
         "packages/phlo-stencil/tests"
+      ]
+    },
+    {
+      "name": "phlo-github",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Makes issues in GitHub repositories from a problem or a request in Observatory, the API or MCP. Tested against a fake of GitHub's REST API over HTTP; it has not yet made an issue in a real repository.",
+      "evidence": [
+        "packages/phlo-github/pyproject.toml",
+        "packages/phlo-github/tests"
+      ]
+    },
+    {
+      "name": "phlo-jira",
+      "scope": "outside_v1",
+      "target_status": "preview",
+      "current_maturity": "preview",
+      "reason": "Makes issues in Jira projects from a problem or a request in Observatory, the API or MCP. Tested against a fake of Jira's REST API over HTTP; it has not yet been run against a real Jira.",
+      "evidence": [
+        "packages/phlo-jira/pyproject.toml",
+        "packages/phlo-jira/tests"
       ]
     },
     {

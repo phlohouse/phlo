@@ -112,6 +112,7 @@ The files of a lake or a pond need an *object store*. Without one of the last th
 | Package | What it does | Guide |
 | --- | --- | --- |
 | [`phlo-alerting`](../../packages/phlo-alerting/README.md) | Tells you when something fails. | [Send alerts](../guides/send-alerts.md) |
+| [`phlo-github`](../../packages/phlo-github/README.md), [`phlo-jira`](../../packages/phlo-jira/README.md) | Make an issue from a problem, or from what somebody asks for. | [Make issues](../guides/make-issues.md) |
 | [`phlo-clickstack`](../../packages/phlo-clickstack/README.md) | Logs, traces and metrics in one place. The one to choose. | [Add observability](../guides/add-observability.md) |
 | [`phlo-otel`](../../packages/phlo-otel/README.md) | Sends traces to any tool that takes OpenTelemetry. | [Add observability](../guides/add-observability.md) |
 | [`phlo-grafana`](../../packages/phlo-grafana/README.md), [`phlo-prometheus`](../../packages/phlo-prometheus/README.md), [`phlo-loki`](../../packages/phlo-loki/README.md), [`phlo-alloy`](../../packages/phlo-alloy/README.md) | Dashboards, metrics, logs, and the program that collects them. | [Add observability](../guides/add-observability.md) |

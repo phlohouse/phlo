@@ -30,6 +30,7 @@ vi.mock('@/lib/data/api/tables', async (original) => ({
   ...(await original()),
   getTables: fakes.tables,
 }))
+vi.mock('@/lib/data/api/issues', () => ({ getTrackers: () => null }))
 vi.mock('@/lib/use-read', () => ({
   useRead: (_key: unknown, read: () => unknown) => ({
     value: read(),

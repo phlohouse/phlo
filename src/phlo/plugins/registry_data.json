@@ -619,6 +619,46 @@
       "tags": ["alerting", "quality", "hooks"],
       "verified": true
     },
+    "github": {
+      "type": "resources",
+      "package": "phlo-github",
+      "description": "GitHub Issues: make an issue from a problem or a request",
+      "author": "phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-github",
+      "tags": ["issues", "github", "problems"],
+      "verified": true,
+      "core": false,
+      "tool": {
+        "title": "GitHub Issues",
+        "does": "Make an issue in one of your repositories from a problem, or when someone asks for something new.",
+        "group": "run",
+        "shows": "Each problem gets the button Create issue, and people can ask for something new on a table's page.",
+        "first": "Store a token that may write issues.",
+        "only_package": true,
+        "opens": "/",
+        "guide": "https://phlohouse.com/docs/guides/make-issues"
+      }
+    },
+    "jira": {
+      "type": "resources",
+      "package": "phlo-jira",
+      "description": "Jira: make an issue from a problem or a request",
+      "author": "phlo Team",
+      "homepage": "https://github.com/phlohouse/phlo/tree/main/packages/phlo-jira",
+      "tags": ["issues", "jira", "problems"],
+      "verified": true,
+      "core": false,
+      "tool": {
+        "title": "Jira",
+        "does": "Make an issue in one of your Jira projects from a problem, or when someone asks for something new.",
+        "group": "run",
+        "shows": "Each problem gets the button Create issue, and people can ask for something new on a table's page.",
+        "first": "Say where your Jira is in phlo.yaml, and store a token.",
+        "only_package": true,
+        "opens": "/",
+        "guide": "https://phlohouse.com/docs/guides/make-issues"
+      }
+    },
     "lineage": {
       "type": "hook",
       "package": "phlo-lineage",

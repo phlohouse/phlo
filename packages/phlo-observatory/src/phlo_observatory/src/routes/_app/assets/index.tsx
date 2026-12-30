@@ -33,6 +33,7 @@ import { DomainHeading, useDomains } from '@/components/phlo/domain'
 import { PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { KindMark } from '@/components/phlo/status'
+import { AskedFor } from '@/components/problems/reports-about'
 import { DroppedHere, DroppedTables } from '@/components/tables/dropped'
 import { ListActions } from '@/components/tables/lists'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -43,6 +44,7 @@ import { ListPad, PickHeader, Split, usePicked } from '@/components/ui/split'
 import { DataTable, RowButton } from '@/components/ui/table'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { Segmented } from '@/components/ui/toggle-group'
+import type { Asked } from '@/components/problems/dialogs'
 import type { TableDialog, TableView } from '@/components/assets/view'
 import type { Column, Group } from '@/components/ui/table'
 import type { Dropped } from '@/lib/table-words'
@@ -598,6 +600,7 @@ function TablePane({
   const { env, tab: asked = 'overview', kind: filed } = Route.useSearch()
   const navigate = Route.useNavigate()
   const [dialog, setDialog] = React.useState<TableDialog>()
+  const [wish, setWish] = React.useState<Asked>()
   const read = useRead(['table', env, id, asked], () =>
     getAssetDetail({ data: { id, env, tab: asked } }),
   )
@@ -639,6 +642,7 @@ function TablePane({
           }}
         >
           <TableTabs tab={tab} kind={kind} />
+          <AskedFor asked={wish} table={id} />
           <TabsContent value={tab} className="flex flex-col">
             {page ? (
               <TableBody
@@ -661,6 +665,7 @@ function TablePane({
         <TableDialogs
           page={page}
           dialog={dialog}
+          onAsked={setWish}
           onClose={() => setDialog(undefined)}
         />
       ) : null}

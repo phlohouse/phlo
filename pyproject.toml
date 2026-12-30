@@ -21,6 +21,8 @@ dev = [
     "phlo-files>=0.1.0",
     "phlo-reports>=0.1.0",
     "phlo-stencil>=0.1.0",
+    "phlo-github>=0.1.0",
+    "phlo-jira>=0.1.0",
     "phlo-fivetran>=0.1.0",
     "phlo-snowflake>=0.1.0",
     "phlo-bigquery>=0.1.0",
@@ -232,6 +234,8 @@ openmetadata = ["phlo-openmetadata>=0.1.0"]
 s3 = ["phlo-s3>=0.1.0"]
 reports = ["phlo-reports>=0.1.0"]
 stencil = ["phlo-stencil>=0.1.0"]
+github = ["phlo-github>=0.1.0"]
+jira = ["phlo-jira>=0.1.0"]
 snowflake = ["phlo-snowflake>=0.1.0"]
 bigquery = ["phlo-bigquery>=0.1.0"]
 databricks = ["phlo-databricks>=0.1.0"]
@@ -293,6 +297,8 @@ root_packages = [
     "phlo_fivetran",
     "phlo_reports",
     "phlo_stencil",
+    "phlo_github",
+    "phlo_jira",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -421,6 +427,8 @@ modules = [
     "phlo_fivetran",
     "phlo_reports",
     "phlo_stencil",
+    "phlo_github",
+    "phlo_jira",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -485,6 +493,8 @@ forbidden_modules = [
     "phlo_fivetran",
     "phlo_reports",
     "phlo_stencil",
+    "phlo_github",
+    "phlo_jira",
     "phlo_snowflake",
     "phlo_bigquery",
     "phlo_databricks",
@@ -554,6 +564,8 @@ source_modules = [
     "phlo_fivetran",
     "phlo_reports",
     "phlo_stencil",
+    "phlo_github",
+    "phlo_jira",
     "phlo_gcs",
     "phlo_grafana",
     "phlo_hasura",
@@ -737,6 +749,8 @@ extra-paths = [
     "packages/phlo-fivetran/src",
     "packages/phlo-reports/src",
     "packages/phlo-stencil/src",
+    "packages/phlo-github/src",
+    "packages/phlo-jira/src",
     "packages/phlo-snowflake/src",
     "packages/phlo-bigquery/src",
     "packages/phlo-databricks/src",
@@ -861,6 +875,12 @@ workspace = true
 workspace = true
 
 [tool.uv.sources.phlo-stencil]
+workspace = true
+
+[tool.uv.sources.phlo-github]
+workspace = true
+
+[tool.uv.sources.phlo-jira]
 workspace = true
 
 [tool.uv.sources.phlo-snowflake]

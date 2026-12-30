@@ -6,24 +6,33 @@ import {
   reportProblem,
   solveProblem,
 } from '@/lib/data/api/problems'
+import { askForMore } from '@/lib/data/api/issues'
 import { moment, useTimeZone } from '@/lib/time'
 import { useRead } from '@/lib/use-read'
 import { are, counted, ownerName, tableName } from '@/lib/words'
 import { SayDialog, SayForm } from '@/components/assets/say-form'
 import { JobName } from '@/components/jobs/job-name'
+import {
+  WhereFields,
+  useTrackers,
+  useWhere,
+} from '@/components/problems/issues'
 import { nameOf } from '@/components/problems/people'
 import {
   problemKey,
   readProblemsAgain,
   useRequestKeys,
 } from '@/components/problems/use-problem'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { SigningNote, useSigning } from '@/components/phlo/signing'
+import { OptionCard, RadioGroup } from '@/components/ui/checkbox'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Said } from '@/components/ui/notice'
 import { Ready } from '@/components/ui/ready'
 import { Select } from '@/components/ui/select'
 import { Line, Lines } from '@/components/ui/split'
+import type { Issue, Tracker } from '@/lib/data/api/issues'
 import type {
   Problem,
   ProblemDetail,
@@ -244,14 +253,124 @@ export function ReportDialog({
   )
 }
 
+/** What somebody asked for, and where that is followed. */
+export type Asked = { table: string; title: string; issue: Issue }
+
 type ReportProps = {
   env: Env
   table: string
   owner: string | null
+  /** They asked for something new, and it has an issue now. */
+  onAsked?: (asked: Asked) => void
   onClose: () => void
 }
 
-function ReportForm({ env, table, owner, onClose }: ReportProps) {
+/** The trackers in which this person can ask for something new. */
+export function useAskingIn(env: Env, enabled = true) {
+  const { allowed } = useActionPermission('v1_issue_create')
+  return useTrackers(env, enabled && allowed).filter(({ needs }) => !needs)
+}
+
+function ReportForm(props: ReportProps) {
+  const trackers = useAskingIn(props.env, Boolean(props.onAsked))
+  const [what, setWhat] = React.useState('wrong')
+  if (!trackers.length) return <WrongForm {...props} />
+  const Form = what === 'new' ? WishForm : WrongForm
+  return (
+    <Form {...props} trackers={trackers}>
+      <RadioGroup
+        value={what}
+        onValueChange={(next) => setWhat(String(next))}
+        className="flex-col"
+      >
+        <OptionCard
+          value="wrong"
+          title="Something is wrong"
+          hint="Everyone who opens the table sees it until it’s solved."
+        />
+        <OptionCard
+          value="new"
+          title="I need something new"
+          hint={`A column, a table or a report. It becomes an issue in ${trackers.length > 1 ? 'your tracker' : trackers[0].title}.`}
+        />
+      </RadioGroup>
+    </Form>
+  )
+}
+
+type AskFormProps = ReportProps & {
+  trackers?: Array<Tracker>
+  /** The choice between the two forms. */
+  children?: React.ReactNode
+}
+
+function WishForm({
+  env,
+  table,
+  onAsked,
+  onClose,
+  trackers = [],
+  children,
+}: AskFormProps) {
+  const { keyFor } = useRequestKeys()
+  const [title, setTitle] = React.useState('')
+  const [text, setText] = React.useState('')
+  const where = useWhere(env, trackers)
+  const { tracker, place } = where
+  return (
+    <SayForm
+      title="Ask for something new"
+      about={`About ${tableName(table)}`}
+      ready={Boolean(title.trim() && tracker && place)}
+      verb="Create issue"
+      doing="Creating it…"
+      save={async () => {
+        if (!tracker || !place) return null
+        const wish = {
+          asset_id: table,
+          tracker: tracker.name,
+          place,
+          title: title.trim(),
+          text,
+        }
+        const issue = await askForMore({
+          data: { env, key: keyFor(wish), ...wish },
+        })
+        onAsked?.({ table, title: wish.title, issue })
+        return null
+      }}
+      onClose={onClose}
+    >
+      {children}
+      <Field>
+        <FieldLabel>What you need</FieldLabel>
+        <Input
+          maxLength={200}
+          value={title}
+          placeholder="Such as: refunds split by reason"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </Field>
+      <Field>
+        <FieldLabel optional>What it’s for</FieldLabel>
+        <Textarea
+          rows={4}
+          maxLength={10_000}
+          value={text}
+          placeholder="What you want to find out, and by when"
+          onChange={(event) => setText(event.target.value)}
+        />
+      </Field>
+      <WhereFields where={where} />
+      <Said>
+        The issue has the name of the table. {tracker?.readers} You get a link
+        to follow it.
+      </Said>
+    </SayForm>
+  )
+}
+
+function WrongForm({ env, table, owner, onClose, children }: AskFormProps) {
   const { keyFor } = useRequestKeys()
   const [title, setTitle] = React.useState('')
   const [says, setSays] = React.useState('')
@@ -270,6 +389,7 @@ function ReportForm({ env, table, owner, onClose }: ReportProps) {
       }}
       onClose={onClose}
     >
+      {children}
       <Field>
         <FieldLabel>What’s wrong</FieldLabel>
         <Input
@@ -290,7 +410,9 @@ function ReportForm({ env, table, owner, onClose }: ReportProps) {
         />
       </Field>
       <Said>
-        Everyone who opens the table sees it until it’s solved.{' '}
+        {children
+          ? ''
+          : 'Everyone who opens the table sees it until it’s solved. '}
         {owner ? `${ownerName(owner)} looks after the table. ` : ''}You hear
         when it’s solved.
       </Said>

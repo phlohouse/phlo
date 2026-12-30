@@ -36,7 +36,7 @@ import {
 import { useTableParts } from '@/components/assets/parts'
 import { DataTab } from '@/components/assets/rows'
 import { WhereFromTab } from '@/components/assets/where-from'
-import { ReportDialog } from '@/components/problems/dialogs'
+import { ReportDialog, useAskingIn } from '@/components/problems/dialogs'
 import { useActionPermission } from '@/components/phlo/action-availability'
 import { ExtensionSlots } from '@/components/phlo/extension-slots'
 import { PanelUnavailable } from '@/components/phlo/states'
@@ -56,7 +56,9 @@ import { IfPage } from '@/components/phlo/if-page'
 import { useCapabilityPage } from '@/lib/capability-pages'
 import type { assetTabSchema, getAssetDetail } from '@/lib/data/api/assets'
 import type { z } from 'zod'
+import type { Asked } from '@/components/problems/dialogs'
 import type { AssetKind } from '@/lib/data/api/tables'
+import type { Env } from '@/lib/data/types'
 
 export type TableView = Awaited<ReturnType<typeof getAssetDetail>>
 export type TableTab = z.infer<typeof assetTabSchema>
@@ -102,6 +104,16 @@ const notLoaded = ({ asset, jobs }: TableView) =>
         : 'No job loads this table.'
       : undefined
 
+function ReportButton({ env, onClick }: { env: Env; onClick: () => void }) {
+  const mayReport = useActionPermission('v1_problem_report').allowed
+  const asks = useAskingIn(env).length > 0
+  return mayReport ? (
+    <Button variant="outline" onClick={onClick}>
+      <MessageSquareTextIcon /> {asks ? 'Report or ask' : 'Report a problem'}
+    </Button>
+  ) : null
+}
+
 /** The buttons of a table. Beside the list they take less room. */
 export function TableActions({
   page,
@@ -118,12 +130,7 @@ export function TableActions({
   const loads = !why
   const mayTurnOff = useMayTurnOff() && !asset.is_source
   const hasModels = Boolean(useCapabilityPage('models'))
-  const mayReport = useActionPermission('v1_problem_report').allowed
-  const report = mayReport ? (
-    <Button variant="outline" onClick={() => open('report')}>
-      <MessageSquareTextIcon /> Report a problem
-    </Button>
-  ) : null
+  const report = <ReportButton env={env} onClick={() => open('report')} />
   const openIt = compact ? (
     <Link
       to="/assets/$assetId"
@@ -244,10 +251,12 @@ export function TableActions({
 export function TableDialogs({
   page: { asset, jobs, env },
   dialog,
+  onAsked,
   onClose,
 }: {
   page: TableView
   dialog: TableDialog | undefined
+  onAsked?: (asked: Asked) => void
   onClose: () => void
 }) {
   const jobIds = jobs.map((job) => job.id)
@@ -269,6 +278,7 @@ export function TableDialogs({
         table={asset.id}
         owner={asset.owner ?? null}
         open={dialog === 'report'}
+        onAsked={onAsked}
         onClose={onClose}
       />
       <TurnOffDialog

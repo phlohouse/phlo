@@ -387,6 +387,8 @@ const branchSchemaSchema = z.object({
   source_hash: z.string(),
   target_hash: z.string(),
   table_key: z.string(),
+  /** Only then can a merge take chosen columns. */
+  same_rows: z.boolean(),
   columns: z.array(
     z.object({
       name: z.string(),

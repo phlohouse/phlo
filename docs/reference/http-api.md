@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (367)
+## Endpoints (372)
 
 ### action-availability
 
@@ -336,6 +336,19 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `POST /api/v1/host-terminals/{terminal_id}/input` | Type in a terminal, or tell it how large it is now. |
 | `GET /api/v1/host-terminals/{terminal_id}/output` | What the shell says from `start` on, as it says it. |
 
+### issue-trackers
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/issue-trackers` | List the issue trackers that the project's packages bring, with what each still needs. |
+| `GET /api/v1/issue-trackers/{tracker}/places` | List the repositories or projects that issues can go to, the usual one first. |
+
+### issues
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/v1/issues` | Ask for something new about a table, such as a column or a report, in an issue. |
+
 ### jobs
 
 | Request | What it does |
@@ -490,6 +503,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `GET /api/v1/problems/{problem_id}` | Describe one problem, with its notes and the earlier times that the same was wrong. |
 | `GET /api/v1/problems/{problem_id}/changes` | List what changed in the code of its tables in the week before a problem began. |
 | `POST /api/v1/problems/{problem_id}/check` | Run a failing check again on the table as it is now. The problem is over if it passes. |
+| `GET /api/v1/problems/{problem_id}/issue` | Write what an issue about a problem could say, to be read before it is made. |
+| `POST /api/v1/problems/{problem_id}/issue` | Make an issue about a problem, so that people outside phlo can follow it. |
 | `POST /api/v1/problems/{problem_id}/let-go` | Say that you are not on a problem any more, so that somebody else can take it. |
 | `POST /api/v1/problems/{problem_id}/notes` | Write a note on a problem, for whoever looks at it next. |
 | `DELETE /api/v1/problems/{problem_id}/notes/{note_id}` | Take out a note that you wrote. |

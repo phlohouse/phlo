@@ -113,11 +113,13 @@ export function ColumnChoices({
       ),
   )
   const compared = read.value ?? []
-  /** Only the rows differ there, and a choice of columns can't settle that. */
-  const same = compared.filter(({ columns }) => !columns.length)
+  /** Both branches loaded rows there, and a choice of columns can't settle that. */
+  const loaded = compared.filter(
+    ({ columns, same_rows: same }) => !same || !columns.length,
+  )
   const complete =
     compared.length > 0 &&
-    !same.length &&
+    !loaded.length &&
     compared.every(({ table_key: table, columns }) =>
       columns.every(({ name }) => chosen[table]?.[name]),
     )
@@ -148,12 +150,13 @@ export function ColumnChoices({
   return (
     <Ready read={read} lines={4}>
       {() =>
-        same.length ? (
+        loaded.length ? (
           <Said tone="warn">
-            {listed(same.map(({ table_key: table }) => table))}{' '}
-            {are(same.length, 'has', 'have')} the same columns on both branches,
-            but different rows. Update the branch from {target.name} first, then
-            load the {are(same.length, 'table', 'tables')} again.
+            Both branches have loaded rows into{' '}
+            {listed(loaded.map(({ table_key: table }) => table))} since they
+            split, and phlo can’t bring those together. Make a new branch from{' '}
+            {target.name}, and change and load the{' '}
+            {are(loaded.length, 'table', 'tables')} there.
           </Said>
         ) : (
           <fieldset

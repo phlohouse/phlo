@@ -29,10 +29,10 @@ from phlo.capabilities.table_branches import (
     BranchRefused,
     BranchResult,
     ColumnChoice,
-    ColumnDifference,
     PreparedColumns,
     TableChange,
     TableChanges,
+    TableDifference,
     TablePin,
 )
 from phlo.config.env import project_env_value
@@ -344,7 +344,7 @@ class NessieBranches:
 
     async def compare_columns(
         self, source: BranchPoint, target: BranchPoint, table: str
-    ) -> Sequence[ColumnDifference]:
+    ) -> TableDifference:
         return await column_differences(self, source, target, table)
 
     async def prepare_columns(

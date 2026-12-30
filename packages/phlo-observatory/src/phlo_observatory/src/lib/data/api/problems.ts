@@ -19,6 +19,12 @@ const noteSchema = z.object({
   at: when,
   text: z.string(),
 })
+/** Where it is followed outside phlo. */
+export const issueSchema = z.object({
+  tracker: z.string(),
+  label: z.string(),
+  url: z.string(),
+})
 export const problemSchema = z.object({
   id: z.string(),
   kind: z.enum(['load', 'check', 'late', 'report']),
@@ -47,9 +53,7 @@ export const problemSchema = z.object({
   /** Null where phlo saw by itself that it was over. */
   ended_by: personSchema.nullable(),
   solved: z.string().nullable(),
-  issue: z
-    .object({ tracker: z.string(), label: z.string(), url: z.string() })
-    .nullable(),
+  issue: issueSchema.nullable(),
   notes: count,
   paused: count,
   watching: z.boolean(),
@@ -61,7 +65,7 @@ export const problemPageSchema = z.object({
   items: z.array(problemSchema),
   next_cursor: z.string().nullable(),
 })
-const detailSchema = problemSchema.extend({
+export const detailSchema = problemSchema.extend({
   env: environmentSchema,
   all_tables: z.array(z.string()),
   owner: z.string().nullable(),

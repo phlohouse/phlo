@@ -1,4 +1,5 @@
 /** One table: whether it can be trusted, what is in it, where it comes from and who sees it. */
+import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { assetTabSchema, getAssetDetail, tabOf } from '@/lib/data/api/assets'
@@ -10,12 +11,13 @@ import {
   TableDialogs,
   TableTabs,
 } from '@/components/assets/view'
-import { ReportsAbout } from '@/components/problems/reports-about'
+import { AskedFor, ReportsAbout } from '@/components/problems/reports-about'
 import { DroppedHere } from '@/components/tables/dropped'
 import { PageHeader } from '@/components/phlo/page'
 import { Missing, PageSkeleton } from '@/components/phlo/states'
 import { KindMark, Mono } from '@/components/phlo/status'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
+import type { Asked } from '@/components/problems/dialogs'
 
 const searchSchema = z.object({
   tab: assetTabSchema.default('overview').catch('overview'),
@@ -51,9 +53,10 @@ export const Route = createFileRoute('/_app/assets/$assetId')({
 function TablePage() {
   const page = Route.useLoaderData()
   const { asset } = page
-  const { tab: asked, dialog, column } = Route.useSearch()
+  const { tab: chosen, dialog, column } = Route.useSearch()
+  const [asked, setAsked] = React.useState<Asked>()
   const kind = asset.exported ? 'file' : 'table'
-  const tab = tabOf(kind, asked)
+  const tab = tabOf(kind, chosen)
   const navigate = Route.useNavigate()
   useRefresh(60)
   const set = (next: Partial<z.infer<typeof searchSchema>>) =>
@@ -97,6 +100,7 @@ function TablePage() {
           }
         >
           <TableTabs tab={tab} kind={kind} />
+          <AskedFor asked={asked} table={asset.id} />
           <ReportsAbout env={page.env} table={asset.id} />
           <TabsContent
             value={tab}
@@ -115,6 +119,7 @@ function TablePage() {
       <TableDialogs
         page={page}
         dialog={dialog}
+        onAsked={setAsked}
         onClose={() => set({ dialog: undefined })}
       />
     </>

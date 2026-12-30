@@ -3,6 +3,6 @@
   "orchestrators": "phlo-airflow phlo-core-plugins phlo-dagster phlo-dbos",
   "data": "phlo-alloy phlo-dlt phlo-duckdb phlo-ducklake phlo-files phlo-lineage phlo-nessie phlo-openmetadata phlo-polaris phlo-postgres phlo-sling phlo-stencil phlo-trino",
   "api": "phlo-api",
-  "runtime": "phlo-airbyte phlo-catalog-plugin phlo-fivetran phlo-grafana phlo-kafka phlo-loki phlo-observe-plugin phlo-oauth2-proxy phlo-otel phlo-postgrest phlo-snowflake phlo-bigquery phlo-databricks phlo-superset",
+  "runtime": "phlo-airbyte phlo-catalog-plugin phlo-fivetran phlo-github phlo-jira phlo-grafana phlo-kafka phlo-loki phlo-observe-plugin phlo-oauth2-proxy phlo-otel phlo-postgrest phlo-snowflake phlo-bigquery phlo-databricks phlo-superset",
   "interfaces": "phlo-clickhouse phlo-dbt phlo-hasura phlo-mcp phlo-monitor phlo-observatory phlo-pandera phlo-prometheus phlo-reports phlo-testing phlo-transform"
 }

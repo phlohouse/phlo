@@ -279,6 +279,17 @@ function healthRows(
     }))
 }
 
+/** While loads fail, the pane of their reason says more than the problem's own. */
+function placeOf(
+  pick: string | undefined,
+  rows: Array<Pickable>,
+  problems: Array<Problem>,
+) {
+  const linked = problems.find(({ id }) => id === problemOfPick(pick))
+  const reason = `reason:${linked?.reason_id}`
+  return rows.some(({ id }) => id === reason) ? reason : pick
+}
+
 type Pickable = { id: string; pane: (steps: Steps) => React.ReactNode }
 
 function Home({
@@ -295,7 +306,7 @@ function Home({
   problems: Array<Problem>
 }) {
   const { approvals, upcoming, seen, host, solved } = Route.useLoaderData()
-  const { pick } = Route.useSearch()
+  const { pick: asked } = Route.useSearch()
   const navigate = Route.useNavigate()
   const zone = useTimeZone()
   const now = activity.observed_at
@@ -339,7 +350,7 @@ function Home({
   const open = (id: string | undefined) =>
     void navigate({
       search: (previous) => ({ ...previous, pick: id }),
-      replace: pick !== undefined,
+      replace: asked !== undefined,
       resetScroll: false,
     })
   const reasonPane = (reason: FailureReason): Pickable => ({
@@ -392,6 +403,7 @@ function Home({
     ...over.map(({ id }) => problemPane(id)),
     ...fixed.map(reasonPane),
   ]
+  const pick = placeOf(asked, rows, problems)
   // A link leads to any problem, also to one that was over long ago.
   const linked = problemOfPick(pick)
   if (linked && !rows.some(({ id }) => id === pick))

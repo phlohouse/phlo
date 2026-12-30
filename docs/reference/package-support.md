@@ -11,7 +11,7 @@ phlo `0.20.0` is `alpha` and production readiness is `false`, so a supported pac
 | Status | Packages |
 | --- | --- |
 | [Supported](#supported) | 38 |
-| [Preview](#preview) | 18 |
+| [Preview](#preview) | 20 |
 | [Development only](#development-only) | 2 |
 
 ## Supported
@@ -74,7 +74,9 @@ These work and have tests, but sit outside the v1 guarantee. Their behaviour, se
 | `phlo-catalog-plugin` | phlo-catalog for phlo: the service, and what sends it the tables | none | outside v1 | 0.2.0 |
 | `phlo-databricks` | Databricks SQL warehouses as a warehouse phlo pipelines read from and write to | none | outside v1 | 0.1.0 |
 | `phlo-fivetran` | Fivetran connections as phlo ingestion assets: start or record syncs, wait for them, and record the tables they land | none | outside v1 | 0.2.0 |
+| `phlo-github` | GitHub Issues for phlo: make an issue from a problem or a request | none | outside v1 | 0.1.0 |
 | `phlo-grafana` | Grafana for phlo | none | optional | 0.19.0 |
+| `phlo-jira` | Jira for phlo: make an issue from a problem or a request | none | outside v1 | 0.1.0 |
 | `phlo-kafka` | Load data from Kafka, for phlo | none | outside v1 | 0.19.0 |
 | `phlo-loki` | Grafana Loki for phlo | none | optional | 0.17.0 |
 | `phlo-openmetadata` | OpenMetadata integration for phlo | none | outside v1 | 0.17.0 |
