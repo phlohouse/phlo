@@ -18,6 +18,7 @@ permissions:
   contents: read
 
 jobs:
+  # Every other lane waits for this job, so it holds only what they need.
   changes:
     name: pr / changed lanes
     runs-on: ubuntu-latest
@@ -37,69 +38,15 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          # Commit identity, dependency delta and merge-queue tree reuse need
-          # commit ancestry without fetching historical file blobs.
-          fetch-depth: 0
+          # Merge-queue tree reuse needs commit ancestry without historical file
+          # blobs. A pull request fetches the two commits it compares below.
+          fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '1' }}
           filter: blob:none
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        if: github.event_name == 'merge_group'
         with:
           version: "0.14.0"
           enable-cache: false
-      # Squash and queue commits carry every branch commit author as a
-      # co-author, so check each commit, not only the PR title and body.
-      - name: Reject tool identities and attribution in commits
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
-        run: |
-          set -euo pipefail
-          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
-            echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
-            exit 0
-          fi
-          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
-          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
-      - name: Resolve security comparison base
-        id: base
-        env:
-          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha || github.event.before || github.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
-            BASE_SHA="$HEAD_SHA"
-          fi
-          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
-      - name: Inventory new suppressions and skips
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-        run: python3 scripts/check_new_suppressions.py --base "$BASE_SHA" --head "$HEAD_SHA"
-      - name: Compare locked dependencies with the tested base
-        id: assessment
-        env:
-          BASE_SHA: ${{ steps.base.outputs.sha }}
-          HEAD_SHA: ${{ github.sha }}
-          EVENT_NAME: ${{ github.event_name }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mode='delta'
-          ledger="$RUNNER_TEMP/dependency-risks.json"
-          if git cat-file -e "$BASE_SHA:security/dependency-risks.json" 2>/dev/null; then
-            git show "$BASE_SHA:security/dependency-risks.json" > "$ledger"
-          else
-            printf '[]\n' > "$ledger"
-          fi
-          python3 scripts/dependency_delta.py --base "$BASE_SHA" --head "$HEAD_SHA" \
-            --mode "$mode" --ledger "$ledger" --output "$RUNNER_TEMP/dependency-delta.json"
-      - name: Upload dependency assessment
-        if: always() && steps.assessment.outcome != 'skipped'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: dependency-delta
-          path: ${{ runner.temp }}/dependency-delta.json
-          if-no-files-found: error
       # The queue entry is the PR squashed onto the queue base. When the PR's own
       # run already passed every other configured job on these exact bytes, the
       # queue runs only the cheap security and container lanes. Anything unproven
@@ -169,6 +116,77 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  introduced:
+    name: pr / commits and dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          # Both checks need commit ancestry without historical file blobs.
+          fetch-depth: 0
+          filter: blob:none
+      # Squash and queue commits carry every branch commit author as a
+      # co-author, so check each commit, not only the PR title and body.
+      - name: Reject tool identities and attribution in commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+            echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
+            exit 0
+          fi
+          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
+          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
+      - name: Resolve security comparison base
+        id: base
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha || github.event.before || github.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_SHA" = 0000000000000000000000000000000000000000 ]; then
+            BASE_SHA="$HEAD_SHA"
+          fi
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
+      - name: Inventory new suppressions and skips
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: python3 scripts/check_new_suppressions.py --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Compare locked dependencies with the tested base
+        id: assessment
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mode='delta'
+          ledger="$RUNNER_TEMP/dependency-risks.json"
+          if git cat-file -e "$BASE_SHA:security/dependency-risks.json" 2>/dev/null; then
+            git show "$BASE_SHA:security/dependency-risks.json" > "$ledger"
+          else
+            printf '[]\n' > "$ledger"
+          fi
+          python3 scripts/dependency_delta.py --base "$BASE_SHA" --head "$HEAD_SHA" \
+            --mode "$mode" --ledger "$ledger" --output "$RUNNER_TEMP/dependency-delta.json"
+      - name: Upload dependency assessment
+        if: always() && steps.assessment.outcome != 'skipped'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dependency-delta
+          path: ${{ runner.temp }}/dependency-delta.json
+          if-no-files-found: error
+
   ci:
     needs: changes
     uses: ./.github/workflows/ci.yml
@@ -188,7 +206,7 @@ jobs:
   required:
     name: pr / required
     if: always()
-    needs: [changes, ci, integration, containers]
+    needs: [changes, introduced, ci, integration, containers]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -199,12 +217,13 @@ jobs:
         env:
           CI: ${{ needs.ci.result }}
           CHANGES: ${{ needs.changes.result }}
+          INTRODUCED: ${{ needs.introduced.result }}
           INTEGRATION: ${{ needs.integration.result }}
           INTEGRATION_SELECTED: ${{ needs.changes.outputs.integration }}
           CONTAINERS: ${{ needs.containers.result }}
         run: |
           set -euo pipefail
-          for result in "$CHANGES" "$CI" "$CONTAINERS"; do
+          for result in "$CHANGES" "$INTRODUCED" "$CI" "$CONTAINERS"; do
             if [ "$result" != success ]; then
               echo "::error::Required PR lane did not succeed: $result"
               exit 1
