@@ -244,9 +244,8 @@ def test_main_hands_each_lane_the_commit_where_it_last_passed() -> None:
     assert "s/^bases=//p" in select["run"]
     assert '--bases "$bases"' in select["run"]
     assert jobs["select"]["outputs"]["bases"] == "${{ steps.select.outputs.bases }}"
-    for lane in ("wap-matrix", "live-packages"):
-        assert f"['{lane}']" in jobs[lane]["with"]["base"]
-        assert lane in main_checks.LANE_PATHS
+    assert "['live-packages']" in jobs["live-packages"]["with"]["base"]
+    assert "live-packages" in main_checks.LANE_PATHS
 
 
 def test_a_run_on_main_does_not_stop_nightly_or_a_release() -> None:

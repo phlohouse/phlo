@@ -138,6 +138,24 @@ def test_mutation_reports_red_schedules_and_closes_on_green_schedule_or_main_dis
     )
 
 
+def test_weekly_reports_red_schedules_and_closes_on_green_schedule_or_main_dispatch() -> None:
+    report = _workflow("weekly.yml")["jobs"]["report"]
+    condition = " ".join(report["if"].split())
+    assert report["needs"] == ["course", "wap-matrix"]
+    assert (
+        "(github.event_name == 'schedule' && "
+        "(needs.course.result != 'success' || needs.wap-matrix.result != 'success'))" in condition
+    )
+    assert (
+        "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'" in condition
+    )
+    step = next(s for s in report["steps"] if s.get("uses") == "./.github/actions/report-red-run")
+    assert step["with"]["outcome"] == (
+        "${{ needs.course.result == 'success' && needs.wap-matrix.result == 'success' "
+        "&& 'green' || 'red' }}"
+    )
+
+
 def test_an_update_of_the_release_pull_request_that_fails_is_reported() -> None:
     report = _workflow("release.yml")["jobs"]["report"]
     assert report["needs"] == "release-pr"

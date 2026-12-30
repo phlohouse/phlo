@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pick which optional lanes, and which of their jobs, a change needs.
 
-Every lane runs in full every night. GitHub gives the organisation 20 jobs at a
-time, so a merge, or a pull request that asks, runs only what its changes can break; without
-``--base`` (nightly and manual runs) every job is selected.
+Every lane runs in full every night, or every week for the longest two. GitHub gives the
+organisation 20 jobs at a time, so a merge, or a pull request that asks, runs only what its
+changes can break; without ``--base`` (scheduled and manual runs) every job is selected.
 """
 
 from __future__ import annotations
@@ -45,7 +45,16 @@ REHEARSED_SERVICES = (
     "postgres",
     "trino",
 )
-# The changes that make optional-checks.yml run each lane; names are workflow files.
+# What goes into the images of a release.
+IMAGE_PATHS = (
+    "**Dockerfile*",
+    ".github/workflows/build-*",
+    "scripts/generated_image_matrix*",
+    # Only the service files of packages that the release images or a default
+    # project install: the rehearsal starts no other service.
+    *(f"packages/phlo-{name}/**service.yaml" for name in REHEARSED_SERVICES),
+)
+# The changes that can break each lane; names are workflow files.
 LANE_PATHS = {
     "coverage": (
         "src/phlo/**",
@@ -125,17 +134,14 @@ LANE_PATHS = {
         ".github/workflows/platform-support.yml",
         "scripts/check_image_platforms.py",
     ),
-    # Of the service files, only those of packages the release images or a default
-    # project install: the rehearsal starts no other service.
     "release-build": (
+        *IMAGE_PATHS,
         ".github/workflows/release-*",
-        ".github/workflows/build-*",
         ".github/actions/report-red-run/**",
         "scripts/release_*",
         "scripts/install_browser_driver*",
         "scripts/github_api*",
         "scripts/check_published_extras*",
-        "scripts/generated_image_matrix*",
         "scripts/golden_path_common*",
         "scripts/run_golden_path*",
         "security/container-waivers.yml",
@@ -144,8 +150,6 @@ LANE_PATHS = {
         # This lane upgrades a project of the last release that containers have written in.
         "src/phlo/codemods/**",
         "src/phlo/upgrade/**",
-        "**Dockerfile*",
-        *(f"packages/phlo-{name}/**service.yaml" for name in REHEARSED_SERVICES),
     ),
     "scale-benchmark": (
         "scripts/benchmarks/scale_envelope.py",
@@ -184,6 +188,14 @@ LANE_PATHS = {
         "src/phlo/cli/commands/wap.py",
     ),
 }
+# The lanes that run in full every week and before a release, not after a merge.
+WEEKLY_LANES = ("course", "wap-matrix")
+# After a merge, the release build waits for the nightly rehearsal unless an image changed.
+MERGE_PATHS = {
+    lane: IMAGE_PATHS if lane == "release-build" else patterns
+    for lane, patterns in LANE_PATHS.items()
+    if lane not in WEEKLY_LANES
+}
 
 
 def path_matches(pattern: str, path: str) -> bool:
@@ -192,11 +204,13 @@ def path_matches(pattern: str, path: str) -> bool:
     return re.fullmatch(expression, path) is not None
 
 
-def optional_lanes(paths: set[str] | None) -> list[str]:
-    """Return the lanes to run; ``None`` means all of them."""
+def optional_lanes(
+    paths: set[str] | None, lanes: dict[str, tuple[str, ...]] = LANE_PATHS
+) -> list[str]:
+    """Return the lanes that ``paths`` can break; ``None`` means all of them."""
     return [
         lane
-        for lane, patterns in LANE_PATHS.items()
+        for lane, patterns in lanes.items()
         if paths is None
         or any(path_matches(pattern, path) for pattern in patterns for path in paths)
         or (lane == "live-packages" and live_packages(paths))
@@ -242,9 +256,11 @@ def wap_matrix(paths: set[str] | None) -> list[dict[str, object]]:
 
 
 def lanes_since(bases: dict[str, str]) -> list[str]:
-    """Return the lanes that a change since each lane's own commit can break."""
+    """Return the lanes to run after a merge, each for the changes since its own commit."""
     changed = {base: changed_paths(base) for base in set(bases.values())}
-    return [lane for lane in LANE_PATHS if lane in optional_lanes(changed[bases[lane]])]
+    return [
+        lane for lane in MERGE_PATHS if lane in optional_lanes(changed[bases[lane]], MERGE_PATHS)
+    ]
 
 
 def changed_paths(base: str, root: Path = ROOT) -> set[str]:

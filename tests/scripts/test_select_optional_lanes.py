@@ -92,15 +92,58 @@ def test_wap_runs_the_orchestrator_that_changed(paths, expected) -> None:
     assert LANES.wap_matrix(paths) == expected
 
 
-def test_nightly_still_runs_both_lanes_in_full() -> None:
+def test_scheduled_runs_still_run_both_lanes_in_full() -> None:
     workflows = ROOT / ".github/workflows"
-    nightly = yaml.safe_load((workflows / "nightly.yml").read_text())["jobs"]
-    for name in ("live-packages", "wap-matrix"):
-        assert nightly[name]["uses"] == f"./.github/workflows/{name}.yml"
-        assert name in nightly["nightly-status"]["needs"]
+    for schedule, status, name in (
+        ("nightly", "nightly-status", "live-packages"),
+        ("weekly", "report", "wap-matrix"),
+    ):
+        jobs = yaml.safe_load((workflows / f"{schedule}.yml").read_text())["jobs"]
+        assert jobs[name]["uses"] == f"./.github/workflows/{name}.yml"
+        assert name in jobs[status]["needs"]
         steps = yaml.safe_load((workflows / f"{name}.yml").read_text())["jobs"]["select"]["steps"]
         assert steps[-1]["env"]["BASE"] == "${{ inputs.base }}"
-        assert "with" not in nightly[name]
+        assert "with" not in jobs[name]
+
+
+def test_the_weekly_lanes_run_before_a_release_and_not_after_a_merge() -> None:
+    paths = {"docs/learn/meta.json", "src/phlo/orchestrators/wap/manifest.py"}
+    assert set(LANES.WEEKLY_LANES) <= set(LANES.optional_lanes(paths))
+    assert not set(LANES.WEEKLY_LANES) & set(LANES.optional_lanes(paths, LANES.MERGE_PATHS))
+    release = yaml.safe_load((WORKFLOWS / "release-promotion.yml").read_text())["jobs"]
+    weekly = yaml.safe_load((WORKFLOWS / "weekly.yml").read_text())
+    assert weekly[True]["schedule"]
+    for lane in LANES.WEEKLY_LANES:
+        for jobs in (release, weekly["jobs"]):
+            assert jobs[lane]["uses"] == f"./.github/workflows/{lane}.yml"
+        # Nothing is published until they pass, on the commit that the release was made from.
+        assert lane in release["tag"]["needs"]
+        assert release[lane]["with"] == {"ref": "${{ needs.select.outputs.parent }}"}
+        called = yaml.safe_load((WORKFLOWS / f"{lane}.yml").read_text())["jobs"]
+        checkouts = [
+            step["with"]["ref"]
+            for job in called.values()
+            for step in job["steps"]
+            if step.get("uses", "").startswith("actions/checkout@")
+        ]
+        assert checkouts and set(checkouts) == {"${{ inputs.ref }}"}
+
+
+@pytest.mark.parametrize(
+    "path,builds",
+    [
+        ("packages/phlo-superset/src/phlo_superset/Dockerfile", True),
+        ("packages/phlo-trino/src/phlo_trino/service.yaml", True),
+        (".github/workflows/build-service-images.yml", True),
+        ("scripts/release_observatory_acceptance.py", False),
+        ("src/phlo/upgrade/plan.py", False),
+        ("registry/support/v1.json", False),
+    ],
+)
+def test_a_merge_builds_images_only_when_an_image_changed(path, builds) -> None:
+    assert ("release-build" in LANES.optional_lanes({path}, LANES.MERGE_PATHS)) is builds
+    # The label on a pull request still runs the whole release build.
+    assert "release-build" in LANES.optional_lanes({path})
 
 
 WORKFLOWS = ROOT / ".github/workflows"
@@ -155,8 +198,11 @@ def test_optional_lanes_wait_for_the_required_checks() -> None:
     jobs = yaml.safe_load((WORKFLOWS / "optional-checks.yml").read_text())["jobs"]
     assert set(jobs) == {"select", "wait", *LANES.LANE_PATHS, "report", "merge-repair"}
     assert "wait_for_required_check.py" in jobs["wait"]["steps"][-1]["run"]
-    nightly = yaml.safe_load((WORKFLOWS / "nightly.yml").read_text())["jobs"]
-    nightly_uses = {job.get("uses") for job in nightly.values()}
+    scheduled_uses = {
+        job.get("uses")
+        for name in ("nightly.yml", "weekly.yml")
+        for job in yaml.safe_load((WORKFLOWS / name).read_text())["jobs"].values()
+    }
     for lane in LANES.LANE_PATHS:
         assert jobs[lane]["needs"][:2] == ["select", "wait"]
         assert " ".join(jobs[lane]["if"].split()) == (
@@ -165,7 +211,7 @@ def test_optional_lanes_wait_for_the_required_checks() -> None:
         )
         assert jobs[lane]["uses"] == f"./.github/workflows/{lane}.yml"
         # The release build runs every night in Release Rehearsal.
-        assert jobs[lane]["uses"] in nightly_uses or lane == "release-build"
+        assert jobs[lane]["uses"] in scheduled_uses or lane == "release-build"
         triggers = yaml.safe_load((WORKFLOWS / f"{lane}.yml").read_text())[True]
         assert "pull_request" not in triggers
         assert lane in LANES.optional_lanes({f".github/workflows/{lane}.yml"})
@@ -342,6 +388,6 @@ def test_each_lane_compares_with_the_commit_where_it_last_passed(monkeypatch) ->
     }
     monkeypatch.setattr(LANES, "changed_paths", changed.__getitem__)
     bases = dict.fromkeys(LANES.LANE_PATHS, "old")
-    assert LANES.lanes_since(bases) == ["coverage", "course", "lived-in-project"]
-    assert LANES.lanes_since(bases | {"lived-in-project": "new"}) == ["coverage", "course"]
+    assert LANES.lanes_since(bases) == ["coverage", "lived-in-project"]
+    assert LANES.lanes_since(bases | {"lived-in-project": "new"}) == ["coverage"]
     assert LANES.lanes_since(dict.fromkeys(LANES.LANE_PATHS, "new")) == []
