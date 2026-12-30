@@ -3,9 +3,9 @@ name: Optional checks
 # Runs the slow live-stack lanes that a change can break, after it has merged.
 # A merge waits only for `pr / required`; this finds what those checks can't.
 #
-# On main, one run goes at a time and only the newest merge waits for it, so a
-# run covers everything merged since the last green one, and a lane that failed
-# runs again until it passes. A red run opens the issue "ci: main is broken",
+# On main, one run goes at a time and only the newest merge waits for it, so each
+# lane covers everything merged since it last passed, and a lane that failed runs
+# again until it passes. A red run opens the issue "ci: main is broken",
 # which names the failed jobs and the merges, and the next green run closes it.
 #
 # The label `slow-checks` runs the same lanes on a pull request before it merges.
@@ -48,7 +48,9 @@ jobs:
       contents: read
       actions: read
     outputs:
+      # Where the last green run was, and where each lane last passed.
       base: ${{ steps.select.outputs.base }}
+      bases: ${{ steps.select.outputs.bases }}
       lanes: ${{ steps.select.outputs.lanes }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -70,13 +72,17 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = push ]; then
-            base="$(python3 scripts/main_checks.py base)"
-            git fetch --quiet --no-tags --depth=1 origin "$base"
+            outputs="$(python3 scripts/main_checks.py bases)"
+            bases="$(sed -n 's/^bases=//p' <<< "$outputs")"
+            mapfile -t commits < <(jq -r 'map(.) | unique[]' <<< "$bases")
+            git fetch --quiet --no-tags --depth=1 origin "${commits[@]}"
+            lanes="$(python3 scripts/select_optional_lanes.py lanes --bases "$bases")"
           else
-            base="$(git rev-parse 'HEAD^1')"
+            outputs="base=$(git rev-parse 'HEAD^1')"
+            lanes="$(python3 scripts/select_optional_lanes.py lanes --base "${outputs#base=}")"
           fi
-          lanes="$(python3 scripts/select_optional_lanes.py lanes --base "$base" | jq -c --arg skip "$SKIP" '. - [$skip]')"
-          printf 'base=%s\nlanes=%s\n' "$base" "$lanes" | tee -a "$GITHUB_OUTPUT"
+          lanes="$(jq -c --arg skip "$SKIP" '. - [$skip]' <<< "$lanes")"
+          printf '%s\nlanes=%s\n' "$outputs" "$lanes" | tee -a "$GITHUB_OUTPUT"
 
   # One job waits for all lanes, so waiting takes one runner.
   wait:
@@ -164,7 +170,7 @@ jobs:
       contains(fromJSON(needs.select.outputs.lanes), 'wap-matrix') }}
     uses: ./.github/workflows/wap-matrix.yml
     with:
-      base: ${{ needs.select.outputs.base }}
+      base: ${{ needs.select.outputs.bases && fromJSON(needs.select.outputs.bases)['wap-matrix'] || needs.select.outputs.base }}
 
   # Round 3. A lane that failed or was not selected does not stop it.
   live-packages:
@@ -174,7 +180,7 @@ jobs:
       contains(fromJSON(needs.select.outputs.lanes), 'live-packages') }}
     uses: ./.github/workflows/live-packages.yml
     with:
-      base: ${{ needs.select.outputs.base }}
+      base: ${{ needs.select.outputs.bases && fromJSON(needs.select.outputs.bases)['live-packages'] || needs.select.outputs.base }}
 
   platform-support:
     needs: [select, wait, crash-recovery, transform-stack, wap-matrix]

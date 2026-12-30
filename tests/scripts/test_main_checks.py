@@ -51,7 +51,48 @@ def test_a_run_starts_from_the_last_green_one(monkeypatch, runs, expected) -> No
 
     monkeypatch.setattr(main_checks.github, "api", api)
     this = 5000 if len(runs) > 100 else 5
-    assert main_checks.last_green_commit(this) == expected
+    assert main_checks.last_green(this)[1] == expected
+
+
+def _job(name: str, conclusion: str) -> dict:
+    return {"name": name, "conclusion": conclusion}
+
+
+def test_a_lane_that_passed_in_a_red_run_starts_from_there(monkeypatch) -> None:
+    jobs = {
+        3: [_job("wap / a", "success"), _job("wap / b", "failure"), _job("course / x", "success")],
+        4: [
+            _job("wap / a", "success"),
+            _job("wap / b", "success"),
+            _job("course / x", "cancelled"),
+            # A lane that was not selected passed nothing.
+            _job("scale", "skipped"),
+        ],
+        # A later run proves nothing for a re-run of this one.
+        9: [_job("scale / x", "success")],
+    }
+
+    def api(path: str) -> dict:
+        result = "failure" if "status=failure" in path else "success"
+        runs = [_run(2, "success"), *(_run(number, "failure") for number in jobs)]
+        return {"workflow_runs": [run for run in runs if run["conclusion"] == result]}
+
+    monkeypatch.setattr(main_checks.github, "api", api)
+    monkeypatch.setattr(
+        main_checks.github, "pages", lambda path, _: jobs[int(path.split("/runs/")[1][0])]
+    )
+    assert main_checks.lane_bases(5, ["wap", "course", "scale"]) == {
+        "wap": "sha4",
+        "course": "sha3",
+        "scale": "sha2",
+    }
+
+
+def test_every_lane_is_a_job_of_the_workflow_whose_checks_carry_its_name() -> None:
+    """GitHub names the checks of a called workflow after the job, unless it has a name."""
+    lanes = {key: job for key, job in OPTIONAL["jobs"].items() if "uses" in job}
+    assert set(lanes) == set(main_checks.LANE_PATHS)
+    assert not any("name" in job for job in lanes.values())
 
 
 def test_a_lost_answer_is_asked_for_again_and_then_fails(monkeypatch) -> None:
@@ -64,7 +105,7 @@ def test_a_lost_answer_is_asked_for_again_and_then_fails(monkeypatch) -> None:
     monkeypatch.setattr(main_checks.github, "api", api)
     monkeypatch.setattr(main_checks, "RETRY_SECONDS", (0, 0))
     with pytest.raises(subprocess.CalledProcessError):
-        main_checks.last_green_commit(5)
+        main_checks.last_green(5)
     assert len(calls) == 3
 
 
