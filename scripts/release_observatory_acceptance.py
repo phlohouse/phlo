@@ -45,7 +45,6 @@ ROUTES = (
     "",
     "assets",
     "map",
-    "problems",
     "runs",
     "logs",
     "services",
