@@ -66,7 +66,7 @@ uv run phlo upgrade apply <token>
 
 It makes a backup, upgrades, starts the services again, and checks that no table is missing or has fewer rows than before. Loads that run during the upgrade are fine.
 
-If your version is older than 0.21, the upgrade also moves your code from `workflows/` into [a folder for each domain](../concepts/how-phlo-works.md#one-folder-for-each-domain). The plan lists every file that moves. To see each changed line first, run `phlo migrate domains --diff` with the new version. A project without containers moves its code with a command of its own: run `uv run phlo migrate domains --write` after you install the new packages.
+If your version is older than 0.21, the upgrade also moves your code from `workflows/` into [a folder for each domain](../concepts/how-phlo-works.md#one-folder-for-each-domain). The plan lists every file that moves. To see each changed line first, run `phlo migrate domains --diff` with the new version. In a project without containers, the first start with the new packages moves the code, also when you upgrade from Observatory. If the services do not start, the files go back to their old places.
 
 A service that was not answering before the upgrade is not waited for. The plan names it.
 

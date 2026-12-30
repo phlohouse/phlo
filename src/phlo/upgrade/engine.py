@@ -1128,6 +1128,7 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
                 f"{run.directory} are intact; fix the cause and run "
                 f"`{_go_back(plan.token)}`",
             ) from rollback_exc
+        steps.worked()
         raise UpgradeError(
             f"upgrade to phlo {plan.to_version} failed and was rolled back to "
             f"phlo {plan.from_version}:\n{exc}\n{run.journal.left_down()}".rstrip()

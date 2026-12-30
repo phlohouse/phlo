@@ -23,6 +23,7 @@ class Computer:
     def __init__(self, root: Path) -> None:
         self.root, self.ran, self.newest = root, [], NEW
         self.fails: tuple[str, ...] = ()
+        self.says = "No room.\n"
         self.states = {"postgres": "running", "observatory": "stopped"}
 
     def run(self, command: list[str], _root: Path) -> tuple[int, str, str]:
@@ -31,7 +32,7 @@ class Computer:
         if words == "lock --upgrade":
             (self.root / "uv.lock").write_text(self.newest)
         if words in self.fails:
-            return 1, "", "No room.\n"
+            return 1, "", self.says
         data: Any = {"backup_id": "monday"}
         if "status" in words:
             data = [{"service": name, "state": state} for name, state in self.states.items()]
@@ -101,6 +102,15 @@ def test_a_failure_puts_the_packages_of_before_back(computer: Computer) -> None:
         "phlo services stop",
         "phlo services start --service postgres",
     ]
+
+
+def test_a_failure_gives_the_whole_message_of_phlo(computer: Computer) -> None:
+    said = "Working\nError: The code is in an old folder\n\nSuggested actions:\n  1. A\n  2. B\n  3. C\n"
+    computer.fails, computer.says = ("phlo services start --service postgres",), said
+    with pytest.raises(UpgradeError, match="going back stopped too") as failure:
+        upgrade_packages(computer.root, lambda _line: None)
+    cause = str(failure.value.__context__)
+    assert "failed: The code is in an old folder\nSuggested actions:\n  1. A" in cause
 
 
 def test_it_says_what_to_do_when_going_back_fails_too(computer: Computer) -> None:

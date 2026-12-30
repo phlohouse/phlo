@@ -61,6 +61,8 @@ def test_what_failed_stays_failed_when_the_command_goes_back(noted: Path) -> Non
     steps.went_wrong()
     steps.step("Put the old one back")
     assert _states(noted) == [("Start", "failed"), ("Put the old one back", "running")]
+    steps.worked()
+    assert _states(noted) == [("Start", "failed"), ("Put the old one back", "worked")]
 
 
 def test_a_command_inside_another_only_adds_to_its_step(

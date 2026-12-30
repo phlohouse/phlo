@@ -370,6 +370,7 @@ def _add_services(
         clear_config_cache()
         # Those that have their new settings already get the old ones back.
         restart_services(phlo_dir, project_name, restarts)
+        steps.worked()
         raise user_error(
             f"{exc}\nThe project is as it was before.", reason_code="service_not_started"
         ) from exc

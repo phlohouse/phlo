@@ -185,7 +185,7 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
         steps.went_wrong()
         _go_back(root, uv, kept, running, report)
         raise UpgradeError(
-            f"{exc} The packages of before are back.",
+            f"{exc}\nThe packages of before are back.",
             hint=f"If the data does not look right, go back with "
             f"`phlo restore {backup_id} --confirm {backup_id}`.",
         ) from exc
@@ -207,6 +207,7 @@ def _go_back(root: Path, uv: str, kept: bytes, running: list[str], report: Repor
             f"The upgrade did not work, and going back stopped too: {exc}",
             hint="Run `uv sync` in the project's folder, then `phlo services start`.",
         ) from exc
+    steps.worked()
 
 
 def _named(services: list[str]) -> list[str]:
@@ -230,9 +231,17 @@ def _run(command: list[str], root: Path, problem: str) -> str:
     code, out, error = _finished(command, root)
     if code != 0:
         logger.warning("package_upgrade_step_failed", command=command[1:], code=code)
-        lines = [line for line in (error or out).splitlines() if line.strip()]
-        raise UpgradeError(f"{problem}: {' '.join(lines[-3:])}")
+        raise UpgradeError(f"{problem}: {_said(error or out)}")
     return out
+
+
+def _said(output: str) -> str:
+    """What a command says went wrong: all of phlo's own message, or the last lines of another."""
+    lines = [line for line in output.splitlines() if line.strip()]
+    starts = [number for number, line in enumerate(lines) if line.startswith("Error: ")]
+    if starts:
+        return "\n".join(lines[starts[-1] :]).removeprefix("Error: ")
+    return " ".join(lines[-3:])
 
 
 def _finished(command: list[str], root: Path) -> tuple[int, str, str]:

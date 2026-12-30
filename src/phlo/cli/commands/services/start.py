@@ -770,7 +770,6 @@ def start_cmd(
     """
     from phlo.cli.commands.services.preflight import prepare_observatory_start
 
-    refuse_old_layout(Path.cwd())
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless
 
@@ -780,6 +779,7 @@ def start_cmd(
         )
         containerless.start(names, detach=detach, timeout=ready_timeout, build=build)
         return
+    refuse_old_layout(Path.cwd())
     _apply_compose_layers_opt_out(allow_compose_layers)
 
     # A previous observation is not evidence about this startup attempt.

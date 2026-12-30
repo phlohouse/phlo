@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from contextlib import redirect_stdout
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping, Sequence
+from contextlib import contextmanager, redirect_stdout
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic, sleep
@@ -61,6 +61,7 @@ from phlo.config.project_file import (
     changed_names,
     read_project_files,
 )
+from phlo.exceptions import PhloConfigError
 from phlo.hostjobs import steps
 from phlo.installed_packages import installed_packages
 from phlo.logging import get_logger
@@ -69,7 +70,7 @@ from phlo.plugins.compose.native import NativeProcessManager, forget_stopped, st
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.registry_client import list_registry_plugins
-from phlo.project_layout import refuse_old_layout
+from phlo.project_layout import DOMAINS, refuse_old_layout
 from phlo.upgrade.engine import CommandResult
 
 if TYPE_CHECKING:
@@ -372,6 +373,7 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         down = set(restarts) - set(processes.running(root))
         if again := already & (down | set(given_new)):
             processes.restart(again)
+        steps.worked()
         raise user_error(
             f"{_said(exc)}\nThe project is as it was before.",
             reason_code="service_not_started",
@@ -406,13 +408,67 @@ def start(
     runs once those answer, before the last steps of a tool's setup, which may ask the others.
     """
     root = Path.cwd()
-    refuse_old_layout(root)
     names = list(names)
+    with _in_domain_folders(root):
+        started = _start(root, names, timeout, build, restart_others)
+    if started and not detach:
+        services, tools = started
+        _watch_native_services(
+            services,
+            root,
+            stop_others=lambda: container_tools.stop(root, tools) if tools else None,
+        )
+
+
+@contextmanager
+def _in_domain_folders(root: Path) -> Generator[None]:
+    """Move a project of an older phlo into its domain folders, after an update of the packages.
+
+    An upgrade runs the code of the older phlo, which cannot know of it. When nothing starts,
+    the files go back, since the packages of before read the old folders.
+    """
+    from phlo.codemods import domains
+    from phlo.config.project import clear_config_cache
+
+    try:
+        refuse_old_layout(root)
+    except PhloConfigError:
+        said = "Moving the project's code into a folder for each domain"
+    else:
+        yield
+        return
+    click.echo(said)
+    steps.part(said)
+    try:
+        with domains.moved(root) as planned:
+            clear_config_cache()
+            yield
+    finally:
+        clear_config_cache()
+    for note in planned.notes:
+        click.echo(note)
+    click.echo(
+        f"The project's code is in {DOMAINS}/ now, where phlo reads it. "
+        "Look at the changes with git status, and commit them."
+    )
+
+
+def _start(
+    root: Path,
+    names: list[str],
+    timeout: float | None,
+    build: bool,
+    restart_others: Callable[[], None],
+) -> tuple[list[ServiceDefinition], set[str]] | None:
+    """Start the services and wait for them.
+
+    Returns the processes and the tools' names, or None when the project has no service.
+    """
     services = _selected(names or _enabled(root))
     tools = {service.name for service in containers_in(services)}
     if not services:
         click.echo("No services are enabled. Add one with: phlo services add observatory")
-        return
+        return None
     _move_access_files(root)
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
@@ -457,12 +513,7 @@ def start(
     someone_looks(root)
     if show:
         _show_observatory(root, timeout or _STARTUP_SECONDS)
-    if not detach:
-        _watch_native_services(
-            services,
-            root,
-            stop_others=lambda: container_tools.stop(root, tools) if tools else None,
-        )
+    return services, tools
 
 
 def write_defaults(root: Path) -> None:

@@ -294,6 +294,51 @@ def test_a_start_after_an_update_puts_roles_where_phlo_now_reads_them(project: P
     assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
 
 
+def _with_old_folders(project: Path) -> dict[str, str]:
+    old_folder = "workflows"
+    old = {
+        f"{old_folder}/ingestion/shop/orders.py": "import phlo\nfrom workflows.schemas.shop import Row\n",
+        f"{old_folder}/schemas/shop.py": "class Row: ...\n",
+        "phlo.toml": 'name = "shop"\n',
+        "transforms/gold/revenue.sql": "select 1 as total\n",
+    }
+    for name, text in old.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text)
+    return old
+
+
+@pytest.mark.parametrize("command", ["start", "restart"])
+def test_a_start_after_an_update_moves_the_code_to_where_phlo_now_reads_it(
+    project: Path, command: str
+) -> None:
+    """The upgrade of an older phlo installs the new packages, and knows no more than that."""
+    assert _phlo("services", "add", "store").exit_code == 0
+    old = _with_old_folders(project)
+
+    started = _phlo("services", command)
+
+    assert started.exit_code == 0, started.output
+    assert "The project's code is in domains/ now" in started.output
+    assert not any((project / name).exists() for name in old if name != "phlo.toml")
+    assert "from domains." in (project / "domains/shop/ingest/orders.py").read_text()
+    assert "Moving" not in _phlo("services", command).output
+
+
+def test_a_start_that_fails_after_an_update_puts_the_code_back(project: Path, services) -> None:
+    """The packages of before come back then, and they read the old folders."""
+    assert _phlo("services", "add", "store").exit_code == 0
+    assert _phlo("services", "stop").exit_code == 0
+    old = _with_old_folders(project)
+    services["store"].dev["command"] = [sys.executable, "-c", "raise SystemExit(1)"]
+
+    failed = _phlo("services", "start")
+
+    assert failed.exit_code != 0
+    assert {name: (project / name).read_text() for name in old} == old
+    assert not (project / "domains").exists()
+
+
 def test_a_service_that_was_too_slow_to_add_starts_with_more_time(project: Path, services) -> None:
     """What the message says to do works, although a failed add takes the service out again."""
     command = services["store"].dev["command"]
