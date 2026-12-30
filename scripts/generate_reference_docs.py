@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import importlib
 import inspect
 import json
@@ -14,7 +15,9 @@ import sys
 import tempfile
 import tomllib
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+from functools import lru_cache
 from importlib.metadata import distribution, packages_distributions
 from pathlib import Path
 from typing import Any
@@ -240,26 +243,44 @@ _SETTINGS_BASES = (
 )
 
 
+_SKIP_WALK_DIRS = frozenset({"__pycache__", "node_modules", "dist", ".output", ".git"})
+
+
 def setting_candidates(root: Path) -> list[tuple[Path, str]]:
     found = []
     for source in roots(root):
-        for path in sorted(source.rglob("*.py")):
-            try:
-                text = path.read_text(encoding="utf-8")
-            except OSError:
-                continue
-            if not any(base in text for base in _SETTINGS_BASES):
-                continue
-            try:
-                tree = ast.parse(text)
-            except SyntaxError:
-                continue
-            for node in tree.body:
-                if isinstance(node, ast.ClassDef) and any(
-                    isinstance(base, ast.Name) and base.id in _SETTINGS_BASES for base in node.bases
-                ):
-                    found.append((path, node.name))
+        if not source.is_dir():
+            continue
+        for current, dirs, files in os.walk(source):
+            dirs[:] = sorted(d for d in dirs if d not in _SKIP_WALK_DIRS)
+            current_path = Path(current)
+            for filename in sorted(files):
+                if not filename.endswith(".py"):
+                    continue
+                path = current_path / filename
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except OSError:
+                    continue
+                if not any(base in text for base in _SETTINGS_BASES):
+                    continue
+                try:
+                    tree = ast.parse(text)
+                except SyntaxError:
+                    continue
+                for node in tree.body:
+                    if isinstance(node, ast.ClassDef) and any(
+                        isinstance(base, ast.Name) and base.id in _SETTINGS_BASES
+                        for base in node.bases
+                    ):
+                        found.append((path, node.name))
     return found
+
+
+@lru_cache(maxsize=128)
+def _package_name(project: Path) -> str:
+    with project.open("rb") as file:
+        return tomllib.load(file)["project"]["name"]
 
 
 def module_details(root: Path, path: Path) -> tuple[str, str]:
@@ -268,9 +289,7 @@ def module_details(root: Path, path: Path) -> tuple[str, str]:
     project = (
         root / "pyproject.toml" if source == root / "src" else source.parent / "pyproject.toml"
     )
-    with project.open("rb") as file:
-        package = tomllib.load(file)["project"]["name"]
-    return module, package
+    return module, _package_name(project)
 
 
 def setting_environment_names(model: Any, name: str, field: Any) -> list[str]:
@@ -1246,6 +1265,20 @@ def helpers_docs(root: Path) -> tuple[dict[str, object], str]:
     return data, "\n".join(lines) + "\n"
 
 
+_PARALLEL_BUILDERS = frozenset({"cli", "settings", "http-api"})
+
+
+def _run_named_builder(args: tuple[str, Path]) -> tuple[str, dict[str, object], str]:
+    name, root = args
+    builder = {
+        "cli": cli_docs,
+        "settings": settings_docs,
+        "http-api": http_docs,
+    }[name]
+    data, markdown = builder(root)
+    return name, data, markdown
+
+
 def outputs(root: Path) -> dict[Path, str]:
     destination = root / "docs/reference"
     result = {}
@@ -1259,7 +1292,25 @@ def outputs(root: Path) -> dict[Path, str]:
         ("service-topology", topology_docs),
         ("helpers", helpers_docs),
     )
+    # Run the three heavy import-bound builders concurrently only when invoked as a real
+    # script (not monkeypatched in unit tests) so ProcessPoolExecutor stays picklable.
+    can_parallel = (
+        __name__ == "__main__"
+        and cli_docs.__module__ == __name__
+        and settings_docs.__module__ == __name__
+        and http_docs.__module__ == __name__
+    )
+    if can_parallel:
+        with ProcessPoolExecutor(max_workers=3) as pool:
+            for name, data, markdown in pool.map(
+                _run_named_builder, [("http-api", root), ("cli", root), ("settings", root)]
+            ):
+                built[name] = data
+                result[destination / f"{name}.md"] = markdown
+                result[destination / "generated" / f"{name}.json"] = render_json(data)
     for name, builder in builders:
+        if name in built:
+            continue
         data, markdown = builder(root)
         built[name] = data
         result[destination / f"{name}.md"] = markdown
@@ -1297,12 +1348,73 @@ def write_outputs(rendered: Mapping[Path, str], *, check: bool) -> list[Path]:
     return changed
 
 
+_REF_CACHE_PATH = ROOT / ".import_linter_cache/ref_docs_v1.json"
+
+
+def _reference_fingerprint(root: Path) -> str:
+    """Hash mtime_ns and size of every source, manifest, script, and output file."""
+    hasher = hashlib.blake2b(digest_size=16)
+    tracked: list[Path] = [
+        root / "pyproject.toml",
+        root / "registry/support/v1.json",
+        root / "scripts/generate_reference_docs.py",
+        *sorted((root / "packages").glob("*/pyproject.toml")),
+        *sorted((root / "packages").glob("*/src/*/*.yaml")),
+        *sorted((root / "docs/reference").glob("*.md")),
+        *sorted((root / "docs/reference/generated").glob("*.json")),
+    ]
+    for source in roots(root):
+        if source.is_dir():
+            for current, dirs, files in os.walk(source):
+                dirs[:] = sorted(
+                    d for d in dirs if d not in {"__pycache__", "node_modules", "dist"}
+                )
+                for filename in sorted(files):
+                    if filename.endswith(".py"):
+                        tracked.append(Path(current) / filename)
+    for path in tracked:
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        hasher.update(f"{path}:{st.st_mtime_ns}:{st.st_size}\n".encode())
+    return hasher.hexdigest()
+
+
+def _cache_matches(root: Path, fingerprint: str) -> bool:
+    try:
+        data = json.loads(_REF_CACHE_PATH.read_text(encoding="utf-8"))
+        return data.get("root") == str(root) and data.get("fingerprint") == fingerprint
+    except (OSError, json.JSONDecodeError):
+        return False
+
+
+def _write_cache(root: Path, fingerprint: str) -> None:
+    try:
+        _REF_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        _REF_CACHE_PATH.write_text(
+            json.dumps({"root": str(root), "fingerprint": fingerprint}), encoding="utf-8"
+        )
+    except OSError:
+        pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--check", action="store_true", help="Report stale generated files without writing them."
     )
+    parser.add_argument(
+        "--no-cache", action="store_true", help="Bypass the local mtime+size check cache."
+    )
     args = parser.parse_args(argv)
+    use_cache = (
+        args.check and not args.no_cache and not os.environ.get("CI") and __name__ == "__main__"
+    )
+    fingerprint = _reference_fingerprint(ROOT) if use_cache else ""
+    if use_cache and _cache_matches(ROOT, fingerprint):
+        print("Reference documentation already current: 0 file(s) (cached).")
+        return 0
     try:
         changed = write_outputs(outputs(ROOT), check=args.check)
     except Exception as exc:
@@ -1313,6 +1425,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             1,
             f"generated reference documentation is stale:\n{paths}\nRun: python scripts/generate_reference_docs.py\n",
         )
+    if use_cache and not changed:
+        _write_cache(ROOT, fingerprint)
     print(
         f"Reference documentation {'updated' if changed else 'already current'}: {len(changed)} file(s)."
     )

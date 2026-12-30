@@ -26,6 +26,8 @@ export default defineConfig({
   },
   server: { fs: { allow: [packages] } },
   test: {
+    pool: 'threads',
+    execArgv: ['--no-experimental-webstorage'],
     environment: 'node',
     include: [
       'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',

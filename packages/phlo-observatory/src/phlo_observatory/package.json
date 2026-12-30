@@ -10,7 +10,7 @@
     "postinstall": "node scripts/patch-eslint-minimatch.mjs",
     "test": "node --test scripts/eslint-compat.test.mjs && vitest run --config vitest.config.ts",
     "test:cache": "node --test scripts/cache-headers.test.mjs",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "eslint src --ext .ts,.tsx --cache --cache-location node_modules/.cache/eslint/.eslintcache",
     "extensions": "node scripts/extensions.mjs",
     "knip": "knip --no-progress",
     "format": "prettier"
