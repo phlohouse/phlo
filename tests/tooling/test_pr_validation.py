@@ -697,3 +697,18 @@ def test_live_stack_lanes_keep_the_images_they_build_uncompressed(lane) -> None:
     ]
     assert mirrors
     assert all(step["with"]["builds-images"] == "true" for step in mirrors)
+
+
+@pytest.mark.parametrize(
+    "path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda path: path.name
+)
+def test_every_step_does_one_thing(path) -> None:
+    """actionlint cannot tell a step that waits from an empty one, so its message is ignored."""
+    for job_id, job in workflow(path.name)["jobs"].items():
+        steps = job.get("steps", [])
+        started = {step.get("id") for step in steps if step.get("background")}
+        for step in steps:
+            assert len({"run", "uses", "wait"} & set(step)) == 1, (job_id, step)
+            assert step.get("wait") is None or step["wait"] in started, (job_id, step)
+        # A failed background step fails its job only where the job waits for it.
+        assert started == {step["wait"] for step in steps if "wait" in step}, job_id

@@ -29,8 +29,6 @@ export default defineConfig({
     pool: 'threads',
     execArgv: ['--no-experimental-webstorage'],
     environment: 'node',
-    // Each file starts a worker, and a thread starts much faster than a process.
-    pool: 'threads',
     include: [
       'src/**/*.{test,spec}.?(c|m)[jt]s?(x)',
       `${packages}/*/observatory_ui/**/*.test.ts?(x)`,

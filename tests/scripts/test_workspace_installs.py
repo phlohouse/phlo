@@ -1,4 +1,4 @@
-"""The installs of phlo's own packages, kept between CI jobs."""
+"""The installs that uv has to build, kept between CI jobs."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ def _fresh_checkout(root: Path) -> None:
 
 
 def test_uv_builds_only_the_packages_that_changed(workspace: Path, tmp_path: Path) -> None:
-    archive = tmp_path / "kept/installs.tar.gz"
+    archive = tmp_path / "kept/installs.tar"
     assert installs.save(archive, workspace / ".venv", workspace) == 2
     _fresh_checkout(workspace)
     project = workspace / "packages/two/pyproject.toml"
@@ -107,7 +107,7 @@ def test_uv_checks_every_package_without_the_kept_installs(workspace: Path) -> N
 
 
 def test_installs_of_another_folder_stay_out(workspace: Path, tmp_path: Path) -> None:
-    archive = tmp_path / "installs.tar.gz"
+    archive = tmp_path / "installs.tar"
     installs.save(archive, workspace / ".venv", workspace)
     other = tmp_path / "elsewhere"
     workspace.rename(other)
@@ -131,6 +131,40 @@ def test_a_new_module_or_build_setting_changes_the_digest(workspace: Path) -> No
 
 def test_uv_reads_the_times_that_the_script_writes(workspace: Path) -> None:
     site = next((workspace / ".venv").glob("lib/python*/site-packages"))
-    for metadata, package in installs.installed(site, workspace).items():
-        written = json.loads((site / metadata / "uv_cache.json").read_text())
-        assert installs.uv_times(package) == written
+    for name in ("one", "two"):
+        metadata = installs.metadata_folder(site, name)
+        written = json.loads((metadata / "uv_cache.json").read_text())
+        assert installs.uv_times(workspace / "packages" / name) == written
+
+
+def test_the_key_follows_what_uv_builds(workspace: Path) -> None:
+    before = installs.cache_key(workspace)
+    (workspace / "packages/one/src/one/more.py").write_text("")
+    assert installs.cache_key(workspace) == before
+    (workspace / "packages/one/README.md").write_text("new")
+    assert installs.cache_key(workspace) != before
+
+
+def test_a_package_without_a_wheel_is_kept_until_its_source_changes(tmp_path: Path) -> None:
+    lock = (
+        '[[package]]\nname = "built-it"\nversion = "1.0"\n'
+        'source = {{ registry = "https://pypi.org/simple" }}\nsdist = {{ hash = "sha256:{}" }}\n'
+        '[[package]]\nname = "with-wheel"\nversion = "1.0"\n'
+        'source = {{ registry = "https://pypi.org/simple" }}\nwheels = [{{ hash = "x" }}]\n'
+    )
+    (tmp_path / "uv.lock").write_text(lock.format("a"))
+    venv = tmp_path / ".venv"
+    metadata = venv / "lib/python3.12/site-packages/built_it-1.0.dist-info"
+    metadata.mkdir(parents=True)
+    (metadata / "RECORD").write_text("../../../bin/built-it,,\nbuilt_it-1.0.dist-info/RECORD,,\n")
+    (venv / "bin").mkdir()
+    (venv / "bin/built-it").write_text("program")
+    archive = tmp_path / "installs.tar"
+    assert installs.save(archive, venv, tmp_path) == 1
+
+    (venv / "bin/built-it").unlink()
+    (tmp_path / "uv.lock").write_text(lock.format("b"))
+    assert installs.restore(archive, venv, tmp_path) == (0, 1)
+    (tmp_path / "uv.lock").write_text(lock.format("a"))
+    assert installs.restore(archive, venv, tmp_path) == (1, 1)
+    assert (venv / "bin/built-it").read_text() == "program"

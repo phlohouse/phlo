@@ -139,6 +139,8 @@ jobs:
               exit 1
             fi
           done
+          timeout 60 bash -c \
+            'until docker exec phlo-ci-postgres pg_isready --host 127.0.0.1 --username phlo_ci; do sleep 1; done'
 
           uv run --locked python - <<'PY'
           import os
