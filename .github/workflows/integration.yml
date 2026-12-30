@@ -33,6 +33,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      # The install runs beside the steps below, up to the step that waits for it.
+      - id: workspace
+        background: true
+        uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
       - uses: ./.github/actions/docker-mirror
       - name: Pull published MinIO image on PRs when phlo-minio is unchanged
         id: minio_pull
@@ -47,10 +53,8 @@ jobs:
         uses: ./.github/actions/build-minio-image
         with:
           image: ${{ env.MINIO_IMAGE }}
-      - id: workspace
-        uses: ./.github/actions/python-workspace
-        with:
-          python-version: "3.12"
+      - name: Wait for the Python workspace
+        wait: workspace
       - name: Run storage and API query contracts
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}
         run: uv run --locked python scripts/run_integration.py --group storage --group api-query
@@ -69,30 +73,29 @@ jobs:
     name: integration / api and operations
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
-        env:
-          POSTGRES_DB: phlo_ci
-          POSTGRES_USER: phlo_ci
-          POSTGRES_PASSWORD: phlo_ci_password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U phlo_ci -d phlo_ci"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
     env:
       UV_PYTHON: "3.12"
       MINIO_IMAGE: ghcr.io/phlohouse/phlo-minio:0.17.7
+      POSTGRES_IMAGE: mirror.gcr.io/library/postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
       PHLO_SERVICE_TOKEN_TEST_POSTGRES_DSN: postgresql://phlo_ci:phlo_ci_password@localhost:5432/phlo_ci
       PHLO_RUN_EVIDENCE_TEST_POSTGRES_DSN: postgresql://phlo_ci:phlo_ci_password@localhost:5432/phlo_ci
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      # The install runs beside the steps below, up to the step that waits for it.
+      - id: workspace
+        background: true
+        uses: ./.github/actions/python-workspace
+        with:
+          python-version: "3.12"
       - uses: ./.github/actions/docker-mirror
+      # A service container would hold up every step until it is healthy.
+      - name: Start PostgreSQL
+        run: >-
+          docker run --detach --name phlo-ci-postgres --publish 5432:5432
+          --env POSTGRES_DB=phlo_ci --env POSTGRES_USER=phlo_ci --env POSTGRES_PASSWORD=phlo_ci_password
+          "$POSTGRES_IMAGE"
       - name: Pull published MinIO image on PRs when phlo-minio is unchanged
         id: minio_pull
         if: github.event_name == 'pull_request' && !inputs.build_minio
@@ -106,10 +109,8 @@ jobs:
         uses: ./.github/actions/build-minio-image
         with:
           image: ${{ env.MINIO_IMAGE }}
-      - id: workspace
-        uses: ./.github/actions/python-workspace
-        with:
-          python-version: "3.12"
+      - name: Wait for the Python workspace
+        wait: workspace
       # Both mostly wait for containers of their own to start.
       - name: Run API behavioral contracts beside the owned backup and restore drill
         if: ${{ !cancelled() && steps.workspace.outcome == 'success' && (steps.minio_pull.outcome == 'success' || steps.minio_build.outcome == 'success') }}

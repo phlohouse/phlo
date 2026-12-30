@@ -110,11 +110,11 @@ def test_postgres_gate_is_required_and_runs_the_lock_guard_suites() -> None:
     integration = _parse_yaml(WORKFLOW_ROOT / INTEGRATION_WORKFLOW)
     gate = integration["jobs"][OPERATIONS_JOB]
 
-    postgres_service = (gate.get("services") or {}).get("postgres") or {}
     assert re.fullmatch(
         r"mirror\.gcr\.io/library/postgres:16-alpine@sha256:[0-9a-f]{64}",
-        postgres_service.get("image", ""),
+        gate["env"]["POSTGRES_IMAGE"],
     )
+    assert '"$POSTGRES_IMAGE"' in _step_named(gate, "Start PostgreSQL")["run"]
     for dsn_name in GATE_DSN_ENV_VARS:
         assert dsn_name in (gate.get("env") or {})
 
