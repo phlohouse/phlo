@@ -244,8 +244,12 @@ def test_all_tracked_dockerfile_bases_are_digest_pinned() -> None:
     dockerfiles = [
         REPO_ROOT / path
         for path in tracked
-        if Path(path).name.lower().startswith(("dockerfile", "containerfile"))
-        or Path(path).suffix.lower() in {".dockerfile", ".containerfile"}
+        if (
+            Path(path).name.lower().startswith(("dockerfile", "containerfile"))
+            or Path(path).suffix.lower() in {".dockerfile", ".containerfile"}
+        )
+        # What a build leaves out of its context, not a build.
+        and Path(path).suffix != ".dockerignore"
     ]
     assert dockerfiles, "no tracked Dockerfiles discovered"
     for path in dockerfiles:
