@@ -5,7 +5,8 @@ this allows only what it knows to be harmless, and names a reason for anything e
 
 - product code, documentation and release notes, without a comment that silences a check;
 - lock files, and in ``pyproject.toml`` anything but the settings of tools;
-- new Python test files, and in an existing one only new tests and imports.
+- new Python test files that only define things, and in an existing one only new tests and
+  imports.
 
 It reads the staged change of a checkout, before the change is published.
 """
@@ -52,7 +53,7 @@ CODE = frozenset(
     ]
 )
 TEST_PARTS = frozenset({"test", "tests", "testing", "phlo-testing", "phlo_testing", "fixtures"})
-TEST_FILE = re.compile(r"^(conftest.*|test_.*|.*_test)\.\w+$|\.(test|spec)\.\w+$")
+TEST_FILE = re.compile(r"^(conftest.*|test_.*|.*_test)\.\w+$|\.(test|spec)\.\w+$|fixture|mock")
 # Settings of checks that lie beside product code.
 CHECK_SETTINGS = re.compile(
     r"^(package|tsconfig.*|knip)\.jsonc?$|\.config\.\w+$|^bunfig\.toml$|^\.|^(Makefile|pytest\.ini|tox\.ini|setup\.cfg)$"
@@ -69,6 +70,36 @@ def _tools(text: str) -> dict:
     """The settings of every tool but uv, whose sources and versions a repair may change."""
     tools = tomllib.loads(text).get("tool", {})
     return {name: value for name, value in tools.items() if name != "uv"}
+
+
+def _runs_code(node: ast.stmt) -> bool:
+    """Whether a statement of a test file does more than import, name a constant or define.
+
+    Pytest runs the rest while it collects, where it can stop or change the whole run.
+    """
+    if isinstance(node, ast.Import | ast.ImportFrom):
+        return False
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+        marks = ("pytest.mark.",) if node.name.startswith("test_") else ("pytest.fixture",)
+        defaults = [*node.args.defaults, *filter(None, node.args.kw_defaults)]
+        return any(
+            not ast.unparse(decorator).startswith(marks) for decorator in node.decorator_list
+        ) or any(isinstance(part, ast.Call) for value in defaults for part in ast.walk(value))
+    # The text at the top, and constants.
+    return not isinstance(node, ast.Expr | ast.Assign | ast.AnnAssign) or any(
+        isinstance(part, ast.Call | ast.Attribute | ast.Subscript) for part in ast.walk(node)
+    )
+
+
+def unsafe(new: str) -> str | None:
+    """Say what a new Python test file could do to other tests, if anything."""
+    try:
+        body = ast.parse(new).body
+    except SyntaxError:
+        return "cannot be read as Python"
+    if ESCAPES.search(new):
+        return "can skip its own tests"
+    return "runs code while tests are collected" if any(map(_runs_code, body)) else None
 
 
 def _bound(node: ast.stmt) -> list[str]:
@@ -94,6 +125,7 @@ def weakened(old: str, new: str) -> str | None:
             isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
             and node.name.startswith("test_")
             and not ESCAPES.search(ast.unparse(node))
+            and not _runs_code(node)
         )
         if not names or not (is_test or isinstance(node, ast.Import | ast.ImportFrom)):
             return "changes something other than imports and new tests"
@@ -115,7 +147,7 @@ def _reason(root: Path, status: str, path: str) -> str | None:
             return "changes what tests use"
         new = _git(root, "show", f":{path}")
         if status == "A":
-            return "can skip its own tests" if ESCAPES.search(new) else None
+            return unsafe(new)
         return weakened(_git(root, "show", f"HEAD:{path}"), new)
     if name == "pyproject.toml" and status == "M":
         try:

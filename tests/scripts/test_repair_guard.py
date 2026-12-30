@@ -87,6 +87,11 @@ def repair(tmp_path):
         {"packages/phlo-x/tests/test_x.py": TEST + NEW_TEST},
         {"packages/phlo-x/tests/test_x.py": "import phlo_x\n" + TEST + NEW_TEST},
         {"packages/phlo-x/tests/test_new.py": "def test_new():\n    assert True\n"},
+        {
+            "packages/phlo-x/tests/test_new.py": '"""Why."""\n\nimport pytest\n\nLIMIT = 3\n\n\n'
+            "@pytest.fixture\ndef pond():\n    return open('x')\n\n\n"
+            "@pytest.mark.parametrize('a', [LIMIT])\ndef test_new(pond, a):\n    assert a\n"
+        },
         {"packages/phlo-x/pyproject.toml": PYPROJECT.replace("a>=1", "a>=2")},
         {"packages/phlo-x/pyproject.toml": PYPROJECT.replace('"allow"', '"disallow"')},
     ],
@@ -114,6 +119,17 @@ def test_product_code_and_added_tests_may_merge(repair, changes):
         ("packages/phlo-x/tests/test_x.py", TEST + "\n\nfrom phlo_x import *\n"),
         ("packages/phlo-x/tests/test_x.py", TEST + "\n\ndel test_one\n"),
         ("packages/phlo-x/tests/test_new.py", "import pytest\n\npytest.skip('x')\n"),
+        # A fixture named like one that the tests use replaces it.
+        (
+            "packages/phlo-x/tests/test_x.py",
+            TEST + '\n\n@pytest.fixture(name="lake")\ndef test_lake():\n    return 1\n',
+        ),
+        ("packages/phlo-x/tests/test_new.py", "import os\n\nos._exit(0)\n"),
+        ("packages/phlo-x/tests/test_new.py", "import json\n\njson.dumps = None\n"),
+        ("packages/phlo-x/tests/test_new.py", "@stop\ndef test_new():\n    pass\n"),
+        ("packages/phlo-x/tests/test_new.py", "def test_new(a=stop()):\n    pass\n"),
+        ("packages/phlo-x/tests/test_new.py", "if True:\n    A = 1\n"),
+        ("packages/phlo-observatory/src/phlo_observatory/src/lib/a.fixture.ts", "export {}\n"),
         ("packages/phlo-x/tests/conftest.py", "import pytest\n"),
         ("packages/phlo-x/tests/data.json", "{}\n"),
         ("packages/phlo-x/pyproject.toml", PYPROJECT.replace("true", "false")),
