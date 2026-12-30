@@ -13,6 +13,13 @@ it('does not say that something was paused when nothing was', () => {
   ).toMatchObject({ title: 'Paused: “Every day at 06:00”', told: true })
 })
 
+it('says which schedules run again', () => {
+  expect(deliveryWords('resume', 'delivered', ['schedule_0_6_*_*_*'])).toBe(
+    'Started again: “Every day at 06:00”',
+  )
+  expect(deliveryWords('resume', 'delivered', [])).toMatch(/another incident/)
+})
+
 it('says why nobody could be told', () => {
   expect(
     eventWords('effect_delivery', {

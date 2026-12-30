@@ -19,12 +19,14 @@ from __future__ import annotations
 import os
 import subprocess
 import tomllib
-from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = ROOT / "packages"
@@ -144,12 +146,20 @@ def _git_ignored(paths: list[Path]) -> set[Path]:
     return {Path(name) for name in result.stdout.split("\0") if name}
 
 
+_SKIP_WALK_DIRS = frozenset({"node_modules", ".output", "dist", "__pycache__", ".git", ".venv"})
+
+
 def _data_files(import_dir: Path) -> Iterator[Path]:
-    candidates = [
-        path
-        for path in sorted(import_dir.rglob("*"))
-        if path.is_file() and path.suffix not in {".py", ".pyc"}
-    ]
+    import os
+
+    candidates: list[Path] = []
+    for current, dirs, files in os.walk(import_dir):
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP_WALK_DIRS)
+        current_path = Path(current)
+        for filename in sorted(files):
+            path = current_path / filename
+            if path.suffix not in {".py", ".pyc"}:
+                candidates.append(path)
     ignored = _git_ignored(candidates)
     for path in candidates:
         relative = path.relative_to(import_dir.parent)

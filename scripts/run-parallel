@@ -19,6 +19,7 @@ import re
 import shutil
 import signal
 import sys
+import time
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -66,6 +67,8 @@ class Task:
     last_line: str = ""
     exit_code: int | None = None
     output: list[str] = field(default_factory=list)
+    started_at: float = 0.0
+    elapsed: float | None = None
 
 
 def strip_ansi(text: str) -> str:
@@ -134,9 +137,11 @@ class ParallelRunner:
         prefix_visible_len = 1 + 1 + label_width  # icon + space + label
 
         if task.status == TaskStatus.SUCCESS:
-            return prefix
+            dur = f" {DIM}({task.elapsed:.1f}s){RESET}" if task.elapsed is not None else ""
+            return f"{prefix}{dur}"
         if task.status == TaskStatus.FAILURE:
-            return f"{prefix} {DIM}(exit {task.exit_code}){RESET}"
+            dur = f", {task.elapsed:.1f}s" if task.elapsed is not None else ""
+            return f"{prefix} {DIM}(exit {task.exit_code}{dur}){RESET}"
         if task.status == TaskStatus.PENDING:
             if self.should_stop:
                 return f"{prefix} {DIM}(skipped){RESET}"
@@ -214,31 +219,31 @@ class ParallelRunner:
         return buffer[-4096:] if len(buffer) > 8192 else buffer
 
     async def _pump_output(self, process: asyncio.subprocess.Process, master_fd: int, task: Task):
-        """Stream the process's PTY output into the task until it exits."""
+        """Stream the process's PTY output using event-driven fd readiness until it exits."""
+        loop = asyncio.get_running_loop()
         buffer = ""
-        while True:
-            try:
-                # wait_for with a tiny timeout polls the process without blocking.
-                await asyncio.wait_for(asyncio.shield(process.wait()), timeout=0.01)
-                self._drain(master_fd, task)
-                return
-            except TimeoutError:
-                pass  # Process still running
 
+        def on_readable() -> None:
+            nonlocal buffer
             try:
                 data = os.read(master_fd, 4096)
-            except BlockingIOError:
-                await asyncio.sleep(0.05)
-                continue
-            except OSError:
+            except (BlockingIOError, OSError):
                 return
             if data:
                 text = data.decode("utf-8", errors="replace")
                 task.output.append(text)
                 buffer = self._track_last_line(task, buffer + text)
 
+        loop.add_reader(master_fd, on_readable)
+        try:
+            await process.wait()
+        finally:
+            loop.remove_reader(master_fd)
+            self._drain(master_fd, task)
+
     def _finish_task(self, task: Task) -> None:
         """Record the task's outcome and apply fail-fast."""
+        task.elapsed = time.perf_counter() - task.started_at
         if task.exit_code == 0:
             task.status = TaskStatus.SUCCESS
         else:
@@ -252,7 +257,7 @@ class ParallelRunner:
             status_tag = (
                 "PASS" if task.status == TaskStatus.SUCCESS else f"FAIL (exit {task.exit_code})"
             )
-            print(f"[{status_tag}] {task.label}", flush=True)
+            print(f"[{status_tag}] {task.label} ({task.elapsed:.2f}s)", flush=True)
 
     async def _run_task(self, task: Task, semaphore: asyncio.Semaphore):
         """Run a single task with PTY for color support."""
@@ -262,6 +267,7 @@ class ParallelRunner:
                 return
 
             task.status = TaskStatus.RUNNING
+            task.started_at = time.perf_counter()
 
             # Create a pseudo-terminal
             master_fd, slave_fd = pty.openpty()
@@ -357,7 +363,14 @@ def parse_args() -> tuple[argparse.Namespace, list[Task]]:
         description="Run multiple commands in parallel with pretty output",
         usage="%(prog)s [options] label1 command1 [label2 command2 ...]",
     )
-    parser.add_argument("-j", "--jobs", type=int, default=4, help="Max parallel jobs (default: 4)")
+    default_jobs = min(os.cpu_count() or 4, 8)
+    parser.add_argument(
+        "-j",
+        "--jobs",
+        type=int,
+        default=default_jobs,
+        help=f"Max parallel jobs (default: {default_jobs})",
+    )
     parser.add_argument("--fail-fast", action="store_true", help="Stop on first failure")
 
     # Parse known args to separate options from label/command pairs

@@ -12,6 +12,7 @@ also accept the versions built from this checkout.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tomllib
@@ -30,28 +31,34 @@ SUPPORT_MANIFEST_PATH = ROOT / "registry" / "support" / "v1.json"
 DYNAMIC_VERSION_RE = re.compile(r'^__version__ = version\("[^"]+"\)$', re.M)
 
 
-def workspace_distributions() -> dict[str, str]:
-    """Return {distribution name: declared version} for the workspace."""
-    distributions: dict[str, str] = {}
+def _load_workspace_pyprojects() -> list[tuple[Path, dict]]:
+    items: list[tuple[Path, dict]] = []
     for pyproject in [
         ROOT / "pyproject.toml",
         *sorted((ROOT / "packages").glob("*/pyproject.toml")),
     ]:
         with pyproject.open("rb") as handle:
-            project = tomllib.load(handle)["project"]
-        distributions[project["name"]] = project["version"]
-    return distributions
+            items.append((pyproject, tomllib.load(handle)))
+    return items
 
 
-def workspace_requirement_errors(distributions: dict[str, str]) -> list[str]:
+def workspace_distributions(
+    pyprojects: list[tuple[Path, dict]] | None = None,
+) -> dict[str, str]:
+    """Return {distribution name: declared version} for the workspace."""
+    items = pyprojects if pyprojects is not None else _load_workspace_pyprojects()
+    return {metadata["project"]["name"]: metadata["project"]["version"] for _, metadata in items}
+
+
+def workspace_requirement_errors(
+    distributions: dict[str, str],
+    pyprojects: list[tuple[Path, dict]] | None = None,
+) -> list[str]:
     """Workspace requirements must accept the version built from this checkout."""
     errors: list[str] = []
-    for pyproject in [
-        ROOT / "pyproject.toml",
-        *sorted((ROOT / "packages").glob("*/pyproject.toml")),
-    ]:
-        with pyproject.open("rb") as handle:
-            metadata = tomllib.load(handle)
+    parsed_versions = {name: Version(ver) for name, ver in distributions.items()}
+    items = pyprojects if pyprojects is not None else _load_workspace_pyprojects()
+    for pyproject, metadata in items:
         project = metadata["project"]
         groups = {
             "dependencies": project.get("dependencies", []),
@@ -61,13 +68,16 @@ def workspace_requirement_errors(distributions: dict[str, str]) -> list[str]:
         for group, specs in groups.items():
             for spec in specs:
                 requirement = Requirement(spec)
-                version = distributions.get(requirement.name)
-                if version is not None and Version(version) not in requirement.specifier:
+                parsed = parsed_versions.get(requirement.name)
+                if parsed is not None and parsed not in requirement.specifier:
                     errors.append(
                         f"{pyproject.relative_to(ROOT)} [{group}]: {spec!r} excludes "
-                        f"workspace {requirement.name}=={version}"
+                        f"workspace {requirement.name}=={distributions[requirement.name]}"
                     )
     return errors
+
+
+_SKIP_DIRS = frozenset({"node_modules", ".output", "dist", "__pycache__", ".git", ".venv"})
 
 
 def version_literal_errors(distributions: dict[str, str]) -> list[str]:
@@ -75,7 +85,11 @@ def version_literal_errors(distributions: dict[str, str]) -> list[str]:
     errors: list[str] = []
     source_roots = [ROOT / "src", *(ROOT / "packages").glob("*/src")]
     for root in source_roots:
-        for path in sorted(root.rglob("__init__.py")):
+        for current, dirs, files in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+            if "__init__.py" not in files:
+                continue
+            path = Path(current) / "__init__.py"
             text = path.read_text(encoding="utf-8")
             for line in text.splitlines():
                 if not line.startswith("__version__"):
@@ -129,9 +143,10 @@ def support_manifest_errors(distributions: dict[str, str]) -> list[str]:
 
 
 def main() -> int:
-    distributions = workspace_distributions()
+    pyprojects = _load_workspace_pyprojects()
+    distributions = workspace_distributions(pyprojects)
     errors = (
-        workspace_requirement_errors(distributions)
+        workspace_requirement_errors(distributions, pyprojects)
         + version_literal_errors(distributions)
         + registry_version_column_errors()
         + support_manifest_errors(distributions)

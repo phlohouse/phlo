@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import textwrap
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,10 +24,18 @@ def _run(*args: str, cwd: Path) -> None:
 
 def test_api_and_pandera_wheels_report_missing_extras(tmp_path: Path) -> None:
     wheels = tmp_path / "wheels"
-    for package in ("phlo", "phlo-api", "phlo-pandera", "phlo-postgres"):
-        _run("uv", "build", "--wheel", "--package", package, "--out-dir", str(wheels), cwd=ROOT)
+    packages = ("phlo", "phlo-api", "phlo-pandera", "phlo-postgres")
+    with ThreadPoolExecutor(max_workers=len(packages)) as pool:
+        list(
+            pool.map(
+                lambda pkg: _run(
+                    "uv", "build", "--wheel", "--package", pkg, "--out-dir", str(wheels), cwd=ROOT
+                ),
+                packages,
+            )
+        )
 
-    for package, provider, extra, code in (
+    cases = (
         (
             "phlo-api",
             "phlo-dagster",
@@ -44,7 +53,10 @@ def test_api_and_pandera_wheels_report_missing_extras(tmp_path: Path) -> None:
             "    SimpleNamespace(resources={}, get_resource=lambda name: None), 'trino'\n"
             ")",
         ),
-    ):
+    )
+
+    def _verify_case(case: tuple[str, str, str, str]) -> None:
+        package, provider, extra, code = case
         environment = tmp_path / package
         _run("uv", "venv", "--python", sys.executable, str(environment), cwd=tmp_path)
         python = environment / "bin/python"
@@ -73,9 +85,7 @@ def test_api_and_pandera_wheels_report_missing_extras(tmp_path: Path) -> None:
             "else:\n"
             "    raise AssertionError('missing-extra import succeeded')\n"
         )
-        _run(
-            str(python),
-            "-c",
-            script,
-            cwd=tmp_path,
-        )
+        _run(str(python), "-c", script, cwd=tmp_path)
+
+    with ThreadPoolExecutor(max_workers=len(cases)) as pool:
+        list(pool.map(_verify_case, cases))

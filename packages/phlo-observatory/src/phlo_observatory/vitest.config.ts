@@ -26,6 +26,8 @@ export default defineConfig({
   },
   server: { fs: { allow: [packages] } },
   test: {
+    pool: 'threads',
+    execArgv: ['--no-experimental-webstorage'],
     environment: 'node',
     // Each file starts a worker, and a thread starts much faster than a process.
     pool: 'threads',

@@ -23,10 +23,6 @@ from phlo.capabilities import (
 )
 from phlo.plugins.base import PluginMetadata, ResourceProviderPlugin
 
-from phlo_ducklake.catalog import DuckLakeCatalog
-from phlo_ducklake.resource import DuckLakeResource
-from phlo_ducklake.schema_migrator import DuckLakeSchemaMigrator
-
 DUCKLAKE_SUPPORT = CapabilitySupport(
     supports_snapshots=True,
     supports_schema_evolution=True,
@@ -56,17 +52,25 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
         return [ConnectEndpointSpec(name="ducklake", provider=DuckLakeConnectEndpoint())]
 
     def get_resources(self) -> list[ResourceSpec]:
+        from phlo_ducklake.resource import DuckLakeResource
+
         return [ResourceSpec(name="ducklake", resource=DuckLakeResource())]
 
     def get_table_stores(self) -> list[TableStoreSpec]:
+        from phlo_ducklake.resource import DuckLakeResource
+
         return [
             TableStoreSpec(name="ducklake", provider=DuckLakeResource(), support=DUCKLAKE_SUPPORT)
         ]
 
     def get_schema_migrators(self) -> list[SchemaMigrationSpec]:
+        from phlo_ducklake.schema_migrator import DuckLakeSchemaMigrator
+
         return [SchemaMigrationSpec(name="ducklake", provider=DuckLakeSchemaMigrator())]
 
     def get_catalogs(self) -> list[CatalogSpec]:
+        from phlo_ducklake.catalog import DuckLakeCatalog
+
         return [
             CatalogSpec(
                 name="ducklake",
@@ -78,4 +82,6 @@ class DuckLakeResourceProvider(ResourceProviderPlugin):
         ]
 
     def get_catalog_scanners(self) -> list[CatalogScannerSpec]:
+        from phlo_ducklake.catalog import DuckLakeCatalog
+
         return [CatalogScannerSpec(name="ducklake", provider=DuckLakeCatalog())]

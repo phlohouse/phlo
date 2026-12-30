@@ -34,29 +34,59 @@ See Also:
 
 """
 
-from phlo_iceberg.catalog import get_catalog
-from phlo_iceberg.helpers import (
-    identity_partition,
-    maintenance_recommendations,
-    partition_spec,
-    recommend_table_maintenance,
-    table_exists,
-    temporal_partition,
-)
-from phlo_iceberg.plugin import IcebergResourceProvider
-from phlo_iceberg.resource import IcebergResource
-from phlo_iceberg.schema_conversion import SchemaConversionError, pandera_to_iceberg
-from phlo_iceberg.schema_migrator import IcebergSchemaMigrator
-from phlo_iceberg.settings import IcebergSettings, get_settings
-from phlo_iceberg.tables import (
-    append_to_table,
-    ensure_table,
-    expire_snapshots,
-    get_table_schema,
-    get_table_stats,
-    merge_to_table,
-    remove_orphan_files,
-)
+from __future__ import annotations
+
+from importlib import import_module
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from phlo_iceberg.catalog import get_catalog
+    from phlo_iceberg.helpers import (
+        identity_partition,
+        maintenance_recommendations,
+        partition_spec,
+        recommend_table_maintenance,
+        table_exists,
+        temporal_partition,
+    )
+    from phlo_iceberg.plugin import IcebergResourceProvider
+    from phlo_iceberg.resource import IcebergResource
+    from phlo_iceberg.schema_conversion import SchemaConversionError, pandera_to_iceberg
+    from phlo_iceberg.schema_migrator import IcebergSchemaMigrator
+    from phlo_iceberg.settings import IcebergSettings, get_settings
+    from phlo_iceberg.tables import (
+        append_to_table,
+        ensure_table,
+        expire_snapshots,
+        get_table_schema,
+        get_table_stats,
+        merge_to_table,
+        remove_orphan_files,
+    )
+
+_EXPORTS: dict[str, tuple[str, str]] = {
+    "get_catalog": ("phlo_iceberg.catalog", "get_catalog"),
+    "identity_partition": ("phlo_iceberg.helpers", "identity_partition"),
+    "maintenance_recommendations": ("phlo_iceberg.helpers", "maintenance_recommendations"),
+    "partition_spec": ("phlo_iceberg.helpers", "partition_spec"),
+    "recommend_table_maintenance": ("phlo_iceberg.helpers", "recommend_table_maintenance"),
+    "table_exists": ("phlo_iceberg.helpers", "table_exists"),
+    "temporal_partition": ("phlo_iceberg.helpers", "temporal_partition"),
+    "IcebergResourceProvider": ("phlo_iceberg.plugin", "IcebergResourceProvider"),
+    "IcebergResource": ("phlo_iceberg.resource", "IcebergResource"),
+    "SchemaConversionError": ("phlo_iceberg.schema_conversion", "SchemaConversionError"),
+    "pandera_to_iceberg": ("phlo_iceberg.schema_conversion", "pandera_to_iceberg"),
+    "IcebergSchemaMigrator": ("phlo_iceberg.schema_migrator", "IcebergSchemaMigrator"),
+    "IcebergSettings": ("phlo_iceberg.settings", "IcebergSettings"),
+    "get_settings": ("phlo_iceberg.settings", "get_settings"),
+    "append_to_table": ("phlo_iceberg.tables", "append_to_table"),
+    "ensure_table": ("phlo_iceberg.tables", "ensure_table"),
+    "expire_snapshots": ("phlo_iceberg.tables", "expire_snapshots"),
+    "get_table_schema": ("phlo_iceberg.tables", "get_table_schema"),
+    "get_table_stats": ("phlo_iceberg.tables", "get_table_stats"),
+    "merge_to_table": ("phlo_iceberg.tables", "merge_to_table"),
+    "remove_orphan_files": ("phlo_iceberg.tables", "remove_orphan_files"),
+}
 
 __all__ = [
     "append_to_table",
@@ -81,3 +111,17 @@ __all__ = [
     "table_exists",
     "temporal_partition",
 ]
+
+
+def __getattr__(name: str) -> Any:
+    target = _EXPORTS.get(name)
+    if target is None:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module_name, attr_name = target
+    value = getattr(import_module(module_name), attr_name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted([*globals(), *_EXPORTS])

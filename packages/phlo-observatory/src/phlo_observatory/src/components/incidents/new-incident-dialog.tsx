@@ -234,7 +234,8 @@ export function NewIncidentDialog({
                 Pause the schedules of gold tables built from these
               </CheckLine>
               <span className="text-xs text-muted-foreground">
-                If one of these does not work, the incident says so.
+                Schedules start again when it is resolved. If one of these does
+                not work, the incident says so.
               </span>
             </div>
             {error ? <Said tone="bad">{error}</Said> : null}

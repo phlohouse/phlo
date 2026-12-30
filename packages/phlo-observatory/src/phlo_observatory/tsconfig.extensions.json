@@ -3,6 +3,8 @@
   "extends": "./tsconfig.json",
   "include": ["../../../*/observatory_ui/**/*", "src/router.tsx"],
   "compilerOptions": {
+    // Its own file, or it and tsconfig.json would throw away each other's.
+    "tsBuildInfoFile": "./node_modules/.cache/tsc/extensions.tsbuildinfo",
     "types": ["vite/client", "node"],
     "paths": {
       "@/*": ["./src/*"],

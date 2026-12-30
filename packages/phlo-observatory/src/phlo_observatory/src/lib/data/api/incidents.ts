@@ -27,11 +27,11 @@ export const incidentSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        kind: z.enum(['notification', 'pause']),
+        kind: z.enum(['notification', 'pause', 'resume']),
         status: z.enum(['pending', 'delivering', 'delivered', 'failed']),
         attempts: z.number().int(),
         error: z.string().nullable(),
-        /** What a pause is for. Null for a notification. */
+        /** What a pause is for, or what was started again. Null for a notification. */
         schedules: z.array(z.string()).nullable(),
       }),
     )

@@ -157,8 +157,9 @@ export function IncidentDetail({
           zone={zone}
         />
         <Sent
-          effects={incident.effects}
+          incident={incident}
           pending={pending}
+          onStart={() => void run(() => change({ pause_downstream: false }))}
           onRetry={() =>
             void run(() => change({ retry_effects: true }, 'retry-effects'))
           }
@@ -321,16 +322,23 @@ function About({
 }
 
 function Sent({
-  effects,
+  incident,
   pending,
+  onStart,
   onRetry,
 }: {
-  effects: IncidentRecord['effects']
+  incident: IncidentRecord
   pending: boolean
+  onStart: () => void
   onRetry: () => void
 }) {
   const nameOf = useJobName()
+  const { effects } = incident
   if (!effects.length) return null
+  const holds =
+    incident.pause_downstream &&
+    incident.status !== 'resolved' &&
+    effects.some(({ kind, schedules }) => kind === 'pause' && schedules?.length)
   return (
     <SideSection title="What phlo did">
       <Lines label="What phlo did">
@@ -381,6 +389,16 @@ function Sent({
           onClick={onRetry}
         >
           Try again
+        </Button>
+      ) : null}
+      {holds ? (
+        <Button
+          variant="outline"
+          className="self-start"
+          disabled={pending}
+          onClick={onStart}
+        >
+          Start the schedules again
         </Button>
       ) : null}
     </SideSection>

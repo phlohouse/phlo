@@ -17,9 +17,12 @@ import ast
 import json
 import re
 import sys
-from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWLIST = Path(__file__).with_name("phlo_env_reads_allowlist.json")
@@ -130,15 +133,26 @@ def _reads(tree: ast.AST) -> Iterator[str]:
             yield name
 
 
+_SKIP_DIRS = frozenset({"node_modules", ".output", "dist", "__pycache__", ".git"})
+
+
 @cache
 def _files_that_can_read_the_environment() -> tuple[tuple[str, ast.AST], ...]:
     """Parse only files that name an environment reader; parsing all takes ten seconds."""
+    import os
+
     found: list[tuple[str, ast.AST]] = []
     for root in _source_roots():
-        for path in sorted(root.rglob("*.py")):
-            source = path.read_text(encoding="utf-8")
-            if _ENVIRONMENT_READER.search(source):
-                found.append((path.relative_to(ROOT).as_posix(), ast.parse(source)))
+        for current, dirs, files in os.walk(root):
+            dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS)
+            current_path = Path(current)
+            for filename in sorted(files):
+                if not filename.endswith(".py"):
+                    continue
+                path = current_path / filename
+                source = path.read_text(encoding="utf-8")
+                if _ENVIRONMENT_READER.search(source):
+                    found.append((path.relative_to(ROOT).as_posix(), ast.parse(source)))
     return tuple(found)
 
 
