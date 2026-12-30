@@ -6,10 +6,12 @@ from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from urllib.parse import quote
 
+from anyio import to_thread
 from phlo.capabilities.model_providers import ModelTool
 
 from phlo_api.assistant.asking import answer_shape
 from phlo_api.assistant.lookups import LookupRefused, Lookups
+from phlo_api.capability_pages import has_capability_page
 
 # A large screen has room for about this many, and Observatory opens as many as it has room for.
 _MOST = 12
@@ -31,6 +33,7 @@ PAGES: Mapping[str, str] = {
     "branches": "Branches",
     "terminal": "Terminal",
     "runs": "All runs",
+    "checked_first": "Checked first",
     "incidents": "Incidents",
     "jobs": "Jobs and schedules",
     "logs": "Logs",
@@ -46,6 +49,8 @@ PAGES: Mapping[str, str] = {
     "audit_log": "Audit log",
     "settings": "Settings",
 }
+# These are there only when something installed fills them.
+_OF_A_CAPABILITY = frozenset({"branches", "checked_first"})
 _OF_A_TABLE = frozenset({"tables", "models", "map"})
 # What the address of a page can say about how it opens. No values means any words.
 _OF_ONE: Mapping[str, Mapping[str, tuple[str, ...]]] = {
@@ -79,7 +84,6 @@ _OF_ALL: Mapping[str, Mapping[str, tuple[str, ...]]] = {
     "jobs": {"last": ("failed", "worked", "other"), "owner": (), "q": ()},
     "incidents": {"view": ("open", "resolved")},
     "changes": {"show": ("open", "finished")},
-    "branches": {"view": ("references", "wap")},
     "sources": {"tab": ("connected", "add", "upload", "loads", "retained")},
     "metrics": {"view": ("semantic", "drafts")},
     "query": {"sql": ()},
@@ -145,6 +149,8 @@ class Pages:
         page, of = given["page"].strip(), given["of"].strip().strip("`") or None
         if page not in PAGES:
             raise LookupRefused(f"There is no page {page}. There are: {', '.join(PAGES)}.")
+        if page in _OF_A_CAPABILITY and not await to_thread.run_sync(has_capability_page, page):
+            raise LookupRefused(f"This project has no page {PAGES[page]}.")
         of, title = await self._one(page, of) if of else (None, PAGES[page])
         show = _shown(page, of, given["show"])
         if show:

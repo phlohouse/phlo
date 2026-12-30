@@ -4,7 +4,7 @@ This module defines the ExampleObservatoryExtension class, which demonstrates
 the full capabilities of the Observatory extension API including:
 
 - Custom UI routes and navigation items
-- Dashboard slot integrations
+- A slot on the page of a table
 - Extension settings panels with JSON schema validation
 - Static asset serving for bundled JavaScript components
 
@@ -48,8 +48,7 @@ class ExampleObservatoryExtension(ObservatoryExtensionPlugin):
     """Example Observatory extension demonstrating plugin capabilities.
 
     Registers a route at ``/extensions/example``, a sidebar navigation link,
-    dashboard widget slots (after cards and hub stats), and a settings panel
-    with toggle and message configuration.
+    a line on the page of every table, and a settings panel.
 
     Example:
         Extension is auto-discovered and loaded by phlo::
@@ -111,25 +110,20 @@ class ExampleObservatoryExtension(ObservatoryExtensionPlugin):
                     ObservatoryExtensionRoute(
                         path="/extensions/example",
                         module="/example.js",
-                        export="registerRoutes",
+                        export="ExamplePage",
                     )
                 ],
                 nav=[ObservatoryExtensionNavItem(title="Example", to="/extensions/example")],
                 slots=[
                     ObservatoryExtensionSlot(
-                        slot_id="dashboard.after-cards",
+                        slot_id="asset.detail.actions",
                         module="/example.js",
-                        export="registerDashboardSlot",
-                    ),
-                    ObservatoryExtensionSlot(
-                        slot_id="hub.after-stats",
-                        module="/example.js",
-                        export="registerHubSlot",
+                        export="ExampleAction",
                     ),
                 ],
                 settings=[
                     ObservatoryExtensionSettingsPanel(
-                        module="/example.js", export="registerSettings"
+                        module="/example.js", export="ExampleSettings"
                     )
                 ],
             ),

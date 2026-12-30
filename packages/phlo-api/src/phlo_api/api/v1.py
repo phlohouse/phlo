@@ -54,6 +54,7 @@ from phlo_api.api.authorization import (
     role_bridge,
 )
 from phlo_api.api.operation_controls import project_root
+from phlo_api.capability_pages import capability_pages
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -726,6 +727,7 @@ async def v1_environments(request: Request) -> EnvironmentsResponse:
             "promotion_source_environment": source,
             "timezone": project_timezone().key,
             "audited": audit_enabled(),
+            "capability_pages": capability_pages(promotes=source is not None),
         }
     )
 

@@ -751,7 +751,11 @@ function ApprovalPane({
         title="A load is waiting for approval"
         {...steps}
         actions={
-          <Link to="/branches" search={{ env }} className={buttonVariants()}>
+          <Link
+            to="/checked-first"
+            search={{ env }}
+            className={buttonVariants()}
+          >
             Review it
           </Link>
         }

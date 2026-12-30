@@ -43,7 +43,6 @@ When memory or a disk runs short, that is a line under what needs someone.
 | **Notebooks** | Use SQL and Python side by side. You [add them first](../guides/use-notebooks.md) |
 | **Models** | [Change a SQL model](../guides/change-a-model.md), try it on a private copy and put it live |
 | **Changes** | See changes to models that are not live yet. Review one, or undo one that went live |
-| **Branches** | Make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it. **Checked first** has the runs that wait for [approval](write-audit-publish.md). Only a lake has branches |
 | **Terminal** | Type commands on the lakehouse's computer. It is off until you [turn it on](../guides/monitor-and-debug.md#open-a-terminal-in-the-browser) |
 
 On **Query**:
@@ -55,13 +54,16 @@ On **Query**:
 - **What was asked before** has the queries that finished. You see your own SQL there, and only who ran the others.
 - A reload keeps your SQL in that browser tab, until you close the tab. The rows are not kept, so run it again.
 
-**Staging** opens from Branches. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
+**Branches** is there when your catalogue keeps branches, as Nessie does on a lake. On it you make a [branch](../guides/manage-catalog-branches-and-migrations.md) of all tables, compare it and merge it.
+
+**Staging** opens from Branches, once you set up a second environment. It [brings tested code to production](staging-promotions.md), for teams that keep two copies of a project.
 
 ## Runs
 
 | Page | What you do there |
 | --- | --- |
 | **All runs** | See each run, why it failed and its log. Failed runs are grouped by cause, and a load of many days is one line |
+| **Checked first** | See the runs that are [checked before they go live](../concepts/write-audit-publish.md), and approve or reject one that waits. It is there when `wap.enabled` is on |
 | **Incidents** | [Keep track of a problem](../guides/track-an-incident.md) that somebody looks into |
 | **Jobs and schedules** | See what starts by itself and when, and which domain it is for. [Give a job a name](../guides/ask-phlo.md#name-a-job) and say what it does. Start a job now, for a day that you choose, pause its schedule, or [turn it off](../concepts/assets-partitions-and-schedules.md#turn-an-asset-off). **Timeline** shows which jobs ran, or failed, at the same time |
 | **Logs** | Read what every run and service printed, with the unusual lines first |

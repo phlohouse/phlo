@@ -2,6 +2,7 @@
 /** Verifies evidence claims and drilldowns across incident investigation types. */
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { WithBranches } from '@/lib/branches-page.fixture'
 import { IncidentSignals } from './signals'
 import type { ComponentProps } from 'react'
 
@@ -73,6 +74,7 @@ describe('incident investigation signals', () => {
           response: { message: 'Table changed on both branches' },
         })}
       />,
+      { wrapper: WithBranches },
     )
     expect(screen.getByText('Table changed on both branches')).toBeTruthy()
     expect(

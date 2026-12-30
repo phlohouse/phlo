@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog'
 import { Heading } from '@/components/ui/heading'
 import { Button } from '@/components/ui/button'
+import { useCapabilityPage } from '@/lib/capability-pages'
 import { usePanes } from '@/lib/panes/context'
 import { paneIds } from '@/lib/panes/tree'
 import { useCommandPalette } from './command-palette'
@@ -29,9 +30,10 @@ const destinations = {
   l: { to: '/logs', label: 'Logs' },
   i: { to: '/incidents', label: 'Incidents' },
   j: { to: '/jobs', label: 'Jobs and schedules' },
-  b: { to: '/branches', label: 'Branches' },
   s: { to: '/settings', label: 'Settings' },
 } as const
+/** Only where the tables have branches. */
+const branches = { b: { to: '/branches', label: 'Branches' } } as const
 /** Only where there is a model to ask. */
 const ask = { a: { to: '/ask', label: 'Ask phlo, as a page' } } as const
 
@@ -65,11 +67,16 @@ function inPanes(panes: Panes | null, key: string) {
 export function KeyboardShortcuts({ env }: { env: Env }) {
   const navigate = useNavigate()
   const { shows } = useAssistant()
+  const hasBranches = Boolean(useCapabilityPage('branches'))
   const { askBeside } = useCommandPalette()
   const panes = usePanes()
   const places = React.useMemo(
-    () => (shows ? { ...destinations, ...ask } : destinations),
-    [shows],
+    (): Record<string, { to: string; label: string }> => ({
+      ...destinations,
+      ...(hasBranches ? branches : {}),
+      ...(shows ? ask : {}),
+    }),
+    [shows, hasBranches],
   )
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState('')
@@ -80,8 +87,8 @@ export function KeyboardShortcuts({ env }: { env: Env }) {
       return true
     }
     const goTo = (key: string) => {
-      const destination = places[key as keyof typeof places]
-      if (!destination) return false
+      if (!Object.hasOwn(places, key)) return false
+      const destination = places[key]
       void navigate({ to: destination.to, search: { env } })
       return true
     }

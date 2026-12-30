@@ -1,7 +1,7 @@
 # phlo-observatory-example
 
 This package demonstrates a Observatory extension with a route, a
-navigation item, dashboard slots, a settings panel, and a bundled JavaScript
+navigation item, a slot, a settings panel, and a bundled JavaScript
 asset. phlo discovers the extension through the
 `phlo.plugins.observatory` entry point when the package is installed.
 
@@ -14,9 +14,9 @@ manifest:
 uv add phlo-observatory-example
 ```
 
-The current Observatory UI does not load extension manifests. The package
-demonstrates the plugin contract and asset packaging; installing it does not
-add a visible route or navigation item.
+After a restart, Observatory has **Example** under **Data**, a line on the page
+of each table, and a panel in **Settings**. [Observatory pages](../../docs/reference/plugin-api.md#observatory-pages)
+says how it works.
 
 To develop against this repository, install the package in editable mode from
 the repository root:

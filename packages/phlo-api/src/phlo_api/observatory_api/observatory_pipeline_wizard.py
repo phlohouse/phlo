@@ -141,7 +141,7 @@ def list_source_kinds() -> list[dict[str, Any]]:
     authoring provider declares it, so every listed kind can be created.
     """
 
-    from phlo_api.api.v1_branches import tables_have_branches
+    from phlo_api.table_branches import tables_have_branches
 
     providers = _authoring_providers_by_contribution()
     kinds: list[dict[str, Any]] = []

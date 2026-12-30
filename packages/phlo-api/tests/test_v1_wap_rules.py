@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from phlo_nessie.table_branches import NessieBranches
 
 from phlo_api.api import v1_wap
 
@@ -36,7 +37,7 @@ def test_nessie_references_reports_completeness_from_has_more(monkeypatch) -> No
         async def _fake_nessie(method: str, path: str, _p=payload, **kwargs):
             return _p
 
-        monkeypatch.setattr(v1_wap, "_nessie", _fake_nessie)
+        monkeypatch.setattr(NessieBranches, "_ask", staticmethod(_fake_nessie))
         refs, complete = asyncio.run(v1_wap._references())
         assert complete is want_complete
         if want_complete:
@@ -61,7 +62,7 @@ def test_nessie_references_rejects_duplicate_branch_names(monkeypatch) -> None:
             ]
         }
 
-    monkeypatch.setattr(v1_wap, "_nessie", _fake_nessie)
+    monkeypatch.setattr(NessieBranches, "_ask", staticmethod(_fake_nessie))
     refs, complete = asyncio.run(v1_wap._references())
     assert refs == {}
     assert complete is False
@@ -81,7 +82,7 @@ def test_nessie_references_rejects_malformed_rows_and_inconsistent_observation(
         async def _fake(method: str, path: str, _p=bad_payload, **kwargs):
             return _p
 
-        monkeypatch.setattr(v1_wap, "_nessie", _fake)
+        monkeypatch.setattr(NessieBranches, "_ask", staticmethod(_fake))
         refs, complete = asyncio.run(v1_wap._references())
         assert refs == {}
         assert complete is False

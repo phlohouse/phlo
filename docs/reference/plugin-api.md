@@ -143,6 +143,7 @@ Each method returns a list. Write only those that you need.
 | Give assets an object to work with | `get_resources` |
 | Store tables | `get_table_stores` |
 | Keep the list of tables | `get_catalogs`, `get_catalog_scanners` |
+| Keep branches of tables | [`get_catalogs`](#keep-branches-of-tables) |
 | Run queries | `get_query_engines` |
 | Run people's queries safely | `get_read_only_queries` |
 | Run the changes that people write in SQL | `get_sql_writers` |
@@ -334,6 +335,24 @@ A method that fails raises `HostError`, with a `hint` that says what to do. `phl
 
 When the text is wrong, raise `ReportInvalid` with a message for the author. A project uses one renderer.
 
+### Keep branches of tables
+
+A branch is a copy of all tables to work in. A catalogue that has them, such as Nessie, gets Observatory's **Branches** page and the [branch routes](http-api.md) of the API.
+
+Give the provider in your `CatalogSpec` a method `table_branches()`. It returns an object that follows `TableBranches` in `phlo.capabilities.table_branches`:
+
+| Part | Meaning |
+| --- | --- |
+| `title` | What people call the product. Observatory shows it |
+| `actions` | What it can do besides being read: `create`, `delete`, `move`, `update`, `merge` and `compare_columns`. Observatory has no button for the rest, and the API refuses it |
+| `points()`, `point()` | The branches and tags |
+| `history()`, `tables()`, `changes()`, `pin()` | What is on a branch |
+| One method for each action | phlo calls only those that `actions` lists |
+
+A method that cannot answer raises one of the errors in the same module, such as `BranchMoved` when somebody changed the branch meanwhile. The message is for people, so say in it what happened.
+
+The project's table store must also write to a branch: its spec needs `supports_refs=True` in `CapabilitySupport`. A project has one catalogue, so these are always the branches of the selected one.
+
 ### Read workbooks
 
 `get_workbook_readers` returns a `WorkbookReaderSpec`. Its provider is a `WorkbookReader` from [`phlo.capabilities.workbook_readers`](../../src/phlo/capabilities/workbook_readers.py), which reads [workbooks with a shared layout](../guides/load-excel-workbooks.md) for Observatory:
@@ -492,4 +511,54 @@ Some services, such as PostgreSQL, cannot read the files written by their previo
 
 ## Observatory pages
 
-A package can store settings and files for an Observatory page through the API, in the `phlo.plugins.observatory` group. Observatory does not show such pages yet, so do not build one.
+There are two ways to get a page in Observatory.
+
+### Fill a page that is there
+
+Observatory has one page for a capability that several packages can provide. When your package is the selected provider, the page appears and shows your product's name and what it can do. You write no code for a browser.
+
+| Page | It is there when |
+| --- | --- |
+| **Branches** | The catalogue [keeps branches](#keep-branches-of-tables) |
+| **Staging** | The catalogue keeps branches, and one environment feeds another |
+| **Checked first** | `wap.enabled` is on |
+
+To show something that only your product has, add it to the page in a slot. A slot is a named place for a React component:
+
+| Slot | Where | What the component gets |
+| --- | --- | --- |
+| `branches.detail.actions` | Beside the buttons of a branch | `env`, `branch`, `target` |
+| `branches.detail.panels` | Between the checks of a branch and its commits | `env`, `branch`, `target` |
+| `asset.detail.actions` | Beside the buttons of a table | `env`, `asset` |
+
+### Bring a page of your own
+
+A package can also bring a whole page. The page is in the menu while the package is installed, and an administrator can switch it off in **Settings**.
+
+Register an `ObservatoryExtensionPlugin` in the group `phlo.plugins.observatory`. Its `manifest` lists the pages and slots, and its `asset_root` is the folder with their JavaScript:
+
+```python
+ObservatoryExtensionUI(
+    routes=[ObservatoryExtensionRoute(path="/pruning", module="/orchard.js", export="PruningPage")],
+    nav=[ObservatoryExtensionNavItem(title="Pruning", to="/pruning", area="build")],
+    slots=[
+        ObservatoryExtensionSlot(
+            slot_id="branches.detail.actions", module="/orchard.js", export="PruneButton"
+        )
+    ],
+)
+```
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The address of the page. It also gets every address below that one. Observatory's own pages come first, so choose an address that it does not use |
+| `module` | The JavaScript file in `asset_root` |
+| `export` | The React component in that file |
+| `whole_page` | `True` when the component draws its own heading. Otherwise Observatory puts the title above it |
+| `area` | Where the menu shows it: `data`, `build`, `runs` or `lakehouse` |
+
+Observatory lists a page in the menu only when a route has the same address as the menu entry. The component gets `env`, `path` (the part of the address below its own) and `search`. While it runs, `globalThis.__phloReact` is React, and `globalThis.__phloApiFetch(path)` asks the API as the person who is signed in.
+
+Everyone who is signed in can load the page's files, so put no secret in them. Get data from the API, which checks each person's permissions.
+
+[`phlo-observatory-example`](../../packages/phlo-observatory-example/README.md) is a small package that you can copy.

@@ -1,4 +1,4 @@
-"""Environment-scoped Nessie branches for ``/api/v1``."""
+"""Environment-scoped branches of the tables for ``/api/v1``, whichever package keeps them."""
 
 from __future__ import annotations
 
@@ -8,22 +8,25 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass
 from typing import Annotated, Any, Literal
-from urllib.parse import quote
 from uuid import uuid4
 
-import httpx
 from anyio import to_thread
 from fastapi import APIRouter, Header, HTTPException, Query, Request
-from phlo.application.discovery import discover_capabilities
 from phlo.audit.events import AuditEventType, CanonicalAuditEvent
-from phlo.capabilities import get_capability_registry, resolve_capability
 from phlo.capabilities.authentication import AuthPrincipal
 from phlo.capabilities.orchestrator_reads import FEATURE_LAUNCH
+from phlo.capabilities.table_branches import (
+    BranchActionName,
+    BranchCommit,
+    BranchPoint,
+    BranchResult,
+    ColumnChoice,
+    PreparedColumns,
+)
 from phlo.compliance.signatures.types import SignatureMeaning, SignatureRequest
-from phlo.config.env import project_env_value
 from pydantic import Field
 
 from phlo_api.access_sql import project_backend
@@ -41,12 +44,6 @@ from phlo_api.api.operation_controls import (
     shared_operation_controls,
 )
 from phlo_api.api.v1 import _target, _targets
-from phlo_api.branch_schema_comparison import read_schema_comparison
-from phlo_api.branch_schema_resolution import (
-    PreparedSchemaResolutions,
-    prepare_schema_resolutions,
-    verify_schema_resolutions,
-)
 from phlo_api.errors import (
     BackendUnavailableError,
     BadGatewayError,
@@ -54,16 +51,15 @@ from phlo_api.errors import (
     NotFoundError,
     UnprocessableInputError,
 )
-from phlo_api.observatory_api.http_client import backend_client
 from phlo_api.orchestrator_reads import active_read_model, require_feature
 from phlo_api.orchestrator_reads import call as orchestrator_call
 from phlo_api.settings import get_deployment_settings, get_process_settings
+from phlo_api.table_branches import branch_point, project_branches, require_branches, told
 from phlo_api.v1_contract import Environment, EnvironmentTarget, WireModel
 
 router = APIRouter(tags=["v1 branches"])
 
 _REFERENCE_LIMIT = 500
-_HISTORY_PAGE_SIZE = 100
 _HISTORY_LIMIT = 2_000
 _CHECK_POLL_SECONDS = 1
 _CHECK_TIMEOUT_SECONDS = 300
@@ -79,13 +75,16 @@ class BranchReference(WireModel):
     hash: str
     protected: bool
 
+    def point(self) -> BranchPoint:
+        return BranchPoint(self.name, self.hash, self.type)
+
 
 class BranchReferencePage(WireModel):
     env: Environment
     items: list[BranchReference]
 
 
-class BranchCommit(WireModel):
+class BranchCommitView(WireModel):
     hash: str
     parent_hashes: list[str]
     message: str | None
@@ -97,7 +96,7 @@ class BranchCommit(WireModel):
 class BranchCommitPage(WireModel):
     env: Environment
     branch: str
-    items: list[BranchCommit]
+    items: list[BranchCommitView]
     next_cursor: str | None
 
 
@@ -221,80 +220,6 @@ class BranchActionResult(WireModel):
     details: dict[str, Any]
 
 
-def tables_have_branches() -> bool:
-    """Whether the project's table store writes to branches; without them there is one live copy."""
-    if not get_capability_registry().list("table_store"):
-        discover_capabilities()
-    store = resolve_capability("table_store")
-    return store is None or store.support.supports_refs
-
-
-def _require_table_branches() -> None:
-    """Refuse a branch that no table would be on, which a running Nessie would still create."""
-    if not tables_have_branches():
-        raise UnprocessableInputError(
-            "This project's tables have no branches: its table store keeps one live copy."
-        )
-
-
-def _base_url() -> str:
-    configured = project_env_value("NESSIE_URL")
-    if not configured:
-        raise BackendUnavailableError("Nessie is unavailable.")
-    base = configured.rstrip("/")
-    for suffix in ("/api/v1", "/api/v2"):
-        if base.endswith(suffix):
-            base = base[: -len(suffix)]
-            break
-    return base
-
-
-async def _nessie(
-    method: str,
-    path: str,
-    *,
-    params: dict[str, str | int | bool] | None = None,
-    body: dict[str, Any] | None = None,
-    allow_not_found: bool = False,
-) -> dict[str, Any] | list[Any] | None:
-    try:
-        async with backend_client() as client:
-            response = await client.request(
-                method,
-                f"{_base_url()}{path}",
-                params=params,
-                json=body,
-                timeout=20.0,
-            )
-    except (httpx.HTTPError, OSError) as exc:
-        raise BackendUnavailableError("Nessie is unavailable.") from exc
-    if allow_not_found and response.status_code == 404:
-        return None
-    if response.status_code == 404:
-        raise NotFoundError("Nessie reference was not found.")
-    if response.status_code in {409, 412}:
-        raise HTTPException(status_code=409, detail="Nessie reference changed; reload and retry.")
-    if response.status_code >= 500:
-        raise BackendUnavailableError("Nessie is unavailable.")
-    if response.is_error:
-        raise HTTPException(status_code=422, detail="Nessie rejected the branch operation.")
-    if response.status_code == 204 or not response.content:
-        return {}
-    try:
-        payload = response.json()
-    except ValueError as exc:
-        raise BadGatewayError("Nessie returned invalid JSON.") from exc
-    if isinstance(payload, (dict, list)):
-        return payload
-    raise BadGatewayError("Nessie returned an invalid response.")
-
-
-def _object(value: Any, message: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise BadGatewayError(message)
-    return value
-
-
 def _scope_ref(name: str, env: Environment, target: EnvironmentTarget) -> bool:
     return name == target.nessie_ref or name.startswith(f"{env}-")
 
@@ -308,8 +233,9 @@ def _validate_name(name: str, env: Environment) -> str:
     return name
 
 
-def _require_branch_actions() -> None:
-    _require_table_branches()
+def require_branch_action(action: BranchActionName | None = None) -> None:
+    """Refuse a change that this project, or whoever keeps its branches, cannot make."""
+    require_branches(action)
     settings = get_deployment_settings()
     if (
         shared_operation_controls() is None
@@ -318,28 +244,15 @@ def _require_branch_actions() -> None:
         raise BackendUnavailableError("Environment-pinned branch actions are not enabled.")
 
 
-async def _reference(name: str) -> dict[str, Any] | None:
-    value = await _nessie("GET", f"/api/v1/trees/tree/{quote(name, safe='')}", allow_not_found=True)
-    return value if isinstance(value, dict) else None
-
-
 def _reference_view(
-    raw: dict[str, Any], env: Environment, target: EnvironmentTarget
+    point: BranchPoint, env: Environment, target: EnvironmentTarget
 ) -> BranchReference:
-    name, ref_type, head_hash = raw.get("name"), raw.get("type"), raw.get("hash")
-    if (
-        not isinstance(name, str)
-        or ref_type not in {"BRANCH", "TAG"}
-        or not isinstance(head_hash, str)
-        or not head_hash
-    ):
-        raise BadGatewayError("Nessie returned an invalid reference.")
     return BranchReference(
         env=env,
-        name=name,
-        type=ref_type,
-        hash=head_hash,
-        protected=name == target.nessie_ref,
+        name=point.name,
+        type=point.kind,
+        hash=point.revision,
+        protected=point.name == target.nessie_ref,
     )
 
 
@@ -348,99 +261,27 @@ async def _scoped_reference(
 ) -> BranchReference:
     if not _scope_ref(name, env, target):
         raise NotFoundError("Reference was not found in the selected environment.")
-    raw = await _reference(name)
-    if raw is None:
+    point = await branch_point(name)
+    if point is None:
         raise NotFoundError("Reference was not found in the selected environment.")
-    result = _reference_view(raw, env, target)
-    if result.name != name:
-        raise BadGatewayError("Nessie returned a different reference than requested.")
+    result = _reference_view(point, env, target)
     if branch_only and result.type != "BRANCH":
         raise HTTPException(status_code=422, detail="The selected ref is not a branch.")
     return result
 
 
-def _author(meta: dict[str, Any]) -> str | None:
-    """Who made a commit. Nessie's second API gives a list, and its first one name."""
-    authors = meta.get("authors")
-    first = authors[0] if isinstance(authors, list) and authors else meta.get("author")
-    return first if isinstance(first, str) and first else None
-
-
-async def _history(name: str, head_hash: str, *, limit: int) -> list[BranchCommit]:
-    cursor: str | None = None
-    items: list[BranchCommit] = []
-    seen_cursors: set[str] = set()
-    seen_hashes: set[str] = set()
-    while len(items) < limit:
-        params: dict[str, str | int] = {
-            "max-records": min(_HISTORY_PAGE_SIZE, limit - len(items)),
-            "fetch": "ALL",
-        }
-        if cursor is not None:
-            params["page-token"] = cursor
-        value = await _nessie(
-            "GET",
-            f"/api/v2/trees/{quote(name, safe='')}@{quote(head_hash, safe='')}/history",
-            params=params,
-        )
-        payload = _object(value, "Nessie returned invalid commit history.")
-        rows = payload.get("logEntries")
-        if not isinstance(rows, list) or len(rows) > _HISTORY_PAGE_SIZE:
-            raise BadGatewayError("Nessie returned invalid commit history.")
-        for row in rows:
-            entry = _object(row, "Nessie returned invalid commit history.")
-            meta = _object(entry.get("commitMeta"), "Nessie returned invalid commit metadata.")
-            commit_hash = meta.get("hash")
-            if not isinstance(commit_hash, str) or not commit_hash or commit_hash in seen_hashes:
-                raise BadGatewayError("Nessie returned invalid commit metadata.")
-            seen_hashes.add(commit_hash)
-            parents = meta.get("parentCommitHashes")
-            if parents is None:
-                parent = entry.get("parentCommitHash")
-                parents = [parent] if isinstance(parent, str) and parent else []
-            if not isinstance(parents, list) or not all(
-                isinstance(parent, str) for parent in parents
-            ):
-                raise BadGatewayError("Nessie returned invalid commit ancestry.")
-            items.append(
-                BranchCommit(
-                    hash=commit_hash,
-                    parent_hashes=parents,
-                    message=meta.get("message") if isinstance(meta.get("message"), str) else None,
-                    author=_author(meta),
-                    committer=meta.get("committer")
-                    if isinstance(meta.get("committer"), str)
-                    else None,
-                    committed_at=meta.get("commitTime")
-                    if isinstance(meta.get("commitTime"), str)
-                    else None,
-                )
-            )
-            if len(items) >= limit:
-                break
-        if not payload.get("hasMore"):
-            return items
-        next_cursor = payload.get("token")
-        if (
-            not isinstance(next_cursor, str)
-            or not next_cursor
-            or len(next_cursor) > 4096
-            or next_cursor in seen_cursors
-        ):
-            raise BadGatewayError("Nessie returned an invalid commit cursor.")
-        seen_cursors.add(next_cursor)
-        cursor = next_cursor
-    return items
+async def _history(at: BranchReference) -> Sequence[BranchCommit]:
+    return await told(require_branches().history(at.point(), limit=_HISTORY_LIMIT))
 
 
 def _commit_page(
-    items: list[BranchCommit],
+    items: Sequence[BranchCommit],
     *,
     after: str | None,
     limit: int,
     env: Environment,
     branch: BranchReference,
-) -> tuple[list[BranchCommit], str | None]:
+) -> tuple[Sequence[BranchCommit], str | None]:
     start = 0
     if after is not None:
         try:
@@ -458,7 +299,7 @@ def _commit_page(
             raise HTTPException(
                 status_code=400, detail="Commit cursor is stale or invalid."
             ) from exc
-        positions = [index for index, item in enumerate(items) if item.hash == cursor_hash]
+        positions = [index for index, item in enumerate(items) if item.revision == cursor_hash]
         if len(positions) != 1:
             raise HTTPException(status_code=400, detail="Commit cursor is stale or invalid.")
         start = positions[0] + 1
@@ -469,7 +310,7 @@ def _commit_page(
             "env": env,
             "branch": branch.name,
             "head": branch.hash,
-            "after": page[-1].hash,
+            "after": page[-1].revision,
         }
         next_cursor = (
             base64.urlsafe_b64encode(json.dumps(cursor, separators=(",", ":")).encode())
@@ -486,58 +327,25 @@ async def _diff(source: BranchReference, target: BranchReference, env: Environme
     tables would look like changes of the branch.
     """
     split = (await _comparison(source, target, env)).merge_base
-    name, base = (source.name, split) if split else (target.name, target.hash)
-    value = await _nessie(
-        "GET",
-        f"/api/v2/trees/{quote(source.name, safe='')}@{quote(source.hash, safe='')}/diff/{quote(name, safe='')}@{quote(base, safe='')}",
-        params={"max-records": _REFERENCE_LIMIT + 1},
-    )
-    payload = _object(value, "Nessie returned invalid branch differences.")
-    rows = payload.get("diffs")
-    if not isinstance(rows, list):
-        raise BadGatewayError("Nessie returned invalid branch differences.")
-    changes: list[BranchChange] = []
-    for row in rows[:_REFERENCE_LIMIT]:
-        item = _object(row, "Nessie returned an invalid branch difference.")
-        key = _object(item.get("key"), "Nessie returned an invalid branch key.")
-        elements = key.get("elements")
-        if (
-            not isinstance(elements, list)
-            or not elements
-            or not all(isinstance(part, str) and part for part in elements)
-        ):
-            raise BadGatewayError("Nessie returned an invalid branch key.")
-        # Nessie's "from" side is the source branch. The status says what the
-        # source changes on the target: a table only the source has is added.
-        on_source, on_target = item.get("from"), item.get("to")
-        status: Literal["added", "modified", "deleted"] = (
-            "added" if on_target is None else "deleted" if on_source is None else "modified"
-        )
-        changes.append(
-            BranchChange(
-                key=".".join(elements),
-                status=status,
-                from_content_id=_content_id(on_source),
-                to_content_id=_content_id(on_target),
-            )
-        )
+    since = BranchPoint(source.name, split) if split else target.point()
+    changes = await told(require_branches().changes(source.point(), since, limit=_REFERENCE_LIMIT))
     return BranchDiff(
         env=env,
         source=source.name,
         target=target.name,
         source_hash=source.hash,
         target_hash=target.hash,
-        items=changes,
-        truncated=len(rows) > _REFERENCE_LIMIT or bool(payload.get("hasMore")),
+        items=[
+            BranchChange(
+                key=item.name,
+                status=item.status,
+                from_content_id=item.source_id,
+                to_content_id=item.target_id,
+            )
+            for item in changes.items
+        ],
+        truncated=not changes.complete,
     )
-
-
-def _content_id(value: Any) -> str | None:
-    if value is None:
-        return None
-    content = _object(value, "Nessie returned invalid content metadata.")
-    identity = content.get("id")
-    return identity if isinstance(identity, str) else None
 
 
 async def _requires_independent_review(
@@ -636,32 +444,29 @@ class _Split:
     merged: bool
 
 
-def _split(source: list[BranchCommit], target: list[BranchCommit]) -> _Split | None:
+def _split(source: Sequence[BranchCommit], target: Sequence[BranchCommit]) -> _Split | None:
     """Find where a branch split off, or where the target last merged it.
 
     A merge is one commit on the target. It names the branch commit that it took
     as a further parent, and the branch keeps its own history.
     """
-    own = {commit.hash: index for index, commit in enumerate(target)}
+    own = {commit.revision: index for index, commit in enumerate(target)}
     merges: dict[str, int] = {}
     for index, commit in enumerate(target):
-        for parent in commit.parent_hashes[1:]:
+        for parent in commit.parents[1:]:
             merges.setdefault(parent, index)
     for ahead, commit in enumerate(source):
-        if commit.hash in own:
-            return _Split(ahead, own[commit.hash], merged=False)
-        if commit.hash in merges:
-            return _Split(ahead, merges[commit.hash], merged=True)
+        if commit.revision in own:
+            return _Split(ahead, own[commit.revision], merged=False)
+        if commit.revision in merges:
+            return _Split(ahead, merges[commit.revision], merged=True)
     return None
 
 
 async def _comparison(
     source: BranchReference, target: BranchReference, env: Environment
 ) -> BranchComparison:
-    left, right = await asyncio.gather(
-        _history(source.name, source.hash, limit=_HISTORY_LIMIT),
-        _history(target.name, target.hash, limit=_HISTORY_LIMIT),
-    )
+    left, right = await asyncio.gather(_history(source), _history(target))
     split = _split(left, right)
     if split is None:
         return BranchComparison(
@@ -682,7 +487,7 @@ async def _comparison(
         target=target.name,
         source_hash=source.hash,
         target_hash=target.hash,
-        merge_base=left[split.ahead].hash,
+        merge_base=left[split.ahead].revision,
         ahead=split.ahead,
         behind=split.behind,
         merged=split.merged,
@@ -1063,41 +868,6 @@ def _check_result(checks: list[BranchCheck]) -> dict[str, Any]:
     }
 
 
-async def _merge_payload(
-    *,
-    source: BranchReference,
-    target: BranchReference,
-    message: str,
-    dry_run: bool,
-    key_merge_modes: tuple[dict[str, Any], ...] = (),
-    authors: tuple[str, ...] = (),
-    properties: dict[str, str] | None = None,
-) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "fromRefName": source.name,
-        "fromHash": source.hash,
-        "message": message,
-        "isDryRun": dry_run,
-        "isReturnConflictAsResult": True,
-        "isFetchAdditionalInfo": True,
-    }
-    if authors or properties:
-        # Record who merged, and under which signature, on the merge commit.
-        body["commitMeta"] = {
-            "message": message,
-            "authors": list(authors),
-            "properties": dict(properties or {}),
-        }
-    if key_merge_modes:
-        body["keyMergeModes"] = list(key_merge_modes)
-    response = await _nessie(
-        "POST",
-        f"/api/v2/trees/{quote(target.name, safe='')}@{quote(target.hash, safe='')}/history/merge",
-        body=body,
-    )
-    return _object(response, "Nessie returned an invalid trial merge result.")
-
-
 def _merge_properties(payload: BranchMerge) -> dict[str, str]:
     """Provenance kept on a signed merge commit: signature, reviewer and incident."""
     properties = {"phlo.signature_id": payload.signature_id}
@@ -1106,28 +876,6 @@ def _merge_properties(payload: BranchMerge) -> dict[str, str]:
     if payload.incident_id:
         properties["phlo.incident_id"] = payload.incident_id
     return properties
-
-
-def _merge_conflict_keys(trial: dict[str, Any]) -> list[str]:
-    details = trial.get("details")
-    if not isinstance(details, list):
-        return []
-    keys: set[str] = set()
-    for item in details:
-        if not isinstance(item, dict) or not isinstance(item.get("conflict"), dict):
-            continue
-        conflict = item["conflict"]
-        key = conflict.get("key", item.get("key"))
-        key_object = key if isinstance(key, dict) else {}
-        elements = key_object.get("elements")
-        if (
-            not isinstance(elements, list)
-            or not elements
-            or not all(isinstance(part, str) and part for part in elements)
-        ):
-            raise BadGatewayError("Nessie returned an invalid merge conflict key.")
-        keys.add(".".join(elements))
-    return sorted(keys)
 
 
 def _decision_signature_version(
@@ -1152,17 +900,49 @@ def _decision_signature_version(
     return f"{base}:schema:{digest}"
 
 
-async def _trial_merge_with_resolutions(
+def _column_choices(
+    decisions: Sequence[Any],
+    tables: Sequence[str],
+    *,
+    env: Environment,
+    source: BranchReference,
+    target: BranchReference,
+) -> list[ColumnChoice]:
+    """What people decided about each table that both sides changed, for exactly these heads."""
+    if {decision.table_key for decision in decisions} - set(tables):
+        raise UnprocessableInputError("Schema decisions contain an unrequested table key.")
+    here = (env, source.name, target.name, source.hash, target.hash)
+    choices = []
+    for table in tables:
+        made = [decision for decision in decisions if decision.table_key == table]
+        if len(made) != 1:
+            raise UnprocessableInputError(f"Exactly one schema decision is required for {table}.")
+        [decision] = made
+        if here != (
+            decision.env,
+            decision.source_ref,
+            decision.target_ref,
+            decision.source_hash,
+            decision.target_hash,
+        ):
+            raise ConflictError(f"Schema decision is stale or unbound for {table}.")
+        choices.append(ColumnChoice(table, decision.columns))
+    return choices
+
+
+async def _trial_merge(
     *,
     incident_id: str | None,
     env: Environment,
     source: BranchReference,
     target: BranchReference,
     message: str,
-) -> tuple[dict[str, Any], PreparedSchemaResolutions | None, list[Any]]:
-    trial = await _merge_payload(source=source, target=target, message=message, dry_run=True)
-    conflict_keys = _merge_conflict_keys(trial)
-    if not conflict_keys or incident_id is None:
+) -> tuple[BranchResult, PreparedColumns | None, list[Any]]:
+    """Try the merge, with the columns that people chose in the incident about it."""
+    branches = require_branches()
+    left, right = source.point(), target.point()
+    trial = await told(branches.merge(left, right, message=message, only_try=True))
+    if not trial.conflicts or incident_id is None or "compare_columns" not in branches.actions:
         return trial, None, []
     from phlo_api import incidents
 
@@ -1175,27 +955,15 @@ async def _trial_merge_with_resolutions(
         source.hash,
         target.hash,
     )
-    prepared = await prepare_schema_resolutions(
-        env=env,
-        source_ref=source.name,
-        target_ref=target.name,
-        source_hash=source.hash,
-        target_hash=target.hash,
-        requested_keys=conflict_keys,
-        decisions=decisions,
-        nessie_request=_nessie,
-    )
+    choices = _column_choices(decisions, trial.conflicts, env=env, source=source, target=target)
+    columns = await told(branches.prepare_columns(left, right, choices))
     try:
-        trial = await _merge_payload(
-            source=source,
-            target=target,
-            message=message,
-            dry_run=True,
-            key_merge_modes=prepared.key_merge_modes,
+        trial = await told(
+            branches.merge(left, right, message=message, only_try=True, columns=columns)
         )
-        return trial, prepared, decisions
+        return trial, columns, decisions
     except BaseException:
-        await prepared.cleanup(_nessie)
+        await told(columns.close())
         raise
 
 
@@ -1204,19 +972,13 @@ async def v1_branch_refs(request: Request, env: Environment = Query()) -> Branch
     """List every branch and tag that the catalogue knows."""
     target = _target(request, env)
     require_scope(request, "lakehouse:read")
-    if not tables_have_branches():
+    branches = project_branches()
+    if branches is None:
         return BranchReferencePage(env=env, items=[])
-    value = await _nessie("GET", "/api/v1/trees", params={"fetch": "ALL"})
-    payload = _object(value, "Nessie returned an invalid reference list.")
-    rows = payload.get("references")
-    if not isinstance(rows, list) or len(rows) > 10_000:
-        raise BadGatewayError("Nessie returned an invalid reference list.")
     items = [
-        _reference_view(_object(row, "Nessie returned an invalid reference."), env, target)
-        for row in rows
-        if isinstance(row, dict)
-        and isinstance(row.get("name"), str)
-        and _scope_ref(row["name"], env, target)
+        _reference_view(point, env, target)
+        for point in (await told(branches.points())).items
+        if _scope_ref(point.name, env, target)
     ]
     if len(items) > _REFERENCE_LIMIT:
         raise BackendUnavailableError("Environment ref inventory exceeds the supported page limit.")
@@ -1237,8 +999,20 @@ async def v1_branch_commits(
     target = _target(request, env, allowed_query=frozenset({"env", "limit", "after"}))
     require_scope(request, "lakehouse:read")
     branch = await _scoped_reference(branch_name, env, target, branch_only=True)
-    history = await _history(branch.name, branch.hash, limit=_HISTORY_LIMIT)
-    items, next_cursor = _commit_page(history, after=after, limit=limit, env=env, branch=branch)
+    page, next_cursor = _commit_page(
+        await _history(branch), after=after, limit=limit, env=env, branch=branch
+    )
+    items = [
+        BranchCommitView(
+            hash=commit.revision,
+            parent_hashes=list(commit.parents),
+            message=commit.message,
+            author=commit.author,
+            committer=commit.committer,
+            committed_at=commit.committed_at,
+        )
+        for commit in page
+    ]
     return BranchCommitPage(env=env, branch=branch.name, items=items, next_cursor=next_cursor)
 
 
@@ -1252,7 +1026,6 @@ async def v1_branch_diff(
     """List the tables that a branch changed since it split off from another."""
     target = _target(request, env, allowed_query=frozenset({"env", "target"}))
     require_scope(request, "lakehouse:read")
-    _require_table_branches()
     source = await _scoped_reference(branch_name, env, target, branch_only=True)
     target_branch = await _scoped_reference(target_ref, env, target, branch_only=True)
     return await _diff(source, target_branch, env)
@@ -1287,19 +1060,11 @@ async def v1_branch_schema_diff(
     target = await _scoped_reference(target_ref, env, configured, branch_only=True)
     if source.hash != source_hash or target.hash != target_hash:
         raise ConflictError("Branch heads changed. Refresh the comparison before choosing columns.")
-    try:
-        columns = await read_schema_comparison(
-            source=source.name,
-            target=target.name,
-            source_hash=source.hash,
-            target_hash=target.hash,
-            key=table_key,
-            nessie_request=_nessie,
+    columns = await told(
+        require_branches("compare_columns").compare_columns(
+            source.point(), target.point(), table_key
         )
-    except TimeoutError as exc:
-        raise BackendUnavailableError(
-            "Branch schema comparison exceeded the read time budget."
-        ) from exc
+    )
     return BranchSchemaComparison(
         env=env,
         source=source.name,
@@ -1307,7 +1072,7 @@ async def v1_branch_schema_diff(
         source_hash=source.hash,
         target_hash=target.hash,
         table_key=table_key,
-        columns=[BranchSchemaColumn.model_validate(column) for column in columns],
+        columns=[BranchSchemaColumn.model_validate(asdict(column)) for column in columns],
     )
 
 
@@ -1352,7 +1117,7 @@ async def v1_branch_create(
 ) -> BranchActionResult:
     """Make a branch of the tables."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action("create")
     enforce_rate_limit(auth["subject"], "v1_branch_create")
     key = _require_action_key(idempotency_key)
     target_config = _target(request, env)
@@ -1365,15 +1130,10 @@ async def v1_branch_create(
 
     async def execute() -> dict[str, Any]:
         with before_change():
-            if await _reference(name) is not None:
+            if await branch_point(name) is not None:
                 raise MutationDeferred(status_code=409, detail="Branch already exists.")
             source = await _scoped_reference(from_ref, env, target_config)
-        await _nessie(
-            "POST",
-            "/api/v1/trees/tree",
-            body={"name": name, "type": "BRANCH", "hash": source.hash},
-        )
-        created = await _scoped_reference(name, env, target_config, branch_only=True)
+        created = await told(require_branches().create(name, source.point()))
         return {
             "env": env,
             "operation": operation,
@@ -1382,7 +1142,7 @@ async def v1_branch_create(
             "status": "succeeded",
             "source_hash": source.hash,
             "target_hash": None,
-            "resulting_hash": created.hash,
+            "resulting_hash": created.revision,
             "details": {"created_from": source.name},
         }
 
@@ -1415,7 +1175,7 @@ async def v1_branch_delete(
 ) -> BranchActionResult:
     """Delete a branch."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action("delete")
     enforce_rate_limit(auth["subject"], "v1_branch_delete")
     key = _require_action_key(idempotency_key)
     target_config = _target(request, env)
@@ -1434,13 +1194,7 @@ async def v1_branch_delete(
                 raise MutationDeferred(
                     status_code=409, detail="Branch head changed; reload and retry."
                 )
-        await _nessie(
-            "DELETE",
-            f"/api/v1/trees/branch/{quote(branch.name, safe='')}",
-            params={"expectedHash": branch.hash},
-        )
-        if await _reference(branch.name) is not None:
-            raise BackendUnavailableError("Nessie did not confirm the branch deletion.")
+        await told(require_branches().delete(branch.point()))
         return {
             "env": env,
             "operation": operation,
@@ -1482,7 +1236,7 @@ async def v1_branch_rebase(
 ) -> BranchActionResult:
     """Bring a branch up to date with another."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action("update")
     enforce_rate_limit(auth["subject"], "v1_branch_rebase")
     key = _require_action_key(idempotency_key)
     target_config = _target(request, env)
@@ -1508,108 +1262,60 @@ async def v1_branch_rebase(
                     status_code=409, detail="Branch head changed; reload and retry."
                 )
             source_history, target_history = await asyncio.gather(
-                _history(source.name, source.hash, limit=_HISTORY_LIMIT),
-                _history(target.name, target.hash, limit=_HISTORY_LIMIT),
+                _history(source), _history(target)
             )
             split = _split(source_history, target_history)
             if split is None:
                 raise MutationDeferred(
                     status_code=409, detail="Branches have no known common ancestor."
                 )
-            source_ahead = split.ahead
-        if not source_ahead:
-            await _nessie(
-                "PUT",
-                f"/api/v1/trees/branch/{quote(source.name, safe='')}",
-                params={"expectedHash": source.hash},
-                body={"name": source.name, "type": "BRANCH", "hash": target.hash},
-            )
-            rebased = await _scoped_reference(source.name, env, target_config, branch_only=True)
+        said = {
+            "env": env,
+            "operation": operation,
+            "branch": source.name,
+            "target": target.name,
+            "status": "succeeded",
+            "source_hash": source.hash,
+            "target_hash": target.hash,
+        }
+        branches = require_branches()
+        if not split.ahead:
+            await told(branches.move(source.point(), target.hash))
             return {
-                "env": env,
-                "operation": operation,
-                "branch": source.name,
-                "target": target.name,
-                "status": "succeeded",
-                "source_hash": source.hash,
-                "target_hash": target.hash,
-                "resulting_hash": rebased.hash,
+                **said,
+                "resulting_hash": target.hash,
                 "details": {"mode": "fast_forward", "merge_base": source.hash},
             }
-        commits_to_replay = [item.hash for item in reversed(source_history[:source_ahead])]
-        temporary_name = f"{env}-rebase-{uuid4().hex}"
-        await _nessie(
-            "POST",
-            "/api/v1/trees/tree",
-            body={"name": temporary_name, "type": "BRANCH", "hash": target.hash},
-        )
-        transplant_body = {
-            "fromRefName": source.name,
-            "hashesToTransplant": commits_to_replay,
-            "isDryRun": False,
-            "isReturnConflictAsResult": True,
-            "isFetchAdditionalInfo": True,
-        }
-        transplant_path = (
-            f"/api/v2/trees/{quote(temporary_name, safe='')}@{quote(target.hash, safe='')}"
-            "/history/transplant"
-        )
-        try:
-            # Nessie 0.108 dry runs misreport create-then-update transplants. Replay on
-            # the isolated ref instead; neither user branch changes until source CAS.
-            applied = _object(
-                await _nessie("POST", transplant_path, body=transplant_body),
-                "Nessie returned an invalid rebase result.",
+        replayed = [commit.revision for commit in reversed(source_history[: split.ahead])]
+        result = await told(
+            branches.update(
+                source.point(),
+                target.point(),
+                revisions=replayed,
+                scratch=f"{env}-rebase-{uuid4().hex}",
             )
-            result_hash = applied.get("resultantTargetHash")
-            if applied.get("wasSuccessful") is not True or applied.get("wasApplied") is not True:
-                return {
-                    "env": env,
-                    "operation": operation,
-                    "branch": source.name,
-                    "target": target.name,
-                    "status": "conflict",
-                    "source_hash": source.hash,
-                    "target_hash": target.hash,
-                    "resulting_hash": None,
-                    "details": {"mode": "transplant", "result": applied},
-                }
-            if not isinstance(result_hash, str) or not result_hash:
-                raise BadGatewayError("Nessie rebase response omitted its resulting hash.")
-            await _nessie(
-                "PUT",
-                f"/api/v1/trees/branch/{quote(source.name, safe='')}",
-                params={"expectedHash": source.hash},
-                body={"name": source.name, "type": "BRANCH", "hash": result_hash},
-            )
-            rebased = await _scoped_reference(source.name, env, target_config, branch_only=True)
-            if rebased.hash != result_hash:
-                raise BackendUnavailableError("Nessie did not confirm the rebased branch head.")
+        )
+        if not (result.succeeded and result.applied):
             return {
-                "env": env,
-                "operation": operation,
-                "branch": source.name,
-                "target": target.name,
-                "status": "succeeded",
-                "source_hash": source.hash,
-                "target_hash": target.hash,
-                "resulting_hash": rebased.hash,
+                **said,
+                "status": "conflict",
+                "resulting_hash": None,
                 "details": {
                     "mode": "transplant",
-                    "merge_base": source_history[source_ahead].hash,
-                    "transplanted_commits": commits_to_replay,
-                    "result": applied,
-                    "temporary_ref_removed": True,
+                    "conflicts": list(result.conflicts),
+                    "result": dict(result.report),
                 },
             }
-        finally:
-            temporary = await _reference(temporary_name)
-            if temporary is not None:
-                await _nessie(
-                    "DELETE",
-                    f"/api/v1/trees/branch/{quote(temporary_name, safe='')}",
-                    params={"expectedHash": temporary["hash"]},
-                )
+        return {
+            **said,
+            "resulting_hash": result.revision,
+            "details": {
+                "mode": "transplant",
+                "merge_base": source_history[split.ahead].revision,
+                "transplanted_commits": replayed,
+                "result": dict(result.report),
+            },
+        }
 
     outcome = await replay_or_execute_async(
         idempotency_key=key,
@@ -1640,7 +1346,7 @@ async def v1_branch_checks(
 ) -> BranchCheckPage:
     """Run the quality checks on a branch."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action()
     enforce_rate_limit(auth["subject"], "v1_branch_checks")
     key = _require_action_key(idempotency_key)
     target = _target(request, env)
@@ -1692,7 +1398,7 @@ async def v1_branch_trial_merge(
 ) -> BranchActionResult:
     """Check whether a merge would work, without merging."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action("merge")
     enforce_rate_limit(auth["subject"], "v1_branch_trial_merge")
     key = _require_action_key(idempotency_key)
     target_config = _target(request, env)
@@ -1727,7 +1433,7 @@ async def v1_branch_trial_merge(
                 "details": {"checks": [item.model_dump(mode="json") for item in checks]},
             }
         with before_change():
-            trial, prepared, decisions = await _trial_merge_with_resolutions(
+            trial, columns, decisions = await _trial_merge(
                 incident_id=payload.incident_id,
                 env=env,
                 source=source,
@@ -1735,8 +1441,7 @@ async def v1_branch_trial_merge(
                 message=payload.message,
             )
             try:
-                conflicts = _merge_conflict_keys(trial)
-                success = trial.get("wasSuccessful") is True and not conflicts
+                success = trial.succeeded and not trial.conflicts
                 return {
                     "env": env,
                     "operation": operation,
@@ -1748,8 +1453,8 @@ async def v1_branch_trial_merge(
                     "resulting_hash": None,
                     "details": {
                         "checks": [item.model_dump(mode="json") for item in checks],
-                        "trial_merge": trial,
-                        "conflicts": conflicts,
+                        "trial_merge": dict(trial.report),
+                        "conflicts": list(trial.conflicts),
                         "schema_decision_ids": [item.id for item in decisions],
                         "signature_target_version": _decision_signature_version(
                             source, target, decisions
@@ -1757,8 +1462,8 @@ async def v1_branch_trial_merge(
                     },
                 }
             finally:
-                if prepared is not None:
-                    await prepared.cleanup(_nessie)
+                if columns is not None:
+                    await told(columns.close())
 
     outcome = await replay_or_execute_async(
         idempotency_key=key,
@@ -1791,7 +1496,7 @@ async def v1_branch_merge(
 ) -> BranchActionResult:
     """Merge a branch into another."""
     auth = require_scope(request, "lakehouse:operate")
-    _require_branch_actions()
+    require_branch_action("merge")
     enforce_rate_limit(auth["subject"], "v1_branch_merge")
     key = _require_action_key(idempotency_key)
     target_config = _target(request, env)
@@ -1840,7 +1545,7 @@ async def v1_branch_merge(
                 "details": {"checks": [item.model_dump(mode="json") for item in checks]},
             }
         with before_change():
-            trial, prepared, decisions = await _trial_merge_with_resolutions(
+            trial, columns, decisions = await _trial_merge(
                 incident_id=payload.incident_id,
                 env=env,
                 source=source,
@@ -1848,8 +1553,7 @@ async def v1_branch_merge(
                 message=payload.message,
             )
         try:
-            conflicts = _merge_conflict_keys(trial)
-            if trial.get("wasSuccessful") is not True or conflicts:
+            if not trial.succeeded or trial.conflicts:
                 return {
                     "env": env,
                     "operation": operation,
@@ -1861,8 +1565,8 @@ async def v1_branch_merge(
                     "resulting_hash": None,
                     "details": {
                         "checks": [item.model_dump(mode="json") for item in checks],
-                        "trial_merge": trial,
-                        "conflicts": conflicts,
+                        "trial_merge": dict(trial.report),
+                        "conflicts": list(trial.conflicts),
                     },
                 }
             with before_change():
@@ -1903,27 +1607,23 @@ async def v1_branch_merge(
                         expected,
                         mutation_not_started=True,
                     )
-                applied = await _merge_payload(
-                    source=source,
-                    target=target,
-                    message=payload.message,
-                    dry_run=False,
-                    key_merge_modes=prepared.key_merge_modes if prepared is not None else (),
-                    authors=(actor.subject,),
-                    properties=_merge_properties(payload),
+                merged = await told(
+                    require_branches().merge(
+                        source.point(),
+                        target.point(),
+                        message=payload.message,
+                        only_try=False,
+                        authors=(actor.subject,),
+                        properties=_merge_properties(payload),
+                        columns=columns,
+                    )
                 )
-            if applied.get("wasApplied") is not True or applied.get("wasSuccessful") is not True:
-                raise BackendUnavailableError("Nessie did not confirm the signed branch merge.")
+            if not (merged.succeeded and merged.applied):
+                raise BackendUnavailableError("The signed merge was not confirmed.")
             resulting = await _scoped_reference(target.name, env, target_config, branch_only=True)
-            resultant_hash = applied.get("resultantTargetHash")
-            if isinstance(resultant_hash, str) and resultant_hash != resulting.hash:
-                raise BackendUnavailableError("Nessie returned an unexpected resulting ref hash.")
-            if prepared is not None:
-                await verify_schema_resolutions(
-                    prepared=prepared,
-                    target_ref=target.name,
-                    resulting_hash=resulting.hash,
-                    nessie_request=_nessie,
+            if merged.revision is not None and merged.revision != resulting.hash:
+                raise BackendUnavailableError(
+                    "The branch is not at the revision that the merge made."
                 )
             v1_admin_identity._action_audit(
                 actor=actor,
@@ -1946,8 +1646,8 @@ async def v1_branch_merge(
                     "review_signature_id": payload.review_signature_id,
                     "signature_id": payload.signature_id,
                     "checks": [item.model_dump(mode="json") for item in checks],
-                    "trial_merge": trial,
-                    "merge_result": applied,
+                    "trial_merge": dict(trial.report),
+                    "merge_result": dict(merged.report),
                     "schema_decision_ids": [item.id for item in decisions],
                     "signature_target_version": _decision_signature_version(
                         source, target, decisions
@@ -1955,8 +1655,8 @@ async def v1_branch_merge(
                 },
             }
         finally:
-            if prepared is not None:
-                await prepared.cleanup(_nessie)
+            if columns is not None:
+                await told(columns.close())
 
     outcome = await replay_or_execute_async(
         idempotency_key=key,

@@ -6,13 +6,15 @@ import pytest
 import security_test_support
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from made_up_branches import MadeUpBranches
 from phlo.capabilities import AuthorizationDecision
 from phlo.capabilities.interfaces import AuthenticatedSession, AuthPrincipal, AuthResult
 from phlo.exceptions import PhloConfigError
 from security_test_support import authenticated_client
 
+from phlo_api import table_branches
 from phlo_api.api import v1_action_availability as availability
-from phlo_api.api import v1_branches, v1_query
+from phlo_api.api import v1_query
 from phlo_api.main import app
 from phlo_api.observatory_api import observatory_pipeline_wizard
 from phlo_api.trino_read_only import TrinoReadOnlyQuery
@@ -148,10 +150,19 @@ def _no_orchestrator_launcher(*_args, **_kwargs):
     raise PhloConfigError("no orchestrator_launcher provider; install phlo-api[dagster]")
 
 
-def test_branch_actions_say_why_a_store_without_branches_has_none(configured, monkeypatch):
-    monkeypatch.setattr(v1_branches, "tables_have_branches", lambda: False)
-    response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
-    created = response.json()["actions"]["v1_branch_create"]
+def test_branch_actions_follow_what_keeps_the_branches(configured, monkeypatch):
+    def actions():
+        response = authenticated_client("operator").get("/api/v1/action-availability?env=prod")
+        return response.json()["actions"]
+
+    monkeypatch.setattr(table_branches, "project_branches", MadeUpBranches)
+    offered = actions()
+    assert offered["v1_branch_create"]["allowed"] is True
+    assert offered["v1_branch_rebase"]["allowed"] is False
+    assert offered["v1_branch_rebase"]["reason"] == "Orchard cannot do this with a branch."
+
+    monkeypatch.setattr(table_branches, "project_branches", lambda: None)
+    created = actions()["v1_branch_create"]
     assert created["allowed"] is False
     assert "no branches" in created["reason"]
 

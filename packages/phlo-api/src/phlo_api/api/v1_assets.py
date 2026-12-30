@@ -3372,7 +3372,8 @@ async def _write_target(
     """The ref a launch writes to and its head, or a refusal."""
     from phlo.security import is_regulated
 
-    from phlo_api.api.v1_branches import _scoped_reference, tables_have_branches
+    from phlo_api.api.v1_branches import _scoped_reference
+    from phlo_api.table_branches import tables_have_branches
 
     if not tables_have_branches():
         if name != target.nessie_ref:

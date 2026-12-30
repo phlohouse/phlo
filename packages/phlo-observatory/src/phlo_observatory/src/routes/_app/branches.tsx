@@ -25,13 +25,13 @@ import { Mono } from '@/components/phlo/status'
 import { MergeDialog } from '@/components/branches/merge-dialog'
 import { NewBranchDialog } from '@/components/branches/new-branch-dialog'
 import { BranchGraph } from '@/components/branches/branch-graph'
-import { WapRuns } from '@/components/branches/wap-runs'
 import { BranchTableChanges } from '@/components/branches/table-changes'
 import { BranchReadiness } from '@/components/branches/readiness'
 import { buttonVariants } from '@/components/ui/button'
 import { ActionButton } from '@/components/phlo/action-button'
+import { ExtensionSlots } from '@/components/phlo/extension-slots'
+import { requirePage, useCan, useCapabilityPage } from '@/lib/capability-pages'
 import { FactStrip } from '@/components/ui/facts'
-import { Segmented } from '@/components/ui/toggle-group'
 import {
   Block,
   BlockPair,
@@ -56,15 +56,14 @@ const searchSchema = z.object({
   dialog: z.enum(['new-branch', 'merge']).optional(),
   branch: z.string().optional(),
   after: z.string().min(1).optional(),
-  view: z.enum(['references', 'wap']).default('references'),
 })
 export const Route = createFileRoute('/_app/branches')({
   validateSearch: searchSchema,
-  loaderDeps: ({ search }) => ({ env: search.env, view: search.view }),
-  loader: ({ deps }): Promise<BranchPage> =>
-    deps.view === 'wap'
-      ? Promise.resolve({ env: deps.env, branches: [], tags: [] })
-      : getBranchesPage({ data: { env: deps.env } }),
+  loaderDeps: ({ search }) => ({ env: search.env }),
+  loader: ({ deps, context }): Promise<BranchPage> => {
+    requirePage('branches', context)
+    return getBranchesPage({ data: { env: deps.env } })
+  },
   head: () => ({ meta: [{ title: 'Branches · phlo' }] }),
   component: BranchesPage,
 })
@@ -146,16 +145,15 @@ function BranchList({
   picked?: string
   onPick: (name: string) => void
 }) {
+  const provider = useCapabilityPage('branches')?.provider
+  const checksFirst = useCapabilityPage('checked_first')
   if (!data.branches.length)
     return (
-      <EmptyState title="These tables have no branches" className="m-3">
-        A branch is a copy of all tables to work in. Here each table has one
-        live copy. You can still try a new version of a model on a copy of its
-        own, on{' '}
-        <Link to="/models" className="underline">
-          Models
-        </Link>
-        .
+      <EmptyState
+        title={`There are no branches for ${data.env}`}
+        className="m-3"
+      >
+        {provider} has none whose name starts with {data.env}.
       </EmptyState>
     )
   return (
@@ -209,8 +207,10 @@ function BranchList({
         </>
       ) : null}
       <Said className="px-3 py-2">
-        Names start with {data.env}. The copies that runs make for themselves
-        are under Checked first.
+        Names start with {data.env}.
+        {checksFirst
+          ? ' The copies that runs make for themselves are on Checked first, under Runs.'
+          : null}
       </Said>
     </>
   )
@@ -279,13 +279,10 @@ function BranchEvidence({
                 .map((commit) => commit.hash)
                 .toReversed(),
               behind: comparison.behind,
-              mergeable: false,
             }}
             commits={commits.items.map((commit) => ({
-              id: commit.hash,
+              hash: commit.hash,
               message: commit.message ?? 'Nobody said what changed',
-              who: commit.author ?? commit.committer ?? 'Not known',
-              ago: commit.committed_at ?? 'Not known',
             }))}
           />
         </Block>
@@ -301,6 +298,10 @@ function BranchEvidence({
           <BranchTableChanges env={env} diff={detail.diff} />
         </BlockPair>
       )}
+      <ExtensionSlots
+        slotId="branches.detail.panels"
+        props={{ env, branch: selected, target }}
+      />
       <Block title="What changed" flush>
         <DataTable
           label="What changed"
@@ -418,111 +419,104 @@ function BranchActions({
   ) => Promise<void>
   refresh: () => Promise<void>
 }) {
+  const can = useCan('branches')
   if (selected.protected) return null
   return (
     <>
-      <ActionButton
-        operation="v1_branch_rebase"
-        actionContext={{ branch_name: selected.name }}
-        variant="outline"
-        disabled={busy}
-        onClick={() =>
-          window.confirm(
-            `Rebase ${selected.name}? It gets what is new on ${target.name}, and its own changes go on top.`,
-          ) &&
-          run(
-            () =>
-              rebaseBranch({
-                data: {
-                  env,
-                  branch: selected.name,
-                  target: target.name,
-                  sourceHash: selected.hash,
-                  targetHash: target.hash,
-                  confirmed: true,
-                  idempotencyKey: operationKey(
+      {can('update') ? (
+        <ActionButton
+          operation="v1_branch_rebase"
+          actionContext={{ branch_name: selected.name }}
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            window.confirm(
+              `Rebase ${selected.name}? It gets what is new on ${target.name}, and its own changes go on top.`,
+            ) &&
+            run(
+              () =>
+                rebaseBranch({
+                  data: {
                     env,
-                    'rebase',
-                    `${selected.name}@${selected.hash}<-${target.name}@${target.hash}`,
-                  ),
-                },
-              }),
-            refresh,
-          )
-        }
-      >
-        <RefreshCwIcon /> Rebase
-      </ActionButton>
-      <ActionButton
-        operation="v1_branch_merge"
-        actionContext={{ branch_name: selected.name }}
-        render={
-          <Link
-            to="/branches"
-            search={{ env, branch: selected.name, dialog: 'merge' }}
-          />
-        }
-      >
-        <GitMergeIcon /> Merge
-      </ActionButton>
-      <ActionButton
-        operation="v1_branch_delete"
-        actionContext={{ branch_name: selected.name }}
-        variant="destructive"
-        disabled={busy}
-        onClick={() =>
-          window.confirm(
-            `Delete ${selected.name}? What is only on this branch is lost.`,
-          ) &&
-          run(
-            () =>
-              deleteBranch({
-                data: {
-                  env,
-                  branch: selected.name,
-                  expectedHash: selected.hash,
-                  confirmed: true,
-                  idempotencyKey: operationKey(
+                    branch: selected.name,
+                    target: target.name,
+                    sourceHash: selected.hash,
+                    targetHash: target.hash,
+                    confirmed: true,
+                    idempotencyKey: operationKey(
+                      env,
+                      'rebase',
+                      `${selected.name}@${selected.hash}<-${target.name}@${target.hash}`,
+                    ),
+                  },
+                }),
+              refresh,
+            )
+          }
+        >
+          <RefreshCwIcon /> Rebase
+        </ActionButton>
+      ) : null}
+      {can('merge') ? (
+        <ActionButton
+          operation="v1_branch_merge"
+          actionContext={{ branch_name: selected.name }}
+          render={
+            <Link
+              to="/branches"
+              search={{ env, branch: selected.name, dialog: 'merge' }}
+            />
+          }
+        >
+          <GitMergeIcon /> Merge
+        </ActionButton>
+      ) : null}
+      {can('delete') ? (
+        <ActionButton
+          operation="v1_branch_delete"
+          actionContext={{ branch_name: selected.name }}
+          variant="destructive"
+          disabled={busy}
+          onClick={() =>
+            window.confirm(
+              `Delete ${selected.name}? What is only on this branch is lost.`,
+            ) &&
+            run(
+              () =>
+                deleteBranch({
+                  data: {
                     env,
-                    'delete',
-                    `${selected.name}@${selected.hash}`,
-                  ),
-                },
-              }),
-            refresh,
-          )
-        }
-      >
-        <Trash2Icon /> Delete
-      </ActionButton>
+                    branch: selected.name,
+                    expectedHash: selected.hash,
+                    confirmed: true,
+                    idempotencyKey: operationKey(
+                      env,
+                      'delete',
+                      `${selected.name}@${selected.hash}`,
+                    ),
+                  },
+                }),
+              refresh,
+            )
+          }
+        >
+          <Trash2Icon /> Delete
+        </ActionButton>
+      ) : null}
+      <ExtensionSlots
+        slotId="branches.detail.actions"
+        props={{ env, branch: selected, target }}
+      />
     </>
   )
 }
 
-function BranchHeader({
-  data,
-  view,
-  onView,
-}: {
-  data: BranchPage
-  view: 'references' | 'wap'
-  onView: (view: 'references' | 'wap') => void
-}) {
+function BranchHeader({ data }: { data: BranchPage }) {
+  const canCreate = useCan('branches')('create')
   const { promotionSource } = Route.useRouteContext()
   return (
     <PageHeader
       title="Branches"
-      views={
-        <Segmented
-          aria-label="Which copies"
-          value={view}
-          onValueChange={onView}
-          options={[
-            { value: 'references', label: 'Branches' },
-            { value: 'wap', label: 'Checked first' },
-          ]}
-        />
-      }
       actions={
         <>
           {promotionSource ? (
@@ -534,7 +528,7 @@ function BranchHeader({
               Bring in {promotionSource}
             </Link>
           ) : null}
-          {view === 'wap' || !data.branches.length ? null : (
+          {!canCreate || !data.branches.length ? null : (
             <ActionButton
               operation="v1_branch_create"
               render={
@@ -553,11 +547,20 @@ function BranchHeader({
   )
 }
 
+const needs = { 'new-branch': 'create', merge: 'merge' } as const
+
+/** An address can ask for a form that this project has no use for. */
+const whatCanOpen = (
+  asked: keyof typeof needs | undefined,
+  can: (action: string) => boolean,
+) => (asked && can(needs[asked]) ? asked : undefined)
+
 function BranchesPage() {
   const data = Route.useLoaderData(),
-    { env, dialog, view, branch: selectedName, after } = Route.useSearch(),
+    { env, dialog: asked, branch: selectedName, after } = Route.useSearch(),
     navigate = Route.useNavigate(),
-    router = useRouter()
+    router = useRouter(),
+    dialog = whatCanOpen(asked, useCan('branches'))
   const target = data.branches.find((branch) => branch.protected)
   const selected =
     data.branches.find((branch) => branch.name === selectedName) ??
@@ -643,51 +646,41 @@ function BranchesPage() {
 
   return (
     <>
-      <BranchHeader
-        data={data}
-        view={view}
-        onView={(next) =>
-          void navigate({ search: { env, view: next }, replace: true })
+      <BranchHeader data={data} />
+      <Split
+        name="branches"
+        picked={selectedName !== undefined}
+        list={
+          <BranchList
+            data={data}
+            picked={selected?.name}
+            onPick={(name) =>
+              void navigate({
+                search: { env, branch: name },
+                replace: selectedName !== undefined,
+              })
+            }
+          />
+        }
+        detail={
+          selected && target ? (
+            <BranchPane
+              selected={selected}
+              target={target}
+              env={env}
+              busy={busy}
+              error={dialog === 'merge' ? undefined : error}
+              detail={detail}
+              after={after}
+              checks={checks}
+              run={run}
+              refresh={refresh}
+              onBack={() => void navigate({ search: { env }, replace: true })}
+              onChecks={() => void run(checkBranch)}
+            />
+          ) : undefined
         }
       />
-      {view === 'wap' ? (
-        <WapRuns key={env} env={env} />
-      ) : (
-        <Split
-          name="branches"
-          picked={selectedName !== undefined}
-          list={
-            <BranchList
-              data={data}
-              picked={selected?.name}
-              onPick={(name) =>
-                void navigate({
-                  search: { env, branch: name },
-                  replace: selectedName !== undefined,
-                })
-              }
-            />
-          }
-          detail={
-            selected && target ? (
-              <BranchPane
-                selected={selected}
-                target={target}
-                env={env}
-                busy={busy}
-                error={dialog === 'merge' ? undefined : error}
-                detail={detail}
-                after={after}
-                checks={checks}
-                run={run}
-                refresh={refresh}
-                onBack={() => void navigate({ search: { env }, replace: true })}
-                onChecks={() => void run(checkBranch)}
-              />
-            ) : undefined
-          }
-        />
-      )}
       <NewBranchDialog
         open={dialog === 'new-branch'}
         env={env}

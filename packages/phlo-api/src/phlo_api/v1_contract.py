@@ -67,6 +67,16 @@ class EnvironmentAvailability(WireModel):
     status: Literal["available", "unavailable"]
 
 
+class CapabilityPage(WireModel):
+    """A page that is there because an installed package can fill it."""
+
+    page: Literal["branches", "staging", "checked_first"]
+    # What people call the product that fills it, where one does.
+    provider: str | None = None
+    # What it can do there. The page has no button for the rest.
+    actions: list[str] = Field(default_factory=list)
+
+
 class EnvironmentsResponse(WireModel):
     items: list[EnvironmentAvailability]
     default_environment: Environment | None = None
@@ -75,6 +85,8 @@ class EnvironmentsResponse(WireModel):
     timezone: str
     # Whether refusals and changes go into the audit log.
     audited: bool
+    # The pages for a capability that this project has. Without one, there is no such page.
+    capability_pages: list[CapabilityPage]
 
 
 class ServicePage(WireModel):

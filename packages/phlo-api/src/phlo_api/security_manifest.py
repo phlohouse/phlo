@@ -806,7 +806,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_sources=(("env", "query"),),
     ),
     *_specs(
-        ("v1_extensions", "v1_operations"),
+        ("v1_operations",),
         action=CanonicalAction.ADMIN_READ.value,
         resource_type="admin",
     ),
@@ -817,11 +817,11 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         resource_type="project",
     ),
     *_specs(
-        ("v1_extension_asset",),
-        action=CanonicalAction.ADMIN_READ.value,
-        resource_type="admin",
-        resource_keys=("name", "asset_path"),
-        resource_sources=(("name", "path"), ("asset_path", "path")),
+        ("v1_extensions", "v1_extension_asset"),
+        action=CanonicalAction.PLATFORM_METADATA_READ.value,
+        resource_type="platform_metadata",
+        # What packages add to Observatory holds no data. It asks for that as the person.
+        any_signed_in=True,
     ),
     *_specs(
         ("v1_extension_settings",),

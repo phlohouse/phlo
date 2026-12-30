@@ -9,6 +9,7 @@ import {
   runStagingChecks,
   stagingChecksPassed,
 } from '@/lib/data/api/staging'
+import { requirePage, useCan } from '@/lib/capability-pages'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { number } from '@/lib/words'
 import { checkNames } from '@/components/branches/check-names'
@@ -39,7 +40,10 @@ import type { StagingCandidate, StagingChecks } from '@/lib/data/api/staging'
 
 export const Route = createFileRoute('/_app/staging')({
   loaderDeps: ({ search }) => ({ env: search.env }),
-  loader: ({ deps }) => getStagingOverview({ data: { env: deps.env } }),
+  loader: ({ deps, context }) => {
+    requirePage('staging', context)
+    return getStagingOverview({ data: { env: deps.env } })
+  },
   head: () => ({ meta: [{ title: 'Staging · phlo' }] }),
   component: StagingPage,
 })
@@ -107,6 +111,7 @@ function StagingOverview({
   history: History
 }) {
   const router = useRouter()
+  const canCopy = useCan('staging')('move')
   const zone = useTimeZone()
   const [checks, setChecks] = React.useState<StagingChecks>()
   const [busy, setBusy] = React.useState<'checks' | 'promote' | 'resync'>()
@@ -170,14 +175,16 @@ function StagingOverview({
             >
               <RefreshCwIcon /> Look again
             </Button>
-            <ActionButton
-              operation="v1_staging_resync"
-              variant="outline"
-              disabled={Boolean(busy)}
-              onClick={() => setDialog('resync')}
-            >
-              Copy the live data again…
-            </ActionButton>
+            {canCopy ? (
+              <ActionButton
+                operation="v1_staging_resync"
+                variant="outline"
+                disabled={Boolean(busy)}
+                onClick={() => setDialog('resync')}
+              >
+                Copy the live data again…
+              </ActionButton>
+            ) : null}
             <ActionButton
               operation="v1_staging_promote"
               variant={checksPassed ? 'default' : 'outline'}

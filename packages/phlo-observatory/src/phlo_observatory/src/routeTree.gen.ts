@@ -16,6 +16,7 @@ import { Route as AppSplatRouteImport } from './routes/_app/$'
 import { Route as AppAskRouteImport } from './routes/_app/ask'
 import { Route as AppBackupsRouteImport } from './routes/_app/backups'
 import { Route as AppBranchesRouteImport } from './routes/_app/branches'
+import { Route as AppCheckedFirstRouteImport } from './routes/_app/checked-first'
 import { Route as AppConnectRouteImport } from './routes/_app/connect'
 import { Route as AppLogsRouteImport } from './routes/_app/logs'
 import { Route as AppMapRouteImport } from './routes/_app/map'
@@ -41,7 +42,6 @@ import { Route as AppChangesIndexRouteImport } from './routes/_app/changes/index
 import { Route as AppChangesChangeIdRouteImport } from './routes/_app/changes/$changeId'
 import { Route as AppDataProductsIndexRouteImport } from './routes/_app/data-products/index'
 import { Route as AppDataProductsProductIdRouteImport } from './routes/_app/data-products/$productId'
-import { Route as AppExtensionsNameRouteImport } from './routes/_app/extensions.$name'
 import { Route as AppFileTablesNewRouteImport } from './routes/_app/file-tables/new'
 import { Route as AppIncidentsIndexRouteImport } from './routes/_app/incidents/index'
 import { Route as AppIncidentsIncidentIdRouteImport } from './routes/_app/incidents/$incidentId'
@@ -109,6 +109,11 @@ const AppBackupsRoute = AppBackupsRouteImport.update({
 const AppBranchesRoute = AppBranchesRouteImport.update({
   id: '/branches',
   path: '/branches',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCheckedFirstRoute = AppCheckedFirstRouteImport.update({
+  id: '/checked-first',
+  path: '/checked-first',
   getParentRoute: () => AppRoute,
 } as any)
 const AppConnectRoute = AppConnectRouteImport.update({
@@ -237,11 +242,6 @@ const AppDataProductsProductIdRoute =
     path: '/data-products/$productId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppExtensionsNameRoute = AppExtensionsNameRouteImport.update({
-  id: '/extensions/$name',
-  path: '/extensions/$name',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppFileTablesNewRoute = AppFileTablesNewRouteImport.update({
   id: '/file-tables/new',
   path: '/file-tables/new',
@@ -421,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/ask': typeof AppAskRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
+  '/checked-first': typeof AppCheckedFirstRoute
   '/connect': typeof AppConnectRoute
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
@@ -443,7 +444,6 @@ export interface FileRoutesByFullPath {
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
-  '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/jobs/$jobName': typeof AppJobsJobNameRoute
@@ -488,6 +488,7 @@ export interface FileRoutesByTo {
   '/ask': typeof AppAskRoute
   '/backups': typeof AppBackupsRoute
   '/branches': typeof AppBranchesRoute
+  '/checked-first': typeof AppCheckedFirstRoute
   '/connect': typeof AppConnectRoute
   '/logs': typeof AppLogsRoute
   '/map': typeof AppMapRoute
@@ -511,7 +512,6 @@ export interface FileRoutesByTo {
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
   '/data-products/$productId': typeof AppDataProductsProductIdRoute
-  '/extensions/$name': typeof AppExtensionsNameRoute
   '/file-tables/new': typeof AppFileTablesNewRoute
   '/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/jobs/$jobName': typeof AppJobsJobNameRoute
@@ -558,6 +558,7 @@ export interface FileRoutesById {
   '/_app/ask': typeof AppAskRoute
   '/_app/backups': typeof AppBackupsRoute
   '/_app/branches': typeof AppBranchesRoute
+  '/_app/checked-first': typeof AppCheckedFirstRoute
   '/_app/connect': typeof AppConnectRoute
   '/_app/logs': typeof AppLogsRoute
   '/_app/map': typeof AppMapRoute
@@ -581,7 +582,6 @@ export interface FileRoutesById {
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/_app/changes/$changeId': typeof AppChangesChangeIdRoute
   '/_app/data-products/$productId': typeof AppDataProductsProductIdRoute
-  '/_app/extensions/$name': typeof AppExtensionsNameRoute
   '/_app/file-tables/new': typeof AppFileTablesNewRoute
   '/_app/incidents/$incidentId': typeof AppIncidentsIncidentIdRoute
   '/_app/jobs/$jobName': typeof AppJobsJobNameRoute
@@ -629,6 +629,7 @@ export interface FileRouteTypes {
     | '/ask'
     | '/backups'
     | '/branches'
+    | '/checked-first'
     | '/connect'
     | '/logs'
     | '/map'
@@ -651,7 +652,6 @@ export interface FileRouteTypes {
     | '/assets/$assetId'
     | '/changes/$changeId'
     | '/data-products/$productId'
-    | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
     | '/jobs/$jobName'
@@ -696,6 +696,7 @@ export interface FileRouteTypes {
     | '/ask'
     | '/backups'
     | '/branches'
+    | '/checked-first'
     | '/connect'
     | '/logs'
     | '/map'
@@ -719,7 +720,6 @@ export interface FileRouteTypes {
     | '/assets/$assetId'
     | '/changes/$changeId'
     | '/data-products/$productId'
-    | '/extensions/$name'
     | '/file-tables/new'
     | '/incidents/$incidentId'
     | '/jobs/$jobName'
@@ -765,6 +765,7 @@ export interface FileRouteTypes {
     | '/_app/ask'
     | '/_app/backups'
     | '/_app/branches'
+    | '/_app/checked-first'
     | '/_app/connect'
     | '/_app/logs'
     | '/_app/map'
@@ -788,7 +789,6 @@ export interface FileRouteTypes {
     | '/_app/assets/$assetId'
     | '/_app/changes/$changeId'
     | '/_app/data-products/$productId'
-    | '/_app/extensions/$name'
     | '/_app/file-tables/new'
     | '/_app/incidents/$incidentId'
     | '/_app/jobs/$jobName'
@@ -886,6 +886,13 @@ declare module '@tanstack/react-router' {
       path: '/branches'
       fullPath: '/branches'
       preLoaderRoute: typeof AppBranchesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/checked-first': {
+      id: '/_app/checked-first'
+      path: '/checked-first'
+      fullPath: '/checked-first'
+      preLoaderRoute: typeof AppCheckedFirstRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/connect': {
@@ -1061,13 +1068,6 @@ declare module '@tanstack/react-router' {
       path: '/data-products/$productId'
       fullPath: '/data-products/$productId'
       preLoaderRoute: typeof AppDataProductsProductIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/extensions/$name': {
-      id: '/_app/extensions/$name'
-      path: '/extensions/$name'
-      fullPath: '/extensions/$name'
-      preLoaderRoute: typeof AppExtensionsNameRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/file-tables/new': {
@@ -1316,6 +1316,7 @@ interface AppRouteChildren {
   AppAskRoute: typeof AppAskRoute
   AppBackupsRoute: typeof AppBackupsRoute
   AppBranchesRoute: typeof AppBranchesRoute
+  AppCheckedFirstRoute: typeof AppCheckedFirstRoute
   AppConnectRoute: typeof AppConnectRoute
   AppLogsRoute: typeof AppLogsRoute
   AppMapRoute: typeof AppMapRoute
@@ -1338,7 +1339,6 @@ interface AppRouteChildren {
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
   AppDataProductsProductIdRoute: typeof AppDataProductsProductIdRoute
-  AppExtensionsNameRoute: typeof AppExtensionsNameRoute
   AppFileTablesNewRoute: typeof AppFileTablesNewRoute
   AppIncidentsIncidentIdRoute: typeof AppIncidentsIncidentIdRoute
   AppJobsJobNameRoute: typeof AppJobsJobNameRoute
@@ -1379,6 +1379,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAskRoute: AppAskRoute,
   AppBackupsRoute: AppBackupsRoute,
   AppBranchesRoute: AppBranchesRoute,
+  AppCheckedFirstRoute: AppCheckedFirstRoute,
   AppConnectRoute: AppConnectRoute,
   AppLogsRoute: AppLogsRoute,
   AppMapRoute: AppMapRoute,
@@ -1401,7 +1402,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppChangesChangeIdRoute: AppChangesChangeIdRoute,
   AppDataProductsProductIdRoute: AppDataProductsProductIdRoute,
-  AppExtensionsNameRoute: AppExtensionsNameRoute,
   AppFileTablesNewRoute: AppFileTablesNewRoute,
   AppIncidentsIncidentIdRoute: AppIncidentsIncidentIdRoute,
   AppJobsJobNameRoute: AppJobsJobNameRoute,

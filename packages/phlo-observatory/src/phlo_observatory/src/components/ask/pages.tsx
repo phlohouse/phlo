@@ -32,6 +32,7 @@ const whole = {
   branches: '/branches',
   terminal: '/terminal',
   runs: '/runs',
+  checked_first: '/checked-first',
   incidents: '/incidents',
   jobs: '/jobs',
   logs: '/logs',

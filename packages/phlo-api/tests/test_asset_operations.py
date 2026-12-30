@@ -15,6 +15,7 @@ import test_v1_api
 from dagster_graphql.schema import create_schema
 from fastapi import HTTPException
 from graphql import parse, validate
+from phlo.capabilities.table_branches import BranchPoint
 from test_v1_api import _asset_inventory_response
 
 from phlo_api.api import operation_controls, v1_assets, v1_branches
@@ -68,7 +69,7 @@ def operations(client, monkeypatch, tmp_path):
     calls = []
 
     async def reference(name):
-        return {"name": name, "type": "BRANCH", "hash": revision["hash"]}
+        return BranchPoint(name, revision["hash"], "BRANCH")
 
     async def graphql(query, variables=None):
         if "V1Assets" in query or "AssetActionContext" in query:
@@ -146,7 +147,7 @@ def operations(client, monkeypatch, tmp_path):
             return {"accepted": True, "backfill_id": "backfill-1"}
 
     monkeypatch.setattr(v1_assets, "_graphql", graphql)
-    monkeypatch.setattr(v1_branches, "_reference", reference)
+    monkeypatch.setattr(v1_branches, "branch_point", reference)
     monkeypatch.setattr(
         orchestrator_operations, "resolve_orchestrator_operations", lambda: Provider()
     )

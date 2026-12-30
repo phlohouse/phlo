@@ -1,17 +1,18 @@
 /** Generic fail-open host for Observatory extension UI slots and settings panels. */
 import * as React from 'react'
-import { getRouteApi } from '@tanstack/react-router'
 import {
   getExtensionAssetSource,
   proxyExtensionApi,
 } from '@/lib/data/api/extensions'
+import { InstalledExtensions } from '@/lib/added-pages'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 
 type LoadedModule = Record<string, unknown>
 
-const moduleCache = new Map<string, Promise<LoadedModule | null>>()
+const moduleCache = new Map<string, Promise<LoadedModule>>()
 
-export function ensureExtensionRuntime() {
+/** What the code of a package finds while it runs: this React, and a way to ask the API. */
+function ensureExtensionRuntime() {
   const g = globalThis as Record<string, unknown>
   g.__phloReact = React
   if (!g.__phloApiFetch) {
@@ -34,9 +35,7 @@ export function ensureExtensionRuntime() {
   }
 }
 
-export function loadBrowserExtensionModule(
-  source: string,
-): Promise<LoadedModule> {
+function loadBrowserExtensionModule(source: string): Promise<LoadedModule> {
   return new Promise((resolve, reject) => {
     const id = `__phlo_ext_${crypto.randomUUID().replaceAll('-', '_')}`
     const g = globalThis as Record<string, unknown>
@@ -66,28 +65,36 @@ export function loadBrowserExtensionModule(
 function loadExtensionModule(
   extensionName: string,
   assetPath: string,
-): Promise<LoadedModule | null> {
+): Promise<LoadedModule> {
   const key = `${extensionName}:${assetPath}`
   const existing = moduleCache.get(key)
   if (existing) return existing
   const promise = (async () => {
-    try {
-      ensureExtensionRuntime()
-      const source = await getExtensionAssetSource({
-        data: { name: extensionName, assetPath },
-      })
-      return await loadBrowserExtensionModule(source)
-    } catch {
-      return null
-    }
+    ensureExtensionRuntime()
+    const source = await getExtensionAssetSource({
+      data: { name: extensionName, assetPath },
+    })
+    return loadBrowserExtensionModule(source)
   })()
   moduleCache.set(key, promise)
   // Forget a failed load so the next mount retries it.
-  void promise.then((loaded) => {
-    if (loaded === null && moduleCache.get(key) === promise)
-      moduleCache.delete(key)
+  promise.catch(() => {
+    if (moduleCache.get(key) === promise) moduleCache.delete(key)
   })
   return promise
+}
+
+/** One component of a package. It says so when the package has none of that name. */
+export async function loadExtensionComponent(
+  extensionName: string,
+  modulePath: string,
+  exportName = 'default',
+): Promise<React.ComponentType<Record<string, unknown>>> {
+  const mod = await loadExtensionModule(extensionName, modulePath)
+  const candidate = mod[exportName] ?? mod.default
+  if (typeof candidate !== 'function')
+    throw new Error(`${modulePath} has no component '${exportName}'.`)
+  return candidate as React.ComponentType<Record<string, unknown>>
 }
 
 function MountedExtensionComponent({
@@ -107,15 +114,13 @@ function MountedExtensionComponent({
 
   React.useEffect(() => {
     let active = true
-    void loadExtensionModule(extensionName, modulePath).then((mod) => {
-      if (!active || !mod) return
-      const candidate = mod[exportName] ?? mod.default
-      if (typeof candidate === 'function') {
-        setComponent(
-          () => candidate as React.ComponentType<Record<string, unknown>>,
-        )
-      }
-    })
+    loadExtensionComponent(extensionName, modulePath, exportName).then(
+      (component) => {
+        if (active) setComponent(() => component)
+      },
+      // A page stays whole without what a package adds to it.
+      () => undefined,
+    )
     return () => {
       active = false
     }
@@ -133,10 +138,8 @@ export function ExtensionSlots({
   slotId: string
   props?: Record<string, unknown>
 }) {
-  const { extensions, disabledExtensions } =
-    getRouteApi('/_app').useLoaderData()
-  const matching = extensions
-    .filter((ext) => !disabledExtensions.includes(ext.name))
+  const matching = React.useContext(InstalledExtensions)
+    .filter(({ enabled }) => enabled)
     .flatMap((ext) =>
       (ext.manifest.ui?.slots ?? [])
         .filter((slot) => slot.slot_id === slotId && Boolean(slot.module))
@@ -150,7 +153,8 @@ export function ExtensionSlots({
 
   if (!matching.length) return null
   return (
-    <>
+    // Its words are as large as those around it.
+    <div className="contents text-[13.5px]">
       {matching.map((item) => (
         <MountedExtensionComponent
           key={item.key}
@@ -160,7 +164,7 @@ export function ExtensionSlots({
           componentProps={props}
         />
       ))}
-    </>
+    </div>
   )
 }
 

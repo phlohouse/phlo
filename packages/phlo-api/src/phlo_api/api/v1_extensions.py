@@ -31,6 +31,8 @@ class ExtensionManifestView(WireModel):
     name: str
     manifest: ObservatoryExtensionManifest
     assets_base_path: str
+    # An administrator can switch off the pages of a package that stays installed.
+    enabled: bool
 
 
 class ExtensionManifestList(WireModel):
@@ -57,12 +59,14 @@ def _typed_error(exc: HTTPException) -> PhloApiError:
 def v1_extensions(request: Request) -> ExtensionManifestList:
     """List the installed packages that add pages to Observatory."""
     reject_unknown_query(request, _NO_QUERY)
+    switched_off = extensions.switched_off()
     return ExtensionManifestList(
         items=[
             ExtensionManifestView(
                 name=plugin.metadata.name,
                 manifest=plugin.get_manifest(),
                 assets_base_path=extensions.extension_assets_base_path(plugin.metadata.name),
+                enabled=plugin.metadata.name not in switched_off,
             )
             for plugin in sorted(extensions._load_extensions(), key=lambda p: p.metadata.name)
         ]

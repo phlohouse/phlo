@@ -1,6 +1,7 @@
 /** One incident: what phlo knows about it, what people did, and what is left to do. */
 import * as React from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
+import { BranchesLink } from '@/components/branches/branches-link'
 import { WhatHappened } from '@/components/incidents/what-happened'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { counted, tableName } from '@/lib/words'
@@ -229,14 +230,14 @@ function whereFrom(timeline: Detail['timeline'], env: string): Array<Fact> {
       ? [
           [
             'Branch',
-            <Link
+            <BranchesLink
               key="branch"
-              to="/branches"
               search={{ env, branch }}
               className="block truncate font-mono text-[12.5px]"
+              otherwise={branch}
             >
               {branch}
-            </Link>,
+            </BranchesLink>,
           ] as const,
         ]
       : []),

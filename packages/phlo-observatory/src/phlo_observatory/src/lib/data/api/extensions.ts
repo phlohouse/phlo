@@ -8,12 +8,14 @@ import { phloApi } from './client'
 export const extensionNavItemSchema = z.object({
   title: z.string(),
   to: z.string(),
+  area: z.enum(['data', 'build', 'runs', 'lakehouse']).default('data'),
 })
 
 export const extensionRouteSchema = z.object({
   path: z.string(),
   module: z.string(),
   export: z.string().optional(),
+  whole_page: z.boolean().default(false),
 })
 
 export const extensionSlotSchema = z.object({
@@ -30,6 +32,8 @@ export const extensionSettingsPanelSchema = z.object({
 export const extensionManifestViewSchema = z.object({
   name: z.string(),
   assets_base_path: z.string(),
+  /** An administrator can switch off its pages. */
+  enabled: z.boolean(),
   manifest: z.object({
     name: z.string(),
     version: z.string(),
@@ -50,6 +54,7 @@ export const extensionListSchema = z.object({
 })
 
 export type InstalledExtension = z.infer<typeof extensionManifestViewSchema>
+export type AddedPage = z.infer<typeof extensionRouteSchema>
 
 export const getInstalledExtensions = createServerFn({ method: 'GET' }).handler(
   () => phloApi('/api/v1/extensions', extensionListSchema),

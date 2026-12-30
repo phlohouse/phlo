@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/ui/table'
 import { Said } from '@/components/ui/notice'
 import { Block } from '@/components/ui/split'
+import { useCan } from '@/lib/capability-pages'
 import { counted } from '@/lib/words'
 import type {
   BranchDiff,
@@ -22,6 +23,7 @@ function TableChange({
   diff: BranchDiff
   change: BranchDiff['items'][number]
 }) {
+  const canCompare = useCan('branches')('compare_columns')
   const [schema, setSchema] = React.useState<BranchSchemaComparison>()
   const [error, setError] = React.useState<string>()
   const [pending, setPending] = React.useState(false)
@@ -61,9 +63,11 @@ function TableChange({
           {change.key}
         </span>
         <span className="text-muted-foreground">{changes[change.status]}</span>
-        <Button variant="link" disabled={pending} onClick={() => void load()}>
-          {pending ? 'Reading…' : schema ? 'Read again' : 'Its columns'}
-        </Button>
+        {canCompare ? (
+          <Button variant="link" disabled={pending} onClick={() => void load()}>
+            {pending ? 'Reading…' : schema ? 'Read again' : 'Its columns'}
+          </Button>
+        ) : null}
       </span>
       {schema ? (
         <DataTable

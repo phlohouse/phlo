@@ -42,18 +42,25 @@ class ObservatoryExtensionSettings(BaseModel):
 
 
 class ObservatoryExtensionRoute(BaseModel):
-    """Route registration entry for an extension."""
+    """A page that an extension brings.
 
-    path: str
+    ``path`` is its address in Observatory, and the page also gets every address below it.
+    ``export`` is a React component. With ``whole_page`` it draws its own heading and fills
+    the panel; without, Observatory puts the title above it.
+    """
+
+    path: str = Field(..., pattern=r"^/[a-z0-9]")
     module: str
     export: str = "registerRoutes"
+    whole_page: bool = False
 
 
 class ObservatoryExtensionNavItem(BaseModel):
-    """Navigation entry for an extension."""
+    """Navigation entry for an extension: the menu shows it when one of its routes has ``to``."""
 
     title: str
     to: str
+    area: Literal["data", "build", "runs", "lakehouse"] = "data"
 
 
 class ObservatoryExtensionSlot(BaseModel):

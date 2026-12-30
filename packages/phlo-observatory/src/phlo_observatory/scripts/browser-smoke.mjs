@@ -192,6 +192,33 @@ async function openBeside() {
   await browser('wait', '--text', 'holding up 2 of 7 tables')
 }
 
+/** Branches is there when something keeps them, with what that can do, and nowhere without. */
+async function openCapabilityPage() {
+  const inMenu = `Boolean(document.querySelector('[data-check="menu"] a[href^="/branches"]'))`
+  await browser('open', `${base}/branches?env=staging`)
+  await browser('wait', '--text', 'There is no page here')
+  assert.equal((await browser('eval', inMenu)).result, false)
+
+  fixture.controls.branches = true
+  await browser('open', `${base}/query?env=staging`)
+  await browser('wait', '--fn', inMenu)
+  await browser('click', '[data-check="menu"] a[href^="/branches"]')
+  await browser('wait', '--text', 'new-prices')
+  await browser('open', `${base}/branches?env=staging&branch=new-prices`)
+  await browser('wait', '--text', 'silver.prices')
+  await browser('wait', '--text', 'Load the new prices')
+  const words = `document.querySelector('main').innerText`
+  assert.match((await browser('eval', words)).result, /Merge[\s\S]*Delete/)
+  assert.doesNotMatch(
+    (await browser('eval', words)).result,
+    /Rebase|Its columns/,
+  )
+  await capture('01f3-page-of-a-capability')
+  fixture.controls.branches = false
+  await browser('open', `${base}/?env=staging`)
+  await browser('wait', '--text', 'holding up 2 of 7 tables')
+}
+
 /** The bell says that something is unread, and its list says why loads fail. */
 async function readNotifications() {
   await browser('wait', '[aria-label="Notifications, some unread"]')
@@ -584,6 +611,7 @@ try {
   await findTable()
   await narrowMenu()
   await openBeside()
+  await openCapabilityPage()
   await readNotifications()
   await makeTable()
   await changeModel()
@@ -696,6 +724,7 @@ try {
       default_environment: 'staging',
       timezone: 'UTC',
       audited: false,
+      capability_pages: [],
     },
   })
   await browser('open', `${base}/`)

@@ -29,13 +29,15 @@ vi.mock('@tanstack/react-router', () => ({
   }),
   createFileRoute: () => (options: { component?: React.ComponentType }) => ({
     options,
-    useRouteContext: () => ({ away }),
+    useRouteContext: () => ({ away, capabilityPages: [] }),
     useLoaderData: () => ({
       env: 'prod',
       panelErrors: [],
       activity: activity(),
       services: [],
       asked: 0,
+      extensions: [],
+      workspaceFeatures: {},
       me: {
         principal_type: 'user',
         subject: 'shell-test',

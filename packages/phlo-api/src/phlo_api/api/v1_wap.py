@@ -32,10 +32,10 @@ from phlo_api.api.v1 import _target
 from phlo_api.api.v1_branches import (
     _action_actor,
     _audit_callback,
-    _nessie,
     _require_action_key,
 )
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
+from phlo_api.table_branches import keeps_the_tables, project_branches, told
 from phlo_api.v1_contract import Environment, RunStatus, WireModel
 
 logger = get_logger(__name__)
@@ -156,30 +156,16 @@ def _launch_tags(row: Any) -> dict[str, str]:
 
 
 async def _references() -> tuple[dict[str, str], bool]:
+    """The head of each branch, and whether a branch that is not there is really gone."""
+    branches = project_branches()
+    if branches is None:
+        return {}, False
     try:
-        payload = await _nessie("GET", "/api/v1/trees", params={"fetch": "ALL"})
+        found = await told(branches.points())
     except (BackendUnavailableError, BadGatewayError):
         return {}, False
-    if not isinstance(payload, dict):
-        return {}, False
-    rows = payload.get("references")
-    if not isinstance(rows, list) or len(rows) > 10_000:
-        return {}, False
-    references: dict[str, str] = {}
-    for row in rows:
-        if not isinstance(row, dict):
-            return {}, False
-        name, revision, kind = row.get("name"), row.get("hash"), row.get("type")
-        if not isinstance(name, str) or not isinstance(revision, str) or not revision:
-            return {}, False
-        if kind == "BRANCH":
-            if name in references:
-                return {}, False
-            references[name] = revision
-        elif kind != "TAG":
-            return {}, False
-    # Nessie may paginate its reference list. Absence is only known for a complete list.
-    return references, payload.get("hasMore", False) is False
+    heads = {point.name: point.revision for point in found.items if point.kind == "BRANCH"}
+    return heads, found.complete
 
 
 async def _observation(
@@ -225,7 +211,7 @@ async def _observation(
     branch_hash = None
     if strategy == "snapshot":
         branch_state = "not_applicable"
-    elif catalog_system == "nessie":
+    elif catalog_system is not None and keeps_the_tables(catalog_system):
         branch_hash = references.get(staging_ref)
         if branch_hash:
             strategy, branch_state = "branch", "present"

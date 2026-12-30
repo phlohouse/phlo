@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { wapPageSchema } from '@/lib/data/api/branches'
-import { WapObservations } from './wap-runs'
+import { WapObservations } from './checked-first'
 import type * as React from 'react'
 
 vi.mock('@tanstack/react-router', () => ({

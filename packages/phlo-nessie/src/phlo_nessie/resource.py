@@ -46,6 +46,7 @@ from phlo.wap_identity import canonical_endpoint
 from requests.exceptions import ConnectionError as RequestsConnectionError
 
 from phlo_nessie.settings import get_settings, ref_segment
+from phlo_nessie.table_branches import NessieBranches
 
 logger = get_logger(__name__)
 
@@ -123,6 +124,10 @@ class NessieResource:
             base_url=self.base_url,
             explicit_base_url=base_url is not None,
         )
+
+    def table_branches(self) -> NessieBranches:
+        """Offer the branches to Observatory's pages and the API."""
+        return NessieBranches(self.base_url)
 
     def wap_backend_identity(self) -> dict[str, str]:
         """Expose the catalogue route for WAP binding, without credentials."""

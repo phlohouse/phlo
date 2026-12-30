@@ -5,7 +5,6 @@ import { AskIconButton } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { pageKey } from './nav-items'
 import {
   BrandMark,
   EnvSwitcher,
@@ -81,10 +80,10 @@ export function MobileAreaPages({
       className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-card px-3 [scrollbar-width:none] lg:hidden"
     >
       {area.pages.map((page) => {
-        const on = current?.page === pageKey(page)
+        const on = current?.page === page.to
         return (
           <NavPageLink
-            key={pageKey(page)}
+            key={page.to}
             page={page}
             env={env}
             current={on}

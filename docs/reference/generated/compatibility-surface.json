@@ -15593,7 +15593,7 @@
   "counts": {
     "cli_commands": 280,
     "entry_point_groups": 14,
-    "entry_points": 70,
+    "entry_points": 69,
     "hook_event_types": 12,
     "http_routes": 366,
     "python_api_names": 59
@@ -15630,7 +15630,6 @@
     ],
     "phlo.plugins.observatory": [
       "phlo-dagster: dagster = phlo_dagster.observatory_plugin:DagsterObservatoryExtension",
-      "phlo-nessie: nessie = phlo_nessie.observatory_plugin:NessieObservatoryExtension",
       "phlo-pandera: pandera = phlo_pandera.observatory_plugin:PanderaObservatoryExtension",
       "phlo-trino: trino = phlo_trino.observatory_plugin:TrinoObservatoryExtension"
     ],
