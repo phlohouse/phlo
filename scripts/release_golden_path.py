@@ -353,14 +353,20 @@ def install_operator(config: RunConfig) -> None:
 
 
 def create_project(config: RunConfig) -> None:
-    """Scaffold a new CSV-batch project with the installed CLI."""
+    """Scaffold a new CSV-batch lake with the installed CLI."""
+    # The upgrade journey starts from a project that the previous release makes. Through 0.20 a
+    # lake was the default and had another name, and main keeps that version until a release.
+    help_text = run(
+        command(str(config.operator_bin), "init", "--help"),
+        cwd=config.repo_root,
+        capture_output=True,
+    ).stdout
     run(
         command(
             str(config.operator_bin),
             "init",
             str(config.project_dir),
-            "--stack",
-            "lake",
+            *(["--stack", "lake"] if "puddle" in help_text else []),
             "--template",
             "csv-batch",
         ),
