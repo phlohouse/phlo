@@ -32,7 +32,7 @@ class _FakeCursor:
         """Return this cursor instance for context-manager usage."""
         return self
 
-    def __exit__(self, exc_type, exc, tb) -> None:  # noqa: ANN001
+    def __exit__(self, exc_type, exc, tb) -> None:
         """Close the context manager; arguments are ignored."""
         return
 

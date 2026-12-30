@@ -140,11 +140,13 @@ def _fetch(digest: str, platform_name: str, staged: Path, *, checkout: bool) -> 
 
 
 def _open(url: str, token: str | None = None) -> Any:
-    request = Request(url, headers={"Accept": _MANIFEST_TYPE})  # noqa: S310 # reason: https, built from the constants above
+    request = Request(
+        url, headers={"Accept": _MANIFEST_TYPE}
+    )  # reason: https, built from the constants above
     if token is not None:
         # Blobs redirect to storage that refuses a request with a foreign token.
         request.add_unredirected_header("Authorization", f"Bearer {token}")
-    return urlopen(request, timeout=_TIMEOUT_SECONDS)  # noqa: S310 # reason: https, as above
+    return urlopen(request, timeout=_TIMEOUT_SECONDS)  # reason: https, as above
 
 
 def _download(digest: str, platform_name: str, out: Path) -> None:

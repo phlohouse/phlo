@@ -82,7 +82,7 @@ def _import_optional(module_name: str, attr: str | None = None) -> Any | None:
     try:
         module = importlib.import_module(module_name)
         return getattr(module, attr) if attr else module
-    except Exception:  # noqa: BLE001 - any failure means "optional dep absent"
+    except Exception:  # reason: any failure means "optional dep absent"
         return None
 
 
@@ -161,7 +161,7 @@ def _journal_root() -> Any | None:
         from phlo.runs.journal import journal_root
 
         return journal_root()
-    except Exception:  # noqa: BLE001  # reason: a journal problem must read as "no journal"
+    except Exception:  # reason: a journal problem must read as "no journal"
         return None
 
 
@@ -179,7 +179,7 @@ def enabled() -> bool:
         if runtime_mod is None:
             return False
         return bool(runtime_mod.get_runtime().settings.enabled)
-    except Exception:  # noqa: BLE001 - a broken check must read as disabled
+    except Exception:  # reason: a broken check must read as disabled
         return False
 
 
@@ -343,7 +343,7 @@ def configure(**overrides: Any) -> bool:
             _attach_journal_drain(runtime, journal_dir)
         _attach_work_drain(runtime)
         _flush_when_worker_exits()
-    except Exception as exc:  # noqa: BLE001 - telemetry config must never abort startup
+    except Exception as exc:  # reason: telemetry config must never abort startup
         logger.warning("phlo_observe_configure_failed", error=str(exc))
         _configure_failed = True
         return False
@@ -541,7 +541,7 @@ def observe(name: str, **kwargs: Any) -> Any:
         return _null_scope()
     try:
         return core.observe(name, **kwargs)
-    except Exception:  # noqa: BLE001 - degrade to no-op rather than break callers
+    except Exception:  # reason: degrade to no-op rather than break callers
         return _null_scope()
 
 
@@ -596,7 +596,7 @@ def current_correlation() -> dict[str, Any]:
         return {}
     try:
         correlation = dict(effective())
-    except Exception:  # noqa: BLE001  # reason: reading the context is best-effort
+    except Exception:  # reason: reading the context is best-effort
         return {}
     return correlation if correlation.get("run_id") else {}
 
@@ -630,7 +630,7 @@ def write_to_journal(records: list[dict[str, Any]]) -> None:
         drain.emit_raw(
             [json.dumps(record, separators=(",", ":"), default=str).encode() for record in records]
         )
-    except Exception:  # noqa: BLE001  # reason: the journal must never fail the work
+    except Exception:  # reason: the journal must never fail the work
         return
 
 
@@ -677,7 +677,7 @@ def _note_started(kind: str, name: str | None) -> None:
             "attributes": {"kind": kind, "name": str(label), **_code_version()},
         }
         drain.emit_raw([json.dumps(record, separators=(",", ":")).encode()])
-    except Exception:  # noqa: BLE001  # reason: a progress note must never fail the work
+    except Exception:  # reason: a progress note must never fail the work
         return
 
 
@@ -705,7 +705,7 @@ def work_stamp() -> dict[str, str]:
         return {}
     try:
         correlation = dict(effective())
-    except Exception:  # noqa: BLE001  # reason: stamping is best-effort
+    except Exception:  # reason: stamping is best-effort
         return {}
     if not correlation.get("run_id"):
         return {}
@@ -726,7 +726,7 @@ def bind_context(**values: Any) -> Any:
         return contextlib.nullcontext()
     try:
         return core.bind_context(**values)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return contextlib.nullcontext()
 
 
@@ -737,7 +737,7 @@ def bind_logging_context(**values: Any) -> None:
         try:
             token = bind(**values)
             _logging_context_tokens.set((*_logging_context_tokens.get(), token))
-        except Exception:  # noqa: BLE001 - logging context must remain fail-open
+        except Exception:  # reason: logging context must remain fail-open
             return
 
 
@@ -748,7 +748,7 @@ def clear_logging_context() -> None:
     for token in reversed(tokens):
         try:
             token.reset()
-        except Exception:  # noqa: BLE001 - logging cleanup must remain fail-open
+        except Exception:  # reason: logging cleanup must remain fail-open
             continue
 
 
@@ -759,7 +759,7 @@ def logging_correlation() -> dict[str, str]:
         return {}
     try:
         return dict(effective())
-    except Exception:  # noqa: BLE001 - correlation enrichment is best-effort
+    except Exception:  # reason: correlation enrichment is best-effort
         return {}
 
 
@@ -773,7 +773,7 @@ def _ambient_value(key: str) -> str | None:
     try:
         value = ambient_correlation().get(key)
         return str(value) if value else None
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -792,7 +792,7 @@ def ambient_producer() -> str | None:
     try:
         value = read()
         return str(value) if value else None
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -813,7 +813,7 @@ def run_entity_id() -> str | None:
         return None
     try:
         return str(run_id_for(ambient_producer() or "phlo", run_id))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -843,7 +843,7 @@ def branch_entity_id(branch: str, *, system: str = "nessie") -> str | None:
         return None
     try:
         return str(branch_id(system, branch))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -860,7 +860,7 @@ def run_entity_for(producer: str, run_id: Any) -> str | None:
         return None
     try:
         return str(run_id_for(producer, run_id))
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -955,7 +955,7 @@ def emit(
         builder.ended_at = ended_at
         builder.duration_ms = duration_ms
         runtime_mod.get_runtime().emit(builder, None)
-    except Exception as exc:  # noqa: BLE001 - emission must never break the caller
+    except Exception as exc:  # reason: emission must never break the caller
         logger.debug("phlo_observe_emit_failed", event_name=name, error=str(exc))
 
 
@@ -979,7 +979,7 @@ def metric(
             correlation=correlation,
             tags=tags,
         )
-    except Exception as exc:  # noqa: BLE001 - metrics must never break the caller
+    except Exception as exc:  # reason: metrics must never break the caller
         logger.debug("phlo_observe_metric_failed", metric_name=name, error=str(exc))
 
 
@@ -1029,14 +1029,14 @@ class _GuardedContext:
                 # The run's partition is not this asset's: it has none.
                 return None
             return getattr(inner, name)
-        except Exception:  # noqa: BLE001 - guarded attributes read as missing
+        except Exception:  # reason: guarded attributes read as missing
             return None
 
 
 def _is_unpartitioned_asset(context: Any) -> bool:
     try:
         return context.assets_def.partitions_def is None
-    except Exception:  # noqa: BLE001  # reason: Dagster raises its own types when an op or a sensor has no asset
+    except Exception:  # reason: Dagster raises its own types when an op or a sensor has no asset
         return False
 
 
@@ -1152,7 +1152,7 @@ def _ensure_pretty_drain() -> bool:
             # Attach already failed once — do not warn again on every step scope.
             return False
         _attach_pretty_drain(runtime)
-    except Exception:  # noqa: BLE001 - attach failure reads as unavailable
+    except Exception:  # reason: attach failure reads as unavailable
         return False
     return _pretty_drain_attached
 
@@ -1278,7 +1278,7 @@ def dagster_run_scope(context: Any, *, asset_key: str | None = None) -> Any:
         return contextlib.nullcontext()
     try:
         return scope(_guarded(context), asset_key=asset_key)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return contextlib.nullcontext()
 
 
@@ -1293,7 +1293,7 @@ def dagster_step(context: Any, **kwargs: Any) -> Any:
         return _null_scope()
     try:
         return _Announced(step(_guarded(context), **kwargs), "step")
-    except Exception:  # noqa: BLE001
+    except Exception:
         return _null_scope()
 
 
@@ -1306,7 +1306,7 @@ def emit_materialization(context: Any, **kwargs: Any) -> Any:
         return _null_scope()
     try:
         return materialize(_guarded(context), **kwargs)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return _null_scope()
 
 
@@ -1319,7 +1319,7 @@ def emit_asset_check(context: Any, *, check_name: str, passed: bool, **kwargs: A
         return
     try:
         emit_check(_guarded(context), check_name=check_name, passed=passed, **kwargs)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return
 
 
@@ -1468,5 +1468,5 @@ def wap_branch_create(*, branch: str, base_branch: str | None = None, **kwargs: 
         return null_scope()
     try:
         return helper(branch=branch, base_branch=base_branch, **kwargs)
-    except Exception:  # noqa: BLE001  # reason: telemetry must never break callers
+    except Exception:  # reason: telemetry must never break callers
         return null_scope()

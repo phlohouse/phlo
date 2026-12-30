@@ -200,16 +200,19 @@ def _metadata(result: _Result) -> t.TGetResultSetMetadataResp:
 
 
 _SHOW = re.compile(
-    r"^\s*show\s+(catalogs|schemas|databases|tables)\b(?:\s+(?:in|from)\s+([`\w.]+))?", re.I
+    r"^\s*show\s+(catalogs|schemas|databases|tables)\b(?:\s+(?:in|from)\s+([`\w.]+))?",
+    re.IGNORECASE,
 )
-_USE = re.compile(r"^\s*use\s+(catalog|schema|database)?\s*([`\w.]+)\s*;?\s*$", re.I)
+_USE = re.compile(r"^\s*use\s+(catalog|schema|database)?\s*([`\w.]+)\s*;?\s*$", re.IGNORECASE)
 _DESCRIBE = re.compile(
-    r"^\s*(?:describe|desc)\s+(?:table\s+)?(?:extended\s+)?([`\w.]+)\s*;?\s*$", re.I
+    r"^\s*(?:describe|desc)\s+(?:table\s+)?(?:extended\s+)?([`\w.]+)\s*;?\s*$", re.IGNORECASE
 )
-_SET = re.compile(r"^\s*(set|reset)\b", re.I)
-_CREATE_CATALOG = re.compile(r"^\s*create\s+catalog\s+(?:if\s+not\s+exists\s+)?([`\w]+)", re.I)
-_CURRENT_CATALOG = re.compile(r"current_catalog\(\s*\)", re.I)
-_OPTIMIZE = re.compile(r"^\s*(optimize|analyze|vacuum)\b", re.I)
+_SET = re.compile(r"^\s*(set|reset)\b", re.IGNORECASE)
+_CREATE_CATALOG = re.compile(
+    r"^\s*create\s+catalog\s+(?:if\s+not\s+exists\s+)?([`\w]+)", re.IGNORECASE
+)
+_CURRENT_CATALOG = re.compile(r"current_catalog\(\s*\)", re.IGNORECASE)
+_OPTIMIZE = re.compile(r"^\s*(optimize|analyze|vacuum)\b", re.IGNORECASE)
 
 
 def _bare(name: str) -> str:
@@ -494,7 +497,9 @@ class DatabricksWarehouse(TCLIService.Iface):
         described = [column[0] for column in cursor.description]
         types = [_hive_type(str(column[1])) for column in cursor.description]
         modified = None
-        if described == ["Count"] and re.match(r"^\s*(insert|update|delete|merge)\b", sql, re.I):
+        if described == ["Count"] and re.match(
+            r"^\s*(insert|update|delete|merge)\b", sql, re.IGNORECASE
+        ):
             modified = int(rows[0][0]) if rows else 0
             described, types, rows = ["num_affected_rows"], ["BIGINT"], rows
         return _Result(names=names or described, types=types, rows=rows, modified=modified)

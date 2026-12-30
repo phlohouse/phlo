@@ -78,7 +78,7 @@ def _abctl(workdir: Path) -> str:
         return found
     archive = workdir / "abctl.tar.gz"
     # reason: a pinned https release, checked against its sha256 below
-    urllib.request.urlretrieve(ABCTL_URL, archive)  # noqa: S310
+    urllib.request.urlretrieve(ABCTL_URL, archive)
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     if digest != ABCTL_SHA256:
         raise RuntimeError(f"abctl download has sha256 {digest}, expected {ABCTL_SHA256}")

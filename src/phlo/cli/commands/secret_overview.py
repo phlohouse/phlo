@@ -60,7 +60,7 @@ def _installed_vaults() -> list[str]:
         try:
             found = entry.load()
             spec = found() if callable(found) and not hasattr(found, "read") else found
-        except Exception:  # noqa: BLE001  # reason: a broken package must not hide the passwords
+        except Exception:  # reason: a broken package must not hide the passwords
             logger.warning("secret_backend_not_loaded", backend=entry.name, exc_info=True)
             continue
         vaults.update((getattr(spec, "metadata", None) or {}).get("compatible") or [entry.name])

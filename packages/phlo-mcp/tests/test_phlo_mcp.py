@@ -54,13 +54,13 @@ def test_mcp_cli_fails_before_listening_on_non_loopback(monkeypatch) -> None:
 
 
 class _FakeResponse:
-    def __init__(self, payload):  # noqa: ANN001
+    def __init__(self, payload):
         self._payload = payload
 
     def raise_for_status(self) -> None:
         return None
 
-    def json(self):  # noqa: ANN201
+    def json(self):
         return self._payload
 
 
@@ -77,7 +77,7 @@ def test_api_client_wraps_observability_routes(monkeypatch) -> None:
     seen_params: list[dict[str, object] | None] = []
     seen_headers: list[dict[str, str]] = []
 
-    def fake_get(url: str, params=None, headers=None, timeout=10.0):  # noqa: ANN001
+    def fake_get(url: str, params=None, headers=None, timeout=10.0):
         seen_urls.append(url)
         seen_params.append(params)
         seen_headers.append(headers or {})
@@ -309,7 +309,7 @@ def test_package_docs_resource_reads_matching_section(tmp_path, monkeypatch) -> 
 def test_api_client_adds_bearer_token_header(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
-    def fake_get(url: str, params=None, headers=None, timeout=10.0):  # noqa: ANN001
+    def fake_get(url: str, params=None, headers=None, timeout=10.0):
         captured["headers"] = headers
         return _FakeResponse({"overall_status": "healthy"})
 
@@ -1059,7 +1059,7 @@ def test_environment_schema_resource_projects_asset_columns(monkeypatch) -> None
     server = create_server(McpConfig(api_base_url="http://example.test"))
 
     def read(uri: str) -> dict[str, object]:
-        return json.loads(list(asyncio.run(server.read_resource(uri)))[0].content)
+        return json.loads(next(iter(asyncio.run(server.read_resource(uri)))).content)
 
     assert read("phlo://runtime/environments/staging/schemas/silver%2Forders") == {
         "env": "staging",

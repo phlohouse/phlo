@@ -51,7 +51,7 @@ def _echo_records(records: list[dict[str, Any]]) -> None:
 def _record_timestamp(record: dict[str, Any]) -> datetime:
     value = str(record.get("timestamp") or "")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError:
         # Sorts before every real timestamp, so `--since` filters out
         # records lacking a valid one.
@@ -71,7 +71,7 @@ def _parse_since(value: str) -> datetime:
     if value.endswith("d") and value[:-1].isdigit():
         return now - timedelta(days=int(value[:-1]))
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     except ValueError as exc:
         raise click.ClickException(
             "--since must be ISO-8601 or a relative duration like 15m, 1h, or 7d"

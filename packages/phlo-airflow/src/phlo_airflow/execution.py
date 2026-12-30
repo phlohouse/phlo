@@ -224,7 +224,7 @@ def _run_was_ended(runtime: AirflowRuntime) -> bool:
         ti.get_dagrun_state(runtime.dag_id, runtime.dag_run_id)
     try:
         return ti.get_dagrun_state(runtime.dag_id, runtime.dag_run_id) not in {"running", "queued"}
-    except Exception:  # noqa: BLE001  # reason: unknown counts as not ended, which sends an alert
+    except Exception:  # reason: unknown counts as not ended, which sends an alert
         return False
 
 

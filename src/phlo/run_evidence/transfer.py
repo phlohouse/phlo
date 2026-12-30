@@ -53,7 +53,7 @@ def _copy_table(
 ) -> int:
     # The table is one of _TABLES and the columns come from its own schema.
     reading.execute(
-        f"SELECT * FROM {source._table(table)} WHERE project_id = {source.placeholder}",  # noqa: S608  # reason: fixed table names, bound value
+        f"SELECT * FROM {source._table(table)} WHERE project_id = {source.placeholder}",  # reason: fixed table names, bound value
         (project_id,),
     )
     new = 0
@@ -68,7 +68,7 @@ def _copy_table(
             ]
             marks = ", ".join([target.placeholder] * len(values))
             writing.execute(
-                f"INSERT INTO {target._table(table)} ({', '.join(record)}) "  # noqa: S608  # reason: fixed table and column names, bound values
+                f"INSERT INTO {target._table(table)} ({', '.join(record)}) "  # reason: fixed table and column names, bound values
                 f"VALUES ({marks}) ON CONFLICT DO NOTHING",
                 values,
             )

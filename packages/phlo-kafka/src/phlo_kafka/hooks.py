@@ -32,7 +32,7 @@ def ensure_topic(admin: Any, *, topic: str, compacted: bool = False, retention_m
     if compacted:
         config["cleanup.policy"] = "compact"
     # reason: the client loads its native library on import; keep it off module import.
-    from confluent_kafka.admin import NewTopic  # noqa: PLC0415
+    from confluent_kafka.admin import NewTopic
 
     futures = admin.create_topics(
         [NewTopic(topic, num_partitions=1, replication_factor=1, config=config)]

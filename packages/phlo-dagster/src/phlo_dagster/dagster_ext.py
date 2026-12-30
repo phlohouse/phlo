@@ -67,7 +67,7 @@ class DagsterExtensionPlugin(OrchestratorExtensionPlugin, ABC):
         """Return Dagster definitions to merge into the global Definitions."""
         try:
             import dagster as dg
-        except Exception as exc:  # noqa: BLE001 - optional dependency
+        except Exception as exc:  # reason: optional dependency
             logger.error(
                 "dagster_extension_definitions_import_failed",
                 plugin_class=self.__class__.__name__,

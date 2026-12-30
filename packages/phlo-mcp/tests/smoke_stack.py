@@ -247,7 +247,7 @@ def _wait_for_json(url: str, *, timeout_seconds: float) -> dict[str, Any]:
             response = httpx.get(url, timeout=5)
             response.raise_for_status()
             return response.json()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_error = exc
             time.sleep(2)
     raise SmokeFailure(f"{url} did not become ready: {last_error}")

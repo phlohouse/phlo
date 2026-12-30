@@ -190,7 +190,9 @@ class IsolatedLauncher(Launcher):
         os.chown(connection, kernel.uid, kernel.uid)
         connection.chmod(0o600)
         folder = self.kernel_folder(kernel)
-        log = (self.root / "kernels" / f"{kernel.id}.log").open("ab")  # noqa: SIM115  # reason: the child process owns this file
+        log = (self.root / "kernels" / f"{kernel.id}.log").open(
+            "ab"
+        )  # reason: the child process owns this file
         try:
             return subprocess.Popen(
                 [python, "-I", "-c", _KERNEL_LAUNCH, str(connection)],
@@ -261,7 +263,7 @@ class SameUserLauncher(Launcher):
 
     def spawn(self, kernel: Kernel, python: str, connection: Path) -> subprocess.Popen[bytes]:
         folder = self.kernel_folder(kernel)
-        log = (folder / "kernel.log").open("ab")  # noqa: SIM115  # reason: the child process owns this file
+        log = (folder / "kernel.log").open("ab")  # reason: the child process owns this file
         try:
             return subprocess.Popen(
                 [python, "-m", "ipykernel_launcher", "-f", str(connection)],

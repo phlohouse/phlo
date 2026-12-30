@@ -191,7 +191,7 @@ def _refresh_contracts(keys: Sequence[str], emit: Any) -> None:
 
     try:
         count = refresh_contracts_for_selection(selection=",".join(keys), force=True)
-    except Exception as exc:  # noqa: BLE001  # reason: a refresh failure must not stop the run
+    except Exception as exc:  # reason: a refresh failure must not stop the run
         emit({"event": "warning", "message": f"Schema contract refresh failed: {exc}"})
         return
     if count:
@@ -238,7 +238,7 @@ def materialize(
     )
     try:
         batch = _start_wap_batch(keys, emit, launched_by=launched_by, timeout=timeout)
-    except Exception as exc:  # noqa: BLE001  # reason: reported as the run's error; nothing ran
+    except Exception as exc:  # reason: reported as the run's error; nothing ran
         emit({"event": "error", "message": f"write-audit-publish launch failed: {exc}"})
         return 1
     run_tags = {**tags, **batch.tags} if batch is not None else tags

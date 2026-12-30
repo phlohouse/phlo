@@ -488,7 +488,7 @@ def test_inferred_columns_skip_metadata_and_preserve_unique_key_contract(
         "_dlt_load_id": {"data_type": "text", "nullable": False},
         "_phlo_partition_date": {"data_type": "date", "nullable": False},
     }
-    unique_key = sorted(columns)[0] if pick_unique else None
+    unique_key = min(columns) if pick_unique else None
 
     inferred, imports = cli_schema_codegen._infer_columns(with_meta, unique_key)
 

@@ -186,7 +186,9 @@ class FlyStandIn:
             def log_message(self, format: str, *args: Any) -> None:
                 """Say nothing."""
 
-        self._server = ThreadingHTTPServer(("0.0.0.0", port), Handler)  # noqa: S104  # reason: the machines are containers, which reach this one by its address
+        self._server = ThreadingHTTPServer(
+            ("0.0.0.0", port), Handler
+        )  # reason: the machines are containers, which reach this one by its address
         self.url = f"http://127.0.0.1:{self._server.server_port}"
         self.inside = f"http://172.17.0.1:{self._server.server_port}"
         threading.Thread(target=self._server.serve_forever, args=(0.05,), daemon=True).start()

@@ -212,7 +212,7 @@ def _words(name: str) -> list[str]:
 def _singular(text: str) -> str:
     if text.endswith("ies"):
         return text[:-3] + "y"
-    return text[:-1] if text.endswith("s") else text
+    return text.removesuffix("s")
 
 
 class NoQualitySchema(click.ClickException):

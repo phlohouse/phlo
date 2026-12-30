@@ -68,7 +68,7 @@ def note_run_end(context: Mapping[str, Any], *, outcome: str) -> None:
             duration_ms=max((ended - started).total_seconds() * 1000.0, 0.0),
         )
         telemetry.flush()
-    except Exception:  # noqa: BLE001  # reason: noting the result must never fail the run
+    except Exception:  # reason: noting the result must never fail the run
         return
 
 

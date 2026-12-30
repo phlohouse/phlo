@@ -153,7 +153,7 @@ class Feed:
             return
         try:
             snapshot = monitor.sample()
-        except Exception as exc:  # noqa: BLE001  # reason: shown on screen, the next sample retries
+        except Exception as exc:  # reason: shown on screen, the next sample retries
             snapshot = ServiceSnapshot(
                 at=datetime.now(UTC), rows=[], changes=[], available=False, note=str(exc)
             )
@@ -178,7 +178,7 @@ class Feed:
         """Read the run journal and send the last day's runs, with what changed."""
         try:
             snapshot = self.sources.runs.sample()
-        except Exception as exc:  # noqa: BLE001  # reason: shown on screen, the next read retries
+        except Exception as exc:  # reason: shown on screen, the next read retries
             snapshot = RunsSnapshot(runs=[], available=False, note=f"Could not read runs: {exc}")
         self._run_events(snapshot)
         rows = []
@@ -215,7 +215,7 @@ class Feed:
         if run_id not in self._reasons:
             try:
                 self._reasons[run_id] = self.sources.runs.reason(run_id)
-            except Exception:  # noqa: BLE001  # reason: the run shows without its reason
+            except Exception:  # reason: the run shows without its reason
                 # Not kept, so the next read tries again.
                 return ""
         return self._reasons[run_id]
@@ -318,7 +318,7 @@ class Feed:
             reply["error"] = str(exc)
         except ApiError as exc:
             reply["error"] = str(exc)
-        except Exception as exc:  # noqa: BLE001  # reason: one failed request must not end the feed
+        except Exception as exc:  # reason: one failed request must not end the feed
             reply["error"] = f"{type(exc).__name__}: {exc}"
         return reply
 

@@ -23,7 +23,7 @@ class Orders(pa.DataFrameModel):
     share: float = pa.Field(in_range={"min_value": 0, "max_value": 1})
 
     @pa.check("state")
-    def only_python(cls, values):  # noqa: N805 # reason: Pandera passes the class
+    def only_python(cls, values):  # reason: Pandera passes the class
         return values.notna()
 
 

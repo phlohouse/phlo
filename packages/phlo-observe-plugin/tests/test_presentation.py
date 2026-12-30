@@ -14,10 +14,10 @@ import pytest
 
 pytest.importorskip("observe_core", reason="phlo-observe SDK not installed")
 
-from observe_core.drains.base import CanonicalEvent  # noqa: E402
-from observe_core.models import Delivery  # noqa: E402
+from observe_core.drains.base import CanonicalEvent
+from observe_core.models import Delivery
 
-from phlo_observe_plugin.presentation import (  # noqa: E402
+from phlo_observe_plugin.presentation import (
     PHLO_CONTEXT,
     PHLO_PRESENTATION,
     PrettyDrain,

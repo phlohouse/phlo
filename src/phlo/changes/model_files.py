@@ -39,7 +39,7 @@ def model_editors(root: Path) -> list[ModelEditor]:
             provider = entry_point.load()()
             folders = tuple(_inside(root, provider.get_model_folders(root)))
             promotion = provider.get_model_promotion() if folders else None
-        except Exception:  # noqa: BLE001  # reason: one broken provider must not hide another's
+        except Exception:  # reason: one broken provider must not hide another's
             logger.warning("model_folders_unknown", provider=entry_point.name, exc_info=True)
             continue
         if folders:
@@ -67,7 +67,7 @@ def prepare(root: Path, paths: list[str]) -> None:
     for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP):
         try:
             provider = entry_point.load()()
-        except Exception:  # noqa: BLE001  # reason: one broken provider must not stop another's
+        except Exception:  # reason: one broken provider must not stop another's
             logger.warning("model_provider_unknown", provider=entry_point.name, exc_info=True)
             continue
         provider.before_models(root, paths)

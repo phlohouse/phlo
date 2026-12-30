@@ -427,8 +427,8 @@ def test_preview_serializes_polars_duckdb_sum_decimals_as_numbers(capsys):
     scope["totals"] = _PolarsLikeFrame(
         [
             {
-                "total": Decimal("123"),
-                "neg": Decimal("-42"),
+                "total": Decimal(123),
+                "neg": Decimal(-42),
                 "amount": Decimal("12.50"),
                 "tiny": Decimal("1e-400"),
                 "missing": None,

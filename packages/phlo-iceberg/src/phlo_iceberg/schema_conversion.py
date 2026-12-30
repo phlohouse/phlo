@@ -350,19 +350,19 @@ def _map_scalar(field_name: str, t: Any) -> Any:
             assert isinstance(_map_scalar("name", str), StringType)
             assert isinstance(_map_scalar("score", float), DoubleType)
     """
-    if t in (str,):
+    if t is str:
         return StringType()
-    if t in (int,):
+    if t is int:
         return LongType()
-    if t in (float,):
+    if t is float:
         return DoubleType()
-    if t in (bool,):
+    if t is bool:
         return BooleanType()
-    if t in (datetime,):
+    if t == datetime:
         return TimestamptzType()
-    if t in (date,):
+    if t == date:
         return DateType()
-    if t in (bytes,):
+    if t is bytes:
         return BinaryType()
     if t in (Decimal, pandas_engine.Decimal):
         return _decimal_type(t)

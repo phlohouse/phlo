@@ -44,7 +44,7 @@ class WebPage:
         given: dict[str, Any] = dict(value)
         if tool is not None and tool.web_page:
             if doubled := {"title", "port", "first"} & set(given):
-                raise ValueError(f"{owner}: tool already says web_page.{sorted(doubled)[0]}")
+                raise ValueError(f"{owner}: tool already says web_page.{min(doubled)}")
             given = {"title": tool.title, "port": int(tool.opens or 0), "first": tool.first} | given
         if missing := {"title", "port"} - set(given):
             raise ValueError(f"{owner}: web_page lacks {', '.join(sorted(missing))}")

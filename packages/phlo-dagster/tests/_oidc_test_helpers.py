@@ -95,9 +95,9 @@ class JWKSResponse:
     def __exit__(self, *_args: object) -> None:
         return None
 
-    def iter_bytes(self):  # noqa: ANN201
+    def iter_bytes(self):
         yield self.content
 
 
-def stream_response(response: JWKSResponse):  # noqa: ANN201
+def stream_response(response: JWKSResponse):
     return response

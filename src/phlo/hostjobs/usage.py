@@ -272,11 +272,11 @@ class Watch:
         kept = _Kept(at=datetime.now(UTC))
         try:
             kept.services = self._look_at_services()
-        except Exception:  # noqa: BLE001  # reason: a reading that fails must not end the helper
+        except Exception:  # reason: a reading that fails must not end the helper
             logger.warning("service_usage_unreadable", exc_info=True)
         try:
             kept.machines = self._look_at_machines()
-        except Exception:  # noqa: BLE001  # reason: a reading that fails must not end the helper
+        except Exception:  # reason: a reading that fails must not end the helper
             logger.warning("computer_health_unreadable", exc_info=True)
         self._read_at = time.monotonic()
         if keeps:

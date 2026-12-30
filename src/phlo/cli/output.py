@@ -253,7 +253,7 @@ def prompt_missing(action: str, fields: Sequence[tuple[str | None, str, str]]) -
             reason_code="missing_input",
             exit_code=MISSING_INPUT_EXIT_CODE,
         )
-    return [value if value else str(click.prompt(label)) for value, label, _ in fields]
+    return [value or str(click.prompt(label)) for value, label, _ in fields]
 
 
 def confirm_action(

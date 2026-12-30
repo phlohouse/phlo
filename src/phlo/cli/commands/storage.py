@@ -65,7 +65,7 @@ def _tables(keep_days: int, *, local: bool) -> dict[str, Any]:
             return {**lake_report(keep_days), "problem": None}
         except PhloConfigError as exc:
             return {"problem": str(exc)}
-        except Exception as exc:  # noqa: BLE001  # reason: the disk is still worth showing
+        except Exception as exc:  # reason: the disk is still worth showing
             return {"problem": f"The tables could not be measured: {exc}"}
     try:
         answer = subprocess.run(command, capture_output=True, text=True, check=False)

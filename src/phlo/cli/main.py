@@ -19,7 +19,7 @@ from typing import NoReturn, cast
 
 import click
 
-import phlo.cli._interrupts  # noqa: F401  # reason: imported for its side effect
+import phlo.cli._interrupts  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.commands import commands_cmd

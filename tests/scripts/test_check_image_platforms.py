@@ -15,7 +15,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[2] / "scripts"))
 
 # reason: the script is importable only after the scripts directory is on sys.path.
-import check_image_platforms as cip  # noqa: E402
+import check_image_platforms as cip
 
 ROOT = Path(__file__).parents[2]
 

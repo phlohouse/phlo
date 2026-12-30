@@ -616,7 +616,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.CalledProcessError as error:
         lane.problem(f"`{' '.join(map(str, error.cmd))}` failed with exit code {error.returncode}")
     # reason: any failure is reported with the evidence gathered so far.
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         lane.problem(f"{type(error).__name__}: {error}")
     finally:
         if lane.problems:

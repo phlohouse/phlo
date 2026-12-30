@@ -18,7 +18,7 @@ import pytest
 from click.testing import CliRunner
 from phlo.cli.commands.governance import governance_group
 from phlo.cli.commands.products import products_group
-from security_test_support import authenticated_client  # noqa: F401
+from security_test_support import authenticated_client
 
 
 @pytest.fixture()
