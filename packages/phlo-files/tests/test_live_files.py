@@ -130,7 +130,7 @@ def project() -> Iterator[LiveProject]:
             "-e",
             "GREENMAIL_OPTS=-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 "
             "-Dgreenmail.users=reports:mail-pass@example.com",
-            "greenmail/standalone:2.1.2",
+            "greenmail/standalone:2.1.19",
         )
         try:
             yield project

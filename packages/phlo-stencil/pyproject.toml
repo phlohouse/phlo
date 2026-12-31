@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
@@ -10,8 +10,8 @@ dependencies = [
     "phlo>=0.20.0,<0.21",
     "openpyxl>=3.1.5",
     "phlo-files>=0.2.0,<0.3",
-    "pyarrow>=26.0.0,<27",
-    "pyyaml>=6.0",
+    "pyarrow>=27.0.0,<28",
+    "pyyaml>=6.0.5",
     "sheetmap>=0.3.0,<0.4",
     "stencilpy[report]>=0.13.1,<0.14",
 ]
@@ -37,8 +37,8 @@ stencil = "phlo_stencil.plugin:StencilProvider"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

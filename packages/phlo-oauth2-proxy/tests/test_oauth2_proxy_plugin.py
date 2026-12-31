@@ -72,8 +72,8 @@ def test_oauth2_proxy_image_pinned():
     defn = plugin.service_definition
 
     assert defn["image"] == (
-        "quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@"
-        "sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561"
+        "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@"
+        "sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"
     )
     assert "build" not in defn
 

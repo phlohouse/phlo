@@ -1,17 +1,17 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "databricks-sql-connector>=4.0",
-    "databricks-sqlalchemy>=2.0",
-    "databricks-sdk>=0.40",
-    "sqlalchemy>=2.0",
+    "databricks-sql-connector>=4.11.0",
+    "databricks-sqlalchemy>=2.0.10",
+    "databricks-sdk>=0.180.0",
+    "sqlalchemy>=2.1.10",
 ]
 description = "Databricks SQL warehouses as a warehouse phlo pipelines read from and write to"
 name = "phlo-databricks"
@@ -29,8 +29,8 @@ databricks = "phlo_databricks.plugin:DatabricksResourceProvider"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

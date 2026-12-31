@@ -20,7 +20,7 @@ def test_branch_history_and_diff_use_nessie_v2_paging_contract(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     with (
-        DockerContainer("ghcr.io/projectnessie/nessie:0.108.3")
+        DockerContainer("ghcr.io/projectnessie/nessie:0.110.2")
         .with_env("NESSIE_VERSION_STORE_TYPE", "IN_MEMORY")
         .with_exposed_ports(19120) as nessie
     ):

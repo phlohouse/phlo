@@ -528,7 +528,7 @@ dev:
     # How a tool in a container reads tables through this process: a small proxy on the
     # tools' network that is called phlo-api there. The API asks for the tool's token.
     for_containers:
-        image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+        image: haproxy:3.5-alpine@sha256:18fa3042158162bc4864a6bd2a2f21e39eb3f3bf612ecc0733c9727c05aff3ca
         compose:
             mem_limit: 128m
             restart: unless-stopped

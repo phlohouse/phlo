@@ -260,7 +260,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | `CLICKHOUSE_DB` | Default ClickHouse database. Default: `default`. |
 | `CLICKHOUSE_HOST` | ClickHouse service hostname. Default: `clickhouse`. |
 | `CLICKHOUSE_HTTP_PORT` | ClickHouse HTTP interface port. Default: `8123`. |
-| `CLICKHOUSE_IMAGE` | Complete ClickHouse server image reference. Default: `clickhouse/clickhouse-server:26.5.6.64-alpine@sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2`. |
+| `CLICKHOUSE_IMAGE` | Complete ClickHouse server image reference. Default: `clickhouse/clickhouse-server:26.12.13.5-alpine@sha256:5e74454feeb88bf23ebd76963e929d8fbd062d8b86a859ebb0b7c9761a4eeca2`. |
 | `CLICKHOUSE_METRICS_PORT` | ClickHouse Prometheus metrics port. Default: `9363`. |
 | `CLICKHOUSE_NATIVE_PORT` | ClickHouse native protocol port. Default: `19000`. |
 | `CLICKHOUSE_PASSWORD` | ClickHouse password. |
@@ -439,7 +439,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | Variable | What it does |
 | --- | --- |
 | `HASURA_ADMIN_SECRET` | Hasura admin secret used for Metadata API requests. |
-| `HASURA_IMAGE` | Complete Hasura GraphQL Engine image reference. Default: `hasura/graphql-engine:v2.49.5@sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086`. |
+| `HASURA_IMAGE` | Complete Hasura GraphQL Engine image reference. Default: `hasura/graphql-engine:v2.51.11@sha256:488f3c873b24080cd1c07fae4161bad2329462149f9309cdbdc9724a28b976ee`. |
 | `HASURA_PORT` | Hasura API port. Default: `8082`. |
 | `POSTGRES_DB` | PostgreSQL database name. Default: `phlo`. |
 | `POSTGRES_HOST` | PostgreSQL host. Default: `postgres`. |
@@ -682,7 +682,7 @@ To set one for the project, add it to [`env` in `phlo.yaml`](configuration.md#en
 | Variable | What it does |
 | --- | --- |
 | `DOCKER_SOCKET_PATH` | Host Docker socket the read-only proxy reads; rootless Docker uses $XDG_RUNTIME_DIR/docker.sock. Default: `/var/run/docker.sock`. |
-| `PROMETHEUS_IMAGE` | Pinned Prometheus image to run. Default: `prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893`. |
+| `PROMETHEUS_IMAGE` | Pinned Prometheus image to run. Default: `prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c`. |
 | `PROMETHEUS_PORT` | Prometheus web UI port. Default: `9090`. |
 | `PROMETHEUS_PUBLIC_URL` | Public Prometheus base URL used by observability links. |
 | `PROMETHEUS_QUERY_PATH` | Path used to build Prometheus query links. Default: `/graph`. |

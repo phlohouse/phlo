@@ -26,8 +26,8 @@ def test_nessie_service_uses_pinned_upstream_image() -> None:
     definition = NessieServicePlugin().service_definition
 
     assert definition["image"] == (
-        "ghcr.io/projectnessie/nessie:0.108.3@"
-        "sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a"
+        "ghcr.io/projectnessie/nessie:0.110.2@"
+        "sha256:ddf3938c4f381f8ac90b04b2db13e68136212fafa4575eecdc65f5eba6d557d6"
     )
     assert "build" not in definition
     assert "NESSIE_VERSION" not in definition["env_vars"]

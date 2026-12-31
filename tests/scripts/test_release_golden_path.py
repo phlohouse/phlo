@@ -1017,7 +1017,7 @@ def test_cleanup_uses_docker_for_root_owned_generated_files(tmp_path: Path, monk
             "--rm",
             "--volume",
             f"{config.project_dir}:/cleanup",
-            "alpine:3.24.1",
+            "alpine:3.25.1",
             "sh",
             "-c",
             "rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*",

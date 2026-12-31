@@ -24,7 +24,7 @@ def test_loki_service_uses_pinned_upstream_image() -> None:
     definition = LokiServicePlugin().service_definition
 
     assert definition["image"] == (
-        "grafana/loki:3.7.4@sha256:87f0a067673756a3cede1bcbf0c74875f7df9b09fddb53e399d0c576f756cfcc"
+        "grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e"
     )
     assert "build" not in definition
     assert "LOKI_VERSION" not in definition["env_vars"]

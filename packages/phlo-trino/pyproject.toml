@@ -1,16 +1,16 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "pandas>=2.0.0",
-    "psycopg2-binary>=2.9.11",
-    "sqlglot>=30.2.1,<31",
+    "pandas>=3.1.2",
+    "psycopg2-binary>=2.9.13",
+    "sqlglot>=30.41.0,<31",
     "trino>=0.341.0",
 ]
 description = "Trino for phlo"
@@ -37,8 +37,8 @@ trino-preview = "phlo_trino.plugin:TrinoPreviewServicePlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 postgres = ["phlo-postgres>=0.1.0"]
 

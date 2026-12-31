@@ -145,7 +145,7 @@ def project() -> Iterator[LiveProject]:
                 "CLICKHOUSE_PASSWORD=ch-pass",
                 "-e",
                 "CLICKHOUSE_DB=acme",
-                "clickhouse/clickhouse-server:26.5.6.64-alpine",
+                "clickhouse/clickhouse-server:26.12.13.5-alpine",
             )
             host_key = _wait_for_host_key(sftp)
             _wait_for_clickhouse(clickhouse)

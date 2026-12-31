@@ -79,7 +79,7 @@ def real_branch_services(monkeypatch, tmp_path):
             ]
         )
         assert bucket.exit_code == 0
-        nessie = DockerContainer("ghcr.io/projectnessie/nessie:0.108.3").with_kwargs(
+        nessie = DockerContainer("ghcr.io/projectnessie/nessie:0.110.2").with_kwargs(
             network_mode="host"
         )
         for key, value in {

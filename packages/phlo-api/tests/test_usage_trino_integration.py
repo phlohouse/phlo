@@ -54,7 +54,7 @@ def test_trino_query_selected_catalog_version_proves_direct_nessie_ref(
     try:
         with (
             Network() as network,
-            DockerContainer("ghcr.io/projectnessie/nessie:0.108.3")
+            DockerContainer("ghcr.io/projectnessie/nessie:0.110.2")
             .with_network(network)
             .with_network_aliases("nessie")
             .with_env("NESSIE_VERSION_STORE_TYPE", "IN_MEMORY")

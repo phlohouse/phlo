@@ -17,8 +17,8 @@ def test_prometheus_service_definition():
     assert "prometheus-data:/prometheus" in defn["compose"]["volumes"]
     assert "./volumes/prometheus:/prometheus" not in defn["compose"]["volumes"]
     assert defn["image"] == (
-        "${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.1@"
-        "sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893}"
+        "${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0@"
+        "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c}"
     )
     assert "build" not in defn
     assert all(file_spec["source"] != "Dockerfile" for file_spec in defn["files"])

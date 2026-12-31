@@ -11,10 +11,16 @@ def test_service_definition_is_digest_pinned_and_kraft() -> None:
     definition = plugin.service_definition
     assert definition["name"] == "kafka"
     assert definition["default"] is False
-    assert definition["image"].startswith("apache/kafka:4.2.1@sha256:")
+    assert definition["image"].startswith("apache/kafka:4.4.0@sha256:")
     environment = definition["compose"]["environment"]
     assert environment["KAFKA_PROCESS_ROLES"] == "broker,controller"
     assert "KAFKA_CONTROLLER_QUORUM_VOTERS" in environment
+
+
+def test_kafka_writes_events_to_its_volume() -> None:
+    """Otherwise they go with the container, which every upgrade replaces."""
+    compose = KafkaServicePlugin().service_definition["compose"]
+    assert f"kafka-data:{compose['environment']['KAFKA_LOG_DIRS']}" in compose["volumes"]
 
 
 def test_resource_provider_exposes_kafka_client() -> None:

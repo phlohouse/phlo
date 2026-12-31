@@ -1,12 +1,12 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21", "s3fs>=2026.6.0"]
+dependencies = ["phlo>=0.20.0,<0.21", "s3fs>=2026.9.0"]
 description = "Amazon S3 (or an S3-compatible service) as a phlo project's object store"
 name = "phlo-s3"
 license = "AGPL-3.0-or-later"

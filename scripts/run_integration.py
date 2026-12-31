@@ -189,7 +189,7 @@ def iceberg_services() -> Iterator[dict[str, str]]:
         if bucket.exit_code != 0:
             raise RuntimeError("Required lake bucket could not be created")
         with (
-            DockerContainer("ghcr.io/projectnessie/nessie:0.108.3")
+            DockerContainer("ghcr.io/projectnessie/nessie:0.110.2")
             .with_kwargs(network_mode="host")
             .with_env("NESSIE_VERSION_STORE_TYPE", "IN_MEMORY")
             .with_env("nessie.catalog.default-warehouse", "warehouse")

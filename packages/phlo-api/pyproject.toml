@@ -1,24 +1,24 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
-    "croniter>=2.0",
+    "croniter>=8.0.1",
     "phlo>=0.20.0,<0.21",
-    "fastapi>=0.142.0,<0.169",
-    "httpx>=0.28.1",
-    "anyio>=4.14.2",
-    "psycopg2-binary>=2.9.11",
+    "fastapi>=0.170.8,<0.171",
+    "httpx>=0.29.0",
+    "anyio>=4.17.0",
+    "psycopg2-binary>=2.9.13",
     "phlo-pandera>=0.18.0,<0.19",
     "phlo-postgres>=0.19.0,<0.20",
-    "pydantic>=2.0",
-    "pyyaml>=6.0.1",
-    "sqlglot>=30.2.1,<31",
-    "uvicorn>=0.38.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.5",
+    "sqlglot>=30.41.0,<31",
+    "uvicorn>=0.58.0",
 ]
 description = "phlo API - Backend service exposing phlo internals to Observatory"
 name = "phlo-api"
@@ -54,8 +54,8 @@ dagster = ["phlo-dagster>=0.3.2"]
 dbos = ["phlo-dbos>=0.1.0"]
 dbt = ["phlo-dbt>=0.19.0,<0.20"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 dlt = ["phlo-dlt>=0.19.0,<0.20"]
 duckdb = ["phlo-duckdb>=0.2.0,<0.3"]
@@ -75,14 +75,14 @@ loki = ["phlo-loki>=0.17.0,<0.18"]
 minio = ["phlo-minio>=0.19.0,<0.20"]
 nessie = ["phlo-nessie>=0.19.0,<0.20"]
 notebook-host = [
-    "duckdb>=1.1",
-    "ipykernel>=6.29",
-    "jupyter-client>=8.6",
-    "matplotlib>=3.9",
-    "pandas>=2.2",
+    "duckdb>=2.0.1",
+    "ipykernel>=7.4.0",
+    "jupyter-client>=8.10.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
 ]
 notebooks = [
-    "websockets>=15.0",
+    "websockets>=17.4",
 ]
 prometheus = ["phlo-prometheus>=0.17.0,<0.18"]
 rustfs = ["phlo-rustfs>=0.17.0,<0.18"]

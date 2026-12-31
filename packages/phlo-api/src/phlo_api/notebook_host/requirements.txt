@@ -1,6 +1,6 @@
 # The notebook kernel host image: Jupyter and the data libraries notebooks use.
 # Exact pins keep the image reproducible; bump them together with uv.lock.
-duckdb==1.5.6
+duckdb==2.0.1
 ipykernel==7.4.0
 jupyter-client==8.10.0
 matplotlib==3.11.2

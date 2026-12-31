@@ -14,7 +14,7 @@ internal: true
 depends_on:
   - postgres-volume-setup
 
-image: postgres:18.4-alpine3.24@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 
 compose:
   mem_limit: 1g
@@ -70,7 +70,7 @@ dev:
   # How a tool in a container reaches this process: a small proxy on the tools' network
   # that is called postgres there. It has no password of its own; the server asks for it.
   for_containers:
-    image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+    image: haproxy:3.5-alpine@sha256:18fa3042158162bc4864a6bd2a2f21e39eb3f3bf612ecc0733c9727c05aff3ca
     compose:
       mem_limit: 128m
       restart: unless-stopped

@@ -1,16 +1,16 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
-    "wheel",
+    "setuptools>=84.2.1",
+    "wheel>=0.48.0",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "pandera[pandas]>=0.26.1",
-    "deltalake>=1.5.0",
-    "pyarrow>=14.0.0",
+    "pandera[pandas]>=0.37.1",
+    "deltalake>=1.7.0",
+    "pyarrow>=27.0.0",
 ]
 description = "Delta Lake tables for phlo"
 name = "phlo-delta"
@@ -28,8 +28,8 @@ delta = "phlo_delta.plugin:DeltaResourceProvider"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 minio = ["phlo-minio>=0.1.0"]
 

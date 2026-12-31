@@ -1,23 +1,23 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
-    "dagster>=1.13,<1.14",
-    "dagster-graphql>=1.13,<1.14",
+    "dagster>=1.13.35,<1.14",
+    "dagster-graphql>=1.13.35,<1.14",
     "phlo>=0.20.0,<0.21",
     "phlo-postgres>=0.1.0",
-    "duckdb>=0.9.0",
-    "pyarrow>=26.0.0,<27",
-    "pyiceberg>=0.12,<0.13",
-    "pandas>=2.3.3",
-    "pandera>=0.26.1",
+    "duckdb>=2.0.1",
+    "pyarrow>=27.0.0,<28",
+    "pyiceberg>=0.12.0,<0.13",
+    "pandas>=3.1.2",
+    "pandera>=0.37.1",
     "dlt>=1.34.0",
-    "requests>=2.32.5",
+    "requests>=2.34.2",
 ]
 description = "Testing utilities for phlo"
 name = "phlo-testing"
@@ -33,14 +33,14 @@ name = "phlo Team"
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 dlt = ["phlo-dlt>=0.1.0"]
 iceberg = ["phlo-iceberg>=0.1.0"]
 nessie = ["phlo-nessie>=0.1.0"]
 trino = ["phlo-trino>=0.1.0"]
-warehouses = ["databricks-sql-connector>=4.0", "thrift>=0.16.0"]
+warehouses = ["databricks-sql-connector>=4.11.0", "thrift>=0.25.0"]
 
 [project.readme]
 content-type = "text/plain"
