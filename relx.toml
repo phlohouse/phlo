@@ -567,6 +567,7 @@ inputs = [
     "packages/*/pyproject.toml",
     "scripts/generate_reference_docs.py",
     "scripts/release_support_matrix_transformer.py",
+    "src/phlo/cli/templates/stacks.py",
 ]
 outputs = [
     "docs/reference/support-matrix.md",
