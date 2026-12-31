@@ -15,7 +15,6 @@ def test_diff_skips_empty_render_when_api_falls_back(monkeypatch) -> None:
     """Fallback warning should not also render an empty diff result."""
     refs = [SimpleNamespace(name="feature"), SimpleNamespace(name="main")]
     fake_client = SimpleNamespace(list_references=lambda: refs)
-    print_spy = MagicMock()
 
     monkeypatch.setattr(cli_branch, "get_nessie_client", lambda: fake_client)
     monkeypatch.setattr(
@@ -29,14 +28,12 @@ def test_diff_skips_empty_render_when_api_falls_back(monkeypatch) -> None:
         ),
     )
     monkeypatch.setattr(cli_branch.requests, "get", MagicMock(side_effect=RuntimeError("boom")))
-    monkeypatch.setattr(cli_branch.console, "print", print_spy)
 
     result = CliRunner().invoke(cli_branch.branch, ["diff", "feature", "main"])
 
     assert result.exit_code == 1
     assert "could not compare branches" in result.output
-    rendered_messages = [call.args[0] for call in print_spy.call_args_list]
-    assert "[yellow]No differences found[/yellow]" not in rendered_messages
+    assert result.stdout == ""
 
 
 def test_branch_list_shows_tags_only_with_all(monkeypatch):

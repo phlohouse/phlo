@@ -9,6 +9,7 @@ from typing import cast, get_args
 import click
 
 from phlo.agents import USUAL, agent_levels, with_levels
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, only_looks, user_error
@@ -50,13 +51,13 @@ def list_levels(output_json: bool) -> None:
     if output_json:
         echo_json({"usual": USUAL, "actions": levels})
         return
-    for name, level in sorted(levels.items()):
-        click.echo(f"{name}={level}")
-    click.echo(
+    show.table(["Action", "Level"], sorted(levels.items()))
+    show.line(
         "Everything else is ask: a person approves it."
         if levels
         else "Every action is ask: a person approves it."
     )
+    show.what_next([("phlo agents set <action>=<level>", "change one")])
 
 
 @agents_group.command("set", cls=PhloCommand)
@@ -83,7 +84,10 @@ def set_levels(levels: tuple[str, ...], output_json: bool) -> None:
     if output_json:
         echo_json({"actions": agent_levels(root), "changed": bool(changes)})
         return
-    click.echo("Changed what agents may do." if changes else "Nothing changed.")
+    show.done(
+        "Changed what agents may do" if changes else "Nothing changed: it was so already",
+        sorted(agent_levels(root).items()),
+    )
 
 
 def _root() -> Path:

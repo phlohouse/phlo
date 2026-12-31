@@ -47,5 +47,5 @@ def test_a_permission_that_is_not_set_is_named_and_fails(monkeypatch, tmp_path) 
     result = CliRunner().invoke(hasura_cli.hasura, ["sync-permissions", "--config", str(config)])
 
     assert result.exit_code == 1
-    assert "Not set: select on marts.nope for analyst" in result.output
-    assert "Set 1/2 permissions" in result.output
+    assert "  Refused   select on marts.nope for analyst" in result.output
+    assert "Hasura refused 1 of 2 permissions" in result.output

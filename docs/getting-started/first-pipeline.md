@@ -73,7 +73,7 @@ Check that your machine and your project are ready:
 uv run phlo doctor
 ```
 
-The output ends with a line such as `Summary: 9 ok, 0 warnings, 0 failures, 0 skipped`. If a check fails, [Monitor and debug](../guides/monitor-and-debug.md) covers the common causes.
+The output ends with `Everything is in order`. If a check fails, [Monitor and debug](../guides/monitor-and-debug.md) covers the common causes.
 
 ## Load one day
 
@@ -88,11 +88,14 @@ The name of the asset, `dlt_events`, has two parts: `dlt` is the tool that loads
 The first load takes a little longer, because phlo downloads the program that builds SQL models (SQL files that make new tables). The output shows what the run did:
 
 ```text
-Run db27efa0 for 2025-01-15: 1 asset
-  dlt_events: started
-  dlt_events: done (2 rows, 1 check)
+✓ dlt_events loaded  7.4 s
 
-Successfully ran dlt_events
+  Partition   2025-01-15
+  Rows        2
+  Checks      1 passed
+
+  phlo query --tables        look at the data
+  phlo logs --run db27efa0   see each step
 ```
 
 To see the last run of every asset, and whether its data is late, run `uv run phlo status`.
@@ -107,8 +110,8 @@ uv run phlo query "select event_id, name, value from raw.events"
 
 ```text
 event_id      name   value
-1-2025-01-15  alpha  10
-2-2025-01-15  beta   20
+1-2025-01-15  alpha     10
+2-2025-01-15  beta      20
 ```
 
 `data/events.csv` has two records, and the asset appends the date to each id. The table is in `raw`, the schema where loads put their tables. A schema is a named group of tables.
@@ -140,9 +143,13 @@ uv run phlo run dlt_events --partition 2025-01-15
 The run fails, and names the rule:
 
 ```text
-Did not finish dlt_events
-  dlt_events: PanderaContractValidationError: Pandera contract validation failed: 1 of 2 rows failed: value is not at least 0 (1) (not retried: the same input fails the same way on every attempt)
-  More: phlo logs --run 16ed47c9
+✗ dlt_events failed
+
+  Cause   PanderaContractValidationError: 1 of 2 rows failed: value is not at least 0 (1)
+          not retried: the same input fails the same way on every attempt
+
+  phlo why dlt_events        see what changed since it last worked
+  phlo logs --run 16ed47c9   see each step
 ```
 
 Query the table again. The old row is still there, with the value `20`. The bad row never reached the table, because phlo checks the rows before it writes them. Change `-20` back to `20` and load the day once more. The run succeeds, and the table still has two rows.

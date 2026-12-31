@@ -10,9 +10,11 @@ the Fivetran asset, so dbt models show the connection as their upstream.
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.exceptions import PhloConfigError
@@ -74,17 +76,24 @@ def connections_command(group_id: str | None, as_json: bool) -> None:
         for item in items
     ]
     if as_json:
-        click.echo(json.dumps(rows, indent=2))
+        show.raw(json.dumps(rows, indent=2))
         return
     if not rows:
-        click.echo("No Fivetran connections.")
+        show.line("There are no Fivetran connections.")
         return
-    for row in rows:
-        paused = " (paused)" if row["paused"] else ""
-        click.echo(
-            f"{row['id']}  {row['service']}  schema={row['schema']}  "
-            f"{row['sync_state']}{paused}  last success {row['succeeded_at'] or 'never'}"
-        )
+    show.table(
+        ("Connection", "Service", "Schema", "State", "Last success"),
+        [
+            (
+                row["id"],
+                row["service"],
+                row["schema"],
+                "paused" if row["paused"] else row["sync_state"],
+                show.minute(row["succeeded_at"]) if row["succeeded_at"] else "never",
+            )
+            for row in rows
+        ],
+    )
 
 
 @fivetran_group.command("tables")
@@ -115,9 +124,9 @@ def tables_command(connection_id: str, source_name: str | None, output_json: boo
         return
     if source_name is None:
         for table in tables:
-            click.echo(table)
+            show.line(table)
         return
-    click.echo(_dbt_sources(source_name, tables))
+    show.raw(_dbt_sources(source_name, tables))
 
 
 def _dbt_sources(name: str, tables: list[str]) -> str:
@@ -135,6 +144,10 @@ def _dbt_sources(name: str, tables: list[str]) -> str:
                 f"          phlo_asset_key: fivetran_{name}",
             ]
     return "\n".join(lines)
+
+
+def _last(moment: datetime | None) -> str:
+    return show.minute(moment) if moment else "never"
 
 
 @fivetran_group.command("status")
@@ -163,15 +176,20 @@ def status_command(connection_id: str, output_json: bool) -> None:
             }
         )
         return
-    click.echo(f"Connection:  {connection.id} ({connection.service})")
-    click.echo(f"Setup:       {connection.setup_state}")
-    click.echo(f"Sync state:  {connection.sync_state}{' (paused)' if connection.paused else ''}")
-    click.echo(f"Schedule:    {connection.schedule_type or 'unknown'}")
-    click.echo(f"Succeeded:   {connection.succeeded_at or 'never'}")
-    click.echo(f"Failed:      {connection.failed_at or 'never'}")
-    for problem in connection.problems():
-        click.echo(f"Problem:     {problem}")
-    click.echo(f"Dashboard:   {connection.dashboard_url}")
+    problems = connection.problems()
+    show.answer(
+        "✗" if problems else "✓",
+        f"{connection.id} ({connection.service}) is {connection.sync_state}",
+        [
+            ("Setup", connection.setup_state),
+            ("Paused", "yes" if connection.paused else None),
+            ("Schedule", connection.schedule_type or "unknown"),
+            ("Succeeded", _last(connection.succeeded_at)),
+            ("Failed", _last(connection.failed_at)),
+            ("Problems", "\n".join(problems)),
+            ("Dashboard", connection.dashboard_url),
+        ],
+    )
 
 
 @fivetran_group.command("sync")
@@ -186,6 +204,7 @@ def status_command(connection_id: str, output_json: bool) -> None:
     help="Seconds to wait for the sync to finish.",
 )
 @json_option
+@show.while_working(lambda connection_id, **_: f"Syncing {connection_id}")
 def sync_command(connection_id: str, force: bool, timeout_seconds: int, output_json: bool) -> None:
     """Start a sync, wait for it to finish, and report how it went.
 
@@ -208,8 +227,9 @@ def sync_command(connection_id: str, force: bool, timeout_seconds: int, output_j
             }
         )
         return
-    joined = " (joined a sync already running)" if evidence.joined_running_sync else ""
-    click.echo(
-        f"Sync of {connection_id} succeeded at {evidence.connection.succeeded_at} "
-        f"after {evidence.elapsed_seconds}s{joined}."
+    show.done(
+        f"Synced {connection_id}",
+        [("Data from", show.minute(evidence.connection.succeeded_at))],
+        took=evidence.elapsed_seconds,
+        note="joined a sync that ran already" if evidence.joined_running_sync else None,
     )

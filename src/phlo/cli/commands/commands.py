@@ -11,6 +11,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.contract import NO_JSON_ATTRIBUTE, GlobalOption, PhloCommand
 from phlo.cli.output import json_envelope
 
@@ -111,13 +112,24 @@ def commands_cmd(ctx: click.Context, path: tuple[str, ...], output_json: bool) -
         raise click.ClickException("Command discovery must be invoked through phlo.")
     items = describe_commands(root, path)
     if output_json:
-        click.echo(json_envelope(data={"commands": items}))
+        show.raw(json_envelope(data={"commands": items}))
         return
-    for item in items:
-        if item["kind"] == "group":
-            continue
-        capabilities = item["capabilities"]
-        modes = [name for name in ("json", "dry_run") if capabilities[name]]
-        suffix = f" [{', '.join(modes)}]" if modes else ""
-        click.echo(f"{item['command']}{suffix}\n  {item['description']}")
-    click.echo("\nUse phlo commands <command path> --json for parameters and capabilities.")
+    show.table(
+        ["Command", "Options", "What it does"],
+        [
+            [
+                item["command"],
+                ", ".join(
+                    said
+                    for name, said in (("json", "--json"), ("dry_run", "--dry-run"))
+                    if item["capabilities"][name]
+                ),
+                item["description"],
+            ]
+            for item in items
+            if item["kind"] != "group"
+        ],
+    )
+    show.what_next(
+        [("phlo commands <command path> --json", "see its parameters and what it can do")]
+    )

@@ -392,14 +392,17 @@ def test_json_output_uses_the_shared_envelope(tmp_path: Path) -> None:
     assert "network.published_on_all_interfaces" in ids
 
 
-def test_terminal_output_lists_every_check_with_its_fix(tmp_path: Path) -> None:
+def test_terminal_output_lists_every_check_with_its_fix(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     _project(tmp_path, services={"trino": ["8080:8080"]})
 
-    text = advisor.render_terminal(advisor.run_advisor(tmp_path))
+    advisor.print_report(advisor.run_advisor(tmp_path))
+    text = capsys.readouterr().out
 
-    assert "WARN   network.published_on_all_interfaces" in text
+    assert "  network.published_on_all_interfaces\n" in text
     assert "Fix: Regenerate without `--publish-all-interfaces`" in text
-    assert "Summary:" in text
+    assert "left out" in text
 
 
 def test_has_warnings_only_counts_warn() -> None:

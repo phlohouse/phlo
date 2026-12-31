@@ -13,10 +13,12 @@ from uuid import uuid4
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.helper import stop_with_services
 from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
+    compose_failure,
     load_compose_service_names,
     parse_service_args,
     run_compose,
@@ -25,6 +27,7 @@ from phlo.cli.commands.services.common import (
 )
 from phlo.cli.commands.services.processes import _stop_native_services
 from phlo.cli.commands.services.running import require_rendered
+from phlo.cli.commands.services.tool_use import titles_of
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     ensure_compose_project,
@@ -42,6 +45,8 @@ from phlo.plugins.compose.native import note_stopped
 from phlo.plugins.discovery.services import ServiceDiscovery
 
 logger = get_logger(__name__)
+
+START_AGAIN = [("phlo services start", "start them again")]
 
 
 def _remaining_project_containers(project_name: str, backend_name: str | None) -> list[str]:
@@ -89,6 +94,13 @@ def _remaining_project_containers(project_name: str, backend_name: str | None) -
 )
 @json_option
 @require_mutation_authorization("services.stop")
+@show.while_working(
+    lambda *, service, profile, **_: (
+        f"Stopping {show.names([*titles_of(parse_service_args(service)), *profile])}"
+        if service or profile
+        else "Stopping the project's services"
+    )
+)
 def stop_cmd(
     volumes: bool,
     yes: bool,
@@ -118,8 +130,9 @@ def stop_cmd(
         if not parse_service_args(service):
             stop_with_services(project_root)
         report(
-            f"Stopped {', '.join(stopped)}." if stopped else "No services were running.",
+            f"{show.names(titles_of(stopped))} stopped" if stopped else "No services were running",
             output_json=output_json,
+            next=START_AGAIN if stopped else (),
             project=get_project_name(),
             stopped=stopped,
         )
@@ -143,11 +156,12 @@ def stop_cmd(
             if profile
             else "every service"
         )
-        click.echo(
-            f"This stops {scope} and deletes all of the project's data volumes, "
-            "including the default services' data. This cannot be undone.",
-            err=True,
-        )
+        if not yes:
+            show.line(
+                f"This stops {scope} and deletes all of the project's data volumes, "
+                "including the default services' data. This cannot be undone.",
+                err=True,
+            )
         confirm_action("Delete the data volumes?", yes=yes, abort=True)
     lifecycle_request_id = uuid4().hex
     logger.info(
@@ -168,7 +182,12 @@ def stop_cmd(
     # If --native was explicitly requested, skip Docker unless --volumes, --profile, or --service also given.
     if stop_native and not volumes and not profile and not service:
         logger.info("services_stop_native_only_completed", project_name=get_project_name())
-        report("Stopped native services.", output_json=output_json, native=True)
+        report(
+            "The services that ran as processes stopped",
+            output_json=output_json,
+            next=START_AGAIN,
+            native=True,
+        )
         return
 
     _stop_compose_services(
@@ -217,11 +236,6 @@ def _stop_compose_services(
     )
 
     steps.step("Stop the services")
-    if services_list:
-        click.echo(f"Stopping services: {', '.join(services_list)}...")
-    else:
-        click.echo(f"Stopping the services of {project_name}...")
-
     docker_targets = services_list
     if not docker_targets:
         docker_targets = load_compose_service_names(phlo_dir / "docker-compose.yml")
@@ -306,8 +320,9 @@ def _stop_compose_services(
             )
         if services_list:
             report(
-                f"Stopped services: {', '.join(services_list)}",
+                f"{show.names(titles_of(services_list))} stopped",
                 output_json=output_json,
+                next=START_AGAIN,
                 project=project_name,
                 stopped=services_list,
                 volumes_deleted=volumes,
@@ -316,8 +331,10 @@ def _stop_compose_services(
             if not profile:
                 stop_with_services(Path.cwd())
             report(
-                f"The services of {project_name} stopped.",
+                "The project's services stopped",
                 output_json=output_json,
+                facts={"Data": "deleted with the volumes" if volumes else None},
+                next=START_AGAIN,
                 project=project_name,
                 stopped=docker_targets,
                 volumes_deleted=volumes,
@@ -341,6 +358,4 @@ def _stop_compose_services(
                 status="failure",
                 metadata={"native": False, "returncode": result.returncode},
             )
-        raise click.ClickException(
-            f"container compose failed with code {result.returncode}: {' '.join(cmd)}"
-        )
+        raise click.ClickException(compose_failure("stop the services", cmd, result.returncode))

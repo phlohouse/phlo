@@ -378,7 +378,7 @@ def test_staged_checks_are_complete_and_emitted_once_before_strict_failure(
     emitted = []
     run = get_ingestion_assets()[0].run.fn(runtime)
     if strict:
-        with pytest.raises(RuntimeError, match="Pandera contract validation failed"):
+        with pytest.raises(RuntimeError, match="rows failed"):
             for item in run:
                 emitted.append(item)
     else:

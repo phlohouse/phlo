@@ -46,51 +46,22 @@ def test_a_summary_is_printed_whole(monkeypatch) -> None:
     )
     assert (
         shown(monkeypatch, found, "summary", "--period", "2d")
-        == """\
-                            Runs in the last 2 days
-┌──────────────────────┬───────────────────────────────────────────────────────┐
-│ Runs                 │ 8                                                     │
-│   ok                 │ 4 (50%)                                               │
-│   failed             │ 2 (25%)                                               │
-│   cancelled          │ 1 (12%)                                               │
-│   running            │ 1 (12%)                                               │
-├──────────────────────┼───────────────────────────────────────────────────────┤
-│ Rows written         │ 12,000                                                │
-│ Data written         │ 2.86 MB (from 1,200 of 1,500 asset writes; the rest   │
-│                      │ reported none)                                        │
-├──────────────────────┼───────────────────────────────────────────────────────┤
-│ Run duration p50     │ 1.00s                                                 │
-│ Run duration p95     │ 2.35s                                                 │
-│ Run duration p99     │ not recorded                                          │
-├──────────────────────┼───────────────────────────────────────────────────────┤
-│ Assets run           │ 9                                                     │
-│   last run ok        │ 5                                                     │
-│   ok, a check failed │ 3                                                     │
-│   last run failed    │ 1                                                     │
-└──────────────────────┴───────────────────────────────────────────────────────┘
-The period starts before the first recorded day, 9999-01-01."""
+        == "8 runs in the last 2 days\n\n  Runs           4 ok (50%), 2 failed (25%), 1 cancelled (12%), 1 running (12%)\n  Rows written   12,000\n  Data written   2.86 MB (from 1,200 of 1,500 asset writes; the rest reported none)\n  Duration       p50 1.00s, p95 2.35s\n  Assets         5 ok, 3 ok with a failed check, 1 failed in the last run of each\n\nThe period starts before the first recorded day, 9999-01-01."
     )
 
 
 def test_what_did_not_happen_has_no_line_of_its_own(monkeypatch) -> None:
     found = SummaryMetrics(period_hours=24, runs=1, runs_ok=1)
-    lines = shown(monkeypatch, found, "summary").splitlines()
-    assert [line.split("│")[1].strip() for line in lines if line.startswith("│")][:4] == [
-        "Runs",
-        "ok",
-        "failed",
-        "Rows written",
-    ]
+    said = shown(monkeypatch, found, "summary")
+    assert "1 ok" in said
+    assert "0 failed" in said and "cancelled" not in said and "running" not in said
 
 
 def test_no_runs_are_said_in_words(monkeypatch) -> None:
     found = SummaryMetrics(period_hours=24, recorded_since="9999-01-01")
     assert (
         shown(monkeypatch, found, "summary")
-        == """\
-No runs recorded in the last 24 hours.
-Runs appear here once something has run.
-The period starts before the first recorded day, 9999-01-01."""
+        == "No run in the last 24 hours.\n\nThe period starts before the first recorded day, 9999-01-01."
     )
 
 
@@ -108,24 +79,7 @@ def test_an_asset_is_printed_whole(monkeypatch) -> None:
     )
     assert (
         shown(monkeypatch, found, "asset", "orders")
-        == """\
-                 orders
-┌────────────────────────────┬─────────┐
-│ Last run                   │ ok      │
-│ Last duration              │ 1.50s   │
-│ Average duration           │ 1.25s   │
-│ Failure rate               │ 50.0%   │
-│ Average rows per run       │ 1,200   │
-│ Table size after last load │ 4.88 KB │
-└────────────────────────────┴─────────┘
-
-                         Last 2 runs
-┏━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┓
-┃ Run      ┃ Status ┃ Duration ┃ Rows written ┃ Data written ┃
-┡━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━┩
-│ 01234567 │ ok     │    1.50s │        1,200 │      2.00 KB │
-│ ffffffff │ failed │        - │            - │            - │
-└──────────┴────────┴──────────┴──────────────┴──────────────┘"""
+        == "orders\n\n  Last run           ok, 1.50s\n  Average duration   1.25s\n  Average rows       1,200\n  Failure rate       50.0%\n  Table size         4.88 KB\n\nRun       Result  Duration  Rows written  Data written\n01234567  ok      1.50s            1,200  2.00 KB\nffffffff  failed  -                    -  -"
     )
 
 
@@ -133,23 +87,7 @@ def test_an_asset_says_what_was_not_recorded(monkeypatch) -> None:
     found = AssetMetrics("orders", runs=[RunMetrics("f" * 16, "2026", "running")])
     assert (
         shown(monkeypatch, found, "asset", "orders")
-        == """\
-                   orders
-┌────────────────────────────┬──────────────┐
-│ Last run                   │ running      │
-│ Last duration              │ not recorded │
-│ Average duration           │ not recorded │
-│ Failure rate               │ not recorded │
-│ Average rows per run       │ not recorded │
-│ Table size after last load │ not recorded │
-└────────────────────────────┴──────────────┘
-
-                           Last run
-┏━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┓
-┃ Run      ┃ Status  ┃ Duration ┃ Rows written ┃ Data written ┃
-┡━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━┩
-│ ffffffff │ running │        - │            - │            - │
-└──────────┴─────────┴──────────┴──────────────┴──────────────┘"""
+        == "orders\n\n  Last run           running, not recorded\n  Average duration   not recorded\n  Average rows       not recorded\n  Failure rate       not recorded\n  Table size         not recorded\n\nRun       Result\nffffffff  running"
     )
 
 

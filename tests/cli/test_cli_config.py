@@ -35,7 +35,7 @@ def test_config_show_supports_yaml_and_json(monkeypatch) -> None:
 
     yaml_result = runner.invoke(config_group, ["inspect"])
     assert yaml_result.exit_code == 0
-    assert "Effective Infrastructure Configuration" in yaml_result.output
+    assert "infrastructure:\n" in yaml_result.output
     assert "2g" in yaml_result.output
 
     json_result = runner.invoke(config_group, ["inspect", "--json"])
@@ -89,7 +89,7 @@ def test_config_commands_report_malformed_yaml_without_traceback(tmp_path, monke
         result = runner.invoke(config_group, command)
 
         assert result.exit_code == 1
-        assert "invalid phlo.yaml" in result.output
+        assert "Invalid phlo.yaml" in result.output
         assert "Traceback" not in result.output
         assert not isinstance(result.exception, yaml.YAMLError)
 
@@ -126,8 +126,8 @@ def test_config_upgrade_plan_only_detects_and_plans_without_applying(tmp_path, m
     result = runner.invoke(config_group, ["upgrade", "--plan-only"])
 
     assert result.exit_code == 0
-    assert "infrastructure: add" in result.output
-    assert "no changes applied" in result.output
+    assert "infrastructure   add" in result.output
+    assert "Nothing changed: this only looked." in result.output
     assert "infrastructure" not in yaml.safe_load(config_path.read_text())
 
 
@@ -143,8 +143,8 @@ def test_config_upgrade_plan_only_prints_skip_for_existing_infrastructure(
     result = runner.invoke(config_group, ["upgrade", "--plan-only"])
 
     assert result.exit_code == 0
-    assert "infrastructure: skip" in result.output
-    assert "no changes applied" in result.output
+    assert "infrastructure   skip" in result.output
+    assert "Nothing changed: this only looked." in result.output
 
 
 def test_config_upgrade_validate_rejects_uncoercible_infrastructure(tmp_path, monkeypatch) -> None:
@@ -170,7 +170,7 @@ def test_config_upgrade_validate_rejects_uncoercible_infrastructure(tmp_path, mo
     result = runner.invoke(config_group, ["upgrade", "--force"])
 
     assert result.exit_code == 1
-    assert "validation failed" in result.output
+    assert "stays as it was" in result.output
     # A rejected candidate must not replace the installed configuration.
     assert config_path.read_text() == original
 

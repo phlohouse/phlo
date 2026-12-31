@@ -11,7 +11,6 @@ production mode rejects default or reused passwords unless
 import copy
 import json
 import os
-import sys
 from collections.abc import Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from pathlib import Path
@@ -22,6 +21,7 @@ from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
 from phlo.capabilities.authentication import NO_AUTH_USER
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import (
     default_compose_service_names,
@@ -198,7 +198,7 @@ def _validate_production_credentials(
             "Anyone who knows the published defaults can sign in to these services."
         )
         logger.warning("production_default_credentials_allowed", variables=sorted(set(invalid)))
-        click.echo(f"Warning: {message}", err=True)
+        show.warning(f"{message}")
         return True
     raise user_error(
         "Production passwords must be non-empty, non-default, and independent: "
@@ -224,17 +224,17 @@ def _production_env_overrides(
     return result
 
 
-def _echo_rendered_services(
+def _show_rendered_services(
     compose_file: Path, project_root: Path, services_to_install: Sequence[Any]
 ) -> None:
     """List the services a plain start runs, and any the project uses outside the stack."""
     # Jobs that prepare a volume and exit are not services anyone looks for.
     lasting = {s.name for s in services_to_install if s.compose.get("restart") != "no"}
     started = default_compose_service_names(compose_file, load_enabled_service_names(project_root))
-    click.echo(f"Services: {', '.join(sorted(lasting & set(started)))}")
+    show.fact("Services", ", ".join(sorted(lasting & set(started))))
     outside = sorted(service.name for service in services_to_install if service.external)
     if outside:
-        click.echo(f"Outside the stack: {', '.join(outside)}")
+        show.fact("Outside", f"{', '.join(outside)}, which this lakehouse does not run itself")
 
 
 def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
@@ -373,6 +373,7 @@ def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
     }
 )
 @require_mutation_authorization("services.init")
+@show.while_working(lambda **_: "Setting up the project's services")
 def init_cmd(
     force: bool,
     project_name: str | None,
@@ -442,7 +443,7 @@ def init_cmd(
                 "--profile": profiles,
             }
         )
-        set_up(encrypt=encrypt_secrets)
+        _say_ready(any_service=bool(set_up(encrypt=encrypt_secrets)))
         return
     phlo_dir = get_phlo_dir()
     config_file = Path.cwd() / PHLO_CONFIG_FILE
@@ -484,9 +485,9 @@ def init_cmd(
     if not config_file.exists():
         config_content = project_config(project_name, f"{project_name} data lakehouse")
         config_file.write_text(config_content, encoding="utf-8")
-        click.echo(f"Created: {PHLO_CONFIG_FILE}")
+        show.detail(f"Created: {PHLO_CONFIG_FILE}")
     else:
-        click.echo(f"Using existing: {PHLO_CONFIG_FILE}")
+        show.detail(f"Using existing: {PHLO_CONFIG_FILE}")
 
     # Create .phlo directory
     phlo_dir.mkdir(parents=True, exist_ok=True)
@@ -501,11 +502,11 @@ def init_cmd(
     all_services = discovery.discover()
 
     if not all_services:
-        click.echo(
-            "Error: No services found. Install a package that brings one.",
-            err=True,
+        raise user_error(
+            "No installed package brings a service",
+            run="phlo packages search",
+            reason_code="no_services",
         )
-        sys.exit(1)
 
     _record_security_choices(
         config_file,
@@ -642,7 +643,7 @@ def init_cmd(
     )
     env_file.parent.mkdir(parents=True, exist_ok=True)
     env_file.write_text(env_content, encoding="utf-8")
-    click.echo(f"Created: {env_file.relative_to(Path.cwd())}")
+    show.detail(f"Created: {env_file.relative_to(Path.cwd())}")
     env_local_file = _write_initial_secrets(
         phlo_dir,
         env_local_file,
@@ -671,7 +672,7 @@ def init_cmd(
     )
     copied_files = service_files.write(overwrite=not preserve_shared)
     for f in copied_files:
-        click.echo(f"Created: .phlo/{f}")
+        show.detail(f"Created: .phlo/{f}")
     report_replaced_local_edits(*replaced)
 
     # Never adopt existing customized files during a preserving re-init.
@@ -683,32 +684,29 @@ def init_cmd(
         sign_in=signed_in,
     )
 
-    # Summary
-    click.echo("")
-    click.echo("The project's services are ready to start.")
-    click.echo("")
-
-    _echo_rendered_services(
-        phlo_dir / "docker-compose.yml",
-        Path.cwd(),
-        services_to_install,
-    )
-
-    available_profiles = discovery.get_available_profiles()
-    if available_profiles:
-        click.echo(f"Optional profiles: {', '.join(sorted(available_profiles))}")
-
-    click.echo("")
-    _echo_secrets_location(phlo_dir, env_local_file)
-    click.echo("")
-    click.echo("Next steps:")
-    click.echo("  1. Run: phlo services start")
-    click.echo("  2. Check the stack with: phlo doctor")
+    _show_rendered_services(phlo_dir / "docker-compose.yml", Path.cwd(), services_to_install)
+    if available_profiles := discovery.get_available_profiles():
+        show.detail(f"Optional profiles: {', '.join(sorted(available_profiles))}")
+    _show_secrets_location(phlo_dir, env_local_file)
     if project_tls_enabled(existing_config):
-        click.echo(
-            "  3. TLS is on: trust .phlo/certs/ca.crt on this host "
-            "(see `phlo services ports` for examples)"
+        show.fact("TLS", "trust .phlo/certs/ca.crt on this host; phlo services ports says how")
+    _say_ready()
+
+
+def _say_ready(*, any_service: bool = True) -> None:
+    if not any_service:
+        show.done(
+            "The project is set up, and has no services yet",
+            next=[("phlo services add observatory", "add the web app")],
         )
+        return
+    show.done(
+        "The project's services are ready to start",
+        next=[
+            ("phlo services start", "start them"),
+            ("phlo doctor", "check this machine first"),
+        ],
+    )
 
 
 def create_shared_layout(phlo_dir: Path) -> None:
@@ -749,19 +747,14 @@ def _check_auth_flags(
         )
 
 
-def _echo_secrets_location(phlo_dir: Path, env_local_file: Path) -> None:
+def _show_secrets_location(phlo_dir: Path, env_local_file: Path) -> None:
     if secrets_form(phlo_dir) == "provider":
-        click.echo(
-            "Generated credentials are in the secret manager phlo.yaml names "
-            "(secrets.provider); read them with `phlo secrets get NAME`."
-        )
+        said = "in the secret manager that phlo.yaml names (secrets.provider)"
     elif env_local_file == encrypted_secrets_path(phlo_dir):
-        click.echo(
-            f"Generated credentials are encrypted in {env_local_file.relative_to(Path.cwd())}; "
-            "read them with `phlo secrets get NAME`."
-        )
+        said = f"encrypted in {env_local_file.relative_to(Path.cwd())}"
     else:
-        click.echo(f"Generated credentials are in {env_local_file.relative_to(Path.cwd())}.")
+        said = f"in {env_local_file.relative_to(Path.cwd())}"
+    show.fact("Credentials", f"{said}; phlo secrets get NAME reads one")
 
 
 def _write_initial_secrets(
@@ -790,7 +783,7 @@ def _write_initial_secrets(
         write_project_secrets(phlo_dir, parse_dotenv(content))
         provider = project_provider(phlo_dir)
         assert provider is not None
-        click.echo(f"Stored the generated credentials in {provider.describe()}")
+        show.detail(f"Stored the generated credentials in {provider.describe()}")
         return plaintext_file
     if encrypt and not shared_layout:
         raise user_error(
@@ -801,16 +794,16 @@ def _write_initial_secrets(
     if form == "plaintext" or (form == "absent" and not encrypt):
         with recording_changes(phlo_dir):
             write_sensitive_file(plaintext_file, content, allow_insecure=allow_insecure)
-        click.echo(f"Created: {plaintext_file.relative_to(Path.cwd())}")
+        show.detail(f"Created: {plaintext_file.relative_to(Path.cwd())}")
         return plaintext_file
     created_key: Path | None = None
     if form == "absent":
         _, created_key = own_recipient()
     path = write_project_secrets(phlo_dir, parse_dotenv(content), encrypt=True)
     recipients = ", ".join(project_recipients(phlo_dir))
-    click.echo(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
+    show.detail(f"Created: {path.relative_to(Path.cwd())} (encrypted to {recipients})")
     if created_key is not None:
-        click.echo(
+        show.warning(
             f"Created an age key in {created_key}. Back it up somewhere safe: without it "
             "nobody can start this lakehouse or restore its backups."
         )
@@ -825,15 +818,14 @@ def _report_compose_file(compose_file: Path, *, kept_stale: bool) -> None:
     """
     shown = compose_file.relative_to(Path.cwd())
     if not kept_stale:
-        click.echo(f"Created: {shown}")
+        show.detail(f"Created: {shown}")
         return
-    click.echo(f"Kept: {shown}")
-    click.echo(
-        f"Warning: phlo.yaml or phlo now generates a different {shown}, which this "
+    show.detail(f"Kept: {shown}")
+    show.warning(
+        f"phlo.yaml or phlo now generates a different {shown}, which this "
         "re-init kept. To apply phlo.yaml changes run `phlo services init --force` "
         "(hand edits are kept as copies in .phlo/replaced-edits); after upgrading "
-        "phlo use `phlo upgrade plan`.",
-        err=True,
+        "phlo use `phlo upgrade plan`."
     )
 
 
@@ -913,7 +905,7 @@ def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: st
             f"{text.rstrip()}\n\n# {comment}\n{key}:\n  enabled: true\n",
             encoding="utf-8",
         )
-    click.echo(f"Enabled in {PHLO_CONFIG_FILE}: {key}")
+    show.detail(f"Enabled in {PHLO_CONFIG_FILE}: {key}")
 
 
 def _record_security_choices(
@@ -976,12 +968,13 @@ def _record_hardening(
     if added:
         changed = changed_names(write_project_document(config_file.parent, config))
         for name in added:
-            click.echo(f"Enabled in {changed}: {name}")
-    click.echo(
-        "Still your choice: access_policies (who sees which tables), sign-in for the web UIs "
-        "(--auth), encrypted secrets (--encrypt-secrets) and MinIO audit logging (needs an endpoint). "
-        "`phlo doctor --security` lists what is left."
+            show.detail(f"Enabled in {changed}: {name}")
+    show.fact(
+        "Your choice",
+        "access_policies (who sees which tables), sign-in for the web UIs (--auth), encrypted "
+        "secrets (--encrypt-secrets) and MinIO audit logging (needs an endpoint)",
     )
+    show.then("phlo doctor --security", "see what hardening is left")
 
 
 def _record_profile_services(
@@ -1011,7 +1004,7 @@ def _record_profile_services(
         return
     services["enabled"] = sorted({*listed_names, *added})
     changed = changed_names(write_project_document(config_file.parent, config))
-    click.echo(f"Enabled in {changed}: {', '.join(added)}")
+    show.detail(f"Enabled in {changed}: {', '.join(added)}")
 
 
 def _require_project_folder(config_file: Path) -> None:
@@ -1084,15 +1077,26 @@ def _apply_observatory_dev(
     except click.ClickException as exc:
         if explicit:
             raise
-        click.echo(f"Local Observatory not configured: {exc.message}", err=True)
+        show.warning(f"Local Observatory not configured: {exc.message}")
         return False
     if no_auth:
-        click.echo(
-            f"No sign-in: anyone who can reach the web UI and API ports acts as "
-            f"{NO_AUTH_USER} with admin rights. Use --auth to require sign-in.",
-            err=True,
-        )
+        _say_no_sign_in(phlo_dir.parent)
     return True
+
+
+def _say_no_sign_in(root: Path) -> None:
+    """Say what running without sign-in means here, and what changes it."""
+    if runs_without_containers(root):
+        # Its web app and API listen to this machine alone, and it has no sign-in of its own.
+        show.fact("Access", "this machine only, no sign-in")
+        show.then("phlo share on", "let other people in")
+        return
+    show.fact(
+        "Access",
+        "no sign-in: anyone who can reach the web UI and API ports acts as "
+        f"{NO_AUTH_USER} with admin rights",
+    )
+    show.then("phlo services init --auth", "ask people to sign in")
 
 
 def _render_project_config(root: Path, original: dict, config: dict) -> dict[str, str]:
@@ -1147,7 +1151,7 @@ def warn_observatory_dev_outside_development(environment: str) -> None:
         "PHLO_ENVIRONMENT is left as configured."
     )
     logger.warning("observatory_dev_outside_development", environment=environment)
-    click.echo(f"Warning: {message}", err=True)
+    show.warning(f"{message}")
 
 
 def _check_observatory_environment(environment: str, allow_non_development: bool) -> bool:
@@ -1315,7 +1319,7 @@ def _restore_local_access(config: dict, root: Path) -> None:
     for path, content in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
-    click.echo(f"Restored the access of {user}, which phlo.yaml sets up.")
+    show.detail(f"Restored the access of {user}, which phlo.yaml sets up.")
 
 
 def _configure_observatory_dev(
@@ -1407,10 +1411,10 @@ def _configure_observatory_dev(
 
         clear_config_cache()
         if no_auth:
-            click.echo(f"Configured access without sign-in as {NO_AUTH_USER}.")
+            show.detail(f"Configured access without sign-in as {NO_AUTH_USER}.")
         else:
             email = effective.get("PHLO_SIGN_IN_EMAIL") or LOCAL_SIGN_IN_EMAIL
-            click.echo(f"Configured local sign-in for {email} (loopback only).")
+            show.detail(f"Configured local sign-in for {email} (loopback only).")
     return files
 
 
@@ -1431,12 +1435,11 @@ def _select_initial_services(
     available_profiles = discovery.get_available_profiles()
     unknown_profiles = sorted(set(requested_profiles) - available_profiles)
     if unknown_profiles:
-        click.echo(
-            f"Error: Unknown profile(s): {', '.join(unknown_profiles)}. "
-            f"Available profiles: {', '.join(sorted(available_profiles)) or '(none)'}",
-            err=True,
+        raise user_error(
+            f"Unknown profile(s): {', '.join(unknown_profiles)}",
+            details={"Available profiles": ", ".join(sorted(available_profiles)) or "none"},
+            reason_code="unknown_profile",
         )
-        sys.exit(1)
     if "observability" in requested_profiles:
         env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
     selection_plan = build_service_selection_plan(
@@ -1489,7 +1492,7 @@ def _write_initial_gitignore(
         gitignore_file.write_text(generated_ignore, encoding="utf-8")
     elif not gitignore_file.exists():
         gitignore_file.write_text(".env\n.env.local\nvolumes/\n", encoding="utf-8")
-    click.echo(f"Created: {gitignore_file.relative_to(Path.cwd())}")
+    show.detail(f"Created: {gitignore_file.relative_to(Path.cwd())}")
 
 
 def _resolve_dev_mode(
@@ -1501,14 +1504,11 @@ def _resolve_dev_mode(
     phlo_dir: Path,
 ) -> tuple[bool, str | None]:
     if dev and no_dev:
-        click.echo("Error: Cannot specify both --dev and --no-dev.", err=True)
-        sys.exit(1)
+        raise click.UsageError("Cannot specify both --dev and --no-dev.")
     if service_dev and no_dev:
-        click.echo("Error: Cannot specify both --service-dev and --no-dev.", err=True)
-        sys.exit(1)
+        raise click.UsageError("Cannot specify both --service-dev and --no-dev.")
     if production and (dev or service_dev):
-        click.echo("Error: Production cannot be combined with --dev or --service-dev.", err=True)
-        sys.exit(1)
+        raise click.UsageError("Production cannot be combined with --dev or --service-dev.")
     if no_dev:
         dev = False
     if production:
@@ -1518,7 +1518,7 @@ def _resolve_dev_mode(
     if not dev and not no_dev and not phlo_source and (detected := detect_phlo_source_path()):
         dev = True
         phlo_src_path = detected
-        click.echo(f"Dev mode: auto-enabled (path: {phlo_src_path})")
+        show.detail(f"Dev mode: auto-enabled (path: {phlo_src_path})")
     if service_dev and not dev:
         dev = True
         if not phlo_src_path:
@@ -1532,24 +1532,18 @@ def _resolve_dev_mode(
                 phlo_source_path = phlo_source_path.resolve()
             resolved_phlo_source = resolve_phlo_package_dir(phlo_source_path)
             if not resolved_phlo_source:
-                click.echo(
-                    "Error: --phlo-source must point to the phlo repo root or `src/phlo` package.",
-                    err=True,
+                raise click.UsageError(
+                    "--phlo-source must point to the phlo repo root or `src/phlo` package."
                 )
-                sys.exit(1)
             phlo_src_path = str(os.path.relpath(resolved_phlo_source, phlo_dir))
-            click.echo(f"Dev mode: using phlo source at {resolved_phlo_source}")
+            show.detail(f"Dev mode: using phlo source at {resolved_phlo_source}")
         elif not phlo_src_path:
             phlo_src_path = detect_phlo_source_path()
             if phlo_src_path:
-                click.echo(f"Dev mode: auto-detected phlo source (path: {phlo_src_path})")
+                show.detail(f"Dev mode: auto-detected phlo source (path: {phlo_src_path})")
             else:
-                click.echo(
-                    "Warning: --dev specified but could not auto-detect phlo source.", err=True
-                )
-                click.echo(
-                    "Set PHLO_DEV_SOURCE env var or use --phlo-source to specify the path.",
-                    err=True,
+                show.warning(
+                    "--dev found no phlo source here. Set PHLO_DEV_SOURCE, or pass --phlo-source."
                 )
                 dev = False
     return dev, phlo_src_path
@@ -1597,6 +1591,4 @@ def set_up(*, encrypt: bool = False) -> list[ServiceDefinition]:
     )
     container_tools.write(root, stack)
     utils.grant_dev_access(root, services, config.get("environments") or {})
-    if not services:
-        click.echo("No services are enabled. Add one with: phlo services add observatory")
     return services

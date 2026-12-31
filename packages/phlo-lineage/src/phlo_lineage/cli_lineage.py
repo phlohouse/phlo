@@ -49,21 +49,17 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
-from rich.console import Console
-from rich.panel import Panel
-from rich.table import Table
-from rich.text import Text
 
 from phlo_lineage import get_lineage_graph
 from phlo_lineage.authorization import get_lineage_adapter
 from phlo_lineage.graph import type_label
-
-console = Console()
 
 
 def _resolve_asset_name(graph, asset_name: str) -> tuple[str | None, list[str]]:
@@ -209,34 +205,15 @@ def show_lineage(asset_name: str, direction: str, depth: int | None, output_json
 
     resolved_name, matches = _resolve_asset_name(graph, asset_name)
     if not resolved_name:
-        if output_json:
-            raise user_error(
-                f"asset '{asset_name}' not found in the lineage graph",
-                details={"Candidates": ", ".join(sorted(matches or graph.assets))},
-                run="phlo lineage status",
-                reason_code="asset_not_found",
-            )
-        console.print(f"[yellow]⚠[/yellow]  Asset '{asset_name}' not found in lineage graph")
-        if matches:
-            console.print("\nPossible matches:")
-            for name in sorted(matches):
-                asset = graph.assets[name]
-                console.print(
-                    f"  • {name} ({asset.asset_type})",
-                    style="cyan" if asset.status == "success" else "red",
-                )
-        else:
-            console.print("\nAvailable assets:")
-            for name in sorted(graph.assets.keys()):
-                asset = graph.assets[name]
-                console.print(
-                    f"  • {name} ({asset.asset_type})",
-                    style="cyan" if asset.status == "success" else "red",
-                )
-        raise SystemExit(1)
+        raise user_error(
+            f"asset '{asset_name}' not found in the lineage graph",
+            details={"Candidates": ", ".join(sorted(matches or graph.assets))},
+            run="phlo lineage status",
+            reason_code="asset_not_found",
+        )
 
     if output_json:
-        click.echo(
+        show.raw(
             json.dumps(
                 {
                     "asset": resolved_name,
@@ -251,12 +228,11 @@ def show_lineage(asset_name: str, direction: str, depth: int | None, output_json
     # Generate ASCII tree
     tree = graph.to_ascii_tree(resolved_name, direction=direction, depth=depth)
 
-    # Display with panel
-    title = f"Lineage: {resolved_name}"
-    if depth:
-        title += f" (depth ≤ {depth})"
-
-    console.print(Panel(Text(tree), title=title, expand=False))
+    name, *below = tree.splitlines()
+    show.heading(name, f"up to {show.count(depth, 'step')} away" if depth else None)
+    show.raw(
+        "\n".join(below) or f"Nothing leads to {name} or is built from it, as far as phlo knows."
+    )
 
 
 @lineage_group.command(name="export")
@@ -349,16 +325,10 @@ def export_lineage(output_json: bool, asset_name: str, format: str, output: Path
         echo_json({"asset": resolved_name, "format": format, "written": str(output)})
         return
 
-    console.print(f"[green]✓[/green] Lineage exported to {output}")
-
-    # Show preview
-    if format == "dot":
-        console.print(
-            "\n[dim]Tip: Render with Graphviz:[/dim] "
-            "[cyan]dot -Tpng lineage.dot -o lineage.png[/cyan]"
-        )
-    elif format == "mermaid":
-        console.print("\n[dim]Tip: View in GitHub markdown or Mermaid Live Editor[/dim]")
+    commands = {
+        "dot": [(f"dot -Tpng {output} -o lineage.png", "draw it with Graphviz")],
+    }.get(format, [])
+    show.done(f"Wrote the lineage of {resolved_name}", [("File", output)], next=commands)
 
 
 @lineage_group.command(name="impact")
@@ -396,23 +366,16 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
 
     resolved_name, matches = _resolve_asset_name(graph, asset_name)
     if not resolved_name:
-        if output_json:
-            raise user_error(
-                f"asset '{asset_name}' not found in the lineage graph",
-                details={"Candidates": ", ".join(sorted(matches or graph.assets))},
-                run="phlo lineage status",
-                reason_code="asset_not_found",
-            )
-        console.print(f"[yellow]⚠[/yellow]  Asset '{asset_name}' not found in lineage graph")
-        if matches:
-            console.print("\nPossible matches:")
-            for name in sorted(matches):
-                console.print(f"  • {name}")
-        raise SystemExit(1)
+        raise user_error(
+            f"asset '{asset_name}' not found in the lineage graph",
+            details={"Candidates": ", ".join(sorted(matches or graph.assets))},
+            run="phlo lineage status",
+            reason_code="asset_not_found",
+        )
 
     impact = graph.get_impact(resolved_name)
     if output_json:
-        click.echo(
+        show.raw(
             json.dumps(
                 {
                     "asset": resolved_name,
@@ -431,23 +394,24 @@ def analyze_impact(asset_name: str, output_json: bool) -> None:
         )
         return
 
-    # Display impact analysis
-    console.print(f"\n[bold]Impact Analysis: {resolved_name}[/bold]\n")
-
-    console.print(f"Directly Affected: {impact['direct_count']} asset(s)")
-    console.print(f"Indirectly Affected: {impact['indirect_count']} asset(s)")
-    console.print(
-        f"Publishing Assets Affected: {'[red]Yes[/red]' if impact['publishing_affected'] else '[green]No[/green]'}"
+    affected = sorted(impact["affected_assets"])
+    if not affected:
+        show.done(f"Nothing else is built from {resolved_name}")
+        return
+    published = impact["publishing_affected"]
+    show.answer(
+        "!" if published else "✓",
+        f"A change of {resolved_name} reaches {show.count(len(affected), 'asset')}",
+        [
+            ("Directly", impact["direct_count"]),
+            ("Through others", impact["indirect_count"]),
+            ("Published data", "changes too" if published else "stays the same"),
+        ],
     )
-
-    if impact["affected_assets"]:
-        console.print(f"\n[bold]Affected Assets ({len(impact['affected_assets'])} total):[/bold]")
-        for asset in sorted(impact["affected_assets"]):
-            asset_obj = graph.assets.get(asset)
-            console.print(f"  • {asset}{type_label(asset_obj) if asset_obj else ''}")
-
-    if impact["publishing_affected"]:
-        console.print("\n[bold red]⚠ WARNING:[/bold red] This change would affect published data!")
+    show.line()
+    for name in affected:
+        found = graph.assets.get(name)
+        show.line(f"  {name}{type_label(found) if found else ''}")
 
 
 @lineage_group.command(name="status")
@@ -489,7 +453,7 @@ def lineage_status(output_json: bool) -> None:
         for asset in graph.assets.values():
             by_type[asset.asset_type] = by_type.get(asset.asset_type, 0) + 1
             by_status[asset.status] = by_status.get(asset.status, 0) + 1
-        click.echo(
+        show.raw(
             json.dumps(
                 {
                     "assets": asset_count,
@@ -501,30 +465,21 @@ def lineage_status(output_json: bool) -> None:
         )
         return
 
-    console.print("[bold]Lineage Graph Status[/bold]\n")
+    def counted(counts: dict[str, int]) -> str | None:
+        # Only unknown ones say nothing.
+        if not set(counts) - {"unknown"}:
+            return None
+        return ", ".join(f"{count} {name}" for name, count in sorted(counts.items()))
 
-    console.print(f"Total Assets: {asset_count}")
-    console.print(f"Total Dependencies: {edge_count}")
-
-    # Count by type
-    type_counts = {}
-    for asset in graph.assets.values():
-        type_counts[asset.asset_type] = type_counts.get(asset.asset_type, 0) + 1
-
-    if set(type_counts) - {"unknown"}:
-        console.print("\n[bold]Assets by Type:[/bold]")
-        for asset_type, count in sorted(type_counts.items()):
-            console.print(f"  • {asset_type}: {count}")
-
-    # Count by status
-    status_counts = {}
-    for asset in graph.assets.values():
-        status_counts[asset.status] = status_counts.get(asset.status, 0) + 1
-
-    if set(status_counts) - {"unknown"}:
-        console.print("\n[bold]Assets by Status:[/bold]")
-        for status, count in sorted(status_counts.items()):
-            console.print(f"  • {status}: {count}")
+    show.heading(f"{show.count(asset_count, 'asset')} in the lineage graph")
+    show.line()
+    show.facts(
+        [
+            ("Dependencies", edge_count),
+            ("Types", counted(Counter(asset.asset_type for asset in graph.assets.values()))),
+            ("States", counted(Counter(asset.status for asset in graph.assets.values()))),
+        ]
+    )
 
 
 @lineage_group.group(name="column")
@@ -609,7 +564,7 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
         if output_json:
             echo_json({"imported": 0})
         else:
-            console.print("[yellow]⚠[/yellow]  No column lineage mappings found in manifest")
+            show.line("The manifest names no columns that depend on others.")
         return
 
     connection_string = _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
@@ -619,7 +574,11 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
     if output_json:
         echo_json({"imported": count})
         return
-    console.print(f"[green]✓[/green]  Imported {count} column lineage mapping(s)")
+    show.done(
+        f"Read where {show.count(count, 'column')} comes from"
+        if count == 1
+        else f"Read where {count} columns come from"
+    )
 
 
 @column_group.command(name="upstream")
@@ -683,19 +642,13 @@ def column_upstream(output_json: bool, asset: str, column: str | None) -> None:
         return
 
     if not results:
-        console.print("[yellow]⚠[/yellow]  No upstream column lineage found")
+        show.line(f"phlo knows no column that feeds {asset}.")
         return
 
-    table = Table(title=f"Upstream columns for {asset}")
-    table.add_column("Source Asset", style="cyan")
-    table.add_column("Source Column", style="green")
-    table.add_column("Target Column", style="green")
-    table.add_column("Source Type", style="dim")
-
-    for r in results:
-        table.add_row(r.source_asset, r.source_column, r.target_column, r.source_type)
-
-    console.print(table)
+    show.table(
+        ("From asset", "From column", "Column", "Known from"),
+        [(r.source_asset, r.source_column, r.target_column, r.source_type) for r in results],
+    )
 
 
 @column_group.command(name="downstream")
@@ -759,19 +712,13 @@ def column_downstream(output_json: bool, asset: str, column: str | None) -> None
         return
 
     if not results:
-        console.print("[yellow]⚠[/yellow]  No downstream column lineage found")
+        show.line(f"phlo knows no column that {asset} feeds.")
         return
 
-    table = Table(title=f"Downstream columns for {asset}")
-    table.add_column("Target Asset", style="cyan")
-    table.add_column("Target Column", style="green")
-    table.add_column("Source Column", style="green")
-    table.add_column("Source Type", style="dim")
-
-    for r in results:
-        table.add_row(r.target_asset, r.target_column, r.source_column, r.source_type)
-
-    console.print(table)
+    show.table(
+        ("Asset", "Column", "From column", "Known from"),
+        [(r.target_asset, r.target_column, r.source_column, r.source_type) for r in results],
+    )
 
 
 if __name__ == "__main__":

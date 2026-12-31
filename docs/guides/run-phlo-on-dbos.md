@@ -84,8 +84,8 @@ uv run phlo worker
 It prints what it will run, and when:
 
 ```text
-12:28:23 Worker ready
-         schedule 0 6 * * * (UTC), next 2026-12-23 06:00: dlt_orders, daily_revenue
+2026-12-23 12:28:23 Worker ready
+         schedule 0 6 * * * (UTC), next 2026-12-24 06:00: dlt_orders, daily_revenue
          watch dlt_files: dlt_files
 ```
 

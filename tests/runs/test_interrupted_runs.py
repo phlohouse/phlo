@@ -88,7 +88,7 @@ def test_every_view_of_the_run_says_so_and_how_to_go_on(orchestrator):
     view = now.build_view(root)
     assert view.now == []
     [said] = [line for line in render_view(view) if "interrupted" in line]
-    assert CARRY_ON in said
+    assert CARRY_ON in "\n".join(render_view(view)) and "customers" in said
 
 
 def test_a_run_that_ended_is_not_asked_about(orchestrator, tmp_path):

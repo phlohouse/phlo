@@ -210,7 +210,7 @@ def test_prompt_without_terminal_names_the_option() -> None:
 
     result = CliRunner().invoke(command, [])
     assert result.exit_code == 2
-    assert "Can't create the thing without --name in non-interactive mode." in result.stderr
+    assert "Can't create the thing without --name in non-interactive mode" in result.stderr
 
 
 def test_cancelling_exits_130(monkeypatch) -> None:

@@ -18,6 +18,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.config.process import get_process_settings
 from phlo.metadata_schema.ledger import (
@@ -46,15 +47,18 @@ def _connect():
 
 def _emit(payload: dict, json_output: bool) -> None:
     if json_output:
-        click.echo(json.dumps(payload, sort_keys=True))
+        show.raw(json.dumps(payload, sort_keys=True))
         return
-    for item in payload["components"]:
-        detail = f"pending {', '.join(map(str, item['pending']))}" if item["pending"] else "current"
-        click.echo(f"{item['component']}: version {item['current']} of {item['head']} ({detail})")
-    if payload.get("applied"):
-        for name, steps in payload["applied"].items():
-            for step in steps:
-                click.echo(f"{name}: {step['mode']} {step['version']} {step['name']}")
+    show.table(
+        ["Component", "Version", "Newest", "To come"],
+        [
+            [item["component"], item["current"], item["head"], ", ".join(map(str, item["pending"]))]
+            for item in payload["components"]
+        ],
+    )
+    for name, steps in (payload.get("applied") or {}).items():
+        for step in steps:
+            show.line(f"{name}: {step['mode']} {step['version']} {step['name']}", symbol="✓")
 
 
 @click.command()
@@ -78,7 +82,7 @@ def main(check_only: bool, apply: bool, backup_confirmed: bool, json_output: boo
         statuses = schema_status(connection, components)
     except SchemaStateError as exc:
         if json_output:
-            click.echo(json.dumps({"state": "error", "error": str(exc)}))
+            show.raw(json.dumps({"state": "error", "error": str(exc)}))
         raise _Failure(str(exc)) from exc
     except Exception as exc:
         raise _Failure(

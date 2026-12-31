@@ -136,7 +136,7 @@ def test_a_new_token_is_for_the_database_that_is_used(store: Store) -> None:
 def test_a_check_moves_nothing(store: Store) -> None:
     result = _use("--stdin", "--check", "--database", "shop")
     assert (result.exit_code, store.happened) == (0, ["check"])
-    assert "The Attic database shop works. Nothing was moved." in result.output
+    assert "The Attic database shop works, and nothing was moved" in result.output
 
 
 @pytest.mark.parametrize("step", ["copy", "read"])
@@ -166,7 +166,7 @@ def test_trouble_with_the_undoing_does_not_hide_why(store: Store) -> None:
 @pytest.mark.parametrize(
     ("words", "typed", "said"),
     [
-        (("--stdin",), "\n", "no access token"),
+        (("--stdin",), "\n", "No access token"),
         (("--back", "--database", "x"), "", "--back takes no"),
     ],
 )
@@ -182,7 +182,7 @@ def test_another_table_store_says_where_it_works(
 ) -> None:
     monkeypatch.setattr(storage_use_catalogue, "table_store", lambda: ("iceberg", object()))
     result = _use("--stdin", "--yes")
-    assert "the iceberg table store cannot keep its catalogue in The Attic" in result.output
+    assert "The iceberg table store cannot keep its catalogue in The Attic" in result.output
     assert "It works with the table store loft" in result.output
 
 

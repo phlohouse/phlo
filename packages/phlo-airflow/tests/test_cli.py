@@ -8,6 +8,7 @@ import time
 
 import pytest
 from click.testing import CliRunner
+from phlo.runs.tree import Cause
 
 from phlo_airflow import cli
 
@@ -51,7 +52,17 @@ def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
     monkeypatch.setattr(
         "phlo.orchestrators.partition_keys.last_daily_partition_key", lambda: "2026-12-15"
     )
-    calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    calls = scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "state": "success",
+                "assets": ["orders"],
+            }
+        ]
+    )
     result = CliRunner().invoke(cli.run_assets, ["orders"])
     assert result.exit_code == 0, result.output
     assert calls["command"][:6] == [
@@ -63,7 +74,7 @@ def test_partition_defaults_to_latest_complete_day(scheduler, monkeypatch):
         "orders",
     ]
     assert calls["command"][6:8] == ["--partition", "2026-12-15"]
-    assert "Successfully ran orders" in result.output
+    assert "✓ orders" in result.output
 
 
 def test_range_and_flags_are_passed(scheduler, tmp_path, monkeypatch):
@@ -104,7 +115,14 @@ def test_a_stop_from_elsewhere_ends_the_days_and_a_resume_goes_on_with_them(
             command[at + 1].split("=", 1) for at, word in enumerate(command) if word == "--tag"
         )
         given.append((command.count("--partition"), tags))
-        on_event({"event": "finished", "partition": "2026-01-01", "state": "success"})
+        on_event(
+            {
+                "event": "finished",
+                "partition": "2026-01-01",
+                "state": "success",
+                "assets": ["orders"],
+            }
+        )
         if len(given) == 1:
             note_stop(tmp_path, tags["phlo/backfill"])
             time.sleep(30)  # reason: the noted stop interrupts it.
@@ -116,7 +134,7 @@ def test_a_stop_from_elsewhere_ends_the_days_and_a_resume_goes_on_with_them(
     result = CliRunner().invoke(cli.backfill, ["orders", *days])
     assert result.exit_code == 130
     assert "stopped in Observatory" in result.output
-    assert "2 of 3 day(s) are still to build" in result.output
+    assert "2 of 3 days are still to build" in result.output
 
     CliRunner().invoke(cli.backfill, ["--resume"])
     assert [days for days, _tags in given] == [3, 2]
@@ -129,6 +147,8 @@ def test_failed_run_exits_non_zero_and_names_tasks(scheduler):
             {
                 "event": "finished",
                 "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "assets": ["orders"],
                 "state": "failed",
                 "tasks": {"materialize": "failed"},
             }
@@ -141,7 +161,17 @@ def test_failed_run_exits_non_zero_and_names_tasks(scheduler):
 
 
 def test_json_result(scheduler):
-    scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "state": "success",
+                "assets": ["orders"],
+            }
+        ]
+    )
     result = CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition", "--json"])
     payload = json.loads(result.output)
     assert payload["status"] == "success"
@@ -167,6 +197,7 @@ def test_status_lists_latest_runs(scheduler):
             {
                 "event": "asset_status",
                 "dag_id": "phlo_orders",
+                "run_id": "manual__x",
                 "assets": ["orders"],
                 "state": "success",
                 "finished_at": "2026-12-16T01:00:00",
@@ -175,7 +206,7 @@ def test_status_lists_latest_runs(scheduler):
     )
     result = CliRunner().invoke(cli.status, [])
     assert result.exit_code == 0, result.output
-    assert "orders  success  2026-12-16T01:00:00" in result.output
+    assert "orders  ✓ success  2026-12-16 01:00" in result.output
 
 
 def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
@@ -184,6 +215,7 @@ def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
             {
                 "event": "finished",
                 "dag_id": "phlo_refunds",
+                "assets": ["refunds"],
                 "run_id": "manual__x",
                 "state": "failed",
                 "tasks": {"materialize": "failed"},
@@ -191,9 +223,12 @@ def test_failure_names_its_cause_from_the_journal(scheduler, monkeypatch):
         ],
         returncode=1,
     )
-    monkeypatch.setattr(cli, "_cause_lines", lambda run_id: [f"  Cause: boom in {run_id}"])
+    monkeypatch.setattr(
+        "phlo.cli.run_result._cause",
+        lambda run_id, _asset: Cause("refunds", None, None, f"boom in {run_id}"),
+    )
     result = CliRunner().invoke(cli.run_assets, ["refunds", "--no-default-partition"])
-    assert "Cause: boom in manual__x" in result.output
+    assert "  Cause   boom in manual__x" in result.output
 
 
 PUBLISHED = {
@@ -211,7 +246,16 @@ PUBLISHED = {
 @pytest.mark.parametrize("output_json", [False, True])
 def test_wait_reports_the_publication_commit(scheduler, output_json):
     calls = scheduler(
-        [{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, PUBLISHED]
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "state": "success",
+                "assets": ["orders"],
+            },
+            PUBLISHED,
+        ]
     )
     args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
     result = CliRunner().invoke(cli.run_assets, args)
@@ -222,7 +266,7 @@ def test_wait_reports_the_publication_commit(scheduler, output_json):
         assert payload["reason_code"] == "run_published"
         assert payload["data"]["publication"]["commit_hash"] == "abc123"
     else:
-        assert "Published orders to main at abc123" in result.output
+        assert "  Live   on main at abc123" in result.output
 
 
 @pytest.mark.parametrize("output_json", [False, True])
@@ -234,20 +278,45 @@ def test_wait_exits_non_zero_with_the_reason(scheduler, output_json):
         "reason_code": "approval_required",
         "commit_hash": None,
     }
-    scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}, blocked], 1)
+    scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "state": "success",
+                "assets": ["orders"],
+            },
+            blocked,
+        ],
+        1,
+    )
     args = ["orders", "--no-default-partition", "--wait", *(["--json"] if output_json else [])]
     result = CliRunner().invoke(cli.run_assets, args)
     assert result.exit_code == 1
     if output_json:
         assert json.loads(result.output)["reason_code"] == "approval_required"
     else:
-        assert "Not live: approval_required" in result.output
-        assert "phlo wap list" in result.output
+        assert (
+            "! orders waits for approval\n\n  Checks   passed; the data is not live yet"
+            in result.output
+        )
+        assert "phlo wap approve airflow-1" in result.output
 
 
 def test_the_runner_is_told_who_launched(scheduler, monkeypatch):
     monkeypatch.setattr(cli, "_launched_by", lambda: "gareth")
-    calls = scheduler([{"event": "finished", "dag_id": "phlo_orders", "state": "success"}])
+    calls = scheduler(
+        [
+            {
+                "event": "finished",
+                "dag_id": "phlo_orders",
+                "run_id": "manual__x",
+                "state": "success",
+                "assets": ["orders"],
+            }
+        ]
+    )
     CliRunner().invoke(cli.run_assets, ["orders", "--no-default-partition"])
     command = calls["command"]
     assert command[command.index("--launched-by") + 1] == "gareth"
@@ -291,4 +360,4 @@ def test_materialize_refuses_an_asset_together_with_a_selection(scheduler):
     scheduler([])
     result = CliRunner().invoke(cli.run_assets, ["orders", "--select", "stg", "--dry-run"])
     assert result.exit_code == 2
-    assert "Give ASSET_NAME or --select, not both." in result.output
+    assert "Give ASSET_NAME or --select, not both" in result.output

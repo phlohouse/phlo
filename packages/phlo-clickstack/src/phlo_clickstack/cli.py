@@ -12,6 +12,7 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services import utils as services_utils
 from phlo.cli.commands.services.utils import ensure_compose_project
@@ -139,4 +140,4 @@ def clickstack_query(
     if output_json:
         echo_json({"format": output_format, "output": result.stdout})
     elif result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)

@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from phlo.cli.show import count as _count
 from phlo.sql_portability import (
     PortabilityIssue,
     check_sql,
@@ -1040,7 +1041,9 @@ def _adapt(
     project_file = project / "dbt_project.yml"
     changed, kept = _edit_yaml_file(project_file, project_file=True, source_schema=None)
     if changed:
-        report.edits.append(f"dbt_project.yml: removed {changed} warehouse database setting(s)")
+        report.edits.append(
+            f"dbt_project.yml: removed {_count(changed, 'warehouse database setting')}"
+        )
         if not kept:
             report.notes.append("dbt_project.yml was rewritten without its comments")
     for path in _yaml_paths(project, config):
@@ -1060,7 +1063,7 @@ def _adapt(
         changed, kept = _edit_yaml_file(path, project_file=False, source_schema=source_schema)
         if changed:
             report.edits.append(
-                f"{_relative(path, project)}: re-pointed {changed} database/schema setting(s) "
+                f"{_relative(path, project)}: re-pointed {_count(changed, 'database/schema setting')} "
                 "at the lakehouse"
             )
             if not kept:

@@ -20,19 +20,20 @@ import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import bring_up, regenerate, stack
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope, only_looks
+from phlo.cli.output import json_envelope, only_looks, user_error
 from phlo.config.project_file import changed_names, read_project_document, write_project_document
 from phlo.connect.model import ConnectEndpoint, fill_secrets
 from phlo.connect.plan import ClientEntry, ConnectPlan, connect_plan
 
-_CATEGORY_TITLES = {"bi": "BI tools", "sql": "SQL clients", "engine": "Engines"}
+_KINDS = {"bi": "BI tool", "sql": "SQL client", "engine": "engine"}
 _SIGN_IN = {
     "none": "no sign-in",
     "password": "user and password",
@@ -81,13 +82,10 @@ def entry_dict(entry: ClientEntry, secrets: dict[str, str] | None = None) -> dic
     return data
 
 
-def _fail(message: str, output_json: bool, reason: str, fix: str | None = None) -> None:
-    if output_json:
-        click.echo(json_envelope(errors=[message], status="error", reason_code=reason))
-    else:
-        click.echo(f"Error: {message}", err=True)
-        if fix:
-            click.echo(f"Fix: {fix}", err=True)
+def _fail(message: str, output_json: bool, reason: str, run: str | None = None) -> NoReturn:
+    if not output_json:
+        raise user_error(message, run=run, reason_code=reason)
+    show.raw(json_envelope(errors=[message], status="error", reason_code=reason))
     sys.exit(1)
 
 
@@ -97,79 +95,82 @@ def _access(endpoint: ConnectEndpoint) -> str:
     return f"{_SIGN_IN[credential.sign_in]}{who}, {credential.access} access"
 
 
-def _print_endpoint(endpoint: ConnectEndpoint) -> None:
-    click.echo(f"  {endpoint.title}: {fill_secrets(endpoint.url)}")
-    click.echo(f"    Sign-in: {_access(endpoint)}")
-    if endpoint.ca_file:
-        click.echo(f"    Trust: {endpoint.ca_file}")
-    for warning in endpoint.warnings:
-        click.echo(f"    Warning: {warning}")
-    for hint in endpoint.hints:
-        click.echo(f"    {hint}")
-
-
 def _print_plan(plan: ConnectPlan) -> None:
-    if not plan.endpoints:
-        click.echo("This project publishes no endpoint for tools outside the stack.")
-        click.echo("Run `phlo services init` and `phlo services start` first.")
-    else:
-        click.echo("Endpoints")
-        for endpoint in plan.endpoints:
-            _print_endpoint(endpoint)
+    for endpoint in plan.endpoints:
+        show.heading(endpoint.title)
+        show.facts(
+            [
+                ("Address", fill_secrets(endpoint.url)),
+                ("Sign-in", _access(endpoint)),
+                ("Trust", endpoint.ca_file),
+                ("Note", "\n".join([*endpoint.warnings, *endpoint.hints]) or None),
+            ]
+        )
+        show.line()
     for problem in plan.problems:
-        click.echo(f"Problem: {problem}")
-    click.echo("")
-    for category, title in _CATEGORY_TITLES.items():
-        entries = [entry for entry in plan.clients if entry.client.category == category]
-        if not entries:
-            continue
-        click.echo(title)
-        width = max(len(entry.client.name) for entry in entries)
-        for entry in entries:
-            if entry.recipe is not None:
-                status = f"through {entry.recipe.endpoint}"
-            else:
-                status = f"not available: {entry.unavailable}"
-            click.echo(f"  {entry.client.name.ljust(width)}  {entry.client.title} ({status})")
-        click.echo("")
-    click.echo("Run `phlo connect <tool>` for the values and steps.")
+        show.line(problem, symbol="!")
+    listed = [
+        (
+            entry.client.name,
+            entry.client.title,
+            kind,
+            entry.recipe.endpoint if entry.recipe else f"not available: {entry.unavailable}",
+        )
+        for category, kind in _KINDS.items()
+        for entry in plan.clients
+        if entry.client.category == category
+    ]
+    show.table(("Tool", "Name", "Kind", "Through"), listed)
+    if plan.endpoints:
+        show.what_next([("phlo connect TOOL", "see its values and steps")])
+        return
+    show.line()
+    show.answer(
+        "✗",
+        "This project publishes no address for tools outside the stack",
+        next=[
+            ("phlo services init", "set its services up"),
+            ("phlo services start", "start them"),
+        ],
+    )
 
 
 def _print_recipe(plan: ConnectPlan, entry: ClientEntry, secrets: dict[str, str] | None) -> None:
     recipe = entry.recipe
     assert recipe is not None
     endpoint = plan.endpoint(recipe.endpoint)
-    title = f"{entry.client.title}, through {endpoint.title if endpoint else recipe.endpoint}"
-    click.echo(title)
+    show.heading(entry.client.title, f"through {endpoint.title if endpoint else recipe.endpoint}")
     if entry.description:
-        click.echo(entry.description)
+        show.line(entry.description)
     if recipe.fields:
-        click.echo("")
-        width = max(len(item.label) for item in recipe.fields)
-        for item in recipe.fields:
-            click.echo(f"  {item.label.ljust(width)}  {fill_secrets(item.value, secrets)}")
-    click.echo("")
+        show.line()
+        show.facts([(item.label, fill_secrets(item.value, secrets)) for item in recipe.fields])
+    show.line()
     for number, step in enumerate(recipe.steps, start=1):
-        click.echo(f"{number}. {fill_secrets(step, secrets)}")
+        show.line(f"{number}. {fill_secrets(step, secrets)}")
     if recipe.snippet:
-        click.echo("")
-        click.echo(fill_secrets(recipe.snippet, secrets).rstrip("\n"))
+        show.line()
+        show.raw(fill_secrets(recipe.snippet, secrets).rstrip("\n"))
+    names = [] if secrets is not None else recipe.secrets()
     notes = list(recipe.notes)
     if endpoint is not None:
-        notes.extend(f"Warning: {warning}" for warning in endpoint.warnings)
         notes.extend(endpoint.hints)
-    for name in recipe.secrets():
-        if secrets is None:
-            notes.append(
-                f"<{name}> is a project secret: add --show-secrets, or run phlo secrets get {name}."
-            )
     if notes:
-        click.echo("")
+        show.line()
         for note in notes:
-            click.echo(f"- {note}")
+            show.note(note)
+    if endpoint is not None and endpoint.warnings:
+        show.line()
+        for warning in endpoint.warnings:
+            show.line(warning, symbol="!")
+    commands = [(f"phlo secrets get {name}", f"see <{name}>") for name in names]
+    if names:
+        command = f"phlo connect {entry.client.name} --show-secrets"
+        commands.insert(0, (command, "see this with the secrets filled in"))
+    show.what_next(commands)
     if entry.docs_url:
-        click.echo("")
-        click.echo(f"Docs: {entry.docs_url}")
+        show.line()
+        show.note(f"Docs: {entry.docs_url}")
 
 
 def _read_secrets(names: list[str]) -> dict[str, str]:
@@ -196,7 +197,7 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
             "The read-only identity needs query sign-in: without it Trino checks no password.",
             output_json,
             "query_auth_off",
-            fix="run phlo services init --query-auth, then phlo connect --reader on",
+            run="phlo services init --query-auth",
         )
     if setting == "catalog" and enable and not _catalog_services():
         _fail(
@@ -207,13 +208,13 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
     block = config.get("connect")
     block = dict(block) if isinstance(block, dict) else {}
     if block.get(setting, False) is enable:
-        if not output_json:
-            click.echo(f"connect.{setting} is already {state}.")
         if setting == "catalog":
             # Cheap and idempotent: starts the catalogue if the stack lacks it.
             _apply_catalog(config, enable=enable, restart=restart, output_json=output_json)
         if output_json:
-            click.echo(json_envelope(data={setting: enable}))
+            show.raw(json_envelope(data={setting: enable}))
+        else:
+            show.done(f"connect.{setting} is {state} already")
         return
     if enable:
         block[setting] = True
@@ -224,29 +225,23 @@ def _set_switch(setting: str, state: str, output_json: bool, restart: bool) -> N
     else:
         config.pop("connect", None)
     changes = write_project_document(config_file.parent, config)
-    if not output_json:
-        click.echo(f"Updated {changed_names(changes)}: connect.{setting}: {str(enable).lower()}")
+    show.fact("Setting", f"connect.{setting}: {str(enable).lower()} in {changed_names(changes)}")
     if setting == "reader":
         _apply_reader(config, restart=restart, output_json=output_json)
     else:
         _apply_catalog(config, enable=enable, restart=restart, output_json=output_json)
     if output_json:
-        click.echo(json_envelope(data={setting: enable, "restarted": restart}))
+        show.raw(json_envelope(data={setting: enable, "restarted": restart}))
     else:
-        click.echo(_DONE[setting, enable])
+        title, usable = _DONE[setting, enable]
+        show.done(title, next=[("phlo connect TOOL", "see its steps")] if usable else [])
 
 
 _DONE = {
-    (
-        "reader",
-        True,
-    ): "Tools can now sign in as phlo-reader: run phlo connect <tool> for the steps.",
-    ("reader", False): "The phlo-reader identity is gone; tools using it can no longer sign in.",
-    ("catalog", True): (
-        "Engines can now read tables through the read-only catalogue: "
-        "run phlo connect <tool> for the steps."
-    ),
-    ("catalog", False): "The read-only catalogue is gone; engines using it can no longer connect.",
+    ("reader", True): ("Tools can now sign in as phlo-reader", True),
+    ("reader", False): ("phlo-reader is gone, and tools can no longer sign in with it", False),
+    ("catalog", True): ("Engines can now read tables through the read-only catalogue", True),
+    ("catalog", False): ("The read-only catalogue is gone, with what read through it", False),
 }
 
 
@@ -287,8 +282,7 @@ def _apply_reader(config: dict[str, Any], *, restart: bool, output_json: bool) -
     if not running:
         return
     if not restart:
-        if not output_json:
-            click.echo(f"Recreate {', '.join(running)} to apply: phlo services restart")
+        show.then("phlo services restart", f"apply it to {show.names(running)}")
         return
     if _never_started(context.services, running):
         # The stack was set up again since it started (query sign-in was just
@@ -316,8 +310,7 @@ def _apply_catalog(
     services = load_context(Path.cwd()).services
     added = sorted(set(_catalog_services()) & set(services) - set(running))
     if not restart:
-        if not output_json:
-            click.echo("Run phlo services start to apply.")
+        show.then("phlo services start", "apply it")
         return
     if enable:
         if added:
@@ -339,6 +332,12 @@ def _catalog_services() -> list[str]:
         for name, definition in ServiceDiscovery().discover().items()
         if definition.enabled_by == CATALOG_SETTING
     )
+
+
+def _changing(reader: str | None, catalog: str | None, **_: Any) -> str | None:
+    if reader is not None:
+        return f"Turning phlo-reader {reader}"
+    return f"Turning the read-only catalogue {catalog}" if catalog is not None else None
 
 
 @click.command("connect", cls=PhloCommand)
@@ -371,6 +370,7 @@ def _catalog_services() -> list[str]:
     when=lambda kwargs: kwargs.get("reader") is not None or kwargs.get("catalog") is not None,
 )
 @require_mutation_authorization("secrets.get", when=lambda kwargs: bool(kwargs.get("show_secrets")))
+@show.while_working(_changing)
 def connect_cmd(
     tool: str | None,
     show_secrets: bool,
@@ -407,7 +407,7 @@ def connect_cmd(
                 "query_auth": plan.query_auth,
                 "problems": list(plan.problems),
             }
-            click.echo(json_envelope(data=data))
+            show.raw(json_envelope(data=data))
         else:
             _print_plan(plan)
         return
@@ -431,6 +431,6 @@ def connect_cmd(
             "client": entry_dict(entry, secrets),
             "endpoint": endpoint_dict(endpoint) if endpoint else None,
         }
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
     else:
         _print_recipe(plan, entry, secrets)

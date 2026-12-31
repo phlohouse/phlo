@@ -188,7 +188,7 @@ def test_what_writes_tables_stops_only_for_the_last_part(store: Store, happened:
 def test_a_check_moves_nothing(store: Store, happened: list[str]) -> None:
     result = _use(*TO_R2, "--check")
     assert (result.exit_code, happened) == (0, ["check"])
-    assert "works. Nothing was moved." in result.output
+    assert "works, and nothing was moved" in result.output
 
 
 @pytest.mark.parametrize("step", ["check", "copy", "read"])
@@ -254,7 +254,7 @@ def test_a_file_that_would_win_puts_the_old_settings_back(store: Store) -> None:
         (
             ("s3", "--address", "s3://lake", "--region", "x", "--endpoint", "http://localhost:9"),
             KEYS,
-            "the project's containers cannot reach http://localhost:9",
+            "The project's containers cannot reach http://localhost:9",
         ),
     ],
 )
@@ -276,4 +276,4 @@ def test_a_store_that_cannot_move_says_what_to_do(monkeypatch: pytest.MonkeyPatc
     )
     result = _use("here", "--yes")
     assert result.exit_code == 1
-    assert "the shelf table store cannot move its files" in result.output
+    assert "The shelf table store cannot move its files" in result.output

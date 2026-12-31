@@ -33,23 +33,7 @@ def test_everything_that_adopting_did_is_printed(capsys: pytest.CaptureFixture[s
 
     assert (
         shown(capsys.readouterr().out)
-        == """\
-Adopted /old/shop into domains/dbt (Snowflake SQL, run on Trino).
-  Copied 7 file(s); left out target/, dbt_packages/, logs/ and profiles.
-  dbt_project.yml: profile set to phlo
-  Rewrote 2 SQL file(s) for Trino:
-    models/a.sql
-    models/b.sql
-  3 SQL file(s) already run unchanged.
-Port by hand (2 statement(s)):
-  models/c.sql: statement 2: QUALIFY is unknown
-      Trino form: SELECT 1
-  models/d.sql: statement 1: no such function
-Notes:
-  Take care.
-The project reads these source tables; load each into the lakehouse under the same schema (with an ingestion asset, for example Sling or dlt), and the models run after the load:
-  raw.orders
-Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run."""
+        == "Changed\n  dbt_project.yml: profile set to phlo\n\nRewritten for Trino\n  models/a.sql\n  models/b.sql\n\n2 statements to rewrite by hand\n  models/c.sql: statement 2: QUALIFY is unknown\n      Trino form: SELECT 1\n  models/d.sql: statement 1: no such function\n\nSource tables that the models read\n  raw.orders\nLoad each into the lakehouse under the same schema, for example with Sling or dlt. The models run after the load.\n\n✓ Adopted /old/shop\n\n  Folder        domains/dbt\n  SQL           written for Snowflake, run on Trino\n  Files         7 copied, without target/, dbt_packages/, logs/ and profiles\n  As they are   3 SQL files\n  Notes         Take care.\n\n  phlo dbt compile                  see that dbt reads the project\n  phlo dbt portability --compiled   check the SQL that dbt makes\n  phlo run                          build the models"
     )
 
 
@@ -60,11 +44,7 @@ def test_a_dry_run_outside_the_lakehouse_says_so(capsys: pytest.CaptureFixture[s
 
     assert (
         shown(capsys.readouterr().out)
-        == """\
-Would adopt /old into /elsewhere (DuckDB SQL, run on DuckDB).
-  Copied 0 file(s); left out target/, dbt_packages/, logs/ and profiles.
-  0 SQL file(s) already run unchanged.
-Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run."""
+        == "✓ Nothing has changed yet. This would adopt /old\n\n  Folder        /elsewhere\n  SQL           written for DuckDB, run on DuckDB\n  Files         0 copied, without target/, dbt_packages/, logs/ and profiles\n  As they are   0 SQL files\n\n  phlo dbt compile                  see that dbt reads the project\n  phlo dbt portability --compiled   check the SQL that dbt makes\n  phlo run                          build the models"
     )
 
 

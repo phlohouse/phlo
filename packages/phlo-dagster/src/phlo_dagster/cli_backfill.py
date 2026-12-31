@@ -56,6 +56,7 @@ from typing import Any
 
 import click
 from phlo.application.discovery import discover_capabilities
+from phlo.cli import show
 from phlo.cli.backfill import days_to_build, refuse_timeout_without_wap, stopped_elsewhere
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.container_backend import (
@@ -65,6 +66,7 @@ from phlo.cli.infrastructure.container_backend import (
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.launcher_link import linked_process, unlink
 from phlo.cli.output import json_envelope, service_unavailable_error, user_error
+from phlo.cli.run_result import days, say_ran
 from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
@@ -85,10 +87,6 @@ from phlo.plugins.compose.secret_env import display_command
 from phlo.runs import journal
 from phlo.runs.tree import build_run_tree
 from phlo.wap_evidence import WapEvidence
-from rich.console import Console
-from rich.progress import Progress, SpinnerColumn, TextColumn
-from rich.table import Table
-from rich.text import Text
 
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
@@ -100,7 +98,6 @@ from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dags
 from phlo_dagster.wap_launch import submit_wap_launch
 from phlo_dagster.wap_selection import WapSelection, WapSelectionError, resolve_wap_selection
 
-console = Console()
 logger = get_logger(__name__)
 # How long runs that are being cancelled get before their commands are ended.
 _UNWIND_SECONDS = 15.0
@@ -136,6 +133,10 @@ def _backfill_target(asset_name: str | None, select: str | None) -> str | None:
     if select and asset_name:
         raise click.UsageError("Give ASSET_NAME or --select, not both.")
     return select or asset_name
+
+
+def _doing(asset_name: str | None, select: str | None, dry_run: bool, **_: Any) -> str | None:
+    return None if dry_run else f"Backfilling {select or asset_name or 'what is left'}"
 
 
 def _in_stack_backfill_args(**options: Any) -> list[str]:
@@ -213,6 +214,7 @@ def _in_stack_backfill_args(**options: Any) -> list[str]:
 )
 @_serialize_backfill
 @starts_runs
+@show.while_working(_doing)
 def backfill(
     asset_name: str | None,
     start_date: str | None,
@@ -236,8 +238,6 @@ def backfill(
     partition builds every selected asset (under WAP, published as one commit).
     """
     asset_name = _backfill_target(asset_name, select)
-    # With --json the result document is the whole output: no banner or progress.
-    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     logger.info(
         "dagster_backfill_command_started",
         asset_name=asset_name,
@@ -264,15 +264,6 @@ def backfill(
         raise click.UsageError("--environment requires WAP to be enabled.")
     refuse_timeout_without_wap(timeout)
 
-    # Display backfill plan
-    console.print("\n[bold blue]📦 Asset Backfill[/bold blue]\n")
-    console.print(f"[cyan]Asset:[/cyan] {asset_name}")
-    console.print(f"[cyan]Total partitions:[/cyan] {len(partition_dates)}")
-    console.print(f"[cyan]Parallel workers:[/cyan] {parallel}")
-
-    if completed_partitions:
-        console.print(f"[yellow]Already completed:[/yellow] {len(completed_partitions)}")
-        console.print(f"[yellow]Remaining:[/yellow] {len(partition_dates)}")
     saved_context = None
     if wap_config.enabled:
         from phlo.orchestrators.wap.context import select_wap_target
@@ -292,7 +283,6 @@ def backfill(
 
     if dry_run:
         _display_dry_run(
-            console,
             asset_name,
             partition_dates,
             completed_partitions,
@@ -305,13 +295,13 @@ def backfill(
     if not partition_dates:
         logger.info("dagster_backfill_no_partitions", asset_name=asset_name)
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={"asset_name": asset_name, "partitions": []}, reason_code="no_partitions"
                 )
             )
         else:
-            console.print("[yellow]No partitions to backfill[/yellow]")
+            show.done("Nothing to backfill: every partition is done")
         return
 
     saved_tags = _load_backfill_state().get("tags") if resume else None
@@ -357,7 +347,7 @@ def backfill(
             if not output_json:
                 raise
             saved = _load_backfill_state() if BACKFILL_STATE_FILE.exists() else {}
-            click.echo(
+            show.raw(
                 json_envelope(
                     data=saved,
                     status="partial"
@@ -377,8 +367,6 @@ def backfill(
 
         return
 
-    # Run backfill with progress tracking
-    console.print()
     with driven:
         _run_backfill(
             asset_name,
@@ -446,7 +434,6 @@ def _plan_backfill(
 
 
 def _display_dry_run(
-    console: Console,
     asset_name: str,
     partition_dates: list[str],
     completed_partitions: list[str],
@@ -455,9 +442,9 @@ def _display_dry_run(
     wap_config: WapConfig,
     output_json: bool,
 ) -> None:
-    """Render a machine plan or the first five launches without executing them."""
+    """Say which partitions the backfill would run, without running one."""
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "asset_name": asset_name,
@@ -476,20 +463,30 @@ def _display_dry_run(
         asset_name=asset_name,
         partition_count=len(partition_dates),
     )
-    console.print("\n[yellow]Dry run - showing first 5 commands:[/yellow]\n")
-    dagster_url = resolve_wap_dagster_url(wap_config) if wap_config.enabled else None
-    for date in partition_dates[:5]:
-        if wap_config.enabled:
-            console.print(
-                f"[dim]GraphQL WAP launch {asset_name} partition {date} through {dagster_url}[/dim]"
-            )
-        else:
-            cmd = build_materialization_command(
-                select_project_container_backend(), "dagster", asset_name, date
-            )
-            console.print(display_command(cmd), style="dim", markup=False, soft_wrap=True)
-    if len(partition_dates) > 5:
-        console.print(f"[dim]... and {len(partition_dates) - 5} more[/dim]")
+    if not partition_dates:
+        show.answer("✓", "Nothing to backfill: every partition is done")
+        return
+    show.heading(f"This would backfill {asset_name}")
+    show.line()
+    show.facts(
+        {
+            "Partitions": days(partition_dates),
+            "Already done": f"{len(completed_partitions):,}" if completed_partitions else None,
+            "At once": "one, as each goes live by itself" if wap_config.enabled else f"{parallel}",
+        }
+    )
+    if not wap_config.enabled:
+        cmd = build_materialization_command(
+            select_project_container_backend(), "dagster", asset_name, partition_dates[0]
+        )
+        show.line("\nThe first runs this command:\n")
+        show.raw(display_command(cmd))
+    show.note("\nNothing ran: this only looked.")
+
+
+def _expect(dates: list[str]) -> None:
+    for date in dates:
+        show.item(date, "to come", title=date)
 
 
 def _run_wap_backfill(
@@ -514,7 +511,6 @@ def _run_wap_backfill(
     snapshot. Consequently, partitions targeting one branch cannot safely
     overlap, even when the caller requested multiple workers.
     """
-    console = Console(stderr=True, quiet=True) if output_json else globals()["console"]
     completed = completed_partitions or []
     remaining = [date for date in partition_dates if date not in completed]
     successful: list[str] = []
@@ -533,9 +529,9 @@ def _run_wap_backfill(
     ):
         raise click.ClickException("WAP backfill location does not match selected environment")
     if requested_parallel > 1:
-        console.print(
-            "[yellow]With WAP, the partitions of a backfill go live one at a time; "
-            "--parallel is limited to 1 for this target.[/yellow]"
+        show.note(
+            "The partitions go live one at a time here, so --parallel changes nothing.",
+            err=output_json,
         )
 
     selection: WapSelection | None = None
@@ -562,7 +558,9 @@ def _run_wap_backfill(
     # A GraphQL launch carries no env vars — the worker sees the
     # file-sourced project environment and decides pretty/console itself at
     # scope entry, where whether the SDK can drive the drain is knowable.
+    _expect(remaining)
     for partition_date in remaining:
+        show.item(partition_date, "starting", title=partition_date)
         try:
             lifecycle = in_flight_wap.get(partition_date)
             if lifecycle:
@@ -571,9 +569,7 @@ def _run_wap_backfill(
                     lifecycle, dagster_url=dagster_url, access_token=access_token
                 )
                 checkpoint()
-                console.print(
-                    f"Reconciling WAP backfill {partition_date} from logical run {logical_run_id}"
-                )
+                show.detail(f"{partition_date}: goes on with {logical_run_id}")
             else:
                 logical_run_id = f"backfill-{uuid.uuid4().hex}"
                 assets = selected_assets()
@@ -588,7 +584,6 @@ def _run_wap_backfill(
                     partition_date,
                     environment=context.environment,
                     timeout_seconds=timeout_seconds,
-                    console=console,
                 )
                 lifecycle["phase"] = "submitting"
                 checkpoint()
@@ -623,9 +618,7 @@ def _run_wap_backfill(
                     "run_id": dagster_run_id,
                 }
             )
-            console.print(
-                f"Waiting for WAP backfill {partition_date} (logical run {logical_run_id})"
-            )
+            show.detail(f"{partition_date}: waits for {logical_run_id} to go live")
             _wait_for_wap_lifecycle(
                 logical_run_id=logical_run_id,
                 dagster_run_id=dagster_run_id,
@@ -640,12 +633,13 @@ def _run_wap_backfill(
         except Exception:
             checkpoint()
             raise
+        show.item(partition_date, "ready", title=partition_date)
         successful.append(partition_date)
         in_flight_wap.pop(partition_date, None)
         checkpoint()
     _remove_backfill_state()
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "asset_name": asset_name,
@@ -658,7 +652,7 @@ def _run_wap_backfill(
             )
         )
     else:
-        console.print("\n[green]✓ WAP backfill complete, and live![/green]")
+        say_ran(asset_name, partitions=[*completed, *successful], live="every partition")
 
 
 def _prepare_partition_in_line(
@@ -668,7 +662,6 @@ def _prepare_partition_in_line(
     *,
     environment: str | None,
     timeout_seconds: float | None,
-    console: Console,
 ) -> Any:
     """Prepare a partition's launch once earlier WAP runs of its assets settled.
 
@@ -682,9 +675,11 @@ def _prepare_partition_in_line(
             logical_run_id,
             assets.keys,
             timeout_seconds=timeout_seconds or WapBackfillSettings().timeout_seconds,
-            on_wait=lambda blockers: console.print(
-                f"Partition {partition_date} waits for earlier WAP runs of its assets: "
-                + ", ".join(blockers)
+            on_wait=lambda blockers: show.item(
+                partition_date,
+                "starting",
+                title=partition_date,
+                why=f"waits for {', '.join(blockers)}",
             ),
         ):
             return prepare_wap_launch(
@@ -729,7 +724,7 @@ def _resolve_backfill_selection(
     except WapSelectionError as exc:
         raise WapLifecycleTerminalError(str(exc)) from exc
     if resolved.left_out:
-        click.echo(left_out_words(resolved.left_out), err=True)
+        show.warning(left_out_words(resolved.left_out))
     if not resolved.partitioned:
         raise WapLifecycleTerminalError(f"{selection} is not partitioned; run it with phlo run.")
     return resolved
@@ -896,7 +891,8 @@ def _stopped_with(
     try:
         yield executor
     except BaseException:
-        click.echo("\nStopping. Carry on with what is left with: phlo backfill --resume", err=True)
+        show.leave()
+        show.line("Stopping. phlo backfill --resume goes on with what is left.", err=True)
         launches.stop()
         executor.shutdown(wait=True, cancel_futures=True)
         raise
@@ -962,82 +958,59 @@ def _run_backfill(
     _save_backfill_state(asset_name, remaining, completed_partitions, tags=tags)
     launches = _Launches(delay)
 
-    # Use ThreadPoolExecutor for parallel execution
-    with Progress(
-        SpinnerColumn(),
-        TextColumn("[progress.description]{task.description}"),
-        transient=True,
-        disable=output_json,
-    ) as progress:
-        task = progress.add_task(f"[cyan]Backfilling {asset_name}...", total=total)
+    _expect(remaining)
+    with _stopped_with(launches, ThreadPoolExecutor(max_workers=parallel)) as executor:
+        # Submit all tasks
+        future_to_date = {
+            executor.submit(
+                _materialize_partition,
+                asset_name,
+                date,
+                launches,
+                container_name,
+                backend,
+                tags,
+            ): date
+            for date in remaining
+        }
 
-        with _stopped_with(launches, ThreadPoolExecutor(max_workers=parallel)) as executor:
-            # Submit all tasks
-            future_to_date = {
-                executor.submit(
-                    _materialize_partition,
-                    asset_name,
-                    date,
-                    launches,
-                    container_name,
-                    backend,
-                    tags,
-                ): date
-                for date in remaining
-            }
-
-            # Process completed tasks
-            completed_count = already_done
-            for future in as_completed(future_to_date):
-                date = future_to_date[future]
-                try:
-                    success, output = future.result()
-                    if success:
-                        successful.append(date)
-                        completed_count += 1
-                        progress.update(
-                            task,
-                            completed=completed_count,
-                            description=f"[green]✓ Completed {completed_count}/{total}[/green]",
-                        )
-                    else:
-                        logger.warning(
-                            "dagster_backfill_partition_failed",
-                            asset_name=asset_name,
-                            partition_date=date,
-                        )
-                        failed.append({"date": date, "error": output})
-                        progress.update(
-                            task,
-                            description=f"[yellow]⚠ Failed {date}[/yellow]",
-                        )
-                except Exception as e:
-                    logger.error(
-                        "dagster_backfill_partition_execution_failed",
+        # Process completed tasks
+        for future in as_completed(future_to_date):
+            date = future_to_date[future]
+            try:
+                success, output = future.result()
+                if success:
+                    successful.append(date)
+                    show.item(date, "ready", title=date)
+                else:
+                    logger.warning(
+                        "dagster_backfill_partition_failed",
                         asset_name=asset_name,
                         partition_date=date,
-                        error=str(e),
-                        exc_info=True,
                     )
-                    failed.append({"date": date, "error": str(e)})
-                    progress.update(
-                        task,
-                        description=f"[red]✗ Error {date}[/red]",
-                    )
-
-                # Update state file periodically
-                done = completed_partitions + successful
-                _save_backfill_state(
-                    asset_name,
-                    [d for d in remaining if d not in successful],
-                    done,
-                    emit_log=False,
-                    tags=tags,
+                    failed.append({"date": date, "error": output})
+                    show.item(date, "failed", title=date, why=output.splitlines()[0])
+            except Exception as e:
+                logger.error(
+                    "dagster_backfill_partition_execution_failed",
+                    asset_name=asset_name,
+                    partition_date=date,
+                    error=str(e),
+                    exc_info=True,
                 )
+                failed.append({"date": date, "error": str(e)})
+                show.item(date, "failed", title=date, why=str(e))
 
-    # Display results
-    if not output_json:
-        console.print()
+            # Update state file periodically
+            done = completed_partitions + successful
+            _save_backfill_state(
+                asset_name,
+                [d for d in remaining if d not in successful],
+                done,
+                emit_log=False,
+                tags=tags,
+            )
+
     results = {
         "asset_name": asset_name,
         "start_time": start_time,
@@ -1063,7 +1036,7 @@ def _run_backfill(
         remaining_after = [d for d in partition_dates if d not in done]
         _save_backfill_state(asset_name, remaining_after, done, emit_log=True, tags=tags)
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data=results,
                 status=("partial" if successful or completed_partitions else "error")
@@ -1130,6 +1103,7 @@ def _materialize_partition(
     """
     if not launches.my_turn():
         return False, "not started"
+    show.item(partition_date, "starting", title=partition_date)
 
     session = f"cli{uuid.uuid4().hex[:12]}"
     cmd = build_materialization_command(
@@ -1332,49 +1306,32 @@ def _shorten(error: str, limit: int = 300) -> str:
 
 
 def _display_backfill_results(results: dict[str, Any]) -> None:
-    """
-    Print backfill results as a summary table plus per-partition failures;
-    exits non-zero when any partition failed.
-    """
-    successful = len(results["successful"])
-    failed = len(results["failed"])
-    total = results["total_partitions"]
-
-    console.print("[bold blue]Backfill Results[/bold blue]\n")
-
-    # Summary
-    table = Table(show_header=False)
-    table.add_row("[cyan]Asset[/cyan]", results["asset_name"])
-    table.add_row(
-        "[cyan]Status[/cyan]",
-        "[green]✓ Success[/green]" if failed == 0 else "[yellow]⚠ Partial[/yellow]",
+    """Say how the backfill went; exits non-zero when any partition failed."""
+    done = [*results["completed_partitions"], *results["successful"]]
+    failed = results["failed"]
+    if not failed:
+        say_ran(results["asset_name"], partitions=done)
+        return
+    # One cause can stop every day, so each is said once, with the days that it stopped.
+    stopped: dict[str, list[str]] = {}
+    look: dict[str, None] = {}
+    for item in failed:
+        message, _, command = _shorten(item["error"]).rpartition("\n")
+        if command.startswith("phlo why "):
+            look.setdefault(command)
+        else:
+            message = f"{message}\n{command}".strip()
+        stopped.setdefault(message, []).append(item["date"])
+    show.failed(
+        f"{results['asset_name']}: {show.count(len(failed), 'partition')} of "
+        f"{len(done) + len(failed):,} did not finish",
+        [
+            ("Finished", days(done)),
+            *((days(dates) or "", message) for message, dates in stopped.items()),
+        ],
+        next=[
+            ("phlo backfill --resume", "run what is left"),
+            *((command, "see what went wrong") for command in list(look)[:3]),
+        ],
     )
-    table.add_row("[cyan]Completed[/cyan]", f"[green]{successful}[/green]")
-    table.add_row("[cyan]Failed[/cyan]", f"[red]{failed}[/red]" if failed > 0 else "0")
-    table.add_row("[cyan]Total[/cyan]", str(total))
-
-    console.print(table)
-
-    # Show failures if any
-    if results["failed"]:
-        console.print("\n[bold yellow]Failed Partitions[/bold yellow]\n")
-        fail_table = Table(show_header=True, header_style="bold")
-        fail_table.add_column("Date", style="cyan")
-        fail_table.add_column("Error", style="red")
-
-        for item in results["failed"]:
-            if isinstance(item, dict):
-                date = item.get("date", "unknown")
-                error = item.get("error", "unknown error")
-            else:
-                date = item
-                error = "unknown"
-
-            fail_table.add_row(date, Text(_shorten(error)))
-
-        console.print(fail_table)
-
-        console.print("\n[yellow]To resume, run: phlo backfill --resume[/yellow]")
-        sys.exit(1)
-
-    console.print("\n[green]✓ Backfill complete![/green]")
+    sys.exit(1)

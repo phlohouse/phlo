@@ -150,7 +150,7 @@ def test_cli_uses_the_lakehouse_dialect(lakehouse: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr(cli_adopt, "lakehouse_dialect", lambda: "duckdb")
     result = CliRunner().invoke(cli_adopt.adopt_cmd, [str(FIXTURE), "--dry-run"])
     assert result.exit_code == 0, result.output
-    assert "Snowflake SQL, run on DuckDB" in result.output
+    assert "written for Snowflake, run on DuckDB" in result.output
 
 
 def test_cli_needs_from_when_no_profile_names_the_warehouse(
@@ -184,8 +184,8 @@ def test_portability_checks_several_engines(tmp_path: Path) -> None:
         [str(models), "--from", "duckdb", "--to", "trino", "--to", "snowflake"],
     )
     assert result.exit_code == 1
-    assert "Trino: 1 statement(s) to change" in result.output
-    assert "Snowflake: all 1 SQL file(s) run unchanged." in result.output
+    assert "✗ Trino  1 statement to change" in result.output
+    assert "✓ Snowflake  all of it runs" in result.output
 
 
 def test_portability_of_compiled_sql_accepts_the_database_dbt_writes(

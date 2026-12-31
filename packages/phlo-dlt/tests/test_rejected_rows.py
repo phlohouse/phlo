@@ -139,7 +139,7 @@ def test_too_many_bad_rows_write_nothing(monkeypatch, tmp_path, policy, rows) ->
 def test_a_missing_column_still_fails_the_load(monkeypatch, tmp_path) -> None:
     store = Store()
 
-    with pytest.raises(RuntimeError, match="contract validation failed"):
+    with pytest.raises(RuntimeError, match="column status is missing"):
         _ingest(monkeypatch, _staged(tmp_path, [{"id": 1}, {"id": 2}]), store)
 
     assert store.writes == []

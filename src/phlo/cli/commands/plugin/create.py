@@ -11,10 +11,10 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.plugin.utils import (
     SCAFFOLD_TYPE_MAP,
-    console,
     create_plugin_package,
 )
 from phlo.cli.contract import PhloCommand
@@ -102,13 +102,14 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
             path=str(plugin_path),
         )
 
+        source = f"{path}/src/phlo_{plugin_name.replace('-', '_')}/"
         next_steps = [
-            f"Edit the plugin in {path}/src/phlo_{plugin_name.replace('-', '_')}/",
+            f"Edit the plugin in {source}",
             f"Install it in your project: uv add --editable {path}",
             f"Run its tests: uv run pytest {path}/tests",
         ]
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={
                         "plugin_name": plugin_name,
@@ -120,10 +121,14 @@ def create_cmd(plugin_name: str, plugin_type: str, path: str | None, output_json
             )
             return
 
-        console.print("\n[green]✓ Plugin created successfully![/green]")
-        console.print("\nNext steps:")
-        for index, step in enumerate(next_steps, start=1):
-            console.print(f"  {index}. {step}")
+        show.done(
+            f"{plugin_name} is made",
+            {"Kind": plugin_type, "Edit": source},
+            next=[
+                (f"uv add --editable {path}", "install it in your project"),
+                (f"uv run pytest {path}/tests", "run its tests"),
+            ],
+        )
 
     except OSError as e:
         logger.exception("plugin_create_failed", plugin_name=plugin_name, plugin_type=plugin_type)

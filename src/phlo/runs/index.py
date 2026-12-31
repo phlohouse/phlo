@@ -105,7 +105,8 @@ def _quiet_steps(record: RunRecord, now: datetime) -> int:
     return sum(quiet >= limit for limit in (SETTLES_AFTER, SILENT_AFTER))
 
 
-def _record(run_id: str, events: Sequence[Mapping[str, Any]], now: datetime) -> RunRecord:
+def record_of(run_id: str, events: Sequence[Mapping[str, Any]], now: datetime) -> RunRecord:
+    """One run, reduced from its events."""
     tree = build_run_tree(run_id, events, now=now)
     rows, checked = _rows_written(events), _checked(events)
     tables = tuple(
@@ -222,7 +223,7 @@ class RunIndex:
             if run_id not in touched and quiet == self._quiet.get(run_id, 0):
                 continue
             if journal.worked(events):
-                record = self._records[run_id] = _record(run_id, events, now)
+                record = self._records[run_id] = record_of(run_id, events, now)
                 self._quiet[run_id] = _quiet_steps(record, now)
         self._settle(now)
         gone = self._files.keys() - set(present)

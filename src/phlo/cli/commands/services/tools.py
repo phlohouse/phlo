@@ -15,6 +15,7 @@ from typing import Any
 import click
 
 from phlo.capabilities.support_status import load_support_manifest
+from phlo.cli import show
 from phlo.cli.commands.services import package_tools, processes, tool_containers
 from phlo.cli.commands.services.change_plan import chosen
 from phlo.cli.commands.services.ports import _load_environment, _requested_host_ports
@@ -297,17 +298,17 @@ def tools_cmd(output_json: bool) -> None:
         return
     width = max((len(tool.name) for tool in tools), default=0)
     for group, label in GROUPS.items():
-        click.echo(label)
+        show.heading(label)
         for tool in (tool for tool in tools if tool.group == group):
-            click.echo(f"  {tool.name:<{width}}  {_state(tool):<9}  {tool.does}")
-        click.echo("")
+            show.line(f"  {tool.name:<{width}}  {_state(tool):<9}  {tool.does}")
+        show.line()
     for tool in (tool for tool in tools if tool.no_use):
-        click.echo(f"{tool.title} does not work here. {tool.no_use}")
+        show.note(f"{tool.title} does not work here. {tool.no_use}")
     if any(tool.in_container and not tool.no_use for tool in tools):
-        click.echo("The other services run in a container here, which needs Docker or Podman.")
+        show.note("The other services run in a container here, which needs Docker or Podman.")
     if packages := [tool.title for tool in tools if tool.only_package]:
-        click.echo(f"These run nothing of their own: {', '.join(packages)}.")
-    click.echo("See what adding one changes: phlo services add <name> --check")
+        show.note(f"These run nothing of their own: {', '.join(packages)}.")
+    show.what_next([("phlo services add <name> --check", "see what adding one changes")])
 
 
 def _state(tool: Tool) -> str:

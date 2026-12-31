@@ -65,7 +65,7 @@ def test_secure_turns_on_the_hardened_set(tmp_path: Path, monkeypatch) -> None:
     assert config["query_auth"]["enabled"] is True
     assert config["trino"]["audit_log"] is True
     assert config["env"]["MINIO_AUTO_ENCRYPTION"] == "on"
-    assert "Still your choice: access_policies" in result.output
+    assert "  Your choice   access_policies" in result.output
 
 
 def test_secure_keeps_settings_the_project_already_chose(tmp_path: Path, monkeypatch) -> None:

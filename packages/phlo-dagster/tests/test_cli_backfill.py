@@ -29,7 +29,6 @@ from click.testing import CliRunner
 from phlo.cli.backfill import days_to_build
 from phlo.cli.infrastructure.container_backend import DockerBackend, PodmanBackend
 from phlo.plugins.compose.secret_env import with_secret_env
-from rich.console import Console
 
 from phlo_dagster.cli_backfill import (
     _run_backfill,
@@ -110,7 +109,6 @@ def test_container_backfill_preserves_command_environment(
     monkeypatch.setattr(
         "phlo_dagster.materialization_command.container_host_identity", host_identity
     )
-    monkeypatch.setattr(cli_backfill, "console", Console(width=2000))
     monkeypatch.setattr(cli_backfill, "load_wap_config", lambda: SimpleNamespace(enabled=False))
     monkeypatch.setattr(cli_backfill, "select_project_container_backend", PodmanBackend)
     monkeypatch.setattr(cli_backfill, "get_project_name", lambda: "demo")
@@ -209,8 +207,8 @@ def test_resume_empty_and_dry_run(monkeypatch, tmp_path, output_json, enabled):
             assert payload["reason_code"] == ("backfill_planned" if dry_run else "no_partitions")
             assert payload["data"]["asset_name"] == "saved_asset"
         else:
-            assert "Already completed: 1" in result.output
-            assert ("Dry run" if dry_run else "No partitions") in result.output
+            assert "Nothing to backfill: every partition is done" in result.output
+            assert "This would backfill" not in result.output
         assert state_file.exists()
 
 
@@ -277,7 +275,7 @@ def test_wap_failure_envelope_and_readiness_order(monkeypatch, tmp_path, saved, 
         assert payload["data"] == (saved or {})
         assert payload["errors"] == ["promotion failed"]
     else:
-        assert "Error: promotion failed" in result.output
+        assert "✗ promotion failed" in result.output
 
 
 def test_wap_token_required_before_readiness(monkeypatch):
@@ -306,8 +304,7 @@ def test_wap_text_preview_is_bounded_without_execution(monkeypatch):
         backfill, ["asset", "--start-date", "2024-01-01", "--end-date", "2024-01-07", "--dry-run"]
     )
     assert result.exit_code == 0, result.output
-    assert result.output.count("GraphQL WAP launch") == 5
-    assert "... and 2 more" in result.output
+    assert "  Partitions   7, 2024-01-01 to 2024-01-07\n" in result.output
 
 
 class TestBackfillDateGeneration:
@@ -948,7 +945,7 @@ class TestBackfillCLI:
             ],
         )
         assert result.exit_code == 0
-        assert "Dry run" in result.output
+        assert "This would backfill glucose_entries" in result.output
         assert "docker exec" in result.output
         assert "2024-01-01" in result.output
         assert "2024-01-02" in result.output
@@ -991,7 +988,7 @@ class TestBackfillCLI:
             ],
         )
         assert result.exit_code == 0
-        assert "Total partitions: 3" in result.output
+        assert "  Partitions   2024-01-01, 2024-01-15, 2024-01-31" in result.output
         assert "2024-01-01" in result.output
         assert "2024-01-15" in result.output
         assert "2024-01-31" in result.output
@@ -1015,7 +1012,7 @@ class TestBackfillCLI:
             ],
         )
         assert result.exit_code == 0
-        assert "Parallel workers: 4" in result.output
+        assert "  At once      4" in result.output
 
     def test_invalid_parallel_value(self):
         """Reject invalid parallel worker count."""
@@ -1088,9 +1085,9 @@ class TestBackfillCLI:
 
         assert result.exit_code != 0
         assert "Traceback" not in result.output
-        assert "Error: dagster is not available" in result.output
+        assert "✗ dagster is not available" in result.output
         assert "Make sure the dagster service is running." in result.output
-        assert "Run: phlo services start" in result.output
+        assert "  phlo services start" in result.output
 
     def test_resume_without_state(self, tmp_path: Path):
         """Reject resume without state file."""

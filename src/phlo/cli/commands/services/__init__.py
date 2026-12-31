@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import click
 
+from phlo.cli import show
+
 _COMMANDS_REGISTERED = False
 
 
@@ -66,7 +68,7 @@ def services_group(ctx: click.Context) -> None:
     """Add tools, and start, stop and look at the project's services."""
     _register_commands()
     if ctx.invoked_subcommand is None:
-        click.echo(ctx.get_help())
+        show.raw(ctx.get_help())
 
 
 __all__ = ["services_group", "_register_commands"]

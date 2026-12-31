@@ -285,6 +285,8 @@ class ServiceDefinition:
 
     name: str
     description: str
+    # What people call it in a list of steps, such as "Database". Without one, its tool's title.
+    title: str | None = None
     category: str = "core"
     version: str = "latest"
     default: bool = False
@@ -545,6 +547,17 @@ class ServiceDefinition:
                     f"{self.name}: {port.env_var} default disagrees with compose.ports"
                 )
 
+    @property
+    def label(self) -> str:
+        """What the service is called in a list of steps."""
+        return self.title or (self.tool.title if self.tool else self.name)
+
+    @property
+    def known_as(self) -> str:
+        """What the service is called where it is named by itself."""
+        titled = self.tool or self.web_page
+        return (titled.title if titled else self.title) or self.name
+
     @classmethod
     def from_yaml(cls, path: Path) -> ServiceDefinition:
         """Load a service definition from a YAML file."""
@@ -562,6 +575,7 @@ class ServiceDefinition:
         return cls(
             name=data["name"],
             description=data["description"],
+            title=data.get("title"),
             category=data.get("category", "core"),
             version=data.get("version", "latest"),
             default=_runs_by_default(data),
@@ -617,6 +631,7 @@ class ServiceDefinition:
         return cls(
             name=data["name"],
             description=data.get("description", ""),
+            title=data.get("title"),
             category=data.get("category", "core"),
             version=data.get("version", "latest"),
             default=_runs_by_default(data),
@@ -688,6 +703,7 @@ class ServiceDefinition:
         return cls(
             name=name,
             description=config.get("description", f"Custom service: {name}"),
+            title=config.get("title"),
             category="custom",
             default=True,
             depends_on=config.get("depends_on", []),

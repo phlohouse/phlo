@@ -193,8 +193,8 @@ def test_cli_check_works_with_any_provider(monkeypatch, tmp_path):
     result = CliRunner().invoke(pipeline_cli.pipeline_group, ["check", str(path)])
 
     assert result.exit_code == 0, result.output
-    assert "Pipeline valid" in result.output and "(fake)" in result.output
-    assert "Next: phlo run orders" in result.output
+    assert "orders.py is valid" in result.output and "  Loads with   fake" in result.output
+    assert "\n\n  phlo run orders" in result.output
 
     broken = tmp_path / "broken.py"
     broken.write_text("x = 1\n", encoding="utf-8")

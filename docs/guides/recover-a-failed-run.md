@@ -9,13 +9,14 @@ uv run phlo why last-failed
 ```
 
 ```text
-dlt_events has failed since 2026-12-22 12:22 (1 attempt in the last run, 1 run).
+✗ dlt_events has failed since 2026-12-22 12:22 (1 attempt in the last run, 1 run)
 
-  Cause     PanderaContractValidationError: Pandera contract validation failed: 2 of 3 rows failed
-  Effect    dlt_events: no table commit was recorded in this run
+  Cause    PanderaContractValidationError: 2 of 3 rows failed
+           during validate
+  Effect   dlt_events: no table commit was recorded in this run
 
-  Next      phlo logs --run b38799ab       the full run
-            phlo run dlt_events    try again
+  phlo logs --run b38799ab   the full run
+  phlo run dlt_events        try again
 ```
 
 **Effect** tells you whether the run changed a table before it stopped. [Monitor and debug](monitor-and-debug.md) explains how to read the full run.

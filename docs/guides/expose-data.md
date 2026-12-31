@@ -26,13 +26,13 @@ uv run phlo connect metabase
 The first command lists every tool phlo knows how to connect: Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, DuckDB, Snowflake and others. The second prints the values to type into one of them:
 
 ```text
-Metabase, through Trino SQL
+Metabase  through Trino SQL
 
-  Host         localhost
-  Port         10005
-  Catalog      iceberg
-  User name    phlo
-  SSL / HTTPS  off
+  Host          localhost
+  Port          10005
+  Catalog       iceberg
+  User name     phlo
+  SSL / HTTPS   off
 ```
 
 [Connect tools](connect-tools.md) covers read-only sign-ins and tools outside your network.

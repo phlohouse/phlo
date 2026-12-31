@@ -10,12 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
-from rich.console import Console
-from rich.table import Table
 
-console = Console()
 logger = get_logger(__name__)
 
 
@@ -64,9 +62,6 @@ def validate_schema(
             reason_code="schema_file_missing",
         )
 
-    if not output_json:
-        console.print(f"\n[bold blue]🔍 Validating Schema[/bold blue]: {schema_file}\n")
-
     # Load the module
     schema_module = _load_module_from_file(schema_path)
     if schema_module is None:
@@ -86,9 +81,6 @@ def validate_schema(
             reason_code="no_schemas_found",
         )
 
-    if not output_json:
-        console.print(f"[green]✓[/green] Found {len(schema_classes)} schema(s)\n")
-
     # Validate each schema
     all_valid = True
     results: list[dict[str, Any]] = []
@@ -106,18 +98,20 @@ def validate_schema(
         echo_json({"file": str(schema_path), "valid": all_valid, "schemas": results})
         if not all_valid:
             bad = [r["schema"] for r in results if r.get("error") or r.get("issues")]
-            click.echo(f"Schema issues found in: {', '.join(bad) or schema_path}", err=True)
+            show.raw(f"Schema issues found in: {', '.join(bad) or schema_path}", err=True)
             sys.exit(1)
         return
 
-    # Summary
-    if all_valid:
-        suggestions = sum(len(result["warnings"]) for result in results)
-        listed = f", with {suggestions} suggestion(s) above" if suggestions else ""
-        console.print(f"\n[bold green]✓ All schemas are valid{listed}[/bold green]")
-    else:
-        console.print("\n[bold yellow]⚠ Some issues found (see above)[/bold yellow]")
+    show.line()
+    if not all_valid:
+        bad = sum(bool(result.get("error") or result.get("issues")) for result in results)
+        show.failed(f"{show.count(bad, 'schema')} in {schema_path} to correct")
         sys.exit(1)
+    suggestions = sum(len(result["warnings"]) for result in results)
+    show.done(
+        f"The {'schema is' if len(results) == 1 else f'{len(results)} schemas are'} valid",
+        note=f"{show.count(suggestions, 'suggestion')} above" if suggestions else None,
+    )
 
 
 def _load_module_from_file(file_path: Path) -> Any:
@@ -143,7 +137,6 @@ def _load_module_from_file(file_path: Path) -> Any:
             schema_path=str(file_path),
             error=str(e),
         )
-        console.print("[red]Could not load schema file[/red]")
         return None
     finally:
         if inserted_import_root:
@@ -215,8 +208,6 @@ def _validate_single_schema(
     ``quiet`` suppresses the console report; ``results`` collects one structured
     entry per schema for ``--json``.
     """
-    if not quiet:
-        console.print(f"[bold cyan]{schema_class.__name__}[/bold cyan]")
 
     issues: list[tuple[str, str]] = []
     warnings: list[tuple[str, str]] = []
@@ -239,35 +230,18 @@ def _validate_single_schema(
         if quiet:
             return len(issues) == 0
 
-        # Display results in table
-        if issues or warnings:
-            table = Table(show_header=True, header_style="bold")
-            table.add_column("Field", style="cyan")
-            table.add_column("Issue", style="yellow" if not issues else "red")
-
-            for field, issue in issues:
-                table.add_row(field, f"❌ {issue}")
-
-            for field, warning in warnings:
-                table.add_row(field, f"⚠️  {warning}")
-
-            console.print(table)
-        else:
-            console.print("  [green]✓ No issues found[/green]")
-
-        # Summary for this schema
-        field_count = len(schema.columns)
-        console.print(f"  [dim]Fields: {field_count}[/dim]")
-
-        if hasattr(schema_class, "Config"):
-            config = schema_class.Config
-            if hasattr(config, "strict"):
-                console.print(f"  [dim]Strict mode: {config.strict}[/dim]")
-            if hasattr(config, "coerce"):
-                console.print(f"  [dim]Coerce types: {config.coerce}[/dim]")
-
-        console.print()
-
+        config = getattr(schema_class, "Config", None)
+        about = [show.count(len(schema.columns), "column")]
+        about += [
+            f"{name} {getattr(config, name)}"
+            for name in ("strict", "coerce")
+            if hasattr(config, name)
+        ]
+        show.line(schema_class.__name__, symbol="✗" if issues else "✓", aside=", ".join(about))
+        for field, issue in issues:
+            show.line(f"      {field}: {issue}")
+        for field, warning in warnings:
+            show.line(f"      {field}: {warning}", aside="suggestion")
         return len(issues) == 0
 
     except Exception as e:
@@ -284,5 +258,6 @@ def _validate_single_schema(
                 }
             )
         if not quiet:
-            console.print("  [red]✗ Could not validate schema[/red]\n")
+            show.line(schema_class.__name__, symbol="✗")
+            show.line(f"      {e}")
         return False

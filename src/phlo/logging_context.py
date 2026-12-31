@@ -40,6 +40,24 @@ _SENSITIVE_FIELD_TOKENS = (
     "session_token",
 )
 
+# In a phlo command, `phlo.cli.show` says what happens and events print nothing.
+_a_command_prints = False
+
+
+def leave_printing_to_the_command() -> None:
+    """Keep ``PHLO_OBSERVE_PRETTY`` out of this process, whose command prints its own steps.
+
+    A project's settings turn it on for the services' logs, and a command on the host
+    reads the same settings. ``OBSERVE_DRAINS=pretty`` still prints the events here.
+    """
+    global _a_command_prints
+    _a_command_prints = True
+
+
+def a_command_prints() -> bool:
+    """Whether this process is a phlo command, which says itself what happens."""
+    return _a_command_prints
+
 
 def get_logger(
     name: str | None = None, *, service: str | None = None

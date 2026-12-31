@@ -13,8 +13,6 @@ from itertools import islice
 from typing import Any
 
 import click
-from rich.console import Console
-from rich.table import Table
 
 from phlo.capabilities.interfaces import (
     CatalogTableVersions,
@@ -23,12 +21,12 @@ from phlo.capabilities.interfaces import (
     TableRevisionStore,
 )
 from phlo.capabilities.resolver import resolve_capability
+from phlo.cli import show
 from phlo.cli.contract import PhloGroup
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 
-console = Console()
 logger = get_logger(__name__)
 
 _ref_option = click.option("--ref", default=None, help="Branch or tag to read (default: main)")
@@ -91,10 +89,6 @@ def _refuse_missing(store: Any, table_name: str, ref: str | None) -> None:
         )
 
 
-def _title(text: str, ref: str | None) -> str:
-    return f"{text} (ref: {ref})" if ref else text
-
-
 @tables_group.command("list")
 @click.option("--namespace", default=None, help="Only this namespace, for example raw")
 @_ref_option
@@ -114,16 +108,15 @@ def list_tables(namespace: str | None, ref: str | None, output_json: bool) -> No
         echo_json(rows)
         return
     if not rows:
-        console.print("[yellow]No tables found[/yellow]")
+        show.line("There are no tables yet.")
+        show.what_next([("phlo run", "load some")])
         return
-    table = Table(title=_title("Tables", ref))
-    table.add_column("Namespace", style="cyan")
-    table.add_column("Table Name", style="green")
-    table.add_column("Full Name", style="dim")
-    for row in rows:
-        table.add_row(row["namespace"], row["table"], row["full_name"])
-    console.print(table)
-    console.print(f"\n[dim]Total: {len(rows)} {'table' if len(rows) == 1 else 'tables'}[/dim]")
+    show.heading(show.count(len(rows), "table"), ref and f"on {ref}")
+    show.line()
+    show.table(
+        ("Table", "Namespace", "Full name"),
+        [(row["table"], row["namespace"], row["full_name"]) for row in rows],
+    )
 
 
 @tables_group.command("inspect")
@@ -158,33 +151,25 @@ def inspect_table(table_name: str, ref: str | None, output_json: bool) -> None:
         )
         return
 
-    console.print(f"\n[bold blue]Table: {table_name}[/bold blue]")
-    for label, value in (
-        ("Location", found.location),
-        ("Current Snapshot ID", found.snapshot_id),
-        ("Format Version", found.format_version),
-    ):
-        if value is not None:
-            console.print(f"{label}: {value}", soft_wrap=True)
-    _print_part(
-        "Schema",
-        ("Column Name", "Type", "Required"),
-        [(column.name, column.type, "✓" if column.required else "") for column in found.columns],
+    show.heading(table_name, ref and f"on {ref}")
+    show.line()
+    show.facts(
+        [
+            ("Location", found.location),
+            ("Version", found.snapshot_id),
+            ("Format", found.format_version),
+            ("Split by", ", ".join(f"{col} ({how})" for col, how in found.partitioning)),
+            ("Settings", "\n".join(f"{k}={v}" for k, v in sorted(found.properties.items()))),
+        ]
     )
-    _print_part("Partitioning", ("Column", "Transform"), found.partitioning)
-    _print_part("Properties", ("Key", "Value"), sorted(found.properties.items()))
-
-
-def _print_part(title: str, headings: tuple[str, ...], rows: Any) -> None:
-    if not rows:
-        return
-    console.print(f"\n[bold]{title}:[/bold]")
-    table = Table()
-    for heading in headings:
-        table.add_column(heading, style="cyan" if heading == headings[0] else "green")
-    for row in rows:
-        table.add_row(*(str(value) for value in row))
-    console.print(table)
+    show.line()
+    show.table(
+        ("Column", "Type", "Required"),
+        [
+            (column.name, column.type, "yes" if column.required else None)
+            for column in found.columns
+        ],
+    )
 
 
 @tables_group.command("history")
@@ -214,29 +199,29 @@ def table_history(table_name: str, limit: int, ref: str | None, output_json: boo
         echo_json(rows)
         return
     if not rows:
-        console.print(f"[yellow]{table_name} has no versions yet[/yellow]")
+        show.line(f"{table_name} has no versions yet.")
         return
-    table = Table(title=_title(f"History: {table_name}", ref))
     # A part that this store does not record has no column, and a commit says enough
     # about which version it is.
     shown = [key for key in _HISTORY if any(row[key] is not None for row in rows)]
     if commits:
         shown.remove("id")
-    for key in shown:
-        table.add_column(_HISTORY[key], no_wrap=key in ("id", "commit", "timestamp"))
-    for row in rows:
-        table.add_row(*(_shown(key, row[key]) for key in shown))
-    console.print(table)
+    show.heading(f"Versions of {table_name}", ref and f"on {ref}")
+    show.line()
+    show.table(
+        [_HISTORY[key].capitalize() for key in shown],
+        [[_shown(key, row[key]) for key in shown] for row in rows],
+    )
 
 
 _HISTORY = {
-    "commit": "Commit",
-    "id": "Version",
-    "timestamp": "Written",
-    "operation": "Operation",
-    "added_files": "Added Files",
-    "removed_files": "Removed Files",
-    "rows": "Rows",
+    "commit": "commit",
+    "id": "version",
+    "timestamp": "written",
+    "operation": "operation",
+    "added_files": "added files",
+    "removed_files": "removed files",
+    "rows": "rows",
 }
 
 

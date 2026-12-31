@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.backup_remote import remote_group
 from phlo.cli.commands.backup_settings import set_backup_setting
@@ -22,12 +23,6 @@ from phlo.hostjobs import steps
 
 if TYPE_CHECKING:
     from phlo.backup.folder import ProjectServices
-
-
-def _progress(message: str) -> None:
-    # Beside the answer, so that whoever follows a --json run sees how it goes too.
-    steps.part(message)
-    click.echo(message, err=True)
 
 
 def _fail(exc: Exception) -> click.ClickException:
@@ -62,12 +57,11 @@ def _alert_backup_failed(error: str, command: str = "phlo backup create") -> Non
             Path.cwd(),
         )
         if problems:
-            click.echo(
-                f"Warning: could not send the backup alert, phlo tries again: {'; '.join(problems)}",
-                err=True,
+            show.warning(
+                f"Could not send the backup alert, phlo tries again: {'; '.join(problems)}"
             )
     except Exception as exc:  # the backup error is what the operator must see
-        click.echo(f"Warning: could not send the backup alert: {exc}", err=True)
+        show.warning(f"Could not send the backup alert: {exc}")
 
 
 def _size(num: int) -> str:
@@ -130,7 +124,7 @@ def _remote_store():
     from phlo.backup.remote import RemoteError, require_store
 
     try:
-        return require_store(Path.cwd(), progress=_progress)
+        return require_store(Path.cwd(), progress=show.progress)
     except RemoteError as exc:
         raise _fail(exc) from exc
 
@@ -154,7 +148,7 @@ def _fetch_remote(backup: str) -> Path:
     try:
         if not (root / backup).is_dir():
             return store.download(backup, root)
-        _progress(f"The local copy of {backup} is damaged; downloading it again")
+        show.progress(f"The local copy of {backup} is damaged; downloading it again")
         with tempfile.TemporaryDirectory(dir=root, prefix=".download-") as fresh:
             downloaded = store.download(backup, Path(fresh))
             (root / backup).rename(Path(fresh) / "damaged")
@@ -195,6 +189,7 @@ def backup_group() -> None:
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.create")
+@show.while_working(lambda **_: "Making a backup")
 def backup_create(
     target: Path | None,
     reason: str,
@@ -223,7 +218,7 @@ def backup_create(
             Path.cwd(),
             reason=reason,
             target=target,
-            progress=_progress,
+            progress=show.progress,
             online=online,
             space_check=not skip_space_check,
             services=_services(),
@@ -233,7 +228,7 @@ def backup_create(
         _alert_backup_failed(str(exc))
         raise _fail(exc) from exc
     steps.step("Read every file of it")
-    _progress("Checking the backup")
+    show.progress("Checking the backup")
     checked = check_backup(Path.cwd(), result.path)
     if not checked.ok:
         problems = "\n  ".join(checked.problems)
@@ -253,12 +248,19 @@ def backup_create(
             _alert_backup_failed(exc.message)
             raise
     if output_json:
-        click.echo(json_envelope(data=data, warnings=result.warnings))
+        show.raw(json_envelope(data=data, warnings=result.warnings))
         return
-    click.echo(f"Backup {result.backup_id} created at {result.path}")
-    if uploaded:
-        click.echo(f"Uploaded to {data['remote']['location']}")
-    click.echo(f"Restore it with: phlo restore {_restore_name(result.path)}")
+    show.done(
+        f"Backup {result.backup_id} is made",
+        {
+            "Folder": result.path,
+            "Copy": data["remote"]["location"] if uploaded else None,
+        },
+        next=[
+            (f"phlo restore {_restore_name(result.path)}", "bring it back"),
+            ("phlo backup list", "see every backup"),
+        ],
+    )
 
 
 def _restore_name(set_dir: Path) -> str:
@@ -273,7 +275,7 @@ def _upload_if_configured(set_dir: Path, data: dict[str, Any]) -> bool:
     from phlo.backup.remote import RemoteError, configured_store
 
     try:
-        store = configured_store(Path.cwd(), progress=_progress)
+        store = configured_store(Path.cwd(), progress=show.progress)
         if store is None:
             return False
         warnings = store.upload(set_dir)
@@ -293,6 +295,7 @@ def _upload_if_configured(set_dir: Path, data: dict[str, Any]) -> bool:
 @click.argument("backup")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.push")
+@show.while_working(lambda backup, **_: f"Uploading {backup}")
 def backup_push(backup: str, output_json: bool) -> None:
     """Upload an existing backup set to backup.remote.
 
@@ -314,9 +317,12 @@ def backup_push(backup: str, output_json: bool) -> None:
         raise _fail(exc) from exc
     data = {"backup_id": set_dir.name, "warnings": warnings}
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
-    click.echo(f"Uploaded backup {set_dir.name} to {store.config.bucket}/{store.prefix}")
+    show.done(
+        f"Backup {set_dir.name} is uploaded",
+        {"Bucket": f"{store.config.bucket}/{store.prefix}"},
+    )
 
 
 @backup_group.command("list", cls=PhloCommand)
@@ -335,21 +341,27 @@ def backup_list(remote: bool, output_json: bool) -> None:
     else:
         rows = list_backups(Path.cwd())
     if output_json:
-        click.echo(json_envelope(data={"backups": rows}))
+        show.raw(json_envelope(data={"backups": rows}))
         return
-    if not rows:
-        click.echo("No backups yet. Create one with: phlo backup create")
-        return
-    for row in rows:
-        if not row.get("readable"):
-            click.echo(f"{row['backup_id']}  (manifest unreadable)")
-            continue
-        click.echo(
-            f"{row['backup_id']}  {row.get('created_at', '')}  "
-            f"phlo {row.get('phlo_version') or '?'}  {_size(int(row.get('size_bytes') or 0))}  "
-            f"{row.get('reason') or ''}"
-            + ("" if row.get("own", True) else f"  (of the project {row.get('project') or '?'})")
-        )
+    show.table(
+        ["Backup", "Made", "phlo", "Size", "Project", "Why"],
+        [
+            [
+                row["backup_id"],
+                show.minute(row.get("created_at")),
+                row.get("phlo_version") or "?",
+                _size(int(row.get("size_bytes") or 0)),
+                None if row.get("own", True) else row.get("project") or "?",
+                row.get("reason"),
+            ]
+            if row.get("readable")
+            else [row["backup_id"], None, None, None, None, "its manifest cannot be read"]
+            for row in rows
+        ],
+        empty="No backups yet.",
+    )
+    first = [("phlo backup create", "make the first one")]
+    show.what_next([("phlo restore <backup>", "bring one back")] if rows else first)
 
 
 @backup_group.command("status", cls=PhloCommand)
@@ -364,28 +376,33 @@ def backup_status(output_json: bool) -> None:
     except (ProjectConfigError, ValueError) as exc:
         raise _fail(exc) from exc
     if output_json:
-        click.echo(json_envelope(data=report))
+        show.raw(json_envelope(data=report))
         return
     sets = [row for row in report["backups"] if row.get("readable")]
+    timed, remote = report["schedule"], report["remote"]
+    facts: dict[str, str] = {"Newest": "none yet"}
     if sets:
         newest, oldest = sets[0], sets[-1]
         check = newest["checked"]
         said = "not checked" if not check else "checked, and whole" if check["ok"] else "damaged"
-        click.echo(f"Newest backup: {newest['created_at']} ({newest['backup_id']}), {said}")
-        click.echo(f"Oldest backup: {oldest['created_at']}, {len(sets)} in all")
-    else:
-        click.echo("No backups yet. Create one with: phlo backup create")
-    timed = report["schedule"]
-    click.echo(
-        f"Schedule: {timed['schedule']}, {timed['state']}"
-        if timed["state"] != "off"
-        else "Schedule: none. Turn one on with: phlo backup schedule enable"
+        facts = {
+            "Newest": f"{show.minute(newest['created_at'])} ({newest['backup_id']}), {said}",
+            "Oldest": f"{show.minute(oldest['created_at'])}, {len(sets)} in all",
+        }
+    on = timed["state"] != "off"
+    facts["Schedule"] = f"{timed['schedule']}, {timed['state']}" if on else "none"
+    facts["Copies"] = (
+        f"{remote['bucket']} at {remote['endpoint']}" if remote else "none away from this machine"
     )
-    remote = report["remote"]
-    click.echo(
-        f"Copies: {remote['bucket']} at {remote['endpoint']}"
-        if remote
-        else "Copies: none away from this machine. Add a bucket with: phlo backup remote on"
+    show.heading("Backups")
+    show.line()
+    show.facts(facts)
+    show.what_next(
+        [
+            *([] if sets else [("phlo backup create", "make one now")]),
+            *([] if on else [("phlo backup schedule enable", "make them on a schedule")]),
+            *([] if remote else [("phlo backup remote on", "keep copies in a bucket")]),
+        ]
     )
 
 
@@ -397,6 +414,7 @@ def backup_status(output_json: bool) -> None:
     help="Download the set from backup.remote into .phlo/backups first if it is not local, or damaged.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
+@show.while_working(lambda backup, **_: f"Checking {backup}")
 def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
     """Check a backup's manifest and every file digest.
 
@@ -417,7 +435,7 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
         "problems": list(result.problems),
     }
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data=data,
                 errors=list(result.problems),
@@ -428,17 +446,16 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
             raise SystemExit(1)
         return
     if result.ok:
-        click.echo(f"Backup {result.backup_id} is complete and intact.")
+        show.done(f"Backup {result.backup_id} is complete and intact")
         return
-    click.echo(f"Backup {result.backup_id} failed verification:", err=True)
-    for problem in result.problems:
-        click.echo(f"  {problem}", err=True)
+    show.failed(f"Backup {result.backup_id} is not whole", {"Problems": "\n".join(result.problems)})
     raise SystemExit(1)
 
 
 @backup_group.command("run", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.run")
+@show.while_working(lambda **_: "Making the scheduled backup")
 def backup_run(output_json: bool) -> None:
     """Run one scheduled backup: create, upload, prune, record the outcome.
 
@@ -449,22 +466,25 @@ def backup_run(output_json: bool) -> None:
     from phlo.backup.schedule import run_job
 
     try:
-        record = run_job(Path.cwd(), progress=_progress, services=_services(), tables=tables_now)
+        record = run_job(
+            Path.cwd(), progress=show.progress, services=_services(), tables=tables_now
+        )
     except Exception as exc:
         _alert_backup_failed(str(exc), command="Scheduled backup (phlo backup run)")
         raise _fail(exc) from exc
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(data=record, status=record["status"], warnings=record.get("warnings"))
         )
         return
     if record["status"] == "skipped":
-        click.echo(f"Skipped: {record.get('error')}")
+        show.attention("The backup was left out", {"Why": record.get("error")})
         return
-    click.echo(f"Scheduled backup {record['backup_id']} finished ({record.get('mode')}).")
     pruned = (record.get("prune") or {}).get("local", {}).get("deleted") or []
-    if pruned:
-        click.echo(f"Pruned {len(pruned)} old set(s): {', '.join(pruned)}")
+    show.done(
+        f"Scheduled backup {record['backup_id']} is made",
+        {"Kind": record.get("mode"), "Deleted old ones": ", ".join(pruned) or None},
+    )
 
 
 @backup_group.command("prune", cls=PhloCommand)
@@ -509,26 +529,36 @@ def backup_prune(
         )
     store = _remote_store() if (remote or policy.remote) else None
     try:
-        result = pruning.prune(Path.cwd(), policy, apply=apply, store=store, progress=_progress)
+        result = pruning.prune(Path.cwd(), policy, apply=apply, store=store, progress=show.progress)
     except (RemoteError, StackError, PitrError, OSError) as exc:
         raise _fail(exc) from exc
     if output_json:
-        click.echo(json_envelope(data=result, status=None if apply else "planned"))
+        show.raw(json_envelope(data=result, status=None if apply else "planned"))
         return
+    rows, gone = [], 0
     for scope in ("local", "remote"):
         section = result.get(scope)
         if section is None:
             continue
-        for backup_id, reasons in section["keep"].items():
-            click.echo(f"keep    {scope:6} {backup_id}  ({'; '.join(reasons)})")
+        rows += [
+            [backup_id, scope, "stays", "; ".join(reasons)]
+            for backup_id, reasons in section["keep"].items()
+        ]
         for backup_id in section["delete"]:
-            verb = "deleted" if apply else "delete"
             locked = (section.get("locked") or {}).get(backup_id)
-            click.echo(f"{'locked' if locked else verb:7} {scope:6} {backup_id}")
+            gone += not locked
+            word = "locked" if locked else "deleted" if apply else "would go"
+            rows.append([backup_id, scope, word, None])
+    show.table(["Backup", "Where", "What", "Why"], rows, empty="There are no backups.")
     for service, outcome in (result.get("wal") or {}).items():
-        click.echo(f"WAL archive of {service}: {outcome}")
-    if not apply:
-        click.echo("Nothing was deleted. Run again with --apply to delete.")
+        show.fact(f"WAL archive of {service}", outcome)
+    show.line()
+    if apply:
+        show.done(f"{show.count(gone, 'backup')} deleted")
+    else:
+        show.note("Nothing was deleted: this only looked.")
+        if gone:
+            show.what_next([("phlo backup prune --apply", "delete them")])
 
 
 backup_group.add_command(remote_group)
@@ -581,20 +611,27 @@ def schedule_enable(expression: str | None, keep_days: int | None, output_json: 
         raise _fail(exc) from exc
     data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
     clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
-    click.echo(f"Backups scheduled ({expression}, {clock}) with {entry.scheduler}.")
-    if on_machine:
-        click.echo(
-            "It does them once it has this setting: commit phlo.yaml and run phlo deploy HEAD"
-        )
-    if config.retention is None and keep_days is None:
-        click.echo(
-            "No backup.retention is set, so every set is kept. Add one to prune, "
-            "for example:\n  backup:\n    retention: {keep_last: 7, keep_days: 30}"
-        )
-    click.echo("Check on it with: phlo backup schedule status")
+    show.done(
+        "Backups are made on a schedule",
+        {
+            "When": f"{expression}, {clock}",
+            "By": entry.scheduler,
+            "Kept": "every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}"
+            if config.retention is None and keep_days is None
+            else None,
+        },
+        next=[
+            *(
+                [("phlo deploy HEAD", "tell the machine, once phlo.yaml is committed")]
+                if on_machine
+                else []
+            ),
+            ("phlo backup schedule status", "see how the last one went"),
+        ],
+    )
 
 
 @schedule_group.command("disable", cls=PhloCommand)
@@ -612,14 +649,17 @@ def schedule_disable(output_json: bool) -> None:
     except (schedule.ScheduleError, OSError) as exc:
         raise _fail(exc) from exc
     if output_json:
-        click.echo(json_envelope(data={"removed": removed}))
+        show.raw(json_envelope(data={"removed": removed}))
         return
-    click.echo("Backup schedule removed." if removed else "No backup schedule was installed.")
-    if on_machine and removed:
-        click.echo(
-            f"The machine {on_machine.name} makes them until it has this setting: commit "
-            "phlo.yaml and run phlo deploy HEAD"
-        )
+    show.done(
+        "The backup schedule is off" if removed else "Nothing changed: there was no schedule",
+        {"Still": f"{on_machine.name} makes them until it has this setting"}
+        if on_machine and removed
+        else {},
+        next=[("phlo deploy HEAD", "tell the machine, once phlo.yaml is committed")]
+        if on_machine and removed
+        else [],
+    )
 
 
 @schedule_group.command("status", cls=PhloCommand)
@@ -630,33 +670,34 @@ def schedule_status(output_json: bool) -> None:
 
     report = schedule_report(Path.cwd(), _backup_config())
     if output_json:
-        click.echo(json_envelope(data=report))
+        show.raw(json_envelope(data=report))
         return
     if report["state"] == "off" and not report["installed"]:
-        click.echo(
-            f"No backup schedule: {report['why_not']}"
-            if report["why_not"]
-            else "No backup schedule. Turn one on with: phlo backup schedule enable"
-        )
+        why = report["why_not"]
+        show.line(f"There is no backup schedule{f': {why}' if why else ''}.")
+        if not why:
+            show.what_next([("phlo backup schedule enable", "turn one on")])
         return
     on_machine = load_project_model(Path.cwd()).host
     clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
-    click.echo(f"Schedule: {report.get('schedule')} ({report['scheduler']}, {clock})")
-    click.echo(f"Next run: {report.get('next_run')}")
-    if on_machine and not on_host(Path.cwd()):
-        click.echo("See how the last one went: phlo host run -- phlo backup schedule status")
-        return
-    last = report.get("last_run")
-    if last:
-        click.echo(
-            f"Last run: {last.get('status')} at {last.get('finished_at')}"
-            + (f" ({last.get('backup_id')})" if last.get("backup_id") else "")
-        )
-        if last.get("error"):
-            click.echo(f"  error: {last['error']}")
-    click.echo(f"State: {report['state']}")
-    if report.get("problem"):
-        click.echo(f"Problem: {report['problem']}")
+    away = on_machine and not on_host(Path.cwd())
+    last = {} if away else report.get("last_run") or {}
+    named = f" ({last['backup_id']})" if last.get("backup_id") else ""
+    show.answer(
+        "!" if report.get("problem") or last.get("error") else "✓",
+        f"Backups are {'on' if away else report['state']}",
+        {
+            "When": f"{report.get('schedule')}, {clock}",
+            "By": report["scheduler"],
+            "Next": report.get("next_run"),
+            "Last": f"{last.get('status')} at {last.get('finished_at')}{named}" if last else None,
+            "Error": last.get("error"),
+            "Problem": None if away else report.get("problem"),
+        },
+        next=[("phlo host run -- phlo backup schedule status", "see how the last one went")]
+        if away
+        else [],
+    )
 
 
 @backup_group.group("pitr", cls=PhloGroup)
@@ -694,7 +735,7 @@ def _apply_pitr(enabled: bool) -> dict[str, Any]:
     recreated = [name for name in capable if name in running]
     try:
         if recreated:
-            _progress(f"Recreating {', '.join(recreated)} with the new settings")
+            show.progress(f"Recreating {', '.join(recreated)} with the new settings")
             stack.up(recreated)
     except StackError as exc:
         raise _fail(exc) from exc
@@ -713,12 +754,16 @@ def pitr_enable(output_json: bool) -> None:
     """
     data = _apply_pitr(True)
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
-    click.echo(f"WAL archiving is on for {', '.join(data['services'])}.")
-    if not data["recreated"]:
-        click.echo("It starts with the next `phlo services start`.")
-    click.echo("Take a base backup now so recovery has a starting point: phlo backup create")
+    show.done(
+        "PostgreSQL can go back to any moment from the next backup on",
+        {
+            "Archives": ", ".join(data["services"]),
+            "Starts": None if data["recreated"] else "with the next phlo services start",
+        },
+        next=[("phlo backup create", "make the backup that it starts from, now")],
+    )
 
 
 @pitr_group.command("disable", cls=PhloCommand)
@@ -728,9 +773,9 @@ def pitr_disable(output_json: bool) -> None:
     """Stop archiving WAL. The archive volume and base backups are left in place."""
     data = _apply_pitr(False)
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
-    click.echo("WAL archiving is off. Existing archives and backup sets were not removed.")
+    show.done("WAL archiving is off", note="the archives and backups that exist stay")
 
 
 @pitr_group.command("status", cls=PhloCommand)
@@ -761,28 +806,31 @@ def pitr_status(output_json: bool) -> None:
         raise _fail(exc) from exc
     data = {"enabled": _backup_config().pitr.enabled, "services": rows}
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
     if not rows:
-        click.echo("Point-in-time recovery is off. Turn it on with: phlo backup pitr enable")
+        show.line("Point-in-time recovery is off.")
+        show.what_next([("phlo backup pitr enable", "turn it on")])
         return
     for row in rows:
-        click.echo(f"{row['service']}: archive {row['archive']}")
+        show.heading(row["service"], f"archive {row['archive']}")
         if row.get("state") == "not running":
-            click.echo("  not running")
+            show.line("  It is not running.")
             continue
-        click.echo(
-            f"  {row['segments']} segments ({row['size_kb']} KB), last archived "
-            f"{row.get('last_archived_wal') or 'none'} at {row.get('last_archived_time') or '-'}"
+        failures = f"{row.get('failed_count')}, last {row.get('last_failed_wal')}"
+        show.facts(
+            {
+                "Segments": f"{row['segments']} ({row['size_kb']} KB)",
+                "Last archived": f"{row.get('last_archived_wal') or 'none'} at "
+                f"{row.get('last_archived_time') or '-'}",
+                "Failures": failures if row.get("failed_count") else None,
+                "Goes back to": f"{row['oldest_base']} ({row['base_backups']} base backups)"
+                if row["oldest_base"]
+                else "nothing yet: it needs a backup to start from",
+            }
         )
-        if row.get("failed_count"):
-            click.echo(f"  {row['failed_count']} archive failures, last {row['last_failed_wal']}")
-        if row["oldest_base"]:
-            click.echo(
-                f"  recoverable from {row['oldest_base']} ({row['base_backups']} base backups)"
-            )
-        else:
-            click.echo("  no base backup yet: run phlo backup create")
+        if not row["oldest_base"]:
+            show.what_next([("phlo backup create", "make that backup")])
 
 
 @click.command("restore", cls=PhloCommand)
@@ -832,6 +880,9 @@ def pitr_status(output_json: bool) -> None:
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("restore", when=lambda params: bool(params.get("confirm")))
+@show.while_working(
+    lambda backup, confirm, **_: f"Restoring {backup or 'the database'}" if confirm else None
+)
 def restore_cmd(
     backup: str | None,
     to_time: str | None,
@@ -897,7 +948,7 @@ def restore_cmd(
             confirm=confirm,
             keep_current=(lambda: _keep_current(set_dir, set_dir.name)) if keep_current else None,
             restore_name=_restore_name(set_dir),
-            progress=_progress,
+            progress=show.progress,
             output_json=output_json,
         )
         return
@@ -914,7 +965,7 @@ def restore_cmd(
             set_dir,
             confirm=confirm,
             restart=not no_restart,
-            progress=_progress,
+            progress=show.progress,
             services=services,
         )
     except (BackupError, StackError) as exc:
@@ -926,16 +977,19 @@ def restore_cmd(
         "evidence": result.evidence,
     }
     if output_json:
-        click.echo(json_envelope(data=data, warnings=result.warnings))
+        show.raw(json_envelope(data=data, warnings=result.warnings))
         return
-    if kept:
-        click.echo(f"What was there before is in backup {kept}.")
-    matches = (
-        "every file is back" if services is not None else "row counts and content digests match"
+    show.done(
+        f"Backup {result.backup_id} is back",
+        {
+            "Checked": "every file is back"
+            if services is not None
+            else "row counts and content digests match",
+            "What was there": f"in backup {kept}" if kept else None,
+            "Services": None if result.restarted else "stopped",
+        },
+        next=[] if result.restarted else [("phlo services start", "start them")],
     )
-    click.echo(f"Restored backup {result.backup_id}; {matches}.")
-    if not result.restarted:
-        click.echo("Services are stopped. Start them with: phlo services start")
 
 
 def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> None:
@@ -961,15 +1015,21 @@ def _preview_restore(set_dir: Path, keep_current: bool, output_json: bool) -> No
         ),
     }
     if output_json:
-        click.echo(json_envelope(data=summary, status="planned"))
+        show.raw(json_envelope(data=summary, status="planned"))
         return
-    click.echo(f"Backup {summary['backup_id']} from {summary['created_at']} is intact.")
-    click.echo("Restoring it stops every service and replaces, in this project:")
-    if manifest.get("containers", True):
-        click.echo(f"  databases: {', '.join(summary['databases'])}")
-        click.echo(f"  volumes: {', '.join(summary['volumes']) or 'none'}")
-    click.echo(f"  files: {', '.join(summary['project_paths'])}")
-    click.echo(f"To go ahead, run: {summary['confirm_with']}")
+    stack = manifest.get("containers", True)
+    show.heading(
+        f"Backup {summary['backup_id']}", f"from {show.minute(summary['created_at'])}, intact"
+    )
+    show.line("Bringing it back stops every service and replaces, in this project:\n")
+    show.facts(
+        {
+            "Databases": ", ".join(summary["databases"]) if stack else None,
+            "Volumes": (", ".join(summary["volumes"]) or "none") if stack else None,
+            "Files": ", ".join(summary["project_paths"]),
+        }
+    )
+    show.what_next([(summary["confirm_with"], "go ahead")])
 
 
 def _keep_current(set_dir: Path, confirm: str) -> str:
@@ -985,11 +1045,11 @@ def _keep_current(set_dir: Path, confirm: str) -> str:
             "the backup is damaged and was not restored:\n  " + "\n  ".join(checked.problems)
         )
     steps.step("Back up what is there now")
-    _progress("Backing up what is there now")
+    show.progress("Backing up what is there now")
     current = create_backup(
         Path.cwd(),
         reason=f"before going back to {set_dir.name}",
-        progress=_progress,
+        progress=show.progress,
         services=_services(),
         tables=tables_now,
     )
@@ -1018,24 +1078,27 @@ def _restore_to_time(
     )
     if not confirm:
         if output_json:
-            click.echo(json_envelope(data=summary, status="planned"))
+            show.raw(json_envelope(data=summary, status="planned"))
             return
-        click.echo(
-            f"Recover {plan.service} to {plan.target.isoformat()} from base backup "
-            f"{plan.backup_id} (taken {summary['base_finished_at']}) plus archived WAL."
+        show.heading(f"Bring {plan.service} back to {show.minute(plan.target)}")
+        show.line()
+        show.facts(
+            {
+                "From": f"backup {plan.backup_id} (taken {summary['base_finished_at']}) and "
+                "the archived WAL",
+                "Stops": "every service",
+                "Replaces": f"{plan.service}'s databases; a copy of the data volume is kept",
+                "Other volumes": "stay as they are",
+            }
         )
-        click.echo(
-            f"This stops every service and replaces {plan.service}'s databases; the current "
-            f"data volume is kept as a copy. Other volumes are not changed."
-        )
-        click.echo(f"To go ahead, run: {summary['confirm_with']}")
+        show.what_next([(summary["confirm_with"], "go ahead")])
         return
     if confirm != plan.backup_id:
         raise click.ClickException(
             f"confirm with the base backup id {plan.backup_id}: {summary['confirm_with']}"
         )
     try:
-        result = recovery.restore_to_time(Path.cwd(), plan, restart=restart, progress=_progress)
+        result = recovery.restore_to_time(Path.cwd(), plan, restart=restart, progress=show.progress)
     except (pitr.PitrError, BackupError, StackError) as exc:
         raise _fail(exc) from exc
     data = {
@@ -1047,13 +1110,15 @@ def _restore_to_time(
         "evidence": result.evidence,
     }
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
     last = result.evidence.get("last_transaction")
-    click.echo(
-        f"Recovered {result.service} to {result.target_time}"
-        + (f"; last replayed transaction at {last}." if last else ".")
+    show.done(
+        f"{result.service} is back at {result.target_time}",
+        {
+            "Last change in it": last,
+            "What was there": f"in volume {', '.join(result.kept_volumes)}",
+            "Services": None if result.restarted else "stopped",
+        },
+        next=[] if result.restarted else [("phlo services start", "start them")],
     )
-    click.echo(f"The previous data is kept in volume {', '.join(result.kept_volumes)}.")
-    if not result.restarted:
-        click.echo("Services are stopped. Start them with: phlo services start")

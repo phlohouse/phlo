@@ -26,5 +26,5 @@ def rebuild_words(selection: str) -> str:
     """What a dry run says when the assets are only looked up where the run happens."""
     return (
         f"Every table that {selection} selects is rebuilt from scratch. "
-        "Nothing runs if one of its assets does not support that.\n"
+        "Nothing runs if one of its assets does not support that."
     )

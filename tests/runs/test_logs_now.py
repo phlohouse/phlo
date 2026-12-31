@@ -419,7 +419,13 @@ def test_an_ordinary_run_is_not_unusual(tmp_path: Path, monkeypatch) -> None:
     view = _view(root)
     assert view.unusual == []
     lines = render_view(view)
-    assert lines[:5] == ["NOW", "  nothing is running", "", "UNUSUAL · last hour", "  nothing"]
+    assert lines[:5] == [
+        "Running now",
+        "  nothing is running",
+        "",
+        "Unusual  last hour",
+        "  nothing",
+    ]
 
 
 def test_too_little_history_makes_no_range(tmp_path: Path, monkeypatch) -> None:
@@ -435,7 +441,7 @@ def test_a_failed_run_is_reported_with_its_cause(tmp_path: Path, monkeypatch) ->
     )
     (failed,) = [item for item in _view(root).unusual if item.kind == "failed"]
     assert failed.subject == ASSET
-    assert failed.text == "failed: ContractError: contract failed"
+    assert failed.text == "contract failed"
     assert failed.hint == f"phlo why {ASSET}"
 
 
@@ -584,7 +590,7 @@ def test_a_service_that_went_down_is_unusual_and_the_rest_are_quiet(
     assert down.text == "was killed (exit 137) and is still down"
     assert view.quiet == ["trino"]
     assert view.quiet_lines == 2
-    assert "QUIET  trino: nothing unusual in 2 lines" in render_view(view)
+    assert "Quiet  trino: nothing unusual in 2 lines" in render_view(view)
 
 
 def test_a_job_that_finished_and_a_stop_that_was_asked_for_are_not_unusual(
@@ -654,7 +660,7 @@ def test_what_a_service_never_wrote_before_is_new(tmp_path: Path, monkeypatch) -
     ]
     assert view.learning == ["trino"]
     assert view.quiet == []
-    assert any(line.startswith("LEARNING  trino") for line in render_view(view))
+    assert any(line.startswith("Learning  trino") for line in render_view(view))
 
 
 def test_the_view_says_when_the_services_were_not_looked_at(tmp_path: Path, monkeypatch) -> None:
@@ -693,9 +699,9 @@ def test_logs_with_nothing_else_shows_now_and_unusual(tmp_path: Path, monkeypatc
     logs_cmd = _cli(tmp_path, monkeypatch)
     shown = CliRunner().invoke(logs_cmd, [])
     assert shown.exit_code == 0, shown.output
-    assert "NOW\n  nothing is running" in shown.output
-    assert "UNUSUAL · last hour" in shown.output
-    assert "failed: ContractError: contract failed" in shown.output
+    assert "Running now\n  nothing is running" in shown.output
+    assert "Unusual  last hour" in shown.output
+    assert "dlt_events  contract failed" in shown.output
     assert "phlo logs --follow" in shown.output
     wider = CliRunner().invoke(logs_cmd, ["--since", "2d", "--json"])
     body = json.loads(wider.stdout)  # the answer is stdout; stderr may carry logs

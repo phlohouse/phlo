@@ -11,6 +11,7 @@ from typing import Any
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.commands.services.common import load_compose_services, run_compose
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.container_backend import select_project_container_backend
@@ -78,10 +79,9 @@ def restart_services(
     except click.ClickException:
         applied = False
     if not applied:
-        click.echo(
-            "Warning: could not apply the new settings to running services; "
-            "run `phlo services start` to apply them.",
-            err=True,
+        show.warning(
+            "Could not apply the new settings to running services; "
+            "run `phlo services start` to apply them."
         )
 
 
@@ -201,13 +201,11 @@ def restart_project_runtimes(*, phlo_dir: Path, project_name: str) -> None:
     ]
     if not services:
         return
-    click.echo(f"Restarting {', '.join(services)} to load the new packages...")
     cmd = compose_base_cmd(phlo_dir=phlo_dir, project_name=project_name)
     cmd.extend(["restart", *services])
     result = run_compose(cmd, check=False, capture_output=False)
     if result.returncode != 0:
-        click.echo(
-            f"Warning: could not restart {', '.join(services)}; restart them with "
-            f"`phlo services restart --service {','.join(services)}`.",
-            err=True,
+        show.warning(
+            f"Could not restart {', '.join(services)}; restart them with "
+            f"`phlo services restart --service {','.join(services)}`."
         )

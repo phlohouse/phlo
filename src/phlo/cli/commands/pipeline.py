@@ -20,6 +20,7 @@ import click
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.interfaces import PipelineValidator
 from phlo.capabilities.resolver import resolve_capability
+from phlo.cli import show
 from phlo.cli.output import json_envelope, prompt_missing, user_error
 from phlo.logging import get_logger
 from phlo.pipeline_authoring import (
@@ -42,13 +43,6 @@ logger = get_logger(__name__)
 @click.group(name="pipeline")
 def pipeline_group() -> None:
     """Manage pipelines."""
-
-
-def _print_next_steps(steps: list[str]) -> None:
-    """Print the next commands for a generated ingestion pipeline."""
-    click.echo("\nNext steps:")
-    for index, step in enumerate(steps, start=1):
-        click.echo(f"  {index}. {step}")
 
 
 def _infer_schema_path(pipeline_path: Path) -> Path | None:
@@ -202,8 +196,6 @@ def create_pipeline_cmd(
         table=table,
         field_count=len(fields),
     )
-    if not output_json:
-        click.echo(f"\nCreating {pipeline_type} pipeline for {domain}.{table}...\n")
 
     try:
         if pipeline_type == "ingestion":
@@ -220,13 +212,12 @@ def create_pipeline_cmd(
             )
 
             if output_json:
-                click.echo(json_envelope(data=result.__dict__))
+                show.raw(json_envelope(data=result.__dict__))
             else:
-                click.echo("Created files:\n")
-                for file_path in result.files:
-                    click.echo(f"  - {file_path}")
-
-                _print_next_steps(result.next_steps)
+                show.done(
+                    f"Created the pipeline {domain}.{table}",
+                    [("Files", "\n".join(result.files)), ("Next", "\n".join(result.next_steps))],
+                )
             logger.info(
                 "pipeline_create_succeeded",
                 pipeline_type=pipeline_type,
@@ -301,23 +292,20 @@ def _check_pipeline_directory(directory: Path, output_json: bool) -> None:
         if result is None:
             others.append(str(file))
             if not output_json:
-                click.echo(f"No ingestion pipeline: {file}")
+                show.line(str(file), symbol="·", aside="no ingestion pipeline")
             continue
         results.append(result)
         if output_json:
             continue
-        state = "valid" if result["valid"] else "not valid"
-        providers = f" ({', '.join(result['providers'])})" if result["providers"] else ""
-        click.echo(f"Pipeline {state}: {file}{providers}")
+        providers = ", ".join(result["providers"])
+        show.line(str(file), symbol="✓" if result["valid"] else "✗", aside=providers)
         for error in result["errors"]:
-            click.echo(f"  Error: {error}")
+            show.line(f"      {error}")
         for warning in result["warnings"]:
-            click.echo(f"  Warning: {warning}")
-        if result["schema_validated"]:
-            click.echo(f"  Schema valid: {result['schema_path']}")
+            show.line(f"      Warning: {warning}")
     invalid = [result["pipeline_path"] for result in results if not result["valid"]]
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={"valid": not invalid, "files": results, "others": others},
                 errors=[f"Pipeline is not valid: {path}" for path in invalid],
@@ -331,13 +319,12 @@ def _check_pipeline_directory(directory: Path, output_json: bool) -> None:
             f"{len(invalid)} of {len(results)} pipeline files are not valid",
             run=f"phlo pipeline check {invalid[0]}",
         )
-    click.echo(
-        "The pipeline file is valid."
-        if len(results) == 1
-        else f"All {len(results)} pipeline files are valid."
-        if results
-        else "There is no ingestion pipeline to check yet."
-    )
+    if results:
+        show.line()
+        one = len(results) == 1
+        show.done("The pipeline file is valid" if one else f"All {len(results)} are valid")
+    else:
+        show.line("There is no ingestion pipeline to check yet.")
 
 
 @pipeline_group.command("check")
@@ -371,11 +358,6 @@ def check_pipeline_cmd(pipeline_file: str, output_json: bool) -> None:
     else:
         check = _validate_pipeline_file(str(pipeline_path))
 
-    if not output_json:
-        click.echo(f"Pipeline valid: {pipeline_path} ({', '.join(check.providers)})")
-        for warning in findings_text(check.warnings):
-            click.echo(f"  Warning: {warning}")
-
     # Only providers that validate rows against a schema file generate one;
     # a pipeline without it (Sling, files) is still complete.
     schema_validated = False
@@ -393,8 +375,6 @@ def check_pipeline_cmd(pipeline_file: str, output_json: bool) -> None:
                 f"Schema validation failed for {schema_path}: {exc}"
             ) from exc
         schema_validated = True
-        if not output_json:
-            click.echo(f"Schema valid: {schema_path}")
 
     asset_keys = list(check.asset_keys)
     asset_key = asset_keys[0] if asset_keys else _asset_key_from_pipeline_path(pipeline_path)
@@ -410,6 +390,15 @@ def check_pipeline_cmd(pipeline_file: str, output_json: bool) -> None:
         "next_command": f"phlo run {asset_key}",
     }
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
     else:
-        click.echo(f"Next: phlo run {asset_key}")
+        for warning in payload["warnings"]:
+            show.warning(warning)
+        show.done(
+            f"{pipeline_path} is valid",
+            [
+                ("Loads with", show.names(check.providers)),
+                ("Schema", payload["schema_path"] if schema_validated else None),
+            ],
+            next=[(f"phlo run {asset_key}", "load the data")],
+        )

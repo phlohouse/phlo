@@ -16,36 +16,37 @@ from typing import Any
 import click
 
 from phlo.capabilities.support_status import support_status
+from phlo.cli import show
 
 
-def _render_human(status: dict[str, Any]) -> str:
+def _print(status: dict[str, Any]) -> None:
     manifest = status["manifest"]
-    lines = [
-        "phlo support status",
-        "",
-        f"Compatible: {status['compatible']}",
-        f"Production ready: {status['production_ready']}",
-    ]
-    open_gates = sorted(
-        name for name, state in (status.get("gates") or {}).items() if state != "passed"
+    gates = status.get("gates") or {}
+    compatible = status["compatible"]
+    show.answer(
+        "✓" if compatible else "!" if compatible is None else "✗",
+        {
+            True: "The installed packages fit this phlo",
+            False: "Some packages do not fit this phlo",
+        }.get(compatible, "Whether the packages fit this phlo is not known"),
+        {
+            "For production": "yes" if status["production_ready"] else "not yet",
+            "Release checks open": ", ".join(
+                sorted(name for name, state in gates.items() if state != "passed")
+            )
+            or None,
+            "Release set": f"{manifest['source']} ({manifest['trust']}, {manifest['staleness']})",
+        },
     )
-    if status["production_ready"] is False and open_gates:
-        lines.append(f"  Release gates not yet passed: {', '.join(open_gates)}")
-    lines.append(
-        "  This answers for the release; check this deployment with "
-        "`phlo services preflight --production`."
+    show.line()
+    show.table(
+        ["Package", "State", "Expected", "Installed"],
+        [
+            [item["name"], item["status"], item["expected"], item["installed"]]
+            for item in status["items"]
+        ],
     )
-    lines.append(f"Manifest: {manifest['source']} ({manifest['trust']})")
-    lines.append(f"Staleness: {manifest['staleness']}")
-    lines.extend(["", "Packages:"])
-    for item in status["items"]:
-        lines.append(
-            f"  {item['status']:<10} {item['name']}: expected {item['expected']}, installed {item['installed']}"
-        )
-    lines.append(
-        "Gates: " + ", ".join(f"{name}={state}" for name, state in status["gates"].items())
-    )
-    return "\n".join(lines)
+    show.what_next([("phlo services preflight --production", "check this project's own setup")])
 
 
 @click.group("support")
@@ -58,7 +59,10 @@ def support_group() -> None:
 def status_cmd(output_json: bool) -> None:
     """Compare installed phlo artifacts with the bundled release set."""
     status = support_status()
-    click.echo(json.dumps(status, sort_keys=True) if output_json else _render_human(status))
+    if output_json:
+        show.raw(json.dumps(status, sort_keys=True))
+    else:
+        _print(status)
     if status["compatible"] is None:
         raise click.exceptions.Exit(2)
     if not status["compatible"]:

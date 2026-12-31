@@ -71,7 +71,7 @@ def test_it_adds_the_columns_and_keeps_the_rest(shop):
         "columns": {"sold_on": {"type": "date"}, "city": {"type": "varchar"}, "tags": {}},
     }
     assert shop.asked == ["select * from gold.daily_sales"]
-    assert "No type is known for: tags" in result.output
+    assert "No type is known for tags" in result.output
 
 
 @pytest.mark.parametrize("built", [True, False])

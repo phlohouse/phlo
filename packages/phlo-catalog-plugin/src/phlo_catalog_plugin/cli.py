@@ -11,6 +11,7 @@ from typing import Any
 import click
 import httpx
 from phlo.capabilities import resolve_capability
+from phlo.cli import show
 from phlo.cli.output import echo_json, json_option, user_error
 
 from phlo_catalog_plugin.asset_facts import AssetFacts, column_masks, registered_asset_facts
@@ -62,7 +63,9 @@ def _load_project_assets() -> dict[str, AssetFacts]:
 
         get_active_orchestrator().load_user_pipelines()
     except Exception as exc:
-        click.echo(f"Project pipelines not loaded ({exc}); declared metadata is skipped.", err=True)
+        show.warning(
+            f"The project's pipelines were not read, so what they declare is left out: {exc}"
+        )
     return registered_asset_facts()
 
 
@@ -159,7 +162,7 @@ def catalog_status(output_json: bool, url: str | None, token: str | None) -> Non
     if output_json:
         echo_json(health)
     else:
-        click.echo(json.dumps(health, indent=2))
+        show.raw(json.dumps(health, indent=2))
 
 
 @catalog_group.command("sync")
@@ -191,7 +194,7 @@ def catalog_sync(
     if output_json:
         echo_json(result)
     else:
-        click.echo(json.dumps(result, indent=2))
+        show.raw(json.dumps(result, indent=2))
     if result.get("errors"):
         raise SystemExit(1)
 
@@ -216,8 +219,8 @@ def catalog_export_yaml(
         if output_json:
             echo_json({"written": str(output)})
         else:
-            click.echo(f"Wrote catalogue metadata YAML to {output}")
+            show.done("Wrote the catalogue's metadata", [("File", output)])
     elif output_json:
         echo_json({"yaml": yaml_text})
     else:
-        click.echo(yaml_text, nl=False)
+        show.raw(yaml_text, nl=False)

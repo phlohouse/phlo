@@ -8,6 +8,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.templates.stacks import STACKS, ProjectStack, runs_here
 from phlo.config.project_file import read_project_document
 from phlo.infrastructure.container_backend import select_container_backend
@@ -138,24 +139,29 @@ def _past(move: MoveRecord, *, can_undo: bool) -> dict[str, Any]:
 
 def describe(found: dict[str, Any]) -> None:
     """Print the overview for someone who reads it in a terminal."""
-    click.echo(
-        f"This project is on the {found['stack']} stack."
-        if found["stack"]
-        else "Nobody can tell which stack this project is on."
-    )
+    if found["stack"]:
+        show.heading(f"This project is a {found['stack']}")
+    else:
+        show.heading("Nobody can tell which stack this project is on")
     if found["not_possible"]:
-        click.echo(f"It cannot move now: {found['not_possible']}")
+        show.line(f"It cannot move now: {found['not_possible']}", symbol="!")
     for stack in found["stacks"]:
-        here = " (here)" if stack["name"] == found["stack"] else ""
-        click.echo(f"\n{stack['name']}{here}: {stack['who']}")
-        click.echo(
-            f"  Tables: {stack['tables']}. Files: {stack['files']}. SQL: {stack['answers']}."
+        show.line()
+        show.heading(stack["name"], "here" if stack["name"] == found["stack"] else None)
+        problems = len(stack["problems"] or ())
+        show.facts(
+            [
+                ("For", stack["who"]),
+                ("Tables", stack["tables"]),
+                ("Files", stack["files"]),
+                ("SQL", stack["answers"]),
+                ("Containers", "yes" if stack["containers"] else "none"),
+                ("Cannot", stack["refuses"]),
+                ("To change", f"{show.count(problems, 'piece')} of SQL" if problems else None),
+                (
+                    "Old tables",
+                    "Still there. A move replaces them" if stack["has_old_tables"] else None,
+                ),
+            ]
         )
-        click.echo(f"  {'Runs in containers' if stack['containers'] else 'Needs no containers'}")
-        if stack["refuses"]:
-            click.echo(f"  {stack['refuses']}")
-        if stack["problems"]:
-            click.echo(f"  SQL to change first: {len(stack['problems'])}")
-        if stack["has_old_tables"]:
-            click.echo("  Has the tables of before. A move replaces them.")
-    click.echo("\nSee what stops a move: phlo migrate stack <name> --check")
+    show.what_next([("phlo migrate stack NAME --check", "see what stops a move")])

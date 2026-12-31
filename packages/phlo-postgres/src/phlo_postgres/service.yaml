@@ -1,4 +1,5 @@
 name: postgres
+title: Database
 description: Stores settings and history
 upgrade:
   retain_storage: true

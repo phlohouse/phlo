@@ -15,6 +15,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.storage_use import home_text, use_group
 from phlo.cli.commands.storage_use_catalogue import service_commands
@@ -102,23 +103,30 @@ def _places() -> dict[str, Any]:
 
 def _print_tables(lake: dict[str, Any]) -> None:
     if lake["problem"]:
-        click.echo(lake["problem"])
+        show.line(lake["problem"])
         return
     tables = lake["tables"]
-    click.echo(f"{len(tables)} tables, {size_text(sum(row['bytes'] for row in tables))}")
-    for row in tables[:_SHOWN]:
-        said = [f"{row['files']} file{'' if row['files'] == 1 else 's'}"]
-        if row["old_bytes"]:
-            said.append(f"{size_text(row['old_bytes'])} of old versions")
-        if row["small_files"]:
-            said.append("many small files")
-        click.echo(f"  {size_text(row['bytes']):>9}  {row['table']} ({', '.join(said)})")
+    whole = size_text(sum(row["bytes"] for row in tables))
+    show.heading("Tables", f"{show.count(len(tables), 'table')}, {whole}")
+    show.table(
+        ["Table", "Size", "Files", "Old versions", "Note"],
+        [
+            [
+                row["table"],
+                size_text(row["bytes"]),
+                row["files"],
+                size_text(row["old_bytes"]) if row["old_bytes"] else None,
+                "many small files" if row["small_files"] else None,
+            ]
+            for row in tables[:_SHOWN]
+        ],
+    )
     if len(tables) > _SHOWN:
-        click.echo(f"  and {len(tables) - _SHOWN} smaller ones")
+        show.note(f"and {len(tables) - _SHOWN} smaller ones")
     if lake["loose_bytes"]:
-        click.echo(f"  {size_text(lake['loose_bytes']):>9}  in files of no table")
+        show.note(f"and {size_text(lake['loose_bytes'])} in files of no table")
     for problem in lake["problems"]:
-        click.echo(f"Warning: {problem}", err=True)
+        show.warning(problem)
 
 
 @storage_group.command("show", cls=PhloCommand)
@@ -139,39 +147,64 @@ def show_cmd(keep_days: int, local: bool, output_json: bool) -> None:
     if not local:
         beside = {**_places(), "home": _home(), "catalogue": catalogue_place()}
     if output_json:
-        click.echo(json_envelope(data={"lake": lake, **(beside or {})}))
+        show.raw(json_envelope(data={"lake": lake, **(beside or {})}))
         return
     if beside:
         disk = beside["disk"]
-        click.echo(f"{size_text(disk['free_bytes'])} free of {size_text(disk['total_bytes'])}\n")
+        show.line(f"{size_text(disk['free_bytes'])} free of {size_text(disk['total_bytes'])}\n")
     _print_tables(lake)
     if beside:
-        if home := beside["home"]:
-            click.echo(f"\nThe files of the tables are in {home['place']}")
-        if (catalogue := beside["catalogue"]) and catalogue["place"]:
-            click.echo(f"Their catalogue is in {catalogue['place']}")
-        click.echo("\nOn this computer")
-        for place in beside["places"]:
-            free = place["unused_bytes"]
-            unused = f" ({size_text(free)} of it unused: {place['command']})" if free else ""
-            click.echo(f"  {size_text(place['bytes']):>9}  {place['title']}{unused}")
+        home, catalogue = beside["home"], beside["catalogue"]
+        show.line()
+        show.facts(
+            {
+                "Table files": home["place"] if home else None,
+                "Catalogue": catalogue["place"] if catalogue else None,
+            }
+        )
+        show.line()
+        show.heading("On this computer")
+        show.table(
+            ["What", "Size", "Unused", "Take it back with"],
+            [
+                [
+                    place["title"],
+                    size_text(place["bytes"]),
+                    size_text(place["unused_bytes"]) if place["unused_bytes"] else None,
+                    place["command"] if place["unused_bytes"] else None,
+                ]
+                for place in beside["places"]
+            ],
+        )
         for problem in beside["problems"]:
-            click.echo(f"Warning: {problem}", err=True)
+            show.warning(problem)
+    if any(row["old_bytes"] or row["small_files"] for row in lake.get("tables") or []):
+        show.what_next(
+            [("phlo storage tidy <table>", "join its small files and delete its old versions")]
+        )
 
 
 def _print_tidied(report: dict[str, Any]) -> None:
-    for row in report["tables"]:
-        if row["status"] == "failed":
-            click.echo(f"{row['table']}: failed", err=True)
-        elif report["check"]:
+    worked = [row for row in report["tables"] if row["status"] != "failed"]
+    if not worked:
+        return
+    facts = []
+    for row in worked:
+        if report["check"]:
             gone = row["old_bytes_removed"]
             join = f"join {row['files_before']} files, and " if row["files_before"] > 1 else ""
             old = "old versions" if gone is None else f"{size_text(gone)} of old versions"
-            click.echo(f"{row['table']}: {join}delete {old}")
+            said = f"would {join}delete {old}"
         else:
-            click.echo(f"{row['table']}: {row['files_before']} files, now {row['files_after']}")
-        for note in row["notes"]:
-            click.echo(f"  {note}")
+            said = f"{row['files_before']} files, now {row['files_after']}"
+        facts.append((row["table"], "\n".join([said, *row["notes"]])))
+    if report["check"]:
+        show.heading("This would tidy", show.count(len(worked), "table"))
+        show.line()
+        show.facts(facts)
+        show.note("\nNothing changed: this only looked.")
+    else:
+        show.done(f"{show.count(len(worked), 'table')} tidied", facts)
 
 
 def _in_service(name: str, *words: str, output_json: bool) -> int | None:
@@ -186,8 +219,8 @@ def _in_service(name: str, *words: str, output_json: bool) -> int | None:
     if output_json:
         echo_forwarded_json(answer.stdout, answer.stderr)
     else:
-        click.echo(answer.stdout, nl=False)
-        click.echo(answer.stderr + not_running_hint(answer.stderr), nl=False, err=True)
+        show.raw(answer.stdout, nl=False)
+        show.raw(answer.stderr + not_running_hint(answer.stderr), nl=False, err=True)
     return answer.returncode
 
 
@@ -232,9 +265,13 @@ def tidy_cmd(
         if row["status"] == "failed"
     ]
     if output_json:
-        click.echo(json_envelope(data=report, errors=failed))
+        show.raw(json_envelope(data=report, errors=failed))
     else:
         _print_tidied(report)
+        if failed:
+            show.failed(
+                "Not every table was tidied", [said.partition(": ")[::2] for said in failed]
+            )
     if failed:
         sys.exit(1)
 
@@ -245,10 +282,6 @@ _ref_option = click.option(
 _local_option = click.option(
     "--local", is_flag=True, help="Run in this process, not in a container."
 )
-
-
-def _minute(moment: str) -> str:
-    return f"{moment[:16].replace('T', ' ')} UTC"
 
 
 @storage_group.command("dropped", cls=PhloCommand)
@@ -281,18 +314,24 @@ def dropped_cmd(days: int, ref: str | None, local: bool, output_json: bool) -> N
     except PhloConfigError as exc:
         raise user_error(exc.message) from exc
     if output_json:
-        click.echo(json_envelope(data={"days": days, "tables": rows}))
+        show.raw(json_envelope(data={"days": days, "tables": rows}))
         return
-    if not rows:
-        click.echo(f"No table was dropped in the last {days} days.")
-        return
-    for row in rows:
-        when = _minute(row["dropped_at"])
-        who = f" by {row['dropped_by']}" if row["dropped_by"] else ""
-        until = f", kept until {_minute(row['kept_until'])}" if row["kept_until"] else ""
-        again = ", and there is a table of that name again" if row["name_taken"] else ""
-        click.echo(f"{row['table']}  dropped {when}{who}{until}{again}")
-    click.echo("\nBring one back: phlo storage undrop TABLE")
+    show.table(
+        ["Table", "Dropped", "By", "Kept until", "Note"],
+        [
+            [
+                row["table"],
+                show.minute(row["dropped_at"]),
+                row["dropped_by"],
+                show.minute(row["kept_until"]) if row["kept_until"] else None,
+                "there is a table of that name again" if row["name_taken"] else None,
+            ]
+            for row in rows
+        ],
+        empty=f"No table was dropped in the last {days} days.",
+    )
+    if rows:
+        show.what_next([("phlo storage undrop <table>", "bring one back")])
 
 
 @storage_group.command("undrop", cls=PhloCommand)
@@ -363,5 +402,5 @@ def clear_cmd(place: str, yes: bool, output_json: bool) -> None:
     if done.returncode != 0:
         raise user_error(f"{found['title']} could not be deleted", details=[done.stderr.strip()])
     if not output_json:
-        click.echo(done.stdout, nl=False)
-    report(f"Deleted: {found['title']}.", output_json=output_json, place=place)
+        show.detail(done.stdout.rstrip("\n"))
+    report(f"{found['title']} deleted", output_json=output_json, place=place)

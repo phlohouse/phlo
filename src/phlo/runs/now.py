@@ -344,10 +344,12 @@ def _failed(tree: RunTree) -> Unusual:
     cause = tree.cause()
     text = "failed"
     if cause is not None:
-        message = " ".join(str(cause.message or "").split())
+        message = " ".join(str(cause.message or "").partition(" (not retried: ")[0].split())
         if len(message) > _MESSAGE_LENGTH:
             message = message[: _MESSAGE_LENGTH - 1].rstrip() + "…"
-        text = f"failed: {cause.error_type or 'error'}" + (f": {message}" if message else "")
+        # A sentence says enough; a lone word, such as a missing key, needs the error's name.
+        kind = cause.error_type or "error"
+        text = message if " " in message else f"{kind}: {message}" if message else kind
     subject = _title(tree)
     asset = next((step.failed_asset for step in tree.steps if step.failed), None)
     return Unusual(

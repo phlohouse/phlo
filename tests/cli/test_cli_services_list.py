@@ -104,7 +104,7 @@ def test_services_list_shows_running_optional_services_by_default(
 
     assert result.exit_code == 0
     assert "phlo-api" in result.output
-    assert "Running" in result.output
+    assert "✓ running" in result.output
 
 
 def test_services_list_uses_first_declared_port_for_multi_port_services(
@@ -154,7 +154,7 @@ def test_services_list_uses_first_declared_port_for_multi_port_services(
     result = CliRunner().invoke(list_module.list_cmd, [])
 
     assert result.exit_code == 0, result.output
-    assert ":38082" in result.output
+    assert "✓ running  38082" in result.output
     assert ":34317" not in result.output
 
 
@@ -245,9 +245,9 @@ def test_services_list_aligns_long_service_names(monkeypatch: pytest.MonkeyPatch
 
     assert result.exit_code == 1
     lines = result.output.splitlines()
-    postgres_line = next(line for line in lines if " postgres " in line)
-    setup_line = next(line for line in lines if " postgres-volume-setup " in line)
-    assert postgres_line.index("Unknown") == setup_line.index("Unknown")
+    postgres_line = next(line for line in lines if line.startswith("postgres "))
+    setup_line = next(line for line in lines if line.startswith("postgres-volume-setup "))
+    assert postgres_line.index("· unknown") == setup_line.index("· unknown")
 
 
 def test_unavailable_runtime_is_unknown(monkeypatch, tmp_path):
@@ -279,7 +279,7 @@ def test_unavailable_runtime_is_unknown(monkeypatch, tmp_path):
     assert service["state"] == "unknown"
     assert service["running"] is None
     human = CliRunner().invoke(list_module.list_cmd)
-    assert "Unknown" in human.output
+    assert "· unknown" in human.output
     assert "Stopped" not in human.output
 
 
@@ -311,8 +311,7 @@ def test_services_list_text_includes_disabled_and_inline_services(monkeypatch, t
 
     assert result.exit_code == 0, result.output
     assert "core-api" in result.output
-    assert "Disabled" in result.output
-    assert "(disabled in phlo.yaml)" in result.output
-    assert "Custom Services (phlo.yaml):" in result.output
+    assert "· off in phlo.yaml" in result.output
+    assert "off in phlo.yaml" in result.output
     assert "custom-api" in result.output
-    assert "(inline)" in result.output
+    assert "custom-api  · not running" in result.output

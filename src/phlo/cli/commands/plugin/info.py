@@ -11,10 +11,10 @@ import re
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.plugin.utils import (
     PLUGIN_TYPE_CHOICES,
     PLUGIN_TYPE_MAP,
-    console,
     normalize_plugin_type,
 )
 from phlo.cli.contract import PhloCommand
@@ -122,7 +122,7 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
             )
 
         if output_json:
-            click.echo(json_envelope(data=info))
+            show.raw(json_envelope(data=info))
             return
 
         _render_plugin_info(info, display_type)
@@ -147,15 +147,16 @@ def info_cmd(plugin_name: str, plugin_type: str | None, output_json: bool) -> No
 
 def _render_plugin_info(info: dict, display_type: str) -> None:
     """Print human-readable plugin metadata."""
-    console.print(f"\n[bold cyan]{info['name']}[/bold cyan]")
-    console.print(f"Type: {display_type}")
-    console.print(f"Version: {info['version']}")
-    for field in ("author", "description", "license", "homepage"):
-        if info.get(field):
-            console.print(f"{field.title()}: {info[field]}")
-    if info.get("tags"):
-        console.print(f"Tags: {', '.join(info['tags'])}")
-    if info.get("dependencies"):
-        console.print("Dependencies:")
-        for dependency in info["dependencies"]:
-            console.print(f"  - {dependency}")
+    show.heading(info["name"], display_type)
+    show.line()
+    show.facts(
+        [
+            ("Version", info["version"]),
+            *((field.title(), info.get(field) or None) for field in _FIELDS),
+            ("Tags", ", ".join(info.get("tags") or []) or None),
+            ("Needs", "\n".join(info.get("dependencies") or []) or None),
+        ]
+    )
+
+
+_FIELDS = ("author", "description", "license", "homepage")

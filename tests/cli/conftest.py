@@ -14,6 +14,7 @@ import pytest
 from click.testing import CliRunner
 
 from phlo import installed_packages
+from phlo.cli import show
 from phlo.cli.commands.services import running
 from phlo.cli.contract import _configure
 from phlo.config.project_secrets import ProjectSecretsError
@@ -26,6 +27,14 @@ from phlo.plugins.discovery.service_manifest import ServiceManifestResolver
 def no_helper_on_this_computer(monkeypatch: pytest.MonkeyPatch) -> None:
     """Starting services starts the helper on the host, which would outlive the test."""
     monkeypatch.setenv(JOB_ENV, "a-test")
+
+
+@pytest.fixture(autouse=True)
+def steps_that_take_no_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Commands and steps show their time from half a second on, which a busy machine takes."""
+    real = show._Row.took
+    monkeypatch.setattr(show._Row, "took", lambda row: None if real(row) is None else 0.0)
+    monkeypatch.setattr(show.Work, "took", lambda _work: 0.0)
 
 
 @pytest.fixture(autouse=True)
@@ -104,11 +113,15 @@ def shown(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., str]
     """Runs a command in a small project and gives all that it printed."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    # How long a step took differs between computers.
+    monkeypatch.setattr(show, "seconds", lambda _took: "")
 
     def run(command: click.Command, *args: str) -> str:
         """The exit status, what went to stdout, then what went to stderr after `! `."""
         _configure(command)  # As the group does that the command is in.
         result = CliRunner().invoke(command, args)
+        if result.exception and not isinstance(result.exception, SystemExit):
+            raise result.exception  # A crash is not something that a command prints.
         beside = "".join(f"! {line}".rstrip() + "\n" for line in result.stderr.splitlines())
         text = f"[{result.exit_code}]\n{brief(result.stdout)}{beside}"
         return text.replace(str(tmp_path), "PROJECT")

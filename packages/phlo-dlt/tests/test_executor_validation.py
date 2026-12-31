@@ -131,7 +131,7 @@ def test_strict_validation_blocks_visible_write(monkeypatch, tmp_path) -> None:
         strict_validation=True,
     )
 
-    with pytest.raises(RuntimeError, match="Pandera contract validation failed"):
+    with pytest.raises(RuntimeError, match="rows failed"):
         ingester.run_ingestion(partition_key="2026-03-05")
 
     assert merge_called is False
@@ -479,7 +479,7 @@ def test_contract_error_counts_failed_rows_without_their_values() -> None:
         parquet_paths=(),
     )
 
-    assert str(error) == "Pandera contract validation failed: 1,430 of 5,000 rows failed"
+    assert str(error) == "1,430 of 5,000 rows failed"
 
 
 def test_extract_stage_records_rows_and_files(tmp_path) -> None:

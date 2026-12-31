@@ -12,11 +12,10 @@ import importlib.util
 from typing import cast
 
 from packaging.version import parse
-from rich.console import Console
-from rich.table import Table
 
 from phlo.capabilities.resolver import missing_required_capabilities
 from phlo.capabilities.support import coerce_capability_support
+from phlo.cli import show
 from phlo.cli.commands.plugin.scaffold import create_plugin_package  # noqa: F401
 from phlo.logging import get_logger
 from phlo.plugins.base.plugin import PluginMetadata
@@ -25,7 +24,6 @@ from phlo.plugins.discovery._plugin_loading import discover_plugins
 from phlo.plugins.discovery._plugin_queries import get_plugin_info
 from phlo.plugins.discovery.registry import get_global_registry
 
-console = Console()
 logger = get_logger(__name__)
 
 PLUGIN_TYPE_MAP = {
@@ -251,33 +249,31 @@ def collect_registry_plugins(plugin_type: str) -> list[dict]:
 
 def render_plugin_table(title: str, plugins: list[dict]) -> None:
     """Render a table of plugins."""
-    console.print(f"\n{title}:")
+    show.heading(title, show.count(len(plugins), "package"))
     if not plugins:
-        console.print("  (none)")
         return
+    show.table(
+        ["Name", "Type", "Version", "Author", "Ready"],
+        [
+            [
+                plugin["name"],
+                plugin["type"],
+                plugin["version"],
+                plugin.get("author") or "unknown",
+                _ready(plugin),
+            ]
+            for plugin in plugins
+        ],
+    )
 
-    table = Table(show_header=True, header_style="bold magenta")
-    table.add_column("Name", style="cyan")
-    table.add_column("Type", style="green")
-    table.add_column("Version", style="yellow")
-    table.add_column("Author", style="white")
-    table.add_column("Ready", style="magenta")
 
-    for plugin in plugins:
-        ready = plugin.get("ready")
-        ready_label = "yes" if ready is True else ("no" if ready is False else "n/a")
-        missing = plugin.get("missing_capabilities") or []
-        if ready is False and missing:
-            ready_label = f"no ({', '.join(missing)})"
-        table.add_row(
-            plugin["name"],
-            plugin["type"],
-            plugin["version"],
-            plugin.get("author", "unknown") or "unknown",
-            ready_label,
-        )
-
-    console.print(table)
+def _ready(plugin: dict) -> str | None:
+    ready, missing = plugin.get("ready"), plugin.get("missing_capabilities") or []
+    if ready is None:
+        return None
+    if ready:
+        return "yes"
+    return f"no, needs {show.names(missing)}" if missing else "no"
 
 
 def get_installed_version(package: str) -> str | None:

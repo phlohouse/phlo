@@ -571,9 +571,9 @@ def test_the_level_that_a_line_gives_itself_decides(line: str, level: str | None
 
 
 def test_a_finished_command_reads_its_runs_again_with_the_services(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, capsys
 ) -> None:
-    from phlo.runs import live
+    from phlo.cli import run_result
 
     root = _project(tmp_path, _cut_off_run())
     runtime = FakeRuntime(
@@ -586,10 +586,8 @@ def test_a_finished_command_reads_its_runs_again_with_the_services(
     before = [build_run_tree(RUN, journal.run_events(root, RUN))]
     assert not before[0].failed
 
-    after = live.with_service_activity(before)
-
-    assert after[0].failed
-    assert "Cause  OutOfMemory" in "\n".join(live.run_failure_lines(after[0]))
+    run_result.say_failed("orders", [], run_ids=[RUN])
+    assert "  Cause   OutOfMemory" in capsys.readouterr().err
 
 
 def _record_death(root: Path, service: str, hostname: str, at: str) -> None:

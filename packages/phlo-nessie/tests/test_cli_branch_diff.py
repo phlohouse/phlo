@@ -3,14 +3,12 @@ modified and deleted tables and rendering them as JSON or a table."""
 
 from __future__ import annotations
 
-import io
 import json
 from types import SimpleNamespace
 
 import pytest
 import requests
 from click.testing import CliRunner
-from rich.console import Console
 
 from phlo_nessie import cli_branch
 
@@ -40,7 +38,7 @@ class _Response:
 
 @pytest.fixture
 def nessie(monkeypatch):
-    """Serve references and diffs from an in-memory Nessie and capture console output."""
+    """Serve references and diffs from an in-memory Nessie."""
     state = SimpleNamespace(
         refs=["feature", "main"],
         diffs=DIFF_ENTRIES,
@@ -65,7 +63,6 @@ def nessie(monkeypatch):
             return _Response(state.pages.pop(0), state.status)
         return _Response({"diffs": state.diffs}, state.status)
 
-    output = io.StringIO()
     monkeypatch.setattr(
         cli_branch, "get_nessie_client", lambda: SimpleNamespace(list_references=list_references)
     )
@@ -80,8 +77,6 @@ def nessie(monkeypatch):
         ),
     )
     monkeypatch.setattr(cli_branch.requests, "get", get)
-    monkeypatch.setattr(cli_branch, "console", Console(file=output, width=200, color_system=None))
-    state.console = output
     return state
 
 
@@ -99,24 +94,17 @@ def test_json_output_classifies_added_modified_and_deleted_tables(nessie) -> Non
         "deleted_tables": ["staging.legacy"],
     }
     assert nessie.requested == ["http://nessie:19120/api/v2/trees/feature/diff/main"]
-    assert "Only on" not in nessie.console.getvalue()
+    assert "Only on" not in result.output
 
 
 def test_table_output_lists_each_difference_by_type(nessie) -> None:
     result = _invoke("feature", "main")
 
     assert result.exit_code == 0, result.output
-    assert "feature and main" in nessie.console.getvalue()
-    rows = [
-        line.strip("│ ").split("│")
-        for line in nessie.console.getvalue().splitlines()
-        if line.startswith("│")
-    ]
-    assert [[cell.strip() for cell in row] for row in rows] == [
-        ["Only on feature", "raw.orders"],
-        ["Only on main", "staging.legacy"],
-        ["Different", "raw.customers"],
-    ]
+    assert "feature and main" in result.output
+    assert (
+        "raw.orders      only on feature\nstaging.legacy  only on main\nraw.customers   different\n"
+    ) in result.output
 
 
 def test_target_branch_defaults_to_main(nessie) -> None:
@@ -134,8 +122,8 @@ def test_reports_no_differences_for_identical_branches(nessie) -> None:
     result = _invoke("feature", "main")
 
     assert result.exit_code == 0
-    assert "No differences found" in nessie.console.getvalue()
-    assert "Only on" not in nessie.console.getvalue()
+    assert "No differences found" in result.output
+    assert "Only on" not in result.output
 
 
 def test_json_output_for_identical_branches_is_empty_lists(nessie) -> None:
@@ -182,7 +170,7 @@ def test_a_refused_diff_is_an_error_not_an_empty_comparison(nessie) -> None:
 
     assert result.exit_code == 1
     assert "could not compare branches" in result.output
-    assert "No differences found" not in nessie.console.getvalue()
+    assert "No differences found" not in result.output
 
 
 @pytest.mark.parametrize("refs", [["main"], ["feature"], []])

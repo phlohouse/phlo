@@ -22,6 +22,7 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project
 from phlo.cli.commands.services.utils import (
@@ -199,7 +200,7 @@ def clickhouse_query(
     if output_json:
         echo_json({"format": output_format, "output": result.stdout})
     elif result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)
 
 
 @clickhouse_group.command(name="status")
@@ -212,8 +213,7 @@ def clickhouse_status(output_json: bool) -> None:
 
     Example:
         $ phlo clickhouse status
-        version    uptime_seconds    current_database
-        24.3.0     3600              default
+        ✓ ClickHouse answers
     """
     _require_container_backend()
     phlo_dir = _ensure_phlo_dir()
@@ -253,8 +253,8 @@ def clickhouse_status(output_json: bool) -> None:
     except TimeoutExpired as exc:
         raise click.ClickException("Status check timed out.") from exc
 
+    version, uptime, database = (result.stdout.strip().split("\t") + ["", "", ""])[:3]
     if output_json:
-        version, uptime, database = (result.stdout.strip().split("\t") + ["", "", ""])[:3]
         echo_json(
             {
                 "version": version,
@@ -262,5 +262,9 @@ def clickhouse_status(output_json: bool) -> None:
                 "current_database": database,
             }
         )
-    elif result.stdout:
-        click.echo(result.stdout, nl=False)
+        return
+    show.answer(
+        "✓",
+        "ClickHouse answers",
+        [("Version", version), ("Up for", f"{uptime} s"), ("Database", database)],
+    )

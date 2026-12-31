@@ -14,7 +14,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo assets`](#phlo-assets) | List the project's assets, say their domain, and turn them off and on. |
 | [`phlo assistant`](#phlo-assistant) | Choose the language model behind Flo, the AI helper in Observatory, or turn it off. |
 | [`phlo audit`](#phlo-audit) | Inspect local phlo audit records. |
-| [`phlo authz`](#phlo-authz) | Manage RBAC authorization policies and backend synchronization. |
+| [`phlo authz`](#phlo-authz) | Say who may do what, and pass it on to the engines that keep to it. |
 | [`phlo backfill`](#phlo-backfill) | Run asset materialization across a date range with parallel execution. |
 | [`phlo backup`](#phlo-backup) | Back up the whole lakehouse: databases, object storage, secrets and state. |
 | [`phlo branch`](#phlo-branch) | Manage Nessie branches for data versioning. |
@@ -102,6 +102,7 @@ phlo [OPTIONS] COMMAND [ARGS]...
 | `--no-color` | Disable colored terminal output. |  |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo agents`
 
@@ -125,6 +126,7 @@ phlo agents [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo agents list`
 
@@ -400,6 +402,7 @@ phlo assets [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo assets domain`
 
@@ -524,6 +527,7 @@ phlo assistant [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo assistant chat`
 
@@ -713,16 +717,7 @@ Supports `--json`.
 
 ## `phlo authz`
 
-```text
-Manage RBAC authorization policies and backend synchronization.
-
-This command group provides tools for:
-- Validating RBAC configuration
-- Planning and applying policy changes to backends
-- Verifying backend state matches desired state
-
-For more information, see Spec 0017: RBAC Core Services Enforcement.
-```
+Say who may do what, and pass it on to the engines that keep to it.
 
 ```console
 phlo authz COMMAND [ARGS]...
@@ -920,6 +915,7 @@ phlo backup [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo backup create`
 
@@ -976,6 +972,7 @@ phlo backup pitr [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo backup pitr disable`
 
@@ -1083,6 +1080,7 @@ phlo backup remote [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo backup remote off`
 
@@ -1162,6 +1160,7 @@ phlo backup schedule [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo backup schedule disable`
 
@@ -1474,6 +1473,7 @@ phlo change [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo change list`
 
@@ -1619,8 +1619,7 @@ the status check fails.
 
 Example:
     $ phlo clickhouse status
-    version    uptime_seconds    current_database
-    24.3.0     3600              default
+    ✓ ClickHouse answers
 ```
 
 ```console
@@ -1793,6 +1792,7 @@ phlo config [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo config inspect`
 
@@ -1900,6 +1900,7 @@ phlo connections [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo connections list`
 
@@ -2271,6 +2272,7 @@ phlo exports [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo exports deliver`
 
@@ -2663,6 +2665,7 @@ phlo helper [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo helper show`
 
@@ -2753,6 +2756,7 @@ phlo host [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo host add`
 
@@ -3766,6 +3770,7 @@ phlo migrate schema [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo migrate schema apply`
 
@@ -4161,6 +4166,7 @@ phlo operations [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo operations maintenance`
 
@@ -4174,6 +4180,7 @@ phlo operations maintenance [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo operations maintenance apply`
 
@@ -4240,6 +4247,7 @@ phlo packages [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo packages inspect`
 
@@ -4411,6 +4419,7 @@ phlo plugin [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo plugin check`
 
@@ -4590,6 +4599,7 @@ phlo products [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo products inspect`
 
@@ -4719,6 +4729,7 @@ phlo retention [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo retention run`
 
@@ -4926,6 +4937,7 @@ phlo secrets [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo secrets decrypt`
 
@@ -5055,6 +5067,7 @@ phlo secrets recipients [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo secrets recipients add`
 
@@ -5215,6 +5228,7 @@ phlo semantic [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo semantic compile`
 
@@ -5359,6 +5373,7 @@ phlo services boot [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo services boot disable`
 
@@ -5851,6 +5866,7 @@ phlo settings [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo settings list`
 
@@ -5910,6 +5926,7 @@ phlo share [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo share off`
 
@@ -6107,6 +6124,7 @@ phlo storage [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo storage clear`
 
@@ -6244,6 +6262,7 @@ phlo storage use [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo storage use here`
 
@@ -6396,6 +6415,7 @@ phlo tables [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo tables history`
 
@@ -6742,6 +6762,7 @@ phlo try [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo try discard`
 
@@ -6859,6 +6880,7 @@ phlo upgrade [OPTIONS] COMMAND [ARGS]...
 | `--relaunched` | Internal: set when phlo upgrade re-runs itself as the target release. |  |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo upgrade apply`
 
@@ -6963,6 +6985,7 @@ phlo wap [OPTIONS] COMMAND [ARGS]...
 | --- | --- | --- |
 | `--json` | Return a structured result. |  |
 | `--non-interactive` | Never prompt; fail when an action needs confirmation. |  |
+| `--verbose` | Say how a command goes about its work, and not only the result. |  |
 
 ## `phlo wap approve`
 

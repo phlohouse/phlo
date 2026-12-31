@@ -47,6 +47,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from phlo.cli import show
 from phlo.yaml_reader import load_yaml
 
 from phlo_dagster import startup_gc
@@ -161,7 +162,7 @@ def _checking_selection(asset_cli: Any, materialize: Any) -> Any:
         except SelectionError as refused:
             raise click.ClickException(str(refused)) from refused
         if out:
-            click.echo(left_out_words(out), err=True)
+            show.warning(left_out_words(out))
             kwargs["select"] = ",".join(left)
         return materialize(**kwargs)
 

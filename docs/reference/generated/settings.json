@@ -1,5 +1,5 @@
 {
-  "field_count": 415,
+  "field_count": 416,
   "model_count": 62,
   "models": [
     {
@@ -661,6 +661,17 @@
             "PHLO_V1_ENVIRONMENTS"
           ],
           "name": "phlo_v1_environments",
+          "required": false
+        },
+        {
+          "alias": "PHLO_VERBOSE",
+          "annotation": "str | None",
+          "default": null,
+          "description": "With 1, every phlo command says how it goes about its work, as with --verbose.",
+          "environment_names": [
+            "PHLO_VERBOSE"
+          ],
+          "name": "phlo_verbose",
           "required": false
         }
       ],

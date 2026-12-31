@@ -101,5 +101,5 @@ def test_a_folder_that_is_no_project_says_so(project: Path) -> None:
 
 def test_the_terminal_gets_sentences(project: Path) -> None:
     result = CliRunner().invoke(cli, ["migrate", "stacks"])
-    assert "This project is on the puddle stack." in result.output
-    assert "puddle (here): One person on one machine" in result.output
+    assert "This project is a puddle" in result.output
+    assert "puddle  here\n  For          One person on one machine\n" in result.output

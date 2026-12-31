@@ -48,13 +48,14 @@ uv run phlo branch merge dev --dry-run
 
 ```text
 Changes dev brings to main
-┏━━━━━━━━━┳━━━━━━━━━━━━━━┓
-┃ Tables  ┃ Table Name   ┃
-┡━━━━━━━━━╇━━━━━━━━━━━━━━┩
-│ New     │ raw.targets  │
-│ Dropped │ raw.watering │
-└─────────┴──────────────┘
-Nothing was merged (--dry-run)
+
+Table         Change
+raw.targets   new
+raw.watering  dropped
+
+✓ These branches can be merged. Nothing has changed yet.
+
+  phlo branch merge dev main   merge them
 ```
 
 The list holds what changed on `dev` since you created it. `phlo branch diff dev` compares the two branches as they are now, so it also lists tables that changed on `main` in the meantime.
@@ -76,9 +77,8 @@ This deletes every change that was made only on the branch. It asks first; `--ye
 ### When a table changed on both branches
 
 ```text
-Error: these branches cannot be merged
-
-Changed on both: raw.targets
+✗ These branches cannot be merged
+  Changed on both: raw.targets
 ```
 
 The catalogue merges whole tables, not rows, so it does not choose between two versions of one. Nothing has been merged. Create a new branch from `main` and make the change there again.
@@ -150,9 +150,8 @@ uv run phlo migrate run migrations/targets.yaml --dry-run
 The dry run reads the whole file and applies the schema, but writes nothing. A bad row stops it:
 
 ```text
-Error: the migration failed
-
-Reason: Column 'target' failed element-wise validator number 0: greater_than_or_equal_to(0) failure cases: -1.0 (index=1)
+✗ The migration failed
+  Reason: Column 'target' failed element-wise validator number 0: greater_than_or_equal_to(0) failure cases: -1.0 (index=1)
 ```
 
 Then run it:
@@ -162,9 +161,10 @@ uv run phlo migrate run migrations/targets.yaml
 ```
 
 ```text
-Migration completed: targets
-Rows read: 2
-Rows written: 2
+✓ Migration targets: completed
+
+  Rows     2 read, 2 written
+  Chunks   1
 ```
 
 `phlo migrate status` lists earlier runs, and `phlo tables history raw.sales_targets` shows the write.

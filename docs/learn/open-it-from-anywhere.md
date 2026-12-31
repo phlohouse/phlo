@@ -28,10 +28,11 @@ uv run phlo storage show
 The list has the size of every table. Below that it says where they are:
 
 ```text
-The files of the tables are in .phlo/ducklake/data/
+  Table files   .phlo/ducklake/data/
+  Catalogue     .phlo/ducklake/catalog.sqlite
 ```
 
-The catalogue is next to that folder, in `.phlo/ducklake/catalog.sqlite`.
+The *catalogue* is a file next to the folder of the tables.
 
 Then ask for the revenue, to compare with later. Write down the number:
 
@@ -60,11 +61,10 @@ uv run phlo storage use r2
 The end of it looks like this:
 
 ```text
-The tables' files are in s3://my-shop/shop/
-at https://ACCOUNT_ID.r2.cloudflarestorage.com
-now: 11 tables read. The old files are
-still in .phlo/ducklake/data/.
-Delete them when you no longer want them.
+✓ The tables' files are in s3://my-shop/shop/ at https://ACCOUNT_ID.r2.cloudflarestorage.com now
+
+  Checked     Read 11 tables there
+  Old files   Still in .phlo/ducklake/data/. Delete them when you no longer want them
 ```
 
 phlo tests the bucket with your keys before it asks whether to go on. After your yes, it copies the files. Then it stops everything that writes to the tables, copies the files that are new, and reads every table from the bucket. Only then does it change the settings. If something fails, the tables stay where they were.
@@ -101,10 +101,10 @@ uv run phlo storage use motherduck
 The end of it looks like this:
 
 ```text
-The catalogue is now in the MotherDuck
-database shop: 11 tables read. What was in
-.phlo/ducklake/catalog.sqlite is still
-there, and nothing uses it any more.
+✓ The catalogue is now in the MotherDuck database shop
+
+  Checked   Read 11 tables there
+  Old one   Still in .phlo/ducklake/catalog.sqlite. Nothing uses it any more
 ```
 
 MotherDuck also got the keys of the bucket, because it needs them to read the files.
@@ -116,9 +116,8 @@ uv run phlo storage show
 ```
 
 ```text
-The files of the tables are in s3://my-shop/shop/
-at https://ACCOUNT_ID.r2.cloudflarestorage.com
-Their catalogue is in the MotherDuck database shop
+  Table files   s3://my-shop/shop/ at https://ACCOUNT_ID.r2.cloudflarestorage.com
+  Catalogue     the MotherDuck database shop
 ```
 
 In Observatory, **Lakehouse** and then **Storage** says the same. You can also do both moves there, with **Move the files** and **Use MotherDuck**.

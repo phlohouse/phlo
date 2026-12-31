@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import click
+from phlo.cli import show
 from phlo.cli.output import command_failed_error
 
 
@@ -13,7 +14,7 @@ def kafka_group(ctx: click.Context, kafka_args: tuple[str, ...]) -> None:
     """Interact with the Kafka broker (status, topics)."""
     args = list(kafka_args)
     if not args or args[0] in {"-h", "--help", "help"}:
-        click.echo(ctx.get_help())
+        show.raw(ctx.get_help())
         return
     command = args.pop(0)
     if command == "status":
@@ -22,8 +23,7 @@ def kafka_group(ctx: click.Context, kafka_args: tuple[str, ...]) -> None:
     if command == "topics":
         _topics()
         return
-    click.echo(f"Unknown kafka command: {command}", err=True)
-    ctx.exit(2)
+    raise click.UsageError(f"There is no command {command!r} here.", ctx=ctx)
 
 
 def _status() -> None:
@@ -33,7 +33,7 @@ def _status() -> None:
         KafkaResource().topics()
     except RuntimeError as exc:
         raise command_failed_error("kafka status", details=[str(exc)]) from exc
-    click.echo("Kafka health: ok")
+    show.answer("✓", "Kafka answers", next=[("phlo kafka topics", "see its topics")])
 
 
 def _topics() -> None:
@@ -43,5 +43,7 @@ def _topics() -> None:
         topics = KafkaResource().topics()
     except RuntimeError as exc:
         raise command_failed_error("kafka topics", details=[str(exc)]) from exc
+    if not topics:
+        show.line("Kafka has no topics yet.")
     for topic in topics:
-        click.echo(f"  - {topic}")
+        show.line(topic)

@@ -18,9 +18,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
-from rich.console import Console
-from rich.table import Table
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.codemods.decorators_2026_05 import migrate_decorators_2026_05_source
@@ -34,7 +33,6 @@ if TYPE_CHECKING:
     from phlo.codemods import domains as codemod_domains
     from phlo.config.migrations import ConfigMigration
 
-console = Console()
 
 _CODEMOD_SKIP_DIRS = {
     ".git",
@@ -106,13 +104,16 @@ def decorators_2026_05(
             }
         )
         if check and changed and not write:
-            click.echo(f"{len(changed)} file(s) need the 2026-05 decorator migration", err=True)
+            show.raw(
+                f"{show.count(len(changed), 'file')} to rewrite for the 2026-05 decorators",
+                err=True,
+            )
             sys.exit(1)
         return
 
     if show_diff:
         for file_path, before, after in changed:
-            click.echo(
+            show.raw(
                 "".join(
                     unified_diff(
                         before.splitlines(keepends=True),
@@ -125,20 +126,22 @@ def decorators_2026_05(
             )
 
     if write:
-        console.print(
-            f"[green]Updated {len(changed)} file{'s' if len(changed) != 1 else ''}.[/green]"
-        )
+        show.done(f"Rewrote the decorators of {show.count(len(changed), 'file')}")
         return
-
     if changed:
-        console.print("[yellow]Decorators 2026-05 migration needed:[/yellow]")
-        for file_path, _, _ in changed:
-            click.echo(str(file_path))
+        show.answer(
+            "!",
+            f"{show.count(len(changed), 'file')} to rewrite for the 2026-05 decorators",
+            [("Files", "\n".join(str(file_path) for file_path, _, _ in changed))],
+            next=[
+                (f"phlo migrate decorators-2026-05 {path} --diff", "see every changed line"),
+                (f"phlo migrate decorators-2026-05 {path} --write", "rewrite them"),
+            ],
+        )
         if check:
             sys.exit(1)
         return
-
-    console.print("[green]No decorators 2026-05 migrations needed.[/green]")
+    show.done("No file needs the 2026-05 decorator migration")
 
 
 @migrate_group.command("domains")
@@ -185,41 +188,45 @@ def domains(domain: str | None, write: bool, show_diff: bool, output_json: bool)
         )
         return
     if not planned.needed:
-        click.echo("This project has a folder for each domain already.")
+        show.done("This project has a folder for each domain already")
         return
     _show_domains_plan(planned, show_diff=show_diff)
     if write:
-        click.echo("\nDone. Next steps:")
-        click.echo("  1. Look at the changes: git status")
-        click.echo("  2. Check the project: phlo test")
-        click.echo("  3. Restart services that are running: phlo services restart")
-    else:
-        click.echo("\nNothing has changed yet. Do it with: phlo migrate domains --write")
-        if any(new.startswith("domains/shared/") for new in planned.moves.values()):
-            click.echo("Give files in domains/shared/ a domain with: --domain NAME")
+        show.done(
+            "The project has a folder for each domain",
+            [("Look at", planned.notes)],
+            next=[
+                ("git status", "look at the changes"),
+                ("phlo test", "check the project"),
+                ("phlo services restart", "restart the services that run"),
+            ],
+        )
+        return
+    commands = [("phlo migrate domains --write", "do it")]
+    if any(new.startswith("domains/shared/") for new in planned.moves.values()):
+        commands.append(
+            ("phlo migrate domains --domain NAME", "say where the files in domains/shared/ go")
+        )
+    show.answer("!", "Nothing has changed yet", [("Look at", planned.notes)], next=commands)
 
 
 def _show_domains_plan(planned: codemod_domains.Plan, *, show_diff: bool) -> None:
     if planned.moves:
-        click.echo(f"Files to move ({len(planned.moves)}):")
-        for old, new in planned.moves.items():
-            click.echo(f"  {old} -> {new}")
+        show.table(("File", "Moves to"), planned.moves.items())
+        show.line()
     for title, paths in (
         ("Files to add", sorted(planned.created)),
         ("Empty files to remove", planned.dropped),
         ("Files that name the old places or commands", [edit.path for edit in planned.edits]),
     ):
         if paths:
-            click.echo(f"\n{title} ({len(paths)}):")
+            show.heading(title, str(len(paths)))
             for path in paths:
-                click.echo(f"  {path}")
+                show.line(f"  {path}")
+            show.line()
     if show_diff:
         for edit in planned.edits:
-            click.echo(f"\n{edit.diff()}", nl=False)
-    if planned.notes:
-        click.echo("\nLook at these yourself:")
-        for note in planned.notes:
-            click.echo(f"  {note}")
+            show.raw(edit.diff())
 
 
 def _migrated_files(path: Path) -> list[tuple[Path, str, str]]:
@@ -264,8 +271,7 @@ def validate(spec_file: Path, output_json: bool) -> None:
         if output_json:
             echo_json({"spec": str(spec_file), "valid": False, "errors": [str(exc)]})
             sys.exit(1)
-        console.print(f"[red]{exc}[/red]")
-        sys.exit(1)
+        raise user_error(str(exc)) from exc
 
     executor = MigrationExecutor()
     errors = executor.validate(spec, dry_run_override=True)
@@ -273,12 +279,10 @@ def validate(spec_file: Path, output_json: bool) -> None:
         echo_json({"spec": str(spec_file), "valid": not errors, "errors": list(errors)})
         sys.exit(1 if errors else 0)
     if errors:
-        console.print("[red]Validation failed:[/red]")
-        for error in errors:
-            console.print(f"- {error}")
-        sys.exit(1)
-
-    console.print(f"[green]Migration spec is valid:[/green] {spec_file}")
+        raise user_error(f"{spec_file} is not valid", details=errors)
+    show.done(
+        f"{spec_file} is valid", next=[(f"phlo migrate run {spec_file} --dry-run", "try it first")]
+    )
 
 
 @migrate_group.command("run")
@@ -305,14 +309,17 @@ def run(spec_file: Path, dry_run: bool, fmt: str) -> None:
         raise user_error("the migration failed", details={"Reason": exc}) from exc
 
     if fmt == "json":
-        click.echo(json.dumps(asdict(result), indent=2, default=str))
+        show.raw(json.dumps(asdict(result), indent=2, default=str))
         return
 
-    console.print(f"[green]Migration {result.status}:[/green] {result.name}")
-    console.print(f"Rows read: {result.rows_read}")
-    console.print(f"Rows written: {result.rows_written}")
-    console.print(f"Chunks processed: {result.chunks_processed}")
-    console.print(f"Duration: {result.duration_seconds:.2f}s")
+    show.done(
+        f"Migration {result.name}: {result.status}",
+        [
+            ("Rows", f"{result.rows_read:,} read, {result.rows_written:,} written"),
+            ("Chunks", result.chunks_processed),
+        ],
+        took=result.duration_seconds,
+    )
 
 
 @migrate_group.command("list")
@@ -340,11 +347,10 @@ def list_specs(directory: Path | None, output_json: bool) -> None:
         echo_json({"specs": [str(path) for path in deduped]})
         return
     if not deduped:
-        console.print("[yellow]No migration specs found.[/yellow]")
+        show.line("No migration specs found.")
         return
-
     for path in deduped:
-        click.echo(str(path))
+        show.line(str(path))
 
 
 @migrate_group.command("status")
@@ -356,35 +362,27 @@ def status(limit: int, fmt: str) -> None:
     """Show recent migration history."""
     entries = read_migration_history(limit=limit)
     if fmt == "json":
-        click.echo(json.dumps(entries, indent=2, default=str))
+        show.raw(json.dumps(entries, indent=2, default=str))
         return
 
     if not entries:
-        console.print("[yellow]No migration history found.[/yellow]")
+        show.line("No data migration has run here.")
         return
 
-    table = Table(title="Recent Data Migrations")
-    table.add_column("Name", style="cyan")
-    table.add_column("Status", style="green")
-    table.add_column("Rows Read", justify="right")
-    table.add_column("Rows Written", justify="right")
-    table.add_column("Chunks", justify="right")
-    table.add_column("Timestamp", style="dim")
-
-    for entry in entries:
-        raw_metadata = entry.get("metadata")
-        metadata: dict[str, object]
-        metadata = raw_metadata if isinstance(raw_metadata, dict) else {}
-        table.add_row(
-            str(entry.get("name", "")),
-            str(entry.get("status", "")),
-            str(entry.get("rows_read", 0)),
-            str(entry.get("rows_written", 0)),
-            str(entry.get("chunks_processed", 0)),
-            str(metadata.get("timestamp", "")),
-        )
-
-    console.print(table)
+    show.table(
+        ("Migration", "State", "Rows read", "Rows written", "Chunks", "When"),
+        [
+            (
+                entry.get("name", ""),
+                entry.get("status", ""),
+                entry.get("rows_read", 0),
+                entry.get("rows_written", 0),
+                entry.get("chunks_processed", 0),
+                (entry.get("metadata") or {}).get("timestamp", ""),
+            )
+            for entry in entries
+        ],
+    )
 
 
 @migrate_group.group("database")
@@ -402,23 +400,23 @@ def _database_context(output_json: bool):
 
     return UpgradeContext(
         root=Path.cwd(),
+        # The steps are the engine's own. This is what each one says of itself.
         report=(lambda message: None)
         if output_json
-        else (lambda message: click.echo(f"• {message}")),
+        else (lambda message: show.progress(message, step=False)),
     )
 
 
 def _print_components(status: dict) -> None:
+    rows = []
     for item in status.get("components", []):
-        pending = item.get("pending") or []
         offline = set(item.get("offline_pending") or [])
-        detail = (
-            "current"
-            if not pending
-            else "pending "
-            + ", ".join(f"{v}{' (writers stopped)' if v in offline else ''}" for v in pending)
+        pending = ", ".join(
+            f"{version}{' (writers stopped)' if version in offline else ''}"
+            for version in item.get("pending") or []
         )
-        click.echo(f"  {item['component']}: {item['current']}/{item['head']}  {detail}")
+        rows.append((item["component"], item["current"], item["head"], pending or "nothing"))
+    show.table(("Component", "Version", "Newest", "Still to apply"), rows)
 
 
 @database_group.command("status")
@@ -436,23 +434,36 @@ def database_status(output_json: bool) -> None:
     except ContainerRuntimeUnavailable as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
-        click.echo(json.dumps(status, indent=2, sort_keys=True))
+        show.raw(json.dumps(status, indent=2, sort_keys=True))
     else:
-        click.echo(f"Metadata schema: {status.get('state')}")
         _print_components(status)
-        if status.get("state") == "pending":
-            click.echo(
-                "Only additive steps are pending; each store applies its own when it first "
-                "starts, so nothing needs doing."
-            )
+        _say_database_state(str(status.get("state")))
     # Exit 1 only when stores will refuse to start until a migration runs.
     if status.get("state") == "migration-required":
         sys.exit(1)
 
 
+def _say_database_state(state: str) -> None:
+    show.line()
+    if state == "pending":
+        show.answer(
+            "✓",
+            "Nothing needs doing. Each store applies its additive steps when it first starts.",
+        )
+    elif state == "migration-required":
+        show.answer(
+            "✗",
+            "phlo's metadata database needs a migration before its stores start",
+            next=[("phlo migrate database apply", "back it up and migrate it")],
+        )
+    else:
+        show.answer("✓", f"phlo's metadata database: {state}")
+
+
 @database_group.command("apply")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable state.")
 @require_mutation_authorization("migrate.database")
+@show.while_working(lambda **_: "Migrating phlo's metadata database")
 def database_apply(output_json: bool) -> None:
     """Back up, stop writers, apply pending steps and restart the stack."""
     from phlo.infrastructure.container_backend import ContainerRuntimeUnavailable
@@ -466,12 +477,15 @@ def database_apply(output_json: bool) -> None:
     except ContainerRuntimeUnavailable as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
-        click.echo(json.dumps(result, indent=2, sort_keys=True))
+        show.raw(json.dumps(result, indent=2, sort_keys=True))
         return
     if result["state"] == "current":
-        click.echo("Metadata schema is already current; nothing to do.")
+        show.done("phlo's metadata database is up to date already")
     else:
-        click.echo(f"Metadata schema migrated. Backup {result['backup_id']} was taken first.")
+        show.done(
+            "Migrated phlo's metadata database",
+            [("Backup", f"{result['backup_id']}, made first")],
+        )
 
 
 @migrate_group.command("config")
@@ -504,7 +518,7 @@ def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> Non
     payload = migration.to_dict()
     if migration.blockers:
         if output_json:
-            click.echo(json.dumps(payload, indent=2, sort_keys=True))
+            show.raw(json.dumps(payload, indent=2, sort_keys=True))
         raise click.ClickException(
             "phlo.yaml needs changes the rewrite cannot make for you:\n"
             + "\n".join(f"  - {blocker}" for blocker in migration.blockers)
@@ -518,21 +532,28 @@ def config_cmd(write: bool, output_json: bool, expect_sha256: str | None) -> Non
         payload["backups"] = _write_config(path.parent, migration)
         payload["state"] = "migrated"
     if output_json:
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        show.raw(json.dumps(payload, indent=2, sort_keys=True))
     elif not migration.pending:
-        click.echo(f"phlo.yaml is already format {migration.to_version}; nothing to do.")
+        show.done(f"phlo.yaml has format {migration.to_version} already")
     else:
-        click.echo(f"phlo.yaml format {migration.from_version} -> {migration.to_version}:")
+        title = f"phlo.yaml from format {migration.from_version} to {migration.to_version}"
+        show.heading(title)
         for step in migration.steps:
-            click.echo(f"  {step['version']}: {step['summary']}")
+            show.line(f"  {step['version']}: {step['summary']}")
         if not migration.steps:
-            click.echo("  no setting changes; only format_version is added")
-        click.echo(migration.diff(), nl=False)
+            show.line("  No setting changes. Only format_version is added.")
+        show.raw(migration.diff())
         if write:
-            click.echo(f"Rewrote {changed_names(migration.changes)}.")
-            click.echo(f"As it was before: {', '.join(payload['backups'])}")
+            show.done(
+                f"Rewrote {changed_names(migration.changes)}",
+                [("As it was", "\n".join(payload["backups"]))],
+            )
         else:
-            click.echo("Nothing was changed. Apply with: phlo migrate config --write")
+            show.answer(
+                "!",
+                "Nothing has changed yet",
+                next=[("phlo migrate config --write", "rewrite it, and keep a copy")],
+            )
     if migration.pending and not write:
         sys.exit(1)
 
@@ -581,6 +602,7 @@ def _write_config(root: Path, migration: ConfigMigration) -> list[str]:
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
 @require_mutation_authorization("migrate.tables", when=lambda params: not params.get("dry_run"))
+@show.while_working(lambda **_: "Copying tables")
 def migrate_tables_cmd(
     source_name: str,
     target_name: str | None,
@@ -610,20 +632,20 @@ def migrate_tables_cmd(
         source = resolve_transfer_store(source_name)
         target = resolve_transfer_store(target_name)
 
-        def show(result: Any) -> None:
-            if output_json:
-                return
-            rows = "?" if result.source_rows is None else result.source_rows
-            if result.state == "planned":
-                click.echo(f"  {result.table_name}: {rows} rows")
-            elif result.state == "copied":
-                click.echo(f"  {result.table_name}: copied {rows} rows ({result.files} files)")
-            else:
-                click.echo(f"  {result.table_name}: FAILED - {result.message}", err=True)
+        def said(result: Any) -> None:
+            state, about = {
+                "planned": ("ready", ""),
+                "copied": ("ready", show.count(result.files, "file")),
+            }.get(result.state, ("failed", ""))
+            rows = "?" if result.source_rows is None else f"{result.source_rows:,}"
+            why = str(result.message) if state == "failed" else ""
+            show.item(
+                result.table_name,
+                state,
+                why=why,
+                about=", ".join(filter(None, (f"{rows} rows", about))),
+            )
 
-        if not output_json:
-            verb = "Would copy" if dry_run else "Copying"
-            click.echo(f"{verb} tables from {source_name} to {target_name}:")
         report = migrate_tables(
             source,
             target,
@@ -633,22 +655,46 @@ def migrate_tables_cmd(
             replace=replace,
             dry_run=dry_run,
             target_ref=target_ref,
-            progress=show,
+            progress=said,
         )
     except PhloConfigError as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
-        click.echo(json.dumps(report.to_dict(), indent=2, default=str))
+        show.raw(json.dumps(report.to_dict(), indent=2, default=str))
     else:
-        copied = sum(table.state == "copied" for table in report.tables)
-        failed = sum(table.state == "failed" for table in report.tables)
-        if dry_run:
-            click.echo(f"{len(report.tables)} table(s); nothing was copied.")
-        else:
-            click.echo(f"{copied} table(s) copied, {failed} failed. Row counts match where copied.")
-        click.echo("Views are not copied: build the models that define them on the new stack.")
+        _say_copied(report, source_name, target_name, dry_run=dry_run)
     if not report.ok:
         sys.exit(1)
+
+
+def _say_copied(report: Any, source: str, target: str, *, dry_run: bool) -> None:
+    views = ("Views", "Not copied. Build the models that define them on the new stack")
+    failed = sum(table.state == "failed" for table in report.tables)
+    copied = show.count(sum(table.state == "copied" for table in report.tables), "table")
+    if dry_run:
+        found = show.count(len(report.tables), "table")
+        show.done(f"{found} to copy from {source} to {target}", [views], note="nothing was copied")
+    elif failed:
+        show.failed(
+            f"{show.count(failed, 'table')} not copied from {source} to {target}",
+            [
+                (
+                    "Not copied",
+                    "\n".join(
+                        f"{table.table_name}: {table.message}"
+                        for table in report.tables
+                        if table.state == "failed"
+                    ),
+                ),
+                ("Copied", f"{copied}, with the same row counts"),
+                views,
+            ],
+        )
+    else:
+        show.done(
+            f"Copied {copied} from {source} to {target}",
+            [("Checked", "The row counts match"), views],
+        )
 
 
 @migrate_group.group("history")
@@ -708,7 +754,7 @@ def _run_history(
         status = run_in_orchestrator(child, orchestrator=orchestrator)
         if status is not None:
             if status and not output_json:
-                click.echo(
+                show.note(
                     "If the orchestrator runs on this machine (phlo dev), add --local.", err=True
                 )
             sys.exit(status)
@@ -722,15 +768,23 @@ def _run_history(
     if output_json:
         echo_json(report.to_dict())
     elif action == "save":
-        click.echo(
-            f"Saved {report.loads} loads of {report.assets} assets from {report.orchestrator}, "
-            f"and the evidence of {report.runs} runs, in {report.path}."
+        show.done(
+            f"Saved the history of {show.count(report.assets, 'asset')}",
+            [
+                ("From", report.orchestrator),
+                ("Loads", report.loads),
+                ("Runs", f"{report.runs}, with their evidence"),
+                ("File", report.path),
+            ],
         )
     else:
-        click.echo(
-            f"Gave {report.orchestrator} {report.new_loads} of {report.loads} saved loads"
-            + ("; it already had the rest" if report.new_loads < report.loads else "")
-            + f". Added {report.new_records} evidence records of {report.runs} runs."
+        known = "; it had the rest already" if report.new_loads < report.loads else ""
+        show.done(
+            f"Gave {report.orchestrator} the saved history",
+            [
+                ("Loads", f"{report.new_loads} of {report.loads}{known}"),
+                ("Runs", f"{report.runs}, with {report.new_records} new evidence records"),
+            ],
         )
 
 
@@ -777,6 +831,11 @@ def migrate_history_load_cmd(orchestrator: str | None, local: bool, output_json:
 @click.option("--yes", "-y", is_flag=True, help="Do not ask before moving.")
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable results.")
 @require_mutation_authorization("migrate.stack", when=lambda params: not params.get("check_only"))
+@show.while_working(
+    lambda target, check_only, **_: (
+        None if check_only else f"Moving to {target}" if target else "Moving back"
+    )
+)
 def migrate_stack_cmd(
     target: str | None,
     check_only: bool,
@@ -853,7 +912,7 @@ def migrate_stack_check_cmd(output_json: bool) -> None:
     if output_json:
         echo_json({"exec_service": service})
     else:
-        click.echo(f"Assets run in: {service or 'this environment'}")
+        show.line(f"Assets run in: {service or 'this environment'}")
 
 
 @migrate_group.command("stack-export", hidden=True)

@@ -192,7 +192,7 @@ def test_add_shows_the_price_and_makes_nothing_without_a_yes(world) -> None:
 def test_add_writes_the_machine_down_and_enables_what_runs_the_schedules(world) -> None:
     result = phlo("host", "add", "test", "--region", "fra", "--yes")
     assert result.exit_code == 0, result.output
-    assert "This computer no longer makes the scheduled backups" in result.output
+    assert "the machine makes the scheduled ones now" in result.output
     clear_config_cache()
     config = load_project_model(world.root)
     assert config.host is not None
@@ -226,7 +226,7 @@ def test_a_new_machine_never_takes_over_something_of_that_name(world) -> None:
     ("arguments", "said"),
     [
         (("mars",), "No installed package provides the host mars"),
-        (("test", "--region", "mars"), "no region mars"),
+        (("test", "--region", "mars"), "No region mars"),
     ],
 )
 def test_add_refuses_what_cannot_be(world, arguments, said) -> None:
@@ -398,10 +398,8 @@ def test_it_tells_when_the_machine_wakes_and_what_is_not_taken_care_of(
     TELL_TIMES(project)
     said = capsys.readouterr().out
     assert "wakes for: 0 */4 * * * (UTC)" in said
-    assert "No backup is sent off the machine yet" in said
-    assert (
-        "The machine does not have BUCKET_KEY. To copy what is missing: phlo host secrets" in said
-    )
+    assert "none is sent off the machine yet" in said
+    assert "  Secrets   the machine does not have BUCKET_KEY\n\n  phlo host secrets " in said
 
 
 # -- secrets, commands and backups
@@ -449,12 +447,12 @@ def test_a_backup_schedule_is_only_written_down(on_host, monkeypatch) -> None:
     said = json.loads(phlo("backup", "schedule", "status", "--json").stdout)["data"]
     assert said["scheduler"] == "the machine shop-1" and "problem" not in said
     off = phlo("backup", "schedule", "disable")
-    assert "Backup schedule removed" in off.output and "phlo deploy HEAD" in off.output
+    assert "✓ The backup schedule is off" in off.output and "phlo deploy HEAD" in off.output
     monkeypatch.setattr("phlo.backup.schedule.remove", lambda _root: False)
     phlo("backup", "schedule", "enable", "--cron", "0 3 * * *")
     said = json.loads(phlo("backup", "schedule", "disable", "--json").stdout)["data"]
     assert said["removed"] is True
-    assert "No backup schedule" in phlo("backup", "schedule", "disable").output
+    assert "there was no schedule" in phlo("backup", "schedule", "disable").output
 
 
 # -- sharing it

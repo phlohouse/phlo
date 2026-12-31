@@ -42,6 +42,7 @@ from typing import Any
 import click
 import requests as http_requests
 import yaml
+from phlo.cli import show
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.config.env import load_project_env, resolve_project_root
@@ -52,13 +53,10 @@ from phlo.logging import get_logger
 from phlo.orchestrators.asset_schedules import freshness
 from phlo.yaml_reader import load_yaml
 from requests import exceptions as requests_exceptions
-from rich.console import Console
-from rich.table import Table
 
 from phlo_dagster.asset_keys import CRON_METADATA, FRESHNESS_METADATA
 from phlo_dagster.settings import get_settings
 
-console = Console()
 logger = get_logger(__name__)
 
 DEFAULT_SERVICE_PORTS = {
@@ -158,9 +156,6 @@ def status(
     assets or services, filter by group or staleness, and emit JSON for
     scripting; query failures are logged as warnings.
     """
-    if not output_json:
-        console.print("\n[bold blue]📊 Status Report[/bold blue]\n")
-
     start_time = time.time()
 
     # Show both by default if neither is specified
@@ -202,6 +197,8 @@ def status(
             service_count=len(service_status),
         )
         if not output_json:
+            if show_assets:
+                show.line()
             _display_service_status(service_status)
 
     elapsed = time.time() - start_time
@@ -209,7 +206,7 @@ def status(
     if output_json:
         result["timestamp"] = datetime.now(UTC).isoformat()
         result["elapsed_seconds"] = round(elapsed, 2)
-        click.echo(
+        show.raw(
             json_envelope(
                 data=_jsonable(result),
                 errors=errors,
@@ -225,12 +222,9 @@ def status(
                 else [],
             )
         )
-    else:
-        console.print(f"[dim]Query time: {elapsed:.2f}s[/dim]\n")
+    elif errors:
+        show.failed(errors[0], next=[("phlo services status", "see which service is down")])
     if errors:
-        if not output_json:
-            for error in errors:
-                click.echo(f"Error: {error}", err=True)
         raise click.exceptions.Exit(1)
     logger.info(
         "dagster_status_command_finished",
@@ -730,106 +724,77 @@ def _jsonable(value):
 
 
 _STATUS_CELLS = {
-    "success": "[green]✓ success[/green]",
-    "failure": "[red]✗ failed[/red]",
-    "running": "[cyan]… running[/cyan]",
-    "cancelled": "[yellow]■ cancelled[/yellow]",
-    "never_run": "[dim]never run[/dim]",
+    "success": ("✓", "success"),
+    "failure": ("✗", "failed"),
+    "running": ("●", "running"),
+    "cancelled": ("!", "cancelled"),
+    "never_run": ("·", "never run"),
 }
 _FRESHNESS_CELLS = {
-    "fresh": "[green]Fresh[/green]",
-    "warning": "[yellow]Getting old[/yellow]",
-    "no_limit": "[dim]—[/dim]",
-    "turned_off": "[dim]Turned off[/dim]",
-    "stale": "[red]Stale[/red]",
-    "failed": "[red]Failed[/red]",
-    "unknown": "[dim]— unknown[/dim]",
+    "fresh": "fresh",
+    "warning": "getting old",
+    "turned_off": "turned off",
+    "stale": "too old",
+    "failed": "failed",
 }
+
+
+def _cell(symbol: str, word: str) -> str:
+    return f"{show.mark(symbol)} {word}"
 
 
 def _display_asset_status(assets: list[dict[str, Any]]) -> None:
     """Display asset status table."""
-    if not assets:
-        console.print("[yellow]No assets found[/yellow]")
-        return
+    listed = sorted(assets, key=lambda asset: asset["name"])
+    show.table(
+        ["Asset", "Group", "Last run", "Finished", "Freshness"],
+        [
+            [
+                asset["name"],
+                asset.get("group"),
+                # Dagster gave no answer: never present unknown as never-run.
+                _cell(*_STATUS_CELLS.get(asset["status"], ("!", "unknown"))),
+                _age((asset.get("last_run") or {}).get("timestamp")),
+                _FRESHNESS_CELLS.get(asset["freshness"]),
+            ]
+            for asset in listed
+        ],
+        empty="No assets found.",
+    )
+    failed = next((asset["name"] for asset in listed if asset["status"] == "failure"), None)
+    if failed:
+        show.what_next([(f"phlo why {failed}", "see why it failed")])
 
-    table = Table(title="Asset Status", show_header=True, header_style="bold blue")
 
-    table.add_column("Asset Name", style="cyan")
-    table.add_column("Group", style="magenta")
-    table.add_column("Status", style="white")
-    table.add_column("Last Run", style="green")
-    table.add_column("Freshness", style="yellow")
+def _age(at: datetime | None) -> str | None:
+    if not at:
+        return None
+    age = datetime.now(UTC) - at
+    if age < timedelta(hours=1):
+        return f"{int(age.total_seconds() / 60)} min ago"
+    if age < timedelta(days=1):
+        return f"{int(age.total_seconds() / 3600)} h ago"
+    return show.count(age.days, "day") + " ago"
 
-    for asset in sorted(assets, key=lambda a: a["name"]):
-        status_str = _STATUS_CELLS.get(asset["status"], "[yellow]⚠ unknown[/yellow]")
-        freshness = asset["freshness"]
-        # Dagster gave no answer: never present unknown as never-run.
-        freshness_str = _FRESHNESS_CELLS.get(freshness, "[dim]Never run[/dim]")
 
-        # Last run time
-        last_run = asset.get("last_run")
-        if freshness == "unknown":
-            last_run_str = "[dim]—[/dim]"
-        elif last_run and last_run.get("timestamp"):
-            ts = last_run["timestamp"]
-            age = datetime.now(UTC) - ts
-            if age < timedelta(hours=1):
-                last_run_str = f"{int(age.total_seconds() / 60)}m ago"
-            elif age < timedelta(days=1):
-                last_run_str = f"{int(age.total_seconds() / 3600)}h ago"
-            else:
-                last_run_str = f"{int(age.days)}d ago"
-        else:
-            last_run_str = "[dim]Never[/dim]"
-
-        table.add_row(
-            asset["name"],
-            asset.get("group", "-"),
-            status_str,
-            last_run_str,
-            freshness_str,
-        )
-
-    console.print(table)
+_HEALTH_CELLS = {
+    "healthy": ("✓", "healthy"),
+    "down": ("✗", "down"),
+    "timeout": ("!", "no answer in time"),
+    "unhealthy": ("✗", "unhealthy"),
+}
 
 
 def _display_service_status(services: dict[str, dict[str, Any]]) -> None:
     """Display service health table."""
-    table = Table(
-        title="Service Health",
-        show_header=True,
-        header_style="bold blue",
+    show.table(
+        ["Service", "Status", "Answered in"],
+        [
+            [
+                service["name"],
+                _cell(*_HEALTH_CELLS.get(service.get("status", ""), ("!", "error"))),
+                f"{service['latency_ms']:.0f} ms" if service.get("latency_ms") else None,
+            ]
+            for _, service in sorted(services.items())
+        ],
     )
-
-    table.add_column("Service", style="cyan")
-    table.add_column("Status", style="white")
-    table.add_column("Latency", style="yellow")
-
-    for service_key in sorted(services.keys()):
-        service = services[service_key]
-        svc_status = service.get("status", "unknown")
-
-        # Status color
-        if svc_status == "healthy":
-            status_str = "[green]✓ Healthy[/green]"
-        elif svc_status == "down":
-            status_str = "[red]✗ Down[/red]"
-        elif svc_status == "timeout":
-            status_str = "[yellow]⚠ Timeout[/yellow]"
-        elif svc_status == "unhealthy":
-            status_str = "[red]✗ Unhealthy[/red]"
-        else:
-            status_str = "[yellow]⚠ Error[/yellow]"
-
-        # Latency
-        latency = service.get("latency_ms")
-        latency_str = f"{latency:.0f}ms" if latency else "[dim]—[/dim]"
-
-        table.add_row(
-            service["name"],
-            status_str,
-            latency_str,
-        )
-
-    console.print(table)

@@ -1,4 +1,5 @@
 name: ollama
+title: Ollama
 description: Runs the language model for Flo, the AI helper
 category: optional
 default: false

@@ -286,7 +286,7 @@ class TestEvidenceExport:
         )
 
         assert result.exit_code == 0
-        assert "valid" in result.output.lower()
+        assert "is as it was signed" in result.output.lower()
 
     def test_evidence_pack_contains_correct_metadata(self) -> None:
         """Evidence pack contains correct metadata from inputs."""

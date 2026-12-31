@@ -11,6 +11,8 @@ from pathlib import Path
 import click
 import yaml
 
+from phlo.cli import show
+from phlo.cli.commands.services.common import load_compose_service_names
 from phlo.cli.commands.services.ports import _parse_compose_port_spec
 from phlo.cli.commands.services.utils import get_enabled_disabled_service_names
 from phlo.cli.contract import PhloCommand
@@ -149,6 +151,7 @@ def list_cmd(show_all: bool, output_json: bool, backend_name: str | None):
             inline_services,
             package_services,
             available_services,
+            enabled_services,
             disabled_services,
             running_containers,
             runtime_available,
@@ -240,7 +243,7 @@ def _emit_services_json(
         running_count=sum(1 for svc in payload if svc["running"]),
         disabled_count=sum(1 for svc in payload if svc["disabled"]),
     )
-    click.echo(
+    show.raw(
         json_envelope(
             data=payload,
             warnings=warnings,
@@ -255,54 +258,35 @@ def _emit_services_text(
     inline_services: list[ServiceDefinition],
     package_services: list[ServiceDefinition],
     available_services: dict[str, ServiceDefinition],
+    enabled_services: set[str],
     disabled_services: set[str],
     running_containers: dict[str, dict[str, str]],
     runtime_available: bool,
     warnings: list[str],
 ) -> None:
-    name_width = max(
-        [
-            18,
-            *(len(svc.name) for svc in visible_services),
-            *(len(name) for name in disabled_services),
-        ]
-    )
     for warning in warnings:
-        click.echo(f"Warning: {warning}", err=True)
-    if package_services or disabled_services:
-        click.echo("\nPackage Services (installed):")
-        displayed = set()
-        for svc in visible_services:
-            click.echo(
-                _format_service_line(
-                    svc, name_width, disabled_services, running_containers, runtime_available
-                )
-            )
-            displayed.add(svc.name)
-        for name in sorted(disabled_services):
-            if name not in displayed and name in available_services:
-                click.echo(
-                    _format_service_line(
-                        available_services[name],
-                        name_width,
-                        disabled_services,
-                        running_containers,
-                        runtime_available,
-                    )
-                )
-    if inline_services:
-        click.echo("\nCustom Services (phlo.yaml):")
-        for svc in sorted(inline_services, key=lambda item: item.name):
-            click.echo(
-                _format_service_line(
-                    svc,
-                    name_width,
-                    disabled_services,
-                    running_containers,
-                    runtime_available,
-                    "(inline)",
-                )
-            )
+        show.warning(warning)
+    listed = {svc.name: svc for svc in visible_services}
+    for name in sorted(disabled_services & available_services.keys()):
+        listed.setdefault(name, available_services[name])
+    # The generated stack says what the project has; without one, its settings do.
+    added = set(load_compose_service_names(Path.cwd() / ".phlo" / "docker-compose.yml")) or (
+        _with_what_they_need(
+            enabled_services | {name for name, svc in listed.items() if svc.default}, listed
+        )
+    )
+    added |= {svc.name for svc in inline_services} | running_containers.keys()
+    listed |= {svc.name: svc for svc in sorted(inline_services, key=lambda item: item.name)}
+    show.table(
+        ["Service", "Status", "Port", "What it is"],
+        [
+            _service_row(svc, added, disabled_services, running_containers, runtime_available)
+            for svc in sorted(listed.values(), key=lambda svc: svc.name not in added)
+            # One that only prepares another and ends is no news.
+            if svc.compose.get("restart") != "no" or svc.name in running_containers
+        ],
+        empty="No services here yet. `phlo services tools` lists what you can add.",
+    )
     logger.info(
         "services_list_completed",
         available_count=len(available_services),
@@ -310,34 +294,39 @@ def _emit_services_text(
         running_count=len(running_containers),
         disabled_count=len(disabled_services),
     )
-    click.echo("")
     if warnings:
         raise click.exceptions.Exit(1)
 
 
-def _format_service_line(
+def _with_what_they_need(names: set[str], services: dict[str, ServiceDefinition]) -> set[str]:
+    """The services with these names, and those they depend on."""
+    found: set[str] = set()
+    more = set(names)
+    while more:
+        found |= more
+        needed = {need for name in more if name in services for need in services[name].depends_on}
+        more = needed - found
+    return found
+
+
+def _service_row(
     svc: ServiceDefinition,
-    name_width: int,
+    added: set[str],
     disabled_services: set[str],
     running_containers: dict[str, dict[str, str]],
     runtime_available: bool,
-    custom_status: str | None = None,
-) -> str:
+) -> list[str]:
+    port = ""
     if svc.name in disabled_services:
-        status_marker, status, ports, suffix = "✗", "Disabled", "", "(disabled in phlo.yaml)"
+        status = f"{show.mark('·')} off in phlo.yaml"
     elif svc.name in running_containers:
         container = running_containers[svc.name]
-        state = container.get("status", "")
-        status_marker = "✓" if state == "running" else "✗"
-        status = "Running" if state == "running" else state.title() or "Unknown"
-        external_port = _external_port_for_container(
+        state = container.get("status") or "unknown"
+        status = f"{show.mark('✓' if state == 'running' else '✗')} {state}"
+        port = _external_port_for_container(
             container.get("ports", ""), _first_declared_container_port(svc)
         )
-        ports, suffix = (f":{external_port}" if external_port else ""), ""
     else:
-        status_marker, status = " ", "Stopped" if runtime_available else "Unknown"
-        ports, suffix = "", ""
-    if custom_status:
-        suffix = custom_status
-    description = f"{svc.description} {suffix}".strip()
-    return f"  {status_marker} {svc.name:<{name_width}} {status:<10} {ports:<7} {description}"
+        absent = "not running" if svc.name in added else "not added"
+        status = f"{show.mark('·')} {absent if runtime_available else 'unknown'}"
+    return [svc.name, status, port, svc.description]

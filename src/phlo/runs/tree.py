@@ -404,6 +404,15 @@ class Cause:
         """Plain-data form for ``--json``."""
         return dict(self.__dict__)
 
+    def words(self) -> list[str]:
+        """The error, and in a line of its own why a retry was no use."""
+        said, _, refused = self.message.partition(" (not retried: ")
+        kind = f"{self.error_type}: " if self.error_type else ""
+        # phlo's own errors name themselves, some with their code: "PhloConfigError (PHLO-005): ".
+        named = kind and said.startswith((kind, f"{self.error_type} ("))
+        lines = [said if named else f"{kind}{said}"]
+        return [*lines, f"not retried: {refused.removesuffix(')')}"] if refused else lines
+
 
 # -- building ------------------------------------------------------------------
 
@@ -771,7 +780,9 @@ def _span_ms(start: str, end: str) -> float | None:
 # -- cause ---------------------------------------------------------------------
 
 
-_ORCHESTRATOR_FAILURE = "Failure"  # dagster.Failure
+_NOT_RETRIED = "NonRetryableRunError"
+# What orchestrators raise around the words of a failure: dagster.Failure, and phlo-dbos's own.
+_ORCHESTRATOR_FAILURES = {"Failure", "StepFailed", "GroupFailed"}
 
 
 def _error_text(node: Node) -> tuple[str | None, str]:
@@ -784,10 +795,15 @@ def _error_text(node: Node) -> tuple[str | None, str]:
     if error_type and message.startswith(f"{error_type}: "):
         # A message that already names its type (a step failure's description).
         message = message[len(f"{error_type}: ") :]
-    if error_type == _ORCHESTRATOR_FAILURE and message:
+    if error_type in _ORCHESTRATOR_FAILURES and message:
         # The orchestrator's wrapper says only that the step failed; its
         # message names the error itself.
         error_type = None
+    if error_type == _NOT_RETRIED:
+        # phlo's wrapper names the error itself in front of its message.
+        named, parted, said = message.partition(": ")
+        if parted and named.isidentifier():
+            error_type, message = named, said
     return (str(error_type) if error_type else None), message
 
 

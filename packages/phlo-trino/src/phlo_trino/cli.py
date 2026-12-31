@@ -26,6 +26,7 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project
 from phlo.cli.commands.services.utils import (
@@ -185,7 +186,7 @@ def trino_query(
         raise click.ClickException(f"Query timed out after {timeout_seconds} seconds.") from exc
 
     if result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)
 
 
 @click.group(name="preview")
@@ -211,6 +212,7 @@ def preview_provision(config_file: Path, output: Path, project_root: Path | None
         raise click.ClickException(
             "Preview provisioning failed. Check the schema, private input permissions, CA, exact catalogue refs and new output directory."
         ) from exc
-    click.echo(
-        f"Generated preview configuration in {output}. Deployment enforcement remains unverified."
+    show.done(
+        "Wrote the settings of a query preview",
+        [("Folder", output), ("Checked", "Not yet: nothing was started")],
     )

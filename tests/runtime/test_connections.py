@@ -266,7 +266,7 @@ def test_cli_test_local_reports_reachable_and_unreachable(project: Path) -> None
     configure(project, {"warehouse": {"type": "fake", "host": "h", "token": "t"}})
     result = CliRunner().invoke(connections_group, ["test", "warehouse", "--local"])
     assert result.exit_code == 0
-    assert result.output.strip() == "warehouse: reachable: fake h"
+    assert result.output.strip() == "✓ warehouse can be reached  fake h"
 
     clear_capabilities("connection_type")
     install(FakeType(fail_probe=OSError("refused")))

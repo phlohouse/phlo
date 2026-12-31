@@ -71,7 +71,7 @@ def test_resume_builds_only_the_days_that_failed(run, orchestrator, tmp_path: Pa
     result = run("dlt_orders", "--partitions", ", ".join(DAYS))
 
     assert result.exit_code == 1
-    assert "1 of 3 day(s) are still to build" in result.output
+    assert "1 of 3 days are still to build" in result.output
     assert json.loads((tmp_path / STATE_FILE).read_text())["remaining_partitions"] == [DAYS[1]]
 
     orchestrator.failing = set()

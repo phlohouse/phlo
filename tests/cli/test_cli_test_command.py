@@ -67,7 +67,7 @@ def test_phlo_test_treats_empty_fresh_suite_as_success(monkeypatch, tmp_path) ->
     result = CliRunner().invoke(cli, ["test"])
 
     assert result.exit_code == 0
-    assert "No tests were collected" in result.output
+    assert "This project has no tests yet" in result.output
 
 
 def test_phlo_test_json_failure_carries_pytests_own_diagnosis(monkeypatch, tmp_path) -> None:

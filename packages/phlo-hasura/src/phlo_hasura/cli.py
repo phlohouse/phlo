@@ -22,6 +22,7 @@ Example:
 """
 
 import click
+from phlo.cli import show
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 
@@ -45,12 +46,16 @@ def _log_error_and_raise(exception: Exception, log_context: dict, error_msg: str
     ) from exception
 
 
-def _fail_if_partial(what: str, results: dict) -> None:
-    """Exit 1 when any item failed, so a partial run is not reported as a success."""
-    failed = sum(1 for ok in results.values() if not ok)
-    if failed:
-        click.echo(f"{failed} of {len(results)} {what} could not be configured", err=True)
+def _say(did: str, noun: str, results: dict[str, bool], *, where: str = "") -> None:
+    """Say what Hasura has now, and exit 1 when it refused some of it."""
+    refused = [name for name, ok in results.items() if not ok]
+    if refused:
+        show.failed(
+            f"Hasura refused {len(refused)} of {show.count(len(results), noun)}",
+            [("Refused", "\n".join(refused))],
+        )
         raise SystemExit(1)
+    show.done(f"{did} {show.count(len(results), noun)}{where}")
 
 
 def _by_name(results: dict[tuple[str, str], bool]) -> dict[str, bool]:
@@ -68,7 +73,7 @@ def _echo_item_results(summary: dict, results: dict) -> None:
     failed = sorted(name for name, ok in flat.items() if not ok)
     echo_json({**summary, "configured": not failed, "results": flat, "failed": failed})
     if failed:
-        click.echo(f"{len(failed)} of {len(flat)} items could not be configured", err=True)
+        show.raw(f"{len(failed)} of {len(flat)} items could not be configured", err=True)
         raise SystemExit(1)
 
 
@@ -129,11 +134,10 @@ def track(schema: str, exclude: tuple, verbose: bool, output_json: bool) -> None
 
         if output_json:
             echo_json({"schema": schema, "tracked": tracked, "total": total, "tables": results})
-        else:
-            if verbose:
-                click.echo()
-            click.echo(f"Tracked {tracked}/{total} tables")
-        _fail_if_partial("tables", results)
+            if tracked < total:
+                raise SystemExit(1)
+            return
+        _say("Tracked", "table", results, where=f" of {schema}")
 
     except Exception as e:
         _log_error_and_raise(
@@ -181,11 +185,10 @@ def relationships(schema: str, verbose: bool, output_json: bool) -> None:
                     "relationships": _by_name(results),
                 }
             )
-        else:
-            if verbose:
-                click.echo()
-            click.echo(f"Created {successful}/{total} relationships")
-        _fail_if_partial("relationships", results)
+            if successful < total:
+                raise SystemExit(1)
+            return
+        _say("Created", "relationship", _by_name(results), where=f" of {schema}")
 
     except Exception as e:
         _log_error_and_raise(
@@ -233,11 +236,10 @@ def permissions(schema: str, verbose: bool, output_json: bool) -> None:
                     "permissions": _by_name(results),
                 }
             )
-        else:
-            if verbose:
-                click.echo()
-            click.echo(f"Created {successful}/{total} permissions")
-        _fail_if_partial("permissions", results)
+            if successful < total:
+                raise SystemExit(1)
+            return
+        _say("Created", "permission", _by_name(results), where=f" of {schema}")
 
     except Exception as e:
         _log_error_and_raise(
@@ -274,11 +276,12 @@ def auto_setup(schema: str, verbose: bool, output_json: bool) -> None:
         if output_json:
             _echo_item_results({"schema": schema}, results)
         else:
-            for kind, items in results.items():
-                done = sum(1 for ok in items.values() if ok)
-                click.echo(f"{kind.capitalize()}: {done}/{len(items)} configured in {schema}")
-            for kind, items in results.items():
-                _fail_if_partial(kind, items)
+            flat = {
+                f"{kind}: {key if isinstance(key, str) else '.'.join(map(str, key))}": bool(ok)
+                for kind, items in results.items()
+                for key, ok in items.items()
+            }
+            _say("Set up", "item", flat, where=f" of {schema}")
     except Exception as e:
         _log_error_and_raise(
             e,
@@ -309,7 +312,7 @@ def export(output: str, output_json: bool) -> None:
         if output_json:
             echo_json({"exported_to": output})
             return
-        click.echo(f"Metadata exported to {output}")
+        show.done("Wrote Hasura's metadata", [("File", output)])
     except Exception as e:
         _log_error_and_raise(e, {"output_path": output}, "could not export Hasura metadata")
 
@@ -336,7 +339,7 @@ def apply_meta(input: str, output_json: bool) -> None:
         if output_json:
             echo_json({"applied_from": input})
             return
-        click.echo(f"Metadata applied from {input}")
+        show.done("Gave Hasura its metadata", [("File", input)])
     except Exception as e:
         _log_error_and_raise(e, {"input_path": input}, "could not apply Hasura metadata")
 
@@ -359,15 +362,11 @@ def status(output_json: bool) -> None:
             echo_json({"tracked": {name: sorted(tables) for name, tables in tracked.items()}})
             return
 
-        click.echo("Tracked tables by schema:")
-        click.echo()
-
-        for schema in sorted(tracked.keys()):
-            tables = tracked[schema]
-            click.echo(f"  {schema}: {len(tables)} tables")
-            for table in sorted(tables):
-                click.echo(f"    - {table}")
-
+        show.table(
+            ("Table", "Schema"),
+            [(table, schema) for schema in sorted(tracked) for table in sorted(tracked[schema])],
+            empty="Hasura tracks no tables yet.",
+        )
     except Exception as e:
         _log_error_and_raise(e, {}, "could not read Hasura status")
 
@@ -400,11 +399,7 @@ def sync_permissions(config: str, output_json: bool) -> None:
             for kind, items in results.items()
             for (table, role), ok in items.items()
         }
-        for name, ok in flat.items():
-            if not ok:
-                click.echo(f"Not set: {name}", err=True)
-        click.echo(f"Set {sum(flat.values())}/{len(flat)} permissions")
-        _fail_if_partial("permissions", flat)
+        _say("Set", "permission", flat)
     except Exception as e:
         _log_error_and_raise(
             e,
