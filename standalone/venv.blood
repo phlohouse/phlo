@@ -2,7 +2,10 @@
 /// no space and no time, and uv can add to it or take away from it like any other.
 namespace phlo.venv
 
-pub fn make(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+/// How many links are made at once.
+const TASKS: u64 = 4
+
+pub fn make(store: str, root: str) needs { std.sys.Fs, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let text = std.sys.Fs.read_text("$store/files.txt") catch { _ => fail phlo.Stop { why: "$store is damaged. Delete that folder and try again." } }
     let p = phlo.pack.read(text, 0) catch { _ => fail phlo.Stop { why: "$store is damaged. Delete that folder and try again." } }
     let python = "$store/python/bin/python3"
@@ -17,26 +20,35 @@ pub fn make(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.s
     let made: Set<str> = Set.new()
     let tag = "cpython-${minor.replace(".", "")}"
     let own: Set<str> = Set.new()
+    let pairs: Vec<(str, str)> = []
     for c in p.chunks {
         for f in c.files {
             if f.path.starts_with("site/") {
                 phlo.pack.folder(packages, f.path[5..], mut made)?
-                link("$store/${f.path}", "$packages/${f.path[5..]}")?
-                if f.path.ends_with(".py") {
-                    let ready = compiled(f.path, tag)
-                    if std.sys.Fs.exists("$store/$ready")? {
-                        phlo.pack.folder(packages, ready[5..], mut made)?
-                        link("$store/$ready", "$packages/${ready[5..]}")?
-                    }
+                pairs.push(("$store/${f.path}", "$packages/${f.path[5..]}"))
+                if !f.path.ends_with(".py") { continue }
+                let ready = compiled(f.path, tag)
+                if std.sys.Fs.exists("$store/$ready")? {
+                    phlo.pack.folder(packages, ready[5..], mut made)?
+                    pairs.push(("$store/$ready", "$packages/${ready[5..]}"))
                 }
             } else if f.path.starts_with("project/") {
                 phlo.pack.folder("$root/.phlo", f.path[8..], mut own)?
-                link("$store/${f.path}", "$root/.phlo/${f.path[8..]}")?
+                pairs.push(("$store/${f.path}", "$root/.phlo/${f.path[8..]}"))
             } else if f.path.starts_with("programs/") {
-                link("$store/${f.path}", "$env/bin/${f.path[9..]}")?
+                pairs.push(("$store/${f.path}", "$env/bin/${f.path[9..]}"))
             }
         }
     }
+    let done: Result<Vec<u64>, std.sys.IoError> = std.tasks.all_n(TASKS, TASKS) { i => try {
+        let at = i
+        while at < pairs.len() {
+            link(pairs[at].0, pairs[at].1)?
+            at += TASKS
+        }
+        i
+    } }
+    let _ = done?
     for l in p.links {
         if l.path.starts_with("site/") {
             phlo.pack.folder(packages, l.path[5..], mut made)?
