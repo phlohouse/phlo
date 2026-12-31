@@ -70,24 +70,22 @@ def test_release_refreshes_example_locks_for_unpublished_versions(tmp_path: Path
 
 
 def test_release_scripts_run_without_phlo_installed(tmp_path: Path) -> None:
-    """ReleaseX runs them with the runner's own Python, in a clone, before anything is installed."""
+    """ReleaseX runs them with the runner's own Python, before anything is installed."""
     transformers = tomllib.loads((ROOT / "relx.toml").read_text())["release"]["transformers"]
     # Locking the examples needs a package index, and has a test of its own above.
     offline = [item for item in transformers if item["name"] != "refresh-example-locks"]
     assert len(offline) == len(transformers) - 1
-    clone = tmp_path / "clone"
     tracked = subprocess.run(
-        ["git", "ls-files", "-z", "*.py", "*.toml", "*.md", "*.json"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    for name in filter(None, tracked.split("\0")):
-        if (ROOT / name).is_file():
-            (clone / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / name, clone / name)
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split("\0")
     for item in offline:
+        # Only what relx.toml says the script reads is there, so that list stays complete.
+        clone = tmp_path / item["name"]
+        for name in filter(None, tracked):
+            read = any(fnmatch.fnmatchcase(name, pattern) for pattern in item["inputs"])
+            if read and (ROOT / name).is_file():
+                (clone / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, clone / name)
         interpreter, *arguments = item["command"]
         assert interpreter == "python3"
         # Without site-packages there is nothing but Python itself.
