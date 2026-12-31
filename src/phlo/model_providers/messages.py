@@ -38,6 +38,15 @@ _MOST_PAUSES = 5
 # What a thought and a call grow by, as each event brings a piece of them.
 _GROWS = {"text_delta": "text", "thinking_delta": "thinking", "signature_delta": "signature"}
 
+# Ways to stop that leave nothing to use. It always says how it stopped, unless it was cut short.
+_NO_ANSWER = {
+    None: "The connection to the model broke off.",
+    "model_context_window_exceeded": "This is more than the model can read at once. "
+    "Start a new chat, or ask for less.",
+    "refusal": "The model does not want to answer this.",
+    "schema_enforcement_failed": "The model's answer did not have the form that was asked for.",
+}
+
 
 @dataclass
 class _Said:
@@ -145,16 +154,8 @@ class Messages:
                 wrote = usage.get("output_tokens", wrote)
                 # Pages from the web are read after it started, so they only count here.
                 read = max(read or 0, _read(usage))
-        if stopped is None:
-            raise ModelUnavailable("The connection to the model broke off.")
-        if stopped == "model_context_window_exceeded":
-            raise ModelUnavailable(
-                "This is more than the model can read at once. Start a new chat, or ask for less."
-            )
-        if stopped == "refusal":
-            raise ModelUnavailable("The model does not want to answer this.")
-        if stopped == "schema_enforcement_failed":
-            raise ModelUnavailable("The model's answer did not have the form that was asked for.")
+        if why := _NO_ANSWER.get(stopped):
+            raise ModelUnavailable(why)
         for index, block in blocks.items():
             if block["type"] in {"tool_use", "server_tool_use"} and (
                 index in partial or "input" not in block
