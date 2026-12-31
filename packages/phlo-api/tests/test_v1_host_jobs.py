@@ -200,6 +200,9 @@ def test_alerts_say_where_they_go_without_the_secret(root):
     )
     job.state, job.result = "done", {"label": "slack (https://hooks.slack.com)"}
     store.keep(root, job)
+    # Turned on in Observatory after that, which has no address.
+    here = {"id": "b" * 32, "details": {"place": "observatory"}, "result": {"label": "Observatory"}}
+    store.keep(root, job.model_copy(update=here | {"asked_at": now + timedelta(seconds=1)}))
     on = {**off, "on": True, "to": "slack (https://hooks.slack.com)", "away": True}
     assert client.get("/api/v1/alerts").json() == on
     file.write_text("name: demo\nalerts: [observatory, '${ALERTS_URL}']\n")

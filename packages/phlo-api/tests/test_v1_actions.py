@@ -8,6 +8,7 @@ import sys
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from unittest.mock import AsyncMock
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from phlo.capabilities.alerts import AlertField
 from phlo.hostjobs import store as host_store
 from phlo.hostjobs.kinds import KINDS
 from security_test_support import authenticated_client, client_that_stays
@@ -160,7 +162,8 @@ def test_every_action_says_what_it_is_and_takes() -> None:
     for action in listed.catalogue(app).values():
         assert action.title and action.does and action.area, action.name
         assert action.schema["type"] == "object", action.name
-        assert set(action.secrets) <= action.takes, action.name
+        assert action.secret_names <= action.takes, action.name
+        assert all(one.help for one in action.secrets), f"{action.name}: say what to fill in"
         if action.secrets or action.name in SIGNED_ACTIONS:
             assert not may_be_auto(action), action.name
 
@@ -567,13 +570,99 @@ def test_a_secret_goes_to_the_job_and_is_kept_nowhere(root: Path, admin: TestCli
     refused = _ask(admin, _step("secrets.set", name="KEY", value="hunter2"))
     assert "the person gives that" in refused.text
     request = _ask(admin, _step("secrets.set", name="KEY")).json()
-    assert request["steps"][0]["secrets"] == ["value"]
+    [value] = request["steps"][0]["secrets"]
+    assert (value["name"], value["label"], value["required"]) == ("value", "Password or key", True)
     assert _decide(admin, request).status_code == 422
     _decide(admin, request, secrets={"value": "hunter2"})
     assert _finish(root, "secrets.set")["value"] == "hunter2"
     assert _until(admin, request, "done", "failed")["state"] == "done"
     for path in (root / kept.FOLDER).iterdir():
         assert b"hunter2" not in path.read_bytes()
+
+
+def _places(root: Path, state: Any = "done") -> None:
+    """What the helper saw when it looked at where alerts can go."""
+    email = [
+        AlertField("server", "Mail server"),
+        AlertField("port", "Port", kind="port", default="587"),
+        AlertField("password", "Password", kind="password", required=False),
+    ]
+    places = [
+        {"name": "observatory", "label": "Here in Observatory", "fields": []},
+        {"name": "email", "label": "Email", "fields": [asdict(one) for one in email]},
+    ]
+    job = host_store.Job(
+        id="a" * 32,
+        kind="alerts.look",
+        details={},
+        asked_by="x",
+        asked_at=datetime.now(UTC),
+        finished_at=datetime.now(UTC),
+        state=state,
+        said=None if state == "done" else "It broke.",
+        result={"places": places},
+        version="1",
+    )
+    host_store.keep(root, job)
+
+
+def test_alerts_in_observatory_ask_the_person_for_nothing(root: Path, admin: TestClient) -> None:
+    _places(root)
+    request = _ask(admin, _step("alerts.on", place="observatory")).json()
+    [step] = request["steps"]
+    assert step["secrets"] == []
+    assert [one["after"] for one in step["changes"]] == ["Here in Observatory"]
+    assert _decide(admin, request).status_code == 202
+    _finish(root, "alerts.on")
+    done = _until(admin, request, "done", "failed")
+    # The address, if there is one too, stays when this is undone.
+    assert (done["state"], done["way_back"]) == ("done", ["Stop showing alerts in Observatory"])
+
+
+def test_a_place_for_alerts_names_what_it_needs(root: Path, admin: TestClient) -> None:
+    _places(root)
+    request = _ask(admin, _step("alerts.on", place="email")).json()
+    needs = {one["name"]: one["label"] for one in request["steps"][0]["secrets"]}
+    assert needs == {
+        "values.server": "Mail server",
+        "values.port": "Port",
+        "values.password": "Password",
+    }
+    refused = _decide(admin, request, secrets={"values.password": "hunter2"})
+    assert (refused.status_code, "first: Mail server." in refused.text) == (422, True)
+    filled = {"values.server": " mail.shop ", "values.password": "hunter2"}
+    assert _decide(admin, request, secrets=filled).status_code == 202
+    values = json.loads(_finish(root, "alerts.on")["values"])
+    assert values == {"server": "mail.shop", "port": "587", "password": "hunter2"}
+    done = _until(admin, request, "done", "failed")
+    assert done["way_back"] == ["Stop sending alerts to the address"]
+
+
+@pytest.mark.parametrize(
+    ("state", "why"), [("done", "There is: observatory, email."), ("failed", "It broke.")]
+)
+def test_a_place_that_is_not_there_is_refused(
+    root: Path, admin: TestClient, state: Any, why: str
+) -> None:
+    _places(root, state)
+    refused = _ask(admin, _step("alerts.on", place="pigeon"))
+    assert (refused.status_code, why in refused.text) == (422, True)
+
+
+def test_a_request_that_an_earlier_phlo_kept_can_be_read(root: Path) -> None:
+    store = kept.RequestStore(root)
+    store.add(_kept(), None)
+    record = _kept().model_dump(mode="json")
+    record["steps"][0] |= {"secrets": ["access_key", "token"], "optional": ["token"]}
+    with store._open() as db:
+        db.execute("UPDATE requests SET record = ?", (json.dumps(record),))
+    found = store.find("r1")
+    assert found is not None
+    [step] = found.steps
+    assert [(one.label, one.required) for one in step.secrets] == [
+        ("Access key", True),
+        ("Token", False),
+    ]
 
 
 def test_what_was_approved_ahead_says_so_and_does_not_stop(admin: TestClient) -> None:
@@ -719,7 +808,7 @@ def _kept(state: Any = "pending", asked_at: datetime | None = None, **more: Any)
 def test_a_key_that_the_project_has_already_is_optional(root: Path, admin: TestClient) -> None:
     request = _ask(admin, _step("assistant.use.company", company="openai", model="m")).json()
     step = request["steps"][0]
-    assert (step["secrets"], step["optional"]) == (["key"], ["key"])
+    assert [(one["name"], one["required"]) for one in step["secrets"]] == [("key", False)]
     assert _decide(admin, request, secrets={"key": ""}).status_code == 202
     assert _finish(root, "assistant.use.company").get("key") is None
 

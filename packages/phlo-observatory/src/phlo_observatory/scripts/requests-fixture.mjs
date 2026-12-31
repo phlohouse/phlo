@@ -13,7 +13,6 @@ const step = (action, title, more = {}) => ({
   ends: false,
   sign_with: null,
   secrets: [],
-  optional: [],
   changes: [],
   foretold: null,
   state: 'waiting',
@@ -102,7 +101,18 @@ const asked = () => [
       target: 'SHOP_API_KEY',
       area: 'Access',
       arguments: { name: 'SHOP_API_KEY' },
-      secrets: ['value'],
+      secrets: [
+        {
+          name: 'value',
+          label: 'Password or key',
+          kind: 'password',
+          required: true,
+          default: '',
+          placeholder: '',
+          help: 'phlo keeps it with the project’s secrets, under the name above.',
+          help_url: null,
+        },
+      ],
     }),
   ]),
   request(

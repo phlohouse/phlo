@@ -2,7 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { aboutThePage, orNotFound, phloApi, query } from './client'
-import { inEnv, jobSchema } from './host'
+import { askedFieldSchema, inEnv, jobSchema } from './host'
 
 const requestStateSchema = z.enum([
   'pending',
@@ -62,9 +62,7 @@ const stepSchema = stepInShortSchema.extend({
   /** The words to sign it with, when it needs a signature. */
   sign_with: z.string().nullable(),
   /** What only the person can give, such as a password. */
-  secrets: z.array(z.string()),
-  /** Those of them that it can do without. */
-  optional: z.array(z.string()),
+  secrets: z.array(askedFieldSchema),
   changes: z.array(
     z.object({
       label: z.string(),

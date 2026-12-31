@@ -3,23 +3,18 @@ import * as React from 'react'
 import { useRouter } from '@tanstack/react-router'
 import { CommandLine } from '@/components/activity/command-line'
 import { DesktopChoice } from '@/components/notifications/desktop'
+import { AskedFields } from '@/components/host/asked-fields'
 import { HostChangeDialog } from '@/components/host/change-dialog'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Said } from '@/components/ui/notice'
 import { Select } from '@/components/ui/select'
-import { isPlaceFilledIn, valuesFor } from '@/lib/alert-places'
+import { areFilledIn, valuesFor } from '@/lib/asked-fields'
 import { getAlertPlaces } from '@/lib/data/api/host'
 import { readAgain, useRead } from '@/lib/use-read'
 import type { HostChange } from '@/components/host/change-dialog'
-import type { AlertValues } from '@/lib/alert-places'
-import type {
-  AlertField,
-  AlertPlace,
-  AlertPlacesLook,
-  Alerts,
-} from '@/lib/data/api/host'
+import type { FieldValues } from '@/lib/asked-fields'
+import type { AlertPlace, AlertPlacesLook, Alerts } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
 import type { Read } from '@/lib/use-read'
 
@@ -48,7 +43,7 @@ const showHere: HostChange = {
 
 const sendThem = (
   place?: AlertPlace,
-  values: AlertValues = {},
+  values: FieldValues = {},
 ): HostChange => ({
   kind: 'alerts.on',
   details: place ? { place: place.name, values: JSON.stringify(values) } : {},
@@ -226,9 +221,9 @@ export function AlertsDialog({
   const [before] = React.useState(alerts)
   const { look, offered } = useOffered(env, does === 'on', before)
   const [picked, setPicked] = React.useState<string>()
-  const [typed, setTyped] = React.useState<AlertValues>({})
+  const [typed, setTyped] = React.useState<FieldValues>({})
   const place = offered?.find(({ name }) => name === picked) ?? offered?.[0]
-  const values = place ? valuesFor(place, typed) : {}
+  const values = place ? valuesFor(place.fields, typed) : {}
   const change =
     does !== 'on'
       ? others[does]
@@ -241,7 +236,8 @@ export function AlertsDialog({
       change={change}
       helperRuns={helperRuns}
       ready={
-        does !== 'on' || (place !== undefined && isPlaceFilledIn(place, values))
+        does !== 'on' ||
+        (place !== undefined && areFilledIn(place.fields, values))
       }
       onClose={onClose}
       onDone={() => {
@@ -273,11 +269,13 @@ export function AlertsDialog({
 function Nowhere({ look }: { look: Read<AlertPlacesLook | null> }) {
   if (look.value?.result)
     return (
-      <Said>
-        Nothing that is installed can send alerts there. More packages are
-        listed by:
+      <div className="flex flex-col gap-1.5">
+        <Said>
+          Nothing that is installed can send alerts there. More packages are
+          listed by:
+        </Said>
         <CommandLine command="phlo packages search alerting" />
-      </Said>
+      </div>
     )
   const problem = look.error ?? look.value?.said
   return problem ? (
@@ -298,7 +296,7 @@ function Where({
   env: Env
   offered: Array<AlertPlace>
   place: AlertPlace
-  values: AlertValues
+  values: FieldValues
   onPick: (name: string) => void
   onType: (name: string, value: string) => void
 }) {
@@ -314,64 +312,13 @@ function Where({
         />
       </Field>
       {place.name === HERE ? <DesktopChoice env={env} /> : null}
-      <div className="grid gap-3 @min-[40rem]/page:grid-cols-2">
-        {place.fields.map((field) => (
-          <OneField
-            key={`${place.name} ${field.name}`}
-            field={field}
-            // Short ones stand beside each other.
-            wide={
-              ['link', 'emails'].includes(field.kind) ||
-              place.fields.length === 1
-            }
-            value={values[field.name]}
-            onChange={(value) => onType(field.name, value)}
-          />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-const inputs: Record<AlertField['kind'], React.ComponentProps<typeof Input>> = {
-  text: { autoComplete: 'off' },
-  link: { type: 'url', autoComplete: 'off' },
-  emails: { type: 'email', multiple: true, autoComplete: 'email' },
-  port: { inputMode: 'numeric' },
-  password: { type: 'password', autoComplete: 'new-password' },
-}
-
-function OneField({
-  field,
-  wide,
-  value,
-  onChange,
-}: {
-  field: AlertField
-  wide: boolean
-  value: string
-  onChange: (value: string) => void
-}) {
-  const { label, kind, required, placeholder, help, help_url: page } = field
-  return (
-    <Field className={wide ? '@min-[40rem]/page:col-span-2' : undefined}>
-      <FieldLabel optional={!required}>{label}</FieldLabel>
-      <Input
-        {...inputs[kind]}
-        placeholder={placeholder}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
+      <AskedFields
+        // Another place starts with fields of its own.
+        key={place.name}
+        fields={place.fields}
+        values={values}
+        onType={onType}
       />
-      {help || page ? (
-        <FieldDescription>
-          {help}{' '}
-          {page ? (
-            <a href={page} target="_blank" rel="noreferrer">
-              How to get it
-            </a>
-          ) : null}
-        </FieldDescription>
-      ) : null}
-    </Field>
+    </div>
   )
 }
