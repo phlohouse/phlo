@@ -5287,7 +5287,7 @@ Supports `--json`.
 
 ## `phlo semantic validate`
 
-Check every definition and that each metric compiles.
+Check every definition, that each metric compiles, and the graphs chosen for Home.
 
 ```console
 phlo semantic validate [OPTIONS]

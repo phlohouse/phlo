@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { activity } from '@/lib/activity.fixture'
+import { graphView } from '@/lib/home-graphs.fixture'
 import { forgetReads } from '@/lib/use-read'
 import { problem } from '@/lib/problem.fixture'
 import { listed, page } from '@/lib/table.fixture'
@@ -13,6 +14,7 @@ import { Route as ServicesRoute } from './_app/services'
 import type * as React from 'react'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { HostServices } from '@/lib/data/api/host'
+import type { HomeGraphView } from '@/lib/data/api/home-graphs'
 
 const state = vi.hoisted(
   (): {
@@ -39,7 +41,7 @@ vi.mock('@tanstack/react-router', async (original) => ({
   ),
 }))
 const read = vi.hoisted(() => ({
-  getSemanticByDay: vi.fn(),
+  getHomeGraphs: vi.fn(),
   getTables: vi.fn(),
   getActivityRuns: vi.fn(),
   getAlerts: vi.fn(),
@@ -53,8 +55,8 @@ vi.mock('@/lib/data/api/activity', async (original) => ({
   getActivityLogs: () =>
     Promise.resolve({ entries: [], file_lines: ['first', 'second'] }),
 }))
-vi.mock('@/lib/data/api/semantic', () => ({
-  getSemanticByDay: read.getSemanticByDay,
+vi.mock('@/lib/data/api/home-graphs', () => ({
+  getHomeGraphs: read.getHomeGraphs,
 }))
 vi.mock('@/lib/data/api/tables', async (original) => ({
   ...(await original()),
@@ -129,37 +131,31 @@ const load = (rows: number, checks_failed = 0) => ({
   checks_passed: 3,
   checks_failed,
 })
-const metric = (name: string, values: Array<number>, said?: string) => ({
-  name,
-  label: name,
-  description: null,
-  days: values.map((value, index) => ({ day: `2026-12-2${index}`, value })),
-  said: said ?? null,
-})
-const byDay = (metrics: Array<ReturnType<typeof metric>>, total = 6) => ({
+const metric = (name: string, values: Array<number>, said?: string) =>
+  graphView(
+    name,
+    {},
+    {
+      by_day: values.map((value, index) => ({
+        day: `2026-12-2${index}`,
+        value,
+      })),
+      said: said ?? null,
+    },
+  )
+const cities = [
+  { name: 'Leeds', value: 30.5 },
+  { name: 'York', value: 20 },
+  { name: 'Hull', value: 10 },
+]
+const graphs = (...shown: Array<HomeGraphView>) => ({
   found: {
-    env: 'prod',
-    total,
+    chosen: false,
+    revision: 'now',
+    total: 6,
     today: '2026-12-25',
     counted_at: '2026-12-25T06:00:00Z',
-    metrics,
-    splits: metrics.length
-      ? [
-          {
-            metric: 'Revenue',
-            label: 'Revenue',
-            dimension: 'customers__city',
-            dimension_label: null,
-            since: '2026-12-15',
-            until: '2026-12-21',
-            parts: [
-              { name: 'Leeds', value: 30.5 },
-              { name: 'York', value: 20 },
-              { name: 'Hull', value: 10 },
-            ],
-          },
-        ]
-      : [],
+    graphs: shown,
   },
 })
 
@@ -171,11 +167,12 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }))
-  read.getSemanticByDay.mockResolvedValue(
-    byDay([
+  read.getHomeGraphs.mockResolvedValue(
+    graphs(
       metric('Revenue', [100.5, 50.25]),
       metric('Orders', [], 'There is no such column.'),
-    ]),
+      graphView('Revenue', { by: 'customers__city' }, { parts: cities }),
+    ),
   )
   read.getTables.mockResolvedValue(
     page({
@@ -312,7 +309,9 @@ describe('Home', () => {
     expect(screen.getByText('Down 50% on the day before')).toBeTruthy()
     expect(screen.getByText(/There is no such column/)).toBeTruthy()
     expect(screen.getByRole('link', { name: 'All 6' })).toBeTruthy()
-    expect(screen.getByRole('list', { name: 'Revenue by city' })).toBeTruthy()
+    expect(
+      screen.getByRole('list', { name: 'Revenue by city, 7 days' }),
+    ).toBeTruthy()
     const loads = await screen.findByRole('table', { name: 'What was loaded' })
     expect(
       [...loads.querySelectorAll('tbody tr')].map((row) => row.textContent),
@@ -410,7 +409,7 @@ describe('Home', () => {
 
   it('leaves the metrics out for someone who may not query', async () => {
     state.search = { env: 'prod', pick: 'day' }
-    read.getSemanticByDay.mockResolvedValue({ found: null })
+    read.getHomeGraphs.mockResolvedValue({ found: null })
     show(HomeRoute)
     await screen.findByRole('table', { name: 'What was loaded' })
     expect(screen.queryByText('Your metrics')).toBeNull()

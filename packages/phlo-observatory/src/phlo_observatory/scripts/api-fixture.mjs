@@ -9,7 +9,7 @@ import { modelAnswers } from './models-fixture.mjs'
 import { packageAnswer } from './packages-fixture.mjs'
 import { peopleAnswers } from './people-fixture.mjs'
 import { requestAnswers } from './requests-fixture.mjs'
-import { semanticByDay } from './semantic-fixture.mjs'
+import { homeGraphs } from './semantic-fixture.mjs'
 import { terminalAnswers } from './terminal-fixture.mjs'
 import { tableAnswer } from './tables-fixture.mjs'
 
@@ -1216,7 +1216,7 @@ export function startApiFixture({
           },
         ],
       },
-      '/api/v1/semantic/by-day': semanticByDay(env),
+      '/api/v1/home/graphs': homeGraphs(env),
       '/api/v1/alerts': {
         on: false,
         to: null,

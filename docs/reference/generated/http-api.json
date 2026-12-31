@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 374,
+  "endpoint_count": 376,
   "endpoints": [
     {
       "deprecated": false,
@@ -1633,6 +1633,39 @@
       "summary": "V1 File Table Set Aside",
       "tags": [
         "v1 file tables"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "The graphs on Home with their numbers: the project's choice, or what phlo picks.",
+      "method": "GET",
+      "operation_id": "v1_home_graphs_api_v1_home_graphs_get",
+      "path": "/api/v1/home/graphs",
+      "summary": "V1 Home Graphs",
+      "tags": [
+        "v1 home"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Choose the graphs on Home for everyone in the project, or leave the choice to phlo.",
+      "method": "POST",
+      "operation_id": "v1_home_graphs_save_api_v1_home_graphs_post",
+      "path": "/api/v1/home/graphs",
+      "summary": "V1 Home Graphs Save",
+      "tags": [
+        "v1 home"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "One graph with its numbers, to look at before it goes on Home.",
+      "method": "POST",
+      "operation_id": "v1_home_graph_try_api_v1_home_graphs_try_post",
+      "path": "/api/v1/home/graphs/try",
+      "summary": "V1 Home Graph Try",
+      "tags": [
+        "v1 home"
       ]
     },
     {
@@ -3405,17 +3438,6 @@
       "operation_id": "v1_semantic_catalog_api_v1_semantic_get",
       "path": "/api/v1/semantic",
       "summary": "V1 Semantic Catalog",
-      "tags": [
-        "v1 semantic layer"
-      ]
-    },
-    {
-      "deprecated": false,
-      "description": "The project's first metrics for each of the last days, and the first of them split up.",
-      "method": "GET",
-      "operation_id": "v1_semantic_by_day_api_v1_semantic_by_day_get",
-      "path": "/api/v1/semantic/by-day",
-      "summary": "V1 Semantic By Day",
       "tags": [
         "v1 semantic layer"
       ]

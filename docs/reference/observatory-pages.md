@@ -12,7 +12,7 @@ What [needs someone](../guides/keep-track-of-a-problem.md) now: loads that faile
 
 **The last 24 hours**, at the top of the list, opens the rest:
 
-- **Your metrics**: the first four [metrics](../guides/define-metrics.md) that have a date, for each of the last 28 days. The first of them is also split up over 7 days. phlo counts them once after a load and keeps the answer until the next one.
+- **Your metrics**: graphs of your [metrics](../guides/define-metrics.md), by day and split up. phlo picks some for you. With **Choose graphs**, you can [choose your own](../guides/define-metrics.md#choose-the-graphs-on-home) for everyone. phlo counts them once after a load and keeps the answer until the next one.
 - **What was loaded**: the newest loads, with their rows and checks. A load with less than half the rows of the smallest earlier one, or one and a half times the largest, comes first.
 - **Latest runs**, and how full the lakehouse's computer is. A wide screen shows these beside a problem too.
 

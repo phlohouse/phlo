@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (374)
+## Endpoints (376)
 
 ### action-availability
 
@@ -292,6 +292,14 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /health` | Say whether the API is running. |
+
+### home
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/home/graphs` | The graphs on Home with their numbers: the project's choice, or what phlo picks. |
+| `POST /api/v1/home/graphs` | Choose the graphs on Home for everyone in the project, or leave the choice to phlo. |
+| `POST /api/v1/home/graphs/try` | One graph with its numbers, to look at before it goes on Home. |
 
 ### host-health
 
@@ -634,7 +642,6 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `GET /api/v1/semantic` | The project's semantic models, metrics and the dimensions each metric can use. |
-| `GET /api/v1/semantic/by-day` | The project's first metrics for each of the last days, and the first of them split up. |
 | `POST /api/v1/semantic/compile` | The SQL a semantic query becomes on the engine, without running it. |
 | `POST /api/v1/semantic/descriptions` | Say what semantic models, their parts and metrics are. |
 | `POST /api/v1/semantic/metrics` | Keep new metrics for a table as a change, to look at before it goes live. |

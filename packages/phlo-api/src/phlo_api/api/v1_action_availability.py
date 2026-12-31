@@ -56,6 +56,7 @@ _WORDS = {
     "v1_semantic_descriptions_save",
     "v1_job_describe",
     "v1_semantic_metrics_add",
+    "v1_home_graphs_save",
 }
 _CSV = {
     "v1_csv_upload",

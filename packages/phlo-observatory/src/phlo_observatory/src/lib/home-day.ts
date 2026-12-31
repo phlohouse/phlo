@@ -1,10 +1,10 @@
 /** Works out what Home says about the last day: the metrics, and how much each load brought. */
 import { day } from './time'
 import { number } from './words'
-import type { SemanticByDay } from './data/api/semantic'
+import type { HomeGraphView } from './data/api/home-graphs'
 import type { ListedTable } from './data/api/tables'
 
-type DailyMetric = SemanticByDay['metrics'][number]
+type Days = HomeGraphView['by_day']
 
 /** "14 Mar", with the year when it is not this one. The day is a date, so it has no time zone. */
 export const dayWords = (at: string, today: string) =>
@@ -13,7 +13,11 @@ export const dayWords = (at: string, today: string) =>
     : `${day(at, 'UTC')} ${at.slice(0, 4)}`
 
 /** How to write a metric's numbers, the same for each of its days. */
-export function metricWords({ days }: Pick<DailyMetric, 'days'>) {
+export function metricWords({
+  days,
+}: {
+  days: Array<Pick<Days[number], 'value'>>
+}) {
   const known = days.flatMap(({ value }) => (value === null ? [] : [value]))
   const most = Math.max(...known.map(Math.abs), 0)
   const whole = known.every(Number.isInteger)
@@ -26,7 +30,7 @@ export function metricWords({ days }: Pick<DailyMetric, 'days'>) {
 }
 
 /** "Down 37% on the day before". Nothing when there is no such day, or this one is not over. */
-export function changeWords(days: DailyMetric['days'], today: string) {
+export function changeWords(days: Days, today: string) {
   const [before, last] = days.slice(-2)
   if (last?.day === today) return 'So far today'
   if (!before?.value || !last || last.value === null) return ''
