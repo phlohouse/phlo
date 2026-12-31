@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -42,26 +43,28 @@ def _due(clock: Clock, start: datetime, end: datetime) -> list[tuple[str, dateti
 
 def test_the_first_look_for_an_update_does_not_wait_for_its_time(root: Path) -> None:
     begun = _due(Clock(root), NOON, NOON + timedelta(days=1))
-    # Some minutes after the start, and then at seven.
+    # Some minutes after the start, and then at seven. Old data is deleted in between.
     assert begun == [
         ("updates", NOON + timedelta(minutes=5)),
+        ("old-data", datetime(2027, 1, 1, 3, 17, tzinfo=UTC)),
         ("updates", datetime(2027, 1, 1, 7, 0, tzinfo=UTC)),
     ]
 
 
 def test_a_new_schedule_starts_with_its_next_time(root: Path) -> None:
-    _settings(root, "timezone: Europe/Paris\nupkeep: {updates: never}\n")
+    _settings(root, "timezone: Europe/Paris\nupkeep: {updates: never, old_data: never}\n")
     clock = Clock(root)
     assert _due(clock, NOON, NOON + timedelta(minutes=10)) == []
     _settings(
-        root, "timezone: Europe/Paris\nupkeep: {updates: never}\nbackup: {schedule: 0 2 * * *}\n"
+        root,
+        "timezone: Europe/Paris\nupkeep: {updates: never, old_data: never}\nbackup: {schedule: 0 2 * * *}\n",
     )
     begun = _due(clock, NOON + timedelta(minutes=11), NOON + timedelta(days=1))
     assert begun == [("backups", datetime(2027, 1, 1, 1, 0, tzinfo=UTC))]
 
 
 def test_what_was_missed_runs_once_some_minutes_after_phlo_is_back(root: Path) -> None:
-    _settings(root, "upkeep: {updates: never}\nbackup: {schedule: 0 2 * * *}\n")
+    _settings(root, "upkeep: {updates: never, old_data: never}\nbackup: {schedule: 0 2 * * *}\n")
     _due(Clock(root), NOON, NOON + timedelta(minutes=1))
     back = NOON + timedelta(days=3)
     begun = _due(Clock(root), back, back + timedelta(hours=1))
@@ -69,7 +72,7 @@ def test_what_was_missed_runs_once_some_minutes_after_phlo_is_back(root: Path) -
 
 
 def test_a_computer_that_slept_gets_the_same_minutes(root: Path) -> None:
-    _settings(root, "upkeep: {updates: never}\nbackup: {schedule: 0 2 * * *}\n")
+    _settings(root, "upkeep: {updates: never, old_data: never}\nbackup: {schedule: 0 2 * * *}\n")
     clock = Clock(root)
     _due(clock, NOON, NOON + timedelta(minutes=10))
     awake = NOON + timedelta(days=1)
@@ -90,7 +93,8 @@ def test_what_someone_asked_for_after_its_time_is_not_done_again(root: Path) -> 
     )
     clock.finished(asked)
     begun = _due(clock, NOON, NOON + timedelta(days=1))
-    assert begun == [("updates", datetime(2027, 1, 1, 7, 0, tzinfo=UTC))]
+    assert begun[-1] == ("updates", datetime(2027, 1, 1, 7, 0, tzinfo=UTC))
+    assert len(begun) == 2
 
 
 def test_a_broken_phlo_yaml_waits_for_its_next_version(root: Path) -> None:
@@ -103,11 +107,84 @@ def test_a_broken_phlo_yaml_waits_for_its_next_version(root: Path) -> None:
 
 def test_a_machine_of_phlo_host_makes_the_backups_itself(root: Path) -> None:
     machine = "host: {provider: fly, name: shed, region: cdg, size: shared-cpu-1x}\n"
-    _settings(root, f"{machine}upkeep: {{updates: never}}\nbackup: {{schedule: 0 2 * * *}}\n")
+    _settings(
+        root,
+        f"{machine}upkeep: {{updates: never, old_data: never}}\nbackup: {{schedule: 0 2 * * *}}\n",
+    )
     assert _due(Clock(root), NOON, NOON + timedelta(days=2)) == []
     backups = upkeep.overview(root, NOON)["jobs"][1]
-    assert backups["elsewhere"] == "The machine shed makes them."
+    assert backups["elsewhere"] == "The machine shed does it."
     assert upkeep.is_wanted(root) is False
+
+
+def test_that_machine_tidies_as_soon_as_it_is_awake(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    machine = "host: {provider: fly, name: shed, region: cdg, size: shared-cpu-1x}\n"
+    _settings(root, f"{machine}upkeep: {{updates: never}}\nschedules: {{tidy: 0 4 * * *}}\n")
+    assert _due(Clock(root), NOON, NOON + timedelta(days=2)) == []
+    monkeypatch.setattr(upkeep, "on_host", lambda _root: True)
+    _due(Clock(root), NOON, NOON + timedelta(minutes=2))
+    awake = NOON + timedelta(days=1)
+    begun = _due(Clock(root), awake, awake + timedelta(minutes=2))
+    assert begun == [("tidy", awake), ("old-data", awake)]
+
+
+@pytest.mark.parametrize(
+    ("name", "result", "says"),
+    [
+        ("tidy", {"tables": []}, "There are no tables yet."),
+        (
+            "tidy",
+            {"tables": [{"files_before": 24, "files_after": 1}]},
+            "1 table looked at, 23 files fewer.",
+        ),
+        (
+            "old-data",
+            {"tables": [], "rows": 0},
+            "No table says how long it keeps its rows, so nothing is deleted.",
+        ),
+        (
+            "old-data",
+            {"tables": [{}, {}], "rows": 1200},
+            "1,200 rows deleted, in 2 tables with a limit.",
+        ),
+    ],
+)
+def test_it_says_what_the_tables_lost(name: str, result: dict[str, Any], says: str) -> None:
+    assert upkeep.find_job(name).outcome(result) == says
+
+
+def test_an_alert_tells_when_old_data_could_not_be_deleted(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    told = threading.Event()
+    sent: list[Any] = []
+
+    def deliver(events: list[Any], _root: Path) -> None:
+        sent.extend(events)
+        told.set()
+
+    monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda _root: True)
+    monkeypatch.setattr("phlo.alerts.deliver", deliver)
+    done = store.Job(
+        id="b" * 32,
+        kind="retention.run",
+        details={},
+        asked_by="dana",
+        asked_at=NOON,
+        started_at=NOON,
+        state="failed",
+        said="raw.orders: the disk is full",
+    )
+    clock = Clock(root)
+    # Who asked for it sees that it failed.
+    clock.finished(done)
+    clock.finished(done.model_copy(update={"asked_by": upkeep.ASKED_BY}))
+    assert told.wait(10)
+    assert [(event.kind, event.message) for event in sent] == [
+        ("upkeep_failed", "raw.orders: the disk is full")
+    ]
 
 
 # -- through the helper
@@ -179,7 +256,7 @@ def test_the_helper_does_it_and_every_page_can_tell(fake: Path) -> None:
 def test_it_waits_for_what_must_run_alone_and_can_be_stopped_first(
     fake: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _settings(fake, "upkeep: {updates: never}\nbackup: {schedule: '* * * * *'}\n")
+    _settings(fake, "upkeep: {updates: never, old_data: never}\nbackup: {schedule: '* * * * *'}\n")
     (fake / "hold").touch()
     helper = Helper(fake)
     store.ask(fake, "services.restart", {"services": ["trino"]}, "dana")

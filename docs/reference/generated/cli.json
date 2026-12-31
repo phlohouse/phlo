@@ -18550,13 +18550,29 @@
           "name": "tables",
           "nargs": -1,
           "options": [],
-          "required": true,
+          "required": false,
           "type": "text"
         },
         {
-          "default": 7,
+          "default": false,
           "envvar": null,
-          "help": "Delete versions of the table that are older than this.",
+          "help": "Every table of the lakehouse.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "every",
+          "nargs": 1,
+          "options": [
+            "--all"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "help": "Delete versions of the table that are older than this. Without it, as many days as schedules.tidy in phlo.yaml says, or 7.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -21307,7 +21323,7 @@
         "json": false
       },
       "command": "phlo upkeep",
-      "description": "What phlo does by itself: look for updates, make backups.",
+      "description": "What phlo does by itself: look for updates, make backups, tidy tables, delete old data.",
       "kind": "group",
       "package": "phlo",
       "parameters": [

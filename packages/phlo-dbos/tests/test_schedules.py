@@ -17,7 +17,6 @@ from phlo_dbos.schedules import Schedules, stopped_cursor, watch_job
 @pytest.fixture(autouse=True)
 def _no_platform_jobs(monkeypatch):
     monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: False)
-    monkeypatch.setattr("phlo.retention.collect_policies", list)
 
 
 def _at(hour: int, minute: int = 0) -> datetime:
@@ -235,18 +234,6 @@ def test_alerts_turned_on_and_off_count_without_a_restart(shop, monkeypatch):
     assert looked[-1] == {}
 
 
-def test_retention_runs_once_a_day(shop, monkeypatch):
-    ran = []
-    monkeypatch.setattr("phlo.retention.collect_policies", lambda: ["policy"])
-    monkeypatch.setattr(module, "enforce_retention", lambda: ran.append(1))
-    schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
-    for moment in (_at(1), _at(3, 16), _at(3, 17), _at(3, 18), _at(9)):
-        schedules.tick(moment)
-        if "retention" in schedules._jobs:
-            schedules._jobs["retention"].join()
-    assert ran == [1]
-
-
 def _built(launch) -> list[tuple[str, str | None]]:
     return [
         (key, unit["partition"])
@@ -365,22 +352,17 @@ def test_a_staged_launch_is_made_for_each_missed_day(shop, asset, monkeypatch):
     ]
 
 
-def test_tidying_and_the_heartbeat_run_when_asked_for(shop, asset, tmp_path, monkeypatch):
-    (tmp_path / "phlo.yaml").write_text(
-        "schedules: {heartbeat: 'https://hc.example/x', tidy: 0 4 * * *}\n"
-    )
+def test_the_heartbeat_runs_when_asked_for(shop, asset, tmp_path, monkeypatch):
+    (tmp_path / "phlo.yaml").write_text("schedules: {heartbeat: 'https://hc.example/x'}\n")
     monkeypatch.chdir(tmp_path)
     did = []
     monkeypatch.setattr(module, "send_heartbeat", lambda: did.append("heartbeat"))
-    monkeypatch.setattr(module, "tidy_tables", lambda: did.append("tidy"))
     shop.add(asset("a"))
     schedules = Schedules(shop.project, shop.store, shop.locks, lambda _line: None)
-    assert schedules.describe() == ["tidying tables: 0 4 * * * (UTC)", "heartbeat: every 5 minutes"]
+    assert schedules.describe() == ["heartbeat: every 5 minutes"]
     schedules.tick(_at(3))
     schedules._jobs["heartbeat"].join()
-    schedules.tick(_at(5))
-    schedules._jobs["tidying"].join()
-    assert did == ["heartbeat", "tidy"]
+    assert did == ["heartbeat"]
 
 
 def test_a_schedule_that_never_comes_is_refused_on_load(shop, asset):

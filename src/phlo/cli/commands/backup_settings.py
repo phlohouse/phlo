@@ -27,6 +27,19 @@ def set_upkeep_setting(key: str, value: Any) -> None:
     _set("upkeep", UpkeepConfig, key, value)
 
 
+def set_tidy_time(expression: str | None) -> None:
+    """When every table is tidied, in ``schedules.tidy``. How long versions stay is left alone."""
+    from phlo.config_schema import SchedulesConfig
+
+    now = SchedulesConfig.model_validate(
+        read_project_document(Path.cwd()).get("schedules") or {}
+    ).tidy
+    value: Any = expression
+    if expression and now and "keep_days" in now.model_fields_set:
+        value = {"cron": expression, "keep_days": now.keep_days}
+    _set("schedules", SchedulesConfig, "tidy", value)
+
+
 def _set(name: str, model: type[BaseModel], key: str, value: Any) -> None:
     root = Path.cwd()
     try:

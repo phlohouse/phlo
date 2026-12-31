@@ -1,4 +1,4 @@
-"""Decide what is due: cron schedules, watched sources, alerts, retention and publishing.
+"""Decide what is due: cron schedules, watched sources, alerts and publishing.
 
 Each decision writes its launch to the run database first and its cursor
 second. A launch's id is derived from what caused it (the cron slot, the
@@ -39,12 +39,9 @@ from phlo.orchestrators.asset_selection import resolve_selection
 from phlo.orchestrators.partition_windows import scheduled_partition_key
 from phlo.orchestrators.platform_jobs import (
     HEARTBEAT_SECONDS,
-    enforce_retention,
     freshness_events,
     heartbeat_enabled,
     send_heartbeat,
-    tidy_cron,
-    tidy_tables,
 )
 
 from phlo_dbos import reporting, wap
@@ -58,7 +55,6 @@ logger = get_logger(__name__)
 _NAMESPACE = uuid.UUID("0d5d9d46-0f2e-4bb6-8a0e-3a5f0c1f7a52")
 ALERTS_SECONDS = 60.0
 # Daily, off the hour so it does not queue behind midnight ingestion runs.
-RETENTION_CRON = "17 3 * * *"
 # Launches publish themselves; this catches approvals and launches whose process died.
 PUBLISH_SECONDS = 15.0
 WAP_CLEANUP_CRON = "7 * * * *"
@@ -107,20 +103,16 @@ class Schedules:
     _next_poll: dict[str, float] = field(default_factory=dict)
     _jobs: dict[str, threading.Thread] = field(default_factory=dict)
     _next_alerts: float = 0.0
-    _retention: bool = False
     _wap: bool = False
     _next_publish: float = 0.0
     _heartbeat: bool = False
     _next_heartbeat: float = 0.0
-    _tidy: str | None = None
     # When this worker began, so runs that were due before get their time from here.
     _awake_since: datetime = field(default_factory=lambda: datetime.now(UTC))
     # Whose clock the crons go by.
     _zone: ZoneInfo = field(default_factory=project_timezone)
 
     def __post_init__(self) -> None:
-        from phlo.retention import collect_policies
-
         assets = list(self.project.assets.values())
         runnable = {spec.key for unit in self.project.units for spec in unit}
         for spec in assets:
@@ -143,10 +135,8 @@ class Schedules:
                         "asset phlo can run in this project."
                     )
                 self._watches[spec.key] = resolve_selection(",".join(selected), assets)
-        self._retention = bool(collect_policies())
         self._wap = wap.enabled()
         self._heartbeat = heartbeat_enabled()
-        self._tidy = tidy_cron()
         self._forget_old_schedules()
 
     def _forget_old_schedules(self) -> None:
@@ -173,10 +163,6 @@ class Schedules:
         lines += [f"watch {key}: {', '.join(keys)}" for key, keys in sorted(self._watches.items())]
         if alerts_enabled():
             lines.append("alerts: every minute")
-        if self._retention:
-            lines.append(f"retention: {RETENTION_CRON} ({self._zone.key})")
-        if self._tidy:
-            lines.append(f"tidying tables: {self._tidy} ({self._zone.key})")
         if self._heartbeat:
             lines.append(f"heartbeat: every {HEARTBEAT_SECONDS / 60:g} minutes")
         if self._wap:
@@ -203,14 +189,6 @@ class Schedules:
         if time.monotonic() >= self._next_alerts:
             self._next_alerts = time.monotonic() + ALERTS_SECONDS
             self._tick_alerts()
-        if self._retention:
-            slot = self._due_slot("retention", cron.parse(RETENTION_CRON), moment)
-            if slot is not None and self._start_job("retention", enforce_retention):
-                self.store.set_cursor("retention", slot)
-        if self._tidy:
-            slot = self._due_slot("tidy", cron.parse(self._tidy), moment)
-            if slot is not None and self._start_job("tidying", tidy_tables):
-                self.store.set_cursor("tidy", slot)
         if self._heartbeat and time.monotonic() >= self._next_heartbeat:
             self._next_heartbeat = time.monotonic() + HEARTBEAT_SECONDS
             self._start_job("heartbeat", send_heartbeat)

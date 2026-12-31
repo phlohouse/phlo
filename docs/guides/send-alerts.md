@@ -96,7 +96,7 @@ alerts:
   events: [run_failed, check_failed, backup_failed, service_unhealthy, computer_low]
 ```
 
-All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `problem_reported`, `backup_failed`, `service_unhealthy` and `computer_low`. Without `events` you get all of them. `observatory` stands for the list behind the bell. A change to `events`, or adding or removing `observatory` under `to`, takes effect at once. After you add an address that uses a secret, run `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
+All the events are `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `problem_reported`, `backup_failed`, `upkeep_failed` (tidying tables or deleting old data did not work), `service_unhealthy` and `computer_low`. Without `events` you get all of them. `observatory` stands for the list behind the bell. A change to `events`, or adding or removing `observatory` under `to`, takes effect at once. After you add an address that uses a secret, run `uv run phlo services init` and `uv run phlo services restart`. A late table is sent as `check_failed`, and so is a file that does not come.
 
 ## Loads of an unusual size
 

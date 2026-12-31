@@ -775,7 +775,7 @@ def _state(state: str | None) -> str:
     return f"{show.mark(symbol)} {state or 'never run'}"
 
 
-@click.command(cls=PhloCommand, help="Run the project's schedules, watches, alerts and retention.")
+@click.command(cls=PhloCommand, help="Run the project's schedules, watches and alerts.")
 def worker() -> None:
     """Stay running and start what is due; restarts itself when the pipelines change.
 

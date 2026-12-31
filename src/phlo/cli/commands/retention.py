@@ -134,10 +134,19 @@ def run_local(dry_run: bool, output_json: bool) -> int:
         else:
             show.failed(str(exc))
         return 1
-    failed = any(table["status"] == "error" for table in report["tables"])
+    failed = [
+        f"{table['table']}: {table.get('detail') or 'its old rows could not be deleted'}"
+        for table in report["tables"]
+        if table["status"] == "error"
+    ]
     if output_json:
         show.raw(
-            json_envelope(data=report, warnings=warnings, status="error" if failed else "success")
+            json_envelope(
+                data=report,
+                errors=failed,
+                warnings=warnings,
+                status="error" if failed else "success",
+            )
         )
     else:
         for warning in warnings:

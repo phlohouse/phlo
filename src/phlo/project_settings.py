@@ -39,6 +39,7 @@ _ALERT_TITLES: dict[AlertEventKind, tuple[str, str]] = {
     ),
     "approval_waiting": ("A change is waiting for approval", ""),
     "backup_failed": ("A backup fails", ""),
+    "upkeep_failed": ("phlo cannot tidy the tables or delete old data", ""),
     "service_unhealthy": ("A service stops, and when it is back", ""),
     "computer_low": ("The computer runs out of memory or disk, and when it is fine again", ""),
 }

@@ -1,11 +1,13 @@
 # See what phlo does by itself
 
-Besides the loads and models that you schedule, phlo has a few small jobs of its own. It looks for a newer version of itself, and it makes backups if you want them. These jobs have their own page and never show up under **Runs**.
+Besides the loads and models that you schedule, phlo has a few small jobs of its own. It looks for a newer version of itself, deletes rows that a table no longer keeps, and makes backups and tidies tables if you want that. These jobs have their own page and never show up under **Runs**.
 
 | Job | What it does | By default |
 | --- | --- | --- |
 | `updates` | Looks for a newer phlo. It never installs one. | On, every day at 07:00 |
 | `backups` | Makes a backup, checks it and deletes the ones that are too old. | Off |
+| `tidy` | [Tidies every table](maintain-a-table.md#tidy-on-a-schedule): joins small files and deletes old versions. | Off |
+| `old-data` | Deletes the rows that are [older than their table keeps them](retain-data.md). A table without `retention` keeps everything. | On, every day at 03:17 |
 
 ## In Observatory
 
@@ -18,6 +20,7 @@ You do not have to look there every day. Home and the menu tell you when there i
 ```bash
 uv run phlo upkeep                                  # what there is, and how it went
 uv run phlo upkeep set backups --at "0 2 * * *"     # every night at 02:00
+uv run phlo upkeep set tidy                         # its usual time, Sunday at 04:00
 uv run phlo upkeep set updates --off
 uv run phlo upkeep run updates                      # now
 ```
@@ -34,17 +37,22 @@ backup:
   schedule: "0 2 * * *"
 upkeep:
   updates: "0 7 * * 1"     # or never
+  old_data: "17 3 * * *"   # or never
+schedules:
+  tidy: "0 4 * * 0"
 ```
 
 You do not have to restart anything after a change.
 
 ## When a job does not run
 
-- **phlo has to be running.** Its helper, a small program on the computer that runs the services, does these jobs. `uv run phlo services start` starts it. In a project without the API, this happens only if backups are on. You can also start it with `uv run phlo helper start`.
+- **phlo has to be running.** Its helper, a small program on the computer that runs the services, does these jobs. `uv run phlo services start` starts it. You can also start it with `uv run phlo helper start`.
 - **The computer was off or asleep.** A job that was missed runs once, a few minutes after phlo is back.
-- **Another change is in progress.** A backup waits until an upgrade or another change to the services is finished.
-- **You turned the helper off.** With `helper: false` in `phlo.yaml`, phlo does none of these jobs. You can still run `phlo backup run` from a scheduler of your own.
-- **The project runs on Fly.io with `phlo host`.** The machine there makes the backups, and it wakes up to make them. Your own computer then makes none.
+- **Another change is in progress.** These jobs wait until an upgrade or another change to the services is finished.
+- **You turned the helper off.** With `helper: false` in `phlo.yaml`, phlo does none of these jobs. You can still run `phlo backup run`, `phlo storage tidy --all` and `phlo retention run` from a scheduler of your own.
+- **The project runs on Fly.io with `phlo host`.** The machine there makes the backups, tidies the tables and deletes old data. Your own computer then does none of that. The machine wakes up for backups only. It does the other two the next time it is awake.
+
+If a job does not work, [an alert](send-alerts.md) can tell you: `backup_failed` for backups, and `upkeep_failed` for tidying and old data.
 
 ## What the update check sends
 

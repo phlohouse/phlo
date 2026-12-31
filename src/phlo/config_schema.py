@@ -671,7 +671,16 @@ class UpkeepConfig(BaseModel):
         ),
     )
 
-    @field_validator("updates")
+    old_data: str = Field(
+        default="17 3 * * *",
+        description=(
+            "When phlo deletes the rows that are older than a table says it keeps them, with "
+            "`retention`. A table that says nothing keeps all of its rows. `never` keeps phlo from "
+            "deleting any by itself."
+        ),
+    )
+
+    @field_validator("updates", "old_data")
     @classmethod
     def _checked(cls, value: str) -> str:
         return value if value == NEVER else (_cron_expression(value) or NEVER)
@@ -769,6 +778,7 @@ AlertEventKind = Literal[
     "load_unusual",
     "approval_waiting",
     "backup_failed",
+    "upkeep_failed",
     "service_unhealthy",
     "computer_low",
 ]
@@ -779,6 +789,7 @@ _ALERT_EVENT_KINDS: tuple[AlertEventKind, ...] = (
     "load_unusual",
     "approval_waiting",
     "backup_failed",
+    "upkeep_failed",
     "service_unhealthy",
     "computer_low",
 )

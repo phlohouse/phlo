@@ -27,6 +27,7 @@ AlertKind = Literal[
     "load_unusual",
     "approval_waiting",
     "backup_failed",
+    "upkeep_failed",
     "service_unhealthy",
     "service_recovered",
     "computer_low",
@@ -44,6 +45,7 @@ ALERT_KINDS: tuple[str, ...] = (
     "load_unusual",
     "approval_waiting",
     "backup_failed",
+    "upkeep_failed",
     "service_unhealthy",
     "computer_low",
 )

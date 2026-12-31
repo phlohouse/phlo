@@ -1,4 +1,4 @@
-"""phlo's own jobs and their times: looking for a newer phlo, and backups.
+"""phlo's own jobs and their times: updates, backups, tidying tables and deleting old data.
 
 The helper on the host has the clock (:class:`Clock`). It is there on every stack and goes
 on while a backup stops the services, so these jobs are never among the runs of the
@@ -10,6 +10,7 @@ A job whose time came while phlo was off runs once, some minutes after phlo is b
 from __future__ import annotations
 
 import contextlib
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -55,6 +56,8 @@ class UpkeepJob:
     outcome: Callable[[dict[str, Any]], str | None]
     # The first time does not wait for the clock.
     soon: bool = False
+    # Whether the places of ``alerts`` hear when it fails. A backup tells them itself.
+    alerts: bool = False
 
 
 def _updates(config: ProjectConfig) -> str | None:
@@ -76,6 +79,26 @@ def _backed_up(result: dict[str, Any]) -> str | None:
     )
 
 
+def _tidied(result: dict[str, Any]) -> str | None:
+    tables = result.get("tables") or []
+    if not tables:
+        return "There are no tables yet."
+    files = sum(one["files_before"] - (one["files_after"] or 0) for one in tables)
+    return f"{_count(len(tables), 'table')} looked at, {_count(max(files, 0), 'file')} fewer."
+
+
+def _deleted(result: dict[str, Any]) -> str | None:
+    tables = result.get("tables") or []
+    if not tables:
+        return "No table says how long it keeps its rows, so nothing is deleted."
+    rows = _count(result.get("rows") or 0, "row")
+    return f"{rows} deleted, in {_count(len(tables), 'table')} with a limit."
+
+
+def _count(number: int, what: str) -> str:
+    return f"{number:,} {what}{'' if number == 1 else 's'}"
+
+
 JOBS: tuple[UpkeepJob, ...] = (
     UpkeepJob(
         "updates",
@@ -95,6 +118,27 @@ JOBS: tuple[UpkeepJob, ...] = (
         lambda config: config.backup.schedule,
         "0 2 * * *",
         _backed_up,
+    ),
+    UpkeepJob(
+        "tidy",
+        "Tidy the tables",
+        "Joins the small files of every table and deletes its old versions.",
+        "storage.tidy.all",
+        lambda config: config.schedules.tidy.cron if config.schedules.tidy else None,
+        "0 4 * * 0",
+        _tidied,
+        alerts=True,
+    ),
+    UpkeepJob(
+        "old-data",
+        "Delete old data",
+        "Deletes the rows that are older than their table says it keeps them. "
+        "A table without a limit keeps all of its rows.",
+        "retention.run",
+        lambda config: None if config.upkeep.old_data == NEVER else config.upkeep.old_data,
+        "17 3 * * *",
+        _deleted,
+        alerts=True,
     ),
 )
 
@@ -139,10 +183,11 @@ def done_elsewhere(root: Path, config: ProjectConfig, job: UpkeepJob) -> str | N
     """Why this computer leaves a job alone although it has a time."""
     if config.host is None:
         return None
-    if job.name == "backups":
-        return f"The machine {config.host.name} makes them."
-    if on_host(root):
-        return "This machine runs the phlo that was deployed to it."
+    if job.name == "updates":
+        return "This machine runs the phlo that was deployed to it." if on_host(root) else None
+    # What keeps the machine awake makes its backups, since they stop this helper's services.
+    if job.name == "backups" or not on_host(root):
+        return f"The machine {config.host.name} does it."
     return None
 
 
@@ -161,7 +206,8 @@ class Clock:
         if before is not None and timedelta(0) <= now - before < _EVERY:
             return []
         if before is None or not timedelta(0) <= now - before < _SLEPT:
-            self._settled_at = now + _SETTLE
+            # A machine that wakes for its loads is asleep again before long.
+            self._settled_at = now + (timedelta(0) if on_host(self.root) else _SETTLE)
             before = now
         self._looked_at = now
         try:
@@ -218,6 +264,9 @@ class Clock:
             version=found.version,
         )
         self._write()
+        if job.alerts and done.state == "failed" and done.asked_by == ASKED_BY:
+            # The places can take long to answer, and the helper has more to do.
+            threading.Thread(target=_tell, args=(self.root, job, done), name="upkeep-alert").start()
 
     def _write(self) -> None:
         try:
@@ -226,13 +275,29 @@ class Clock:
             logger.warning("upkeep_not_written", exc_info=True)
 
 
+def _tell(root: Path, job: UpkeepJob, done: store.Job) -> None:
+    from phlo.alerts import AlertEvent, alerts_enabled, deliver
+
+    event = AlertEvent(
+        kind="upkeep_failed",
+        key=f"upkeep:{done.id}",
+        title=f"{job.title}: it did not work",
+        message=done.said or "phlo upkeep says more.",
+    )
+    try:
+        if alerts_enabled(root):
+            deliver([event], root)
+    except Exception:  # reason: an alert that cannot go out must not hide what it is about
+        logger.warning("upkeep_alert_not_sent", job=job.name, exc_info=True)
+
+
 # -- for pages and commands ------------------------------------------------------------
 
 
 def is_wanted(root: Path) -> bool:
-    """Whether a project without Observatory needs the helper too, to do these jobs."""
+    """Whether there is any job for the helper to do by itself."""
     config = project_model_now(root)
-    return config.backup.schedule is not None and config.host is None
+    return any(job.cron(config) and not done_elsewhere(root, config, job) for job in JOBS)
 
 
 def overview(root: Path, now: datetime | None = None) -> dict[str, Any]:

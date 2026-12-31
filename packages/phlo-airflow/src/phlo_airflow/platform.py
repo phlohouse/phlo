@@ -1,4 +1,4 @@
-"""phlo's own scheduled jobs on Airflow: alerts, freshness and retention.
+"""phlo's own scheduled jobs on Airflow: alerts, freshness and publishing.
 
 On Dagster these are sensors and jobs in the daemon. Here each is a DAG that
 exists only when the project opts in, exactly as there:
@@ -7,10 +7,6 @@ exists only when the project opts in, exactly as there:
   what installed alert sources report (held approvals, service health) and a
   ``check_failed`` alert for each asset past its ``freshness`` window or its
   scheduled time;
-* ``phlo_platform_retention`` (with any ``retention`` policy): daily, deletes
-  rows past each table's window through the table store that can;
-* ``phlo_platform_tidy`` (with ``schedules.tidy``): joins every table's small
-  files and deletes its old versions;
 * ``phlo_platform_heartbeat`` (with ``schedules.heartbeat``): every 5 minutes,
   tells an outside service that schedules run;
 * ``phlo_platform_wap`` (with ``wap.enabled``): every minute, publishes staged
@@ -31,12 +27,9 @@ from phlo.capabilities.specs import AssetSpec
 from phlo.logging import get_logger
 from phlo.orchestrators.platform_jobs import (
     HEARTBEAT_SECONDS,
-    enforce_retention,
     freshness_events,
     heartbeat_enabled,
     send_heartbeat,
-    tidy_cron,
-    tidy_tables,
 )
 
 from phlo_airflow import alerting, naming
@@ -45,10 +38,6 @@ logger = get_logger(__name__)
 
 ALERTS_DAG = naming.platform_dag_id("alerts")
 HEARTBEAT_DAG = naming.platform_dag_id("heartbeat")
-TIDY_DAG = naming.platform_dag_id("tidy")
-RETENTION_DAG = naming.platform_dag_id("retention")
-# Daily, off the hour so it does not queue behind midnight ingestion runs.
-RETENTION_CRON = "17 3 * * *"
 WAP_DAG = naming.platform_dag_id("wap")
 WAP_CLEANUP_DAG = naming.platform_dag_id("wap_cleanup")
 _WAP_CURSOR_VARIABLE = "phlo_wap_promotion_cursor"
@@ -196,10 +185,8 @@ def platform_dags(assets: list[AssetSpec], dag_ids: Collection[str] | None = Non
 
     from airflow.providers.standard.operators.python import PythonOperator
     from phlo.alerts import alerts_enabled
-    from phlo.retention import collect_policies
 
     from phlo_airflow import wap
-    from phlo_airflow.timetables import cron_timetable
 
     dags: list[Any] = []
     if alerts_enabled():
@@ -211,32 +198,6 @@ def platform_dags(assets: list[AssetSpec], dag_ids: Collection[str] | None = Non
         PythonOperator(
             task_id="send_alerts",
             python_callable=functools.partial(send_alerts, assets),
-            dag=dag,
-        )
-        dags.append(dag)
-    if collect_policies():
-        dag = _platform_dag(
-            RETENTION_DAG,
-            cron_timetable(RETENTION_CRON),
-            "Deletes rows past each table's retention window.",
-        )
-        PythonOperator(
-            task_id="enforce_retention",
-            python_callable=enforce_retention,
-            on_failure_callback=alerting.task_failed,
-            dag=dag,
-        )
-        dags.append(dag)
-    if tidy := tidy_cron():
-        dag = _platform_dag(
-            TIDY_DAG,
-            cron_timetable(tidy),
-            "Joins every table's small files and deletes its old versions.",
-        )
-        PythonOperator(
-            task_id="tidy_tables",
-            python_callable=tidy_tables,
-            on_failure_callback=alerting.task_failed,
             dag=dag,
         )
         dags.append(dag)

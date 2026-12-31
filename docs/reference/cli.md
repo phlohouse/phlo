@@ -79,7 +79,7 @@ Every command of the `phlo` CLI in a project that runs on Dagster, with all firs
 | [`phlo trino`](#phlo-trino) | Run the Trino shell or a Trino-specific helper command. |
 | [`phlo try`](#phlo-try) | Try a changed model on a private copy of the lakehouse and see what differs. |
 | [`phlo upgrade`](#phlo-upgrade) | Upgrade this lakehouse to a newer phlo release, with backup and rollback. |
-| [`phlo upkeep`](#phlo-upkeep) | What phlo does by itself: look for updates, make backups. |
+| [`phlo upkeep`](#phlo-upkeep) | What phlo does by itself: look for updates, make backups, tidy tables, delete old data. |
 | [`phlo wap`](#phlo-wap) | Look at write-audit-publish runs whose data did not go live. |
 | [`phlo why`](#phlo-why) | Say why an asset or a run failed, from what its runs recorded. |
 
@@ -6225,15 +6225,16 @@ older than --keep-days, or query it.
 ```
 
 ```console
-phlo storage tidy [OPTIONS] TABLES...
+phlo storage tidy [OPTIONS] [TABLES...]
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `TABLES` | Required. |  |
-| `--keep-days` `INTEGER RANGE` | Delete versions of the table that are older than this. | `7` |
+| `TABLES` |  |  |
+| `--all` | Every table of the lakehouse. |  |
+| `--keep-days` `INTEGER RANGE` | Delete versions of the table that are older than this. Without it, as many days as schedules.tidy in phlo.yaml says, or 7. |  |
 | `--check` | Say what would go, and change nothing. |  |
 | `--local` | Run in this process, not in a container. |  |
 | `--json` | Emit a structured result. |  |
@@ -7022,7 +7023,7 @@ Supports `--json`.
 ## `phlo upkeep`
 
 ```text
-What phlo does by itself: look for updates, make backups.
+What phlo does by itself: look for updates, make backups, tidy tables, delete old data.
 
 Examples:
     phlo upkeep

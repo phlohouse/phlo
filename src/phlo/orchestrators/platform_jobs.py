@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
 from typing import Any
@@ -136,40 +135,3 @@ def send_heartbeat() -> None:
         raise RuntimeError(
             f"schedules.heartbeat ({redact(url)}) did not answer: {type(exc).__name__}"
         ) from None
-
-
-def tidy_cron() -> str | None:
-    """When every table is tidied (``schedules.tidy``), or None."""
-    tidy = load_schedules_config().tidy
-    return tidy.cron if tidy else None
-
-
-def tidy_tables() -> dict[str, Any]:
-    """Tidy every table as ``phlo storage tidy`` does; fail when one could not be."""
-    from phlo.storage.lake import lake_report, tidy_report
-
-    tidy = load_schedules_config().tidy
-    if tidy is None:
-        return {}
-    names = [row["table"] for row in lake_report(tidy.keep_days)["tables"]]
-    report = tidy_report(names, keep_days=tidy.keep_days, check=False) if names else {"tables": []}
-    failed = [row["table"] for row in report["tables"] if row["status"] == "failed"]
-    logger.info("orchestrator_tidy_finished", tables=len(report["tables"]), failed=len(failed))
-    if failed:
-        raise RuntimeError("tidying failed for " + ", ".join(failed))
-    return json.loads(json.dumps(report, default=str))
-
-
-def enforce_retention() -> dict[str, Any]:
-    """Apply every configured retention policy; fail when a table could not be processed."""
-    from phlo.retention.collect import collect_policies
-    from phlo.retention.enforce import run_retention
-
-    report = run_retention(collect_policies())
-    result = report.to_dict()
-    logger.info("orchestrator_retention_finished", rows=report.rows, tables=len(report.outcomes))
-    if report.failed:
-        raise RuntimeError(
-            "retention could not process every table: " + json.dumps(result, default=str)
-        )
-    return json.loads(json.dumps(result, default=str))

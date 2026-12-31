@@ -40,8 +40,6 @@ Only your own machine can open the page, and it does not ask for a password. To 
 | Daily partitions | A `partition` setting on the run. A scheduled run loads the newest complete day, and days that were missed |
 | `watch=` | A DAG `phlo_watch_<key>` that checks the source and starts the asset when it changed |
 | `freshness_hours=` with `alerts:` set | `phlo_platform_alerts`, every minute |
-| Retention policies | `phlo_platform_retention`, daily at 03:17 |
-| `schedules.tidy` | `phlo_platform_tidy`, at that time |
 | `schedules.heartbeat` | `phlo_platform_heartbeat`, every 5 minutes |
 
 Two runs never write the same table at once. An error that would happen again every time, such as a wrong setting, fails without a retry.

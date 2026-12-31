@@ -107,32 +107,15 @@ def test_a_table_whose_schedule_is_paused_is_not_late(monkeypatch, variables, pa
     assert [event.title for event in sent] == titles
 
 
-def test_retention_fails_the_task_when_a_table_failed(monkeypatch):
-    import phlo.retention.collect
-    import phlo.retention.enforce
-
-    report = SimpleNamespace(rows=3, outcomes=[1], failed=False, to_dict=lambda: {"rows": 3})
-    monkeypatch.setattr(phlo.retention.collect, "collect_policies", lambda: ["policy"])
-    monkeypatch.setattr(phlo.retention.enforce, "run_retention", lambda policies: report)
-    assert platform.enforce_retention() == {"rows": 3}
-    report.failed = True
-    with pytest.raises(RuntimeError, match="could not process"):
-        platform.enforce_retention()
-
-
 def test_platform_dags_follow_the_project_settings(monkeypatch):
     import phlo.alerts
-    import phlo.retention
 
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: False)
-    monkeypatch.setattr(phlo.retention, "collect_policies", list)
     assert platform.platform_dags([]) == []
     monkeypatch.setattr(phlo.alerts, "alerts_enabled", lambda: True)
-    monkeypatch.setattr(phlo.retention, "collect_policies", lambda: ["policy"])
     dags = platform.platform_dags([])
-    assert [dag.dag_id for dag in dags] == [platform.ALERTS_DAG, platform.RETENTION_DAG]
+    assert [dag.dag_id for dag in dags] == [platform.ALERTS_DAG]
     assert [task.task_id for task in dags[0].tasks] == ["send_alerts"]
-    assert [task.task_id for task in dags[1].tasks] == ["enforce_retention"]
 
 
 def test_failed_run_and_check_alerts():

@@ -152,6 +152,16 @@ const says: Record<string, (details: Details) => Words> = {
     done: 'The tables are tidy',
     not: 'The tables could not be tidied',
   }),
+  'storage.tidy.all': () => ({
+    doing: 'Tidying every table',
+    done: 'Every table is tidy',
+    not: 'Not every table could be tidied',
+  }),
+  'retention.run': () => ({
+    doing: 'Deleting old data',
+    done: 'Old data is deleted',
+    not: 'Not all old data could be deleted',
+  }),
   'exports.deliver': (d) => ({
     doing: `Sending ${tableName(textOf(d.asset))} again`,
     done: `${tableName(textOf(d.asset))} is sent`,
