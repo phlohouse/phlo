@@ -909,13 +909,17 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
     def requirement_names(requirements: Sequence[str]) -> set[str]:
         return {re.split(r"[\s\[<>=!~;]", item, maxsplit=1)[0] for item in requirements}
 
-    # What `phlo init` installs on each stack: its extra, and those of the orchestrator
-    # and the SQL engine it starts with.
+    # What `phlo init` installs on each stack: its extra, that of the orchestrator it
+    # starts with, and phlo-transform's. A stack that starts with dbt has it in its own.
     installs = {
         stack.name: {"phlo"}.union(
             *(
                 requirement_names(extras.get(extra, []))
-                for extra in (stack.name, stack.orchestrator, stack.transform.removeprefix("phlo-"))
+                for extra in (
+                    stack.name,
+                    stack.orchestrator,
+                    *(["transform"] if stack.transform == "phlo-transform" else []),
+                )
             )
         )
         for stack in STACKS.values()

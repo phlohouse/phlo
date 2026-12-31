@@ -12,6 +12,7 @@ from click.testing import CliRunner
 from phlo import wap_offer
 from phlo.cli.commands import migrate_stack
 from phlo.cli.main import cli
+from phlo.cli.templates.stacks import STACKS
 from phlo.operations.stack_move import MoveRecord, StackMoveError, moves
 
 pytestmark = pytest.mark.usefixtures("installed_once")
@@ -70,6 +71,18 @@ def _finished(root: Path, move_id: str, **fields: Any) -> None:
     folder.mkdir(parents=True)
     record = MoveRecord(move_id, "puddle", "lake", "a", "b", **fields)
     (folder / "move.json").write_text(json.dumps(record.to_dict()))
+
+
+@pytest.mark.parametrize("where", ["phlo.yaml", ".phlo/transformation-provider"])
+def test_a_project_switched_to_dbt_takes_it_along(project: Path, where: str) -> None:
+    (project / "pyproject.toml").write_text(PYPROJECT.format(extras="lake,dagster,transform"))
+    if where == "phlo.yaml":
+        (project / where).write_text("name: shop\nenv:\n  PHLO_TRANSFORMATION_PROVIDER: dbt\n")
+    else:
+        (project / ".phlo").mkdir(exist_ok=True)
+        (project / where).write_text("dbt\n")
+    edit = migrate_stack.stack_edit(project, STACKS["lake"], STACKS["pond"])
+    assert "phlo[pond,dagster,transform,dbt]" in edit.pyproject
 
 
 def test_a_move_asks_first_and_reports_what_it_did(

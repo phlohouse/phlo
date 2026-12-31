@@ -24,6 +24,7 @@ from phlo.operations.stack_move import (
     moves,
     new_record,
 )
+from phlo.plugins.compose.native import note_stopped, stopped_processes
 from phlo.upgrade.engine import CommandResult
 
 EDIT = StackEdit(settings=[FileChange("phlo.yaml", "old", "new")], pyproject="new packages")
@@ -52,6 +53,7 @@ class RecordedCommands:
         # Whether the new stack's services are processes on this machine.
         self.processes = False
         self.services = ["postgres"]
+        self.turned_on: set[str] = set()
 
     def _step(self, step: str) -> None:
         packages = (self.root / "pyproject.toml").read_text()
@@ -96,6 +98,9 @@ class RecordedCommands:
 
     def running(self) -> list[str]:
         return self.services if self.up else []
+
+    def enabled(self) -> set[str]:
+        return self.turned_on
 
     def has_containers(self, service: str) -> bool:
         return self.up
@@ -402,16 +407,36 @@ def test_services_that_need_no_containers_run_after_the_move_when_the_stack_did(
     assert not _compose(root).exists()
 
 
-def test_observatory_is_added_where_a_stack_has_it_only_when_asked(root: Path) -> None:
+@pytest.mark.parametrize("running", [True, False])
+def test_observatory_is_added_where_a_stack_has_it_only_when_asked(
+    root: Path, running: bool
+) -> None:
     commands = RecordedCommands(root, up=True)
     commands.service, commands.processes = None, True
-    commands.services = ["postgres", "observatory"]
+    if running:
+        commands.services = ["postgres", "observatory"]
+    else:  # Stopped by hand, it is still in phlo.yaml and starts with the rest.
+        commands.turned_on = {"observatory"}
     record = _record(root)
     StackMove(root, commands, exec_service="runner").move(record, EDIT, replace=False, local=False)
     assert commands.steps[-2:] == [
         "services add observatory --no-start [new packages]",
         f"{START} [new packages]",
     ]
+
+
+def test_what_ran_as_processes_runs_in_containers_after_the_move_and_going_back(
+    root: Path,
+) -> None:
+    commands = RecordedCommands(root, up=True)
+    move, record = StackMove(root, commands, exec_service="runner"), _record(root)
+    for go in (
+        lambda: move.move(record, EDIT, replace=False, local=False),
+        lambda: move.undo(record),
+    ):
+        note_stopped(root, ["postgres", "observatory"])
+        go()
+        assert stopped_processes(root) == []
 
 
 def test_a_failed_move_keeps_why(root: Path) -> None:

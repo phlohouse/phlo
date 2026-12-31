@@ -51,6 +51,7 @@ from phlo.config.project_file import (
 from phlo.hostjobs import steps
 from phlo.operations.generated_stack import BASELINE, file_digest
 from phlo.operations.run_history import history_dir
+from phlo.plugins.compose.native import forget_stopped
 from phlo.yaml_reader import load_yaml
 
 # A stack's first start installs packages in its containers, which takes minutes on
@@ -94,6 +95,8 @@ class Commands(Protocol):
 
     def running(self) -> list[str]: ...
 
+    def enabled(self) -> set[str]: ...
+
     def without_containers(self) -> bool: ...
 
     def has_containers(self, service: str) -> bool: ...
@@ -129,7 +132,7 @@ class MoveRecord:
     had_services: bool = False
     # The old stack's orchestrator ran on this machine and kept its own record.
     local: bool = False
-    # Observatory ran on the old stack, so it has to be there on the new one too.
+    # The old stack had Observatory, running or stopped, so the new one gets it too.
     pages: bool = False
     finished_at: str | None = None
     # Why it failed.
@@ -181,7 +184,8 @@ class StackMove:
     def move(self, record: MoveRecord, edit: StackEdit, *, replace: bool, local: bool) -> None:
         """Move the project; raises StackMoveError after putting everything back."""
         running = self.commands.running()
-        record.was_running, record.pages = bool(running), _PAGES in running
+        record.was_running = bool(running)
+        record.pages = _PAGES in running or _PAGES in self.commands.enabled()
         record.had_services = self._has_services()
         self._keep_files(record)
         self._save(record)
@@ -301,6 +305,8 @@ class StackMove:
     def _write_services(self, *, wanted: bool) -> None:
         """Generate the stack's services, or leave none behind that the project no longer has."""
         self._remove_generated()
+        # What ran as a process would otherwise start as one again beside a stack in containers.
+        forget_stopped(self.root)
         if wanted:
             self.commands.phlo("services", "init", "--force")
             # Containers would otherwise start from images with the other stack's packages.
@@ -470,13 +476,16 @@ class ProjectCommands:
         services = json.loads(self.phlo("services", "status", "--json"))["data"]
         return [item["service"] for item in services if item["state"] == "running"]
 
+    def enabled(self) -> set[str]:
+        """The services that phlo.yaml turns on."""
+        return get_enabled_disabled_service_names(read_project_document(self.root))[0]
+
     def has_containers(self, service: str) -> bool:
         return service in self._stack.created_services()
 
     def build(self) -> None:
         """Build the images made from the project's packages; published ones are pulled."""
-        config = read_project_document(self.root)
-        started, _off = get_enabled_disabled_service_names(config)
+        started = self.enabled()
         own = [
             name
             for name, service in self._composed().items()

@@ -27,7 +27,7 @@ phlo intends to keep these working across 1.x releases. The release gates, golde
 | `phlo-dagster` | Dagster for phlo | lake | core | 0.20.0 |
 | `phlo-dbt` | dbt for phlo | lake | core | 0.19.0 |
 | `phlo-dlt` | Load data with dlt, for phlo | every stack | core | 0.19.0 |
-| `phlo-duckdb` | DuckDB for phlo: queries run in the same process, on the project's tables | every stack | optional | 0.2.0 |
+| `phlo-duckdb` | DuckDB for phlo: queries run in the same process, on the project's tables | puddle, pond | optional | 0.2.0 |
 | `phlo-ducklake` | DuckLake tables and catalogue for phlo: tables as Parquet on local disk or in an S3 bucket | puddle, pond | optional | 0.2.0 |
 | `phlo-iceberg` | Iceberg tables for phlo | lake | core | 0.19.0 |
 | `phlo-minio` | MinIO for phlo | lake | core | 0.19.0 |

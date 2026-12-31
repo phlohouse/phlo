@@ -107,8 +107,7 @@
       "scope": "optional",
       "stacks": [
         "puddle",
-        "pond",
-        "lake"
+        "pond"
       ],
       "status": "supported",
       "version": "0.2.0"
