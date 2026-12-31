@@ -22,7 +22,18 @@ from phlo.capabilities.report_renderers import (
 from phlo.yaml_writer import yaml_line
 
 if TYPE_CHECKING:
-    from querymd import Answer
+    from querymd import Answer, Fonts
+
+
+def _fonts() -> Fonts:
+    """The faces of Observatory, which shows the reports (Geist 1.10.0, npm package ``geist``)."""
+    from querymd import Fonts, Typeface
+
+    folder = Path(__file__).parent / "fonts"
+    return Fonts(
+        text=Typeface("Geist", folder / "Geist-Variable.woff2", folder / "Geist-Variable.ttf"),
+        code=Typeface("Geist Mono", folder / "GeistMono-Variable.woff2"),
+    )
 
 
 class QueryMDRenderer:
@@ -66,7 +77,12 @@ class QueryMDRenderer:
             warnings.simplefilter("always")
             html = _or_invalid(
                 lambda: compose(
-                    path, dict(values), runner=_Runner(run, sources), text=text, root=root
+                    path,
+                    dict(values),
+                    runner=_Runner(run, sources),
+                    text=text,
+                    root=root,
+                    fonts=_fonts(),
                 )
             )
         said = [
