@@ -358,7 +358,9 @@ def test_tables_copy_between_lakes(store: DuckLakeResource, tmp_path: Path) -> N
     assert other.observe_table_schema(table_name="raw.events").field("name").type == pa.int64()
 
 
-def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> None:
+def test_deduplication_runs_in_utc_whatever_the_host_timezone(
+    store: DuckLakeResource, monkeypatch
+) -> None:
     configs: list[dict] = []
     real_connect = resource_module.duckdb.connect
 
@@ -368,9 +370,30 @@ def test_deduplication_runs_in_utc_whatever_the_host_timezone(monkeypatch) -> No
 
     monkeypatch.setattr(resource_module.duckdb, "connect", connect)
     table = pa.table({"id": [1, 1], "name": ["old", "new"]})
-    deduplicated = resource_module._deduplicate(table, "id", "last", None)
+    deduplicated = resource_module._deduplicate(
+        table, "id", "last", None, store.settings.extension_directory()
+    )
     assert deduplicated.column("name").to_pylist() == ["new"]
     assert [config["TimeZone"] for config in configs] == ["UTC"]
+
+
+def test_writes_keep_duckdb_extensions_in_the_project(
+    store: DuckLakeResource, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A folder with the extensions already in it is all that a load without internet has."""
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    store.ensure_table(table_name="raw.events", schema=SCHEMA, partition_spec=None)
+    staged = _parquet(tmp_path, "staged", id=[1, 1], name=["old", "new"], ts=[NOW, NOW])
+    store.merge_parquet(
+        table_name="raw.events",
+        data_path=str(staged),
+        unique_key="id",
+        deduplication_method="last",
+    )
+    assert _rows(store, "SELECT name FROM lake.raw.events") == [("new",)]
+    assert not (home / ".duckdb").exists()
 
 
 def test_writes_are_recorded_with_their_rows_and_size(

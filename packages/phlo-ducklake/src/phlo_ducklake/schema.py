@@ -135,12 +135,14 @@ def without_untyped(schema: pa.Schema) -> pa.Schema:
     return pa.schema([field for field in schema if not is_untyped(field.type)])
 
 
-def stored_schema(schema: pa.Schema) -> pa.Schema:
+def stored_schema(schema: pa.Schema, extension_directory: str) -> pa.Schema:
     """The types that a table created from ``schema`` reads back with.
 
     Raises ValueError for a type that it could be created with but never loaded with.
     """
-    conn = duckdb.connect(config={"TimeZone": "UTC", "allow_persistent_secrets": False})
+    from phlo_ducklake.connection import new_connection
+
+    conn = new_connection(extension_directory)
     try:
         conn.register("empty", schema.empty_table())
         stored = arrow_table(conn, "SELECT * FROM empty").schema
