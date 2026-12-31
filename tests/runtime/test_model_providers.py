@@ -489,6 +489,30 @@ def test_a_call_of_openai_that_was_cut_off_is_not_made(server: StandIn) -> None:
     assert (answer.turn.calls, answer.cut_off) == ((), True)
 
 
+def test_a_call_over_chat_completions_that_was_cut_off_is_not_made(server: StandIn) -> None:
+    call = {"index": 0, "id": "c1", "function": {"name": "look", "arguments": '{"a'}}
+    server.answers = [(200, [_choice({"tool_calls": [call]}), _choice({}, "length")])]
+    answer, _ = _ask(COMPANY, server)
+    assert (answer.turn.calls, answer.cut_off) == ((), True)
+
+
+@pytest.mark.parametrize(
+    ("status", "said"),
+    [
+        (400, "You have reached your specified API usage limits. You will regain access soon."),
+        (400, "Your credit balance is too low to access the Anthropic API."),
+        (429, "You exceeded your current quota, please check your plan and billing details."),
+    ],
+)
+def test_an_account_that_may_not_spend_more_is_not_the_question(
+    server: StandIn, status: int, said: str
+) -> None:
+    server.answers = [(status, {"error": {"message": said}})]
+    with pytest.raises(ModelUnavailable, match="The account that pays for the model") as refused:
+        _ask(CLAUDE, server)
+    assert said in str(refused.value)
+
+
 def test_an_own_server_can_do_without_what_it_does_not_know(server: StandIn) -> None:
     server.answers = [(400, {"error": "unknown field"}), (200, [_choice({"content": "Yes"})])]
     answer, _ = _ask(OWN, server)
@@ -531,6 +555,12 @@ def test_a_refusal_says_why_without_the_key(
         (OPENAI, [{"type": "response.created"}], "broke off"),
         (CLAUDE, _claude_says(stop="refusal"), "does not want"),
         (CLAUDE, _claude_says(stop="schema_enforcement_failed"), "did not have the form"),
+        (
+            CLAUDE,
+            _claude_says(stop="model_context_window_exceeded"),
+            "more than the model can read",
+        ),
+        (CLAUDE, _claude_says("Half")[:-2], "broke off"),
         (CLAUDE, [{"type": "error", "error": {"message": "Overloaded"}}], "Overloaded"),
     ],
 )

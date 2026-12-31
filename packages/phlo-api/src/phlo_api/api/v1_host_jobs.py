@@ -339,11 +339,13 @@ async def v1_host_look(
     kind: str,
     name: str | None = Query(default=None, max_length=128),
     changes: list[str] = Query(default=[], max_length=100),
+    packages: list[str] = Query(default=[], max_length=20),
 ) -> dict[str, Any]:
     """What the host saw when it last looked, such as which backups there are.
 
     ``name`` says at which one, for a look at a single thing such as a tool. ``changes`` are
-    the settings someone may change, for a look at what that does.
+    the settings someone may change, for a look at what that does, and ``packages`` those that
+    someone may install.
 
     It looks only while someone asks here, so the first answer can be empty.
     """
@@ -355,6 +357,7 @@ async def v1_host_look(
     details = {
         **({} if name is None else {"name": name}),
         **({"changes": changes} if changes else {}),
+        **({"packages": packages} if packages else {}),
     }
     try:
         answer, looking = await asyncio.to_thread(store.look, root, kind, details, auth["subject"])

@@ -95,22 +95,10 @@ def check_add(tools: list[RegistryPlugin]) -> ServiceChange:
 
 def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, object]:
     """Install the packages, and restart what reads the project's packages."""
-    root = Path.cwd()
     change = check_add(tools)
     names = [tool.name for tool in tools]
     if change.packages:
-        before = ProjectBefore.of(root)
-        click.echo(f"Installing {', '.join(change.packages)}...")
-        try:
-            steps.coming(["Install its package", *_restarting(restart, change)])
-            steps.step("Install its package")
-            project_install.install_packages(change.packages)
-        except (project_install.PluginInstallError, subprocess.CalledProcessError) as exc:
-            before.put_back()
-            raise click.ClickException(str(exc)) from exc
-        _set_up_again(root, before)
-        if restart:
-            _restart(root, change.restarts)
+        _bring_in(change.packages, change, restart=restart)
     click.echo(f"{', '.join(tool.tool.title for tool in tools if tool.tool)} is in the project.")
     return {
         "profiles": [],
@@ -120,6 +108,43 @@ def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, objec
         "installed_packages": bool(change.packages),
         "started": False,
     }
+
+
+def check_install(packages: list[str]) -> ServiceChange:
+    """What installing any packages would change, tools or not. Nothing is installed."""
+    try:
+        found = project_install.check_packages(packages)
+    except project_install.PluginInstallError as exc:
+        raise click.ClickException(str(exc)) from exc
+    return ServiceChange(
+        packages=found.new,
+        moves_packages=found.moved,
+        restarts=_readers(Path.cwd()),
+        complete=found.complete,
+    )
+
+
+def install(packages: list[str]) -> ServiceChange:
+    """Install any packages, and restart what reads the project's packages."""
+    change = ServiceChange(packages=packages, restarts=_readers(Path.cwd()))
+    _bring_in(packages, change, restart=True)
+    return change
+
+
+def _bring_in(packages: list[str], change: ServiceChange, *, restart: bool) -> None:
+    root = Path.cwd()
+    before = ProjectBefore.of(root)
+    click.echo(f"Installing {', '.join(packages)}...")
+    try:
+        steps.coming(["Install its package", *_restarting(restart, change)])
+        steps.step("Install its package")
+        project_install.install_packages(packages)
+    except (project_install.PluginInstallError, subprocess.CalledProcessError) as exc:
+        before.put_back()
+        raise click.ClickException(str(exc)) from exc
+    _set_up_again(root, before)
+    if restart:
+        _restart(root, change.restarts)
 
 
 def check_remove(tool: RegistryPlugin) -> ServiceChange:

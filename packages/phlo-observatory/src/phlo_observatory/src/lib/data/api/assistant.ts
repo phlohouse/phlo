@@ -52,7 +52,8 @@ const askSchema = z.object({
   approve_all: z.boolean(),
   asked_at: z.string(),
   finished_at: z.string().nullable(),
-  state: z.enum(['working', 'done', 'failed', 'stopped']),
+  /** `cut_off`: phlo started again before the end, and the chat goes on from there. */
+  state: z.enum(['working', 'done', 'failed', 'stopped', 'cut_off']),
   doing: z.string().nullable(),
   said: z.string(),
   result: z.record(z.string(), z.json()).nullable(),
@@ -145,7 +146,14 @@ const newAskSchema = z.object({
   chat: z.string().max(64).optional(),
   about: aboutSchema.optional(),
   after: z.object({ ask: z.string().max(64), number: count }).optional(),
+  /** The answer that a restart cut off, to go on from how far it got. */
+  after_restart: z.string().max(64).optional(),
   approve_all: z.boolean().optional(),
+  /** Sent again with the same id, it is still the same question. */
+  id: z
+    .string()
+    .regex(/^[0-9a-f]{32}$/)
+    .optional(),
 })
 
 export type RecordedAsk = z.infer<typeof recordedSchema>

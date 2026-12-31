@@ -144,8 +144,9 @@ class RequestView(kept.Request):
 
 
 class Decision(WireModel):
-    # ``approve`` also goes on with one that stopped before a step.
-    decision: Literal["approve", "reject"]
+    # ``approve`` also goes on with one that stopped before a step. ``go_on`` does so with one
+    # that a restart of phlo interrupted, for whoever approved it already.
+    decision: Literal["approve", "reject", "go_on"]
     # Why not, for whoever asked.
     reason: str | None = Field(default=None, max_length=2000)
     # The words of the signature of the step that comes next, instead of the agent's.
@@ -320,6 +321,8 @@ async def v1_action_request_decide(
     """Approve a request, which does it as you, or reject it."""
     if body.decision == "reject":
         return _whole(request, await requests.turn_down(request, request_id, body.reason))
+    if body.decision == "go_on":
+        return _whole(request, await requests.go_on(request, request_id))
     given = requests.Given(words=body.words, secrets=body.secrets)
     started = await requests.approve(
         request, request_id, given, run_all=body.run_all, ahead=body.ahead

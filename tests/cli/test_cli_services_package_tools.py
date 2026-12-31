@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner, Result
 
+from phlo.cli.commands.packages import packages_group
 from phlo.cli.commands.services import containerless, package_tools, processes, uninstalled
 from phlo.cli.commands.services import running as running_module
 from phlo.cli.commands.services.add import add_cmd
@@ -100,6 +101,35 @@ def test_it_is_added_and_taken_out_again(project: _Project) -> None:
     assert _data(_run(remove_cmd, "fivetran", "--yes", "--json"))["removed"] == ["fivetran"]
     assert project.fivetran() == (False, False)
     assert project.restarted == ["phlo-api", "phlo-api"]
+
+
+def test_any_packages_are_checked_then_installed_and_picked_up(
+    project: _Project, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    looked: list[list[str]] = []
+
+    def check(packages: list[str]) -> project_install.PackageChange:
+        looked.append(packages)
+        return project_install.PackageChange(new=["lxml 6.0"], moved=["attrs 1.0 to 2.0"])
+
+    monkeypatch.setattr(project_install, "check_packages", check)
+    words = ("install", "lxml", "soupsieve")
+    change = _data(_run(packages_group, *words, "--check", "--json"))
+    assert (change["packages"], change["moves_packages"]) == (["lxml 6.0"], ["attrs 1.0 to 2.0"])
+    assert [part["name"] for part in change["restarts"]] == ["phlo-api"]
+    assert (looked, project.restarted) == ([["lxml", "soupsieve"]], [])
+    assert "lxml" not in project.packages
+
+    installed = _data(_run(packages_group, *words, "--restart", "--json"))
+    assert installed == {"packages": ["lxml", "soupsieve"], "restarted": ["phlo-api"]}
+    assert {"lxml", "soupsieve"} <= project.packages.keys()
+    assert project.restarted == ["phlo-api"]
+
+
+def test_a_check_and_a_restart_only_take_what_was_released(project: _Project) -> None:
+    for option in ("--check", "--restart"):
+        refused = _run(packages_group, "install", "lxml", option, "--allow-unreleased")
+        assert refused.exit_code == 2 and "does not go with" in refused.output
 
 
 def test_a_warehouse_brings_what_copies_its_tables(project: _Project) -> None:

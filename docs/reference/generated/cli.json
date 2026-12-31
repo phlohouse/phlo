@@ -11213,7 +11213,7 @@
         "json": true
       },
       "command": "phlo packages install",
-      "description": "Install a package into this project.",
+      "description": "Install packages into this project: phlo's own, or any other Python package.",
       "kind": "command",
       "package": "phlo",
       "parameters": [
@@ -11221,8 +11221,8 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
+          "name": "plugin_names",
+          "nargs": -1,
           "options": [],
           "required": true,
           "type": "text"
@@ -11254,6 +11254,38 @@
           "nargs": 1,
           "options": [
             "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Then restart the running services that read the project's packages.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "restart",
+          "nargs": 1,
+          "options": [
+            "--restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say what would change, and change nothing",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
           ],
           "required": false,
           "secondary_options": [],

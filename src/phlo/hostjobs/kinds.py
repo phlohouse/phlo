@@ -20,6 +20,15 @@ from pydantic import (
 from phlo.hostjobs import pages
 
 # Never starts with a dash, so a name cannot become an option of the command.
+# A name, and maybe extras and versions. Never an option, a file or an address.
+_PACKAGE = Annotated[
+    str,
+    StringConstraints(
+        max_length=200,
+        pattern=r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?(?:\[[A-Za-z0-9._,-]+\])?"
+        r"(?:(?:[=!~]=|[<>]=?)[A-Za-z0-9.*+!]+(?:,(?:[=!~]=|[<>]=?)[A-Za-z0-9.*+!]+)*)?$",
+    ),
+]
 _NAME = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")]
 
 
@@ -62,6 +71,16 @@ class AWord(_Details):
     @property
     def names_it(self) -> str:
         return self.word
+
+
+class NewPackages(_Details):
+    """Python packages by name, each with a version where one is needed, such as ``lxml>=5``."""
+
+    packages: list[_PACKAGE] = Field(min_length=1, max_length=20)
+
+    @property
+    def names_it(self) -> str:
+        return ", ".join(self.packages)
 
 
 class ATool(_Details):
@@ -1305,6 +1324,26 @@ KINDS: dict[str, HostJobKind] = {
             alone=False,
             prints=True,
             tells=True,
+        ),
+        HostJobKind(
+            name="packages.add.look",
+            title="Look at what installing packages changes",
+            details=NewPackages,
+            command=lambda details: Command(
+                ["packages", "install", *details.packages, "--check", "--json"]
+            ),
+            alone=False,
+            looks=True,
+        ),
+        HostJobKind(
+            name="packages.add",
+            title="Install Python packages",
+            details=NewPackages,
+            command=lambda details: Command(
+                ["packages", "install", *details.packages, "--restart", "--json"]
+            ),
+            # Their code runs with all that the project may do, as a command would.
+            only_here=True,
         ),
         HostJobKind(
             name="sign_in.plan",

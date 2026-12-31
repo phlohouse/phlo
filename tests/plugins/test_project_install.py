@@ -114,9 +114,9 @@ def test_a_plugin_is_added_to_the_project_and_synced(
 
     assert install_packages(["phlo-trino"], cwd=root / ".") == "project-env"
     assert calls == [
-        ["/bin/uv", "add", "--no-sync", "phlo-trino==0.18.0"],
+        ["/bin/uv", "add", "--no-sync", "--quiet", "phlo-trino==0.18.0"],
         # Pinned in the project, it would stay behind, or stop the update, when phlo moves on.
-        ["/bin/uv", "add", "--no-sync", "phlo-trino>=0.18.0"],
+        ["/bin/uv", "add", "--no-sync", "--quiet", "phlo-trino>=0.18.0"],
         ["/bin/uv", "sync", "--inexact"],
     ]
 
@@ -191,7 +191,7 @@ def test_allow_unreleased_installs_the_requested_first_party_version(
         "project-env"
     )
 
-    assert calls[0] == ["/bin/uv", "add", "--no-sync", "phlo-grafana==0.1.0"]
+    assert calls[0] == ["/bin/uv", "add", "--no-sync", "--quiet", "phlo-grafana==0.1.0"]
     assert warnings == ["plugin_install_unreleased_allowed"]
 
 
@@ -239,3 +239,68 @@ def test_a_long_error_starts_at_a_whole_line(
     assert shown[-1] == lines[-1]
     assert 1 < len(shown) < len(lines)
     assert set(shown) <= set(lines)
+
+
+def test_a_check_says_what_an_install_changes_and_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    phlo = '[[package]]\nname = "phlo"\nversion = "0.19.0"\n'
+    lock = phlo + '[[package]]\nname = "attrs"\nversion = "1.0"\n'
+    (root / "uv.lock").write_text(lock)
+    before = (root / "pyproject.toml").read_text()
+    monkeypatch.setenv("VIRTUAL_ENV", "/of/the/page")
+    where: list[Path] = []
+
+    def run(command, cwd, env, **_):
+        assert "VIRTUAL_ENV" not in env and env["UV_PYTHON"] == sys.executable
+        where.append(Path(cwd))
+        now = lock.replace('"1.0"', '"2.0"') + '[[package]]\nname = "lxml"\nversion = "6.0"\n'
+        Path(cwd, "uv.lock").write_text(now)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(project_install.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(project_install.subprocess, "run", run)
+
+    change = project_install.check_packages(["lxml"], cwd=root)
+
+    assert (change.new, change.moved, change.complete) == (["lxml 6.0"], ["attrs 1.0 to 2.0"], True)
+    assert where and root not in where
+    assert not where[0].exists()
+    assert (root / "uv.lock").read_text() == lock
+    assert (root / "pyproject.toml").read_text() == before
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        '[tool.uv.sources]\nmine = { path = "../mine" }\n',
+        "[tool.uv.workspace]\nmembers = []\n",
+        '[build-system]\nrequires = ["hatchling"]\n',
+    ],
+)
+def test_a_project_with_code_beside_it_is_not_worked_out_on_a_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str
+) -> None:
+    root = _project(tmp_path)
+    with (root / "pyproject.toml").open("a") as file:
+        file.write(settings)
+    calls = _fake_uv(monkeypatch, locked_phlo="0.19.0")
+    change = project_install.check_packages(["lxml"], cwd=root)
+    assert (change.new, change.complete, calls) == (["lxml"], False, [])
+
+
+def test_why_a_package_does_not_fit_leaves_out_the_options_of_uv(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = _project(tmp_path)
+    monkeypatch.setattr(project_install.shutil, "which", lambda name: "/bin/uv")
+    monkeypatch.setattr(
+        project_install.subprocess,
+        "run",
+        lambda command, **_: subprocess.CompletedProcess(
+            command, 1, "", "nope was not found\n\nhint: use `--frozen` to skip locking"
+        ),
+    )
+    with pytest.raises(PluginInstallError, match="could not add nope: nope was not found$"):
+        project_install.check_packages(["nope"], cwd=root)
