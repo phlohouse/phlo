@@ -16,7 +16,7 @@ phlo packages install phlo-files
 
 `install` is an installer in the style of `curl -fsSL ADDRESS/install | bash`. It puts the launcher into `~/.phlo/bin`, lets it download and unpack everything with a progress bar, and adds that folder to the PATH of the shell. `install --binary PATH` does the same with the single file and no internet, and `--no-modify-path` leaves the shell alone. To remove phlo, delete `~/.phlo` and `~/.local/share/phlo` and the line in the shell's settings.
 
-`phlo update` replaces the program with the newest one. It fetches the launcher from the address that is in the pack, lets it download and unpack its own pack, and only then puts it in place of the old one, so nothing changes when a step fails. The single file becomes the launcher when it updates. Projects keep the phlo that they have, and `phlo upgrade` upgrades one. The unpacked files of the old version stay, because older projects use their Python.
+`phlo self update` replaces the program with the newest one. It fetches the launcher from the address that is in the pack, lets it download and unpack its own pack, and only then puts it in place of the old one, so nothing changes when a step fails. The single file becomes the launcher when it updates. Projects keep the phlo that they have, and `phlo upgrade` upgrades one. The unpacked files of the old version stay, because older projects use their Python.
 
 The pack is unpacked once, into `~/.local/share/phlo`. Right after that, `warm.py` does what the first command would otherwise wait for. `phlo init` gives a new puddle a `.venv` made of hard links to that folder. Every other command goes to the phlo in the project's own `.venv`, or outside a project to the phlo in the pack.
 
@@ -49,6 +49,6 @@ python pack.py whole ../../program ../../phlo.pack ../../single/phlo
 python pack.py small ../../program ../../phlo.pack ../../launcher
 ```
 
-`https://example.com` is where the pack, the launcher and `install` will be, side by side. The launcher gets the name `phlo-linux-x86_64` or `phlo-macos-arm64`, and `@ADDRESS@` in `install` is to be replaced by the address. `PHLO_INSTALL_ADDRESS` names another place for a trial, for `install` and for `phlo update`.
+`https://example.com` is where the pack, the launcher and `install` will be, side by side. The launcher gets the name `phlo-linux-x86_64` or `phlo-macos-arm64`, and `@ADDRESS@` in `install` is to be replaced by the address. `PHLO_INSTALL_ADDRESS` names another place for a trial, for `install` and for `phlo self update`.
 
 `PACK_PRESET=1` before `pack.py pack` packs in seconds, for a trial. `blood test` runs the tests.

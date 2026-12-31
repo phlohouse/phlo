@@ -7,7 +7,7 @@
 ///
 /// Every command goes to the phlo in the project, or outside one to the phlo in the pack. Only
 /// two do more: `phlo init` gives the new project its environment and puts uv in place, and
-/// `phlo update` replaces this program.
+/// `phlo self update` replaces this program.
 /// The project is an ordinary uv project, and nothing in it knows about this program.
 namespace phlo
 
@@ -33,7 +33,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Proc
 
 fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks, std.sys.ProcSys } fails { Stop, std.sys.IoError } {
     if (args.get_cloned(0) ?? "") == "init" { return init(args)? }
-    if (args.get_cloned(0) ?? "") == "update" { return phlo.update.run(rest(args))? }
+    if (args.get_cloned(0) ?? "") == "self" { return phlo.update.run(rest(args))? }
     let .Some(root) = project()? else {
         let store = phlo.store.ready()?
         return become(packed(store, args), [("PYTHONPATH", "$store/site")])?

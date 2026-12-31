@@ -1,15 +1,18 @@
-/// `phlo update`: a newer one in place of this program.
+/// `phlo self update`: a newer one in place of this program.
 ///
 /// The newest is always at one address, as the small program that downloads its own pack. So the
 /// single file becomes the small one when it updates.
 namespace phlo.update
 
 pub fn run(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { phlo.Stop, std.sys.IoError } {
-    if !args.is_empty() {
-        let asked = args[0] == "--help" || args[0] == "-h"
-        let help = "Usage: phlo update\n\nReplaces the phlo program with the newest one. Projects keep the phlo that they have,\nuntil you run phlo upgrade plan in them.\n"
-        if asked { std.sys.Stdio.write_out(help)? } else { std.sys.Stdio.eprintln("phlo: update takes no ${args[0]}\n\n$help") }
-        return if asked { 0 } else { 2 }
+    if args.len() != 1 || args[0] != "update" {
+        let help = "Usage: phlo self update\n\nReplaces the phlo program with the newest one. Projects keep the phlo that they have,\nuntil you run phlo upgrade plan in them.\n"
+        if args.contains("--help") || args.contains("-h") {
+            std.sys.Stdio.write_out(help)?
+            return 0
+        }
+        std.sys.Stdio.eprintln(help)
+        return 2
     }
     let program = std.sys.Fs.resolve(std.sys.Process.self_path()?)?
     let now = phlo.store.about(program)?
