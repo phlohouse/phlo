@@ -12,6 +12,7 @@ from typing import Any
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.commands.services.utils import inline_service_definitions
 from phlo.cli.output import echo_json, json_option
 from phlo.config.project_file import read_project_document
@@ -110,7 +111,14 @@ def export_env(include_secrets: bool, output: Path | None, _format: str, output_
         if output_json:
             echo_json({"written": str(output), "include_secrets": include_secrets})
             return
-        click.echo(f"Wrote: {output}")
+        show.done(
+            f"The environment is in {output}",
+            {
+                "Secrets": "in it as they are, so keep it to yourself"
+                if include_secrets
+                else "left out"
+            },
+        )
     elif output_json:
         logger.info("env_export_succeeded", output_file=None)
         variables = {}
@@ -122,7 +130,7 @@ def export_env(include_secrets: bool, output: Path | None, _format: str, output_
         echo_json({"include_secrets": include_secrets, "variables": variables})
     else:
         logger.info("env_export_succeeded", output_file=None)
-        click.echo(content)
+        show.raw(content)
 
 
 def _load_project_config() -> dict[str, Any]:

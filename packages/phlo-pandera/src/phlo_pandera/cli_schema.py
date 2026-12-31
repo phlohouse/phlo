@@ -14,25 +14,21 @@ import ast
 import inspect
 import json
 import subprocess
-import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, get_type_hints
 
 import click
+from phlo.cli import show
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
-from rich.console import Console
-from rich.syntax import Syntax
-from rich.table import Table
 
 from phlo_pandera.cli_schema_codegen import generate as codegen_generate
 from phlo_pandera.cli_schema_utils import classify_schema_change, discover_pandera_schemas
 from phlo_pandera.cli_validate import validate_schema
 from phlo_pandera.schema_extractor import PanderaSchemaExtractor
 
-console = Console()
 logger = get_logger(__name__)
 
 
@@ -68,11 +64,11 @@ def list(domain: str | None, format: str):
 
         if not schemas:
             if format == "json":
-                click.echo("{}")
+                show.raw("{}")
                 return
-            console.print(
-                "[yellow]No schemas found[/yellow] in a schemas.py under domains/. A schema "
-                "in another file, such as next to its load, works but is not listed here."
+            show.line("There is no schema in a schemas.py under domains/.")
+            show.note(
+                "One in another file, such as next to its load, works but is not listed here."
             )
             return
 
@@ -84,9 +80,9 @@ def list(domain: str | None, format: str):
 
         if not schemas:
             if format == "json":
-                click.echo("{}")
+                show.raw("{}")
                 return
-            console.print(f"[yellow]No schemas found for domain: {domain}[/yellow]")
+            show.line(f"There are no schemas for the domain {domain}.")
             return
 
         if format == "json":
@@ -97,20 +93,15 @@ def list(domain: str | None, format: str):
                 }
                 for name, schema in schemas.items()
             }
-            click.echo(json.dumps(output, indent=2))
+            show.raw(json.dumps(output, indent=2))
         else:
-            table = Table(title="Available Schemas")
-            table.add_column("Name", style="cyan")
-            table.add_column("Fields", justify="right")
-            table.add_column("Module", style="magenta")
-
-            for name in sorted(schemas.keys()):
-                schema_cls = schemas[name]
-                field_count = len(schema_cls.__annotations__)
-                module = schema_cls.__module__
-                table.add_row(name, str(field_count), module)
-
-            console.print(table)
+            show.table(
+                ("Schema", "Columns", "Module"),
+                [
+                    (name, len(found.__annotations__), found.__module__)
+                    for name, found in sorted(schemas.items())
+                ],
+            )
 
     except Exception as e:
         logger.exception(
@@ -130,7 +121,7 @@ def list(domain: str | None, format: str):
     help="Show Iceberg schema equivalent",
 )
 @json_option
-def show(output_json: bool, schema_name: str, iceberg: bool):
+def inspect_cmd(output_json: bool, schema_name: str, iceberg: bool):
     """Show a schema's fields, types, constraints, and descriptions.
 
     With --iceberg, prints the equivalent Iceberg schema instead.
@@ -167,37 +158,26 @@ def show(output_json: bool, schema_name: str, iceberg: bool):
             )
             return
 
-        # Show basic info
-        console.print(f"\n[bold blue]{schema_name}[/bold blue]")
-        console.print(f"Module: {schema_cls.__module__}")
-        console.print(f"Fields: {len(fields)}\n")
-
-        # Show fields
-        table = Table(title="Fields")
-        table.add_column("Name", style="cyan")
-        table.add_column("Type", style="green")
-        table.add_column("Required", justify="center")
-        table.add_column("Nulls", justify="center")
-        table.add_column("Constraints")
-        table.add_column("Description", style="dim")
-
-        for field in fields:
-            table.add_row(
-                field["name"],
-                field["type"],
-                "✓" if field["required"] else "",
-                "✓" if field["nullable"] else "",
-                ", ".join(field["constraints"]),
-                field["description"] or "",
-            )
-
-        console.print(table)
-
+        show.heading(schema_name, schema_cls.__module__)
+        show.line()
+        show.table(
+            ("Column", "Type", "Required", "Empty", "Rules", "About"),
+            [
+                (
+                    field["name"],
+                    field["type"],
+                    "yes" if field["required"] else None,
+                    "allowed" if field["nullable"] else None,
+                    ", ".join(field["constraints"]),
+                    field["description"],
+                )
+                for field in fields
+            ],
+        )
         if iceberg:
-            console.print("\n[bold]Iceberg Schema Equivalent:[/bold]")
-            iceberg_equiv = _pandera_to_iceberg_example(schema_cls)
-            syntax = Syntax(iceberg_equiv, "yaml", theme="monokai", line_numbers=True)
-            console.print(syntax)
+            show.line()
+            show.heading("As an Iceberg schema")
+            show.raw(_pandera_to_iceberg_example(schema_cls))
 
     except click.ClickException:
         raise
@@ -248,8 +228,7 @@ def diff(schema_name: str, old: str, format: str):
         schemas = discover_pandera_schemas()
 
         if schema_name not in schemas:
-            console.print(f"[red]Schema not found: {schema_name}[/red]")
-            sys.exit(1)
+            raise user_error(f"there is no schema {schema_name}", run="phlo schema list")
 
         schema_cls = schemas[schema_name]
         new_fields = _load_current_schema(schema_cls, schema_name)
@@ -270,20 +249,14 @@ def diff(schema_name: str, old: str, format: str):
                 "old_schema": old_schema,
                 "new_schema": new_schema,
             }
-            click.echo(json.dumps(output, indent=2))
+            show.raw(json.dumps(output, indent=2))
         else:
-            console.print(f"\n[bold blue]Schema Diff: {schema_name}[/bold blue]")
-            console.print(f"Old schema fields: {len(old_schema)}")
-            console.print(f"New schema fields: {len(new_schema)}")
-
-            table = Table(title=f"Classification: {classification}")
-            table.add_column("Change Type")
-            table.add_column("Details")
-
+            show.heading(schema_name, classification)
+            show.line()
+            show.facts([("Columns", f"{len(old_schema)} before, {len(new_schema)} now")])
+            show.line()
             for detail in details:
-                table.add_row("Field Change", detail)
-
-            console.print(table)
+                show.line(f"  {detail}")
 
     except Exception as e:
         logger.exception(

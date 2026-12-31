@@ -24,6 +24,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.services import utils
 from phlo.cli.commands.services.change_plan import needed_by
 from phlo.cli.commands.services.common import run_compose
@@ -47,6 +48,7 @@ from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import user_error
 from phlo.config.process import get_process_settings
 from phlo.config.project_secrets import parse_dotenv, read_project_secrets
+from phlo.hostjobs import steps
 from phlo.plugins.compose.artifacts import HOST_OVERRIDES, write_compose_layers
 from phlo.plugins.compose.env import generate_env, generate_env_local
 from phlo.plugins.compose.generator import ComposeGenerator
@@ -190,7 +192,7 @@ def write(root: Path, stack: PlannedStack) -> None:
         try:
             _take_away(root, gone)
         except click.ClickException as exc:
-            click.echo(f"Warning: {exc.format_message()}", err=True)
+            show.warning(exc.format_message())
     if stack.compose:
         write_compose_layers(phlo_dir, stack.compose)
         stack.files.write()
@@ -227,7 +229,8 @@ def _build(root: Path, services: Iterable[str]) -> None:
     made = [name for name in services if found[name].get("build")]
     if not made:
         return
-    click.echo(f"Building {', '.join(made)}...")
+    steps.step("Build the images")
+    show.detail(f"Building {', '.join(made)}")
     every = sorted({profile for name in made for profile in found[name].get("profiles") or ()})
     base = compose_base_cmd(
         phlo_dir=root / ".phlo", project_name=get_project_name(), profiles=every
@@ -259,8 +262,9 @@ def start(
     )
     if build:
         _build(root, services)
-    click.echo("")
-    click.echo(f"Starting in containers: {', '.join(wanted)}...")
+    steps.step("Start the services")
+    if work := show.current():
+        work.expect(wanted)
     phlo_dir, project_name = root / ".phlo", get_project_name()
     start_new(
         phlo_dir=phlo_dir, project_name=project_name, profile_names=profiles, service_names=services
@@ -282,7 +286,7 @@ def stop(root: Path, wanted: Collection[str] = (), *, asked: bool = False) -> li
     was = [name for name in running(root) if not wanted or name in wanted]
     if not was:
         return []
-    click.echo(f"Stopping {', '.join(was)}...")
+    steps.step("Stop the services")
     others = set(lasting(root)) & set(running(root)) - set(was)
     # With the last one, the ways to processes go too.
     _take_away(root, was if others else rendered(root).keys())

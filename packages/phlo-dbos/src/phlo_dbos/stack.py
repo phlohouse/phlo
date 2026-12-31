@@ -15,6 +15,7 @@ import time
 from typing import Any
 
 import click
+from phlo.cli import show
 
 from phlo_dbos.settings import get_process_settings
 
@@ -75,7 +76,7 @@ def _exec_command(arguments: list[str], launched_by: str | None) -> list[str]:
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
-    from phlo.cli.launcher_link import LAUNCHER_LINK_ENV
+    from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, terminal_exec_args
     from phlo.plugins.compose.secret_env import with_secret_env
 
     return [
@@ -86,6 +87,7 @@ def _exec_command(arguments: list[str], launched_by: str | None) -> list[str]:
         "-T",
         "-e",
         f"{LAUNCHER_LINK_ENV}=1",
+        *([] if "--json" in arguments else terminal_exec_args()),
         *(["-e", f"{LAUNCHED_BY_ENV}={launched_by}"] if launched_by else []),
         *host_identity_exec_args(WORKER_SERVICE),
         WORKER_SERVICE,
@@ -155,7 +157,7 @@ def _require_ready() -> None:
         if _ask([*base, "exec", "-T", WORKER_SERVICE, "test", "-f", READY_FILE]).returncode == 0:
             return
         if not waiting:
-            click.echo("Waiting for dbos-worker to install the project...", err=True)
+            show.note("Waiting for dbos-worker to install the project...", err=True)
             waiting = True
         time.sleep(1)
 

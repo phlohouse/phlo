@@ -17,9 +17,10 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.cli.output import echo_forwarded_json, json_envelope, user_error
 from phlo.exceptions import PhloConfigError
 from phlo.logging import get_logger
 
@@ -31,31 +32,35 @@ def retention_group() -> None:
     """Enforce opt-in data retention: delete rows older than a configured window."""
 
 
-def _render(report: dict[str, Any]) -> str:
-    verb = "would delete" if report["dry_run"] else "deleted"
-    lines = [
-        f"Retention {'dry run' if report['dry_run'] else 'run'} "
-        f"({report.get('enforcer') or 'no table store used'}): "
-        f"{verb} {report['rows']} row(s) across {len(report['tables'])} table(s)"
-    ]
-    for table in report["tables"]:
-        line = (
-            f"  {table['table']}: {table['status']}, {table.get('rows', 0)} row(s) "
-            f"older than {table['cutoff']} on {table['column']}"
-        )
-        if table.get("snapshot_status") is not None:
-            line += (
-                f"; snapshots {table['snapshot_status']} "
-                f"({table.get('snapshots_expired', 0)} expired"
-            )
-            if table.get("files_removed") is not None:
-                verb = "to remove" if report["dry_run"] else "removed"
-                line += f", {table['files_removed']} unreferenced file(s) {verb}"
-            line += ")"
-        if table.get("detail"):
-            line += f" [{table['detail']}]"
-        lines.append(line)
-    return "\n".join(lines)
+def _print(report: dict[str, Any]) -> None:
+    dry_run = report["dry_run"]
+    rows = show.count(report["rows"], "row")
+    many = show.count(len(report["tables"]), "table")
+    show.table(
+        ["Table", "State", "Rows", "Older than", "Snapshots", "Unused files", "Note"],
+        [
+            [
+                table["table"],
+                table["status"].replace("_", " "),
+                table.get("rows", 0),
+                f"{table['cutoff']} on {table['column']}",
+                f"{table['snapshot_status']} ({table.get('snapshots_expired', 0)} expired)"
+                if table.get("snapshot_status") is not None
+                else None,
+                table.get("files_removed"),
+                table.get("detail"),
+            ]
+            for table in report["tables"]
+        ],
+    )
+    show.line()
+    if any(table["status"] == "error" for table in report["tables"]):
+        show.failed("Not every table could be done")
+    elif dry_run:
+        show.line(f"This would delete {rows} in {many}.")
+        show.what_next([("phlo retention run", "delete them")])
+    else:
+        show.done(f"{rows} deleted in {many}", {"By": report.get("enforcer")})
 
 
 def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
@@ -81,12 +86,11 @@ def _run_in_service(dry_run: bool, output_json: bool) -> int | None:
             text=True,
         )
     except FileNotFoundError:
-        click.echo("Error: docker command not found", err=True)
-        return 1
+        raise user_error("the docker program is not installed") from None
     if output_json:
         echo_forwarded_json(completed.stdout or "", completed.stderr or "")
     elif completed.stdout:
-        click.echo(completed.stdout, nl=False)
+        show.raw(completed.stdout, nl=False)
     return completed.returncode
 
 
@@ -101,8 +105,10 @@ def run_local(dry_run: bool, output_json: bool) -> int:
     get_active_orchestrator().load_user_pipelines()
     policies = collect_policies()
     if not policies:
-        message = "No retention is configured, so nothing is deleted."
-        click.echo(json_envelope(data={"tables": [], "rows": 0}) if output_json else message)
+        if output_json:
+            show.raw(json_envelope(data={"tables": [], "rows": 0}))
+        else:
+            show.line("No retention is configured, so nothing is deleted.")
         return 0
     from phlo.retention.policy import snapshot_floor_warning
 
@@ -117,7 +123,7 @@ def run_local(dry_run: bool, output_json: bool) -> int:
         # A store that cannot enforce a policy fails the whole run before any
         # table is touched; report it as a configuration error, not a crash.
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     errors=[str(exc)],
                     warnings=warnings,
@@ -126,17 +132,17 @@ def run_local(dry_run: bool, output_json: bool) -> int:
                 )
             )
         else:
-            click.echo(f"Error: {exc}", err=True)
+            show.failed(str(exc))
         return 1
     failed = any(table["status"] == "error" for table in report["tables"])
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(data=report, warnings=warnings, status="error" if failed else "success")
         )
     else:
         for warning in warnings:
-            click.echo(f"Warning: {warning}", err=True)
-        click.echo(_render(report))
+            show.warning(f"{warning}")
+        _print(report)
     return 1 if failed else 0
 
 

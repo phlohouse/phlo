@@ -319,6 +319,7 @@ def test_enabled_wap_rebuilds_partitioned_assets_whole(monkeypatch) -> None:
     """A full refresh seals no partition, and refuses an asset that cannot rebuild."""
     from phlo.orchestrators.wap.context import WapPartitioning
 
+    monkeypatch.setenv("PHLO_VERBOSE", "1")
     keys = ("fct_orders", "seed_regions")
     captured = _capture_launch(
         monkeypatch, keys=keys, partitioned=("fct_orders",), refreshable=keys
@@ -396,7 +397,7 @@ def test_wap_wait_exits_zero_only_once_published(monkeypatch, output_json) -> No
         assert payload["reason_code"] == "run_published"
         assert payload["data"]["publication"]["commit_hash"] == "abc123"
     else:
-        assert "Published dlt_orders to main at abc123" in result.output
+        assert "  Live           on main at abc123" in result.output
 
 
 @pytest.mark.parametrize("output_json", [True, False])
@@ -420,8 +421,8 @@ def test_wap_wait_exits_non_zero_with_the_reason(monkeypatch, output_json) -> No
         assert payload["reason_code"] == "approval_required"
         assert payload["data"]["publication"]["published"] is False
     else:
-        assert "waiting for approval" in result.output
-        assert "Run: phlo wap approve request-42" in result.output
+        assert "! dlt_orders waits for approval" in result.output
+        assert "  phlo wap approve request-42" in result.output
         assert "failed" not in result.output
 
 
@@ -667,10 +668,10 @@ def test_materialize_failure_hides_raw_process_output(
 
     assert result.exit_code != 0
     assert '{"event":"internal"}' not in result.output
-    assert "Error: materialization failed" in result.output
+    assert "✗ Materialization failed" in result.output
     assert "Exit code: 2" in result.output
     assert "User-facing failure" in result.output
-    assert "Run: phlo run dlt_orders --dry-run" in result.output
+    assert "  phlo run dlt_orders --dry-run" in result.output
 
 
 @patch(
@@ -685,9 +686,9 @@ def test_materialize_missing_dagster_container_is_actionable(mock_project, mock_
 
     assert result.exit_code != 0
     assert "Traceback" not in result.output
-    assert "Error: dagster is not available" in result.output
+    assert "✗ dagster is not available" in result.output
     assert "Make sure the dagster service is running." in result.output
-    assert "Run: phlo services start" in result.output
+    assert "  phlo services start" in result.output
 
 
 @patch("phlo_dagster.cli_run.find_dagster_container", return_value="mock-container")
@@ -953,9 +954,9 @@ def test_each_partition_reports_its_own_outcome(
         ]
         assert payload["data"]["partitions"][1]["error"] == "boom"
     else:
-        assert "2026-01-02  ok  (phlo logs --run aaaa1111)" in result.output
-        assert "2026-01-03  failed" in result.output
-        assert "2026-01-04  not run" in result.output
+        assert "  Finished       2026-01-02\n" in result.output
+        assert "  Not finished   2026-01-03, 2026-01-04\n" in result.output
+        assert "  Cause          2026-01-03: boom\n" in result.output
         assert PARTITION_RESULT_PREFIX not in result.output
 
 
@@ -1069,7 +1070,7 @@ def test_a_manual_wap_run_waits_for_an_open_run_of_the_same_asset(monkeypatch) -
     result = CliRunner().invoke(run_assets, ["dlt_orders"])
 
     assert result.exit_code == 0, result.output
-    assert "Waiting for earlier WAP runs of dlt_orders to settle: cron-open" in result.output
+    assert "Earlier runs: waits for cron-open" in result.output
     assert captured["sealed"] == ("dlt_orders",)
 
 
@@ -1097,7 +1098,7 @@ def test_a_cancelled_several_partition_run_reports_cancelled_json(
         {"partition": "2026-12-18", "status": "cancelled", "run_id": "b"},
     ]
     with pytest.raises(click.exceptions.Exit):
-        _report_partitions(outcomes, [], [], "dlt_orders", CANCELLED_EXIT_CODE, True)
+        _report_partitions(outcomes, [], [], "dlt_orders", CANCELLED_EXIT_CODE, True, [])
 
     payload = json.loads(capsys.readouterr().out)
     assert payload["status"] == "cancelled"
@@ -1108,7 +1109,7 @@ def test_materialize_refuses_an_asset_together_with_a_selection() -> None:
     result = CliRunner().invoke(run_assets, ["dlt_orders", "--select", "stg", "--dry-run"])
 
     assert result.exit_code == 2
-    assert "Give ASSET_NAME or --select, not both." in result.output
+    assert "Give ASSET_NAME or --select, not both" in result.output
 
 
 def test_wap_refuses_an_option_its_runs_do_not_carry(monkeypatch) -> None:

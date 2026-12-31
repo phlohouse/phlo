@@ -706,7 +706,16 @@ select = [
     "ASYNC230",
     "ASYNC240",
     "ASYNC251",
+    "TID251",
 ]
+
+# Every command prints in one look. Makefile runs this rule over the packages too.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"click.echo".msg = "Print with phlo.cli.show: done, answer, facts, table, line, or raw for a document."
+"click.secho".msg = "Print with phlo.cli.show, which has the colours."
+"click.style".msg = "Print with phlo.cli.show, which has the colours."
+"rich.console.Console".msg = "Print with phlo.cli.show, which draws tables and steps."
+"rich.table.Table".msg = "Print with phlo.cli.show.table."
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [
@@ -724,8 +733,9 @@ extend-immutable-calls = [
 max-complexity = 15
 
 [tool.ruff.lint.per-file-ignores]
-"packages/*/tests/**" = ["C901", "ASYNC240"]
-"tests/**" = ["C901", "ASYNC240"]
+"packages/*/tests/**" = ["C901", "ASYNC240", "TID251"]
+"tests/**" = ["C901", "ASYNC240", "TID251"]
+"src/phlo/cli/show.py" = ["TID251"]
 
 [tool.ty.environment]
 extra-paths = [

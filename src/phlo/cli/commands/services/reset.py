@@ -11,6 +11,7 @@ import shutil
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.common import parse_service_args, run_compose, service_names
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
@@ -118,7 +119,7 @@ def reset_cmd(
             reason_code="confirmation_declined",
         )
         if not output_json:
-            click.echo("Cancelled. No services or files changed.", err=True)
+            show.line("Cancelled. No services or files changed.", err=True)
         raise click.exceptions.Exit(CANCELLED_EXIT_CODE)
     require_container_backend(backend_name)
     cmd = compose_base_cmd(
@@ -162,11 +163,10 @@ def reset_cmd(
     )
     _emit_reset_result(output_json, data, next_steps, "success")
     if not output_json:
-        click.echo(
-            "Reset complete. Deleted the data of "
-            f"{', '.join(services_list) if services_list else 'every service'}."
+        show.done(
+            f"Deleted the data of {show.names(services_list) if services_list else 'every service'}",
+            next=[("phlo services start", "start again without it")],
         )
-        click.echo("Run: phlo services start")
 
 
 def _emit_reset_result(
@@ -179,7 +179,7 @@ def _emit_reset_result(
     reason_code: str | None = None,
 ) -> None:
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data=data,
                 status=status,
@@ -190,7 +190,7 @@ def _emit_reset_result(
         )
     elif errors:
         for error in errors:
-            click.echo(error, err=True)
+            show.line(error, err=True)
 
 
 def _show_reset_scope(
@@ -201,13 +201,16 @@ def _show_reset_scope(
     data: dict,
 ) -> None:
     if not output_json:
-        click.echo(f"Project: {project_name} ({phlo_dir.resolve()})")
-        click.echo(f"Stop: {', '.join(services_list) if services_list else 'all project services'}")
-        click.echo(f"Delete container volumes: {data['container_volume_scope']}")
-        for volume in data["container_volumes"]:
-            click.echo(f"Delete volume: {volume}")
-        for path in data["volume_paths"]:
-            click.echo(f"Delete data: {path}")
+        show.heading("This deletes data")
+        show.facts(
+            {
+                "Project": f"{project_name} ({phlo_dir.resolve()})",
+                "Stops": ", ".join(services_list) if services_list else "all project services",
+                "Deletes": f"container volumes: {data['container_volume_scope']}",
+                "Volumes": "\n".join(data["container_volumes"]) or None,
+                "Folders": "\n".join(str(path) for path in data["volume_paths"]) or None,
+            }
+        )
 
 
 def _emit_reset_preview(
@@ -230,7 +233,7 @@ def _emit_reset_preview(
     ]
     _emit_reset_result(output_json, data, preview_steps, "planned")
     if not output_json:
-        click.echo("Dry run complete. No services or files changed.")
+        show.note("\nNothing was changed: this was a dry run.")
 
 
 def _delete_container_volumes(engine: str, volumes: list[str]) -> list[str]:

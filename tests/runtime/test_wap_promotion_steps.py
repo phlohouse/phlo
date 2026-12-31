@@ -1186,8 +1186,8 @@ def test_cli_wap_list_settle_and_approved_write_reload(
     )
     res = CliRunner().invoke(wap_cmd.wap_group, ["list"])
     assert res.exit_code == 0
-    assert "assets:      marts/orders, marts/customers" in res.output
-    assert "branch:      pipeline-run-r-list-1 -> main" in res.output
+    assert "  Assets     marts/orders, marts/customers" in res.output
+    assert "  Branch     pipeline-run-r-list-1, for main" in res.output
 
     # wap settle asks "was published" vs "was not published".
     prompts: list[str] = []

@@ -151,7 +151,10 @@ def test_containers_nobody_could_look_at_in_time_are_not_called_broken(
 
 def test_a_check_in_words_names_what_changes(project: Path) -> None:
     said = CliRunner().invoke(add_module.add_cmd, ["charts", "--check"]).output
-    assert "Starts: charts, charts-proxy" in said and "Nothing was changed." in said
+    assert (
+        "  Starts            charts, charts-proxy\n" in said
+        and "Nothing was changed: this only looked." in said
+    )
 
 
 def test_a_setting_only_a_person_knows_is_asked_for(
@@ -208,7 +211,7 @@ def test_a_service_that_does_not_start_leaves_no_trace(
     failed = CliRunner().invoke(add_module.add_cmd, ["charts"])
 
     assert failed.exit_code == 1
-    assert "no disk" in failed.output and "The project is as it was before." in failed.output
+    assert "no disk" in failed.output and "Nothing in the project was changed." in failed.output
     assert _files(project) == before
     [up] = commands
     assert up[-4:] == ["--no-deps", "charts-setup", "charts", "charts-proxy"]
@@ -372,7 +375,6 @@ def test_services_come_and_go_in_the_file_that_lists_them(project: Path) -> None
     result = CliRunner().invoke(add_module.add_cmd, ["charts", "--no-start"])
 
     assert result.exit_code == 0, result.output
-    assert "Updated: services.yaml" in result.output
     assert listed.read_text().startswith("# What runs\n")
     assert yaml.safe_load(listed.read_text())["services"]["enabled"] == ["charts"]
     result = CliRunner().invoke(remove_module.remove_cmd, ["charts", "--yes", "--keep-running"])

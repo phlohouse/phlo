@@ -79,8 +79,8 @@ def test_restore_without_confirm_only_describes_what_would_be_replaced(engine) -
     result = CliRunner().invoke(restore_cmd, [BACKUP_ID])
 
     assert result.exit_code == 0, result.output
-    assert "databases: phlo, postgres" in result.output
-    assert "volumes: minio-data" in result.output
+    assert "Databases   phlo, postgres" in result.output
+    assert "  Volumes     minio-data" in result.output
     assert f"phlo restore {BACKUP_ID} --confirm {BACKUP_ID}" in result.output
     assert engine.restore == []
 
@@ -116,14 +116,14 @@ def test_restore_errors_become_cli_errors(engine, monkeypatch) -> None:
     import phlo.backup.engine as backup
 
     def refuse(*_args, **_kwargs):
-        raise BackupError("confirm with the backup id")
+        raise BackupError("Confirm with the backup id")
 
     monkeypatch.setattr(backup, "restore_backup", refuse)
 
     result = CliRunner().invoke(restore_cmd, [BACKUP_ID, "--confirm", "nope"])
 
     assert result.exit_code != 0
-    assert "confirm with the backup id" in result.output
+    assert "Confirm with the backup id" in result.output
 
 
 def test_backup_create_reports_how_to_restore(engine) -> None:
@@ -190,7 +190,7 @@ def test_prune_needs_a_policy_and_previews_by_default(engine, tmp_path: Path) ->
     (tmp_path / "phlo.yaml").write_text("name: demo\n", encoding="utf-8")
     result = CliRunner().invoke(backup_group, ["prune"])
     assert result.exit_code != 0
-    assert "no retention policy" in result.output
+    assert "No retention policy" in result.output
     set_dir = tmp_path / ".phlo" / "backups" / BACKUP_ID
     (set_dir / "manifest.json").write_text(json.dumps(_manifest()), encoding="utf-8")
     preview = CliRunner().invoke(backup_group, ["prune", "--keep-last", "1"])
@@ -251,7 +251,7 @@ def test_restore_to_time_previews_then_needs_the_base_id(monkeypatch, tmp_path: 
     assert wrong.exit_code != 0 and not ran
     done = CliRunner().invoke(restore_cmd, ["--to", "2026-12-08T11:00:00Z", "--confirm", BACKUP_ID])
     assert done.exit_code == 0, done.output
-    assert "last replayed transaction" in done.output and ran == [plan]
+    assert "Last change in it" in done.output and ran == [plan]
 
 
 def test_going_back_can_keep_what_is_there_now(engine, monkeypatch) -> None:
@@ -397,8 +397,8 @@ def test_a_preview_of_one_table_says_what_it_replaces(engine, monkeypatch) -> No
     monkeypatch.setattr(tables, "check_targets", lambda *_args: {"rows": rows})
     result = CliRunner().invoke(restore_cmd, [BACKUP_ID, "--table", "raw.a", "--table", "raw.b"])
     assert result.exit_code == 0, result.output
-    assert "raw.a is replaced; it has 1 row now" in result.output
-    assert "raw.b comes back" in result.output
+    assert "raw.a   is replaced; it has 1 row now" in result.output
+    assert "  raw.b   comes back" in result.output
     assert f"--table raw.a --table raw.b --confirm {BACKUP_ID}" in result.output
 
 

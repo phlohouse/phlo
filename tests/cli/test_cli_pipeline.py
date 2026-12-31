@@ -370,10 +370,10 @@ def test_pipeline_create_reports_scaffold_failures(monkeypatch) -> None:
 
     assert result.exit_code == 1
     assert "schema field is invalid" not in result.output
-    assert "Error: could not create pipeline" in result.output
+    assert "✗ Could not create pipeline" in result.output
     assert "Pipeline: ingestion" in result.output
     assert "data product: weather.observations" in result.output
-    assert "Run: phlo pipeline create --help" in result.output
+    assert "\n  phlo pipeline create --help" in result.output
 
 
 def _valid_check(path: str) -> PipelineCheck:
@@ -452,9 +452,9 @@ def test_pipeline_check_missing_file_is_actionable(tmp_path, monkeypatch) -> Non
     )
 
     assert result.exit_code == 1
-    assert "Error: pipeline file not found" in result.output
+    assert "✗ Pipeline file not found" in result.output
     assert "Missing: domains/weather/ingest/missing.py" in result.output
-    assert "Run: phlo pipeline create" in result.output
+    assert "\n  phlo pipeline create" in result.output
 
 
 def test_pipeline_check_missing_pandera_dependency_is_actionable(tmp_path, monkeypatch) -> None:
@@ -477,7 +477,7 @@ def test_pipeline_check_missing_pandera_dependency_is_actionable(tmp_path, monke
         assert result.exit_code == 1
         assert "pipeline_validation capability is unavailable" in result.output
         assert "Install a package that supplies pipeline validation." in result.output
-        assert "Run: uv add phlo-pandera" in result.output
+        assert "  uv add phlo-pandera" in result.output
         assert "Traceback" not in result.output
     finally:
         clear_capabilities("pipeline_validation")
@@ -630,5 +630,5 @@ def test_pipeline_create_refuses_a_base_url_no_template_uses(monkeypatch, tmp_pa
     )
 
     assert result.exit_code == 2
-    assert "--api-base-url applies to --source-kind rest-api." in result.output
+    assert "--api-base-url applies to --source-kind rest-api" in result.output
     assert not (tmp_path / "domains").exists()

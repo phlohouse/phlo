@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 from time import monotonic as _monotonic
 from time import sleep as _sleep
 
-import click
+from phlo.cli import show
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
@@ -54,7 +54,7 @@ def wait_for_dagster_runtime(
         _refuse_when_down(selected_backend, container_name)
         if not told and _monotonic() - started >= _QUIET_SECONDS:
             told = True
-            click.echo("Waiting for Dagster to finish starting...", err=True)
+            show.meanwhile("Dagster", "finishes starting")
         _sleep(1)
 
     raise user_error(

@@ -16,11 +16,20 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.backfill import Backfill, backfill_command, stopped_elsewhere
 from phlo.cli.contract import PhloCommand
-from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
+from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, service_unavailable_error
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.run_result import (
+    recorded,
+    running,
+    say_failed,
+    say_not_live,
+    say_plan,
+    say_recorded,
+)
 from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.orchestrators.backfill_stops import stoppable
@@ -87,34 +96,8 @@ def _unavailable(returncode: int, other: list[str]) -> click.ClickException:
     )
 
 
-def _task_line(record: dict[str, Any]) -> str | None:
-    state = record.get("state")
-    if state in {"queued", "scheduled", "none", None}:
-        return None
-    return f"  {record['dag_id']} / {record['task']}: {state}"
-
-
-def _cause_lines(run_id: str) -> list[str]:
-    """Why a run failed, from the project's run journal, with where to look next."""
-    from phlo.runs import journal
-    from phlo.runs.tree import build_run_tree
-
-    root = journal.journal_root()
-    if not run_id or root is None:
-        return []
-    short = journal.short_run_id(run_id)
-    hint = f"  More: phlo logs --run {short}"
-    try:
-        cause = build_run_tree(run_id, journal.run_events(root, run_id)).cause()
-    except Exception:  # reason: the run's own result stands without its cause
-        return [hint]
-    if cause is None:
-        return [hint]
-    error = f"{cause.error_type}: {cause.message}" if cause.error_type else cause.message
-    lines = [f"  Cause: {error}"]
-    if cause.file:
-        lines.append(f"  Raised at {cause.file}:{cause.line} in {cause.function or '?'}")
-    return [*lines, hint]
+def _doing(asset_name: str | None, select: str | None, dry_run: bool, **_: Any) -> str | None:
+    return None if dry_run else running(select or asset_name)
 
 
 @click.command("run", cls=PhloCommand, help="Run assets, each in its Airflow DAG.")
@@ -164,6 +147,7 @@ def _cause_lines(run_id: str) -> list[str]:
 @click.option("--dry-run", is_flag=True, help="Show command without executing")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @starts_runs
+@show.while_working(_doing)
 def run_assets(
     asset_name: str | None,
     partition: str | None,
@@ -264,7 +248,7 @@ def _run(
     if returncode != 0 and not collector.finished and not collector.errors:
         raise _unavailable(returncode, other)
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "selection": selection,
@@ -278,13 +262,50 @@ def _run(
                 reason_code=_reason_code(returncode, collector.outcome),
             )
         )
-    elif returncode == 0:
-        click.echo(f"\nSuccessfully ran {selection}")
     else:
-        _report_failed_runs(failed)
-    if collector.outcome and not output_json:
-        _report_outcome(selection, collector.outcome)
+        _report(selection, collector, failed, returncode)
     return returncode
+
+
+def _report(
+    selection: str, came_to: _RunEvents, failed: list[dict[str, Any]], returncode: int
+) -> None:
+    outcome = came_to.outcome
+    if outcome and not outcome.get("published") and not failed:
+        say_not_live(
+            selection,
+            str(outcome.get("logical_run_id")),
+            str(outcome["reason_code"]),
+            message=outcome.get("message"),
+            status=outcome.get("status"),
+        )
+    elif returncode:
+        say_failed(
+            selection,
+            [*came_to.errors, *(_ended(run) for run in failed)],
+            run_ids=[str(run["run_id"]) for run in failed if run.get("run_id")],
+        )
+    else:
+        live = (
+            f"on {outcome.get('target_ref')} at {str(outcome.get('commit_hash'))[:8]}"
+            if outcome
+            else None
+        )
+        if came_to.wap and not outcome:
+            live = "not yet: it goes live once its checks pass"
+        say_recorded(
+            selection,
+            recorded(str(run["run_id"]) for run in came_to.finished),
+            partitions=sorted(
+                {run["partition"] for run in came_to.finished if run.get("partition")}
+            ),
+            live=live,
+        )
+
+
+def _ended(run: dict[str, Any]) -> str:
+    bad = sorted(task for task, state in run.get("tasks", {}).items() if state != "success")
+    return f"{run['dag_id']} {run.get('state')}" + (f" (tasks: {', '.join(bad)})" if bad else "")
 
 
 def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
@@ -310,27 +331,6 @@ def _reason_code(returncode: int, outcome: dict[str, Any] | None) -> str:
     if outcome is not None:
         return "run_published" if outcome.get("published") else outcome["reason_code"]
     return "run_failed" if returncode else "run_completed"
-
-
-def _report_outcome(selection: str, outcome: dict[str, Any]) -> None:
-    """What ``--wait`` saw: the publication commit, or why nothing was published."""
-    if outcome.get("published"):
-        click.echo(
-            f"Published {selection} to {outcome.get('target_ref')} at {outcome.get('commit_hash')}"
-        )
-        return
-    click.echo(
-        f"Not live: {outcome['reason_code']} (batch status {outcome.get('status')})",
-        err=True,
-    )
-    if outcome.get("message"):
-        click.echo(f"  {outcome['message']}", err=True)
-    step = (
-        "phlo wap list"
-        if str(outcome["reason_code"]).startswith("approval")
-        else f"see .phlo/wap-reports/{outcome.get('logical_run_id')}.json"
-    )
-    click.echo(f"  Next: {step}", err=True)
 
 
 def _runs_argv(
@@ -395,7 +395,7 @@ def _show_dry_run(
     output_json: bool,
 ) -> None:
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "selection": selection,
@@ -408,10 +408,12 @@ def _show_dry_run(
             )
         )
     else:
-        if full_refresh:
-            click.echo(rebuild_words(selection))
-        click.echo("Dry run - would execute:\n")
-        click.echo(" ".join(command))
+        say_plan(
+            selection,
+            {"Partition": ", ".join(partitions) or None},
+            full_refresh=full_refresh,
+            command=" ".join(command),
+        )
 
 
 class _RunEvents:
@@ -443,42 +445,34 @@ class _RunEvents:
 
     def _print(self, kind: str, record: dict[str, Any]) -> None:
         if kind == "plan":
-            click.echo(f"Running {self.selection} ({len(record['runs'])} run(s))...")
+            for run in record["runs"]:
+                self._item(run, "to come")
             if record.get("full_refresh"):
                 assets = [asset for run in record["runs"] for asset in run["assets"]]
-                click.echo(f"Rebuilding from scratch: {', '.join(assets)}")
+                show.detail(f"Rebuilding from scratch: {', '.join(assets)}")
         elif kind == "started":
-            where = f" [{record['partition']}]" if record.get("partition") else ""
-            click.echo(f"\n{', '.join(record['assets'])}{where}: started {record['run_id']}")
+            self._item(record, "starting")
+            show.detail(f"{record['dag_id']}: started {record['run_id']}")
+        elif kind == "finished":
+            self._item(record, "ready" if record.get("state") == "success" else "failed")
         elif kind == "task":
-            line = _task_line(record)
-            if line:
-                click.echo(line)
+            if record.get("state") not in {"queued", "scheduled", "none", None}:
+                show.detail(f"{record['dag_id']} / {record['task']}: {record['state']}")
         elif kind == "contracts_refreshed":
-            click.echo(f"Refreshed {record['count']} schema contract(s)")
+            show.detail(f"Refreshed {show.count(record['count'], 'schema contract')}")
         elif kind == "wap_waiting":
-            click.echo(
-                "Waiting for earlier WAP runs of these assets to settle: "
-                + ", ".join(record["waiting_for"])
-            )
+            show.waiting("Earlier runs", f"waits for {', '.join(record['waiting_for'])}")
         elif kind == "wap_staged":
-            click.echo(f"Writing to a private copy, the branch {record['branch']}")
+            show.detail(f"Writing to a private copy, the branch {record['branch']}")
         elif kind == "wap_batch_finished":
-            click.echo(f"\n{record['message']}")
-        elif kind in {"warning", "error"}:
-            click.echo(f"{kind.capitalize()}: {record.get('message')}", err=True)
+            show.detail(record["message"])
+        elif kind == "warning":
+            show.warning(str(record.get("message")))
 
-
-def _report_failed_runs(failed: list[dict[str, Any]]) -> None:
-    for run in failed:
-        bad = [task for task, state in run.get("tasks", {}).items() if state != "success"]
-        click.echo(
-            f"\n{run['dag_id']} {run.get('state')}"
-            + (f" (tasks: {', '.join(sorted(bad))})" if bad else ""),
-            err=True,
-        )
-        for line in _cause_lines(str(run.get("run_id") or "")):
-            click.echo(line, err=True)
+    def _item(self, record: dict[str, Any], state: str) -> None:
+        day = f" {record['partition']}" if record.get("partition") else ""
+        name = f"{', '.join(record['assets'])}{day}"
+        show.item(name, state, title=name)
 
 
 @click.command(cls=PhloCommand, help="Show the latest Airflow run of each phlo asset.")
@@ -493,18 +487,29 @@ def status(output_json: bool) -> None:
     if returncode:
         raise _unavailable(returncode, other)
     if output_json:
-        click.echo(json_envelope(data={"orchestrator": "airflow", "assets": rows}))
+        show.raw(json_envelope(data={"orchestrator": "airflow", "assets": rows}))
         return
-    if not rows:
-        click.echo("No phlo assets found.")
-        return
-    width = max(len(", ".join(row["assets"])) for row in rows)
-    for row in rows:
-        names = ", ".join(row["assets"])
-        state = row.get("state") or "never run"
-        when = f"  {row['finished_at']}" if row.get("finished_at") else ""
-        off = row.get("turned_off") or []
-        note = "  turned off" if off == row["assets"] else ""
-        if off and not note:
-            note = f"  turned off: {', '.join(off)}"
-        click.echo(f"{names.ljust(width)}  {state}{when}{note}")
+    show.table(
+        ["Asset", "Last run", "Finished", "Schedule"],
+        [
+            [
+                ", ".join(row["assets"]),
+                f"{show.mark(_MARKS.get(row.get('state') or '', '·'))} "
+                + (row.get("state") or "never run"),
+                show.minute(row.get("finished_at")),
+                _off(row),
+            ]
+            for row in rows
+        ],
+        empty="This project has no assets yet.",
+    )
+
+
+_MARKS = {"success": "✓", "failed": "✗", "running": "●"}
+
+
+def _off(row: dict[str, Any]) -> str | None:
+    off = row.get("turned_off") or []
+    if not off:
+        return None
+    return "turned off" if off == row["assets"] else f"turned off: {', '.join(off)}"

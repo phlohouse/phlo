@@ -13,14 +13,16 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 
 from __future__ import annotations
 
+import re
 import sys
 
 import click
 
+from phlo.cli import show
 from phlo.cli._local_user import local_user
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import confirm_action, json_envelope
+from phlo.cli.output import confirm_action, json_envelope, user_error
 from phlo.config.env import resolve_project_root
 from phlo.wap_approval import ApprovalError, Decision, decide, unpublished_runs
 
@@ -40,6 +42,15 @@ def _actor() -> str:
     return f"local:{local_user()}"
 
 
+def _why(reason: str | None) -> str | None:
+    """A reason code as words: `dagster_run_failed` is "the run failed"."""
+    if reason is None or "_" not in reason:
+        return reason
+    words = reason.replace("_", " ")
+    # `<orchestrator>_run_<how it ended>`
+    return re.sub(r"^\w+ run ", "the run ", words)
+
+
 @wap_group.command("list", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def pending_cmd(output_json: bool = False) -> None:
@@ -49,25 +60,35 @@ def pending_cmd(output_json: bool = False) -> None:
     """
     items = unpublished_runs(resolve_project_root())
     if output_json:
-        click.echo(json_envelope(data={"items": items}))
+        show.raw(json_envelope(data={"items": items}))
         return
     if not items:
-        click.echo("No WAP run is held or waiting for approval.")
+        show.line("No WAP run is held or waiting for approval.")
         return
     for item in items:
-        stale = " (changed since an earlier approval)" if item["stale"] else ""
-        click.echo(f"{item['run_id']}{stale}")
-        click.echo(f"  reason:      {item['reason']}")
-        if item["note"]:
-            click.echo(f"  note:        {item['note']}")
-        if item["assets"]:
-            click.echo(f"  assets:      {', '.join(item['assets'])}")
-        if item["staging_ref"]:
-            click.echo(f"  branch:      {item['staging_ref']} -> {item['target_ref']}")
-        if item["candidate"]:
-            click.echo(f"  copy:        {item['candidate']}")
-            click.echo(f"  required by: {', '.join(item['required_by'])}")
-        click.echo(f"  waiting since {item['waiting_since']}")
+        show.heading(item["run_id"], "changed since an earlier approval" if item["stale"] else None)
+        show.facts(
+            {
+                "Why": _why(item["reason"]),
+                "Note": item["note"] or None,
+                "Assets": ", ".join(item["assets"]) or None,
+                "Branch": f"{item['staging_ref']}, for {item['target_ref']}"
+                if item["staging_ref"]
+                else None,
+                "Copy": item["candidate"] or None,
+                "Asked by": ", ".join(item["required_by"]) if item["candidate"] else None,
+                "Since": show.minute(item["waiting_since"]),
+            }
+        )
+        show.line()
+    asked = next((item for item in items if item["candidate"]), None)
+    if asked:
+        show.what_next(
+            [
+                (f"phlo wap approve {asked['run_id']}", "put it live"),
+                (f"phlo wap reject {asked['run_id']} --reason '...'", "turn it down"),
+            ]
+        )
 
 
 def _decide(
@@ -84,21 +105,25 @@ def _decide(
             channel="cli",
         )
     except ApprovalError as exc:
-        if output_json:
-            click.echo(json_envelope(status="error", errors=[str(exc)]))
-        else:
-            click.echo(f"Error: {exc}", err=True)
+        if not output_json:
+            raise user_error(str(exc)) from exc
+        show.raw(json_envelope(status="error", errors=[str(exc)]))
         sys.exit(1)
     if output_json:
-        click.echo(json_envelope(data=result.__dict__))
+        show.raw(json_envelope(data=result.__dict__))
         return
-    verb = "Approved" if decision == "approved" else "Rejected"
-    follow = (
-        "phlo puts it live at its next check, within a minute or so."
-        if decision == "approved"
-        else "It will not go live. Its private copy is kept until retention deletes it."
+    approved = decision == "approved"
+    show.done(
+        f"{run_id} is {decision}",
+        {
+            "Private copy": result.candidate,
+            "By": result.actor,
+            "Now": "phlo puts it live at its next check, within a minute or so"
+            if approved
+            else "it does not go live, and its copy is kept until retention deletes it",
+        },
+        next=[("phlo wap list", "see what else waits")],
     )
-    click.echo(f"{verb} {run_id} (private copy {result.candidate}) as {result.actor}. {follow}")
 
 
 _candidate_option = click.option(
@@ -154,7 +179,7 @@ def discard_cmd(
 
     def approve() -> None:
         if not output_json:
-            click.echo(
+            show.line(
                 f"This deletes the private copy of run {run_id}, with its data. "
                 "It cannot be undone.",
                 err=True,
@@ -166,17 +191,16 @@ def discard_cmd(
             resolve_project_root(), run_id, actor=_actor(), reason=reason, approve=approve
         )
     except DiscardError as exc:
-        if output_json:
-            click.echo(json_envelope(status="error", errors=[str(exc)]))
-        else:
-            click.echo(f"Error: {exc}", err=True)
+        if not output_json:
+            raise user_error(str(exc)) from exc
+        show.raw(json_envelope(status="error", errors=[str(exc)]))
         sys.exit(1)
     if output_json:
-        click.echo(json_envelope(data=request))
+        show.raw(json_envelope(data=request))
         return
-    click.echo(
-        f"Discard of {run_id} requested as {request['actor']}. Its private copy is "
-        "deleted the next time phlo looks for data to put live."
+    show.done(
+        f"The private copy of {run_id} will be deleted",
+        {"By": request["actor"], "When": "the next time phlo looks for data to put live"},
     )
 
 
@@ -214,7 +238,7 @@ def settle_cmd(
 
     def approve() -> None:
         if published and not output_json:
-            click.echo(
+            show.line(
                 f"This deletes the private copy of run {run_id}. If its data is not live, "
                 "it is lost.",
                 err=True,
@@ -232,17 +256,16 @@ def settle_cmd(
             approve=approve,
         )
     except SettleError as exc:
-        if output_json:
-            click.echo(json_envelope(status="error", errors=[str(exc)]))
-        else:
-            click.echo(f"Error: {exc}", err=True)
+        if not output_json:
+            raise user_error(str(exc)) from exc
+        show.raw(json_envelope(status="error", errors=[str(exc)]))
         sys.exit(1)
     if output_json:
-        click.echo(json_envelope(data=request))
+        show.raw(json_envelope(data=request))
         return
     follow = (
         "phlo records it as live at its next check."
         if published
         else "phlo puts it live at its next check, if its checks and approval still allow it."
     )
-    click.echo(f"Settled {run_id} as {request['actor']}. {follow}")
+    show.done(f"{run_id} is settled", {"By": request["actor"], "Now": follow.rstrip(".")})

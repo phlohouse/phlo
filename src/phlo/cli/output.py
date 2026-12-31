@@ -18,6 +18,9 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
+from phlo.exceptions import redact_sensitive_text
+
 
 def json_envelope(
     *,
@@ -52,7 +55,7 @@ json_option = click.option(
 
 def echo_json(data: Any, *, warnings: Sequence[str] | None = None) -> None:
     """Print a command's structured result (the shared envelope's ``data``)."""
-    click.echo(json_envelope(data=data, warnings=warnings))
+    show.raw(json_envelope(data=data, warnings=warnings))
 
 
 def only_looks(command: Callable[..., Any]) -> Callable[..., Any]:
@@ -74,7 +77,7 @@ def only_looks(command: Callable[..., Any]) -> Callable[..., Any]:
 
 
 def _warn_left_out(problem: str) -> None:
-    click.echo(f"Warning: a part of the project does not load and is left out. {problem}", err=True)
+    show.warning(f"A part of the project does not load and is left out. {problem}")
 
 
 def json_result(build: Callable[..., Any]) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
@@ -119,12 +122,22 @@ def progress_on_stderr(output_json: bool) -> Generator[None]:
         os.close(kept)
 
 
-def report(text: str, *, output_json: bool, **data: Any) -> None:
-    """Say what a command did: the sentence for a person, a result with the facts for ``--json``."""
+def report(
+    text: str,
+    *,
+    output_json: bool,
+    facts: show.Facts = (),
+    next: show.Next = (),
+    **data: Any,
+) -> None:
+    """Say what a command did: for a person, or as a result with ``data`` for ``--json``.
+
+    ``facts`` and ``next`` are what a person sees below the sentence.
+    """
     if output_json:
         echo_json({"message": text, **data})
     else:
-        click.echo(text)
+        show.done(text, facts, next=next)
 
 
 def user_error(
@@ -229,12 +242,13 @@ def prompt_value(
             reason_code="missing_input",
             exit_code=MISSING_INPUT_EXIT_CODE,
         )
-    return click.prompt(
-        label,
-        hide_input=hide_input,
-        confirmation_prompt=confirmation_prompt,
-        default=default,
-    )
+    with show.paused():
+        return click.prompt(
+            label,
+            hide_input=hide_input,
+            confirmation_prompt=confirmation_prompt,
+            default=default,
+        )
 
 
 def prompt_missing(action: str, fields: Sequence[tuple[str | None, str, str]]) -> list[str]:
@@ -253,7 +267,8 @@ def prompt_missing(action: str, fields: Sequence[tuple[str | None, str, str]]) -
             reason_code="missing_input",
             exit_code=MISSING_INPUT_EXIT_CODE,
         )
-    return [value or str(click.prompt(label)) for value, label, _ in fields]
+    with show.paused():
+        return [value or str(click.prompt(label)) for value, label, _ in fields]
 
 
 def confirm_action(
@@ -278,7 +293,8 @@ def confirm_action(
             reason_code="confirmation_required",
             exit_code=MISSING_INPUT_EXIT_CODE,
         )
-    return click.confirm(message, default=False, abort=abort)
+    with show.paused():
+        return click.confirm(message, default=False, abort=abort)
 
 
 def missing_phlo_project_error() -> click.ClickException:
@@ -370,10 +386,20 @@ def no_service_here_error(service: str) -> click.ClickException:
 def service_failed_error(
     message: str, service: str, details: Mapping[str, object] | None = None
 ) -> click.ClickException:
-    """Return the error for a command that failed while it used ``service``."""
+    """Return the error for a command that failed while it used ``service``.
+
+    In an ``except`` block it says what went wrong too.
+    """
     if _without_containers():
         return no_service_here_error(service)
-    return user_error(message, details=details, run="phlo services status")
+    return user_error(message, details=with_reason(details), run="phlo services status")
+
+
+def with_reason(details: Mapping[str, object] | None = None) -> dict[str, object]:
+    """The details, with what the error that is handled now says."""
+    said = str(sys.exception() or "").strip()
+    known = dict(details or {})
+    return known | {"Reason": redact_sensitive_text(said.splitlines()[0])} if said else known
 
 
 def refuse_without_containers(service: str) -> None:
@@ -418,8 +444,8 @@ def echo_forwarded_json(stdout: str, stderr: str) -> None:
         if isinstance(candidate, dict) and "errors" in candidate:
             document = lines.pop()
     for line in lines:
-        click.echo(line, err=True)
+        show.raw(line, err=True)
     if document is not None:
-        click.echo(document)
+        show.raw(document)
     elif stdout:
-        click.echo(stdout, nl=False)
+        show.raw(stdout, nl=False)

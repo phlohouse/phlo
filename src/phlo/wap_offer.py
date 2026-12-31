@@ -12,10 +12,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from phlo.cli.templates.stacks import ProjectStack
 
-WAP_OFFER = (
-    "Write-audit-publish is off. To check new data before anyone sees it:\n"
-    "  uv run phlo settings set wap.enabled=true"
-)
+#: Turns it on for a project.
+WAP_COMMAND = "phlo settings set wap.enabled=true"
 
 
 def catalog_branches(name: str | None = None) -> bool | None:

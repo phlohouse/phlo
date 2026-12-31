@@ -18,7 +18,7 @@ uv run phlo status
 uv run phlo services status
 ```
 
-`doctor` checks your machine, the project and the running services, and prints a fix under each problem. `status` lists every asset with its last run and how fresh it is. `services status` lists the containers, their health and their ports. A healthy project ends `doctor` with `0 warnings, 0 failures`.
+`doctor` checks your machine, the project and the running services, and prints a fix under each problem. `status` lists every asset with its last run and how fresh it is. `services status` lists the containers, their health and their ports. In a healthy project `doctor` ends with `Everything is in order`.
 
 ## 2. See what is happening and what is unusual
 
@@ -29,28 +29,30 @@ uv run phlo logs
 ```
 
 ```text
-NOW
+Running now
   ▶ dlt_events · partition 2026-12-10 · write · 31.0s so far (usually 1.0s to 1.2s)  run ff0ef1d8
 
-UNUSUAL · last hour
-  14:53:41  new        dagster-daemon      code server: no heartbeat in 20 seconds, shutting down
-  14:52:10  changed    dlt_events > extract  rows 1,204 (usually 90 to 110)  phlo logs --run ff0ef1d8 --diff
-  14:41:07  failed     dlt_orders          failed: ConnectionError: connection refused  phlo why dlt_orders
-  14:40:58  down       nessie              was killed (exit 137) and came back
+Unusual  last hour
+  14:53:41  new        dagster-daemon        code server: no heartbeat in 20 seconds, shutting down
+  14:52:10  changed    dlt_events > extract  rows 1,204 (usually 90 to 110)
+                       phlo logs --run ff0ef1d8 --diff
+  14:41:07  failed     dlt_orders            ConnectionError: connection refused
+                       phlo why dlt_orders
+  14:40:58  down       nessie                was killed (exit 137) and came back
 
-QUIET  minio · postgres · trino: nothing unusual in 3,112 lines
+Quiet  minio · postgres · trino: nothing unusual in 3,112 lines
 ```
 
 | Kind | Meaning |
 | --- | --- |
-| `failed` | A run failed. The line ends with the `phlo why` command that explains it. |
+| `failed` | A run failed. The line below it is the `phlo why` command that explains it. |
 | `changed` | A number is outside the range it had in earlier good runs of the same step, or a service is writing far more than it usually does. |
 | `new` | A service wrote a kind of line it has never written before. |
 | `stopped` | Something regular has gone missing: a line a service wrote at steady intervals, or an asset that ran on a steady schedule. |
 | `down`, `restarted`, `unhealthy` | What a service's container did. |
 | `silent` | A run stopped reporting in the middle of a stage and gave no result. |
 
-phlo learns what is normal from earlier runs, so a new project shows less here. It needs three good runs before it can call a number `changed`, and about an hour before it can judge a service. Until then, the service is listed under `LEARNING`.
+phlo learns what is normal from earlier runs, so a new project shows less here. It needs three good runs before it can call a number `changed`, and about an hour before it can judge a service. Until then, the service is listed under `Learning`.
 
 | Option | Effect |
 | --- | --- |
@@ -87,7 +89,7 @@ Cause  ConnectionError: vendor API refused the connection: HTTP 503
        did not run: validate, write
 ```
 
-`phlo run` prints the same lines while the run is going, and the tree when it fails.
+`phlo run` itself does not show these stages. It shows the result, and the cause when a run fails. To see the stages while a run is going, use `phlo logs --follow` in a second terminal.
 
 To add lines of your own, call `print` or `phlo.log("fetched page", page=3)` in your code. They appear under the stage that wrote them.
 
@@ -95,7 +97,7 @@ Runs are kept for 14 days in `.phlo/runs`. To keep them longer, set `PHLO_RUN_JO
 
 ### Read the debug detail of a failed run
 
-When a step fails, phlo keeps extra detail about it, so you do not have to run it again to see more. The last line of the run tells you how to read it:
+When a step fails, phlo keeps extra detail about it, so you do not have to run it again to see more. The last line of the run's log, in `phlo logs --run`, tells you how to read it:
 
 ```text
 6 lines of debug detail were kept because the run failed: phlo logs --run f545206d --verbose
@@ -124,20 +126,19 @@ uv run phlo why last-failed
 ```
 
 ```text
-dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run).
+✗ dlt_events has failed since 2026-12-10 02:00 (1 attempt in the last run, 1 run)
 
-  Cause     PanderaContractValidationError: Pandera contract validation failed: 171 of 1,200 rows failed
-            during validate
-  Probably  dlt_events > extract: rows 1,200, usually 96 to 104
-            warned for the first time: "vendor payload is Nx its usual size"
-  Effect    dlt_events: no table commit was recorded in this run
-            raw.events was last committed by run a1fbd5bd
+  Cause      PanderaContractValidationError: 171 of 1,200 rows failed
+             during validate
+  Probably   dlt_events > extract: rows 1,200, usually 96 to 104
+             warned for the first time: "vendor payload is Nx its usual size"
+  Effect     dlt_events: no table commit was recorded in this run
+             raw.events was last committed by run a1fbd5bd
+  Note       Cause is the error the run recorded. Probably is a guess from what changed.
 
-  Cause is the error the run recorded. Probably is a guess from what changed.
-
-  Next      phlo logs --run 0f67cf3f         the full run
-            phlo logs --run 0f67cf3f --diff  against the last good run
-            phlo run dlt_events      try again
+  phlo logs --run 0f67cf3f          the full run
+  phlo logs --run 0f67cf3f --diff   against the last good run
+  phlo run dlt_events               try again
 ```
 
 **Cause** is the error itself. **Probably** is a guess, from what was different compared with earlier good runs. If there are no good runs yet, there is no guess.
@@ -272,7 +273,7 @@ Run the failed asset again for its exact partition:
 uv run phlo run dlt_events --partition 2025-01-15
 ```
 
-The run prints each stage as it happens, and the full tree if it fails. A run that works ends with `Successfully ran dlt_events`. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
+A run that works shows `✓ dlt_events loaded`. One that fails shows its cause. [Recover a failed run](recover-a-failed-run.md) covers when it is safe to repeat a run, and how to repeat many days.
 
 ## 7. Look in the browser
 

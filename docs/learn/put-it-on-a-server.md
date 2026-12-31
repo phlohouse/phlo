@@ -29,8 +29,11 @@ uv run phlo secrets encrypt
 ```
 
 ```text
-Encrypted the project's secrets into .phlo/secrets.sops.env (safe to commit).
-Created an age key in /home/you/.config/sops/age/keys.txt. Back it up somewhere safe: without it nobody can start this lakehouse or restore its backups.
+✓ The secrets are encrypted
+
+  File      .phlo/secrets.sops.env, safe to commit
+  Age key   /home/you/.config/sops/age/keys.txt
+            Keep a copy somewhere safe: without it nobody can start this lakehouse or restore its backups
 ```
 
 You made a git repository in chapter 2. Commit what changed since then, give this version a name, and send it to your empty repository:
@@ -77,7 +80,7 @@ uv run phlo secrets key
 
 ```text
 age1pwwhyz7mqsshzn623qxshjyaj02sk6c4utxenmcrj0336gzu0ajqlq8rqg
-Created an age key in /home/phlo/.config/sops/age/keys.txt. Back it up somewhere safe.
+This key is new, in /home/phlo/.config/sops/age/keys.txt. Keep a copy somewhere safe.
 ```
 
 The public part is not secret, so you can send it in a chat. On *your own computer*, which can already read the secrets, let this key in:
@@ -102,8 +105,9 @@ It lists the names of the secrets, and no values. No password was ever sent in r
 You could leave the tables behind. Everything in the lakehouse comes from the sources and your code, so the server could load all days again. It is worth trying in an empty folder, because it does *not* work here:
 
 ```text
-Did not finish *
-  fct_sales: fct_sales: gold_fct_sales_generated_not_null_customer_version_id failed (test returned 18 row(s))
+✗ The run of all assets failed
+
+  Cause   fct_sales: gold_fct_sales_generated_not_null_customer_version_id failed (test returned 18 row(s))
 ```
 
 Some customers moved in the second week, and the shop's database only knows where they live now. The orders they placed before that have no address that was true at the time. You have those addresses, since you saved every version from the first day. The source has forgotten them.
@@ -148,11 +152,11 @@ uv run phlo services status
 ```
 
 ```text
-SERVICE      STATUS
-dbos-worker  Up (native, pid 437)
-observatory  Up (native, pid 438)
-phlo-api     Up (native, pid 414)
-postgres     Up (native, pid 401)
+Service      Status
+dbos-worker  ✓ running
+observatory  ✓ running
+phlo-api     ✓ running
+postgres     ✓ running
 ```
 
 If something is missing, `.phlo/logs/start-at-boot.log` says what happened.
@@ -263,21 +267,17 @@ uv run phlo deploy v2
 ```
 
 ```text
-Checking v2 in a separate copy
+v2 replaces 6c457f9f65
 
-v2 loads, with 10 assets. It replaces 6c457f9f65 and changes 1 file:
-  changed  domains/shop/transform/silver/orders.sql
-Running jobs finish first. New ones wait until the version is live.
+  Loads          yes, with 10 assets
+  Files          changed  domains/shop/transform/silver/orders.sql
+  Running jobs   finish first; new ones wait until the version is live
 
 Put v2 live? [y/N]: y
-Stopping dbos-worker, observatory, phlo-api, postgres
-Changing the project's folder to v2
-Starting dbos-worker, observatory, phlo-api, postgres
-Loading the project where it runs
-Loaded 10 assets
+✓ v2 is live  every run from now on is marked with it  25 s
 
-v2 is live. Every run from now on is marked with it.
-Return to the version before it with: phlo deploy --back
+  phlo deploy --status   see what is live
+  phlo deploy --back     return to the version before it
 ```
 
 It replaces the commit that was on the server, and names it by its number. The version is checked *before* anything stops. One with a mistake in it never becomes live. If the numbers are wrong all the same, go back:

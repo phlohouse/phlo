@@ -17,6 +17,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, user_error
 from phlo.cli.partitions import parse_partitions
@@ -52,7 +53,7 @@ type BuildPartitions = Callable[[Backfill, list[tuple[str | None, bool]]], int]
 
 def stopped_elsewhere() -> None:
     """End this command as Ctrl-C does, once someone stopped its backfill in Observatory."""
-    click.echo("\nThis load was stopped in Observatory.", err=True)
+    show.warning("This load was stopped in Observatory.")
     os.kill(os.getpid(), signal.SIGINT)
 
 
@@ -244,9 +245,9 @@ def backfill_command(
             tags = backfill_tags(days)
         if not days:
             if output_json:
-                click.echo(json_envelope(data={"partitions": []}, reason_code="no_partitions"))
+                show.raw(json_envelope(data={"partitions": []}, reason_code="no_partitions"))
             else:
-                click.echo("No days to build.")
+                show.done("Every day is built already")
             return
         request = Backfill(
             selection, days, timeout, dry_run, output_json, tags=tags, parallel=parallel or 1
@@ -261,9 +262,9 @@ def backfill_command(
                 "Another backfill of this project is still running."
             ) from exc
         if left:
-            click.echo(
-                f"{_left_words(left, days)} Fix the cause, then run: phlo backfill --resume",
-                err=True,
+            show.line(f"\n{_left_words(left, days)}", err=True)
+            show.what_next(
+                [("phlo backfill --resume", "build them once the cause is gone")], err=True
             )
         ctx.exit(code)
 
@@ -271,7 +272,7 @@ def backfill_command(
 
 
 def _left_words(left: list[str], asked: list[str]) -> str:
-    return f"{len(left)} of {len(asked)} day(s) are still to build."
+    return f"{len(left)} of {show.count(len(asked), 'day')} are still to build."
 
 
 def _build_days(
@@ -289,7 +290,8 @@ def _build_days(
         _save(path, request, left)
         if left:
             words = _left_words(left, request.partitions)
-            click.echo(f"{words} To build them, run: phlo backfill --resume", err=True)
+            show.line(f"\n{words}", err=True)
+            show.what_next([("phlo backfill --resume", "build them")], err=True)
 
     try:
         with stoppable(

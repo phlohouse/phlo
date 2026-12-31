@@ -312,7 +312,13 @@ async def test_query_rejection_reports_a_safe_reason_not_engine_unavailability(m
         ),
         ("SYNTAX_ERROR", "SELEC 1", 1, 1, "The SQL is not valid near SELEC."),
         ("SYNTAX_ERROR", "SELECT", 9, 1, "The query contains invalid SQL syntax."),
-        ("DIVISION_BY_ZERO", "SELECT 1/0", 1, 8, "The query engine rejected the query."),
+        (
+            "DIVISION_BY_ZERO",
+            "SELECT 1/0",
+            1,
+            8,
+            "The query engine rejected the query (division by zero).",
+        ),
     ],
 )
 def test_a_rejection_names_the_word_it_is_about(name, sql, line, column, said) -> None:

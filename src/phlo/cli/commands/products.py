@@ -27,6 +27,7 @@ from typing import Any
 import click
 
 from phlo.application.discovery import discover_capabilities
+from phlo.cli import show
 from phlo.cli.authorization import CliPrincipalResolver
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
@@ -66,18 +67,22 @@ def show_cmd(
     authority = _authority(store_mode)
     projection = authority.projection(product_id, action)
     if output_json:
-        click.echo(json_envelope(data=projection))
+        show.raw(json_envelope(data=projection))
         return
     readiness = projection["readiness"]
     state = projection["publication_state"] or projection["review_state"] or "open"
-    click.echo(f"Data product: {projection['product_id']}")
-    click.echo(f"Table:        {projection['table_id']}")
-    click.echo(f"Owner:        {projection['owner'] or '-'}")
-    click.echo(f"Classified:   {', '.join(projection['classifications']) or '-'}")
-    click.echo(f"State:        {state}")
-    click.echo(f"Ready ({readiness['action']}): {readiness['ready']}")
-    for reason in readiness["reasons"]:
-        click.echo(f"  - {reason}")
+    ready = readiness["ready"]
+    show.answer(
+        "✓" if ready else "✗",
+        f"{projection['product_id']} is {'' if ready else 'not '}ready to {readiness['action']}",
+        [
+            ("Table", projection["table_id"]),
+            ("Owner", projection["owner"] or "nobody"),
+            ("Classified", show.names(projection["classifications"]) or "not"),
+            ("State", state),
+            ("Missing", "\n".join(readiness["reasons"])),
+        ],
+    )
 
 
 @products_group.command(name="list", cls=PhloCommand)
@@ -95,15 +100,24 @@ def list_cmd(store_mode: str | None, output_json: bool) -> None:
     authority = _authority(store_mode)
     projections = [authority.projection(table) for table in sorted(authority.surface.tables)]
     if output_json:
-        click.echo(json_envelope(data={"data_products": projections}))
+        show.raw(json_envelope(data={"data_products": projections}))
         return
     if not projections:
-        click.echo("No governed data products found.")
-    for projection in projections:
-        state = projection["publication_state"] or projection["review_state"] or "open"
-        readiness = projection["readiness"]
-        flag = "ready" if readiness["ready"] else f"blocked ({len(readiness['reasons'])})"
-        click.echo(f"{projection['product_id']}: state={state} {readiness['action']}={flag}")
+        show.line("This project has no governed data products.")
+        return
+    show.table(
+        ("Data product", "State", "Next", "Ready"),
+        [
+            (
+                item["product_id"],
+                item["publication_state"] or item["review_state"] or "open",
+                item["readiness"]["action"],
+                item["readiness"]["ready"]
+                or f"no, for {show.count(len(item['readiness']['reasons']), 'reason')}",
+            )
+            for item in projections
+        ],
+    )
 
 
 @products_group.command(name="transition", cls=PhloCommand)
@@ -162,11 +176,12 @@ def transition_cmd(
     )
     payload = _transition_payload(outcome)
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
     else:
-        click.echo(f"{payload['status']}: {payload['message']}")
-        for reason in payload["reasons"]:
-            click.echo(f"  - {reason}")
+        say = show.failed if payload["status"] in {"conflict", "blocked"} else show.done
+        say(
+            payload["message"], [("Missing", "\n".join(payload["reasons"]))], note=payload["status"]
+        )
     if payload["status"] in {"conflict", "blocked"}:
         raise click.exceptions.Exit(1)
 

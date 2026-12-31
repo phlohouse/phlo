@@ -646,7 +646,8 @@ class DltIngester(BaseIngester):
                 evaluation = PanderaContractEvaluation(False, 1, 0, [{"error": str(exc)}], str(exc))
             log_event(
                 self.logger,
-                "debug" if evaluation.passed else "warning",
+                # The check and the error say that rows failed; this says when it broke down.
+                "debug" if evaluation_error is None else "warning",
                 "pandera_contract_evaluation_passed"
                 if evaluation.passed
                 else "pandera_contract_evaluation_failed",

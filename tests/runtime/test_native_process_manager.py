@@ -543,9 +543,7 @@ class TestWithoutContainers:
         assert asyncio.run(NativeProcessManager(tmp_path).start_service(_svc("s", dev=dev))) is None
         assert time.monotonic() - before < 10
 
-    def test_one_that_is_too_slow_says_how_to_allow_longer(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_one_that_is_too_slow_says_how_to_allow_longer(self, tmp_path: Path) -> None:
         """A slow computer stopped phlo-api while it loaded, and nothing said why."""
         dev = {
             "command": [sys.executable, "-c", "import time; time.sleep(60)"],
@@ -553,28 +551,27 @@ class TestWithoutContainers:
         }
         mgr = NativeProcessManager(tmp_path, start_seconds=0.5)
         assert asyncio.run(mgr.start_service(_svc("store", dev=dev))) is None
-        said = capsys.readouterr().err
+        said = mgr.why_not_started("store") or ""
         assert "did not answer within 0.5 s" in said
         assert "phlo services start --ready-timeout 600" in said
 
-    def test_an_address_in_use_is_refused_before_launch(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_an_address_in_use_is_refused_before_launch(self, tmp_path: Path) -> None:
         """Another program's answer must not pass for the service's own."""
         with socket.create_server(("127.0.0.1", 0)) as other:
             port = other.getsockname()[1]
             dev = {"command": [sys.executable], "health_check": f"tcp://127.0.0.1:{port}"}
             mgr = NativeProcessManager(tmp_path)
             assert asyncio.run(mgr.start_service(_svc("store", dev=dev))) is None
-        assert f"{port} is in use by another program" in capsys.readouterr().err
+        assert f"another program uses port {port}" in (mgr.why_not_started("store") or "")
 
-    def test_a_program_that_is_not_installed_is_named(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_a_program_that_is_not_installed_is_named(self, tmp_path: Path) -> None:
         """Some services run a program that no Python package brings."""
         service = _svc("store", dev={"command": ["no-such-program"]})
-        assert asyncio.run(NativeProcessManager(tmp_path).start_service(service)) is None
-        assert "store runs the program no-such-program" in capsys.readouterr().err
+        mgr = NativeProcessManager(tmp_path)
+        assert asyncio.run(mgr.start_service(service)) is None
+        assert (
+            mgr.why_not_started("store") == "it runs no-such-program, which is not installed here"
+        )
 
     def test_a_project_without_an_environment_uses_the_one_phlo_runs_in(
         self, tmp_path: Path

@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from contextlib import chdir, suppress
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 
@@ -25,6 +25,7 @@ from phlo.application.access_policies import (
     plan_access_change,
 )
 from phlo.application.discovery import discover_capabilities
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.personal_data import personal_data
 from phlo.cli.output import echo_json, json_option, user_error
@@ -55,12 +56,8 @@ _NOBODY_KEEPS_RULES = (
 )
 
 
-def _failed(message: str, output_json: bool) -> None:
-    """Report a failure: a structured error with --json, the plain message otherwise."""
-    if output_json:
-        raise user_error(message, reason_code="authz_failed")
-    click.echo(message, err=True)
-    sys.exit(1)
+def _failed(message: str) -> NoReturn:
+    raise user_error(message, reason_code="authz_failed")
 
 
 def _ensure_capabilities_discovered() -> None:
@@ -71,15 +68,7 @@ def _ensure_capabilities_discovered() -> None:
 
 @click.group(name="authz")
 def authz_group():
-    """Manage RBAC authorization policies and backend synchronization.
-
-    This command group provides tools for:
-    - Validating RBAC configuration
-    - Planning and applying policy changes to backends
-    - Verifying backend state matches desired state
-
-    For more information, see Spec 0017: RBAC Core Services Enforcement.
-    """
+    """Say who may do what, and pass it on to the engines that keep to it."""
     _ensure_capabilities_discovered()
 
 
@@ -169,11 +158,17 @@ def access_sql(  # reason: one parameter per option
             }
         )
         return
+    _say_plan(plan, check_only=check_only)
+
+
+def _say_plan(plan: Any, *, check_only: bool) -> None:
     if check_only and plan.files:
         changed = " and ".join(change.path for change in plan.files)
-        click.echo(f"This would change {changed}. Nothing has changed yet. Afterwards:")
-    for line in [*plan.did, *plan.notes]:
-        click.echo(line)
+        show.heading(f"This would change {changed}", "nothing has changed yet")
+    for line in plan.did:
+        show.line(line, symbol="·" if check_only else "✓")
+    for line in plan.notes:
+        show.line(line)
 
 
 def _tell_engines(
@@ -209,18 +204,11 @@ def _print_answer(shown: Answer, output_json: bool) -> None:
     if output_json:
         echo_json({"columns": list(shown.columns), "rows": shown.rows})
         return
-    if not shown.rows:
-        click.echo("Nothing.")
-        return
-    table = [
+    show.table(
         shown.columns,
-        *(tuple(_cell(row[key]) for key in shown.columns) for row in shown.rows),
-    ]
-    widths = [max(len(row[at]) for row in table) for at in range(len(shown.columns))]
-    for row in table:
-        click.echo(
-            "  ".join(text.ljust(width) for text, width in zip(row, widths, strict=True)).rstrip()
-        )
+        [[_cell(row[key]) for key in shown.columns] for row in shown.rows],
+        empty="There are none.",
+    )
 
 
 def _cell(value: object) -> str:
@@ -247,7 +235,7 @@ def _commit_access(
     try:
         return commit(root, [change.path for change in plan.files], message)
     except PhloConfigError as exc:
-        click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
+        show.warning(f"The files are written but not committed: {exc.message}")
         return None
 
 
@@ -286,13 +274,10 @@ def validate(path, output_json):
         sys.exit(0 if is_valid else 1)
 
     if is_valid:
-        click.echo("Validation passed.")
+        show.done("The access rules are valid")
         sys.exit(0)
-    else:
-        click.echo("Validation failed:", err=True)
-        for error in errors:
-            click.echo(f"  - {error}", err=True)
-        sys.exit(1)
+    show.failed("The access rules are not valid", {"Problems": "\n".join(errors)})
+    sys.exit(1)
 
 
 @authz_group.command()
@@ -327,7 +312,7 @@ def plan(path, backend, output_json):
         with chdir(path or Path.cwd()):
             plans = controller.plan(backends=backends)
     except Exception as e:
-        _failed(f"Planning failed: {e}", output_json)
+        _failed(f"Planning failed: {e}")
     exit_code = 1 if any(item.errors for item in plans.values()) else 0
 
     if output_json:
@@ -354,28 +339,30 @@ def plan(path, backend, output_json):
         sys.exit(exit_code)
 
     if not plans:
-        click.echo(_NOBODY_KEEPS_RULES)
+        show.line(_NOBODY_KEEPS_RULES)
         sys.exit(0)
 
     for backend_name, plan in plans.items():
-        click.echo(f"\n=== {backend_name} ===")
-        click.echo(f"Version hash: {plan.version_hash}")
-        click.echo(f"Changes: {len(plan.changes)}")
-
-        if plan.changes:
-            click.echo("\nPlanned changes:")
-            for change in plan.changes:
-                click.echo(f"  [{change.change_type}] {change.artifact.name}")
-                click.echo(f"    Statement: {change.artifact.statement[:80]}...")
-
-        for note in plan.notes:
-            click.echo(f"Note: {note}")
-
-        if plan.errors:
-            click.echo("\nErrors:")
-            for error in plan.errors:
-                click.echo(f"  - {error}")
-
+        show.heading(backend_name, show.count(len(plan.changes), "change"))
+        show.table(
+            ["Change", "Rule", "Statement"],
+            [
+                [
+                    change.change_type,
+                    change.artifact.name,
+                    " ".join(change.artifact.statement[:80].split()) + "...",
+                ]
+                for change in plan.changes
+            ],
+        )
+        show.facts(
+            {
+                "Notes": "\n".join(plan.notes) or None,
+                "Errors": "\n".join(plan.errors) or None,
+                "Version": plan.version_hash,
+            }
+        )
+        show.line()
     sys.exit(exit_code)
 
 
@@ -419,7 +406,7 @@ def sync(path, backend, dry_run, output_json):
         with chdir(path or Path.cwd()):
             results = controller.sync(backends=backends, dry_run=dry_run)
     except Exception as e:
-        _failed(f"Sync failed: {e}", output_json)
+        _failed(f"Sync failed: {e}")
 
     if output_json:
         echo_json(
@@ -441,26 +428,22 @@ def sync(path, backend, dry_run, output_json):
         sys.exit(0 if all(item.success for item in results.values()) else 1)
 
     if not results:
-        click.echo(_NOBODY_KEEPS_RULES)
+        show.line(_NOBODY_KEEPS_RULES)
         sys.exit(0)
 
     has_failures = False
 
     for backend_name, result in results.items():
-        click.echo(f"\n=== {backend_name} ===")
-        click.echo(f"Version hash: {result.version_hash}")
-        click.echo(f"Success: {result.success}")
-        click.echo(f"Applied: {result.applied_count}")
-        click.echo(f"Failed: {result.failed_count}")
-
-        for note in result.notes:
-            click.echo(f"Note: {note}")
-
-        if result.errors:
-            click.echo("\nErrors:")
-            for error in result.errors:
-                click.echo(f"  - {error}")
-
+        show.answer(
+            "✓" if result.success else "✗",
+            f"{backend_name}: {show.count(result.applied_count, 'rule')} applied",
+            {
+                "Failed": result.failed_count or None,
+                "Errors": "\n".join(result.errors) or None,
+                "Notes": "\n".join(result.notes) or None,
+                "Version": result.version_hash,
+            },
+        )
         if not result.success:
             has_failures = True
 
@@ -525,7 +508,7 @@ def verify(path, backend, output_json):
         with chdir(path or Path.cwd()):
             results = controller.verify(backends=backends)
     except Exception as e:
-        _failed(f"Verification failed: {e}", output_json)
+        _failed(f"Verification failed: {e}")
 
     if output_json:
         result = _verify_result(results)
@@ -533,25 +516,27 @@ def verify(path, backend, output_json):
         sys.exit(1 if result.get("errors") else 0)
 
     if not results:
-        click.echo(_NOBODY_KEEPS_RULES)
+        show.line(_NOBODY_KEEPS_RULES)
         sys.exit(0)
 
     has_drift = False
 
     for backend_name, result in results.items():
-        click.echo(f"\n=== {backend_name} ===")
-        click.echo(f"In sync: {result.in_sync}")
-        if result.error:
-            click.echo(f"Error: {result.error}")
-        for note in result.notes:
-            click.echo(f"Note: {note}")
-
-        drift = {"Missing": result.missing, "Extra": result.extra, "Mismatched": result.mismatched}
-        for kind, artifacts in drift.items():
-            if artifacts:
-                click.echo(f"\n{kind} artifacts: {len(artifacts)}")
-                for artifact in artifacts:
-                    click.echo(f"  - {artifact.name}")
+        drift = {"Missing": result.missing, "Extra": result.extra, "Different": result.mismatched}
+        same = result.in_sync and not any(drift.values())
+        show.answer(
+            "✓" if same else "✗",
+            f"{backend_name} {'has the same rules' if same else 'has other rules'}",
+            [
+                ("Error", result.error or None),
+                *(
+                    (kind, "\n".join(artifact.name for artifact in artifacts) or None)
+                    for kind, artifacts in drift.items()
+                ),
+                ("Notes", "\n".join(result.notes) or None),
+            ],
+            next=[] if same else [("phlo authz sync", "copy the project's rules to it")],
+        )
         has_drift = has_drift or not result.in_sync or any(drift.values())
 
     sys.exit(1 if has_drift else 0)

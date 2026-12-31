@@ -292,11 +292,11 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     process = _start(project, "run", "first+", every_plugin=True)
     _until_second_is_running(project)
     process.send_signal(signal.SIGINT)
-    out, _err = process.communicate(timeout=60)
+    _out, err = process.communicate(timeout=60)
     assert process.returncode == 130
-    assert "Cancelled" in out
+    assert "Cancelled" in err
     code, out, _err = _phlo(project, "run", "--resume")
-    assert code == 0 and "Nothing was interrupted" in out
+    assert code == 0 and "Nothing to go on with" in out
     for asset, status in (("first", "ok"), ("second", "cancelled")):
         _code, out, _err = _phlo(project, "why", asset, "--json")
         assert json.loads(out)["data"]["status"] == status
@@ -334,7 +334,7 @@ def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project, numb
     process.send_signal(number)
     _out, err = process.communicate(timeout=60)
     assert process.returncode != 0
-    assert "2 of 3 day(s) are still to build" in err
+    assert "2 of 3 days are still to build" in err
     code, out, _err = _phlo(project, "backfill", "--resume", "--dry-run", "--json")
     assert code == 0
     planned = [run["partition"] for run in json.loads(out)["data"]["runs"]]

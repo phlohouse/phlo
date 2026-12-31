@@ -134,11 +134,16 @@ class CommandResult:
     def reason(self) -> str:
         """What a phlo command said went wrong, without the progress before it."""
         lines = [line.rstrip() for line in self.tail().splitlines()]
-        starts = [at for at, line in enumerate(lines) if line.startswith("Error: ")]
+        # phlo's sign for a failure, and what it said before 0.21.
+        signs = ("✗ ", "x ", "Error: ")
+        starts = [at for at, line in enumerate(lines) if line.startswith(signs)]
         if not starts:
             return "\n".join(lines)
         said = lines[starts[-1] :]
-        said[0] = said[0].removeprefix("Error: ")
+        said[0] = next(said[0].removeprefix(sign) for sign in signs if said[0].startswith(sign))
+        # What to run next follows an empty line, and is for whoever ran that command.
+        while said and "" in said and said[-1].strip().startswith("phlo "):
+            said.pop()
         return "\n".join(line for line in said if line and not line.startswith("Run: "))
 
 

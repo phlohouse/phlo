@@ -107,7 +107,7 @@ def test_destinations_lists_the_projects_own_database_once_a_table_goes_there(
 def test_test_probes_one_destination(project) -> None:
     ok = CliRunner().invoke(exports_group, ["test", "acme", "--local"])
     assert ok.exit_code == 0, ok.output
-    assert "reachable" in ok.output and "all good" in ok.output
+    assert "✓ acme can be reached" in ok.output and "all good" in ok.output
     down = CliRunner().invoke(exports_group, ["test", "down", "--local"])
     assert down.exit_code == 1
     assert "connection refused" in down.output
@@ -138,7 +138,7 @@ def test_deliver_sends_the_current_set_again(project, monkeypatch) -> None:
 
     missing = CliRunner().invoke(exports_group, ["deliver", "nothing", "--local"])
     assert missing.exit_code == 1
-    assert "no @phlo.export named 'nothing'" in missing.output
+    assert "No @phlo.export named 'nothing'" in missing.output
 
 
 def test_json_from_the_orchestrator_container_is_the_commands_result(monkeypatch) -> None:

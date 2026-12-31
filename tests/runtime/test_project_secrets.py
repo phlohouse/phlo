@@ -250,7 +250,7 @@ def test_without_the_key_settings_load_and_the_cli_explains(
     assert _Settings(_project_root=phlo_dir.parent).postgres_password == ""
     status = CliRunner().invoke(secrets_group, ["status"])
     assert status.exit_code == 0
-    assert "No age key on this machine opens them" in status.output
+    assert "no age key on this machine opens them" in status.output
 
     result = subprocess.run(
         [sys.executable, "-c", "from phlo.cli.main import main; main()", "secrets", "list"],
@@ -337,7 +337,7 @@ def test_secrets_cli_round_trip(key_file, phlo_dir, monkeypatch):
     runner = CliRunner()
 
     status = runner.invoke(secrets_group, ["status"])
-    assert "not encrypted and not committed" in status.output
+    assert "  Encrypted   no\n  In git      no\n" in status.output
     assert runner.invoke(secrets_group, ["encrypt"]).exit_code == 0
     assert (
         runner.invoke(secrets_group, ["set", "API_TOKEN", "--stdin"], input="tok\n").exit_code == 0
@@ -361,7 +361,7 @@ def test_secrets_cli_round_trip(key_file, phlo_dir, monkeypatch):
     assert runner.invoke(secrets_group, ["unset", "API_TOKEN", "--yes"]).exit_code == 0
     missing = runner.invoke(secrets_group, ["get", "API_TOKEN"])
     assert missing.exit_code != 0
-    assert runner.invoke(secrets_group, ["recipients"]).output.endswith("(this machine)\n")
+    assert runner.invoke(secrets_group, ["recipients"]).output.endswith("  this machine\n")
 
 
 def test_secrets_key_makes_a_key_once_and_never_shows_the_private_part(key_file):
@@ -370,7 +370,7 @@ def test_secrets_key_makes_a_key_once_and_never_shows_the_private_part(key_file)
     first = CliRunner().invoke(secrets_group, ["key"])
     assert first.exit_code == 0, first.output
     assert first.stdout.startswith("age1")
-    assert "Back it up" in first.stderr
+    assert "Keep a copy somewhere safe" in first.stderr
     assert "AGE-SECRET-KEY" not in first.output
     again = CliRunner().invoke(secrets_group, ["key"])
     assert again.output == first.stdout
@@ -393,7 +393,7 @@ def test_secrets_key_says_what_to_do_about_a_damaged_key(key_file):
     key_file.write_text("AGE-SECRET-KEY-1DAMAGED\n")
     result = CliRunner().invoke(secrets_group, ["key"])
     assert result.exit_code == 1
-    assert f"the age key in {key_file} cannot be used" in result.output
+    assert f"The age key in {key_file} cannot be used" in result.output
     assert "Restore it from your backup" in result.output
     assert "DAMAGED" not in result.output
 

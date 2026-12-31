@@ -27,7 +27,7 @@ def test_services_reset_requires_initialized_services(monkeypatch, tmp_path) -> 
 
     assert result.exit_code == 1
     assert "phlo services have not been initialized" in result.output
-    assert "Run: phlo services init" in result.output
+    assert "\n  phlo services init\n" in result.output
 
 
 def test_services_reset_uses_compose_project_preflight(monkeypatch, tmp_path) -> None:

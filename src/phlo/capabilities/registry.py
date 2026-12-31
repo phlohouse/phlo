@@ -542,13 +542,16 @@ class _TableWriters:
         """Return the names that runs may have filed work on a table under, for each writer.
 
         A run names the asset, and most people name the table. A table that no
-        asset writes has one entry with the name itself.
+        asset writes has one entry with the name itself. Where several assets write
+        it, its own name does not tell whose work it was, so each has only its key.
         """
         table = self.table(table_or_key)
         names = (table_or_key, table, ".".join(_relation_parts(table)[-2:]))
         keys = [
             key for key in self.named(table_or_key) if (key, table.lower()) not in self._refused
         ]
+        if len(keys) > 1:
+            return [(key,) for key in keys]
         return [tuple(dict.fromkeys((key, *names))) for key in keys] or [
             tuple(dict.fromkeys(names))
         ]

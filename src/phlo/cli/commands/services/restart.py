@@ -11,10 +11,12 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.helper import start_with_services
 from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
+    compose_failure,
     default_compose_profiles,
     default_compose_service_names,
     load_enabled_service_names,
@@ -25,6 +27,7 @@ from phlo.cli.commands.services.common import (
 )
 from phlo.cli.commands.services.running import require_rendered, running_services
 from phlo.cli.commands.services.start import _wait_for_services_ready
+from phlo.cli.commands.services.tool_use import titles_of
 from phlo.cli.commands.services.utils import (
     ensure_compose_project,
     get_profile_service_names,
@@ -41,6 +44,7 @@ from phlo.logging import get_logger
 logger = get_logger(__name__)
 
 RESTART_READINESS_TIMEOUT_SECONDS = 180
+LOOK = [("phlo services status", "see how each one is")]
 
 
 def _restart_processes(names: list[str], refused: Mapping[str, object]) -> list[str] | None:
@@ -105,6 +109,12 @@ def _without(names: list[str], native: list[str]) -> list[str]:
 )
 @json_option
 @require_mutation_authorization("services.restart")
+@show.while_working(
+    lambda service, **_: (
+        "Restarting "
+        + (show.names(titles_of(parse_service_args(service))) or "the project's services")
+    )
+)
 def restart_cmd(
     build: bool,
     profile: tuple[str, ...],
@@ -127,8 +137,8 @@ def restart_cmd(
     refused = {"--build": build, "--dev": dev, "--profile": profile, "--backend": backend_name}
     restarted = _restart_processes(parse_service_args(service), refused)
     if restarted is not None:
-        said = "Restarted." if restarted else "This project runs no services, so none restarted."
-        report(said, output_json=output_json, restarted=restarted)
+        said = f"{show.names(titles_of(restarted))} restarted" if restarted else "No services run"
+        report(said, output_json=output_json, next=LOOK if restarted else (), restarted=restarted)
         return
     require_container_backend(backend_name)
     if dev:
@@ -179,11 +189,6 @@ def restart_cmd(
     if not services_list:
         profile = default_compose_profiles(compose_file, enabled_names)
 
-    if asked:
-        click.echo(f"Restarting services: {', '.join(asked)}...")
-    else:
-        click.echo(f"Restarting the services of {project_name}...")
-
     # A full restart uses `down` so containers orphaned by config changes are
     # removed too; targeting named services only stops those containers.
     cmd = compose_base_cmd(
@@ -217,7 +222,7 @@ def restart_cmd(
             service_count=len(services_list),
             service_names=services_list,
         )
-        click.echo(f"Warning: stop failed with code {result.returncode}", err=True)
+        show.warning(f"Stopping the services failed with code {result.returncode}.")
     else:
         logger.info(
             "services_restart_stop_completed",
@@ -228,7 +233,6 @@ def restart_cmd(
 
     # Start services
     steps.step("Start the services")
-    click.echo("")
     cmd = compose_base_cmd(
         phlo_dir=phlo_dir,
         project_name=project_name,
@@ -273,19 +277,19 @@ def restart_cmd(
             service_names=services_list,
             build=build,
         )
-        if not output_json:
-            click.echo("")
         if asked:
             report(
-                f"Restarted services: {', '.join(asked)}",
+                f"{show.names(titles_of(asked))} restarted",
                 output_json=output_json,
+                next=LOOK,
                 project=project_name,
                 restarted=asked,
             )
         else:
             report(
-                f"The services of {project_name} restarted.",
+                "The project's services restarted",
                 output_json=output_json,
+                next=LOOK,
                 project=project_name,
                 restarted=[],
             )
@@ -298,5 +302,5 @@ def restart_cmd(
             service_names=services_list,
         )
         raise click.ClickException(
-            f"container compose failed with code {result.returncode}: {' '.join(cmd)}"
+            compose_failure("start the services again", cmd, result.returncode)
         )

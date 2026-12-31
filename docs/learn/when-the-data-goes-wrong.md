@@ -18,10 +18,14 @@ uv run phlo run --select "*" --partition 2025-03-17
 The run ends like this:
 
 ```text
-Did not finish *
-  dlt_order_items: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
-  dlt_payments: FileNotFoundError: [Errno 2] No such file or directory: 'source/payments/2025-03-17.csv' (not retried: the same input fails the same way on every attempt)
-  More: phlo logs --run 6fc7d0df
+✗ The run of all assets failed
+
+  Cause   dlt_order_items: PanderaContractValidationError: 1 of 44 rows failed: quantity is not more than 0 (1)
+          dlt_payments: FileNotFoundError: [Errno 2] No such file or directory: 'source/payments/2025-03-17.csv'
+          not retried: the same input fails the same way on every attempt
+
+  phlo why dlt_order_items   see what changed since it last worked
+  phlo logs --run d2a16044   see each step
 ```
 
 Both messages say what is wrong and where. The first comes from the line `quantity: int = pa.Field(gt=0)` that you wrote in chapter 1.
@@ -35,17 +39,17 @@ uv run phlo status
 ```
 
 ```text
-ASSET            STATE        FINISHED             FRESHNESS    RUN
-dim_customers    success      2026-12-23 15:19:44  fresh        6fc7d0df
-dim_products     success      2026-12-23 15:19:43  fresh        6fc7d0df
-dlt_customers    success      2026-12-23 15:19:42  fresh        6fc7d0df
-dlt_order_items  failed       2026-12-23 15:19:41  -            6fc7d0df
-dlt_orders       success      2026-12-23 15:19:41  fresh        6fc7d0df
-dlt_payments     failed       2026-12-23 15:19:33  -            6fc7d0df
-dlt_products     success      2026-12-23 15:19:41  fresh        6fc7d0df
-fct_sales        skipped      2026-12-23 15:19:44  fresh        6fc7d0df
-order_items      skipped      2026-12-23 15:19:41  fresh        6fc7d0df
-orders           success      2026-12-23 15:19:44  fresh        6fc7d0df
+Asset            Last run   Finished          Freshness  Run
+dim_customers    ✓ success  2026-12-31 14:52  fresh      d2a16044
+dim_products     ✓ success  2026-12-31 14:52  fresh      d2a16044
+dlt_customers    ✓ success  2026-12-31 14:52  fresh      d2a16044
+dlt_order_items  ✗ failed   2026-12-31 14:52  -          d2a16044
+dlt_orders       ✓ success  2026-12-31 14:52  fresh      d2a16044
+dlt_payments     ✗ failed   2026-12-31 14:52  -          d2a16044
+dlt_products     ✓ success  2026-12-31 14:52  fresh      d2a16044
+fct_sales        · skipped  2026-12-31 14:52  fresh      d2a16044
+order_items      · skipped  2026-12-31 14:52  fresh      d2a16044
+orders           ✓ success  2026-12-31 14:52  fresh      d2a16044
 ```
 
 Two failed, and two were *skipped*. phlo did not build `order_items` and `fct_sales`, because what they need was not there. So ask what people see who look at the report now:
@@ -72,15 +76,18 @@ uv run phlo why dlt_order_items
 ```
 
 ```text
-dlt_order_items has failed since 2026-12-23 15:19 (1 attempt in the last run, 1 run).
+✗ dlt_order_items has failed since 2026-12-31 14:52 (1 attempt in the last run, 1 run)
 
-  Cause     NonRetryableRunError: PanderaContractValidationError: Pandera contract validation failed: 1 of 44 rows failed: quantity is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
-  Probably  the code is 0a004a6e71 with uncommitted changes, and the last good run was on 0a004a6e71
-  Not       as in the last good run: dlt_order_items > extract ok
-  Effect    dlt_order_items: no table commit was recorded in this run
+  Cause      PanderaContractValidationError: 1 of 44 rows failed: quantity is not more than 0 (1)
+             not retried: the same input fails the same way on every attempt
+             during validate
+  Probably   the code is 826cd4de83 with uncommitted changes, and the last good run was on 826cd4de83
+             dlt_order_items > validate > check pandera_contract: failed count 1, was 0
+  Not        as in the last good run: dlt_order_items > extract ok
+  Effect     dlt_order_items: no table commit was recorded in this run
 ```
 
-`Cause` is what the run recorded. `Probably` is a guess: something in the project changed since the last good run. Here the guess is wrong, because you only changed the times in chapter 3, and the cause already says enough. On another day the guess is the answer.
+`Cause` is what the run recorded. `Probably` is a guess from what is different since the last good run. Its first line says that something in the project changed. Here that is not the reason, because you only changed the times in chapter 3. The second line says that the check of the rows failed this time, and did not before. The cause already says enough here. On another day the guess is the answer.
 
 The line `Effect` answers the question you should always ask: was half of it saved? It was not. The other 43 rows are not in the table either. A day is saved whole or not at all.
 
@@ -104,7 +111,7 @@ Now load the same day again:
 uv run phlo run --select "*" --partition 2025-03-17
 ```
 
-It ends with `Successfully ran *`. You did not have to clean up first or remember which tables were done. Everything ran again, and what was already right came out the same. That is what loading without duplicates is for.
+This time the run says `✓ All assets loaded`. You did not have to clean up first or remember which tables were done. Everything ran again, and what was already right came out the same. That is what loading without duplicates is for.
 
 ## 2. A file with everything twice
 
@@ -140,16 +147,14 @@ uv run phlo run --select "*" --partition 2025-03-19
 ```
 
 ```text
-Did not finish *
-  order_items: order_items: shop_payments_match_orders failed (test returned 1 row(s))
+✗ The run of all assets failed
+
+  Cause   order_items: shop_payments_match_orders failed (test returned 1 row(s))
+          Rows that failed shop_payments_match_orders:
+            order_id=7799, paid=42.0, ordered=null
 ```
 
-This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. phlo puts the domain in front of the check's name, and below the message it shows the rows that your check returned:
-
-```text
-  Rows that failed shop_payments_match_orders:
-    order_id=7799, paid=42.0, ordered=null
-```
+This one is different. Every row was fine and every load worked. The check that you wrote in chapter 2 failed: a payment does not agree with its order. phlo puts the domain in front of the check's name, and below the message it shows the rows that your check returned.
 
 Somebody paid 42.00 for order 7799, and that order has no items. Is the order itself there?
 
@@ -214,8 +219,10 @@ uv run phlo run --select "*" --partition 2025-03-20
 ```
 
 ```text
-Did not finish *
-  dlt_orders: ValueError: Unexpected columns for raw.orders: ['channel']; use schema_policy='additive' or explicitly opt into 'drop_extra' (not retried: the same input fails the same way on every attempt)
+✗ The run of all assets failed
+
+  Cause   ValueError: Unexpected columns for raw.orders: ['channel']; use schema_policy='additive' or explicitly opt into 'drop_extra'
+          not retried: the same input fails the same way on every attempt
 ```
 
 phlo could have added the column by itself. It stops, because it cannot know what the column is. The next one may hold telephone numbers, and then you want to decide before it is in five tables. You have three choices:
@@ -298,19 +305,16 @@ uv run phlo try run orders
 ```
 
 ```text
-Trying orders and 1 model downstream
-Live tables are not changed by this run.
+  ✓ orders     0.1 s
+  ✓ fct_sales  0.1 s
 
-  orders      ok   0.1s
-  fct_sales   ok   0.1s
-
-Compared with live
-
-  Table            Rows before   Rows after   Added   Removed   Changed
-  silver.orders            360          360       0         0         0
-  gold.fct_sales           723          723       0         0         0
+Table           Rows before  Rows after  Added  Removed  Changed
+silver.orders           361         361      0        0        0
+gold.fct_sales          731         731      0        0        0
 
   silver.orders: new column channel
+
+✓ Built orders on a copy
 ```
 
 Your numbers are a little different again, but the three columns on the right say the same. phlo built both tables in a separate place and compared them with the real ones. There is one new column, and not one row is different. That is exactly what you meant to do. If you had removed `ordered_on` as well, you would have read ``gold.fct_sales: unknown column `o.ordered_on` `` here, and not in a message at 06:00.

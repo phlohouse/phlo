@@ -270,13 +270,19 @@ def test_the_command_checks_and_applies(database: Database) -> None:
     database.commit()
     assert run("--check") == (
         1,
-        "lines: version 0 of 1 (pending 1)\nshop: version 0 of 3 (pending 1, 2, 3)\n",
+        "Component  Version  Newest  To come\n"
+        "lines            0       1  1\n"
+        "shop             0       3  1, 2, 3\n",
     )
     assert run("--apply", "--backup-confirmed") == (
         0,
-        "lines: version 1 of 1 (current)\nshop: version 3 of 3 (current)\n"
-        "lines: applied 1 lines\n"
-        "shop: applied 1 first\nshop: applied 2 second\nshop: applied 3 third\n",
+        "Component  Version  Newest\n"
+        "lines            1       1\n"
+        "shop             3       3\n"
+        "  ✓ lines: applied 1 lines\n"
+        "  ✓ shop: applied 1 first\n"
+        "  ✓ shop: applied 2 second\n"
+        "  ✓ shop: applied 3 third\n",
     )
     code, said = run("--check", "--json")
     assert (code, json.loads(said)["state"]) == (0, "current")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -345,7 +346,7 @@ def test_the_command_shows_first_and_writes_when_told(
     monkeypatch.chdir(_project(tmp_path, SHOP))
     shown = CliRunner().invoke(migrate_group, ["domains", "--diff"])
     assert shown.exit_code == 0, shown.output
-    assert "workflows/schemas/shop.py -> domains/shop/schemas.py" in shown.output
+    assert re.search(r"workflows/schemas/shop.py +domains/shop/schemas.py", shown.output)
     assert "+from domains.shop.schemas import Row" in shown.output
     assert "Nothing has changed yet" in shown.output and _files(tmp_path) == set(SHOP)
 

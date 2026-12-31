@@ -54,14 +54,23 @@ def _off(project: Path) -> list[str]:
 
 def test_an_asset_goes_off_and_on(project: Path) -> None:
     said = _run("off", "sales").output
-    assert said == "sales is off\nTo turn it on: phlo assets on sales\n"
+    assert (
+        said
+        == """\
+✓ 1 asset turned off
+
+  sales   off
+
+  phlo assets on sales   turn it on again
+"""
+    )
     assert (project / "descriptions/sales.yml").read_text() == "table: sales\nturned_off: true\n"
     listed = json.loads(_run("list", "--off", "--local", "--json").stdout)["data"]["assets"]
     assert [(row["asset"], row["cron"]) for row in listed] == [("sales", "0 6 * * *")]
     assert "Shop    sales   off    0 6 * * *" in _run("list", "--local").output
 
-    assert "sales is already off" in _run("off", "sales").output
-    assert _run("on", "sales").output == "sales is on\n"
+    assert "turned off already" in _run("off", "sales").output
+    assert _run("on", "sales").output == "✓ 1 asset turned on\n\n  sales   on\n"
     assert _off(project) == []
     assert _run("list", "--off", "--local").output == "Nothing is turned off.\n"
 
@@ -119,12 +128,27 @@ def _domains() -> dict[str, str | None]:
 
 def test_a_domain_is_said_and_taken_back(project: Path) -> None:
     assert _domains() == {"orders": "Shop", "sales": "Shop", "report": "Shop"}
-    assert _run("domain", "Health", "orders", "sales").output == "orders: Health\nsales: Health\n"
+    assert (
+        _run("domain", "Health", "orders", "sales").output
+        == """\
+✓ 2 assets moved
+
+  orders   Health
+  sales    Health
+"""
+    )
     assert (project / "descriptions/sales.yml").read_text() == "table: sales\ndomain: Health\n"
     assert _domains() == {"orders": "Health", "sales": "Health", "report": "Shop"}
     assert "report" not in _run("list", "--local", "--domain", "health").output
-    assert _run("domain", "Health", "sales").output == "Nothing is different.\n"
-    assert _run("domain", "", "sales", "report").output == "sales: as phlo finds it\n"
+    assert _run("domain", "Health", "sales").output == "✓ Nothing changed: it was so already\n"
+    assert (
+        _run("domain", "", "sales", "report").output
+        == """\
+✓ 1 asset moved
+
+  sales   as phlo finds it
+"""
+    )
     assert (
         "There are none in the domain Finance."
         in _run("list", "--local", "--domain", "Finance").output

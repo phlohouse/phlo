@@ -6,11 +6,12 @@ traceback.
 """
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.services.common import parse_service_args, run_compose, service_names
 from phlo.cli.commands.services.processes import _pid_running
 from phlo.cli.commands.services.utils import (
@@ -96,12 +97,7 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         backend_name=backend_name,
         creates_containers=False,
     )
-    if output_json:
-        cmd.extend(["ps", *services_list, "--format", "json"])
-    else:
-        cmd.extend(
-            ["ps", *services_list, "--format", "table {{.Service}}\t{{.Status}}\t{{.Ports}}"]
-        )
+    cmd.extend(["ps", *services_list, "--format", "json"])
 
     result = run_compose(cmd, check=False, capture_output=True)
     if result.returncode != 0:
@@ -115,14 +111,14 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
             reason_code="service_status_failed",
             run="phlo services status",
         )
+    try:
+        services = _parse_compose_json_status(result.stdout or "") + native
+    except json.JSONDecodeError as exc:
+        raise user_error(
+            "Could not parse container status output.", reason_code="invalid_container_status"
+        ) from exc
     if output_json:
-        try:
-            services = _parse_compose_json_status(result.stdout or "") + native
-        except json.JSONDecodeError as exc:
-            raise user_error(
-                "Could not parse container status output.", reason_code="invalid_container_status"
-            ) from exc
-        click.echo(
+        show.raw(
             json_envelope(
                 data=services,
                 next_steps=(
@@ -135,14 +131,10 @@ def status_cmd(backend_name: str | None, output_json: bool, service: tuple[str, 
         logger.info("services_status_succeeded", project_name=project_name, output="json")
         return
 
-    if result.stdout:
-        click.echo(result.stdout, nl=False)
-    lines = [line for line in (result.stdout or "").splitlines() if line.strip()]
-    if native:
-        _echo_native(native, header=not lines)
-    if len(lines) <= 1 and not native:
-        click.echo("\nNo services are running.")
-        click.echo("Run: phlo services start")
+    if services:
+        _list_services(services)
+    else:
+        show.attention("No services are running", next=[("phlo services start", "start them")])
     logger.info("services_status_succeeded", project_name=project_name)
 
 
@@ -215,11 +207,32 @@ def _container_backend_available(backend_name: str | None, project_name: str) ->
     return True
 
 
-def _echo_native(native: list[dict[str, object]], *, header: bool) -> None:
-    if header:
-        click.echo("SERVICE\tSTATUS")
-    for row in native:
-        click.echo(f"{row['service']}\t{row['status']}")
+def _list_services(rows: list[dict[str, object]]) -> None:
+    show.table(
+        ["Service", "Status", "Ports"],
+        [[row["service"], *_how(row), _ports(row["ports"])] for row in rows],
+    )
+    if any(row["state"] != "running" for row in rows):
+        show.what_next([("phlo services start", "start what is stopped")])
+
+
+def _how(row: Mapping[str, object]) -> list[str]:
+    """How a service is, with a symbol. The id of its process is for ``--verbose``."""
+    status = str(row["status"] or row["state"])
+    if not show.verbose() and status.startswith("Up (") and "health" not in status:
+        status = "running in a container" if "container" in status else "running"
+    symbol = "✓" if row["state"] == "running" and "unhealthy" not in status else "✗"
+    return [f"{show.mark(symbol if status != 'Stopped' else '·')} {status.lower()}"]
+
+
+def _ports(ports: object) -> str:
+    """The ports of this computer that lead to the service."""
+    if not isinstance(ports, list):
+        return str(ports or "")
+    published = {
+        port["PublishedPort"] for port in ports if isinstance(port, dict) and port["PublishedPort"]
+    }
+    return ", ".join(str(port) for port in sorted(published))
 
 
 def _report_native_only(
@@ -231,9 +244,12 @@ def _report_native_only(
             {"service": name, "name": name, "state": "exited", "status": "Stopped", "ports": []}
         )
     if output_json:
-        click.echo(json_envelope(data=rows, next_steps=[]))
+        show.raw(json_envelope(data=rows, next_steps=[]))
         return
     if not rows:
-        click.echo("This project has no services. Add one with: phlo services add observatory")
+        show.attention(
+            "This project has no services",
+            next=[("phlo services add observatory", "add the web app")],
+        )
         return
-    _echo_native(rows, header=True)
+    _list_services(rows)

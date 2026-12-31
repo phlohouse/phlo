@@ -63,13 +63,14 @@ def test_a_project_ready_for_observatory(shown: Shown, project: Path) -> None:
         shown(preflight_cmd, "--observatory-dev")
         == """\
 [0]
-[ok] development_only: Use only a development deployment.
-[ok] ports_published: Publish the development UI/API ports (loopback only).
-[ok] provider_missing: Set up the local Observatory with phlo services init --observatory-dev (add --auth for sign-in).
-[ok] authorization_roles_missing: Provide valid access/roles.yaml.
-[ok] authorization_policies_missing: Provide valid access/policies.yaml.
-[ok] environment_mapping_missing: Configure deployed environments and default_environment in phlo.yaml.
-This validates setup only, not live service readiness.
+  ✓ development_only: Use only a development deployment.
+  ✓ ports_published: Publish the development UI/API ports (loopback only).
+  ✓ provider_missing: Set up the local Observatory with phlo services init --observatory-dev (add --auth for sign-in).
+  ✓ authorization_roles_missing: Provide valid access/roles.yaml.
+  ✓ authorization_policies_missing: Provide valid access/policies.yaml.
+  ✓ environment_mapping_missing: Configure deployed environments and default_environment in phlo.yaml.
+
+This looks at the setup only, and not at whether the services answer.
 """
     )
 
@@ -102,13 +103,14 @@ def test_a_project_that_lacks_everything(shown: Shown, project: Path) -> None:
         shown(preflight_cmd, "--observatory-dev")
         == """\
 [1]
-[ok] development_only: Use only a development deployment.
-[failed] ports_published: Publish the development UI/API ports (loopback only).
-[failed] provider_missing: Set up the local Observatory with phlo services init --observatory-dev (add --auth for sign-in).
-[failed] authorization_roles_missing: Provide valid access/roles.yaml.
-[failed] authorization_policies_missing: Provide valid access/policies.yaml.
-[failed] environment_mapping_missing: Configure deployed environments and default_environment in phlo.yaml.
-This validates setup only, not live service readiness.
+  ✓ development_only: Use only a development deployment.
+  ✗ ports_published: Publish the development UI/API ports (loopback only).
+  ✗ provider_missing: Set up the local Observatory with phlo services init --observatory-dev (add --auth for sign-in).
+  ✗ authorization_roles_missing: Provide valid access/roles.yaml.
+  ✗ authorization_policies_missing: Provide valid access/policies.yaml.
+  ✗ environment_mapping_missing: Configure deployed environments and default_environment in phlo.yaml.
+
+This looks at the setup only, and not at whether the services answer.
 """
     )
 
@@ -119,11 +121,10 @@ def test_a_project_without_a_stack(shown: Shown, project: Path) -> None:
         shown(preflight_cmd, "--observatory-dev")
         == """\
 [1]
-! Error: phlo services have not been initialized
+! ✗ phlo services have not been initialized
+!   Missing: .phlo/docker-compose.yml
 !
-! Missing: .phlo/docker-compose.yml
-!
-! Run: phlo services init
+!   phlo services init
 """
     )
 
@@ -144,7 +145,7 @@ def test_ports_that_others_can_reach(
     Path(".phlo/docker-compose.yml").write_text(f"services:\n  {name}: {{ports: {ports}}}\n")
     printed = shown(preflight_cmd, "--observatory-dev")
     said = "(warning: beyond loopback" if beyond else "(loopback only)."
-    assert f"[ok] ports_published: Publish the development UI/API ports {said}" in printed
+    assert f"  ✓ ports_published: Publish the development UI/API ports {said}" in printed
 
 
 @pytest.mark.parametrize(
@@ -162,7 +163,7 @@ def test_only_for_development(
 ) -> None:
     Path(".phlo/.env").write_text(f"PHLO_ENVIRONMENT={environment}\n")
     printed = shown(preflight_cmd, "--observatory-dev", *args)
-    said = "[0]\n[ok]" if fine else "[1]\n[failed]"
+    said = "[0]\n  ✓" if fine else "[1]\n  ✗"
     assert printed.startswith(f"{said} development_only: Use only a development deployment.\n")
 
 
@@ -208,27 +209,28 @@ def test_ready_for_production(shown: Shown, evaluated: SimpleNamespace) -> None:
         shown(preflight_cmd, "--production", "--live")
         == """\
 [0]
-Production readiness: PASS
-Environment: production
-Stage: static preflight
-Services: db, web
-  [          ok] env.production: production
-  [     warning] compose.non_dev: WARNING: look at this
-  [         n/a] authn.provider: no API
+Production readiness  passed
+  Environment   production
+  Stage         static preflight
+  Services      db, web
+
+  ✓ env.production: production
+  ! compose.non_dev: look at this
+  · authn.provider: no API  n/a
 """
     )
     assert (
         shown(preflight_cmd, "--output", "report.json")
         == """\
 [0]
-Wrote: report.json
-Production readiness: PASS
-Environment: production
-Stage: static preflight
-Services: db, web
-  [          ok] env.production: production
-  [     warning] compose.non_dev: WARNING: look at this
-  [         n/a] authn.provider: no API
+Production readiness  passed
+  Environment   production
+  Stage         static preflight
+  Services      db, web
+
+  ✓ env.production: production
+  ! compose.non_dev: look at this
+  · authn.provider: no API  n/a
 """
     )
     assert (
@@ -261,37 +263,40 @@ def test_not_ready_for_production(shown: Shown, evaluated: SimpleNamespace) -> N
         shown(preflight_cmd)
         == """\
 [1]
-Production readiness: FAIL
-Environment: production
-Stage: static preflight
-Services: (none)
-  [          ok] env.production: production
-  [     warning] compose.non_dev: WARNING: look at this
-  [         n/a] authn.provider: no API
-  [      failed] backend.readiness: no grants
-  [ unavailable] network.protected_ports: unreadable
-  [         off] audit.key_backend: opt-in
+Production readiness  failed
+  Environment   production
+  Stage         static preflight
+  Services      none
+
+  ✓ env.production: production
+  ! compose.non_dev: look at this
+  · authn.provider: no API  n/a
+  ✗ backend.readiness: no grants  failed
+  ✗ network.protected_ports: unreadable  unavailable
+  · audit.key_backend: opt-in  off
+
 Checks marked off are hardening this project has not turned on; each is checked once it is on.
-! Error: production readiness failed; checks: backend.readiness, network.protected_ports
+! ✗ production readiness failed; checks: backend.readiness, network.protected_ports
 """
     )
     assert (
         shown(preflight_cmd, "--output", "report.json")
         == """\
 [1]
-Wrote: report.json
-Production readiness: FAIL
-Environment: production
-Stage: static preflight
-Services: (none)
-  [          ok] env.production: production
-  [     warning] compose.non_dev: WARNING: look at this
-  [         n/a] authn.provider: no API
-  [      failed] backend.readiness: no grants
-  [ unavailable] network.protected_ports: unreadable
-  [         off] audit.key_backend: opt-in
+Production readiness  failed
+  Environment   production
+  Stage         static preflight
+  Services      none
+
+  ✓ env.production: production
+  ! compose.non_dev: look at this
+  · authn.provider: no API  n/a
+  ✗ backend.readiness: no grants  failed
+  ✗ network.protected_ports: unreadable  unavailable
+  · audit.key_backend: opt-in  off
+
 Checks marked off are hardening this project has not turned on; each is checked once it is on.
-! Error: production readiness failed; checks: backend.readiness, network.protected_ports (report written to report.json)
+! ✗ production readiness failed; checks: backend.readiness, network.protected_ports (report written to report.json)
 """
     )
     assert (
@@ -464,10 +469,10 @@ def test_observatory_that_answers(shown: Shown, waited: SimpleNamespace) -> None
         shown(wait_cmd)
         == """\
 [0]
-Waiting for authenticated Observatory dashboard capabilities...
-Open Observatory: http://ui/?env=sandbox
-Signed in as the local dev user.
-Grant other people access with phlo authz.
+  Open   http://ui
+  Access   this machine only, no sign-in
+
+  phlo authz --help   let other people in
 """
     )
     kept = json.loads(Path(".phlo/observatory-ready.json").read_text())
@@ -489,7 +494,6 @@ def test_observatory_that_does_not_answer(shown: Shown, waited: SimpleNamespace)
         shown(wait_cmd)
         == """\
 [1]
-Waiting for authenticated Observatory dashboard capabilities...
 ! Error: Observatory is not ready. Services and data have been preserved.
 !
 ! Check the target mapping and /api/v1/readiness, and `phlo services logs`.
@@ -512,11 +516,9 @@ def test_observatory_with_a_token(
         shown(wait_cmd)
         == """\
 [0]
-Waiting for authenticated Observatory dashboard capabilities...
-Open Observatory: http://ui/?env=sandbox
-Authenticated dashboard access is verified.
-Grant other people access with phlo authz.
-The Query page and notebook SQL cells read through the read-only trino-preview service.
+  Open   http://ui
+
+  phlo authz --help   let other people in
 """
     )
     assert waited.seen == [("Bearer abc", None)]
@@ -534,10 +536,12 @@ def test_observatory_with_local_sign_in(
         shown(wait_cmd)
         == """\
 [0]
-Waiting for authenticated Observatory dashboard capabilities...
-Open Observatory: http://ui/?env=sandbox
-Sign in as admin@phlo.localhost; the password is PHLO_SIGN_IN_PASSWORD in .phlo/secrets/.env.
-Grant other people access with phlo authz.
+  Open   http://ui
+  Sign in   as admin@phlo.localhost
+
+  phlo secrets get PHLO_SIGN_IN_PASSWORD   see the password
+
+  phlo authz --help   let other people in
 """
     )
     assert waited.seen == [("Bearer fresh", preflight.local_subject())]
@@ -549,7 +553,6 @@ def test_observatory_that_refuses(shown: Shown, waited: SimpleNamespace) -> None
         shown(wait_cmd)
         == """\
 [1]
-Waiting for authenticated Observatory dashboard capabilities...
 ! Error: No.
 """
     )
@@ -581,7 +584,8 @@ def test_a_start_that_nobody_verified(shown: Shown, project: Path) -> None:
         shown(report_cmd)
         == """\
 [0]
-Observatory's services started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated.
+  Not checked   whether people can sign in to Observatory: do so at your own address, and look at /api/v1/readiness
+                with PHLO_AUTHZ_TOKEN set, the next start checks it by itself
 """
     )
     kept = json.loads(Path(".phlo/observatory-ready.json").read_text())
@@ -732,10 +736,7 @@ def test_where_the_pages_are(
     urls = preflight._loopback_observatory_urls("podman")
     assert urls == ("http://127.0.0.1:4100", "http://127.0.0.1:3100")
     assert (asked, kept.exists()) == ([["podman", "config", "--format", "json"]], False)
-    warning = (
-        "Warning: observatory published beyond loopback: anyone who can reach this "
-        "host on the network is signed in as the local dev user.\n"
-    )
+    warning = "! observatory published beyond loopback: anyone who can reach this host on the network is signed in as the local dev user.\n"
     assert capsys.readouterr().err == ("" if host == "127.0.0.1" else warning)
     answer.returncode = 1
     with pytest.raises(click.ClickException, match="Cannot resolve generated Compose"):

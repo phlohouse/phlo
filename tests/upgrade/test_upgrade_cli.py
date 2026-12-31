@@ -134,8 +134,8 @@ def test_errors_carry_the_next_step(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(cli, ["upgrade", "plan"])
     assert result.exit_code == 1
-    assert "not an upgradable phlo project" in result.output
-    assert "Next:" in result.output
+    assert "Not an upgradable phlo project" in result.output
+    assert "phlo services init" in result.output
 
 
 def test_status_lists_nothing_before_a_plan(monkeypatch, tmp_path) -> None:
@@ -156,7 +156,7 @@ def test_apply_reports_a_missing_plan(monkeypatch, tmp_path) -> None:
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(cli, ["upgrade", "apply"])
     assert result.exit_code == 1
-    assert "no upgrade has been planned" in result.output
+    assert "No upgrade has been planned" in result.output
     with pytest.raises(UpgradeError):
         engine.load_plan(tmp_path, "nope")
 
@@ -173,7 +173,7 @@ def test_plan_says_so_when_there_is_nothing_newer(monkeypatch, tmp_path) -> None
     assert (answer["status"], answer["data"]["release"]) == ("up_to_date", "0.20.0")
     looked = json.loads((tmp_path / ".phlo/upgrades/looked.json").read_text())
     assert looked["newest"] == "0.20.0"
-    assert "nothing to upgrade" in CliRunner().invoke(cli, ["upgrade", "plan"]).output
+    assert "is the newest already" in CliRunner().invoke(cli, ["upgrade", "plan"]).output
 
 
 NOTES = {
@@ -209,8 +209,8 @@ def puddle(monkeypatch, tmp_path):
 def test_a_plan_without_containers_shows_what_is_new(monkeypatch, puddle) -> None:
     monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report: NEWER)
     said = CliRunner().invoke(cli, ["upgrade", "plan"]).output
-    assert "more: - -> 2" in said
-    assert "Fixed (30)" in said
+    assert "\nmore         2\n" in said
+    assert "  Fixed  30\n" in said
     assert "- phlo-api: Fix 9" in said
     assert "Fix 10" not in said
     assert "and 20 more" in said
@@ -284,12 +284,12 @@ def test_a_plan_shows_only_what_changes(lake, tmp_path) -> None:
     result = CliRunner().invoke(cli, ["upgrade", "plan"])
     assert result.exit_code == 0, result.output
     said = result.output
-    assert "Upgrade abc: phlo 0.20.0 -> 0.21.0" in said
-    assert "phlo-dbt: 0.20.0 -> 0.21.0" in said
-    assert "gone: 1 -> -" in said and "more: - -> 2" in said
-    assert "same:" not in said and "Images:" not in said and "Generated files:" not in said
-    assert "Services to restart: none (stack is stopped)" in said
-    assert "Fixed (30)" in said and "phlo upgrade apply abc" in said
+    assert "phlo 0.20.0 to 0.21.0  abc\n" in said
+    assert "phlo-dbt  0.20.0  0.21.0\n" in said
+    assert "gone      1       -\n" in said and "more      -       2\n" in said
+    assert "\nsame" not in said and "\nimage" not in said and "generated file" not in said
+    assert "  Restarts   nothing" in said
+    assert "  Fixed  30\n" in said and "phlo upgrade apply abc" in said
     for absent in ("Data migrations", "Warning", "Blocked", "phlo.yaml format"):
         assert absent not in said
     assert (tmp_path / ".phlo/upgrades/looked.json").exists()
@@ -313,13 +313,13 @@ def test_a_plan_shows_everything_that_changes(lake, tmp_path) -> None:
     result = CliRunner().invoke(cli, ["upgrade", "plan", "--to", "0.21.0"])
     assert result.exit_code == 0, result.output
     said = result.output
-    assert "trino: trino:1 -> trino:2" in said and "minio" not in said
-    assert "changed: .phlo/docker-compose.yml" in said
-    assert "Services to restart: dagster, trino" in said
-    assert "Data migrations run before start: catalogue" in said
-    assert "postgres 18 -> 19" in said
+    assert "trino  trino:1  trino:2" in said and "minio" not in said
+    assert ".phlo/docker-compose.yml  changed" in said
+    assert "  Restarts          dagster and trino" in said
+    assert "  Data migrations   catalogue" in said
+    assert "postgres 18 to 19" in said
     assert "--allow-untested-path: three lines at once" in said
-    assert "phlo.yaml format 1 -> 2" in said
+    assert "phlo.yaml format 1 to 2" in said
     assert "  stack is a list\n" in said and "+format_version: 2" in said
     assert "no setting changes" not in said
     # Somebody who names a release did not ask which one is the newest.
@@ -329,14 +329,17 @@ def test_a_plan_shows_everything_that_changes(lake, tmp_path) -> None:
 def test_a_new_format_without_other_changes_says_so(lake) -> None:
     lake(config={"from_version": 1, "to_version": 2, "steps": [], "diff": ""})
     said = CliRunner().invoke(cli, ["upgrade", "plan"]).output
-    assert "no setting changes; only format_version is added" in said
+    assert "No setting changes. Only format_version is added." in said
 
 
 def test_a_blocked_plan_cannot_be_applied(lake) -> None:
     lake(blockers=["Not enough room."])
     result = CliRunner().invoke(cli, ["upgrade", "plan"])
     assert result.exit_code == 1
-    assert "- Not enough room." in result.output and "Apply with" not in result.output
+    assert (
+        "  Resolve    Not enough room." in result.output
+        and "phlo upgrade apply" not in result.output
+    )
     answer = json.loads(CliRunner().invoke(cli, ["upgrade", "plan", "--json"]).stdout)
     assert (answer["status"], answer["data"]["blockers"]) == ("blocked", ["Not enough room."])
     lake()
@@ -369,7 +372,8 @@ def test_apply_and_rollback_say_what_they_did(journal) -> None:
     kept, asked = journal
     applied = CliRunner().invoke(cli, ["upgrade", "apply"])
     assert applied.exit_code == 0, applied.output
-    assert "Upgraded to phlo 0.21.0. Backup b-1 is kept." in applied.output
+    assert "✓ Upgraded to phlo 0.21.0" in applied.output
+    assert "\n\n  Backup   b-1, kept" in applied.output
     assert "phlo upgrade rollback abc --confirm abc" in applied.output
     answer = json.loads(
         CliRunner().invoke(cli, ["upgrade", "apply", "abc", "--no-rollback", "--json"]).stdout
@@ -377,7 +381,7 @@ def test_apply_and_rollback_say_what_they_did(journal) -> None:
     assert (answer["status"], answer["data"]["backup_id"]) == ("applied", "b-1")
 
     back = CliRunner().invoke(cli, ["upgrade", "rollback", "abc", "--confirm", "abc"])
-    assert back.exit_code == 0 and back.output.endswith("Rolled back to phlo 0.20.0.\n")
+    assert back.exit_code == 0 and "phlo 0.20.0" in back.output
     kept.not_started = ["trino"]
     back = CliRunner().invoke(cli, ["upgrade", "rollback", "abc", "--confirm", "abc"])
     assert "Everything is back, but trino did not start." in back.output
@@ -414,7 +418,7 @@ def test_the_other_release_does_the_work_or_says_why_not(
     monkeypatch.setattr(upgrade_cli.subprocess, "call", no_uv)
     refused = CliRunner().invoke(cli, ["upgrade", *command])
     assert refused.exit_code == 1
-    assert "needs uv on PATH" in refused.output and "Next: install uv" in refused.output
+    assert "needs uv on PATH" in refused.output and "\n  install uv" in refused.output
 
     def fails(*_a, **_k):
         raise UpgradeError("No room.", hint="make some")
@@ -428,9 +432,9 @@ def test_the_other_release_does_the_work_or_says_why_not(
 @pytest.mark.parametrize(
     ("changed", "after", "says"),
     [
-        (0, "0.20.0", "Every package is the newest already."),
+        (0, "0.20.0", "Every package is the newest already"),
         (2, "0.20.0", "Installed 2 newer packages. phlo itself stays at 0.20.0."),
-        (2, "0.21.0", "Upgraded phlo from 0.20.0 to 0.21.0."),
+        (2, "0.21.0", "Upgraded phlo from 0.20.0 to 0.21.0"),
     ],
 )
 def test_packages_say_what_was_installed(monkeypatch, puddle, changed, after, says) -> None:
@@ -458,7 +462,7 @@ def test_packages_need_a_lakehouse_without_containers(monkeypatch, tmp_path) -> 
     monkeypatch.setattr("phlo.upgrade.packages.plan_packages", fails)
     for command in ("packages", "plan"):
         failed = CliRunner().invoke(cli, ["upgrade", command])
-        assert failed.exit_code == 1 and "The backup failed." in failed.output
+        assert failed.exit_code == 1 and "✗ The backup failed" in failed.output
 
 
 def test_status_lists_each_upgrade(monkeypatch, tmp_path) -> None:
@@ -466,7 +470,7 @@ def test_status_lists_each_upgrade(monkeypatch, tmp_path) -> None:
     item = {"token": "abc", "from": "1", "to": "2", "state": "applied", "created_at": "today"}
     monkeypatch.setattr(engine, "upgrade_history", lambda _root: [item])
     said = CliRunner().invoke(cli, ["upgrade", "status"]).output
-    assert "abc  phlo 1 -> 2  applied  (planned today)" in said
+    assert "abc       1   2  applied  today" in said
     monkeypatch.setattr("phlo.upgrade.overview.overview", lambda _root: {"installed": "1"})
     answer = json.loads(CliRunner().invoke(cli, ["upgrade", "status", "--json"]).stdout)
     assert answer["data"] == {"installed": "1"}

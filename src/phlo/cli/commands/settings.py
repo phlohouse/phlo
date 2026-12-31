@@ -13,6 +13,7 @@ import yaml
 from pydantic import ValidationError
 
 from phlo.assistant import installed_providers
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import setting_change
 from phlo.cli.commands.services.utils import project_settings
@@ -76,10 +77,14 @@ def list_settings(output_json: bool) -> None:
     for item in sorted(found, key=lambda item: list(_GROUPS).index(item["group"])):
         if item["group"] != group:
             group = item["group"]
-            click.echo(f"{'' if item is found[0] else chr(10)}{_GROUPS[group]}")
+            show.line()
+            show.heading(_GROUPS[group])
         missing = "" if item["ready"] else f", once {item['needs']} is set"
-        click.echo(f"  {item['title']}: {_label(item)}{missing}")
-        click.echo(f"    {item['name']}={_written(item['value'])}")
+        show.line(
+            f"  {item['title']}: {_label(item)}{missing}",
+            aside=f"{item['name']}={_written(item['value'])}",
+        )
+    show.what_next([("phlo settings set NAME=VALUE", "change one")])
 
 
 @settings_group.command("set", cls=PhloCommand)
@@ -89,6 +94,7 @@ def list_settings(output_json: bool) -> None:
 )
 @json_option
 @require_mutation_authorization("settings.set", when=lambda given: not given["check_only"])
+@show.while_working(lambda check_only, **_: None if check_only else "Changing the settings")
 def set_settings(changes: tuple[str, ...], check_only: bool, output_json: bool) -> None:
     """Change settings in phlo.yaml, and restart what reads them.
 
@@ -110,13 +116,17 @@ def set_settings(changes: tuple[str, ...], check_only: bool, output_json: bool) 
         return
     with progress_on_stderr(output_json):
         if change.files:
-            setting_change.apply(root, change, report=click.echo)
+            setting_change.apply(root, change, report=show.progress)
     if output_json:
         echo_json(change.to_dict())
     else:
-        click.echo("The settings changed." if change.files else "Nothing changed.")
+        named = [asked.partition("=") for asked in changes]
+        show.done(
+            "Changed the settings" if change.files else "Nothing changed",
+            [(name, value or "back to what phlo does by itself") for name, _, value in named],
+        )
         if change.files and is_on(change.config, "terminal.enabled"):
-            click.echo(
+            show.warning(
                 "Administrators can open a shell on this computer from Observatory. "
                 "Without sign-in, that is everyone who can open Observatory."
             )
@@ -263,14 +273,14 @@ def _refuse_from_a_page(root: Path, differ: Iterable[SettingCard], changed: dict
 
 def _describe(change: setting_change.SettingChange) -> None:
     if not change.files:
-        click.echo("Nothing would change.")
+        show.answer("✓", "Nothing would change")
         return
-    for verb, names in (
-        ("Starts", change.starts),
-        ("Restarts", change.restarts),
-        ("Stops", change.stops),
-    ):
-        if names:
-            click.echo(f"{verb}: {', '.join(names)}")
-    if not (change.starts or change.restarts or change.stops):
-        click.echo("Nothing restarts.")
+    show.answer(
+        "✓",
+        "These settings work. Nothing has changed yet.",
+        [
+            ("Starts", show.names(change.starts)),
+            ("Restarts", show.names(change.restarts)),
+            ("Stops", show.names(change.stops)),
+        ],
+    )

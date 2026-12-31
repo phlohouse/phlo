@@ -45,7 +45,13 @@ ServiceState = Literal[
 # -- writing, in the command ------------------------------------------------------
 
 
+#: What else follows the command: the steps that a terminal shows.
+listeners: list[Callable[[str, dict[str, Any]], None]] = []
+
+
 def _note(what: str, **fields: Any) -> None:
+    for listener in listeners:
+        listener(what, fields)
     path = os.environ.get(STEPS_ENV)
     if not path:
         return
@@ -70,6 +76,8 @@ def step(name: str) -> None:
     """
     global _at_hand
     if not os.environ.get(STEPS_ENV):
+        for listener in listeners:
+            listener("step", {"name": name})
         return
     if _is_part():
         part(name)
@@ -85,6 +93,12 @@ def part(about: str) -> None:
     about = about.strip().removesuffix("...")
     if about:
         _note("part", about=about[:_ABOUT_LENGTH])
+
+
+def say(text: str) -> None:
+    """Hand on what a tool printed: a terminal shows it when the step fails."""
+    for listener in listeners:
+        listener("said", {"text": text})
 
 
 def coming(names: Sequence[str]) -> None:
@@ -109,9 +123,9 @@ def worked() -> None:
         _note("worked")
 
 
-def service(name: str, state: ServiceState) -> None:
-    """Say how one service is while the command changes the services."""
-    _note("service", name=name, state=state)
+def service(name: str, state: ServiceState, why: str | None = None) -> None:
+    """Say how one service is while the command changes the services, and why it failed."""
+    _note("service", name=name, state=state, **({"why": why} if why else {}))
 
 
 def no_way_back() -> None:
@@ -201,7 +215,9 @@ def _project_of(argv: Sequence[str]) -> str | None:
 
 def followed(argv: Sequence[str]) -> bool:
     """Whether someone follows this command, and it is a Compose one with something to say."""
-    return bool(os.environ.get(STEPS_ENV)) and any("compose" in word for word in argv[:2])
+    return bool(os.environ.get(STEPS_ENV) or listeners) and any(
+        "compose" in word for word in argv[:2]
+    )
 
 
 def run_followed(
@@ -230,12 +246,14 @@ def run_followed(
         lines.read(line)
         if capture_output:
             err.append(line)
+        elif listeners:
+            say(line)
         else:
             sys.stderr.write(line)
 
     with subprocess.Popen(
         list(argv),
-        stdout=subprocess.PIPE if capture_output else None,
+        stdout=subprocess.PIPE if capture_output or listeners else None,
         stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
@@ -245,7 +263,7 @@ def run_followed(
     ) as process:
         readers = [read(process.stderr, take_error)] if process.stderr else []
         if process.stdout:
-            readers.append(read(process.stdout, out.append))
+            readers.append(read(process.stdout, out.append if capture_output else say))
         try:
             code = process.wait(timeout)
         except BaseException:

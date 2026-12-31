@@ -41,8 +41,8 @@ def _export(*more: str) -> Result:
 def test_a_pack_holds_the_records_and_verifies(folder: Path) -> None:
     said = _export("--signatures", "signed.jsonl", "--domain", "sox", "-d", "Q4")
     assert said.exit_code == 0, said.output
-    assert "Evidence pack created: out/pack.zip" in said.output
-    assert "Records: 2" in said.output
+    assert "Made the evidence pack\n\n  File      out/pack.zip" in said.output
+    assert "Records   2" in said.output
     with zipfile.ZipFile(folder / "out/pack.zip") as pack:
         everything = b"\n".join(pack.read(name) for name in pack.namelist()).decode()
         manifest = json.loads(pack.read("manifest.json"))
@@ -56,9 +56,11 @@ def test_a_pack_holds_the_records_and_verifies(folder: Path) -> None:
 
     checked = _phlo("verify-evidence", "out/pack.zip")
     assert checked.exit_code == 0, checked.output
-    assert "Evidence pack is valid: out/pack.zip" in checked.output
-    assert f"Pack ID: {manifest['pack_id']}" in checked.output
-    assert "Records: 2" in checked.output and f"Files: {manifest['file_count']}" in checked.output
+    assert "out/pack.zip is as it was signed" in checked.output
+    assert f"Pack      {manifest['pack_id']}" in checked.output
+    assert (
+        "Records   2" in checked.output and f"Files     {manifest['file_count']}" in checked.output
+    )
 
 
 def test_programs_get_the_same_answers(folder: Path) -> None:
@@ -91,7 +93,7 @@ def test_a_changed_pack_does_not_verify(folder: Path, as_json: bool) -> None:
         assert answer["data"]["valid"] is False
         assert "did not verify" in str(answer)
     else:
-        assert "verification failed" in checked.stderr and "valid:" not in checked.output
+        assert "cannot be trusted" in checked.stderr and "valid:" not in checked.output
 
 
 def test_a_pack_of_another_key_and_one_without_a_signature(
@@ -107,13 +109,16 @@ def test_a_pack_of_another_key_and_one_without_a_signature(
         pack.writestr("checksums.json", "{}")
     unsigned = _phlo("verify-evidence", "old.zip")
     assert unsigned.exit_code == 1
-    assert "Evidence pack is unsigned (format version 1): old.zip" in unsigned.stderr
+    assert (
+        "old.zip cannot be trusted\n\n  Because   It has no signature (format version 1)"
+        in unsigned.stderr
+    )
 
 
 def test_without_a_key_nothing_is_written(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PHLO_EVIDENCE_HMAC_KEY")
     refused = _export("--without-signatures")
-    assert refused.exit_code == 1 and "Evidence export failed" in refused.stderr
+    assert refused.exit_code == 1 and "The evidence pack was not made" in refused.stderr
     assert not (folder / "out/pack.zip").exists()
 
 
@@ -121,7 +126,7 @@ def test_without_a_key_nothing_is_written(folder: Path, monkeypatch: pytest.Monk
 def test_a_file_that_is_no_json_is_refused(folder: Path, option: str) -> None:
     (folder / "bad").write_text("{not json\n")
     refused = _export("--signatures", "signed.jsonl", option, "bad")
-    assert refused.exit_code == 1 and "Evidence export failed" in refused.stderr
+    assert refused.exit_code == 1 and "The evidence could not be read" in refused.stderr
     assert option == "--manifest" or "bad is not JSON lines" in refused.stderr
     assert not (folder / "out").exists()
 

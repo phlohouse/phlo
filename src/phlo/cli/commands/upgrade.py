@@ -11,12 +11,14 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
@@ -32,20 +34,12 @@ from phlo.hostjobs.lines import JSON_LINES_ENV
 _RELAUNCHED = "--relaunched"
 
 
-def _say(message: str) -> None:
-    """Beside the answer, so that whoever follows a --json run sees how it goes too."""
-    steps.part(message)
-    click.echo(message, err=True)
-
-
-def _context(output_json: bool):
+def _context():
     from phlo.upgrade.engine import UpgradeContext
 
+    # The steps are the engine's own. This is what each one says of itself.
     return UpgradeContext(
-        root=Path.cwd(),
-        report=(lambda message: _say(message))
-        if output_json
-        else (lambda message: click.echo(f"• {message}")),
+        root=Path.cwd(), report=lambda message: show.progress(message, step=False)
     )
 
 
@@ -62,7 +56,7 @@ def _forward(argv: list[str], env: dict[str, str]) -> int:
                         if line.startswith("{") and '"errors"' in line:
                             failure = line
                         else:
-                            click.echo(line, nl=False, err=True)
+                            show.raw(line, nl=False, err=True)
                     break
                 except KeyboardInterrupt:
                     # The other one hears it too, puts things right and says so. Wait for that.
@@ -101,6 +95,7 @@ def _relaunch(packages: dict[str, str]) -> None:
             # on the way passes through as it comes.
             code = _forward(argv, {**env, JSON_LINES_ENV: "1"})
         else:
+            show.leave()  # The other one shows its own.
             code = subprocess.call(argv, env=env)
     except FileNotFoundError as exc:
         raise UpgradeError(
@@ -112,13 +107,13 @@ def _relaunch(packages: dict[str, str]) -> None:
 def _fail(exc: Exception, output_json: bool) -> None:
     hint = getattr(exc, "hint", None)
     if output_json:
-        click.echo(json_envelope(status="failed", errors=[str(exc), *([hint] if hint else [])]))
+        show.raw(json_envelope(status="failed", errors=[str(exc), *([hint] if hint else [])]))
         raise SystemExit(1)
-    raise click.ClickException(f"{exc}" + (f"\nNext: {hint}" if hint else ""))
+    raise click.ClickException(f"{exc}" + (f"\n{hint}" if hint else ""))
 
 
 def _emit(data: dict[str, Any], status: str) -> None:
-    click.echo(json_envelope(data=data, status=status))
+    show.raw(json_envelope(data=data, status=status))
 
 
 @click.group("upgrade", cls=PhloGroup)
@@ -146,45 +141,55 @@ def upgrade_group(ctx: click.Context, relaunched: bool = False) -> None:
 
 def _print_plan(plan: Any) -> None:
     """The reviewable part of a plan: packages, images, phlo.yaml and generated files."""
-    click.echo(f"\nUpgrade {plan.token}: phlo {plan.from_version} -> {plan.to_version}\n")
-    click.echo("Packages:")
-    for name in sorted(set(plan.current) | set(plan.target)):
-        before, after = plan.current.get(name, "-"), plan.target.get(name, "-")
-        if before != after:
-            click.echo(f"  {name}: {before} -> {after}")
-    images = {name: pair for name, pair in plan.images.items() if pair[0] != pair[1]}
-    if images:
-        click.echo("Images:")
-        for name, (before, after) in images.items():
-            click.echo(f"  {name}: {before} -> {after}")
+    show.heading(f"phlo {plan.from_version} to {plan.to_version}", plan.token)
+    show.line()
+    _print_versions(
+        "package",
+        {
+            name: (plan.current.get(name, "-"), plan.target.get(name, "-"))
+            for name in sorted(set(plan.current) | set(plan.target))
+        },
+    )
+    _print_versions("image", plan.images)
     for service, change in plan.major_changes.items():
-        click.echo(
-            f"{service} {change['from']} -> {change['to']}: apply reloads its data from the "
+        show.line(
+            f"{service} {change['from']} to {change['to']}: apply reloads its data from the "
             "backup into a new data directory and keeps the old one as a "
             "volume named <volume>-before-<backup id>"
         )
+        show.line()
     if plan.config:
-        click.echo(
-            f"phlo.yaml format {plan.config['from_version']} -> {plan.config['to_version']}:"
+        show.heading(
+            f"phlo.yaml format {plan.config['from_version']} to {plan.config['to_version']}"
         )
         for step in plan.config["steps"]:
-            click.echo(f"  {step['summary']}")
+            show.line(f"  {step['summary']}")
         if not plan.config["steps"]:
-            click.echo("  no setting changes; only format_version is added")
-        click.echo(plan.config["diff"], nl=False)
+            show.line("  No setting changes. Only format_version is added.")
+        show.raw(plan.config["diff"])
     if plan.domains:
-        click.echo(
-            "A folder for each domain, in domains/ (see every line first: phlo migrate domains):"
+        show.heading(
+            "A folder for each domain, in domains/", "phlo migrate domains shows each line"
         )
         for old, new in plan.domains["moves"].items():
-            click.echo(f"  {old} -> {new}")
+            show.line(f"  {old} to {new}")
         for title in ("added", "changed", "removed"):
             for path in plan.domains[title]:
-                click.echo(f"  {title}: {path}")
+                show.line(f"  {title}: {path}")
+        show.line()
     if plan.stack_changes:
-        click.echo("Generated files:")
-        for change in plan.stack_changes:
-            click.echo(f"  {change['state']}: {change['path']}")
+        show.table(
+            ("Generated file", "Change"),
+            [(change["path"], change["state"]) for change in plan.stack_changes],
+        )
+        show.line()
+
+
+def _print_versions(what: str, versions: Mapping[str, Sequence[str]]) -> None:
+    changed = [(name, *pair) for name, pair in versions.items() if pair[0] != pair[1]]
+    if changed:
+        show.table((what, "Now", "After"), changed)
+        show.line()
 
 
 _NOTES_SHOWN = 10
@@ -194,23 +199,24 @@ def _print_whats_new(notes: dict[str, Any] | None) -> None:
     """The release notes, cut to what fits a terminal."""
     if not notes:
         return
-    click.echo("\nWhat's new in phlo:")
+    show.heading("What's new in phlo")
     if notes["problem"]:
-        click.echo(f"  {notes['problem']}")
+        show.line(f"  {notes['problem']}")
     for section in notes["sections"]:
-        click.echo(f"\n  {section['name']} ({section['count']})")
+        show.line(f"\n  {section['name']}", aside=str(section["count"]))
         for note in section["notes"][:_NOTES_SHOWN]:
             about = f"{', '.join(note['about'])}: " if note["about"] else ""
-            click.echo(f"    - {about}{note['text']}")
+            show.line(f"  - {about}{note['text']}")
         if section["count"] > _NOTES_SHOWN:
-            click.echo(f"    and {section['count'] - _NOTES_SHOWN} more")
+            show.note(f"  and {section['count'] - _NOTES_SHOWN} more")
+    show.line()
     if notes["left_out"]:
-        click.echo(
-            f"\n  Left out: {notes['left_out']} about tools this project does not have, "
+        show.note(
+            f"Left out: {notes['left_out']} about tools this project does not have, "
             "or about how phlo is made."
         )
     if notes["link"]:
-        click.echo(f"  Every change: {notes['link']}")
+        show.note(f"Every change: {notes['link']}")
 
 
 def _plan_packages(to_version: str | None, output_json: bool) -> None:
@@ -226,7 +232,7 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
         )
     root = Path.cwd()
     try:
-        plan = plan_packages(root, _context(output_json).report)
+        plan = plan_packages(root, _context().report)
     except UpgradeError as exc:
         _fail(exc, output_json)
         return
@@ -236,15 +242,19 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
         _emit(plan or {"release": release}, "planned" if plan else "up_to_date")
         return
     if not plan:
-        click.echo("Every package is the newest already.")
+        show.done("Every package is the newest already")
         return
-    click.echo(f"\nphlo {plan['from']} -> {plan['to']}\n\nPackages:")
-    for move in plan["packages"]:
-        click.echo(f"  {move['name']}: {move['before'] or '-'} -> {move['after'] or '-'}")
+    show.heading(f"phlo {plan['from']} to {plan['to']}", plan["token"])
+    show.line()
+    _print_versions(
+        "package",
+        {move["name"]: (move["before"] or "-", move["after"] or "-") for move in plan["packages"]},
+    )
     _print_whats_new(plan["whats_new"])
-    click.echo(
-        "\nNothing is installed yet. The upgrade makes a backup first."
-        f"\nUpgrade with: phlo upgrade packages {plan['token']}"
+    show.answer(
+        "✓",
+        "The upgrade is planned. Nothing is installed yet.",
+        next=[(f"phlo upgrade packages {plan['token']}", "make a backup, then install these")],
     )
 
 
@@ -256,6 +266,7 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
     help="Upgrade more than two release lines at once, which releases are not tested for.",
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
+@show.while_working(lambda **_: "Planning the upgrade")
 def plan_cmd(
     to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
 ) -> None:
@@ -267,12 +278,12 @@ def plan_cmd(
     if runs_without_containers(Path.cwd()):
         _plan_packages(to_version, output_json)
         return
-    context = _context(output_json)
+    context = _context()
     try:
         plan = plan_upgrade(context, to=to_version, allow_untested_path=allow_untested_path)
         if not to_version:
             note_newest(context.root, plan.to_version)
-        context.report("Reading what is new")
+        steps.step("Read what is new")
         notes = keep_whats_new(context.root, plan.token)
     except NothingNewer as exc:
         if not to_version:
@@ -280,7 +291,7 @@ def plan_cmd(
         if output_json:
             _emit({"release": exc.version}, "up_to_date")
         else:
-            click.echo(f"Already on phlo {exc.version}; nothing to upgrade.")
+            show.done(f"phlo {exc.version} is the newest already")
         return
     except DriverMismatch as exc:
         try:
@@ -298,25 +309,35 @@ def plan_cmd(
             "planned" if not plan.blockers else "blocked",
         )
         return
+    show.leave()
     _print_plan(plan)
     _print_whats_new(notes)
-    click.echo(
-        "Services to restart: " + (", ".join(plan.running_services) or "none (stack is stopped)")
-    )
-    if plan.migrations:
-        click.echo("Data migrations run before start: " + ", ".join(plan.migrations))
     if plan.untested_path:
-        click.echo(
-            f"\nWarning: untested upgrade path, accepted with --allow-untested-path: {plan.untested_path}"
+        show.warning(
+            f"Untested upgrade path, accepted with --allow-untested-path: {plan.untested_path}"
         )
+    facts = [
+        ("Restarts", show.names(plan.running_services) if plan.running_services else "nothing"),
+        ("Data migrations", show.names(plan.migrations) if plan.migrations else None),
+    ]
     if plan.blockers:
-        click.echo("\nBlocked; resolve these and plan again:")
-        for blocker in plan.blockers:
-            click.echo(f"  - {blocker}")
+        show.answer(
+            "✗",
+            f"The upgrade cannot go ahead: {show.count(len(plan.blockers), 'thing')} to resolve",
+            [*facts, *[("Resolve", blocker) for blocker in plan.blockers]],
+            next=[("phlo upgrade plan", "plan again after that")],
+        )
         raise SystemExit(1)
-    click.echo(
-        "\nApply takes a lakehouse backup first and rolls back automatically if anything fails."
-        f"\nApply with: phlo upgrade apply {plan.token}"
+    show.answer(
+        "✓",
+        "The upgrade is planned. Nothing has changed yet.",
+        facts,
+        next=[
+            (
+                f"phlo upgrade apply {plan.token}",
+                "make a backup, then upgrade. A failure puts everything back",
+            )
+        ],
     )
 
 
@@ -329,11 +350,12 @@ def plan_cmd(
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @require_mutation_authorization("upgrade.apply")
+@show.while_working(lambda **_: "Upgrading phlo")
 def apply_cmd(token: str | None, no_rollback: bool, output_json: bool = False) -> None:
     """Apply a planned upgrade (default: the latest plan)."""
     from phlo.upgrade.engine import DriverMismatch, UpgradeError, apply_upgrade, load_plan
 
-    ctx = _context(output_json)
+    ctx = _context()
     try:
         plan = load_plan(ctx.root, token)
         journal = apply_upgrade(ctx, plan.token, rollback_on_failure=not no_rollback)
@@ -349,9 +371,10 @@ def apply_cmd(token: str | None, no_rollback: bool, output_json: bool = False) -
     if output_json:
         _emit(journal.to_dict(), "applied")
         return
-    click.echo(
-        f"\nUpgraded to phlo {plan.to_version}. Backup {journal.backup_id} is kept."
-        f"\nTo go back: phlo upgrade rollback {plan.token} --confirm {plan.token}"
+    show.done(
+        f"Upgraded to phlo {plan.to_version}",
+        [("Backup", f"{journal.backup_id}, kept")],
+        next=[(f"phlo upgrade rollback {plan.token} --confirm {plan.token}", "go back")],
     )
 
 
@@ -364,11 +387,12 @@ def apply_cmd(token: str | None, no_rollback: bool, output_json: bool = False) -
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @require_mutation_authorization("upgrade.rollback")
+@show.while_working(lambda **_: "Going back to the phlo of before")
 def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
     """Return an applied or failed upgrade to its starting point."""
     from phlo.upgrade.engine import DriverMismatch, UpgradeError, load_plan, rollback_upgrade
 
-    ctx = _context(output_json)
+    ctx = _context()
     try:
         plan = load_plan(ctx.root, token)
         journal = rollback_upgrade(ctx, plan.token, confirm=confirm)
@@ -384,13 +408,14 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
     if output_json:
         _emit(journal.to_dict(), "rolled_back")
         return
-    click.echo(f"\nRolled back to phlo {plan.from_version}. {journal.left_down()}".rstrip())
+    show.done(f"Rolled back to phlo {plan.from_version}", [("Services", journal.left_down())])
 
 
 @upgrade_group.command("packages", cls=PhloCommand)
 @click.argument("token", required=False)
 @json_option
 @require_mutation_authorization("upgrade.packages")
+@show.while_working(lambda **_: "Upgrading the packages")
 def packages_cmd(token: str | None, output_json: bool) -> None:
     """Upgrade a lakehouse that runs without containers, such as a puddle.
 
@@ -410,7 +435,7 @@ def packages_cmd(token: str | None, output_json: bool) -> None:
     if not runs_without_containers(Path.cwd()):
         raise user_error("this lakehouse runs in containers", run="phlo upgrade plan")
     try:
-        done = upgrade_packages(Path.cwd(), lambda line: click.echo(line, err=output_json), token)
+        done = upgrade_packages(Path.cwd(), lambda line: show.progress(line, step=False), token)
     except UpgradeError as exc:
         _fail(exc, output_json)
         return
@@ -440,10 +465,19 @@ def status_cmd(output_json: bool = False) -> None:
         return
     history = upgrade_history(Path.cwd())
     if not history:
-        click.echo("No upgrades planned.")
+        show.line("No upgrades planned.")
+        show.what_next([("phlo upgrade plan", "see what a newer phlo would change")])
         return
-    for item in history:
-        click.echo(
-            f"{item['token']}  phlo {item['from']} -> {item['to']}  {item['state']}"
-            f"  (planned {item['created_at']})"
-        )
+    show.table(
+        ("Token", "From", "To", "State", "Planned"),
+        [
+            (
+                item["token"],
+                item["from"],
+                item["to"],
+                item["state"],
+                show.minute(item["created_at"]),
+            )
+            for item in history
+        ],
+    )

@@ -63,13 +63,16 @@ def test_help_lists_the_commands(args: tuple[str, ...]) -> None:
 def test_unknown_command_exits_2() -> None:
     result = _run("delete")
     assert result.exit_code == 2
-    assert "Unknown airbyte command: delete" in result.output
+    assert "There is no command 'delete' here" in result.output
 
 
 def test_status_reports_a_signed_in_airbyte(client: StandInClient) -> None:
     result = _run("status")
     assert result.exit_code == 0
-    assert "Airbyte health: ok (https://airbyte.example/api/public/v1, signed in)" in result.output
+    assert (
+        "✓ Airbyte answers, and phlo can sign in\n\n  Address   https://airbyte.example/api/public/v1"
+        in result.output
+    )
 
 
 def test_status_fails_when_airbyte_is_unreachable(client: StandInClient) -> None:
@@ -89,8 +92,8 @@ def test_status_fails_when_sign_in_is_refused(client: StandInClient) -> None:
 def test_connections_lists_each_connection(client: StandInClient) -> None:
     result = _run("connections")
     assert result.exit_code == 0
-    assert "  - c1: users (active)" in result.output
-    assert "  - ?:  (unknown)" in result.output
+    assert "c1          users  active" in result.output
+    assert "?           -      unknown" in result.output
 
 
 def test_connections_fails_on_an_api_error(client: StandInClient) -> None:
@@ -104,7 +107,7 @@ def test_sync_runs_one_connection(client: StandInClient) -> None:
     result = _run("sync", "c1")
     assert result.exit_code == 0
     assert client.synced == ["c1"]
-    assert "Sync 7: succeeded (50 rows)" in result.output
+    assert "✓ Synced c1\n\n  Rows    50\n  State   succeeded\n  Job     7" in result.output
 
 
 def test_sync_needs_a_connection_id(client: StandInClient) -> None:

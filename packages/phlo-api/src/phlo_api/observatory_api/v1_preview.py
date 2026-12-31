@@ -487,6 +487,10 @@ _REJECTIONS = {
         "There is no table called {word}, or you may not read it.",
         "A query table does not exist or is not accessible.",
     ),
+    "MISSING_SCHEMA_NAME": (
+        "Say which schema {word} is in, such as raw.{word}.",
+        "Say which schema each table is in, such as raw.orders.",
+    ),
     "PERMISSION_DENIED": ("", "The query engine denied access to this table or operation."),
 }
 _WORD = re.compile(r"""(?:"[^"]*"|[^\s"(),;.]+)(?:\.(?:"[^"]*"|[^\s"(),;.]+))*""")
@@ -513,7 +517,9 @@ def _rejection(error: object, sql: str) -> PreviewQueryRejected:
     details: dict[str, Any] = cast(dict[str, Any], error) if isinstance(error, dict) else {}
     error_name = details.get("errorName")
     name = error_name if isinstance(error_name, str) else None
-    about, plain = _REJECTIONS.get(name or "", ("", "The query engine rejected the query."))
+    kind = f" ({name.replace('_', ' ').lower()})" if name and name.isupper() else ""
+    rejected = ("", f"The query engine rejected the query{kind}.")
+    about, plain = _REJECTIONS.get(name or "", rejected)
     word = _word_at(sql, details.get("errorLocation"))
     return PreviewQueryRejected(
         about.format(word=word) if about and word else plain, error_name=name

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
@@ -135,9 +136,9 @@ def _dialect_option(value: str | None) -> str | None:
 
 def _print_issues(issues: list[PortabilityIssue], write: str) -> None:
     for issue in issues:
-        click.echo(f"  {issue.source}: statement {issue.statement}: {issue.reason}")
+        show.line(f"  {issue.source}: statement {issue.statement}: {issue.reason}")
         if issue.target_reading:
-            click.echo(f"      {display_name(write)} form: {issue.target_reading}")
+            show.line(f"      {display_name(write)} form: {issue.target_reading}")
 
 
 def _print_report(report: AdoptReport, root: Path) -> None:
@@ -145,37 +146,49 @@ def _print_report(report: AdoptReport, root: Path) -> None:
         where = report.destination.relative_to(root).as_posix()
     except ValueError:
         where = str(report.destination)
-    verb = "Would adopt" if report.dry_run else "Adopted"
-    click.echo(
-        f"{verb} {report.source} into {where} "
-        f"({display_name(report.read)} SQL, run on {display_name(report.write)})."
-    )
-    click.echo(
-        f"  Copied {report.files} file(s); left out target/, dbt_packages/, logs/ and profiles."
-    )
-    for edit in report.edits:
-        click.echo(f"  {edit}")
+    if report.edits:
+        show.heading("Changed")
+        for edit in report.edits:
+            show.line(f"  {edit}")
+        show.line()
     if report.ported:
-        click.echo(f"  Rewrote {len(report.ported)} SQL file(s) for {display_name(report.write)}:")
+        show.heading(f"Rewritten for {display_name(report.write)}")
         for path in report.ported:
-            click.echo(f"    {path}")
-    click.echo(f"  {report.portable} SQL file(s) already run unchanged.")
+            show.line(f"  {path}")
+        show.line()
     if report.hand_port:
-        click.echo(f"Port by hand ({len(report.hand_port)} statement(s)):")
+        count = show.count(len(report.hand_port), "statement")
+        show.heading(f"{count} to rewrite by hand")
         _print_issues(report.hand_port, report.write)
-    if report.notes:
-        click.echo("Notes:")
-        for note in report.notes:
-            click.echo(f"  {note}")
+        show.line()
     if report.sources:
-        click.echo(
-            "The project reads these source tables; load each into the lakehouse under the "
-            "same schema (with an ingestion asset, for example Sling or dlt), and the models "
-            "run after the load:"
-        )
+        show.heading("Source tables that the models read")
         for table in report.sources:
-            click.echo(f"  {table}")
-    click.echo("Next: phlo dbt compile, then phlo dbt portability --compiled, then phlo run.")
+            show.line(f"  {table}")
+        show.note(
+            "Load each into the lakehouse under the same schema, for example with Sling or dlt. "
+            "The models run after the load."
+        )
+        show.line()
+    said = "Nothing has changed yet. This would adopt" if report.dry_run else "Adopted"
+    show.done(
+        f"{said} {report.source}",
+        [
+            ("Folder", where),
+            (
+                "SQL",
+                f"written for {display_name(report.read)}, run on {display_name(report.write)}",
+            ),
+            ("Files", f"{report.files} copied, without target/, dbt_packages/, logs/ and profiles"),
+            ("As they are", show.count(report.portable, "SQL file")),
+            ("Notes", "\n".join(report.notes)),
+        ],
+        next=[
+            ("phlo dbt compile", "see that dbt reads the project"),
+            ("phlo dbt portability --compiled", "check the SQL that dbt makes"),
+            ("phlo run", "build the models"),
+        ],
+    )
 
 
 def _will_run(destination: Path, root: Path) -> bool:
@@ -300,7 +313,7 @@ def adopt_cmd(
             "environment), or adopt into dbt."
         )
     if output_json:
-        click.echo(json_envelope(data=report.to_dict()))
+        show.raw(json_envelope(data=report.to_dict()))
         return
     _print_report(report, root)
 
@@ -400,7 +413,7 @@ def portability_cmd(
         failed += len(issues)
         results[write] = issues
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "from": read_dialect,
@@ -417,12 +430,11 @@ def portability_cmd(
             raise SystemExit(1)
         return
     for write, issues in results.items():
-        if issues:
-            click.echo(f"{display_name(write)}: {len(issues)} statement(s) to change")
-            _print_issues(issues, write)
-        else:
-            click.echo(f"{display_name(write)}: all {checked} SQL file(s) run unchanged.")
+        change = show.count(len(issues), "statement") + " to change" if issues else "all of it runs"
+        show.line(display_name(write), symbol="✗" if issues else "✓", aside=change)
+        _print_issues(issues, write)
     if failed:
         raise click.ClickException(
-            f"{failed} statement(s) in {checked} file(s) would not run unchanged."
+            f"{show.count(failed, 'statement')} in {show.count(checked, 'file')} "
+            "would not run as it is."
         )

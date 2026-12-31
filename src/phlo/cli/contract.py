@@ -28,6 +28,7 @@ from weakref import WeakSet
 
 import click
 
+from phlo.cli import show
 from phlo.cli.output import json_envelope, user_error
 from phlo.cli.unreachable import unreachable
 from phlo.config.secrets import MissingSecretError
@@ -53,7 +54,7 @@ HELP_OPTION_NAMES = ("-h", "--help")
 CANCELLED_EXIT_CODE = 130
 
 #: Options every command takes wherever they appear, listed once in root help.
-GLOBAL_OPTION_NAMES = ("--json", "--no-color", "--non-interactive")
+GLOBAL_OPTION_NAMES = ("--json", "--no-color", "--non-interactive", "--verbose")
 
 #: The line every help page but the root's ends its options with.
 GLOBAL_OPTIONS_POINTER = "Global Options: See `phlo --help`"
@@ -67,12 +68,6 @@ def disable_color(ctx: click.Context) -> None:
     while current is not None:
         current.color = False
         current = current.parent
-
-
-def color_disabled() -> bool:
-    """Whether this invocation runs without colour (``--no-color`` or ``NO_COLOR``)."""
-    ctx = click.get_current_context(silent=True)
-    return bool(os.environ.get("NO_COLOR")) or (ctx is not None and ctx.color is False)
 
 
 def _set_no_color(ctx: click.Context, param: click.Parameter, value: bool) -> None:
@@ -89,6 +84,22 @@ def _chain_no_color(option: click.Parameter) -> None:
         return own(ctx, param, value) if own is not None else value
 
     option.callback = callback
+
+
+def _chain_verbose(option: click.Parameter) -> None:
+    """Make a command's own ``--verbose`` show how it goes about its work too."""
+    own = option.callback
+
+    def callback(ctx: click.Context, param: click.Parameter, value: Any) -> Any:
+        if value:
+            _say_everything(ctx)
+        return own(ctx, param, value) if own is not None else value
+
+    option.callback = callback
+
+
+def _say_everything(ctx: click.Context) -> None:
+    ctx.meta["phlo_verbose"] = True
 
 
 class GlobalOption(click.Option):
@@ -108,6 +119,8 @@ def _add_global_options(command: click.Command) -> None:
     for param in command.params:
         if "--no-color" in param.opts and not isinstance(param, GlobalOption):
             _chain_no_color(param)
+        if "--verbose" in param.opts and not isinstance(param, GlobalOption):
+            _chain_verbose(param)
     for name in GLOBAL_OPTION_NAMES:
         if name not in taken:
             command.params.append(
@@ -243,11 +256,11 @@ def _parse_group_args(group: click.Group, original: Any) -> Any:
         # Options alone, such as `phlo --json`, still name no subcommand.
         if group.no_args_is_help and not ctx.resilient_parsing:
             if not args:
-                click.echo(ctx.get_help(), color=ctx.color)
+                show.raw(ctx.get_help(), color=ctx.color)
                 ctx.exit(0)
             rest = original(ctx, args)
             if not ctx._protected_args and not group.invoke_without_command and not group.chain:
-                click.echo(ctx.get_help(), color=ctx.color)
+                show.raw(ctx.get_help(), color=ctx.color)
                 ctx.exit(0)
             return rest
         return original(ctx, args)
@@ -329,7 +342,7 @@ def _requests_json(command: click.Command, args: Sequence[str]) -> bool:
 
 def _set_mode(ctx: click.Context, param: click.Parameter, value: bool) -> None:
     if value:
-        ctx.meta["phlo_json" if param.name == "json" else "phlo_non_interactive"] = True
+        ctx.meta[f"phlo_{param.name}"] = True
 
 
 def refuses_json(reason: str) -> Callable[[click.Command], click.Command]:
@@ -372,6 +385,7 @@ def _prepare_command(ctx: click.Context, command: click.Command) -> None:
         run = _JSON_RUN.get()
         if run is not None and run.get("generic") is None:
             run["generic"] = option is None or isinstance(option, GlobalOption)
+            ctx.meta["phlo_json_native"] = not run["generic"]
     if (
         requested
         and not isinstance(command, click.Group)
@@ -523,6 +537,12 @@ def _read_captured(handle: Any) -> str:
     return _ANSI.sub("", handle.read().decode("utf-8", errors="replace"))
 
 
+def _show_in_phlos_look(exc: click.ClickException) -> None:
+    """Have click print this error as phlo prints every result."""
+    if not isinstance(exc, click.exceptions.NoArgsIsHelpError):
+        cast(Any, exc).show = functools.partial(show.failure, exc)
+
+
 class _InvocationBoundary(click.Command):
     """Own machine serialization once, at the outermost invoked command."""
 
@@ -530,7 +550,21 @@ class _InvocationBoundary(click.Command):
         super().__init__(*args, **kwargs)
         _set_help_names(self)
 
+    def make_context(self, *args: Any, **kwargs: Any) -> click.Context:
+        try:
+            return super().make_context(*args, **kwargs)
+        except click.ClickException as exc:
+            _show_in_phlos_look(exc)
+            raise
+
     def invoke(self, ctx: click.Context) -> Any:
+        try:
+            return self._invoke(ctx)
+        except click.ClickException as exc:
+            _show_in_phlos_look(exc)
+            raise
+
+    def _invoke(self, ctx: click.Context) -> Any:
         try:
             return super().invoke(ctx)
         except MissingSecretError as exc:
@@ -546,7 +580,7 @@ class _InvocationBoundary(click.Command):
             # programs stopped by Ctrl+C. Machine output reports it in its envelope.
             if ctx.meta.get("phlo_json") or ctx.parent is not None:
                 raise
-            click.echo("Cancelled.", err=True)
+            show.line("Cancelled.", err=True)
             ctx.exit(CANCELLED_EXIT_CODE)
         except Exception as exc:
             if ctx.parent is None and (said := unreachable(exc)) is not None:
@@ -737,9 +771,9 @@ class _InvocationBoundary(click.Command):
             # A failure with no result: stdout stays empty and the error
             # document is the one line on stderr. Results that carry per-item
             # failures (data set) stay on stdout.
-            click.echo(json.dumps(payload, sort_keys=True), err=True)
+            show.raw(json.dumps(payload, sort_keys=True), err=True)
         else:
-            click.echo(json.dumps(payload, indent=2, sort_keys=True))
+            show.raw(json.dumps(payload, indent=2, sort_keys=True))
         if standalone_mode:
             raise SystemExit(exit_code)
         if exit_code:
@@ -785,6 +819,13 @@ class PhloGroup(_InvocationBoundary, click.Group):
                     expose_value=False,
                     callback=_set_mode,
                     help="Never prompt; fail when an action needs confirmation.",
+                ),
+                click.Option(
+                    ["--verbose"],
+                    is_flag=True,
+                    expose_value=False,
+                    callback=_set_mode,
+                    help="Say how a command goes about its work, and not only the result.",
                 ),
             ]
         )

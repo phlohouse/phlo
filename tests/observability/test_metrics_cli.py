@@ -92,7 +92,7 @@ def test_summary_of_only_failed_runs_prints_no_recorded_zero(recorded: Path) -> 
 def test_summary_says_when_nothing_ran(project: Path) -> None:
     result = _run("summary")
     assert result.exit_code == 0, result.output
-    assert "No runs recorded in the last 24 hours." in result.output
+    assert "No run in the last 24 hours." in result.output
 
 
 def test_summary_json(recorded: Path) -> None:

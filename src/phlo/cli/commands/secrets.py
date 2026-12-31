@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
@@ -34,7 +35,7 @@ from phlo.config.project import runs_without_containers
 if TYPE_CHECKING:
     from phlo.cli.commands.services.containerless import ProcessStack
 
-_APPLY_HINT = "Run `phlo services start` to give running services the new values."
+_APPLY = [("phlo services start", "give running services the new values")]
 
 
 def _phlo_dir() -> Path:
@@ -78,11 +79,7 @@ def _local_recipients() -> list[str]:
 def _apply_change(phlo_dir: Path, name: str, value: str | None, output_json: bool) -> list[str]:
     from phlo.cli.commands.secret_change import apply_change
 
-    return _guard(
-        lambda: apply_change(
-            phlo_dir.parent, name, value, report=lambda line: click.echo(line, err=output_json)
-        )
-    )
+    return _guard(lambda: apply_change(phlo_dir.parent, name, value, report=show.meanwhile))
 
 
 @click.group("secrets", cls=PhloGroup)
@@ -125,33 +122,51 @@ def secrets_status(output_json: bool) -> None:
     elif form == "plaintext":
         data["file"] = _relative(store.plaintext_secrets_path(phlo_dir))
     if output_json:
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
     if form == "absent":
         make = (
             "phlo secrets set NAME" if runs_without_containers(Path.cwd()) else "phlo services init"
         )
-        click.echo(f"This project has no secrets yet. Run `{make}`.")
+        show.line("This project has no secrets yet.")
+        show.what_next([(make, "make the first")])
         return
     if form == "provider":
-        click.echo(f"Secrets are in {data['location']} (phlo.yaml secrets.provider).")
-        if not data["readable"]:
-            click.echo(f"This machine cannot read them: {data['error']}")
+        show.answer(
+            "✓" if data["readable"] else "✗",
+            f"The secrets are in {data['location']}",
+            {
+                "Set in": "phlo.yaml, under secrets.provider",
+                "Problem": None if data["readable"] else f"cannot be read here: {data['error']}",
+            },
+        )
         return
     if form == "plaintext":
-        click.echo(f"Secrets are in {data['file']}: not encrypted and not committed.")
-        click.echo("To commit them encrypted with SOPS and age: phlo secrets encrypt")
-        return
-    click.echo(f"Secrets are encrypted in {data['file']} (safe to commit).")
-    click.echo("Recipients who can decrypt them:")
-    for recipient in recipients:
-        marker = " (this machine)" if recipient in local else ""
-        click.echo(f"  {recipient}{marker}")
-    if not data["readable"]:
-        click.echo(
-            "No age key on this machine opens them. Run `phlo secrets key` here, then have "
-            "somebody who can read them run `phlo secrets recipients add` with that key."
+        show.answer(
+            "✓",
+            f"The secrets are in {data['file']}",
+            {"Encrypted": "no", "In git": "no"},
+            next=[("phlo secrets encrypt", "encrypt them with SOPS and age, to commit them")],
         )
+        return
+    show.answer(
+        "✓" if data["readable"] else "✗",
+        f"The secrets are encrypted in {data['file']}",
+        {
+            "In git": "safe to commit",
+            "Who can read them": "\n".join(
+                f"{recipient}{' (this machine)' if recipient in local else ''}"
+                for recipient in recipients
+            ),
+            "Problem": None if data["readable"] else "no age key on this machine opens them",
+        },
+        next=[]
+        if data["readable"]
+        else [
+            ("phlo secrets key", "show this machine's key"),
+            ("phlo secrets recipients add <key>", "let it in, where they can be read"),
+        ],
+    )
 
 
 @secrets_group.command("list", cls=PhloCommand)
@@ -176,10 +191,10 @@ def secrets_list(details: bool, output_json: bool) -> None:
         return
     names = sorted(_guard(lambda: store.read_project_secrets(phlo_dir)))
     if output_json:
-        click.echo(json_envelope(data={"names": names}))
+        show.raw(json_envelope(data={"names": names}))
         return
     for name in names:
-        click.echo(name)
+        show.raw(name)
 
 
 @secrets_group.command("get", cls=PhloCommand)
@@ -194,7 +209,7 @@ def secrets_get(name: str, output_json: bool) -> None:
     if output_json:
         echo_json({"name": name, "value": values[name]})
         return
-    click.echo(values[name])
+    show.raw(values[name])
 
 
 @secrets_group.command("export", cls=PhloCommand)
@@ -209,7 +224,7 @@ def secrets_export(output_json: bool) -> None:
     if output_json:
         echo_json({"secrets": dict(sorted(values.items()))})
         return
-    click.echo(_guard(lambda: store.render_dotenv(values)), nl=False)
+    show.raw(_guard(lambda: store.render_dotenv(values)), nl=False)
 
 
 @secrets_group.command(
@@ -257,6 +272,7 @@ def secrets_exec(command: tuple[str, ...]) -> None:
 )
 @json_option
 @require_mutation_authorization("secrets.set", resource_id=lambda ctx: ctx.params.get("name"))
+@show.while_working(lambda name, **_: f"Setting {name}")
 def secrets_set(
     name: str, value: str | None, from_stdin: bool, apply_now: bool, output_json: bool
 ) -> None:
@@ -287,13 +303,13 @@ def secrets_set(
         if output_json:
             echo_json({"set": name, "restarted": restarted})
         else:
-            click.echo(f"Set {name}.")
+            show.done(f"{name} has its new value", {"Restarted": ", ".join(restarted) or None})
         return
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: value}))
     if output_json:
         echo_json({"set": name, "file": _relative(path)})
         return
-    click.echo(f"Set {name} in {_where(phlo_dir, path)}. {_APPLY_HINT}")
+    show.done(f"{name} is set", {"In": _where(phlo_dir, path)}, next=_APPLY)
 
 
 @secrets_group.command("unset", cls=PhloCommand)
@@ -307,25 +323,26 @@ def secrets_set(
 )
 @json_option
 @require_mutation_authorization("secrets.unset", resource_id=lambda ctx: ctx.params.get("name"))
+@show.while_working(lambda name, **_: f"Removing {name}")
 def secrets_unset(name: str, yes: bool, apply_now: bool, output_json: bool) -> None:
     """Remove a secret. Its value is gone afterwards; asks first."""
     phlo_dir = _phlo_dir()
     if name not in _guard(lambda: store.read_project_secrets(phlo_dir)):
         raise click.ClickException(f"{name} is not one of this project's secrets.")
-    click.echo(f"This deletes {name}'s value. It cannot be recovered.", err=True)
+    show.line(f"This deletes {name}'s value. It cannot be recovered.", err=True)
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if apply_now:
         restarted = _apply_change(phlo_dir, name, None, output_json)
         if output_json:
             echo_json({"removed": name, "restarted": restarted})
         else:
-            click.echo(f"Removed {name}.")
+            show.done(f"{name} is gone", {"Restarted": ", ".join(restarted) or None})
         return
     path = _guard(lambda: store.update_project_secrets(phlo_dir, {name: None}))
     if output_json:
         echo_json({"removed": name, "file": _relative(path)})
         return
-    click.echo(f"Removed {name} from {_where(phlo_dir, path)}. {_APPLY_HINT}")
+    show.done(f"{name} is gone", {"From": _where(phlo_dir, path)}, next=_APPLY)
 
 
 def _compose_reads_plaintext_file(phlo_dir: Path) -> bool:
@@ -376,13 +393,17 @@ def secrets_encrypt(recipients: tuple[str, ...], output_json: bool) -> None:
             }
         )
         return
-    click.echo(f"Encrypted the project's secrets into {_relative(path)} (safe to commit).")
-    if created is not None:
-        click.echo(
-            f"Created an age key in {created}. Back it up somewhere safe: without it "
-            "nobody can start this lakehouse or restore its backups."
-        )
-    click.echo(_APPLY_HINT)
+    show.done(
+        "The secrets are encrypted",
+        {
+            "File": f"{_relative(path)}, safe to commit",
+            "Age key": f"{created}\nKeep a copy somewhere safe: without it nobody can start "
+            "this lakehouse or restore its backups"
+            if created is not None
+            else None,
+        },
+        next=_APPLY,
+    )
 
 
 @secrets_group.command("decrypt", cls=PhloCommand)
@@ -395,7 +416,9 @@ def secrets_decrypt(output_json: bool) -> None:
     if output_json:
         echo_json({"decrypted_to": _relative(path)})
         return
-    click.echo(f"Wrote the project's secrets unencrypted to {_relative(path)} (ignored by Git).")
+    show.done(
+        "The secrets are no longer encrypted", {"File": f"{_relative(path)}, left out of git"}
+    )
 
 
 def _parse_options(options: tuple[str, ...]) -> dict[str, object]:
@@ -443,11 +466,14 @@ def secrets_use(provider: str, options: tuple[str, ...], output_json: bool) -> N
         if output_json:
             echo_json({"provider": provider, "file": _relative(path)})
             return
-        click.echo(
-            f"Moved the project's secrets into {_relative(path)} (ignored by Git) and removed "
-            "`secrets:` from phlo.yaml. The secret manager still holds its copy."
+        show.done(
+            "The project keeps its own secrets again",
+            {
+                "File": f"{_relative(path)}, left out of git",
+                "Secret manager": "still holds its copy",
+            },
+            next=_APPLY,
         )
-        click.echo(_APPLY_HINT)
         return
     settings = _parse_options(options)
     if not settings:
@@ -466,9 +492,11 @@ def secrets_use(provider: str, options: tuple[str, ...], output_json: bool) -> N
     if output_json:
         echo_json({"provider": provider, "location": _guard(moved.describe)})
         return
-    click.echo(f"Moved the project's secrets into {_guard(moved.describe)}.")
-    click.echo("Recorded it in phlo.yaml (`secrets:`); the project holds no secrets files now.")
-    click.echo(_APPLY_HINT)
+    show.done(
+        f"The secrets are in {_guard(moved.describe)}",
+        {"Set in": "phlo.yaml, under secrets", "Here": "no secrets files any more"},
+        next=_APPLY,
+    )
 
 
 @secrets_group.group("recipients", cls=PhloGroup, invoke_without_command=True)
@@ -486,7 +514,7 @@ def recipients_group(ctx: click.Context) -> None:
         )
         return
     for recipient in recipients:
-        click.echo(f"{recipient}{' (this machine)' if recipient in local else ''}")
+        show.line(recipient, aside="this machine" if recipient in local else "")
 
 
 @secrets_group.command("key", cls=PhloCommand)
@@ -503,9 +531,9 @@ def secrets_key(output_json: bool) -> None:
             {"key": recipient, "created_age_key": str(created) if created is not None else None}
         )
         return
-    click.echo(recipient)
+    show.raw(recipient)
     if created is not None:
-        click.echo(f"Created an age key in {created}. Back it up somewhere safe.", err=True)
+        show.note(f"This key is new, in {created}. Keep a copy somewhere safe.", err=True)
 
 
 @recipients_group.command("add", cls=PhloCommand)
@@ -519,7 +547,7 @@ def recipients_add(recipient: str, output_json: bool) -> None:
     if output_json:
         echo_json({"added": recipient.strip()})
         return
-    click.echo(f"{recipient.strip()} can now decrypt the project's secrets.")
+    show.done(f"{recipient.strip()} can read the secrets")
 
 
 @recipients_group.command("remove", cls=PhloCommand)
@@ -535,7 +563,7 @@ def recipients_remove(recipient: str, yes: bool, output_json: bool) -> None:
     Asks first: whoever holds only that key loses access.
     """
     phlo_dir = _phlo_dir()
-    click.echo(
+    show.line(
         f"This re-encrypts the secrets without {recipient.strip()}: "
         "whoever holds only that key can no longer decrypt them.",
         err=True,
@@ -545,9 +573,10 @@ def recipients_remove(recipient: str, yes: bool, output_json: bool) -> None:
     if output_json:
         echo_json({"removed": recipient.strip(), "rotate_credentials": True})
         return
-    click.echo(
-        f"{recipient.strip()} can no longer decrypt new versions of the secrets. "
-        "It may hold an older copy: rotate the credentials with `phlo secrets rotate`."
+    show.done(
+        f"{recipient.strip()} cannot read new versions of the secrets",
+        note="it may hold an older copy",
+        next=[("phlo secrets rotate", "replace the credentials that it knows")],
     )
 
 
@@ -599,6 +628,7 @@ def _post_start_hooks(root: Path):
 )
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("secrets.rotate")
+@show.while_working(lambda dry_run, **_: None if dry_run else "Replacing credentials")
 def secrets_rotate(
     names: tuple[str, ...], dry_run: bool, yes: bool, rollback: bool, output_json: bool
 ) -> None:
@@ -619,7 +649,7 @@ def secrets_rotate(
     from phlo import secret_rotation as rotation
 
     root = _phlo_dir().parent
-    report = (lambda _line: None) if output_json else click.echo
+    report = show.meanwhile
     if rollback:
         if names or dry_run:
             raise click.UsageError("--rollback takes no NAMES and no --dry-run.")
@@ -643,7 +673,7 @@ def secrets_rotate(
     refused_named = [item.name for item in plan.refused if item.name in names]
     stop = plan.blockers or refused_named or not plan.rotating
     if output_json and (dry_run or stop):
-        click.echo(json_envelope(data={"dry_run": dry_run, **plan.as_dict()}))
+        show.raw(json_envelope(data={"dry_run": dry_run, **plan.as_dict()}))
         if plan.blockers or refused_named:
             sys.exit(1)
         return
@@ -656,7 +686,7 @@ def secrets_rotate(
     if not plan.rotating:
         raise click.ClickException("Nothing to rotate.")
     if dry_run:
-        click.echo("Dry run: nothing changed.")
+        show.note("Nothing changed: this only looked.")
         return
     confirm_action("Rotate these credentials now?", yes=yes, abort=True)
     try:
@@ -671,9 +701,16 @@ def secrets_rotate(
         raise click.ClickException(str(exc)) from exc
     if output_json:
         data = {"rotated": result.rotated, "restarted": result.restarted, "steps": result.steps}
-        click.echo(json_envelope(data=data))
+        show.raw(json_envelope(data=data))
         return
-    click.echo(f"Rotated {', '.join(result.rotated)}.")
+    show.done(
+        f"{show.count(len(result.rotated), 'credential')} replaced",
+        {
+            "New": ", ".join(result.rotated),
+            "Restarted": ", ".join(result.restarted) or None,
+        },
+        next=[("phlo secrets rotate --rollback", "put the old ones back")],
+    )
 
 
 def _rollback_rotation(root: Path, report, output_json: bool) -> None:
@@ -690,9 +727,9 @@ def _rollback_rotation(root: Path, report, output_json: bool) -> None:
     except rotation.RotationError as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
-        click.echo(json_envelope(data={"restored": restored}))
+        show.raw(json_envelope(data={"restored": restored}))
     else:
-        click.echo(f"Put back the old values of {', '.join(restored)}.")
+        show.done("The old values are back", {"Of": ", ".join(restored)})
 
 
 def _block_on_native_services(root: Path, plan):
@@ -710,14 +747,15 @@ def _print_rotation_plan(plan) -> None:
     from phlo import secret_rotation as rotation
 
     if plan.rotating:
-        click.echo("Rotating:")
+        show.heading("These get a new value")
         for line in rotation.describe(plan.rotating):
-            click.echo(line)
+            show.line(line)
     if plan.refused:
-        click.echo("Not rotating:")
+        show.heading("These stay as they are")
         for line in rotation.describe(plan.refused):
-            click.echo(line)
+            show.line(line)
+    show.line()
     if plan.running:
-        click.echo(f"Running services recreated afterwards: {', '.join(plan.running)}")
+        show.line(f"These start again afterwards: {', '.join(plan.running)}.")
     else:
-        click.echo("The stack is not running: services get the new values when they start.")
+        show.line("The stack is not running: services get the new values when they start.")

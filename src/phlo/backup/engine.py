@@ -577,7 +577,7 @@ def _remove_leftovers(stack: ComposeStack, project_dir: Path, progress: Progress
         [stack.engine, "ps", "-aq", "--filter", f"label={HELPER_LABEL}={stack.project_name}"]
     ).split()
     if found:
-        progress(f"Removing {len(found)} helper container(s) an interrupted backup left")
+        progress("Removing what an interrupted backup left")
         stack.run([stack.engine, "rm", "--force", *(item.decode() for item in found)])
     _remove_unfinished(project_dir, progress)
 

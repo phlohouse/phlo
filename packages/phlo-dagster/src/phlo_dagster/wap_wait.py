@@ -29,6 +29,7 @@ _FAILED_RUN_STATUSES = {
     "CANCELLED": "dagster_run_canceled",
     "ABORTED": "dagster_run_aborted",
 }
+_ENDED = {"FAILURE": "failed", "CANCELED": "was cancelled", "CANCELLED": "was cancelled"}
 
 
 def wait_for_wap_outcome(
@@ -52,7 +53,7 @@ def wait_for_wap_outcome(
             return None
         return RunEnded(
             reason_code=_FAILED_RUN_STATUSES[status],
-            message=f"The Dagster run ended {status}; nothing went live.",
+            message=f"The run {_ENDED.get(status, status.lower())}, so nothing went live.",
         )
 
     return _wait_for_report(

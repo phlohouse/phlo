@@ -100,9 +100,12 @@ uv run phlo pipeline check domains/nyc/ingest/service_requests.py
 The check ends with the command to run next:
 
 ```text
-Pipeline valid: domains/nyc/ingest/service_requests.py (dlt)
-Schema valid: domains/nyc/schemas.py
-Next: phlo run dlt_service_requests
+✓ domains/nyc/ingest/service_requests.py is valid
+
+  Loads with   dlt
+  Schema       domains/nyc/schemas.py
+
+  phlo run dlt_service_requests   load the data
 ```
 
 ## 5. Load one day
@@ -114,9 +117,11 @@ uv run phlo run dlt_service_requests --partition 2025-01-15
 ```
 
 ```text
-extract  10,110 rows  ok  2.3s
-validate  ok  36ms
-commit  raw.service_requests  on main  +10,110 -0 rows
+✓ dlt_service_requests loaded  9.8 s
+
+  Partition   2025-01-15
+  Rows        10,110
+  Checks      1 passed
 ```
 
 Ask the table a question:
@@ -128,9 +133,9 @@ uv run phlo query \
 
 ```text
 complaint_type       requests
-HEAT/HOT WATER       2228
-Illegal Parking      1468
-Noise - Residential  638
+HEAT/HOT WATER           2228
+Illegal Parking          1468
+Noise - Residential       638
 ```
 
 The city corrects old records from time to time, so your counts can differ slightly.
@@ -143,7 +148,7 @@ Load the same day a second time:
 uv run phlo run dlt_service_requests --partition 2025-01-15
 ```
 
-The commit line now reads `+10,110 -10,110 rows`: each row replaced itself, because `unique_key` identifies it. The table still holds 10,110 rows. Do this check for every new source before you let its schedule run.
+Then run `uv run phlo logs --run last`. The commit line in the log now reads `+10,110 -10,110 rows`: each row replaced itself, because `unique_key` identifies it. The table still holds 10,110 rows. Do this check for every new source before you let its schedule run.
 
 ## Use your own API
 
@@ -179,7 +184,7 @@ Never put a token in `phlo.yaml`, a pipeline, or a test. [Manage secrets](manage
 | --- | --- |
 | `401` or `403` | The token is missing or wrong. Check it with `phlo secrets get`, then run `phlo services start` again. |
 | `Unexpected columns for raw...` | The API returned a column the schema does not declare. Add the column, or stop requesting it. |
-| `Pandera contract validation failed` | A value broke the schema. The message names the column, the rule, and the number of rows. |
+| `10 of 10,110 rows failed` | A value broke the schema. The message names the column, the rule, and the number of rows. |
 | Success with 0 rows | The date filter or the record selector does not match the API. Repeat the request with `curl`. |
 
 `uv run phlo why dlt_service_requests` explains the latest failure and what to do about it.

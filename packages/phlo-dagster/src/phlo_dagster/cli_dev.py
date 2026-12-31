@@ -39,7 +39,9 @@ import sys
 from pathlib import Path
 
 import click
+from phlo.cli import show
 from phlo.cli.contract import refuses_json
+from phlo.cli.output import user_error
 from phlo.config.env import load_project_env
 from phlo.logging import get_logger
 from phlo.project_layout import refuse_old_layout
@@ -62,7 +64,6 @@ def dev(host: str, port: int, domains_path: str) -> None:
 
     Exits when pyproject.toml is not found or the dagster command fails.
     """
-    click.echo("Starting phlo development server...\n")
     logger.info(
         "dagster_dev_command_started",
         host=host,
@@ -72,10 +73,9 @@ def dev(host: str, port: int, domains_path: str) -> None:
 
     if not Path("pyproject.toml").exists():
         logger.error("dagster_dev_project_not_initialized", domains_path=domains_path)
-        click.echo("Error: No pyproject.toml found", err=True)
-        click.echo("\nAre you in a phlo project directory?", err=True)
-        click.echo("Initialize a new project with: phlo init", err=True)
-        sys.exit(1)
+        raise user_error(
+            "this folder has no pyproject.toml, so it is no phlo project", run="phlo init"
+        )
 
     refuse_old_layout(Path.cwd())
     domains_dir = Path(domains_path)
@@ -84,8 +84,7 @@ def dev(host: str, port: int, domains_path: str) -> None:
             "dagster_dev_pipelines_dir_missing_creating",
             domains_path=domains_path,
         )
-        click.echo(f"Warning: Pipelines directory not found: {domains_path}")
-        click.echo("Creating empty pipelines directory...")
+        show.warning(f"There was no folder {domains_path}, so it was made")
         domains_dir.mkdir(parents=True, exist_ok=True)
         (domains_dir / "__init__.py").write_text(
             '"""One folder for each domain of the project."""\n'
@@ -108,8 +107,10 @@ def dev(host: str, port: int, domains_path: str) -> None:
         home.mkdir(parents=True, exist_ok=True)
         child_env["DAGSTER_HOME"] = str(home)
 
-    click.echo(f"Pipelines directory: {domains_path}")
-    click.echo(f"Starting server at http://{host}:{port}\n")
+    show.heading("Dagster's development server", "Ctrl-C stops it")
+    show.line()
+    show.facts({"Open": f"http://{host}:{port}", "Pipelines": domains_path})
+    show.line()
 
     cmd = [
         "dagster",
@@ -133,17 +134,17 @@ def dev(host: str, port: int, domains_path: str) -> None:
         logger.info("dagster_dev_process_exited_cleanly")
     except KeyboardInterrupt:
         logger.info("dagster_dev_process_interrupted")
-        click.echo("\n\nShutting down Dagster development server...")
+        show.line("\nStopped.")
     except FileNotFoundError:
         logger.error("dagster_dev_binary_not_found", binary="dagster")
-        click.echo("Error: dagster command not found", err=True)
-        click.echo("\nInstall phlo with: pip install -e .", err=True)
-        sys.exit(1)
+        raise user_error(
+            "the dagster program is not in this environment", run="phlo packages install dagster"
+        ) from None
     except subprocess.CalledProcessError as exc:
         logger.error(
             "dagster_dev_process_failed",
             returncode=exc.returncode,
             exc_info=True,
         )
-        click.echo(f"\nDagster failed with exit code {exc.returncode}", err=True)
+        show.failed(f"Dagster ended with code {exc.returncode}")
         sys.exit(exc.returncode)

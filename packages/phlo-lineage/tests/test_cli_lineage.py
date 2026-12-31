@@ -5,7 +5,6 @@ import json
 
 import pytest
 from click.testing import CliRunner
-from rich.console import Console
 
 from phlo_lineage.cli_lineage import _resolve_asset_name, lineage_group, show_lineage
 from phlo_lineage.graph import LineageGraph, _build_lineage_from_store
@@ -288,13 +287,12 @@ def _orders_graph() -> LineageGraph:
 
 @pytest.fixture
 def run(monkeypatch):
-    """Run a lineage command over three tables, in a terminal that wraps nothing."""
+    """Run a lineage command over three tables."""
     graph = _orders_graph()
     graph.assets["gold.fct_orders"].asset_type = "publish"
     graph.assets["gold.fct_orders"].status = "failure"
     graph.assets["raw.orders"].asset_type = "ingestion"
     monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", lambda: graph)
-    monkeypatch.setattr("phlo_lineage.cli_lineage.console", Console(width=200))
     return lambda *arguments: CliRunner().invoke(lineage_group, list(arguments))
 
 
@@ -326,7 +324,7 @@ def test_inspect_goes_as_far_as_it_is_told(run) -> None:
     assert (near["asset"], near["direction"], near["depth"]) == ("raw.orders", "downstream", 1)
     assert "silver.stg_orders" in near["tree"] and "gold.fct_orders" not in near["tree"]
     assert "gold.fct_orders" in far["tree"] and far["depth"] is None
-    assert "Lineage: raw.orders (depth ≤ 1)" in run("inspect", "raw.orders", "--depth", "1").output
+    assert "raw.orders  up to 1 step away" in run("inspect", "raw.orders", "--depth", "1").output
 
 
 @pytest.mark.parametrize("command", ["inspect", "impact"])
@@ -337,11 +335,11 @@ def test_a_name_that_fits_two_assets_or_none_says_so(run, command: str) -> None:
 
     two = run(command, "orders")
     assert two.exit_code == 1
-    assert "Possible matches" in two.output
+    assert "Candidates: " in two.output
     assert "raw.orders" in two.output and "old.orders" in two.output
     assert "silver.stg_orders" not in two.output
     none = run(command, "nothing")
-    assert none.exit_code == 1 and "Possible matches" not in none.output
+    assert none.exit_code == 1 and "asset 'nothing' not found" in none.output
     program = run(command, "orders", "--json")
     assert program.exit_code == 1
     assert "asset 'orders' not found in the lineage graph" in program.output
@@ -356,13 +354,17 @@ def test_impact_tells_near_from_far_and_warns_of_published_data(run) -> None:
         "silver.stg_orders": "unknown",
     }
     shown = run("impact", "raw.orders").output
-    assert "Directly Affected: 1 asset(s)" in shown and "Indirectly Affected: 1 asset(s)" in shown
-    assert "Publishing Assets Affected: Yes" in shown and "WARNING" in shown
-    assert "Affected Assets (2 total)" in shown and "• gold.fct_orders" in shown
+    assert shown == (
+        "! A change of raw.orders reaches 2 assets\n\n"
+        "  Directly         1\n"
+        "  Through others   1\n"
+        "  Published data   changes too\n\n"
+        "  gold.fct_orders (publish)\n"
+        "  silver.stg_orders\n"
+    )
 
     last = run("impact", "gold.fct_orders").output
-    assert "Publishing Assets Affected: No" in last
-    assert "WARNING" not in last and "Affected Assets (" not in last
+    assert last == "✓ Nothing else is built from gold.fct_orders\n"
 
 
 def test_status_counts_what_the_graph_holds(run, monkeypatch) -> None:
@@ -377,12 +379,27 @@ def test_status_counts_what_the_graph_holds(run, monkeypatch) -> None:
     }
     assert said["assets_by_status"] == {"failure": 1, "unknown": len(graph.assets) - 1}
     shown = run("status").output
-    assert f"Total Assets: {len(graph.assets)}" in shown
-    assert "• ingestion: 1" in shown and "• failure: 1" in shown
+    assert (
+        shown
+        == """\
+3 assets in the lineage graph
+
+  Dependencies   2
+  Types          1 ingestion, 1 publish, 1 unknown
+  States         1 failure, 2 unknown
+"""
+    )
 
     monkeypatch.setattr("phlo_lineage.cli_lineage.get_lineage_graph", _orders_graph)
     plain = run("status").output
-    assert "Assets by" not in plain
+    assert (
+        plain
+        == """\
+3 assets in the lineage graph
+
+  Dependencies   2
+"""
+    )
 
 
 @pytest.fixture
@@ -418,7 +435,7 @@ def column_store(monkeypatch):
 def test_column_lineage_is_a_table_for_a_person(run, column_store, direction: str) -> None:
     asked, rows = column_store
     nothing = run("column", direction, "stg.orders", "--column", "id")
-    assert nothing.exit_code == 0 and f"No {direction} column lineage found" in nothing.output
+    assert nothing.exit_code == 0 and "phlo knows no column that" in nothing.output
     assert asked == [(direction, "stg.orders", "id")]
 
     rows.append(
@@ -433,7 +450,7 @@ def test_column_lineage_is_a_table_for_a_person(run, column_store, direction: st
     other = "raw.orders" if direction == "upstream" else "stg.orders"
     columns = ("raw_id", "order_id") if direction == "upstream" else ("order_id", "raw_id")
     [line] = [line for line in shown.splitlines() if "dbt_heuristic" in line]
-    assert [part.strip() for part in line.strip("│ ").split("│")] == [
+    assert line.split() == [
         other,
         *columns,
         "dbt_heuristic",
@@ -448,7 +465,7 @@ def test_a_manifest_without_columns_imports_nothing(run, column_store, monkeypat
     manifest.write_text('{"nodes": {}}')
     command = ("column", "import-dbt", "--manifest", str(manifest))
 
-    assert "No column lineage mappings found" in run(*command).output
+    assert "The manifest names no columns that depend on others" in run(*command).output
     said = run(*command, "--json")
     assert said.exit_code == 0 and json.loads(said.stdout)["data"] == {"imported": 0}
 

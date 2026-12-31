@@ -85,7 +85,7 @@ def test_check_accepts_any_providers_pipeline(monkeypatch, tmp_path) -> None:
     result = CliRunner().invoke(check_pipeline_cmd, [str(path)])
 
     assert result.exit_code == 0, result.output
-    assert "(standin)" in result.output
+    assert "Loads with   standin" in result.output
 
 
 def test_check_reports_errors(monkeypatch, tmp_path) -> None:
@@ -112,9 +112,9 @@ def test_check_directory(monkeypatch, tmp_path) -> None:
 
     # Schemas and helpers are beside the pipelines; they are named and are no failure.
     assert result.exit_code == 0, result.output
-    assert "Pipeline valid:" in result.output and "orders.py" in result.output
-    assert "No ingestion pipeline:" in result.output and "notes.py" in result.output
-    assert "The pipeline file is valid." in result.output
+    assert "The pipeline file is valid" in result.output and "orders.py" in result.output
+    assert "notes.py  no ingestion pipeline" in result.output
+    assert "The pipeline file is valid\n" in result.output
     assert "__init__" not in result.output
 
     _write(folder / "broken.py", "import nothing_like_it")

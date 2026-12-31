@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import click
 import pytest
 
+from phlo.cli import show
 from phlo.cli.commands.services import common, containerless, logs, processes, reset, restart, stop
 from phlo.cli.commands.services.logs import logs_cmd
 from phlo.cli.commands.services.reset import reset_cmd
@@ -112,8 +112,10 @@ def test_stop(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd)
         == """\
 [0]
-Stopping the services of shop...
-The services of shop stopped.
+Stopping the project's services
+✓ The project's services stopped
+
+  phlo services start   start them again
 """
     )
     assert stack.asked == [
@@ -133,39 +135,32 @@ def test_stop_some(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd, "--service", "web,db", "--backend", "podman")
         == """\
 [0]
-Stopping services: web, db...
-Stopped services: web, db
+Stopping web and db
+✓ web and db stopped
+
+  phlo services start   start them again
 """
     )
     assert (
         shown(stop_cmd, "--profile", "observability")
         == """\
 [0]
-Stopping services: grafana...
-Stopped services: grafana
+Stopping observability
+✓ Grafana stopped
+
+  phlo services start   start them again
 """
     )
     assert (
         shown(stop_cmd, "web", "--json")
         == """\
 [0]
-Stopping services: web...
-{
-  "data": {
-    "message": "Stopped services: web",
-    "project": "shop",
-    "stopped": [
-      "web"
-    ],
-    "volumes_deleted": false
-  },
-  "errors": [],
-  "next_steps": [],
-  "reason_code": null,
-  "schema_version": 1,
-  "status": "success",
-  "warnings": []
-}
+reason_code = null
+status = "success"
+data.message = "web stopped"
+data.project = "shop"
+data.stopped = ["web"]
+data.volumes_deleted = false
 """
     )
     assert stack.asked == [
@@ -182,7 +177,11 @@ def test_stop_of_a_profile_that_is_not_there_stops_nothing(
 ) -> None:
     """Without a service to name, Compose would take the whole project down."""
     assert shown(stop_cmd, "--profile", "observabilty", *more) == (
-        "[1]\n! Error: Invalid profile: observabilty. Valid profile options: empty, observability\n"
+        """\
+[1]
+Stopping observabilty
+! Error: Invalid profile: observabilty. Valid profile options: empty, observability
+"""
     )
     assert "Error: profile(s) resolve to no services: empty\n" in shown(
         stop_cmd, "--profile", "empty", *more
@@ -195,6 +194,7 @@ def test_stop_and_delete(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd, "--volumes")
         == """\
 [2]
+Stopping the project's services
 ! This stops every service and deletes all of the project's data volumes, including the default services' data. This cannot be undone.
 ! Error: Confirmation required
 !
@@ -206,12 +206,15 @@ def test_stop_and_delete(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd, "--volumes", "--yes")
         == """\
 [0]
-Stopping the services of shop...
-The services of shop stopped.
-! This stops every service and deletes all of the project's data volumes, including the default services' data. This cannot be undone.
+Stopping the project's services
+✓ The project's services stopped
+
+  Data   deleted with the volumes
+
+  phlo services start   start them again
 """
     )
-    assert "the default services and the observability profile services and deletes" in shown(
+    assert "\n  Data   deleted with the volumes\n" in shown(
         stop_cmd, "-v", "--yes", "--profile", "observability"
     )
     assert stack.asked == [
@@ -228,8 +231,11 @@ def test_stop_that_fails(shown: Shown, stack: SimpleNamespace) -> None:
         shown(stop_cmd, "web")
         == """\
 [1]
-Stopping services: web...
-! Error: container compose failed with code 17: docker stop web
+Stopping web
+  ✗ Stop the services
+!
+! Error: docker could not stop the services (exit code 17)
+! Add --verbose to see its command and all that it prints.
 """
     )
     assert stack.events[-1] == (
@@ -243,7 +249,9 @@ Stopping services: web...
         shown(stop_cmd)
         == """\
 [1]
-Stopping the services of shop...
+Stopping the project's services
+  ✗ Stop the services
+!
 ! Error: container compose completed but containers still running: shop-db-1, shop-web-1
 """
     )
@@ -257,7 +265,16 @@ def test_stop_the_processes_alone(
     monkeypatch.setattr(
         stop, "_stop_native_services", lambda _root, names, _id: ended.append(names)
     )
-    assert shown(stop_cmd, "--native") == "[0]\nStopped native services.\n"
+    assert (
+        shown(stop_cmd, "--native")
+        == """\
+[0]
+Stopping the project's services
+✓ The services that ran as processes stopped
+
+  phlo services start   start them again
+"""
+    )
     assert "data.native = true" in shown(stop_cmd, "--native", "--json")
     assert stack.asked == []
     shown(stop_cmd, "--native", "web")
@@ -271,8 +288,24 @@ def test_stop_without_containers(
     answers = [["web", "api"], [], ["web"]]
     monkeypatch.setattr(stop, "runs_without_containers", lambda _root: True)
     monkeypatch.setattr(containerless, "stop", lambda _names, asked: answers.pop(0))
-    assert shown(stop_cmd) == "[0]\nStopped web, api.\n"
-    assert shown(stop_cmd) == "[0]\nNo services were running.\n"
+    assert (
+        shown(stop_cmd)
+        == """\
+[0]
+Stopping the project's services
+✓ web and api stopped
+
+  phlo services start   start them again
+"""
+    )
+    assert (
+        shown(stop_cmd)
+        == """\
+[0]
+Stopping the project's services
+✓ No services were running
+"""
+    )
     assert stack.helper == ["stop", "stop"]
     assert (
         shown(stop_cmd, "web", "--json")
@@ -280,7 +313,7 @@ def test_stop_without_containers(
 [0]
 reason_code = null
 status = "success"
-data.message = "Stopped web."
+data.message = "web stopped"
 data.project = "shop"
 data.stopped = ["web"]
 """
@@ -293,10 +326,10 @@ def test_restart(shown: Shown, stack: SimpleNamespace) -> None:
         shown(restart_cmd)
         == """\
 [0]
-Restarting the services of shop...
+Restarting the project's services
+✓ The project's services restarted
 
-
-The services of shop restarted.
+  phlo services status   see how each one is
 """
     )
     assert stack.asked == ["docker down", "docker up -d"]
@@ -309,43 +342,31 @@ def test_restart_some(shown: Shown, stack: SimpleNamespace) -> None:
         shown(restart_cmd, "web", "--build", "--backend", "podman")
         == """\
 [0]
-Restarting services: web...
+Restarting web
+✓ web restarted
 
-
-Restarted services: web
+  phlo services status   see how each one is
 """
     )
     assert (
         shown(restart_cmd, "--profile", "observability")
         == """\
 [0]
-Restarting services: grafana...
+Restarting the project's services
+✓ Grafana restarted
 
-
-Restarted services: grafana
+  phlo services status   see how each one is
 """
     )
     assert (
         shown(restart_cmd, "db", "--json")
         == """\
 [0]
-Restarting services: db...
-
-{
-  "data": {
-    "message": "Restarted services: db",
-    "project": "shop",
-    "restarted": [
-      "db"
-    ]
-  },
-  "errors": [],
-  "next_steps": [],
-  "reason_code": null,
-  "schema_version": 1,
-  "status": "success",
-  "warnings": []
-}
+reason_code = null
+status = "success"
+data.message = "db restarted"
+data.project = "shop"
+data.restarted = ["db"]
 """
     )
     assert stack.asked == [
@@ -365,10 +386,12 @@ def test_restart_that_fails(shown: Shown, stack: SimpleNamespace) -> None:
         shown(restart_cmd, "web")
         == """\
 [1]
-Restarting services: web...
-
-! Warning: stop failed with code 3
-! Error: container compose failed with code 4: docker up -d web
+Restarting web
+  ✗ Start the services
+! ! Stopping the services failed with code 3.
+!
+! Error: docker could not start the services again (exit code 4)
+! Add --verbose to see its command and all that it prints.
 """
     )
     assert (stack.waited, stack.helper) == ([], [])
@@ -391,13 +414,31 @@ def test_restart_of_processes(
     up: list[str] = []
     monkeypatch.setattr(restart, "running_services", lambda *_args: up)
     stack.own, stack.running = ["api", "web"], ["web"]
-    assert shown(restart_cmd) == "[0]\nRestarted.\n"
-    assert shown(restart_cmd, "api", "--backend", "docker") == "[0]\nRestarted.\n"
+    assert (
+        shown(restart_cmd)
+        == """\
+[0]
+Restarting the project's services
+✓ web restarted
+
+  phlo services status   see how each one is
+"""
+    )
+    assert (
+        shown(restart_cmd, "api", "--backend", "docker")
+        == """\
+[0]
+Restarting api
+✓ api restarted
+
+  phlo services status   see how each one is
+"""
+    )
     assert stack.asked == []
     assert stack.processes == [("restart", ["web"]), ("restart", ["api"])]
     # With containers too, no container may start for what is a process.
     up.append("db")
-    assert "The services of shop restarted." in shown(restart_cmd)
+    assert "✓ The project's services restarted\n" in shown(restart_cmd)
     assert stack.asked == ["docker down", "docker up -d --no-deps db db-setup"]
 
 
@@ -411,7 +452,11 @@ def test_restart_without_containers(
     monkeypatch.setattr(
         containerless, "start", lambda names, build: asked.append(("start", names, build))
     )
-    nothing = "[0]\nThis project runs no services, so none restarted.\n"
+    nothing = """\
+[0]
+Restarting the project's services
+✓ No services run
+"""
     assert shown(restart_cmd) == nothing
     assert 'data.restarted = ["web"]' in shown(restart_cmd, "web", "--build", "--json")
     assert asked == [
@@ -435,24 +480,28 @@ def test_reset_says_what_it_would_do(shown: Shown, stack: SimpleNamespace, data:
         shown(reset_cmd, "--dry-run")
         == """\
 [0]
-Project: shop (PROJECT/.phlo)
-Stop: all project services
-Delete container volumes: all Compose-managed project volumes
-Delete data: PROJECT/.phlo/volumes
-Dry run complete. No services or files changed.
+This deletes data
+  Project   shop (PROJECT/.phlo)
+  Stops     all project services
+  Deletes   container volumes: all Compose-managed project volumes
+  Folders   PROJECT/.phlo/volumes
+
+Nothing was changed: this was a dry run.
 """
     )
     assert (
         shown(reset_cmd, "db", "web", "--dry-run", "--backend", "podman")
         == """\
 [0]
-Project: shop (PROJECT/.phlo)
-Stop: db, web, db-setup
-Delete container volumes: volumes of the selected services
-Delete volume: shop_db-data
-Delete data: PROJECT/.phlo/volumes/db
-Delete data: PROJECT/.phlo/volumes/web
-Dry run complete. No services or files changed.
+This deletes data
+  Project   shop (PROJECT/.phlo)
+  Stops     db, web, db-setup
+  Deletes   container volumes: volumes of the selected services
+  Volumes   shop_db-data
+  Folders   PROJECT/.phlo/volumes/db
+            PROJECT/.phlo/volumes/web
+
+Nothing was changed: this was a dry run.
 """
     )
     assert (
@@ -475,7 +524,7 @@ data.volume_paths = ["PROJECT/.phlo/volumes/db", "PROJECT/.phlo/volumes/web"]
 
 
 def test_reset(shown: Shown, stack: SimpleNamespace, data: Path) -> None:
-    assert "Reset complete. Deleted the data of every service.\n" in shown(reset_cmd, "--yes")
+    assert "✓ Deleted the data of every service\n" in shown(reset_cmd, "--yes")
     assert stack.asked == ["docker down -v"]
     assert not data.exists()
 
@@ -486,13 +535,15 @@ def test_reset_some(shown: Shown, stack: SimpleNamespace, data: Path) -> None:
         shown(reset_cmd, "db", "--yes")
         == """\
 [0]
-Project: shop (PROJECT/.phlo)
-Stop: db, db-setup
-Delete container volumes: volumes of the selected services
-Delete volume: shop_db-data
-Delete data: PROJECT/.phlo/volumes/db
-Reset complete. Deleted the data of db.
-Run: phlo services start
+This deletes data
+  Project   shop (PROJECT/.phlo)
+  Stops     db, db-setup
+  Deletes   container volumes: volumes of the selected services
+  Volumes   shop_db-data
+  Folders   PROJECT/.phlo/volumes/db
+✓ Deleted the data of db
+
+  phlo services start   start again without it
 """
     )
     assert not (data / "db").exists() and (data / "web").exists()
@@ -530,12 +581,13 @@ def test_reset_that_fails(shown: Shown, stack: SimpleNamespace, data: Path) -> N
         shown(reset_cmd, "db", "web", "--yes")
         == """\
 [1]
-Project: shop (PROJECT/.phlo)
-Stop: db, web, db-setup
-Delete container volumes: volumes of the selected services
-Delete volume: shop_db-data
-Delete data: PROJECT/.phlo/volumes/db
-Delete data: PROJECT/.phlo/volumes/web
+This deletes data
+  Project   shop (PROJECT/.phlo)
+  Stops     db, web, db-setup
+  Deletes   container volumes: volumes of the selected services
+  Volumes   shop_db-data
+  Folders   PROJECT/.phlo/volumes/db
+            PROJECT/.phlo/volumes/web
 ! Could not delete the volumes shop_db-data: volume is in use
 ! Expected a volume directory: PROJECT/.phlo/volumes/web
 """
@@ -551,7 +603,13 @@ def test_reset_needs_a_yes(
     assert "! Cancelled. No services or files changed.\n" in shown(reset_cmd, "db")
     said = shown(reset_cmd, "db", "--json")
     assert 'reason_code = "confirmation_declined"' in said and 'status = "cancelled"' in said
-    assert shown(reset_cmd, "../x", "--yes") == "[1]\n! Error: Invalid service name.\n"
+    assert (
+        shown(reset_cmd, "../x", "--yes")
+        == """\
+[1]
+! ✗ Invalid service name
+"""
+    )
     assert stack.asked == [] and (data / "db" / "one").exists()
 
 
@@ -568,7 +626,7 @@ def test_raw_logs(shown: Shown, stack: SimpleNamespace) -> None:
     ]
     stack.codes = [23]
     assert shown(logs_cmd, "web").startswith(
-        "[23]\n! Error: container compose failed with code 23:"
+        "[23]\n! Error: docker could not read the logs (exit code 23)"
     )
 
 
@@ -657,17 +715,27 @@ def test_what_happens_now(
 [0]
 NOW
 
-phlo logs --follow  keep watching    phlo logs --runs  recent runs    phlo logs --all  raw output
+  phlo logs --follow   keep watching
+  phlo logs --runs     see the recent runs
+  phlo logs --all      see what the services wrote
 """
     )
     assert shown(logs_cmd, "--json") == '[0]\n{"unusual": ["a"]}\n'
-    assert shown(logs_cmd, "--follow") == "[0]\nNOW\n\nFOLLOWING  ctrl-c to stop\n"
+    assert (
+        shown(logs_cmd, "--follow")
+        == """\
+[0]
+NOW
+
+Watching. Press Ctrl+C to stop.
+"""
+    )
     assert followed == [({"a"}, now.DEFAULT_WINDOW, render.plain)]
 
 
 @pytest.mark.parametrize(
     ("terminal", "options", "style"),
-    [(True, (), click.style), (True, ("--no-color",), render.plain), (False, (), render.plain)],
+    [(True, (), show.styled), (True, ("--no-color",), render.plain), (False, (), render.plain)],
 )
 def test_colour_is_for_a_terminal(
     shown: Shown,

@@ -13,6 +13,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.backup_settings import set_backup_setting
 from phlo.cli.contract import PhloCommand, PhloGroup
@@ -91,12 +92,12 @@ def remote_on(
     config = BackupRemoteConfig.model_validate(
         {**kept, "endpoint": endpoint, "bucket": bucket, **({"region": region} if region else {})}
     )
-    click.echo(f"Trying {bucket} at {endpoint}", err=True)
+    show.meanwhile(f"Trying {bucket} at {endpoint}")
     try:
         store = RemoteStore(
             config,
             {**load_backup_environment(root), **secrets},
-            progress=lambda message: click.echo(message, err=True),
+            progress=show.meanwhile,
         )
         locked = store.try_out()
     except RemoteError as exc:

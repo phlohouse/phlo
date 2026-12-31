@@ -27,6 +27,7 @@ import subprocess
 from subprocess import TimeoutExpired
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project as ensure_phlo_dir
 from phlo.cli.commands.services.utils import (
@@ -220,7 +221,7 @@ def minio_ls(target: str, recursive: bool, as_json: bool, timeout_seconds: int) 
         raise click.ClickException(f"List timed out after {timeout_seconds} seconds.") from exc
 
     if result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)
 
 
 @click.command(name="info")
@@ -298,4 +299,4 @@ def minio_admin_info(target: str, as_json: bool, timeout_seconds: int) -> None:
         ) from exc
 
     if result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)

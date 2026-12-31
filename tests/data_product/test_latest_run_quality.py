@@ -175,7 +175,21 @@ def test_every_asset_that_writes_a_table_needs_checks(tmp_path: Path, evidence, 
     assert _reasons(tmp_path, "raw.entries")
 
     _run(evidence, 2, {"schema": True}, asset="dlt_new")
+    # Runs also say which table they wrote, which here does not tell whose run it was.
+    for run in ("run-1", "run-2"):
+        evidence.append_resource(
+            RunResource(
+                project_id="shop",
+                run_id=run,
+                resource_id=f"{run}-table",
+                role="output",
+                table_name="raw.entries",
+            )
+        )
     assert _reasons(tmp_path, "raw.entries") == []
+
+    _run(evidence, 3, {}, asset="dlt_old")
+    assert _reasons(tmp_path, "raw.entries")
 
 
 def test_the_checks_of_a_table_say_nothing_about_its_refused_rows(

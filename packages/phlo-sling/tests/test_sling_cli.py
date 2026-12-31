@@ -172,7 +172,7 @@ def test_conns_command_hides_raw_native_sling_error(monkeypatch) -> None:
 
     assert result.exit_code == 0
     assert "secret DSN" not in result.output
-    assert "Native Sling connections unavailable. Run: sling conns list" in result.output
+    assert "Sling did not list its own connections: sling conns list says why" in result.output
 
 
 @pytest.mark.parametrize("option", ["--source", "--target", "--stream", "--object", "--mode"])

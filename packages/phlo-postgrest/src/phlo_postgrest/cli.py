@@ -15,6 +15,7 @@ Example:
 """
 
 import click
+from phlo.cli import show
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
 
@@ -125,7 +126,7 @@ def generate_postgrest_views(
                 }
             )
         elif not apply and not output:
-            click.echo(result)
+            show.raw(result)
         logger.info(
             "postgrest_generate_views_completed", applied=apply, output_written=bool(output)
         )
@@ -155,5 +156,5 @@ def reload_postgrest_schema_cmd(output_json):
     if output_json:
         echo_json({"reload_requested": True})
     else:
-        click.echo("PostgREST schema cache reload requested.")
+        show.done("Asked PostgREST to read the schema again")
     logger.info("postgrest_reload_schema_completed")

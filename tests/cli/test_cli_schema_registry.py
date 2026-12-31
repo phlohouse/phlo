@@ -178,8 +178,8 @@ def test_contracts_check_on_a_project_without_containers(monkeypatch, tmp_path) 
         )
         return result.exit_code, result.output
 
-    assert "No snapshot of raw.orders yet" in check()[1]
+    assert "There is no snapshot of raw.orders yet" in check()[1]
     snapshot("int64")
-    assert "No changes detected" in check()[1]
+    assert "The schema of raw.orders did not change" in check()[1]
     snapshot("string")
     assert check()[0] == 1

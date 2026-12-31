@@ -372,7 +372,7 @@ def test_doctor_security_exits_zero_even_when_it_warns(monkeypatch, tmp_path) ->
     result = runner.invoke(doctor_cmd, ["--security"])
 
     assert result.exit_code == 0
-    assert "WARN   network.published_on_all_interfaces" in result.output
+    assert "network.published_on_all_interfaces\n" in result.output
     assert not result.output.startswith("phlo doctor\n")
 
 

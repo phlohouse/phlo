@@ -553,7 +553,7 @@ def test_a_backup_of_a_stopped_stack(docker: Engine) -> None:
         == """\
 $ docker compose --all config --format json
 $ docker ps -aq --filter label=phlo.backup.helper=shop
-Removing 2 helper container(s) an interrupted backup left
+Removing what an interrupted backup left
 $ docker rm --force one two
 Checking free space for the backup
 $ docker volume inspect shop_lake

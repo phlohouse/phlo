@@ -18,6 +18,7 @@ from typing import Any
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.commands.services.utils import (
     _get_env_overrides,
     get_enabled_disabled_service_names,
@@ -485,49 +486,30 @@ def _detect_conflicts(port_mappings: list[PortMapping]) -> list[tuple[str, str, 
 def _format_table(port_mappings: list[PortMapping], conflicts: list[tuple[str, str, int]]) -> None:
     """Format and print the port table."""
     if not port_mappings:
-        click.echo("No port mappings found.")
+        show.line("No port mappings found.")
         return
 
     conflict_ports = {c[2] for c in conflicts}
-
     has_urls = any(pm.url for pm in port_mappings)
-
-    if has_urls:
-        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'URL':<35} {'Source':<10} Status"
-        separator = "-" * 105
-    else:
-        header = f"{'Service':<20} {'Host Port':<12} {'Container Port':<16} {'Source':<10} Status"
-        separator = "-" * 70
-
-    click.echo(header)
-    click.echo(separator)
-
-    for pm in sorted(port_mappings, key=lambda x: x.service):
-        prefix = "⚠ " if pm.host_port in conflict_ports else "  "
-        if has_urls:
-            url_str = pm.url or ""
-            row = (
-                f"{prefix}{pm.service:<18} "
-                f"{pm.host_port:<12} "
-                f"{pm.container_port:<16} "
-                f"{url_str:<35} "
-                f"{pm.source:<10} "
-                f"{pm.status}"
-            )
-        else:
-            row = (
-                f"{prefix}{pm.service:<18} "
-                f"{pm.host_port:<12} "
-                f"{pm.container_port:<16} "
-                f"{pm.source:<10} "
-                f"{pm.status}"
-            )
-        click.echo(row)
-
-    if conflicts:
-        click.echo("")
-        for s1, s2, port in conflicts:
-            click.echo(f"⚠ Port conflict: {s1} and {s2} both map to host port {port}")
+    show.table(
+        ["Service", "Port", "Inside", *(["Address"] if has_urls else []), "From", "Status"],
+        [
+            [
+                pm.service,
+                # No thousands separator, which a number would get.
+                f"{pm.host_port}",
+                f"{pm.container_port}",
+                *([pm.url or ""] if has_urls else []),
+                pm.source,
+                f"{show.mark('!')} taken twice"
+                if pm.host_port in conflict_ports
+                else f"{show.mark('✓' if pm.status == 'Running' else '·')} {pm.status.lower()}",
+            ]
+            for pm in sorted(port_mappings, key=lambda x: x.service)
+        ],
+    )
+    for s1, s2, port in conflicts:
+        show.warning(f"{s1} and {s2} both use port {port} of this computer.")
 
 
 def _print_tls_hint(env: Mapping[str, str], phlo_dir: Path) -> None:
@@ -535,14 +517,20 @@ def _print_tls_hint(env: Mapping[str, str], phlo_dir: Path) -> None:
     if not tls_enabled(env):
         return
     ca = phlo_dir / "certs" / "ca.crt"
-    click.echo("")
-    click.echo("Internal TLS is on: Trino (HTTPS), MinIO (HTTPS), Nessie (HTTPS) and PostgreSQL")
-    click.echo(f"(TLS) use certificates signed by the project CA at {ca}.")
-    click.echo(f"  curl --cacert {ca} https://localhost:<trino port>/v1/info")
-    click.echo(
-        f'  psql "host=localhost port=<postgres port> sslmode=verify-full sslrootcert={ca} ..."'
+    show.note(
+        "\nInternal TLS is on: Trino (HTTPS), MinIO (HTTPS), Nessie (HTTPS) and PostgreSQL (TLS) "
+        f"use certificates signed by the project CA at {ca}.\n"
+        "Import it into your OS or browser trust store to open the MinIO console."
     )
-    click.echo("  Import the CA into your OS or browser trust store to open the MinIO console.")
+    show.what_next(
+        [
+            (f"curl --cacert {ca} https://localhost:<trino port>/v1/info", ""),
+            (
+                f'psql "host=localhost port=<postgres port> sslmode=verify-full sslrootcert={ca}"',
+                "",
+            ),
+        ]
+    )
 
 
 def _format_json(port_mappings: list[PortMapping]) -> None:
@@ -560,7 +548,7 @@ def _format_json(port_mappings: list[PortMapping]) -> None:
                 "url": pm.url,
             }
         )
-    click.echo(json_envelope(data=output))
+    show.raw(json_envelope(data=output))
 
 
 @click.command("ports", cls=PhloCommand)

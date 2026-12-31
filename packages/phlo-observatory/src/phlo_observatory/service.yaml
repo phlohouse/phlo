@@ -1,5 +1,6 @@
 name: observatory
-description: The pages you are looking at
+title: Web app
+description: The web app, with your data, runs and tools
 category: orchestration
 default: false
 profile: api

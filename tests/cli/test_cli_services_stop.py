@@ -251,7 +251,7 @@ def test_services_stop_native_only_skips_container_backend(monkeypatch, tmp_path
     result = CliRunner().invoke(stop_cmd, ["--native"])
 
     assert result.exit_code == 0, result.output
-    assert "Stopped native services." in result.output
+    assert "The services that ran as processes stopped" in result.output
     assert service_utils._load_native_state(tmp_path) == {}
     assert not service_utils.native_state_path(tmp_path).exists()
 
@@ -268,7 +268,7 @@ def test_services_stop_native_only_succeeds_without_tracked_processes(
     result = CliRunner().invoke(stop_cmd, ["--native"])
 
     assert result.exit_code == 0, result.output
-    assert "Stopped native services." in result.output
+    assert "The services that ran as processes stopped" in result.output
 
 
 def _stops_beside_processes(monkeypatch, tmp_path, args: list[str]) -> tuple[list[str], list[str]]:

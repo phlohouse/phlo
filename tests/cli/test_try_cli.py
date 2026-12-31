@@ -55,12 +55,12 @@ def test_run_says_what_changed_and_how_to_look_again() -> None:
     get_capability_registry().register("asset", daily)
     result = _phlo("run", "orders", "--partition", "2026-12-21", "--local")
     assert result.exit_code == 0, result.output
-    assert "Trying orders, for 2026-12-21" in result.stderr
-    assert "Live tables are not changed by this run." in result.stderr
-    assert "raw.orders             2            2       0         0         1" in result.stdout
+    assert "Trying orders on a copy\n" in result.stdout
+    assert "Built for   2026-12-21" in result.stdout
+    assert "raw.orders            2           2      0        0        1" in result.stdout
     assert "raw.orders, matched on id" in result.stdout
     assert "1   10.5  ->  12.25" in result.stdout
-    assert "Run: phlo try inspect orders-1" in result.stdout
+    assert "  phlo try inspect orders-1 " in result.stdout
 
 
 def test_json_is_one_document_and_a_failure_exits_1(orchestrator: Orchestrator) -> None:  # noqa: F811  # reason: fixture
@@ -101,7 +101,7 @@ def test_list_inspect_and_discard(lake: Lake) -> None:  # noqa: F811  # reason: 
     for wrong in ((), ("orders-1", "--all")):
         assert "or --all" in _phlo("discard", *wrong, "--local", "--yes").output
     everything = _phlo("discard", "--all", "--local", "--yes")
-    assert everything.output == "Discarded orders-1.\n"
+    assert everything.output == "✓ Discarded orders-1\n"
     assert _phlo("discard", "--all", "--local", "--yes").output == "There are no tries.\n"
     assert (lake.refs, "There are no tries" in _phlo("list").output) == ([], True)
 

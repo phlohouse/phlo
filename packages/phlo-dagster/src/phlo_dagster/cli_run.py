@@ -53,19 +53,25 @@ import uuid
 from collections import deque
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 from phlo.application.discovery import discover_capabilities
+from phlo.cli import show
 from phlo.cli.backfill import stopped_elsewhere
 from phlo.cli.contract import PhloCommand
-from phlo.cli.full_refresh import full_refresh_option, rebuild_words, refuse_full_refresh_of_a_day
+from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
 from phlo.cli.infrastructure.container_backend import (
     ContainerBackend,
     select_project_container_backend,
 )
 from phlo.cli.infrastructure.utils import get_project_name
-from phlo.cli.launcher_link import LAUNCHER_LINK_ENV, linked_process, run_linked
+from phlo.cli.launcher_link import (
+    LAUNCHER_LINK_ENV,
+    linked_process,
+    run_linked,
+    terminal_to_pass_on,
+)
 from phlo.cli.output import (
     command_failed_error,
     echo_forwarded_json,
@@ -74,9 +80,11 @@ from phlo.cli.output import (
     user_error,
 )
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.run_result import running, say_failed, say_not_live, say_plan, say_recorded
 from phlo.cli.starts_runs import starts_runs
 from phlo.config.env import resolve_project_root
 from phlo.config_schema import WapConfig
+from phlo.hostjobs import steps
 from phlo.infrastructure import load_wap_config
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import SelectionError, plan_full_refresh
@@ -87,14 +95,11 @@ from phlo.orchestrators.wap.context import WapPartitioning
 from phlo.orchestrators.wap.launch import WapLaunchError, prepare_wap_launch
 from phlo.plugins.compose.secret_env import display_command
 from phlo.runs import journal, recorder
+from phlo.runs.index import RunRecord
 from phlo.runs.live import (
     LiveRunView,
-    run_failure_lines,
-    run_result_lines,
-    with_service_activity,
 )
 from phlo.runs.tree import RunTree
-from phlo.wap_approval import AWAITING_REASONS
 
 from phlo_dagster.containers import find_dagster_container
 from phlo_dagster.materialization_command import build_materialization_command
@@ -176,18 +181,6 @@ def partition_outcomes(lines: Sequence[str], partitions: Sequence[str]) -> list[
     return [reported.get(key, {"partition": key, "status": "not_run"}) for key in partitions]
 
 
-def partition_summary_lines(outcomes: Sequence[dict[str, str]]) -> list[str]:
-    """One line per partition, for people."""
-    words = {"success": "ok", "failure": "failed", "not_run": "not run"}
-    lines = []
-    for outcome in outcomes:
-        line = f"  {outcome['partition']}  {words.get(outcome['status'], outcome['status'])}"
-        if outcome.get("run_id"):
-            line += f"  (phlo logs --run {journal.short_run_id(outcome['run_id'])})"
-        lines.append(line)
-    return lines
-
-
 def _materialization_failure(
     trees: list[RunTree],
     output: list[str],
@@ -196,20 +189,12 @@ def _materialization_failure(
     output_json: bool,
 ) -> click.ClickException:
     """The error for a failed materialization, from the best evidence there is."""
-    # A run cut off by its container cannot say so itself; the services can.
-    trees = with_service_activity(trees)
     if returncode == CANCELLED_EXIT_CODE:
         # tagged_materialize ends a run whose cancel it could not deliver with this code.
         run = f"phlo logs --run {journal.short_run_id(trees[-1].run_id)}" if trees else None
         return user_error("materialization was cancelled", run=run, reason_code="cancelled")
     failed = next((tree for tree in trees if tree.failed), None)
     if failed is not None:
-        if not output_json:
-            # The run recorded why it failed: say that, not the last line the
-            # process happened to print.
-            click.echo("")
-            for line in run_failure_lines(failed):
-                click.echo(line)
         return command_failed_error(
             "materialization",
             exit_code=returncode,
@@ -229,6 +214,12 @@ def _materialization_failure(
         details=_readable_output(output) or None,
         run=f"phlo run {selection} --dry-run",
     )
+
+
+def _doing(asset_name: str | None, select: str | None, dry_run: bool, **_: Any) -> str | None:
+    if dry_run or launches_wap_in_stack(load_wap_config()):
+        return None  # In the stack, the command there shows its own steps.
+    return running(select or asset_name)
 
 
 @click.command("run", cls=PhloCommand, help="Run assets, and the checks on them.")
@@ -274,6 +265,7 @@ def _materialization_failure(
     help="With --wait, give up after this many seconds (default 3600)",
 )
 @starts_runs
+@show.while_working(_doing)
 def run_assets(
     asset_name: str | None,
     partition: str | None,
@@ -370,11 +362,12 @@ def run_assets(
 
 def _run_streaming(
     cmd: list[str], session: str, output_json: bool, logger: Any
-) -> tuple[int, list[RunTree], list[str], list[str]]:
+) -> tuple[int, list[RunTree], list[str], list[str], list[RunRecord]]:
     """Run the materialize command while the live view follows its runs.
 
-    Returns its exit code, the run trees, its last lines of output and the
-    per-partition result lines it printed. Ctrl-C here cancels the run there.
+    Returns its exit code, the run trees, its last lines of output, the
+    per-partition result lines it printed and what the runs came to. Ctrl-C
+    here cancels the run there.
     """
     recent_output: deque[str] = deque(maxlen=20)
     partition_lines: list[str] = []
@@ -399,7 +392,8 @@ def _run_streaming(
                         source="dagster",
                         line=message,
                     )
-    return process.returncode, live.finish(), list(recent_output), partition_lines
+    trees = live.finish()
+    return process.returncode, trees, list(recent_output), partition_lines, live.records()
 
 
 def _report_partitions(
@@ -409,9 +403,11 @@ def _report_partitions(
     selection: str,
     returncode: int,
     output_json: bool,
+    records: Sequence[RunRecord],
 ) -> None:
     """Report a several-partition materialization, one outcome per partition."""
     failed = [item["partition"] for item in outcomes if item["status"] != "success"]
+    built = [item["partition"] for item in outcomes if item["status"] == "success"]
     succeeded = returncode == 0 and not failed
     if output_json:
         by_run = {tree.run_id: tree for tree in trees}
@@ -428,7 +424,7 @@ def _report_partitions(
             status, reason = "cancelled", "cancelled"
         else:
             status, reason = "error", "run_failed"
-        click.echo(
+        show.raw(
             json_envelope(
                 data={"selection": selection, "partitions": reported, "returncode": returncode},
                 status=status,
@@ -439,14 +435,30 @@ def _report_partitions(
         if not succeeded:
             raise click.exceptions.Exit(1)
         return
-    # Each run already printed its live lines; one line per partition sums them up.
-    click.echo("\nPartitions:")
-    for line in partition_summary_lines(outcomes):
-        click.echo(line)
     if succeeded:
-        click.echo(f"\nSuccessfully ran {selection} for {len(outcomes)} partitions")
+        say_recorded(selection, records, partitions=built)
         return
-    raise _materialization_failure(trees, output, selection, returncode or 1, output_json)
+    broken = [tree.run_id for tree in trees if tree.failed]
+    why = [f"{item['partition']}: {item['error']}" for item in outcomes if item.get("error")]
+    if returncode == CANCELLED_EXIT_CODE or not (broken or why):
+        raise _materialization_failure(trees, output, selection, returncode or 1, output_json)
+    say_failed(selection, why, run_ids=broken, partitions=failed, finished=built)
+    raise click.exceptions.Exit(1)
+
+
+def _raise_failure(
+    trees: list[RunTree],
+    output: list[str],
+    selection: str,
+    returncode: int,
+    output_json: bool,
+) -> NoReturn:
+    """End the command for a run that failed, with why from its own record if it has one."""
+    broken = [tree.run_id for tree in trees if tree.failed]
+    if output_json or not broken or returncode == CANCELLED_EXIT_CODE:
+        raise _materialization_failure(trees, output, selection, returncode, output_json)
+    say_failed(selection, (), run_ids=broken)
+    raise click.exceptions.Exit(1)
 
 
 def _dagster_asset_path(asset_name: str) -> str:
@@ -504,7 +516,7 @@ def _resolve_wap_target(
     except WapSelectionError as exc:
         raise click.ClickException(str(exc)) from exc
     if resolved.left_out:
-        click.echo(left_out_words(resolved.left_out), err=True)
+        show.warning(left_out_words(resolved.left_out))
     partition = target.partition
     if not resolved.partitioned and partition is not None:
         if not target.partition_is_default:
@@ -532,7 +544,6 @@ def _prepare_in_line(
     partitioning: WapPartitioning,
     *,
     timeout_seconds: float,
-    output_json: bool,
 ) -> Any:
     """Prepare the launch once earlier WAP runs of the same assets have settled.
 
@@ -543,10 +554,7 @@ def _prepare_in_line(
     from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
 
     def announce(blockers: list[str]) -> None:
-        click.echo(
-            f"Waiting for earlier WAP runs of {', '.join(keys)} to settle: {', '.join(blockers)}",
-            err=output_json,
-        )
+        show.waiting("Earlier runs", f"waits for {', '.join(blockers)}")
 
     try:
         with waiting_in_line(
@@ -562,14 +570,13 @@ def _prepare_in_line(
         raise click.ClickException(f"{exc}. Nothing was launched.") from exc
 
 
-def _full_refresh_tags(resolved: WapSelection, output_json: bool) -> dict[str, str]:
+def _full_refresh_tags(resolved: WapSelection) -> dict[str, str]:
     """The tags that make the run a rebuild of every selected asset."""
     try:
         tags = plan_full_refresh(resolved.keys, resolved.refreshable_keys)
     except SelectionError as exc:
         raise click.ClickException(f"{exc}. Nothing was launched.") from exc
-    if not output_json:
-        click.echo(f"Rebuilding from scratch: {', '.join(resolved.keys)}")
+    show.detail(f"Rebuilding from scratch: {', '.join(resolved.keys)}")
     return tags
 
 
@@ -605,7 +612,7 @@ def _materialize_wap(
     logical_run_id = uuid.uuid4().hex
     if dry_run:
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={
                         "selection": target.selection,
@@ -620,11 +627,14 @@ def _materialize_wap(
                 )
             )
             return
-        if target.full_refresh:
-            click.echo(rebuild_words(target.selection))
-        click.echo(
-            "WAP dry run - would launch "
-            f"{target.selection} with logical run ID {logical_run_id} through {dagster_url}"
+        say_plan(
+            target.selection,
+            {
+                "Partition": target.partition,
+                "Launches through": dagster_url,
+                "Goes live": "after its checks passed",
+            },
+            full_refresh=target.full_refresh,
         )
         return
 
@@ -643,14 +653,13 @@ def _materialize_wap(
         access_token=access_token,
         location=location,
     )
-    refresh_tags = _full_refresh_tags(resolved, output_json) if target.full_refresh else {}
+    refresh_tags = _full_refresh_tags(resolved) if target.full_refresh else {}
     wap_launch = _prepare_in_line(
         logical_run_id,
         environment,
         resolved.keys,
         WapPartitioning(partition, resolved.partitioned_keys),
         timeout_seconds=target.timeout or DEFAULT_WAIT_TIMEOUT_SECONDS,
-        output_json=output_json,
     )
     try:
         run_id = asyncio.run(
@@ -666,7 +675,7 @@ def _materialize_wap(
         )
     except WapLaunchError as exc:
         if output_json and exc.run_id:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={
                         "run_id": exc.run_id,
@@ -693,30 +702,33 @@ def _materialize_wap(
         "run_id": run_id,
         "branch": wap_launch.branch,
     }
-    what = (
-        target.selection
-        if resolved.keys == (target.selection,)
-        else f"{target.selection} ({len(resolved.keys)} assets: {', '.join(resolved.keys)})"
-    )
-    rebuilt = len(resolved.keys) - len(resolved.partitioned_keys)
-    if partition is not None and rebuilt:
-        what += f" [partition {partition}; {rebuilt} unpartitioned rebuilt whole]"
+    facts = {
+        "Assets": ", ".join(resolved.keys) if resolved.keys != (target.selection,) else None,
+        "Partition": partition,
+        "Rebuilt whole": ", ".join(
+            key for key in resolved.keys if key not in resolved.partitioned_keys
+        )
+        or None
+        if partition is not None
+        else None,
+        "Private copy": wap_launch.branch,
+    }
     if not target.wait:
         if output_json:
-            click.echo(
-                json_envelope(data=launched, status="submitted", reason_code="run_submitted")
-            )
+            show.raw(json_envelope(data=launched, status="submitted", reason_code="run_submitted"))
             return
-        click.echo(
-            f"Launched WAP materialization for {what} on {wap_launch.branch} "
-            f"(logical run {logical_run_id}, Dagster run {run_id})"
+        show.done(
+            f"{target.selection} is running",
+            facts,
+            note="its data goes live once its checks pass",
+            next=[
+                (f"phlo logs --run {journal.short_run_id(run_id)}", "follow it"),
+                ("phlo wap list", "see whether it is live"),
+            ],
         )
         return
-    if not output_json:
-        click.echo(
-            f"Launched WAP materialization for {what} on {wap_launch.branch} "
-            f"(logical run {logical_run_id}, Dagster run {run_id}); waiting for publication..."
-        )
+    show.detail(f"Launched {logical_run_id} as Dagster run {run_id}")
+    steps.step("Run, check and put live")
     outcome = wait_for_wap_outcome(
         logical_run_id=logical_run_id,
         run_id=run_id,
@@ -724,18 +736,19 @@ def _materialize_wap(
         access_token=access_token,
         timeout_seconds=target.timeout or DEFAULT_WAIT_TIMEOUT_SECONDS,
     )
-    _report_wap_outcome(outcome, launched, what, output_json)
+    _report_wap_outcome(outcome, launched, facts, output_json)
 
 
 DEFAULT_WAIT_TIMEOUT_SECONDS = 3600.0
 
 
 def _report_wap_outcome(
-    outcome: WapOutcome, launched: dict[str, Any], what: str, output_json: bool
+    outcome: WapOutcome, launched: dict[str, Any], facts: dict[str, Any], output_json: bool
 ) -> None:
     """Say how a waited-on WAP run ended; exit non-zero unless it went live."""
+    what = launched["selection"]
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={**launched, "publication": outcome.to_dict()},
                 status="success" if outcome.published else "error",
@@ -750,32 +763,27 @@ def _report_wap_outcome(
             raise click.exceptions.Exit(1)
         return
     if outcome.published:
-        click.echo(
-            f"Published {what} to {outcome.target_ref or 'the target'}"
-            + (f" at {outcome.commit_hash}" if outcome.commit_hash else "")
+        show.done(
+            f"{what} is live",
+            {
+                **facts,
+                "Live": f"on {outcome.target_ref or 'the target'}"
+                + (f" at {outcome.commit_hash[:8]}" if outcome.commit_hash else ""),
+            },
+            next=[
+                (f"phlo logs --run {journal.short_run_id(outcome.run_id)}", "see each step"),
+            ],
         )
         return
-    details = [f"Reason: {outcome.reason_code} (run status {outcome.status})"]
-    if outcome.message:
-        details.append(outcome.message)
-    if outcome.reason_code in AWAITING_REASONS:
-        # Nothing failed: the audited data waits for a person's decision.
-        changed = (
-            " again: it changed since it was approved" if "stale" in outcome.reason_code else ""
-        )
-        raise user_error(
-            f"{what} passed its checks and is waiting for approval{changed}, "
-            "so it is not live yet.",
-            details=[f"Turn it down with: phlo wap reject {outcome.logical_run_id} --reason '...'"],
-            run=f"phlo wap approve {outcome.logical_run_id}",
-            reason_code=outcome.reason_code,
-        )
-    raise command_failed_error(
-        "WAP publication",
-        exit_code=1,
-        details=details,
-        run=f"phlo logs --run {journal.short_run_id(outcome.run_id)}",
+    say_not_live(
+        what,
+        outcome.logical_run_id,
+        outcome.reason_code,
+        message=outcome.message,
+        status=outcome.status,
+        run_id=outcome.run_id,
     )
+    raise click.exceptions.Exit(1)
 
 
 def _materialize_container(
@@ -833,7 +841,7 @@ def _materialize_container(
 
         if dry_run:
             if output_json:
-                click.echo(
+                show.raw(
                     json_envelope(
                         data={
                             "selection": effective_selection,
@@ -847,10 +855,12 @@ def _materialize_container(
                     )
                 )
                 return
-            if full_refresh:
-                click.echo(rebuild_words(effective_selection))
-            click.echo("Dry run - would execute:\n")
-            click.echo(display_command(cmd))
+            say_plan(
+                effective_selection,
+                {"Partition": ", ".join(partitions) or partition},
+                full_refresh=full_refresh,
+                command=display_command(cmd),
+            )
             logger.info(
                 "dagster_run_command_completed",
                 asset_name=effective_selection,
@@ -865,14 +875,10 @@ def _materialize_container(
             )
             sys.exit(0)
 
-        if not output_json:
-            doing = "Rebuilding from scratch:" if full_refresh else "Materializing"
-            click.echo(f"{doing} {effective_selection}...\n")
-
         with stoppable(
             resolve_project_root(), together.get(BACKFILL_TAG), interrupt=stopped_elsewhere
         ):
-            returncode, trees, recent_output, partition_lines = _run_streaming(
+            returncode, trees, recent_output, partition_lines, records = _run_streaming(
                 cmd, session, output_json, logger
             )
         if partitions:
@@ -883,11 +889,12 @@ def _materialize_container(
                 effective_selection,
                 returncode,
                 output_json,
+                records,
             )
             return
         if returncode == 0:
             if output_json:
-                click.echo(
+                show.raw(
                     json_envelope(
                         data={
                             "selection": effective_selection,
@@ -898,9 +905,8 @@ def _materialize_container(
                     )
                 )
             else:
-                for line in run_result_lines(trees):
-                    click.echo(line)
-                click.echo(f"\nSuccessfully ran {effective_selection}")
+                ran = [partition] if partition and any(r.partition for r in records) else []
+                say_recorded(effective_selection, records, partitions=ran)
             logger.info(
                 "dagster_run_command_completed",
                 asset_name=effective_selection,
@@ -926,9 +932,7 @@ def _materialize_container(
                 duration_seconds=round(time.perf_counter() - started_at, 3),
                 returncode=returncode,
             )
-            raise _materialization_failure(
-                trees, recent_output, effective_selection, returncode, output_json
-            )
+            _raise_failure(trees, recent_output, effective_selection, returncode, output_json)
     except FileNotFoundError:
         logger.error(
             "dagster_run_command_failed",
@@ -1003,6 +1007,7 @@ def in_stack_phlo_command(
         "PHLO_OPERATIONS_JOURNAL_DIR": _IN_STACK_JOURNAL_DIR,
         # Ctrl-C here must stop the launcher in the container too.
         LAUNCHER_LINK_ENV: "1",
+        **({} if "--json" in command else terminal_to_pass_on()),
     }
     if user := launched_by():
         env["PHLO_LAUNCHED_BY"] = user

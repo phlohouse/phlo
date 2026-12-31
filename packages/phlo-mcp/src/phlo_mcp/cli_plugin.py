@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.contract import refuses_json
 from phlo.cli.output import json_envelope
 from phlo.plugins.base import cli_command_plugin_class
@@ -97,10 +98,15 @@ def config_cmd(output_json: bool) -> None:
     _, config_from_env, _ = _mcp_runtime()
     payload = _config_payload(config_from_env())
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
         return
-    for key, value in payload.items():
-        click.echo(f"{key}: {value}")
+    show.facts([(key.replace("_", " ").capitalize(), str(value)) for key, value in payload.items()])
+
+
+def _named(item: dict[str, Any]) -> tuple[str, str]:
+    """Its name, and the first sentence about it."""
+    about = " ".join((item["description"] or "").split())
+    return str(item["name"]), about.split(". ")[0].removesuffix(".")
 
 
 @mcp_group.command("tools")
@@ -114,10 +120,9 @@ def tools_cmd(output_json: bool) -> None:
         for tool in server._tool_manager.list_tools()
     ]
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
         return
-    for tool in payload:
-        click.echo(f"{tool['name']} - {tool['description'] or ''}")
+    show.table(("Tool", "About"), [_named(tool) for tool in payload])
 
 
 @mcp_group.command("prompts")
@@ -131,10 +136,9 @@ def prompts_cmd(output_json: bool) -> None:
         for prompt in server._prompt_manager.list_prompts()
     ]
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
         return
-    for prompt in payload:
-        click.echo(f"{prompt['name']} - {prompt['description'] or ''}")
+    show.table(("Prompt", "About"), [_named(prompt) for prompt in payload])
 
 
 @mcp_group.command("install")
@@ -160,9 +164,12 @@ def install_cmd(client: str, read_only: bool, dry_run: bool, output_json: bool) 
         "config": {key: {"phlo": entry}},
     }
     if output_json:
-        click.echo(json_envelope(data=payload))
+        show.raw(json_envelope(data=payload))
         return
-    click.echo(json_envelope(data=payload) if dry_run else f"Wrote phlo MCP config to {target}")
+    if dry_run:
+        show.raw(json_envelope(data=payload))
+        return
+    show.done(f"{client} can use phlo now", [("File", target)])
 
 
 def _uv_project(start: Path) -> Path | None:

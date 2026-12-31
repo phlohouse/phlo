@@ -33,6 +33,7 @@ from phlo.capabilities.model_providers import (
 )
 from phlo.capabilities.model_servers import LocalModel, ModelServerError
 from phlo.capabilities.specs import ModelProviderSpec
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands import assistant_server as servers
 from phlo.cli.contract import PhloCommand, PhloGroup
@@ -81,7 +82,7 @@ def assistant_group() -> None:
 
 @assistant_group.command("show", cls=PhloCommand)
 @json_option
-def show(output_json: bool) -> None:
+def who_answers(output_json: bool) -> None:
     """Show who answers now, and what else you can choose.
 
     Examples:
@@ -136,27 +137,40 @@ def _who_answers(root: Path) -> dict[str, Any]:
 def _describe(data: Mapping[str, Any]) -> None:
     here = data["here"]
     if not data["enabled"]:
-        click.echo("Flo is off.")
+        commands = [
+            (f"phlo assistant use {company['name']}", f"with a key from {company['title']}")
+            for company in data["companies"]
+        ]
         if here:
             wanted = sum(here[key] for key in ("model_bytes", "program_bytes"))
             first = f"{_size(wanted)} to download" if wanted else "nothing left to download"
-            click.echo(f"\nOn this computer, {first}:\n  phlo assistant use here")
-        for company in data["companies"]:
-            click.echo(
-                f"\nWith a key from {company['title']}:\n  phlo assistant use {company['name']}"
-            )
+            commands.insert(0, ("phlo assistant use here", f"on this computer, {first}"))
+        show.heading("Flo is off")
+        show.what_next(commands)
         return
     writer, chat = data["writer"], data["chat"]
     if not writer:
-        click.echo(f"Flo is on, but cannot answer. {data['why']}")
+        show.answer("✗", "Flo is on, but cannot answer", [("Because", data["why"])])
         return
-    click.echo(f"SQL and drafts: {writer['model']}, from {writer['where']}")
-    if chat:
-        click.echo(f"The chat: {chat['model']}, from {chat['where']}")
-        return
-    click.echo(f"The chat: {data['why'] or 'nobody, because it needs a company’s model'}")
-    for company in data["companies"]:
-        click.echo(f"  phlo assistant chat {company['name']}")
+    show.answer(
+        "✓",
+        "Flo is on",
+        [
+            ("SQL and drafts", f"{writer['model']}, from {writer['where']}"),
+            (
+                "Chat",
+                f"{chat['model']}, from {chat['where']}"
+                if chat
+                else data["why"] or "nobody, because it needs a company’s model",
+            ),
+        ],
+        next=[]
+        if chat
+        else [
+            (f"phlo assistant chat {company['name']}", "let it answer in the chat")
+            for company in data["companies"]
+        ],
+    )
 
 
 @assistant_group.command("use", cls=PhloCommand)
@@ -166,6 +180,7 @@ def _describe(data: Mapping[str, Any]) -> None:
 @_yes
 @json_option
 @_change
+@show.while_working(lambda **_: "Setting up Flo")
 def use(who: str, model: str | None, from_stdin: bool, yes: bool, output_json: bool) -> None:
     """Turn on Flo, the AI helper. WHO writes SQL and drafts: here, openai or anthropic.
 
@@ -209,12 +224,13 @@ def _use_here(root: Path, model: str | None, *, yes: bool) -> tuple[str, dict[st
     except click.ClickException:
         servers.undo(place)
         raise
-    said = f"Flo is on. {chosen.title} on this computer writes SQL and drafts."
+    show.fact("SQL and drafts", f"{chosen.title}, on this computer")
     if choice.chat:
-        said += f" The chat still goes to {_title(choice.chat.provider)}."
+        show.fact("Chat", f"still {_title(choice.chat.provider)}")
     else:
-        said += " The chat needs a company's model: phlo assistant chat openai, or anthropic."
-    return said, {"model": answers, "restarted": restarted}
+        show.fact("Chat", "nobody, because it needs a company's model")
+        show.then("phlo assistant chat openai", "or anthropic, to answer in the chat")
+    return "Flo is on", {"model": answers, "restarted": restarted}
 
 
 def _use_company(
@@ -225,13 +241,10 @@ def _use_company(
     choice = choices.with_company(now, who)
     restarted = _save(root, choice)
     servers.retire(root)
-    said = f"Flo is on. {who.model} from {spec.provider.title} writes SQL and drafts"
-    if choice.chat == who:
-        said += ", and answers in the chat."
-    elif choice.chat:
-        at = _title(choice.chat.provider)
-        said += f". {choice.chat.model} from {at} answers in the chat."
-    return said, {"model": who.model, "restarted": restarted}
+    show.fact("SQL and drafts", f"{who.model}, from {spec.provider.title}")
+    if choice.chat:
+        show.fact("Chat", f"{choice.chat.model}, from {_title(choice.chat.provider)}")
+    return "Flo is on", {"model": who.model, "restarted": restarted}
 
 
 def _explain_here(root: Path, server: Any, chosen: LocalModel) -> None:
@@ -244,10 +257,10 @@ def _explain_here(root: Path, server: Any, chosen: LocalModel) -> None:
     elif not look["model_here"]:
         parts.append(chosen.title)
     if parts:
-        click.echo(f"This downloads {' and '.join(parts)}. You can stop and go on later.")
+        show.line(f"This downloads {show.names(parts)}. You can stop and go on later.")
     needs, there = chosen.memory_bytes, look["memory_bytes"]
     if needs and there and there < needs + servers.SPARE_MEMORY:
-        click.echo(
+        show.warning(
             f"{chosen.title} takes {_size(needs)} of memory while it answers, and this computer "
             f"has {_size(there)}. It will be slow, or not start."
         )
@@ -271,10 +284,10 @@ def _set_up_here(root: Path, server: Any, chosen: LocalModel) -> tuple[servers.P
         except ServerTooOldError as exc:
             if place.ours:
                 raise
-            click.echo(f"{exc} phlo runs its own beside it.")
+            show.warning(f"{exc} phlo runs its own beside it.")
             place = servers.add(root, server)
             answers = _get(server, place, chosen)
-        click.echo("Asking it something")
+        show.meanwhile("Asking it something")
         _try(_own_provider(), ModelEndpoint(place.address + _API), answers)
     except BaseException:
         servers.undo(place)
@@ -282,11 +295,15 @@ def _set_up_here(root: Path, server: Any, chosen: LocalModel) -> tuple[servers.P
     return place, answers
 
 
+def _on_the_way(message: str) -> None:
+    show.progress(message, step=False)
+
+
 def _get(server: Any, place: servers.Place, chosen: LocalModel) -> str:
     if not server.has(place.address, chosen.name):
-        click.echo(f"Getting {chosen.title}")
-        server.get(place.address, chosen.name, click.echo)
-    return server.reads(place.address, chosen.name, READS, click.echo)
+        show.meanwhile(f"Getting {chosen.title}")
+        server.get(place.address, chosen.name, _on_the_way)
+    return server.reads(place.address, chosen.name, READS, _on_the_way)
 
 
 def _own_provider() -> ModelProvider:
@@ -301,16 +318,17 @@ def _ask_company(
     if from_stdin:
         key = sys.stdin.read().strip()
     elif saved and not is_interactive():
-        click.echo(f"Using the key for {title} that the project has.")
+        show.note(f"Using the key for {title} that the project has.", err=True)
         key = saved
     elif saved:
-        click.echo("The project has a key. Press Enter to use it, or paste another one.")
-        key = click.prompt(
-            f"Key for {title}", default=saved, show_default=False, hide_input=True
-        ).strip()
+        with show.paused():
+            show.line("The project has a key. Press Enter to use it, or paste another one.")
+            key = click.prompt(
+                f"Key for {title}", default=saved, show_default=False, hide_input=True
+            ).strip()
     else:
         if spec.key_page:
-            click.echo(f"Make a key at {spec.key_page}", err=True)
+            show.note(f"Make a key at {spec.key_page}", err=True)
         key = prompt_value(
             f"Key for {title}", how="--stdin", action=f"use {title}", hide_input=True
         ).strip()
@@ -318,16 +336,17 @@ def _ask_company(
         raise user_error("there is no key, so nothing changed")
     endpoint = ModelEndpoint(spec.provider.address or "", key)
     if not model:
-        click.echo("Trying the key")
+        show.meanwhile("Trying the key")
         there = _models(spec, endpoint)
         model = _suggested(spec, there)
         if not model or is_interactive():
-            for name in there:
-                click.echo(f"  {name}")
-            model = prompt_value(
-                "Model", how="--model", action=f"use {title}", default=model or None
-            )
-    click.echo(f"Asking {model} something")
+            with show.paused():
+                for name in there:
+                    show.line(f"  {name}")
+                model = prompt_value(
+                    "Model", how="--model", action=f"use {title}", default=model or None
+                )
+    show.meanwhile(f"Asking {model} something")
     try:
         _try(spec.provider, endpoint, model)
     except ModelUnavailable as exc:
@@ -396,7 +415,7 @@ def models(provider: str, from_stdin: bool, output_json: bool) -> None:
         echo_json({"models": found, "suggests": _suggested(spec, found)})
         return
     for name in found:
-        click.echo(name)
+        show.line(name)
 
 
 @assistant_group.command("chat", cls=PhloCommand)
@@ -405,6 +424,7 @@ def models(provider: str, from_stdin: bool, output_json: bool) -> None:
 @_stdin
 @json_option
 @_change
+@show.while_working(lambda who, **_: "Changing who answers in the chat")
 def chat(who: str, model: str | None, from_stdin: bool, output_json: bool) -> None:
     """Choose WHO answers in the chat: openai, anthropic or none.
 
@@ -429,7 +449,7 @@ def chat(who: str, model: str | None, from_stdin: bool, output_json: bool) -> No
             )
         with progress_on_stderr(output_json):
             restarted = _save(root, choices.with_chat(now, None), on=None)
-        report("There is no chat now.", output_json=output_json, restarted=restarted)
+        report("There is no chat now", output_json=output_json, restarted=restarted)
         return
     spec = _company(who, "none")
     if not now.writer.model:
@@ -453,6 +473,7 @@ def chat(who: str, model: str | None, from_stdin: bool, output_json: bool) -> No
 @click.option("--delete-model", is_flag=True, help="Delete the model on this computer too.")
 @json_option
 @_change
+@show.while_working(lambda **_: "Turning Flo off")
 def off(delete_model: bool, output_json: bool) -> None:
     """Turn off Flo, the AI helper. Its keys, chats and settings stay for when you turn it on again.
 
@@ -465,12 +486,9 @@ def off(delete_model: bool, output_json: bool) -> None:
         deleted = delete_model and servers.delete(root, assistant_settings(root))
         restarted = _save(root, None, on=False)
         servers.retire(root)
-    said = "Flo is off."
-    if deleted:
-        said += " The model is deleted."
-    elif delete_model:
-        said += " There was no model on this computer to delete."
-    report(said, output_json=output_json, deleted=bool(deleted), restarted=restarted)
+    if delete_model:
+        show.fact("Model", "deleted" if deleted else "there was none on this computer to delete")
+    report("Flo is off", output_json=output_json, deleted=bool(deleted), restarted=restarted)
 
 
 def _project() -> Path:
@@ -545,7 +563,7 @@ def _save(root: Path, choice: choices.Choice | None, *, on: bool | None = True) 
         if not runs_without_containers(root):
             change.processes = sorted(again.intersection(processes.running(root)))
     if change.files or change.secrets:
-        setting_change.apply(root, change, report=click.echo)
+        setting_change.apply(root, change, report=show.progress)
     return change.restarts
 
 

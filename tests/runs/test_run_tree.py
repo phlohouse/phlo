@@ -14,7 +14,7 @@ import pytest
 
 from phlo.runs import capture, journal
 from phlo.runs.code_version import CodeVersion
-from phlo.runs.live import LiveRunView, run_result_lines
+from phlo.runs.live import LiveRunView
 from phlo.runs.render import duration, render_runs, render_tree
 from phlo.runs.tree import build_run_tree
 
@@ -395,6 +395,7 @@ def test_live_view_follows_a_session(
     monkeypatch.delenv("PHLO_PROJECT_PATH", raising=False)
     root = journal.journal_root()
     assert root is not None
+    monkeypatch.setenv("PHLO_VERBOSE", "1")
     view = LiveRunView("clilive")
     view.start()
     other = journal.RunJournalDrain(root, session="other")
@@ -411,7 +412,6 @@ def test_live_view_follows_a_session(
     assert "extract  failed" in out
     assert "dlt_orders  failed" in out
     assert "auth_dev_mode_active" not in out
-    assert "phlo logs --run df48896a" in run_result_lines(trees)[0]
 
 
 @pytest.fixture
@@ -489,7 +489,7 @@ def test_phlo_logs_run_reads_the_journal(tmp_path: Path, monkeypatch: pytest.Mon
     runner = CliRunner()
 
     empty = runner.invoke(logs_cmd, ["--runs"])
-    assert empty.exit_code == 0 and "No runs recorded yet" in empty.output
+    assert empty.exit_code == 0 and "No runs yet" in empty.output
 
     drain = journal.RunJournalDrain(journal.journal_root(), session="t")
     drain.emit_raw([json.dumps(e).encode() for e in _failed_attempt(30, 0)])

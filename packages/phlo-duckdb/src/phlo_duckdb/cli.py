@@ -10,12 +10,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import sys
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
 import click
 import duckdb
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
     echo_json,
@@ -96,17 +98,20 @@ def duckdb_query(
         rows = cursor.fetchall() if columns else []
     if output_json:
         keys = _told_apart(columns)
-        click.echo(json.dumps([dict(zip(keys, row, strict=True)) for row in rows], default=_format))
+        show.raw(json.dumps([dict(zip(keys, row, strict=True)) for row in rows], default=_format))
         return
     lines = [columns] if columns else []
     lines.extend([_format(value) for value in row] for row in rows)
     if output_format == "csv":
         text = io.StringIO()
         csv.writer(text, lineterminator="\n").writerows(lines)
-        click.echo(text.getvalue(), nl=False)
+        show.raw(text.getvalue(), nl=False)
+        return
+    if sys.stdout.isatty() and lines:
+        show.table(lines[0], lines[1:])
         return
     for line in lines:
-        click.echo("\t".join(line))
+        show.raw("\t".join(line))
 
 
 def _told_apart(columns: list[str]) -> list[str]:
@@ -145,10 +150,10 @@ def duckdb_tables(output_json: bool) -> None:
             "WHERE table_catalog = current_database() ORDER BY 1, 2"
         ).fetchall()
     if output_json:
-        click.echo(json.dumps({"tables": [f"{namespace}.{table}" for namespace, table in rows]}))
+        show.raw(json.dumps({"tables": [f"{namespace}.{table}" for namespace, table in rows]}))
         return
     for namespace, table in rows:
-        click.echo(f"{namespace}.{table}")
+        show.line(f"{namespace}.{table}")
 
 
 @duckdb_group.command(name="portability")
@@ -188,18 +193,20 @@ def duckdb_portability(output_json: bool, paths: tuple[Path, ...]) -> None:
             }
         )
         if issues:
-            click.echo(
-                f"{len(issues)} statement(s) in {checked} file(s) would not run unchanged on Trino.",
+            show.raw(
+                f"{show.count(len(issues), 'statement')} in {show.count(checked, 'file')} would not run "
+                "unchanged on Trino.",
                 err=True,
             )
             raise SystemExit(1)
         return
     for issue in issues:
-        click.echo(f"{issue.source}: statement {issue.statement}: {issue.reason}")
+        show.line(f"{issue.source}: statement {issue.statement}: {issue.reason}")
         if issue.target_reading:
-            click.echo(f"    Trino form: {issue.target_reading}")
+            show.line(f"    Trino form: {issue.target_reading}")
     if issues:
         raise click.ClickException(
-            f"{len(issues)} statement(s) in {checked} file(s) would not run unchanged on Trino."
+            f"{show.count(len(issues), 'statement')} in {show.count(checked, 'file')} would not "
+            "run on Trino as it is."
         )
-    click.echo(f"All {checked} SQL file(s) run unchanged on Trino.")
+    show.done(f"All SQL runs on Trino as it is, in {show.count(checked, 'file')}")

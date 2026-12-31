@@ -300,7 +300,9 @@ class Helper:
             "NO_COLOR": "1",
         }
         # What a person reads goes among the lines as it comes, as wide as the page shows it.
-        environment |= {"COLUMNS": _WIDE} if kind.prints else {JSON_LINES_ENV: "1"}
+        environment |= (
+            {"COLUMNS": _WIDE, "PHLO_VERBOSE": "1"} if kind.prints else {JSON_LINES_ENV: "1"}
+        )
         with _private(answer) as output:
             process = subprocess.Popen(
                 [sys.executable, "-m", "phlo", *command.arguments],

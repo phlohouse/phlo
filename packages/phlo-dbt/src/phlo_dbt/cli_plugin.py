@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
@@ -186,7 +187,7 @@ def _run_dbt_in_container(
             *with_secret_env(exec_command(dbt_cmd, project_dir=container_project, target=target)),
         ]
 
-        click.echo(f"Running dbt {subcommand} in {exec_service_name} at {project_dir}...")
+        show.note(f"dbt {subcommand} in {exec_service_name}, of {project_dir}")
         logger.debug(
             "dbt_command_container_started",
             subcommand=subcommand,
@@ -198,8 +199,7 @@ def _run_dbt_in_container(
         try:
             result = subprocess.run(cmd, check=False)
         except FileNotFoundError:
-            click.echo("Error: docker command not found", err=True)
-            sys.exit(1)
+            raise user_error("docker is not installed, and dbt runs in a container") from None
         if result.returncode == 0:
             _import_lineage_after_run(subcommand=subcommand, project_dir=project_dir, logger=logger)
         worst_returncode = max(worst_returncode, result.returncode)
@@ -212,10 +212,10 @@ def _install_packages(command: list[str], cwd: str | None = None) -> None:
     A failure is only reported: packages that are there already may do, and dbt
     says so if they do not.
     """
-    click.echo("Installing the project's dbt packages...")
+    show.note("Installing the project's dbt packages")
     with suppress(FileNotFoundError):  # Without dbt or docker, the command itself says so.
         if subprocess.run(command, cwd=cwd, check=False).returncode != 0:
-            click.echo("The dbt packages could not be installed.", err=True)
+            show.warning("The dbt packages could not be installed")
 
 
 def _import_lineage_after_run(
@@ -287,7 +287,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
         if select_expr is not None:
             cmd.extend(["--select", select_expr])
 
-        click.echo(f"Running dbt {subcommand} at {project_dir}...")
+        show.note(f"dbt {subcommand} of {project_dir}")
         logger.debug(
             "dbt_command_started",
             subcommand=subcommand,
@@ -300,8 +300,7 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
                 cmd, cwd=str(project_dir), check=False, env={**os.environ, **answers_environment()}
             )
         except FileNotFoundError:
-            click.echo("Error: dbt command not found", err=True)
-            sys.exit(1)
+            raise user_error("dbt is not installed", run="uv add phlo-dbt") from None
         if result.returncode == 0:
             _import_lineage_after_run(subcommand=subcommand, project_dir=project_dir, logger=logger)
         worst_returncode = max(worst_returncode, result.returncode)

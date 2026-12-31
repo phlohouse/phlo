@@ -78,7 +78,7 @@ def test_encryption_goes_on_and_off_again(project: Path, tmp_path: Path) -> None
     assert _data("encrypt")["created_age_key"] is None
     off = _phlo("decrypt")
     assert off.exit_code == 0
-    assert "unencrypted to .phlo/secrets/.env (ignored by Git)" in off.output
+    assert "✓ The secrets are no longer encrypted" in off.output
     assert _data("get", "TOKEN")["value"] == "tok"
 
 
@@ -87,13 +87,13 @@ def test_a_teammate_is_let_in_and_out(project: Path) -> None:
     own = _data("key")["key"]
     assert _phlo("encrypt").exit_code == 0
     added = _phlo("recipients", "add", mate)
-    assert added.exit_code == 0 and f"{mate} can now decrypt" in added.output
+    assert added.exit_code == 0 and f"{mate} can read the secrets" in added.output
     assert {item["key"]: item["this_machine"] for item in _data("recipients")["recipients"]} == {
         own: True,
         mate: False,
     }
     listed = _phlo("recipients").output.splitlines()
-    assert sorted(listed) == sorted([f"{own} (this machine)", mate])
+    assert sorted(listed) == sorted([f"{own}  this machine", mate])
 
     kept = _phlo("recipients", "remove", mate)  # Nobody is there to say yes.
     assert kept.exit_code == 2 and mate in _phlo("recipients").output
@@ -109,9 +109,9 @@ def test_a_teammate_is_let_in_and_out(project: Path) -> None:
 @pytest.mark.parametrize(
     ("arguments", "says"),
     [
-        (("get", "NONE"), "NONE is not one of this project's secrets."),
-        (("unset", "NONE", "--yes"), "NONE is not one of this project's secrets."),
-        (("set", "A", "v", "--stdin"), "Give VALUE or --stdin, not both."),
+        (("get", "NONE"), "NONE is not one of this project's secrets"),
+        (("unset", "NONE", "--yes"), "NONE is not one of this project's secrets"),
+        (("set", "A", "v", "--stdin"), "Give VALUE or --stdin, not both"),
         (("use", "file", "--set", "a=b"), "`file` takes no settings"),
         (("use", "vault", "--set", "ab"), "'ab' is not KEY=VALUE"),
         (("use", "vault", "--set", "=b"), "'=b' is not KEY=VALUE"),
@@ -119,7 +119,7 @@ def test_a_teammate_is_let_in_and_out(project: Path) -> None:
         (("exec", "--", "no-such-program-here"), "no-such-program-here: command not found"),
         (("rotate", "--rollback", "TOKEN"), "--rollback takes no NAMES"),
         (("rotate", "--rollback", "--dry-run"), "--rollback takes no NAMES"),
-        (("rotate", "--rollback"), "No unfinished rotation to roll back."),
+        (("rotate", "--rollback"), "No unfinished rotation to roll back"),
     ],
 )
 def test_what_cannot_be_done_is_said(project: Path, arguments: tuple[str, ...], says: str) -> None:
@@ -150,9 +150,9 @@ def test_a_project_without_secrets_says_how_to_make_one(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (project / ".phlo/secrets/.env").unlink()
-    assert "no secrets yet. Run `phlo services init`" in _phlo("status").output
+    assert "no secrets yet" in _phlo("status").output
     monkeypatch.setattr(commands, "runs_without_containers", lambda _root: True)
-    assert "no secrets yet. Run `phlo secrets set NAME`" in _phlo("status").output
+    assert "  phlo secrets set NAME   make the first" in _phlo("status").output
 
 
 def test_an_old_compose_file_is_renewed_before_the_secrets_move(project: Path) -> None:
@@ -198,9 +198,26 @@ def test_a_change_that_is_applied_says_so(project: Path, monkeypatch: pytest.Mon
         return ["db"]
 
     monkeypatch.setattr("phlo.cli.commands.secret_change.apply_change", apply)
-    assert _phlo("set", "TOKEN", "new", "--apply").output == "Restarting db\nSet TOKEN.\n"
+    assert (
+        _phlo("set", "TOKEN", "new", "--apply").output
+        == """\
+Setting TOKEN
+✓ TOKEN has its new value
+
+  Restarted   db
+"""
+    )
     assert _data("set", "TOKEN", "new", "--apply") == {"set": "TOKEN", "restarted": ["db"]}
-    assert _phlo("unset", "TOKEN", "--apply", "--yes").stdout.endswith("Removed TOKEN.\n")
+    assert (
+        _phlo("unset", "TOKEN", "--apply", "--yes").stdout
+        == """\
+Removing TOKEN
+
+✓ TOKEN is gone
+
+  Restarted   db
+"""
+    )
     assert _data("unset", "TOKEN", "--apply", "--yes") == {"removed": "TOKEN", "restarted": ["db"]}
     assert applied == [*[("TOKEN", "new")] * 2, *[("TOKEN", None)] * 2]
 
@@ -231,14 +248,32 @@ def rotating(project: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
 
 def test_a_rotation_is_shown_asked_for_and_reported(rotating: SimpleNamespace) -> None:
     dry = _phlo("rotate", "--dry-run")
-    assert dry.exit_code == 0 and "Dry run: nothing changed." in dry.output
-    assert "Not rotating:" in dry.output
-    assert "Running services recreated afterwards: db" in dry.output
+    assert dry.exit_code == 0 and "Nothing changed: this only looked." in dry.output
+    assert "These stay as they are" in dry.output
+    assert "These start again afterwards: db." in dry.output
     assert _data("rotate", "--dry-run")["running_services"] == ["db"]
     assert _phlo("rotate").exit_code == 2  # Nobody is there to say yes.
     assert rotating.rotated == []
 
-    assert _phlo("rotate", "--yes").output.endswith("Rotated PASSWORD.\n")
+    assert (
+        _phlo("rotate", "--yes").output
+        == """\
+Replacing credentials
+These get a new value
+  PASSWORD: services restarted with it
+These stay as they are
+  HASH: not rotated: rows need it
+
+These start again afterwards: db.
+
+✓ 1 credential replaced
+
+  New         PASSWORD
+  Restarted   db
+
+  phlo secrets rotate --rollback   put the old ones back
+"""
+    )
     assert _data("rotate", "--yes") == {
         "rotated": ["PASSWORD"],
         "restarted": ["db"],
@@ -261,7 +296,7 @@ def test_a_rotation_that_cannot_be_done_changes_nothing(
     rotating.plan = RotationPlan(whole.refused, ())
     nothing = _phlo("rotate", "--yes", *more)
     assert nothing.exit_code == (0 if as_json else 1)
-    assert as_json or "Nothing to rotate." in nothing.output
+    assert as_json or "✗ Nothing to rotate" in nothing.output
     assert as_json or "The stack is not running" in nothing.output
     assert rotating.rotated == []
 
@@ -317,6 +352,14 @@ def test_a_rollback_puts_the_old_values_back(
         lambda when, services, _name, root: hooks.append((when, services, root)),
     )
     said = _phlo("rotate", "--rollback")
-    assert said.output == "Put back the old values of TOKEN, PASSWORD.\n"
+    assert (
+        said.output
+        == """\
+Replacing credentials
+✓ The old values are back
+
+  Of   TOKEN, PASSWORD
+"""
+    )
     assert _data("rotate", "--rollback") == {"restored": ["TOKEN", "PASSWORD"]}
     assert hooks == [("post_start", ["db"], project)] * 2

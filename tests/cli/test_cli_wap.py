@@ -44,7 +44,7 @@ def test_pending_lists_held_runs(project: Path) -> None:
     result = CliRunner().invoke(wap_group, ["list"])
     assert result.exit_code == 0, result.output
     assert "run-1" in result.output
-    assert "copy:        abc123" in result.output
+    assert "  Copy       abc123" in result.output
     assert "asset:dlt_orders" in result.output
     data = json.loads(CliRunner().invoke(wap_group, ["list", "--json"]).output)
     assert [item["run_id"] for item in data["data"]["items"]] == ["run-1"]
@@ -55,7 +55,7 @@ def test_approve_records_who_approved_which_candidate(project: Path) -> None:
         wap_group, ["approve", "run-1", "--copy", "abc123", "--reason", "checked totals"]
     )
     assert result.exit_code == 0, result.output
-    assert "Approved run-1 (private copy abc123) as alice@example.com" in result.output
+    assert "  Private copy   abc123\n  By             alice@example.com" in result.output
     decision = WapApprovals(project).read("run-1", "abc123")
     assert decision is not None
     assert (decision.decision, decision.actor, decision.reason) == (
@@ -119,9 +119,9 @@ def test_list_shows_every_run_that_was_not_published_and_why(project: Path) -> N
         "run-1": "approval_required",
     }
     output = CliRunner().invoke(wap_group, ["list"]).output
-    assert "reason:      asset_checks_failed" in output
+    assert "  Why      asset checks failed" in output
     # Only the run that waits for a decision has something to approve.
-    assert output.count("copy:") == 1
+    assert output.count("  Copy ") == 1
 
 
 @pytest.mark.parametrize(

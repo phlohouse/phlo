@@ -35,12 +35,12 @@ The command tells you what it will do, and then asks you to confirm:
 ```text
 This gives Observatory the address https://shop.tail1234.ts.net
 
-- Only people in your Tailscale network can open it, and Tailscale says who they are.
-- Administrator: ana@example.com (written to access/roles.yaml).
-- Anyone without a role in access/roles.yaml gets no access.
-- On this computer you use the same address, since localhost asks you to sign in too.
-- Terminals and passwords in Observatory are off while it is shared.
-- The name shop.tail1234.ts.net appears in the public list of HTTPS certificates.
+  Who can open it    people in your Tailscale network, which says who they are
+  Administrator      ana@example.com (written to access/roles.yaml)
+  Without a role     no access: access/roles.yaml has the roles
+  You                use the same address, since localhost asks you to sign in too
+  Off while shared   terminals and passwords in Observatory
+  Public             the name shop.tail1234.ts.net, in the list of HTTPS certificates
 
 Share it? [y/N]:
 ```

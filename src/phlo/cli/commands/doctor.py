@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.python_support import NEWEST_SUPPORTED, OLDEST_SUPPORTED, supported_range
 from phlo.config.layout import env_defaults_path, env_secrets_path
 from phlo.config.process import get_process_settings
@@ -110,24 +111,37 @@ def render_json(results: list[DiagnosticResult]) -> str:
     )
 
 
-def render_terminal(results: list[DiagnosticResult]) -> str:
-    """Render diagnostics as human-readable terminal text."""
-    lines = ["phlo doctor", ""]
-    groups = list(dict.fromkeys(result.group for result in results))
-    for group in groups:
-        lines.append(group)
-        for result in [item for item in results if item.group == group]:
-            lines.append(f"  {result.status.value:<5} {result.message}")
+def print_results(results: list[DiagnosticResult], *, verbose: bool = False) -> None:
+    """Print what was found, group by group, and then what it comes to."""
+    marks = {"ok": "✓", "warn": "!", "fail": "✗", "skip": "·"}
+    for group in dict.fromkeys(result.group for result in results):
+        shown = [
+            result
+            for result in results
+            if result.group == group
+            # What was left out for want of a project says where to run this.
+            and (verbose or result.status != DiagnosticStatus.SKIP or result.id == "project.config")
+        ]
+        if not shown:
+            continue
+        show.heading(group)
+        for result in shown:
+            show.line(result.message, symbol=marks[result.status.value])
             if result.fix:
-                lines.append(f"        Fix: {result.fix}")
-        lines.append("")
-    summary = summarize(results)
-    lines.append(
-        "Summary: "
-        f"{summary['ok']} ok, {summary['warn']} warnings, "
-        f"{summary['fail']} failures, {summary['skip']} skipped"
-    )
-    return "\n".join(lines)
+                show.line(f"    Fix: {result.fix}")
+        show.line()
+    counts = summarize(results)
+    said = [
+        show.count(counts["fail"], "problem") if counts["fail"] else "",
+        show.count(counts["warn"], "warning") if counts["warn"] else "",
+    ]
+    aside = f"{counts['ok']} fine" + (f", {counts['skip']} left out" if counts["skip"] else "")
+    if counts["fail"]:
+        show.failed(show.names(filter(None, said)), note=aside)
+    elif counts["warn"]:
+        show.attention(show.names(filter(None, said)), note=aside)
+    else:
+        show.done("Everything is in order", note=aside)
 
 
 def _run_probe(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -755,7 +769,7 @@ def check_discovery(*, verbose: bool = False) -> list[DiagnosticResult]:
                 "discovery.entry_points",
                 "Discovery",
                 DiagnosticStatus.FAIL,
-                f"{len(failures)} service plugin entry point(s) failed to load",
+                f"{show.count(len(failures), 'service plugin entry point')} failed to load",
                 "Run phlo doctor --verbose to inspect failed plugin entry points.",
                 {"failures": failures} if verbose else {},
             )
@@ -1068,7 +1082,10 @@ def doctor_cmd(output_json: bool, verbose: bool, security: bool, strict: bool) -
         _run_security_advisor(output_json=output_json, strict=strict)
         return
     results = _run_diagnostics_quietly(verbose=verbose)
-    click.echo(render_json(results) if output_json else render_terminal(results))
+    if output_json:
+        show.raw(render_json(results))
+    else:
+        print_results(results, verbose=verbose)
     if any(result.status == DiagnosticStatus.FAIL for result in results):
         raise click.exceptions.Exit(1)
 
@@ -1083,6 +1100,9 @@ def _run_security_advisor(*, output_json: bool, strict: bool) -> None:
             checks = advisor.run_advisor()
     finally:
         logging.disable(previous_disable_level)
-    click.echo(advisor.render_json(checks) if output_json else advisor.render_terminal(checks))
+    if output_json:
+        show.raw(advisor.render_json(checks))
+    else:
+        advisor.print_report(checks)
     if strict and advisor.has_warnings(checks):
         raise click.exceptions.Exit(1)

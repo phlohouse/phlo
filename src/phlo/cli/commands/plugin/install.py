@@ -9,13 +9,13 @@ require_mutation_authorization.
 
 from __future__ import annotations
 
-import sys
-
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.plugin.utils import collect_installed_plugins, console
-from phlo.cli.output import echo_json, json_envelope, progress_on_stderr
+from phlo.cli.commands.plugin.utils import collect_installed_plugins
+from phlo.cli.output import echo_json, json_envelope, progress_on_stderr, user_error
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.plugins.project_install import install_packages
 from phlo.plugins.registry_client import fetch_registry
@@ -46,6 +46,10 @@ def resolve_install_target(plugin_name: str) -> tuple[str, str]:
     return plugin_name, plugin_name
 
 
+def _doing(plugin_names: tuple[str, ...], check_only: bool, **_: object) -> str | None:
+    return None if check_only else f"Installing {', '.join(plugin_names)}"
+
+
 @click.command(name="install")
 @click.argument("plugin_names", metavar="PLUGIN_NAME...", nargs=-1, required=True)
 @click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
@@ -66,6 +70,7 @@ def resolve_install_target(plugin_name: str) -> tuple[str, str]:
     "--check", "check_only", is_flag=True, help="Say what would change, and change nothing"
 )
 @require_mutation_authorization("packages.install", when=lambda given: not given["check_only"])
+@show.while_working(_doing)
 def install_cmd(
     plugin_names: tuple[str, ...],
     output_json: bool,
@@ -91,26 +96,15 @@ def install_cmd(
     try:
         targets = [resolve_install_target(name) for name in plugin_names]
         specs = [spec for spec, _ in targets]
-        display_name = ", ".join(shown for _, shown in targets)
         logger.info("plugin_install_started", plugin_names=plugin_names, package_specs=specs)
-        if not output_json:
-            console.print(f"Installing {display_name}...", markup=False)
         warnings = []
-        notice = ""
         if allow_unreleased:
-            notice = (
-                "--allow-unreleased: installing the requested version, which may not be the one "
-                "released with this phlo; the installed phlo may change."
+            warnings.append(
+                "This version may not be the one released with this phlo, and the installed "
+                "phlo may change."
             )
-            warnings.append(notice)
-            if not output_json:
-                console.print(f"[yellow]Warning: {notice}[/yellow]")
+        steps.step("Install its package")
         target = install_packages(specs, allow_unreleased=allow_unreleased)
-        if target == "project-env" and not output_json:
-            console.print(
-                "Added to the project; run phlo through `uv run phlo` to use it.",
-                highlight=False,
-            )
         names = {name.split("==", 1)[0] for name in plugin_names}
         maybe_installed = [
             plugin
@@ -125,7 +119,7 @@ def install_cmd(
                     f"The installed package needs something that is missing: {plugin['name']} -> {', '.join(missing_capabilities)}"
                 )
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={"packages": specs, "installed_plugins": maybe_installed},
                     warnings=warnings,
@@ -133,14 +127,43 @@ def install_cmd(
             )
             return
 
-        console.print(f"✓ Installed {display_name}", style="green", markup=False)
         for warning in warnings:
-            if warning != notice:  # already printed before the install
-                console.print(f"[yellow]{warning}[/yellow]")
+            show.warning(warning)
+        show.done(
+            _installed(targets),
+            _facts(maybe_installed),
+            next=[
+                *(
+                    [("uv run phlo --help", "run phlo from the project, which now has it")]
+                    if target == "project-env"
+                    else []
+                ),
+                ("phlo packages list", "see every package"),
+            ],
+        )
+    except click.ClickException:
+        raise
     except Exception as e:
         logger.exception("plugin_install_failed", plugin_names=plugin_names)
-        console.print(f"[red]The package was not installed: {e}[/red]")
-        sys.exit(1)
+        raise user_error(
+            "the package was not installed", details=[str(e)], reason_code="plugin_install_failed"
+        ) from e
+
+
+def _installed(targets: list[tuple[str, str]]) -> str:
+    return f"{show.names(shown for _, shown in targets)} {'is' if len(targets) == 1 else 'are'} installed"
+
+
+def _facts(plugins: list[dict]) -> dict[str, str | None]:
+    """What the package brought, by the name and version of each part."""
+    versions = {plugin["version"] for plugin in plugins}
+    return {
+        "Version": ", ".join(sorted(versions)) or None,
+        "Brings": show.names(
+            dict.fromkeys(f"{plugin['name']} ({plugin['type']})" for plugin in plugins)
+        )
+        or None,
+    }
 
 
 def _check(names: tuple[str, ...], output_json: bool) -> None:
@@ -161,6 +184,8 @@ def _install_and_restart(names: tuple[str, ...], output_json: bool) -> None:
     specs = [spec for spec, _ in targets]
     with progress_on_stderr(output_json):
         change = package_tools.install(specs)
-        click.echo(f"Installed {', '.join(shown for _, shown in targets)}.")
+    restarted = [part.name for part in change.restarts]
     if output_json:
-        echo_json({"packages": specs, "restarted": [part.name for part in change.restarts]})
+        echo_json({"packages": specs, "restarted": restarted})
+    else:
+        show.done(_installed(targets), {"Restarted": show.names(restarted) or None})

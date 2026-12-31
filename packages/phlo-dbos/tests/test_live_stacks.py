@@ -12,6 +12,7 @@ tables' files in SeaweedFS, with nothing of the lakehouse on disk.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from collections.abc import Iterator
 from typing import Any
@@ -128,7 +129,7 @@ def _deploys_and_goes_back(project: LiveProject) -> None:
     runs = project.phlo("logs", "--runs").stdout
     assert "on v2" in runs
     back = project.phlo("deploy", "--back", "--yes", timeout=900)
-    assert "by_name  1 run" in back.stdout
+    assert re.search(r"^by_name +1  ", back.stdout, re.MULTILINE)
     assert rows() == [10, 20]
 
 
@@ -462,7 +463,7 @@ def test_a_model_change_can_be_tried_on_a_pond(pond: LiveProject) -> None:
 
 
 def test_a_ponds_worker_is_running(pond: LiveProject) -> None:
-    assert "Worker: running" in pond.phlo("status").stdout
+    assert "  Worker   running" in pond.phlo("status").stdout
 
 
 def test_a_pond_keeps_rejected_rows(pond: LiveProject) -> None:

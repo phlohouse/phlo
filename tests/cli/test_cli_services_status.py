@@ -36,15 +36,14 @@ def test_services_status_empty_compose_output_has_next_step(monkeypatch, tmp_pat
     monkeypatch.setattr(
         status_module,
         "run_compose",
-        lambda cmd, **_kwargs: CompletedProcess(cmd, 0, stdout="SERVICE   STATUS    PORTS\n"),
+        lambda cmd, **_kwargs: CompletedProcess(cmd, 0, stdout=""),
     )
 
     result = CliRunner().invoke(status_module.status_cmd)
 
     assert result.exit_code == 0
-    assert "SERVICE   STATUS    PORTS" in result.output
-    assert "No services are running." in result.output
-    assert "Run: phlo services start" in result.output
+    assert "! No services are running" in result.output
+    assert "\n  phlo services start" in result.output
 
 
 def test_services_status_uses_service_names(monkeypatch, tmp_path) -> None:
@@ -65,7 +64,7 @@ def test_services_status_uses_service_names(monkeypatch, tmp_path) -> None:
         return CompletedProcess(
             cmd,
             0,
-            stdout="SERVICE    STATUS                    PORTS\npostgres   Up 1 second (healthy)    0.0.0.0:5432->5432/tcp\n",
+            stdout='{"Service": "postgres", "Name": "demo-postgres-1", "State": "running"}\n',
         )
 
     monkeypatch.setattr(status_module, "compose_base_cmd", fake_compose_base_cmd)
@@ -74,7 +73,7 @@ def test_services_status_uses_service_names(monkeypatch, tmp_path) -> None:
     result = CliRunner().invoke(status_module.status_cmd)
 
     assert result.exit_code == 0
-    assert any("{{.Service}}" in part for part in captured["cmd"])
+    assert captured["cmd"][-2:] == ["--format", "json"]
     assert "postgres" in result.output
     assert "demo-postgres-1" not in result.output
 
@@ -143,7 +142,7 @@ def test_services_status_filters_services(monkeypatch, tmp_path) -> None:
         return CompletedProcess(
             cmd,
             0,
-            stdout="SERVICE    STATUS                    PORTS\npostgres   Up 1 second (healthy)    0.0.0.0:5432->5432/tcp\n",
+            stdout='{"Service": "postgres", "Name": "demo-postgres-1", "State": "running"}\n',
         )
 
     monkeypatch.setattr(
@@ -195,7 +194,7 @@ def test_services_status_requires_initialized_project(monkeypatch, tmp_path) -> 
     assert result.exit_code == 1
     assert "phlo services have not been initialized" in result.output
     assert "Missing: .phlo/" in result.output
-    assert "Run: phlo services init" in result.output
+    assert "\n  phlo services init\n" in result.output
 
 
 def test_services_status_lists_native_services_without_a_container_runtime(
@@ -218,7 +217,7 @@ def test_services_status_lists_native_services_without_a_container_runtime(
     runner = CliRunner()
     result = runner.invoke(status_module.status_cmd, [])
     assert result.exit_code == 0, result.output
-    assert "seaweedfs" in result.output and "native" in result.output
+    assert "seaweedfs  ✓ running" in result.output
     assert "gone" not in result.output
     result = runner.invoke(status_module.status_cmd, ["--json"])
     data = json.loads(result.output)["data"]
@@ -269,4 +268,4 @@ def test_services_status_lists_native_services_when_the_docker_daemon_is_stopped
     )
     result = CliRunner().invoke(status_module.status_cmd, [])
     assert result.exit_code == 0, result.output
-    assert "seaweedfs" in result.output and "native" in result.output
+    assert "seaweedfs  ✓ running" in result.output

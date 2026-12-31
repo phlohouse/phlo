@@ -10,11 +10,10 @@ Wired into the phlo CLI command tree by src/phlo/cli/main.py.
 from __future__ import annotations
 
 import json
-import sys
 
 import click
 
-from phlo.cli.contract import color_disabled
+from phlo.cli import show
 from phlo.cli.output import user_error
 
 
@@ -34,7 +33,6 @@ def why_cmd(subject: str, output_json: bool, no_color: bool) -> None:
         phlo why 4e09d3ba --json
     """
     from phlo.runs import journal
-    from phlo.runs.render import plain, render_answer
     from phlo.runs.why import explain, find_subject
 
     root = journal.journal_root()
@@ -53,9 +51,20 @@ def why_cmd(subject: str, output_json: bool, no_color: bool) -> None:
     summary, asset = found
     answer = explain(root, summary, asset)
     if output_json:
-        click.echo(json.dumps(answer.to_dict(), default=str))
+        show.raw(json.dumps(answer.to_dict(), default=str))
         return
-    colored = not (no_color or color_disabled()) and sys.stdout.isatty()
-    style = click.style if colored else plain
-    for line in render_answer(answer, style=style):
-        click.echo(line)
+    failed = answer.status == "failed"
+    show.answer(
+        {"failed": "✗", "ok": "✓", "cancelled": "!", "interrupted": "!"}.get(answer.status, "●"),
+        answer.headline,
+        {
+            "Cause": "\n".join(answer.cause),
+            "Probably": "\n".join(answer.probably) or None,
+            "Not": "\n".join(answer.not_cause) or None,
+            "Effect": "\n".join(answer.effect) or None,
+            "Note": answer.note or None,
+        }
+        if failed
+        else {},
+        next=answer.next_steps,
+    )

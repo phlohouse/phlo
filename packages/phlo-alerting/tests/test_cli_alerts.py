@@ -12,7 +12,6 @@ import pytest
 import requests
 from click.testing import CliRunner
 from phlo.capabilities.alerts import AlertDeliveryError
-from rich.console import Console
 
 from phlo_alerting import cli_alerts, manager
 from phlo_alerting.cli_alerts import alerts_group
@@ -38,7 +37,6 @@ def alerts(monkeypatch):
     env = AlertManager()
     project: list[Any] = []
     monkeypatch.setattr(cli_alerts, "get_alert_manager", lambda: env)
-    monkeypatch.setattr(cli_alerts, "console", Console(width=200))
     monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda: bool(project))
     monkeypatch.setattr("phlo.alerts.resolve_destinations", lambda: project)
 
@@ -50,7 +48,7 @@ def alerts(monkeypatch):
 
 def test_without_anywhere_to_send_it_says_how_to_turn_alerts_on(alerts) -> None:
     refused = alerts.run("test")
-    assert refused.exit_code == 1 and "No alert destinations configured" in refused.output
+    assert refused.exit_code == 1 and "alerts go nowhere yet" in refused.output
     for command in ("list", "status"):
         said = alerts.run(command)
         assert said.exit_code == 0 and "phlo alerts on" in said.output
@@ -102,7 +100,7 @@ def test_phlo_yaml_decides_where_a_test_goes(alerts, monkeypatch) -> None:
     assert json.loads(said.stdout)["destinations"] == [
         {"label": "smtp://mail", "destination": "email"}
     ]
-    assert "Test alert sent to hooks.slack.com (slack)" in alerts.run("test").output
+    assert "  To   hooks.slack.com and smtp://mail" in alerts.run("test").output
     assert old.alerts == []
 
     def refuse(*_args, **_options):
@@ -115,8 +113,8 @@ def test_phlo_yaml_decides_where_a_test_goes(alerts, monkeypatch) -> None:
     listed = json.loads(alerts.run("list", "--json").stdout)["destinations"]
     assert [one["source"] for one in listed] == ["phlo.yaml", "phlo.yaml", "environment"]
     shown = alerts.run("list").output
-    assert "slack (phlo.yaml)" in shown and "Kept" in shown
-    assert "Configured Destinations: 3" in alerts.run("status").output
+    assert "hooks.slack.com  slack  phlo.yaml" in shown and "old              Kept" in shown
+    assert "smtp://mail (email, phlo.yaml)" in alerts.run("status").output
     assert "Next Steps" not in alerts.run("status").output
 
 

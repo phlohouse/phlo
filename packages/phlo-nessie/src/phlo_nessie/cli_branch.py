@@ -30,6 +30,7 @@ from urllib.parse import quote
 
 import click
 import requests
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import (
     confirm_action,
@@ -37,16 +38,14 @@ from phlo.cli.output import (
     service_failed_error,
     service_unavailable_error,
     user_error,
+    with_reason,
 )
 from phlo.logging import get_logger
-from rich.console import Console
-from rich.table import Table
 
 from phlo_nessie.authorization import get_nessie_cli_adapter
 from phlo_nessie.resource import NessieResource
 from phlo_nessie.settings import get_settings as get_nessie_settings
 
-console = Console()
 logger = get_logger(__name__)
 
 
@@ -203,9 +202,9 @@ def list(all: bool, format: str):
         if not refs:
             logger.info("nessie_branch_list_empty")
             if format == "json":
-                click.echo("[]")
+                show.raw("[]")
                 return
-            console.print("[yellow]No branches found[/yellow]")
+            show.line("There are no branches.")
             return
 
         if format == "json":
@@ -214,24 +213,20 @@ def list(all: bool, format: str):
                 output_format=format,
                 ref_count=len(refs),
             )
-            click.echo(json.dumps(refs, indent=2))
+            show.raw(json.dumps(refs, indent=2))
         else:
-            table = Table(title="Nessie References" if all else "Nessie Branches")
-            table.add_column("Name", style="cyan")
-            table.add_column("Type", style="green")
-            table.add_column("Head Hash", style="magenta")
-            table.add_column("Default", justify="center")
-
-            for ref in sorted(refs, key=lambda x: x["name"]):
-                default_marker = "●" if ref["is_default"] else ""
-                table.add_row(
-                    str(ref["name"]),
-                    str(ref["type"]),
-                    str(ref["hash"]),
-                    default_marker,
-                )
-
-            console.print(table)
+            show.table(
+                ("Name", "Type", "Commit", "Default"),
+                [
+                    (
+                        ref["name"],
+                        str(ref["type"]).lower(),
+                        str(ref["hash"])[:12],
+                        "yes" if ref["is_default"] else None,
+                    )
+                    for ref in sorted(refs, key=lambda ref: ref["name"])
+                ],
+            )
             logger.info(
                 "nessie_branch_list_rendered",
                 output_format=format,
@@ -317,11 +312,16 @@ def create(branch_name: str, from_ref: str, output_json: bool):
             )
             new_hash = _ref_hash(new_branch)
             if output_json:
-                click.echo(json.dumps({"branch": branch_name, "from": from_ref, "head": new_hash}))
+                show.raw(json.dumps({"branch": branch_name, "from": from_ref, "head": new_hash}))
             else:
-                console.print(f"[green]✓ Created branch: {branch_name}[/green]")
-                console.print(f"  From: {from_ref}")
-                console.print(f"  Head: {new_hash[:8] if new_hash else 'unknown'}")
+                show.done(
+                    f"Created the branch {branch_name}",
+                    [("From", from_ref), ("Commit", new_hash[:8] if new_hash else None)],
+                    next=[
+                        (f"phlo branch diff {branch_name}", "see what it changes"),
+                        (f"phlo branch merge {branch_name}", "bring it to main"),
+                    ],
+                )
             logger.info(
                 "nessie_branch_create_succeeded",
                 branch_name=branch_name,
@@ -349,10 +349,7 @@ def create(branch_name: str, from_ref: str, output_json: bool):
             )
             raise user_error(
                 "could not create branch",
-                details={
-                    "Branch": branch_name,
-                    "From": from_ref,
-                },
+                details=with_reason({"Branch": branch_name, "From": from_ref}),
                 run="phlo branch list",
             ) from e
 
@@ -432,7 +429,7 @@ def delete(branch_name: str, yes: bool, output_json: bool):
                     details={"Branch": branch_name},
                     run="phlo branch list",
                 )
-            click.echo(
+            show.note(
                 f"This deletes branch {branch_name} at commit {branch_hash[:12]}. "
                 "Changes made only on it are lost.",
                 err=True,
@@ -440,9 +437,9 @@ def delete(branch_name: str, yes: bool, output_json: bool):
             confirm_action(f"Delete branch {branch_name}?", yes=yes, abort=True)
             client.delete_branch(branch=branch_name, hash_=branch_hash)
             if output_json:
-                click.echo(json.dumps({"deleted": branch_name, "head": branch_hash}))
+                show.raw(json.dumps({"deleted": branch_name, "head": branch_hash}))
             else:
-                console.print(f"[green]✓ Deleted branch: {branch_name}[/green]")
+                show.done(f"Deleted the branch {branch_name}")
             logger.info(
                 "nessie_branch_delete_succeeded",
                 branch_name=branch_name,
@@ -458,7 +455,7 @@ def delete(branch_name: str, yes: bool, output_json: bool):
             )
             raise user_error(
                 "could not delete branch",
-                details={"Branch": branch_name},
+                details=with_reason({"Branch": branch_name}),
                 run="phlo branch list",
             ) from e
 
@@ -495,8 +492,6 @@ def _delete_merged_source(
     """
     try:
         client.delete_branch(branch=source_branch, hash_=source_hash)
-        if not quiet:
-            console.print(f"[green]✓ Deleted source branch: {source_branch}[/green]")
         logger.info(
             "nessie_branch_merge_source_deleted",
             source_branch=source_branch,
@@ -512,9 +507,7 @@ def _delete_merged_source(
             exc_info=True,
         )
         if not quiet:
-            console.print(
-                f"[yellow]Warning: Could not delete source branch {source_branch}[/yellow]"
-            )
+            show.warning(f"The branch {source_branch} could not be deleted")
         return False
 
 
@@ -646,9 +639,6 @@ def merge(
                 if conflicts:
                     raise SystemExit(1)
                 return
-            console.print(f"\n[bold]Dry-run: Merge {source_branch} into {target_branch}[/bold]")
-            console.print(f"Source hash: {source_hash[:8]}")
-            console.print(f"Target hash: {target_hash[:8]}")
             _render_tables(
                 f"Changes {source_branch} brings to {target_branch}",
                 {
@@ -659,11 +649,17 @@ def merge(
                 empty=f"{source_branch} has no changes that {target_branch} lacks",
             )
             if conflicts:
+                show.line()
                 raise user_error(
                     "these branches cannot be merged",
                     details={"Changed on both": ", ".join(conflicts)},
                 )
-            console.print("[yellow]Nothing was merged (--dry-run)[/yellow]")
+            show.line()
+            show.answer(
+                "✓",
+                "These branches can be merged. Nothing has changed yet.",
+                next=[(f"phlo branch merge {source_branch} {target_branch}", "merge them")],
+            )
             return
 
         try:
@@ -673,8 +669,6 @@ def merge(
                 from_hash=source_hash,
                 old_hash=target_hash,
             )
-            if not output_json:
-                console.print(f"[green]✓ Merged {source_branch} into {target_branch}[/green]")
             logger.info(
                 "nessie_branch_merge_succeeded",
                 source_branch=source_branch,
@@ -696,6 +690,15 @@ def merge(
                         "source_deleted": deleted,
                     }
                 )
+                return
+            kept = f"{source_branch} is still there" if no_delete_source else None
+            show.done(
+                f"Merged {source_branch} into {target_branch}",
+                {"Source": f"{source_branch}, now deleted" if deleted else kept},
+                next=[("phlo tables list", f"see the tables of {target_branch}")]
+                if target_branch == "main"
+                else [(f"phlo tables list --ref {target_branch}", "see its tables")],
+            )
 
         except click.ClickException:
             raise
@@ -869,16 +872,13 @@ def _preview_merge(
 
 def _render_tables(title: str, groups: dict[str, builtins.list[str]], *, empty: str) -> None:
     """Print table names under a label for each group, or say that there are none."""
-    if not any(groups.values()):
-        console.print(f"[yellow]{empty}[/yellow]")
+    rows = [(name, label.lower()) for label, names in groups.items() for name in names]
+    if not rows:
+        show.line(f"{empty}.")
         return
-    table = Table(title=title)
-    table.add_column("Tables", style="cyan")
-    table.add_column("Table Name", style="green")
-    for label, names in groups.items():
-        for name in names:
-            table.add_row(label, name)
-    console.print(table)
+    show.heading(title)
+    show.line()
+    show.table(("Table", "Change"), rows)
 
 
 @branch.command()
@@ -911,7 +911,7 @@ def diff(source_branch: str, target_branch: str, format: str):
 
         differences = _fetch_branch_differences(source_branch, target_branch)
         if format == "json":
-            click.echo(json.dumps(differences, indent=2))
+            show.raw(json.dumps(differences, indent=2))
         else:
             _render_tables(
                 f"{source_branch} and {target_branch}",

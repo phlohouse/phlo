@@ -47,7 +47,7 @@ class Network:
 
     def with_options(self, options: Mapping[str, str]) -> Network:
         if set(options) - {"socket"}:
-            raise PrivateNetworkError("no such option")
+            raise PrivateNetworkError("No such option")
         return self
 
     def here(self) -> NetworkHere:
@@ -144,7 +144,7 @@ def test_off_closes_the_address_first(root: Path, network: Network, happened: li
     assert json.loads(result.stdout)["data"]["shared"] is False
     assert happened == ["withdraw", "restart phlo-api"]
     assert shared(root) is None and network.served[443] == {}
-    assert _run("off").output == "Observatory was not shared.\n"
+    assert _run("off").output == "✓ Observatory was not shared\n"
     assert len(happened) == 2
 
 
@@ -219,7 +219,7 @@ def test_who_becomes_administrator(root: Path, network: Network) -> None:
 @pytest.mark.usefixtures("network")
 def test_nothing_changes_without_a_yes(root: Path, happened: list[str]) -> None:
     result = _run("on")
-    assert result.exit_code == 2 and "Administrator: ana@example.com" in result.output
+    assert result.exit_code == 2 and "  Administrator      ana@example.com" in result.output
     assert not happened and shared(root) is None
 
 
@@ -254,7 +254,7 @@ def test_what_the_address_has_already_stays(network: Network, served: dict[str, 
 @pytest.mark.usefixtures("root", "network")
 def test_a_wrong_network_or_option_is_named() -> None:
     assert "Installed: fake" in _run("on", "other", "--yes").output
-    assert "no such option" in _run("on", "--yes", "--set", "color=red").output
+    assert "No such option" in _run("on", "--yes", "--set", "color=red").output
     assert "is not KEY=VALUE" in _run("on", "--yes", "--set", "socket").output
 
 
@@ -325,7 +325,7 @@ def test_on_a_machine_of_phlos_own_it_brings_the_network(
     result = _run("on", "--yes")
     assert result.exit_code == 0, result.output
     assert "https://login.example.net/1" in result.output
-    assert "while the machine sleeps" in result.output
+    assert "  While it sleeps    nobody can open it" in result.output
     assert happened == ["bring", "join as shop-1a2b3c", "restart phlo-api", "publish"]
 
     monkeypatch.setattr(network, "here", _not_joined)

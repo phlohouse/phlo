@@ -5,27 +5,21 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Callable, Sequence
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope
 from phlo.exceptions import PhloConfigError
-from phlo.hostjobs import steps
 
 if TYPE_CHECKING:
     from phlo.backup.tables import BackupCopy
 
 Progress = Callable[[str], None]
-
-
-def _progress(message: str) -> None:
-    steps.part(message)
-    click.echo(message, err=True)
 
 
 # Listing the tables is an extra of a backup, so one that hangs must not hold it up.
@@ -73,10 +67,6 @@ def _open_beside(root: Path) -> tuple[BackupCopy, bool]:
         )
     known = {service.name for service in services_with_tables()}
     return StackCopy(ComposeStack(root), reader, known), True
-
-
-def _minute(moment: str | None) -> str:
-    return datetime.fromisoformat(moment).astimezone().strftime("%Y-%m-%d %H:%M") if moment else "?"
 
 
 def _rows(count: int) -> str:
@@ -155,29 +145,34 @@ def restore_tables(
             "kept_backup_id": kept,
             "tables": result.tables,
         }
-        click.echo(json_envelope(data=data, errors=problems))
+        show.raw(json_envelope(data=data, errors=problems))
     else:
-        if kept:
-            click.echo(f"What was there before is in backup {kept}.")
-        for table in result.tables:
-            if table["state"] == "copied":
-                name = table["table_name"]
-                now = f"{name} is what {tables[0]} was" if as_name else f"{name} is back as it was"
-                click.echo(
-                    f"{now} at {_minute(result.created_at)}, with "
-                    f"{_rows(table['target_rows'])}; every column matches the backup."
-                )
-        if not as_name and len(result.failed) < len(result.tables):
-            click.echo(_LOADED_SINCE)
+        done = [table for table in result.tables if table["state"] == "copied"]
+        facts = {
+            table["table_name"]: (f"what {tables[0]} was" if as_name else "as it was")
+            + f" at {show.minute(result.created_at)}, with {_rows(table['target_rows'])}"
+            for table in done
+        }
+        if done:
+            show.done(
+                f"{show.count(len(done), 'table')} back from the backup",
+                {
+                    **facts,
+                    "Checked": "every column matches the backup",
+                    "What was there": f"in backup {kept}" if kept else None,
+                    "Loaded since": None if as_name else _LOADED_SINCE,
+                },
+                next=[] if as_name else [("phlo backfill", "load again what came after it")],
+            )
     if problems:
         if not output_json:
-            click.echo("Not restored:\n  " + "\n  ".join(problems), err=True)
+            show.failed("Not every table is back", {"Not restored": "\n".join(problems)})
         raise SystemExit(1)
 
 
 _LOADED_SINCE = (
-    "What was loaded into it after the backup is gone, but those loads still count as done. "
-    "To load them again, run: phlo backfill, or phlo run with --full-refresh."
+    "gone, though those loads still count as done: phlo backfill, or phlo run --full-refresh, "
+    "loads them again"
 )
 
 
@@ -203,18 +198,26 @@ def _preview(
         "confirm_with": " ".join(words),
     }
     if output_json:
-        click.echo(json_envelope(data=summary, status="planned"))
+        show.raw(json_envelope(data=summary, status="planned"))
         return
-    click.echo(f"Backup {set_dir.name} from {_minute(manifest.get('created_at'))} is intact.")
-    click.echo("Everything keeps running. Of this project, only this changes:")
-    for name, count in rows.items():
-        if as_name:
-            click.echo(f"  {name} is made, with the rows {tables[0]} had then")
-        elif count is None:
-            click.echo(f"  {name} comes back; it is not there now")
-        else:
-            click.echo(f"  {name} is replaced; it has {_rows(count)} now")
-    click.echo(f"To go ahead, run: {summary['confirm_with']}")
+    show.heading(
+        f"Backup {set_dir.name}", f"from {show.minute(manifest.get('created_at'))}, intact"
+    )
+    show.line("Everything keeps running. Of this project, only this changes:\n")
+    show.facts(
+        [
+            (
+                name,
+                f"is made, with the rows {tables[0]} had then"
+                if as_name
+                else "comes back; it is not there now"
+                if count is None
+                else f"is replaced; it has {_rows(count)} now",
+            )
+            for name, count in rows.items()
+        ]
+    )
+    show.what_next([(summary["confirm_with"], "go ahead")])
 
 
 @click.command("tables", cls=PhloCommand)
@@ -241,18 +244,16 @@ def backup_tables(backup: str, output_json: bool) -> None:
             set_dir,
             lambda: _open_beside(root)[0],
             containers=not runs_without_containers(root),
-            progress=_progress,
+            progress=show.progress,
         )
     except (BackupError, StackError, OSError, subprocess.TimeoutExpired) as exc:
         raise click.ClickException(str(exc)) from exc
     if output_json:
-        click.echo(json_envelope(data={"backup_id": set_dir.name, "tables": names}))
+        show.raw(json_envelope(data={"backup_id": set_dir.name, "tables": names}))
         return
-    for name in names:
-        click.echo(name)
-    click.echo(
-        f"\nBring one back: phlo restore {backup} --table NAME" if names else "It has no tables."
-    )
+    show.table(["Table"], [[name] for name in names], empty="It has no tables.")
+    if names:
+        show.what_next([(f"phlo restore {backup} --table <table>", "bring one back")])
 
 
 def _say(answer: Callable[[], dict[str, Any]]) -> None:
@@ -261,7 +262,7 @@ def _say(answer: Callable[[], dict[str, Any]]) -> None:
         said = answer()
     except PhloConfigError as exc:
         said = {"problem": exc.message}
-    click.echo(json.dumps(said))
+    show.raw(json.dumps(said))
 
 
 _table_option = click.option("--table", "tables", multiple=True)

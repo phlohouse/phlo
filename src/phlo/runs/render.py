@@ -99,7 +99,9 @@ def _children(
     error = node.error if node.kind == "stage" and node.failed else None
     for index, child in enumerate(shown):
         last = index == len(shown) - 1 and error is None
-        lines.append(f"{prefix}{'└─ ' if last else '├─ '}{_line(child, style)}")
+        first, *rest = _line(child, style).splitlines()
+        lines.append(f"{prefix}{'└─ ' if last else '├─ '}{first}")
+        lines.extend(f"{prefix}{'   ' if last else '│  '}      {said}" for said in rest)
         _children(
             child,
             prefix + ("   " if last else "│  "),
@@ -183,9 +185,8 @@ def render_cause(tree: RunTree, style: Style = plain) -> list[str]:
     cause = tree.cause()
     if cause is None:
         return []
-    kind = f"{cause.error_type}: " if cause.error_type else ""
-    message = "\n       ".join(cause.message.splitlines())
-    lines = [f"{style('Cause', fg='red', bold=True)}  {kind}{message}"]
+    message = "\n       ".join("\n".join(cause.words()).splitlines())
+    lines = [f"{style('Cause', fg='red', bold=True)}  {message}"]
     where = []
     if cause.file:
         location = f"{cause.file}:{cause.line}" if cause.line else cause.file
@@ -533,39 +534,40 @@ def running_line(run: Running, style: Style = plain) -> str:
 
 
 def unusual_lines(items: list[Unusual], style: Style = plain) -> list[str]:
-    """Unusual things, one per line, in aligned columns."""
+    """Unusual things in aligned columns, each with the command that says more below it."""
     width = min(max((len(item.subject) for item in items), default=0), 28)
     kinds = max([9, *(len(item.kind) for item in items)])
     lines = []
     for item in items:
         kind = style(f"{item.kind:<{kinds}}", fg=_KIND_COLOURS.get(item.kind))
-        hint = f"  {style(item.hint, dim=True)}" if item.hint else ""
         when = clock(item.at) or "        "
-        lines.append(
-            f"  {style(when, dim=True)}  {kind}  {item.subject:<{width}}  {item.text}{hint}"
-        )
+        lines.append(f"  {style(when, dim=True)}  {kind}  {item.subject:<{width}}  {item.text}")
+        if item.hint:
+            lines.append(f"  {'':8}  {'':{kinds}}  {style(item.hint, dim=True)}")
     return lines
 
 
 def render_view(view: View, *, style: Style = plain) -> list[str]:
     """What ``phlo logs`` shows by default: now, unusual, quiet."""
-    lines = [style("NOW", bold=True)]
+    lines = [style("Running now", bold=True)]
     lines.extend(running_line(run, style) for run in view.now)
     if not view.now:
         lines.append("  nothing is running")
-    lines.extend(["", style(f"UNUSUAL · {window_name(view.window_seconds)}", bold=True)])
+    lines.extend(
+        ["", style("Unusual", bold=True) + style(f"  {window_name(view.window_seconds)}", dim=True)]
+    )
     lines.extend(unusual_lines(view.unusual, style))
     if not view.unusual:
         lines.append("  nothing")
     footer = []
     if view.quiet:
         footer.append(
-            f"{style('QUIET', bold=True)}  {' · '.join(view.quiet)}:"
+            f"{style('Quiet', bold=True)}  {' · '.join(view.quiet)}:"
             f" nothing unusual in {view.quiet_lines:,} lines"
         )
     if view.learning:
         footer.append(
-            f"{style('LEARNING', bold=True)}  {' · '.join(view.learning)}:"
+            f"{style('Learning', bold=True)}  {' · '.join(view.learning)}:"
             " watched for under an hour, so nothing they write is called new yet"
         )
     if view.note:

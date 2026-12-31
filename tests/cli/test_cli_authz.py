@@ -96,14 +96,14 @@ def test_validate_passes(runner, monkeypatch, tmp_path):
     _patch(monkeypatch, loader=_FakeLoader(valid=True))
     result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
     assert result.exit_code == 0
-    assert "Validation passed" in result.output
+    assert "✓ The access rules are valid" in result.output
 
 
 def test_validate_fails(runner, monkeypatch, tmp_path):
     _patch(monkeypatch, loader=_FakeLoader(valid=False, errors=["error1"]))
     result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
     assert result.exit_code == 1
-    assert "Validation failed" in result.output
+    assert "✗ The access rules are not valid" in result.output
     assert "error1" in result.output
 
 
@@ -138,7 +138,7 @@ def test_validate_rejects_deny_rules(runner, tmp_path):
     result = runner.invoke(authz_group, ["validate", "--path", str(tmp_path)])
 
     assert result.exit_code == 1
-    assert "Validation failed" in result.output
+    assert "✗ The access rules are not valid" in result.output
     assert "does not support 'deny' policies yet" in result.output
 
 
@@ -158,7 +158,7 @@ def test_plan_with_changes(runner, monkeypatch, tmp_path):
     result = runner.invoke(authz_group, ["plan", "--path", str(tmp_path)])
     assert result.exit_code == 0
     assert "abc123" in result.output
-    assert "Changes: 1" in result.output
+    assert "trino  1 change" in result.output
     assert "grant_reader_select" in result.output
 
 
@@ -212,7 +212,7 @@ def test_plan_exception(runner, monkeypatch, tmp_path):
                 errors=(),
             ),
             0,
-            ("Success: True",),
+            ("✓ trino: 2 rules applied",),
         ),
         (
             SyncResult(
@@ -224,7 +224,7 @@ def test_plan_exception(runner, monkeypatch, tmp_path):
                 errors=("grant failed",),
             ),
             1,
-            ("Success: False", "grant failed"),
+            ("✗ trino: 0 rules applied", "grant failed"),
         ),
     ],
     ids=["success", "failure"],
@@ -272,7 +272,7 @@ def test_verify_in_sync(runner, monkeypatch, tmp_path):
     _patch(monkeypatch, controller=ctrl)
     result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path)])
     assert result.exit_code == 0
-    assert "In sync: True" in result.output
+    assert "✓ trino has the same rules" in result.output
 
 
 def test_verify_drift(runner, monkeypatch, tmp_path):
@@ -287,7 +287,7 @@ def test_verify_drift(runner, monkeypatch, tmp_path):
     _patch(monkeypatch, controller=ctrl)
     result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path)])
     assert result.exit_code == 1
-    assert "Missing artifacts: 1" in result.output
+    assert "  Missing   grant_reader_select" in result.output
     assert "grant_reader_select" in result.output
 
 
@@ -328,7 +328,7 @@ def test_verify_backend_error_is_drift(runner, monkeypatch, tmp_path):
     _patch(monkeypatch, controller=ctrl)
     result = runner.invoke(authz_group, ["verify", "--path", str(tmp_path)])
     assert result.exit_code == 1
-    assert "Error: inspection timed out" in result.output
+    assert "  Error   inspection timed out" in result.output
 
 
 @pytest.mark.parametrize("command", ["plan", "sync", "verify"])

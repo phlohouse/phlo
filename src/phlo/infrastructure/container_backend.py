@@ -172,6 +172,11 @@ def _project_yaml_env(phlo_dir: Path) -> dict[str, str]:
     return {str(k): str(v) for k, v in env.items()} if isinstance(env, dict) else {}
 
 
+def _warn(text: str) -> None:
+    """Warn on standard error, as ``phlo.cli.show`` does, which this layer may not import."""
+    click.echo(f"{click.style('!', fg='yellow')} {text}", err=True)  # noqa: TID251  # reason: infrastructure is below the CLI
+
+
 def validate_development_compose_layers(phlo_dir: Path) -> None:
     """Refuse shared layers in production unless the user explicitly allows them.
 
@@ -212,11 +217,10 @@ def validate_development_compose_layers(phlo_dir: Path) -> None:
     if not _layers_warned:
         _layers_warned = True
         logger.warning("production_compose_layers_allowed", phlo_dir=str(phlo_dir))
-        click.echo(
-            f"WARNING: using Compose override layers in a protected environment "
+        _warn(
+            f"Using Compose override layers in a protected environment "
             f"({ALLOW_COMPOSE_LAYERS_ENV} is set). Production readiness checks inspect only "
-            "the generated base, so they do not see what the layers change.",
-            err=True,
+            "the generated base, so they do not see what the layers change."
         )
 
 
@@ -1032,10 +1036,9 @@ def container_host_identity(backend_name: str) -> tuple[int, int]:
     except (OSError, subprocess.SubprocessError):
         completed = None
     if completed is None or completed.returncode != 0:
-        click.echo(
-            f"Warning: could not tell whether {backend_name} runs rootless; "
-            "containers that read project files will use the host UID.",
-            err=True,
+        _warn(
+            f"Could not tell whether {backend_name} runs rootless; "
+            "containers that read project files will use the host UID."
         )
         return os.getuid(), os.getgid()
     output = completed.stdout

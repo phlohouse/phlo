@@ -1,4 +1,5 @@
 name: seaweedfs
+title: Object store
 description: Stores the data files
 upgrade:
   retain_storage: true

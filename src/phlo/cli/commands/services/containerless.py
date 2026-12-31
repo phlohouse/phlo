@@ -21,6 +21,7 @@ from uuid import uuid4
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.services import container_tools, processes, tool_containers
 from phlo.cli.commands.services.change_plan import (
     Part,
@@ -340,7 +341,7 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
     volumes = project_volumes(get_project_name(), engine=engine) if engine else None
     write_settings(root, change.settings)
     clear_config_cache()
-    click.echo(f"Updated: {changed_names(change.settings)}")
+    show.detail(f"Updated: {changed_names(change.settings)}")
     restarts = [part.name for part in change.restarts]
     given_new: list[str] = []
 
@@ -358,14 +359,13 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
     except (click.ClickException, NotStarted) as exc:
         steps.went_wrong()
         steps.step("Put the project back as it was")
-        click.echo("Putting the project back as it was...")
         if new := set(processes.running(root)) - already:
             processes.stop(sorted(new))
         if engine:
             try:
                 container_tools.clear(root, already)
             except click.ClickException as left:
-                click.echo(f"Warning: {left.format_message()}", err=True)
+                show.warning(left.format_message())
             remove_new_volumes(get_project_name(), volumes, engine=engine)
         before.put_back()
         clear_config_cache()
@@ -374,8 +374,11 @@ def add(names: list[str], *, start_now: bool = True) -> dict[str, object]:
         if again := already & (down | set(given_new)):
             processes.restart(again)
         steps.worked()
+        why, details, run = show.parts_of(exc)
         raise user_error(
-            f"{_said(exc)}\nThe project is as it was before.",
+            why,
+            details=[*details, "", "Nothing in the project was changed."],
+            run=run,
             reason_code="service_not_started",
         ) from exc
     return result
@@ -414,10 +417,12 @@ def start(
         started = _start(root, names, timeout, build, restart_others)
     if started and not detach:
         services, tools = started
-        _watch_native_services(
-            services,
-            root,
-            stop_others=lambda: container_tools.stop(root, tools) if tools else None,
+        show.afterwards(
+            lambda: _watch_native_services(
+                services,
+                root,
+                stop_others=lambda: container_tools.stop(root, tools) if tools else None,
+            )
         )
 
 
@@ -438,7 +443,7 @@ def _in_domain_folders(root: Path) -> Generator[None]:
     else:
         yield
         return
-    click.echo(said)
+    show.detail(said)
     steps.part(said)
     try:
         with domains.moved(root) as planned:
@@ -447,12 +452,13 @@ def _in_domain_folders(root: Path) -> Generator[None]:
     finally:
         clear_config_cache()
     for note in planned.notes:
-        click.echo(note)
+        show.warning(note)
         # An upgrade does not show what this command prints.
         logger.warning("domain_folders_note", note=note)
-    click.echo(
-        f"The project's code is in {DOMAINS}/ now, where phlo reads it. "
-        "Look at the changes with git status, and commit them."
+    show.fact(
+        "Moved",
+        f"the project's code is in {DOMAINS}/ now, where phlo reads it\n"
+        "look at the changes with git status, and commit them",
     )
 
 
@@ -470,7 +476,6 @@ def _start(
     services = _selected(names or _enabled(root))
     tools = {service.name for service in containers_in(services)}
     if not services:
-        click.echo("No services are enabled. Add one with: phlo services add observatory")
         return None
     if _is_set_up(root, services):
         # What phlo.yaml says now, such as another port, without a separate step.
@@ -545,9 +550,10 @@ def _access_files_moved(root: Path) -> Generator[None]:
             old.write_bytes(kept[old])
         raise
     if moves:
-        click.echo(
-            f"Moved who may do what from {OLD_ACCESS}/ to {ACCESS}/, where phlo now reads it. "
-            f"Commit {ACCESS}/ with the project."
+        show.fact(
+            "Moved",
+            f"who may do what went from {OLD_ACCESS}/ to {ACCESS}/, where phlo now reads it\n"
+            f"commit {ACCESS}/ with the project",
         )
 
 
@@ -573,15 +579,18 @@ def _show_observatory(root: Path, timeout: float) -> None:
     from phlo.infrastructure.sign_in import api_port, observatory_port
 
     if (sharing := shared(root)) is not None:
-        click.echo(f"Observatory: {sharing.url}")
+        show.fact("Open", sharing.url, first=True)
+        show.fact("Access", "the people you share it with")
         return
     api = f"http://127.0.0.1:{api_port(root)}"
     web = f"http://127.0.0.1:{observatory_port(root)}"
     if get_authentication_config(root).get("provider") != "static":
-        click.echo(f"Observatory: {web}")
+        show.fact("Open", web, first=True)
     else:
         wait_for_dashboard(root / ".phlo", get_default_environment(root), api, web, timeout=timeout)
     _show_name(root)
+    if not any((root / DOMAINS).glob("*/*/*.py")):
+        show.then("phlo pipeline create", "load your first table")
 
 
 def _show_name(root: Path) -> None:
@@ -594,10 +603,10 @@ def _show_name(root: Path) -> None:
     until = monotonic() + _NAME_WITHIN
     while monotonic() < until:
         if address := names.addresses(root).get("observatory"):
-            click.echo(f"Or by name: {address}")
+            show.fact("By name", address)
             return
         sleep(0.25)
-    click.echo("It has no name now: `phlo services ports` shows the names once they answer.")
+    show.detail("It has no name now: `phlo services ports` shows the names once they answer.")
 
 
 def _going(name: str) -> list[ServiceDefinition]:
@@ -659,7 +668,8 @@ def remove(name: str, *, keep_running: bool, yes: bool) -> list[str]:
             reason_code="container_backend_unavailable",
         )
     change, stack = _change(_without(going), stopping=going)
-    click.echo(f"This removes {', '.join(going)}. Its data is kept.", err=True)
+    if not yes:
+        show.line(f"This removes {show.names(going)}. Its data is kept.", err=True)
     confirm_action(f"Remove {name}?", yes=yes, abort=True)
     if not keep_running:
         processes.stop(going)
@@ -702,7 +712,7 @@ def logs(names: list[str], *, follow: bool, tail: int) -> None:
         said = ["logs", "--tail", str(tail), *(["--follow"] if follow else [])]
         commands.append([*base, *said, *wanted])
     if not commands:
-        click.echo("No service has run here yet.")
+        show.line("No service has run here yet.")
         return
     try:
         if follow:
@@ -771,7 +781,7 @@ class ProcessStack:
 
         try:
             # Progress goes to standard error: standard output may be a JSON result.
-            with redirect_stdout(sys.stderr):
+            with show.aside(), redirect_stdout(sys.stderr):
                 stop(services)
                 start(services)
         except (click.ClickException, NotStarted) as exc:
@@ -792,7 +802,7 @@ class ProcessStack:
         if not services:
             return
         try:
-            with redirect_stdout(sys.stderr):
+            with show.aside(), redirect_stdout(sys.stderr):
                 change(services)
         except (click.ClickException, NotStarted) as exc:
             raise StackError(_said(exc)) from exc

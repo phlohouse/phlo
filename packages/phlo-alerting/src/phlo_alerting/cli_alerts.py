@@ -31,19 +31,17 @@ import json
 from typing import cast
 
 import click
-from rich.console import Console
-from rich.table import Table
+from phlo.cli import show
+from phlo.cli.output import user_error
 
 from phlo_alerting import AlertSeverity
 from phlo_alerting.cli_switch import alerts_off, alerts_on, alerts_places
 from phlo_alerting.manager import get_alert_manager
 
-console = Console()
-
-_SETUP_HINT = (
-    "Turn alerts on with `phlo alerts on`. It asks where they should go (a Slack webhook, "
-    "https:// webhook, smtp:// or pagerduty:// URL) and sends a test first."
-)
+_SETUP = [
+    ("phlo alerts on", "say where they go: a Slack webhook, https://, smtp:// or pagerduty://"),
+    ("phlo alerts on --observatory", "show them in Observatory"),
+]
 
 
 def _project_destinations():
@@ -144,18 +142,15 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
             if destination is None or target.destination_name == destination
         ]
         if output_json:
-            click.echo(json.dumps({"sent": True, "severity": severity, "destinations": sent}))
+            show.raw(json.dumps({"sent": True, "severity": severity, "destinations": sent}))
             return
-        for item in sent:
-            console.print(
-                f"[green]✓[/green] Test alert sent to {item['label']} ({item['destination']})"
-            )
+        show.done("Sent a test alert", [("To", show.names(str(item["label"]) for item in sent))])
         return
 
     manager = get_alert_manager()
 
     if not manager.destinations:
-        raise click.ClickException("No alert destinations configured. " + _SETUP_HINT)
+        raise user_error("alerts go nowhere yet", run="phlo alerts on")
 
     # Create test alert
     alert = Alert(
@@ -172,7 +167,7 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
 
     if manager.send(alert, destinations=destinations):
         if output_json:
-            click.echo(
+            show.raw(
                 json.dumps(
                     {
                         "sent": True,
@@ -182,10 +177,7 @@ def test_alerts(severity: str, destination: str | None, output_json: bool) -> No
                 )
             )
             return
-        console.print(
-            "[green]✓[/green] Test alert sent successfully! "
-            "Check your configured alert destinations."
-        )
+        show.done("Sent a test alert", [("To", destination or show.names(manager.destinations))])
     else:
         raise click.ClickException("Failed to send test alert.")
 
@@ -218,7 +210,7 @@ def list_destinations(output_json: bool) -> None:
     manager = get_alert_manager()
 
     if output_json:
-        click.echo(
+        show.raw(
             json.dumps(
                 {
                     "destinations": [
@@ -235,23 +227,23 @@ def list_destinations(output_json: bool) -> None:
         return
 
     if not manager.destinations and not project_destinations:
-        console.print("[yellow]⚠[/yellow]  No alert destinations configured.\n" + _SETUP_HINT)
+        show.line("Alerts go nowhere yet.")
+        show.what_next(_SETUP)
         return
-
-    table = Table(title="Configured Alert Destinations")
-    table.add_column("Name", style="cyan")
-    table.add_column("Type", style="magenta")
-    table.add_column("Status", style="green")
-
-    for target in project_destinations:
-        table.add_row(target.label, f"{target.destination_name} (phlo.yaml)", "✓ Ready")
-    for name, destination in manager.destinations.items():
-        dest_type = destination.__class__.__name__
-        status = "✓ Ready"
-
-        table.add_row(name, dest_type, status)
-
-    console.print(table)
+    show.table(
+        ("Place", "Kind", "Set in"),
+        [
+            *(
+                (target.label, target.destination_name, "phlo.yaml")
+                for target in project_destinations
+            ),
+            *(
+                (name, type(destination).__name__, "the environment")
+                for name, destination in manager.destinations.items()
+            ),
+        ],
+    )
+    show.what_next([("phlo alerts test", "send one to each of them")])
 
 
 @alerts_group.command(name="status")
@@ -283,7 +275,7 @@ def check_status(output_json: bool) -> None:
     if output_json:
         names = [f"{t.label} ({t.destination_name}, phlo.yaml)" for t in project_destinations]
         names += list(manager.destinations)
-        click.echo(
+        show.raw(
             json.dumps(
                 {
                     "configured_destinations": names,
@@ -294,28 +286,25 @@ def check_status(output_json: bool) -> None:
         )
         return
 
-    console.print("[bold]Alert System Status[/bold]\n")
-
-    # Check destinations
-    total = len(manager.destinations) + len(project_destinations)
-    console.print(f"Configured Destinations: {total}")
-    for target in project_destinations:
-        console.print(f"  • {target.label} ({target.destination_name}, phlo.yaml)")
-    for name in manager.destinations:
-        console.print(f"  • {name}")
-
-    if not total:
-        console.print("  [yellow]None configured[/yellow]")
-
-    # Show statistics
-    console.print(f"\nSuccessful Route Deliveries: {manager.delivery_count}")
-    console.print("Delivery Receipts: process lifetime, reset on restart")
-
-    # Show configuration guidance
-    if not total:
-        console.print("\n[bold]Next Steps[/bold]")
-        console.print(_SETUP_HINT)
-        console.print("Then run [cyan]phlo alerts test[/cyan] to verify the configuration.")
+    places = [
+        *(
+            f"{target.label} ({target.destination_name}, phlo.yaml)"
+            for target in project_destinations
+        ),
+        *manager.destinations,
+    ]
+    if not places:
+        show.answer("✗", "Alerts are off", next=_SETUP)
+        return
+    show.answer(
+        "✓",
+        "Alerts are on",
+        [
+            ("Places", "\n".join(places)),
+            ("Delivered", f"{manager.delivery_count} since this process started"),
+        ],
+        next=[("phlo alerts test", "send a test")],
+    )
 
 
 if __name__ == "__main__":

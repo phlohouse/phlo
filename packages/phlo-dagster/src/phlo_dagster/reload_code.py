@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import click
+from phlo.cli import show
 from phlo.config.source_files import project_files
 from phlo.orchestrators.pipelines import domains_folder
 from phlo.yaml_reader import load_yaml
@@ -47,7 +48,7 @@ def load_changed_code(root: Path) -> bool:
             return False
     except (OSError, ValueError):
         pass
-    click.echo("Loading the project's files", err=True)
+    show.meanwhile("Project files", "Dagster loads them")
     try:
         main()
     except Exception as exc:  # reason: Dagster raises many types for a project that does not load

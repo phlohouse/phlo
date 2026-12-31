@@ -35,7 +35,7 @@ class TestSchemaCommands:
         assert result.exit_code == 0
         assert "RawGlucoseEntries" in result.output
         assert "FactGlucoseReadings" in result.output
-        assert "Available Schemas" in result.output
+        assert "Schema               Columns  Module" in result.output
 
     def test_schema_list_domain_filter(self):
         """A domain filter must exclude schemas from other domains."""
@@ -69,7 +69,7 @@ class TestSchemaCommands:
         assert "RawGlucoseEntries" in result.output
         assert "_id" in result.output
         assert "sgv" in result.output
-        assert "Fields:" in result.output
+        assert "Column  Type  Required" in result.output
 
     def test_schema_show_not_found(self):
         """Test phlo schema inspect with invalid schema."""
@@ -89,7 +89,7 @@ class TestSchemaCommands:
         )
 
         assert result.exit_code == 0
-        assert "Iceberg Schema" in result.output
+        assert "As an Iceberg schema" in result.output
 
     @staticmethod
     def _write_old_schema(tmp_path: Path) -> Path:
@@ -116,7 +116,7 @@ class TestSchemaCommands:
         )
 
         assert result.exit_code == 0
-        assert "Diff" in result.output
+        assert "RawGlucoseEntries  BREAKING" in result.output
 
     def test_schema_diff_json(self, tmp_path: Path):
         """Test phlo schema diff with JSON output."""
@@ -227,11 +227,11 @@ class RawObservations(PhloSchema):
         result = runner.invoke(cli, ["schema", "validate", schema_file], env=SCHEMA_ENV)
 
         assert result.exit_code == 0, result.output
-        assert "Validating Schema" in result.output
+        assert "are valid" in result.output
         assert "RawGlucoseEntries" in result.output
         assert "PhloSchema" not in result.output
-        assert "All schemas are valid" in result.output
-        assert "suggestion(s) above" in result.output
+        assert "The 2 schemas are valid" in result.output
+        assert "suggestions above" in result.output
 
     def test_schema_validate_not_found(self):
         """Test phlo schema validate with nonexistent file."""
@@ -576,7 +576,7 @@ def test_schema_inspect_iceberg_has_the_types_phlo_creates(shop) -> None:
     result = CliRunner().invoke(cli, ["schema", "inspect", "ShopOrders", "--iceberg"], env=shop)
 
     shown = " ".join(re.sub(r"[^\w:]", " ", result.output).split())
-    shown = re.sub(r" \d+ ", " ", shown.partition("Iceberg Schema")[2])
+    shown = re.sub(r" \d+ ", " ", shown.partition("As an Iceberg schema")[2])
     assert "order_id: type: long required: true" in shown
     assert "note: type: string required: false" in shown
     assert "bought_at: type: timestamptz required: true" in shown

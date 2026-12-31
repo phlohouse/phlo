@@ -18,7 +18,8 @@ from typing import Any
 import click
 
 from phlo.audit.operations import operations_log, read_operations
-from phlo.cli.output import echo_json, json_option
+from phlo.cli import show
+from phlo.cli.output import echo_json, json_option, user_error
 from phlo.compliance.evidence.pack import (
     EvidenceKeyError,
     create_evidence_pack,
@@ -161,17 +162,15 @@ def export_evidence(
             sig_data = [] if without_signatures else _stored_signatures()
         manifest_data = json.loads(manifest.read_text()) if manifest else _this_system()
     except StorageUnavailableError as e:
-        click.echo(
-            f"Evidence export failed: the signatures cannot be read ({e}). Start the "
-            "services, or add --without-signatures if nobody signs anything here.",
-            err=True,
-        )
-        sys.exit(1)
+        raise user_error(
+            "the signatures cannot be read, so there is no evidence pack",
+            details=[str(e), "Add --without-signatures if nobody signs anything here."],
+            run="phlo services start",
+        ) from e
     except (OSError, ValueError) as e:
-        click.echo(f"Evidence export failed: {e}", err=True)
-        sys.exit(1)
+        raise user_error("the evidence could not be read", details={"Reason": e}) from e
     if not audit_data:
-        click.echo("The audit log has no records, so the pack holds none.", err=True)
+        show.warning("The audit log has no records, so the pack holds none.")
 
     try:
         pack = create_evidence_pack(
@@ -196,22 +195,23 @@ def export_evidence(
                     "files": pack.manifest.file_count,
                 }
             )
-            sys.exit(0)
-        click.echo(f"Evidence pack created: {output}")
-        click.echo(f"  Pack ID: {pack.manifest.pack_id}")
-        click.echo(f"  Created: {pack.manifest.created_at}")
-        click.echo(f"  Records: {pack.manifest.record_count}")
-        click.echo(f"  Files: {pack.manifest.file_count}")
-
+            return
+        show.done(
+            "Made the evidence pack",
+            [
+                ("File", output),
+                ("Records", pack.manifest.record_count),
+                ("Files", pack.manifest.file_count),
+                ("Pack", pack.manifest.pack_id),
+                ("Made", show.minute(pack.manifest.created_at)),
+            ],
+            next=[(f"phlo compliance verify-evidence {output}", "check that nobody changed it")],
+        )
     except EvidenceKeyError as e:
-        click.echo(f"Evidence export failed: {e}", err=True)
-        sys.exit(1)
+        raise user_error("the evidence pack was not made", details={"Reason": e}) from e
     except Exception as e:
         logger.exception("evidence_export_failed")
-        click.echo(f"Evidence export failed: {e}", err=True)
-        sys.exit(1)
-
-    sys.exit(0)
+        raise user_error("the evidence pack was not made", details={"Reason": e}) from e
 
 
 @compliance_group.command(name="verify-evidence")
@@ -241,30 +241,32 @@ def verify_evidence(zip_path: Path, output_json: bool):
         if output_json:
             echo_json({"path": str(zip_path), **result})
             if not result.get("valid"):
-                click.echo(f"Evidence pack did not verify: {zip_path}", err=True)
+                show.raw(f"Evidence pack did not verify: {zip_path}", err=True)
                 sys.exit(1)
             sys.exit(0)
 
         if result.get("valid"):
-            click.echo(f"Evidence pack is valid: {zip_path}")
-            click.echo(f"  Pack ID: {result.get('pack_id', 'unknown')}")
-            click.echo(f"  Created: {result.get('created_at', 'unknown')}")
-            click.echo(f"  Files: {result.get('file_count', 0)}")
-            click.echo(f"  Records: {result.get('record_count', 0)}")
-            click.echo(f"  Format: v{result.get('format_version', '?')}")
-            click.echo(f"  Key ID: {result.get('key_id', 'unknown')}")
-            sys.exit(0)
-        else:
-            error = result.get("error")
-            fmt = result.get("format_version")
-            if fmt == 1:
-                click.echo(f"Evidence pack is unsigned (format version 1): {zip_path}", err=True)
-                click.echo(f"  {error}", err=True)
-            else:
-                click.echo(f"Evidence pack verification failed: {error}", err=True)
-            sys.exit(1)
-
+            show.done(
+                f"{zip_path} is as it was signed",
+                [
+                    ("Pack", result.get("pack_id", "unknown")),
+                    ("Made", show.minute(result.get("created_at"))),
+                    ("Records", result.get("record_count", 0)),
+                    ("Files", result.get("file_count", 0)),
+                    ("Format", f"v{result.get('format_version', '?')}"),
+                    ("Key", result.get("key_id", "unknown")),
+                ],
+            )
+            return
+        why = (
+            "It has no signature (format version 1)"
+            if result.get("format_version") == 1
+            else "It is not what was signed"
+        )
+        show.failed(
+            f"{zip_path} cannot be trusted", [("Because", why), ("Found", result.get("error"))]
+        )
+        sys.exit(1)
     except Exception as e:
         logger.exception("evidence_verification_failed")
-        click.echo(f"Evidence verification failed: {e}", err=True)
-        sys.exit(1)
+        raise user_error(f"{zip_path} could not be checked", details={"Reason": e}) from e

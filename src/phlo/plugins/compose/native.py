@@ -25,7 +25,6 @@ from re import Match
 from typing import TextIO
 from urllib.parse import urlsplit
 
-import click
 import httpx
 
 from phlo.logging import get_logger
@@ -127,6 +126,7 @@ class NativeProcessManager:
         self.project_root = project_root
         self.log_dir = log_dir
         self._processes: dict[str, NativeProcess] = {}
+        self._why: dict[str, str] = {}
 
     def can_run_dev(self, service: ServiceDefinition) -> bool:
         """Check if a service can run in dev mode as a subprocess."""
@@ -153,6 +153,10 @@ class NativeProcessManager:
 
         return pattern.sub(repl, value)
 
+    def why_not_started(self, name: str) -> str | None:
+        """Why a service did not start, where its own log does not say it."""
+        return self._why.get(name)
+
     async def start_service(
         self,
         service: ServiceDefinition,
@@ -178,18 +182,14 @@ class NativeProcessManager:
             return None
         if shutil.which(command[0], path=env.get("PATH")) is None:
             logger.error("service_program_missing", service_name=service.name, program=command[0])
-            click.echo(
-                f"    {service.name} runs the program {command[0]}, which is not installed here.",
-                err=True,
-            )
+            self._why[service.name] = f"it runs {command[0]}, which is not installed here"
             return None
         if health_check_url and self._port_taken(health_check_url):
             # Its answer would pass for the service's own.
             logger.error("service_port_in_use", service_name=service.name, address=health_check_url)
-            click.echo(
-                f"    {urlsplit(health_check_url).port} is in use by another program; stop it, "
-                f"or give {service.name} another port under env: in phlo.yaml.",
-                err=True,
+            self._why[service.name] = (
+                f"another program uses port {urlsplit(health_check_url).port}; stop it, "
+                f"or give {service.name} another port under env: in phlo.yaml"
             )
             return None
         launched = self._launch_service_process(service, command, env, cwd)
@@ -220,12 +220,10 @@ class NativeProcessManager:
             logger.warning("service_health_check_failed_after_start", service_name=service.name)
             if native_process.is_running:
                 longer = max(600, 2 * self.start_seconds)
-                click.echo(
-                    f"    {service.name} still ran, but did not answer within "
-                    f"{self.start_seconds:g} s, so it was stopped. On a slow computer, allow "
-                    f"longer: phlo services start --ready-timeout {longer:g} "
-                    "(add a new service with --no-start first).",
-                    err=True,
+                self._why[service.name] = (
+                    f"it ran, but did not answer within {self.start_seconds:g} s, so it was "
+                    f"stopped; on a slow computer, allow longer: phlo services start "
+                    f"--ready-timeout {longer:g} (add a new service with --no-start first)"
                 )
             await self.stop_service(service.name)
             return None

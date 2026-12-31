@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from phlo.application.access_policies import check_access_policies
 from phlo.backup.postgres import image_major
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import (
     _get_env_overrides,
@@ -879,7 +880,7 @@ def _validate_compose(
                         "with admin privileges."
                     )
                     logger.warning("upgrade_dev_activation_non_loopback", service=name)
-                    click.echo(f"Warning: {message}", err=True)
+                    show.warning(f"{message}")
         return document
 
 
@@ -969,12 +970,14 @@ def _report_applied(reviewed, backup, plan_path: Path, output_json: bool) -> Non
             }
         )
         return
-    click.echo(
-        f"Applied {'files and reviewed ownership repairs' if repairs else 'files only'}. "
-        f"Private originals and recovery plan: {backup}"
+    show.done(
+        "The generated files are up to date",
+        {
+            "Applied": "files and reviewed ownership repairs" if repairs else "files only",
+            "Way back": f"your private originals and the recovery plan are in {backup}",
+        },
+        next=[] if repairs else [("phlo services start", "use the new files")],
     )
-    if not repairs:
-        click.echo("Use the new files: phlo services start")
 
 
 def _apply_command(output: Path, token: str) -> str:
@@ -1009,10 +1012,10 @@ def _report_plan(current, output: Path | None, output_json: bool) -> None:
             }
         )
         return
-    click.echo(current.model_dump_json(indent=2, exclude={"candidate_files"}))
-    click.echo(f"Plan token: {current.token()}")
+    show.raw(current.model_dump_json(indent=2, exclude={"candidate_files"}))
+    show.facts({"Plan token": current.token()})
     if output:
-        click.echo(f"Go through with it: {_apply_command(output, current.token())}")
+        show.what_next([(_apply_command(output, current.token()), "go through with it")])
 
 
 @click.command("upgrade")
