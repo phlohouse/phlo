@@ -109,6 +109,9 @@ func makeVenv(store, root string) error {
 			return err
 		}
 	}
+	if err := activation(p, store, env); err != nil {
+		return err
+	}
 	if err := note(store, root); err != nil {
 		return err
 	}
@@ -116,6 +119,28 @@ func makeVenv(store, root string) error {
 	for _, name := range []string{"python3", "python" + minor, "python"} {
 		if err := symlink(python, env+"/bin/"+name); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// activation writes what a shell reads to put the programs of the environment first, which uv
+// made for each shell.
+func activation(p *Pack, store, env string) error {
+	for _, c := range p.chunks {
+		for _, f := range c.files {
+			name, ok := strings.CutPrefix(f.path, "activate/")
+			if !ok {
+				continue
+			}
+			b, err := os.ReadFile(store + "/" + f.path)
+			if err != nil {
+				return err
+			}
+			text := strings.ReplaceAll(string(b), "@VENV@", env)
+			if err := create(env+"/bin/"+name, []byte(text), 0o644, os.O_TRUNC); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -130,7 +155,8 @@ func compiled(name, tag string) string {
 // settle gives programs in a .venv the path of now. They name its Python by the whole path, so
 // they break when the project's folder moves, and a copy of the folder would run the first one's.
 func settle(root string) error {
-	bin := root + "/.venv/bin"
+	env := root + "/.venv"
+	bin := env + "/bin"
 	b, err := os.ReadFile(bin + "/phlo")
 	if err != nil {
 		return err
@@ -156,12 +182,12 @@ func settle(root string) error {
 		if err != nil {
 			return err
 		}
-		if !utf8.Valid(b) || !strings.Contains(string(b), was+"/.venv/bin/") {
+		if !utf8.Valid(b) || !strings.Contains(string(b), was+"/.venv") {
 			continue
 		}
 		// In one step, so that a half written program is never run.
-		text := strings.ReplaceAll(string(b), was+"/.venv/bin/", bin+"/")
-		if err := create(name+".new", []byte(text), 0o755, os.O_TRUNC); err != nil {
+		text := strings.ReplaceAll(string(b), was+"/.venv", env)
+		if err := create(name+".new", []byte(text), info.Mode().Perm(), os.O_TRUNC); err != nil {
 			return err
 		}
 		if err := os.Rename(name+".new", name); err != nil {

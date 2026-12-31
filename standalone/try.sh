@@ -67,13 +67,19 @@ step "Make a project"
 cd "$HOME"
 phlo init shop
 (cd shop && phlo doctor)
+# Which phlo runs in a shell that activated the project's environment.
+activated() { (cd "$1" && bash -c '. .venv/bin/activate && command -v phlo'); }
+[ "$(activated shop)" = "$HOME/shop/.venv/bin/phlo" ] || fail "activating shop gives $(activated shop)"
 
 step "Update"
 phlo self update
 [ "$(versions)" = "1.0.0 2.0.0" ] || fail "the project's version is gone: $(versions)"
 phlo init other
 mv shop moved
-for name in moved other; do (cd $name && phlo doctor); done
+for name in moved other; do
+    (cd $name && phlo doctor)
+    [ "$(activated $name)" = "$HOME/$name/.venv/bin/phlo" ] || fail "activating $name gives $(activated $name)"
+done
 
 step "Remove the version that no project uses"
 rm -r moved
