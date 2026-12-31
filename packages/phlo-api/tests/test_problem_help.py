@@ -164,6 +164,16 @@ def test_it_looks_until_it_knows_and_names_only_places_that_it_saw(ask: Ask) -> 
     assert body["ask"] == key
 
 
+def test_a_look_that_stays_too_long_is_put_in_order_by_the_writer(ask: Ask) -> None:
+    found = '{"headline": "Refunds count double.", "why": "", "evidence": [], "needs": ""}'
+    model = talking.Model([*[talking._cut_off("Refunds join twice")] * 3, found])
+    said = ask(look_into, model, _shop(), problem_id="p1")
+    assert said["finding"]["headline"] == "Refunds count double."
+    # Three tries of the chat's model and no more rounds, since each can cost a lot.
+    assert [question.model for question in model.asked] == ["talker"] * 3 + ["writer"]
+    assert "Refunds join twice" in model.asked[-1].turns[0].text
+
+
 def test_what_rests_on_rows_is_only_for_who_asked(ask: Ask) -> None:
     query = ToolCall("c1", "run_query", {"sql": "select 1 as n"})
     says = _says(evidence=[{"says": "366 and not 183", "source": "S5"}])
