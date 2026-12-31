@@ -2,8 +2,8 @@
 
 An orchestrator that builds several days can have their sources read at the same
 time, while the tables still change one day after the other. An asset takes part by
-saying so (``RunSpec.fetches_first``) and by calling :func:`await_write_turn` once
-its rows are staged, before it looks at the table that it writes.
+saying so (``RunSpec.fetches_first``) and by calling :func:`await_write_turn` before
+anything that depends on what earlier days wrote.
 """
 
 from __future__ import annotations
@@ -13,6 +13,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 _wait: ContextVar[Callable[[], None] | None] = ContextVar("phlo_write_turn", default=None)
+
+
+def writes_in_turn() -> bool:
+    """Whether this asset may be running before earlier days have written."""
+    return _wait.get() is not None
 
 
 def await_write_turn() -> None:

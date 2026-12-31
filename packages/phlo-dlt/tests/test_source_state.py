@@ -70,7 +70,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
         return orders()
 
-    def run(partition: str | None = None, branch: str = "main"):
+    def run(partition: str | None = None, branch: str = "main", **options):
         return DltIngester(
             context=SimpleNamespace(),
             logger=get_logger("source_state"),
@@ -87,6 +87,7 @@ def load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             validate=False,
             add_metadata_columns=False,
             allow_empty=True,
+            **options,
         ).run_ingestion(partition, {"branch_name": branch})
 
     return SimpleNamespace(run=run, store=store, read=read, staging=staging, tmp=tmp_path)
@@ -205,3 +206,27 @@ def test_a_load_reads_its_source_and_then_waits_for_its_turn_to_write(load, monk
     with write_turn(turn):
         load.run()
     assert seen == ["turn", "write"]
+
+
+def test_a_load_whose_table_is_not_there_yet_waits_before_it_reads(load) -> None:
+    """The day before may make the table, whose columns and source state count for this one."""
+    load.store.state = "absent"
+    turns: list[int] = []
+    with write_turn(lambda: turns.append(len(load.read))):
+        load.run()
+    assert turns[0] == 0
+
+
+def test_an_empty_load_that_replaces_a_table_waits_to_see_its_columns(load, monkeypatch) -> None:
+    load.run()
+    seen: list[str] = []
+
+    def with_no_rows(staged, *_args):
+        seen.append("columns")
+        return staged
+
+    monkeypatch.setattr("phlo_dlt.executor.with_no_rows", with_no_rows)
+    with write_turn(lambda: seen.append("turn")):
+        load.run(merge_strategy="replace")
+    assert load.read[-1] == []
+    assert seen == ["turn", "columns"]

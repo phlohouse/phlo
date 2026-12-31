@@ -133,3 +133,14 @@ def test_days_are_read_at_once_where_the_orchestrator_can(
     CliRunner().invoke(able, ["--resume", "--parallel", "2"])
     CliRunner().invoke(able, ["dlt_orders", "--partitions", DAYS[0]])
     assert [request.parallel for request in orchestrator.asked] == [4, 4, 2, 1]
+
+
+def test_a_backfill_saved_without_a_number_of_days_goes_on_one_by_one(
+    run, orchestrator, tmp_path: Path
+) -> None:
+    state = {"asset_name": "dlt_orders", "remaining_partitions": [DAYS[0]], "tags": {}}
+    path = tmp_path / STATE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state), encoding="utf-8")
+    assert run("--resume").exit_code == 0
+    assert [request.parallel for request in orchestrator.asked] == [1]

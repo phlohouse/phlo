@@ -73,7 +73,7 @@ from phlo.capabilities.history import HistoryWriteError
 from phlo.capabilities.interfaces import TableStore
 from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
 from phlo.capabilities.specs import CheckResult
-from phlo.capabilities.write_turn import await_write_turn
+from phlo.capabilities.write_turn import await_write_turn, writes_in_turn
 from phlo.config.env import resolve_project_root
 from phlo.config.project import load_project_config
 from phlo.exceptions import NonRetryableError, PhloConfigError
@@ -942,10 +942,23 @@ class DltIngester(BaseIngester):
             return {}
         return load_source_state(pipeline_name, table_name, branch_name)
 
+    def _await_the_table(self, branch_name: str) -> None:
+        """Let an earlier day make the table first: its columns and source state are judged by it."""
+        if (
+            writes_in_turn()
+            and table_state(self.table_store, self.table_config.full_table_name, branch_name)[
+                "state"
+            ]
+            == "absent"
+        ):
+            await_write_turn()
+
     def _empty_when_replacing(self, staged: DltStagingResult) -> DltStagingResult:
         """Turn a load of no rows into one that empties the table, when rows replace it whole."""
         if staged.parquet_paths or self.merge_strategy != "replace":
             return staged
+        # The file takes the table's columns, and an earlier day may still add some.
+        await_write_turn()
         return with_no_rows(staged, self.table_store, self.table_config)
 
     def run_ingestion(
@@ -1055,6 +1068,7 @@ class DltIngester(BaseIngester):
             pii_key = resolve_pii_key() if pii_policy else None
             # Refused before the source is read, not after staging it.
             self._require_policy_support()
+            self._await_the_table(branch_name)
             with phlo_observe.stage("extract", plan=list(_STAGE_PLAN)) as extract_stage:
                 dlt_source = self._create_source(partition_key, routing)
                 source_identity = normalize_source_identity(

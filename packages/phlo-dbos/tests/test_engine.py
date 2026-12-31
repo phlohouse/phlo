@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import signal
 import sys
 import threading
@@ -589,3 +590,20 @@ def test_a_launch_stopped_with_days_fetched_ahead_goes_on_without_missing_one(sh
 
     assert shop.run(launch) == "success"
     assert before + loads.changes() == [(what, day) for day in DAYS for what in ("write", "model")]
+
+
+def test_a_launch_recorded_before_days_could_be_read_at_once_still_runs(shop, asset):
+    import sqlalchemy as sa
+
+    loads = _Loads()
+    _daily(shop, asset, loads)
+    launch = shop.plan("load", "model", partitions=DAYS[:2], keep_going=True)
+    plan = shop.store.launch(launch)["plan"]
+    del plan["parallel"]
+    for run in plan["runs"]:
+        for unit in run["units"]:
+            del unit["fetches_first"]
+    with shop.store.engine.begin() as db:
+        db.execute(sa.text("UPDATE launches SET plan = :plan"), {"plan": json.dumps(plan)})
+    assert shop.run(launch) == "success"
+    assert loads.changes() == [(what, day) for day in DAYS[:2] for what in ("write", "model")]

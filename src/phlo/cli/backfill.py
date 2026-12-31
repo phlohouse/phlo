@@ -122,7 +122,7 @@ def _saved(path: Path) -> tuple[str, list[str], dict[str, str], int]:
             str(state["asset_name"]),
             [str(day) for day in state["remaining_partitions"]],
             {str(name): str(value) for name, value in state["tags"].items()},
-            int(state["parallel"]),
+            int(state.get("parallel", 1)),
         )
     except FileNotFoundError:
         raise user_error(

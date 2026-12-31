@@ -153,7 +153,7 @@ class Session:
         """What a unit is called to whoever watches: by its day too, where days overlap."""
         day = self.plan["runs"][run]["partition"]
         named = ", ".join(assets)
-        return f"{named} for {day}" if self.plan["parallel"] > 1 and day else named
+        return f"{named} for {day}" if self.plan.get("parallel", 1) > 1 and day else named
 
     def outcome(self, run: int, unit: int) -> Future[str]:
         """Where a unit's outcome appears."""
@@ -562,7 +562,7 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     work = planned["units"][unit]
     for upstream in work["upstream"]:
         session.outcome(run, upstream).result()
-    if not work["fetches_first"]:
+    if not work.get("fetches_first"):
         session.wait_for_turn(run)
     missing = session.missing_upstream(run, unit)
     for reason in dict.fromkeys(missing.values()):
@@ -582,7 +582,7 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     work = session.work(run, unit)
     if work["assets"]:
         with session.writing(run, work["assets"], session.label(run, work["assets"])) as writing:
-            if work["fetches_first"]:
+            if work.get("fetches_first"):
                 writing.fetch()
             else:
                 writing.begin()
@@ -635,7 +635,7 @@ def _state_of(session: Session, run: int, unit: int, handle: Any) -> str:
 
 def fetches(run: Mapping[str, Any]) -> bool:
     """Whether the run holds a load that may read its source ahead of the run's turn."""
-    return any(unit["fetches_first"] for unit in run["units"])
+    return any(unit.get("fetches_first") for unit in run["units"])
 
 
 @DBOS.workflow(name="phlo_launch")
@@ -677,7 +677,7 @@ def _take_runs(session: Session) -> str:
                 break
         elif fetches(run) and session.plan["keep_going"]:
             # The first day makes the tables, whose columns the next ones are held against.
-            ahead = session.plan["parallel"]
+            ahead = session.plan.get("parallel", 1)
     return ended
 
 
