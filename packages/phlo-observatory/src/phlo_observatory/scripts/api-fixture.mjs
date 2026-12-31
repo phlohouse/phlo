@@ -565,6 +565,12 @@ function notebookFixture(method, url, body, env, ref, state) {
           modified_at: '2026-11-19T09:00:00Z',
         })),
         truncated: false,
+        query_engine: {
+          name: 'trino',
+          label: 'Trino',
+          dialect: 'trino',
+          available: true,
+        },
       },
     }
   if (

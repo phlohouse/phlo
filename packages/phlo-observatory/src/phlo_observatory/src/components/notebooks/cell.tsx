@@ -376,22 +376,29 @@ function TextCell(props: CellProps) {
         </>
       ) : (
         <div className="flex items-start gap-2 px-0.5 py-1">
-          <Button
-            variant="bare"
-            aria-label={`Edit text cell ${index + 1}`}
+          {/* Its links and tables take the keyboard themselves, so the button to edit is beside them. */}
+          <div
+            role="presentation"
             onDoubleClick={() => editable && setEditing(true)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' && editable) setEditing(true)
-            }}
-            className="block min-w-0 flex-1 cursor-text"
+            className={cn('min-w-0 flex-1', editable && 'cursor-text')}
           >
             {cell.source.trim() ? (
               <Markdown source={cell.source} />
             ) : (
               <span className="text-[13px] text-faint">Empty text cell</span>
             )}
-          </Button>
-          <div className="opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          </div>
+          <div className="flex items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            {editable ? (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Edit text cell ${index + 1}`}
+                onClick={() => setEditing(true)}
+              >
+                <PencilIcon />
+              </Button>
+            ) : null}
             {menu}
           </div>
         </div>
