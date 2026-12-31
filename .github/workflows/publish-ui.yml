@@ -1,5 +1,6 @@
 # Releases @phlohouse/ui on GitHub, with the version in shared-ui/package.json. Its tags start with
-# ui-v and it is never the latest release, so nothing takes it for a version of phlo.
+# ui-v and it is never the latest release, so nothing takes it for a version of phlo. ReleaseX
+# would, so release.yml leaves these tags out.
 name: Publish UI package
 run-name: publish @phlohouse/ui from ${{ github.sha }}
 

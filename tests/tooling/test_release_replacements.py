@@ -317,3 +317,29 @@ def test_release_pr_applies_one_lockstep_version_from_1_0(monkeypatch) -> None:
     release_pr = next(step for step in steps if step.get("with", {}).get("command") == "release pr")
     assert "scripts/release_lockstep_version.py" in resolve["run"]
     assert release_pr["with"]["next-version"] == "${{ steps.lockstep.outputs.version }}"
+
+
+def test_release_pull_request_counts_from_phlo_tags_only(tmp_path: Path) -> None:
+    steps = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8"))[
+        "jobs"
+    ]["release-pr"]["steps"]
+    names = [step.get("name") for step in steps]
+    position = names.index("Leave out tags that are not a version of phlo")
+    releasex = [i for i, step in enumerate(steps) if "ReleaseX@" in step.get("uses", "")]
+    assert position < min(releasex)
+
+    def git(*arguments: str) -> str:
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        command = ["git", *identity, *arguments]
+        return subprocess.run(
+            command, cwd=tmp_path, check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "--quiet")
+    git("commit", "--quiet", "--allow-empty", "--no-gpg-sign", "--message", "start")
+    command = ["bash", "-eo", "pipefail", "-c", steps[position]["run"]]
+    subprocess.run(command, cwd=tmp_path, check=True)
+    for tag in ("v0.20.0", "v0.1.0-alpha.1", "ui-v0.1.0", "candidate-1", "v10pkgs-phlo"):
+        git("tag", "--no-sign", tag)
+    subprocess.run(command, cwd=tmp_path, check=True)
+    assert git("tag").split() == ["v0.1.0-alpha.1", "v0.20.0"]
