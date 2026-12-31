@@ -1147,45 +1147,54 @@ function Earlier({
   )
 }
 
-/** Opens the chat from the menu. It shows once Flo is on. */
-export function AskButton() {
+const inMenu =
+  'aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-ink'
+
+/** Opens the chat from the menu, beside the page or as a page. It shows once Flo is on. */
+export function AskButton({ env }: { env: Env }) {
   const { shows, open, setOpen, full, leave } = useAssistant()
   return shows ? (
-    <Button
-      variant="outline"
-      size="lg"
-      aria-pressed={open || full}
-      onClick={() => (full ? leave(false) : setOpen(!open))}
-      className="w-full justify-start gap-2.5 px-2.5 aria-pressed:border-primary-line aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
+    <div
+      role="group"
+      aria-label="Flo"
+      className={cn(
+        'flex rounded-lg border border-border bg-raised',
+        (open || full) && 'border-primary-line',
+      )}
     >
-      <SparklesIcon className="size-4 text-link" />
-      <span>Ask Flo</span>
-      <Kbd className="ml-auto">⌘J</Kbd>
-    </Button>
-  ) : null
-}
-
-/** The way to Flo as a whole page, for the menu. It shows once Flo is on. */
-export function FloLink({
-  env,
-  className,
-}: {
-  env: Env
-  className: (here: boolean) => string
-}) {
-  const { shows, full } = useAssistant()
-  return shows ? (
-    <li>
+      <Button
+        variant="ghost"
+        size="lg"
+        aria-pressed={open && !full}
+        title="Ask Flo beside the page (⌘ / Ctrl J)"
+        onClick={() => (full ? leave(true) : setOpen(!open))}
+        className={cn(
+          'h-[34px] min-w-0 flex-1 justify-start gap-2.5 rounded-r-none rounded-l-[7px] px-2.5 text-text-2',
+          inMenu,
+        )}
+      >
+        <SparklesIcon className="size-4 text-link" />
+        <span>Ask Flo</span>
+        <Kbd className="ml-auto">⌘J</Kbd>
+      </Button>
       <Link
         to="/ask"
         search={{ env }}
+        aria-label="Flo as a whole page"
+        title="Flo as a whole page (G, then A)"
         aria-current={full ? 'page' : undefined}
-        className={className(full)}
+        className={buttonVariants({
+          variant: 'ghost',
+          size: 'icon',
+          className: cn(
+            'h-[34px] w-9 rounded-l-none rounded-r-[7px] border-l border-border lg:h-[34px] lg:w-9',
+            inMenu,
+          ),
+        })}
       >
-        <SparklesIcon className="size-4 shrink-0" strokeWidth={1.7} />
-        Flo
+        <Maximize2Icon />
       </Link>
-    </li>
+    </div>
   ) : null
 }
 

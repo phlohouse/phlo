@@ -141,7 +141,7 @@ Only you can see your suggestions. phlo keeps them for as long as it keeps the t
 
 ### Give the chat the whole page
 
-To get more room, choose **Flo** in the menu, or **Open as a page** at the top of the chat. You can also press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.
+To get more room, choose the arrows beside **Ask Flo** in the menu, or **Open as a page** at the top of the chat. You can also press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.
 
 - **To go back**, choose **Put it beside a page**. You return to the page that you came from.
 - **To look at something else**, open any other page from the menu or from an answer. The chat stays open beside that page, also when you refresh it.
