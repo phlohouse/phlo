@@ -34,7 +34,9 @@ async def what_it_needs(
         raise UnprocessableInputError(
             f"Alerts cannot go to {given['place']}. There is: {', '.join(places) or 'nothing'}."
         )
-    needs = [Gives(**{**one, "name": f"{_VALUES}.{one['name']}"}) for one in place["fields"]]
+    needs = [
+        Gives.model_validate({**one, "name": f"{_VALUES}.{one['name']}"}) for one in place["fields"]
+    ]
     return needs, [Difference(label="Alerts go to", before=None, after=place["label"])]
 
 

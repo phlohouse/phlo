@@ -1,5 +1,5 @@
 /** Places for alerts as the API lists them, one of them from a package that does not exist. */
-import type { AskedField, AlertPlace } from '@/lib/data/api/host'
+import type { AlertPlace, AskedField } from '@/lib/data/api/host'
 
 const field = (
   name: string,
