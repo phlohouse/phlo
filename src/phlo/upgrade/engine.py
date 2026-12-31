@@ -68,6 +68,9 @@ from phlo.yaml_reader import load_yaml
 
 SCHEMA_VERSION = 4
 UPGRADES_DIR = Path(".phlo") / "upgrades"
+# For a package that comes from GitHub, uv first asks GitHub's API for the newest commit. That
+# answer can be minutes old, and an upgrade would then miss what was just merged. Git is current.
+NEWEST_COMMIT_FROM_GIT = {"UV_NO_GITHUB_FAST_PATH": "1"}
 LOCK_NAME = "running.lock"
 _FIRST_WITH_DOMAINS = Version("0.21.0")
 PROJECT_FILES = ("pyproject.toml", "uv.lock")
@@ -149,7 +152,7 @@ def subprocess_runner(
     argv: Sequence[str], *, cwd: Path, timeout: float | None = None
 ) -> CommandResult:
     """Run ``argv`` without inheriting the driver's virtual environment."""
-    env = dict(os.environ)
+    env = os.environ | NEWEST_COMMIT_FROM_GIT
     env.pop("VIRTUAL_ENV", None)
     try:
         if steps.followed(argv):

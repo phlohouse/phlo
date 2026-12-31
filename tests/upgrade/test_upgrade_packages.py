@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from phlo.upgrade import packages
-from phlo.upgrade.engine import UpgradeError
+from phlo.upgrade.engine import UpgradeError, subprocess_runner
 from phlo.upgrade.overview import overview
 from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packages
 
@@ -174,3 +175,10 @@ def test_a_plan_from_before_a_change_is_refused(computer: Computer, notes: dict[
         upgrade_packages(computer.root, lambda _line: None, plan["token"])
     assert "phlo upgrade plan" in (failure.value.hint or "")
     assert (computer.root / "uv.lock").read_text() == OLD
+
+
+def test_uv_asks_git_for_the_newest_commit(tmp_path: Path) -> None:
+    """GitHub's API can name an older one for a while after a merge."""
+    asked = [sys.executable, "-c", "import os; print(os.environ['UV_NO_GITHUB_FAST_PATH'])"]
+    assert packages._finished(asked, tmp_path)[:2] == (0, "1\n")
+    assert subprocess_runner(asked, cwd=tmp_path).stdout == "1\n"
