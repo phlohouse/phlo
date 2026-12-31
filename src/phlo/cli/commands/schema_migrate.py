@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextvars import ContextVar
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -20,8 +20,6 @@ from pathlib import Path
 from typing import Any, cast
 
 import click
-from rich.console import Console
-from rich.table import Table
 
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.asset_roles import is_ingestion, is_transform, landed_tables
@@ -32,6 +30,7 @@ from phlo.capabilities.resolver import (
     resolve_capability,
 )
 from phlo.capabilities.specs import SchemaMigrationPlan, SchemaMigrationSpec
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
@@ -52,7 +51,6 @@ from phlo.schema_migration.planning import (
     SchemaMigrationPlanningError,
 )
 
-console = Console()
 logger = get_logger(__name__)
 
 # Set while one contract refresh runs: capabilities were discovered once at its
@@ -585,11 +583,11 @@ def diff(
     )
 
     if fmt == "json":
-        click.echo(json.dumps(asdict(migration_plan), indent=2))
+        show.raw(json.dumps(asdict(migration_plan), indent=2))
         return
 
     if not migration_plan.changes:
-        console.print(f"[green]No schema changes detected for {table_name}[/green]")
+        show.done(f"{table_name} matches its schema")
         return
 
     _render_plan(migration_plan)
@@ -634,19 +632,19 @@ def plan(
     )
 
     if fmt == "json":
-        click.echo(json.dumps(asdict(migration_plan), indent=2))
+        show.raw(json.dumps(asdict(migration_plan), indent=2))
         return
 
     if not migration_plan.changes:
-        console.print(f"[green]No migration needed for {table_name}[/green]")
+        show.done(f"{table_name} needs no migration")
         return
 
     _render_plan(migration_plan)
 
     if migration_plan.recommendations:
-        console.print("\n[bold]Recommendations:[/bold]")
-        for rec in migration_plan.recommendations:
-            console.print(f"  • {rec}")
+        show.line()
+        show.facts([("Advice", "\n".join(migration_plan.recommendations))])
+    show.what_next([(f"phlo migrate schema apply {table_name}", "change the table")])
 
 
 @schema_migrate_group.command(cls=PhloCommand)
@@ -707,9 +705,9 @@ def apply(
     payload = {"table_name": table_name, "plan": asdict(migration_plan)}
     if not migration_plan.changes:
         if output_json:
-            click.echo(json_envelope(data={**payload, "applied": False}, reason_code="no_changes"))
+            show.raw(json_envelope(data={**payload, "applied": False}, reason_code="no_changes"))
         else:
-            console.print(f"[green]No migration needed for {table_name}[/green]")
+            show.done(f"{table_name} needs no migration")
         return
 
     _ensure_plan_supported(migrator, migration_plan)
@@ -718,13 +716,13 @@ def apply(
 
     if dry_run:
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={**payload, "applied": False}, status="planned", reason_code="dry_run"
                 )
             )
         else:
-            console.print("\n[yellow]Dry run — no changes applied.[/yellow]")
+            show.answer("✓", "Nothing has changed", note="dry run")
         return
 
     if migration_plan.requires_approval:
@@ -742,15 +740,14 @@ def apply(
         logger.exception("schema_migrate_apply_failed", table_name=table_name)
         raise click.ClickException(f"Migration failed: {exc}") from exc
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={**payload, "applied": True, "result": result}, reason_code="migration_applied"
             )
         )
     else:
-        console.print("\n[green]Migration applied successfully.[/green]")
-        for key, value in result.items():
-            console.print(f"  {key}: {value}")
+        show.line()
+        show.done(f"Changed {table_name}")
 
 
 @schema_migrate_group.command()
@@ -775,33 +772,29 @@ def history(table_name: str, limit: int, fmt: str) -> None:
     except Exception as exc:
         if _is_missing_table_error(exc):
             raise _no_such_table(table_name) from exc
-        console.print(f"[red]Could not load schema history for {table_name}: {exc}[/red]")
-        sys.exit(1)
+        raise user_error(
+            f"the schema history of {table_name} could not be read", details={"Reason": exc}
+        ) from exc
 
     if fmt == "json":
-        click.echo(json.dumps(entries, indent=2, default=str))
+        show.raw(json.dumps(entries, indent=2, default=str))
         return
 
     if not entries:
-        console.print(f"[yellow]No schema history found for {table_name}[/yellow]")
+        show.line(f"{table_name} has no schema history.")
         return
 
-    table = Table(title=f"Schema History: {table_name}")
-    table.add_column("Snapshot", style="cyan")
-    table.add_column("Timestamp", style="green")
-    table.add_column("Summary", style="dim")
-
-    for entry in entries:
-        timestamp = entry.get("timestamp")
-        if timestamp is None:
-            timestamp = entry.get("timestamp_ms", "")
-        table.add_row(
-            str(entry.get("snapshot_id", "")),
-            str(timestamp),
-            str(entry.get("summary", "")),
-        )
-
-    console.print(table)
+    show.table(
+        ("Snapshot", "When", "Summary"),
+        [
+            (
+                str(entry.get("snapshot_id", "")),
+                _when(entry),
+                entry.get("summary", ""),
+            )
+            for entry in entries
+        ],
+    )
 
 
 @schema_migrate_group.command("export-contract")
@@ -837,8 +830,7 @@ def export_contract(
     except FileExistsError as exc:
         if output_json:
             raise user_error(str(exc), reason_code="file_exists") from exc
-        console.print(f"[red]{exc}[/red]")
-        sys.exit(1)
+        raise user_error(str(exc)) from exc
     except Exception as exc:
         if _is_missing_table_error(exc):
             raise _no_such_table(table_name) from exc
@@ -847,7 +839,7 @@ def export_contract(
     if output_json:
         echo_json({"table": table_name, "contract": str(destination)})
         return
-    console.print(f"[green]Exported contract:[/green] {destination}")
+    show.done(f"Wrote the contract of {table_name}", [("File", destination)])
 
 
 @schema_migrate_group.command("scaffold-yaml")
@@ -895,13 +887,12 @@ def scaffold_yaml(
     ) as exc:
         if output_json:
             raise user_error(str(exc), reason_code="scaffold_failed") from exc
-        console.print(f"[red]{exc}[/red]")
-        sys.exit(1)
+        raise user_error(str(exc)) from exc
 
     if output_json:
         echo_json({"table": table_name, "scaffold": str(destination)})
         return
-    console.print(f"[green]Generated migration scaffold:[/green] {destination}")
+    show.done(f"Wrote a migration for {table_name} to fill in", [("File", destination)])
 
 
 @schema_migrate_group.command("scaffold-yaml-recent")
@@ -926,11 +917,9 @@ def scaffold_yaml_recent(
 ) -> None:
     """Generate migration scaffold YAML files for recent .phlo/contracts additions."""
     if since_hours < 0:
-        console.print("[red]--since-hours must be >= 0[/red]")
-        sys.exit(1)
+        raise click.UsageError("--since-hours must be 0 or more.")
     if limit is not None and limit <= 0:
-        console.print("[red]--limit must be > 0[/red]")
-        sys.exit(1)
+        raise click.UsageError("--limit must be more than 0.")
 
     contract_paths = artifacts.list_recent_contract_paths(
         since_hours=since_hours,
@@ -940,10 +929,9 @@ def scaffold_yaml_recent(
         if output_json:
             echo_json({"scaffolds": [], "errors": []})
             return
-        console.print("[yellow]No recent contracts found in .phlo/contracts[/yellow]")
+        show.line("No recent contracts in .phlo/contracts.")
         return
 
-    generated_count = 0
     errors: list[str] = []
     scaffolds: list[dict[str, str]] = []
     for contract_path in contract_paths:
@@ -953,13 +941,7 @@ def scaffold_yaml_recent(
                 resolve_migrator=lambda: _resolve_migrator().provider,
                 force=force,
             )
-            generated_count += 1
             scaffolds.append({"scaffold": str(destination), "contract": str(contract_path)})
-            if not output_json:
-                console.print(
-                    f"[green]Generated migration scaffold:[/green] {destination} "
-                    f"(from {contract_path})"
-                )
         except (
             FileNotFoundError,
             ValueError,
@@ -970,21 +952,23 @@ def scaffold_yaml_recent(
         ) as exc:
             message = f"{contract_path}: {exc}"
             errors.append(message)
-            if not output_json:
-                console.print(f"[yellow]Skipping contract due to error:[/yellow] {message}")
 
     if output_json:
         echo_json({"scaffolds": scaffolds, "errors": errors})
         sys.exit(1 if errors else 0)
 
-    console.print(f"[green]Generated {generated_count} migration scaffolds.[/green]")
+    written = [(item["contract"], item["scaffold"]) for item in scaffolds]
+    if written:
+        show.table(("Contract", "Migration to fill in"), written)
+        show.line()
+    made = show.count(len(written), "migration")
     if errors:
-        console.print(
-            f"[red]Encountered {len(errors)} errors while scaffolding recent contracts.[/red]"
+        show.failed(
+            f"{show.count(len(errors), 'contract')} could not be used",
+            [("Wrote", made), ("Failed", "\n".join(errors))],
         )
-        for error in errors:
-            console.print(f"- {error}")
         sys.exit(1)
+    show.done(f"Wrote {made} to fill in")
 
 
 def _find_native_schema(table_name: str, schema_class: str | None) -> Any:
@@ -1002,7 +986,7 @@ def _find_native_schema(table_name: str, schema_class: str | None) -> Any:
         if short_name in candidates:
             return candidates[short_name]
 
-        console.print(f"[red]Schema class not found: {schema_class}[/red]")
+        show.warning(f"There is no schema class {schema_class}")
         return None
 
     return _discover_schema_for_table(table_name)
@@ -1016,33 +1000,33 @@ def _resolve_namespace_resolver() -> Any:
 
 
 def _render_plan(plan: Any) -> None:
-    """Render a SchemaMigrationPlan as a rich table."""
-    classification_colors = {
-        "safe": "green",
-        "warning": "yellow",
-        "breaking": "red",
-    }
-    color = classification_colors.get(plan.classification, "white")
+    """What a migration of a table would change."""
+    show.heading(plan.table_name, plan.classification)
+    show.line()
+    print_changes(plan.changes)
+    if plan.requires_approval:
+        show.line()
+        show.line("Something that reads the table can break, so this asks first.", symbol="!")
 
-    console.print(f"\n[bold]Migration Plan: {plan.table_name}[/bold]")
-    console.print(f"Classification: [{color}]{plan.classification}[/{color}]")
-    console.print(f"Requires approval: {'Yes' if plan.requires_approval else 'No'}\n")
 
-    table = Table()
-    table.add_column("Field", style="cyan")
-    table.add_column("Change", style="magenta")
-    table.add_column("Old", style="dim")
-    table.add_column("New", style="dim")
-    table.add_column("Classification")
+def _when(entry: dict[str, Any]) -> str:
+    """When a version of a table came, which some stores give in milliseconds."""
+    took = entry.get("timestamp_ms")
+    return show.minute(entry.get("timestamp") or (None if took is None else int(took) / 1000))
 
-    for change in plan.changes:
-        c_color = classification_colors.get(change.classification, "white")
-        table.add_row(
-            change.field_name,
-            change.change_type,
-            change.old_value or "",
-            change.new_value or "",
-            f"[{c_color}]{change.classification}[/{c_color}]",
-        )
 
-    console.print(table)
+def print_changes(changes: Sequence[Any]) -> None:
+    """Each changed column of a table, with what it was and what it becomes."""
+    show.table(
+        ("Column", "Change", "Now", "After", "Effect"),
+        [
+            (
+                change.field_name,
+                change.change_type,
+                change.old_value,
+                change.new_value,
+                change.classification,
+            )
+            for change in changes
+        ],
+    )

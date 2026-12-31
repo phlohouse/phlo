@@ -77,7 +77,7 @@ def test_remove_forgets_the_enabled_service_no_package_provides(
     assert regenerated == []
     result = CliRunner().invoke(remove_module.remove_cmd, ["retired", "--keep-running", "--yes"])
     assert result.exit_code == 0, result.output
-    assert "Removed retired from phlo.yaml." in result.output
+    assert "✓ Removed retired from phlo.yaml" in result.output
     services = yaml.safe_load(config_file.read_text())["services"]
     assert "retired" not in services.get("enabled", [])
     assert "retired" not in services.get("disabled", [])

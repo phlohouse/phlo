@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import command_failed_error, echo_json, json_option
 from phlo.logging import get_logger
@@ -117,10 +118,15 @@ def run_command(
     # Sling downloads its program when it is first imported, so everything else is settled by now.
     from phlo_sling.runtime import run_sling, sling_module
 
-    click.echo(doing, err=True)
+    show.note(doing, err=True)
     rows = run_sling(sling_module().Sling(**arguments))
     if output_json:
         echo_json({**answer, "rows": rows or 0})
+        return
+    show.done(
+        f"Loaded {replication or answer['object']}",
+        [("Rows", rows), ("From", source), ("To", target), ("Mode", answer.get("mode"))],
+    )
 
 
 @sling_group.command("connections")
@@ -142,29 +148,36 @@ def conns_command(auto: bool, output_json: bool) -> None:
 
         connections = resolve_phlo_connections()
         if connections:
-            click.echo("Auto-discovered connections:")
-            for name, config in connections.items():
-                conn_type = config.get("type", "unknown")
-                host = config.get("host") or config.get("endpoint", "")
-                click.echo(f"  {name}: {conn_type} ({host})")
-        else:
-            click.echo("No auto-discovered connections found.")
+            show.heading("Of the project's services")
+            show.table(
+                ("Connection", "Kind", "Address"),
+                [
+                    (
+                        name,
+                        config.get("type", "unknown"),
+                        config.get("host") or config.get("endpoint"),
+                    )
+                    for name, config in connections.items()
+                ],
+            )
+            show.line()
 
         from phlo_sling.connections import project_connection_names
 
         declared = sorted(project_connection_names())
         if declared:
-            click.echo("\nConnections in phlo.yaml (check them with `phlo connections list`):")
+            show.heading("In phlo.yaml", "phlo connections list checks them")
             for name in declared:
-                click.echo(f"  {name}")
+                show.line(name)
+            show.line()
 
-    click.echo("\nSling native connections:")
+    show.heading("Sling's own")
     try:
         result = _run_sling_cli_command(["conns", "list"])
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)
     except Exception as exc:
         logger.warning("sling_native_connections_list_failed", error=str(exc), exc_info=True)
-        click.echo("  Native Sling connections unavailable. Run: sling conns list")
+        show.warning("Sling did not list its own connections: sling conns list says why")
 
 
 def _connections_result(auto: bool) -> dict[str, Any]:
@@ -222,11 +235,11 @@ def discover_command(connection: str, schema: str | None, output_format: str) ->
 
         result = _run_sling_cli_command(command)
         if output_format == "json":
-            click.echo(json.dumps(_parse_discovery_output(result.stdout), indent=2))
+            show.raw(json.dumps(_parse_discovery_output(result.stdout), indent=2))
             return
 
-        click.echo(f"Streams from {connection}:")
-        click.echo(result.stdout, nl=False)
+        show.heading(f"Streams of {connection}")
+        show.raw(result.stdout, nl=False)
     except Exception as exc:
         logger.error(
             "sling_discovery_failed",

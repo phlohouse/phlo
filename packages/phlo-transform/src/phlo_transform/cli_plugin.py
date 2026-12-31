@@ -14,6 +14,7 @@ from pathlib import Path
 
 import click
 from phlo.ai_functions.in_models import ModelTexts, engine_reader
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.cli.starts_runs import starts_runs
@@ -124,15 +125,15 @@ def _forward(
         if invocation.stdout:
             said.append(invocation.stdout.rstrip())
             if not as_json:
-                click.echo(said[-1])
+                show.raw(said[-1])
         if invocation.stderr:
-            click.echo(invocation.stderr.rstrip(), err=True)
+            show.raw(invocation.stderr.rstrip(), err=True)
         if not invocation.ok:
             break
     if as_json and len(said) > 1:
-        click.echo(json.dumps(one_report([json.loads(report) for report in said]), indent=2))
+        show.raw(json.dumps(one_report([json.loads(report) for report in said]), indent=2))
     elif as_json and said:
-        click.echo(said[0])
+        show.raw(said[0])
     if not invocation.ok:
         raise SystemExit(invocation.returncode)
 
@@ -191,7 +192,7 @@ def _with_answers(
 
 
 def _say(words: str) -> None:
-    click.echo(words, err=True)
+    show.meanwhile(words)
 
 
 @click.group("transform")
@@ -223,9 +224,7 @@ def install_cmd(output_json: bool, from_source: bool, force: bool) -> None:
     if output_json:
         echo_json({"binary": str(binary), "version": reported or None})
         return
-    click.echo(f"Installed {binary}")
-    if reported:
-        click.echo(reported)
+    show.done("Installed the phlo-transform engine", [("File", binary), ("Version", reported)])
 
 
 @transform_group.command("check")
@@ -423,11 +422,11 @@ def contract_cmd(output_json: bool, model: str, dry_run: bool) -> None:
     if output_json:
         echo_json({"model": found.name, "columns": columns, "written": str(path) if path else None})
         return
-    click.echo(text)
+    show.raw(text)
     if untyped := [name for name, kind in columns.items() if kind is None]:
-        click.echo(f"No type is known for: {', '.join(untyped)}. Only the name is promised.")
+        show.warning(f"No type is known for {show.names(untyped)}. Only the name is promised.")
     if path:
-        click.echo(f"Written to {path}")
+        show.done(f"Wrote the contract of {found.name}", [("File", path)])
 
 
 @transform_group.command("lineage")
@@ -500,9 +499,9 @@ def translate_cmd(
         verify=verify,
         as_json=as_json,
     )
-    click.echo(invocation.stdout.rstrip())
+    show.raw(invocation.stdout.rstrip())
     if invocation.stderr:
-        click.echo(invocation.stderr.rstrip(), err=True)
+        show.raw(invocation.stderr.rstrip(), err=True)
     if not invocation.ok:
         raise SystemExit(invocation.returncode)
 
@@ -522,7 +521,7 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
         if output_json:
             echo_json({"provider": None})
         else:
-            click.echo("Transformation provider follows install defaults.")
+            show.done("What is installed decides again which tool runs the models")
         return
 
     from phlo.plugins.discovery import discover_plugins, get_global_registry
@@ -543,11 +542,10 @@ def use_cmd(output_json: bool, provider: str | None, unset: bool) -> None:
     if output_json:
         echo_json({"provider": canonical, "written": str(path)})
         return
-    click.echo(f"Active transformation provider: {canonical}")
-    click.echo(f"Wrote {path}")
-    click.echo(
-        "If the project's services are running, restart them for scheduled runs to use it: "
-        "phlo services restart"
+    show.done(
+        f"{canonical} runs the models now",
+        [("File", path)],
+        next=[("phlo services restart", "have services that run use it for scheduled runs")],
     )
 
 
@@ -597,11 +595,17 @@ def status_cmd(as_json: bool) -> None:
         "tests": len(workspace.tests) if workspace else 0,
     }
     if as_json:
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        show.raw(json.dumps(payload, indent=2, sort_keys=True))
         return
-    for label, value in payload.items():
-        text = ", ".join(value) if isinstance(value, list) else value
-        click.echo(f"{label}: {'-' if text in (None, '') else text}")
+    show.facts(
+        [
+            (
+                label.replace("_", " ").capitalize(),
+                ", ".join(value) if isinstance(value, list) else "-" if value is None else value,
+            )
+            for label, value in payload.items()
+        ]
+    )
 
 
 def _selection_args(

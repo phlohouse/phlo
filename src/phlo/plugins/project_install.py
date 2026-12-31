@@ -34,6 +34,7 @@ from pathlib import Path
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
+from phlo.hostjobs import steps
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -201,7 +202,12 @@ def _add_to_project(
         if lock not in saved:
             lock.unlink(missing_ok=True)
         raise
-    subprocess.run([uv, "sync", "--inexact"], cwd=root, check=True)
+    result = subprocess.run([uv, "sync", "--inexact"], cwd=root, capture_output=True, text=True)
+    steps.say(result.stderr)
+    if result.returncode != 0:
+        raise PluginInstallError(
+            f"uv could not install {', '.join(packages)}: {_end_of(result.stderr)}"
+        )
 
 
 def _resolve(

@@ -14,6 +14,7 @@ from phlo.cli.commands.services import add, change_plan, first_start, processes,
 from phlo.cli.commands.services.add import add_cmd
 from phlo.cli.commands.services.remove import remove_cmd
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.wap_offer import WAP_COMMAND
 
 Shown = Callable[..., str]
 
@@ -154,10 +155,12 @@ def test_what_adding_would_change(told: Shown) -> None:
         told(add_cmd, "--check", "charts")
         == """\
 [0]
-Prepares with: charts-setup
-Starts: charts, metrics
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Prepares with   charts-setup
+  Starts          charts, metrics
+  Changes         phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
@@ -177,28 +180,33 @@ data.starts = [{"description": "Pictures of the numbers", "name": "charts"}, {"d
         told(add_cmd, "--check", "door")
         == """\
 [0]
-Starts: door
-Changes: phlo.yaml
-door waits for DOOR_ISSUER: Who knows the people
-Nothing was changed.
+What would change
+  Starts    door
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
+! ! door waits for DOOR_ISSUER: Who knows the people
 """
     )
     assert (
         told(add_cmd, "--check", "db")
         == """\
 [0]
-Nothing would change.
-Nothing was changed.
+Nothing would change
+
+Nothing was changed: this only looked.
 """
     )
     assert (
         told(add_cmd, "--check", "watch")
         == """\
 [0]
-Prepares with: charts-setup
-Starts: charts, metrics
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Prepares with   charts-setup
+  Starts          charts, metrics
+  Changes         phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
 
@@ -208,11 +216,10 @@ def test_add(told: Shown) -> None:
         told(add_cmd, "charts")
         == """\
 [0]
-Updated: phlo.yaml
-Added services: charts
+Adding charts
+✓ charts is running
 
-Starting newly-added services...
-Services added and started.
+  phlo services stop   stop the services again
 > compose up --quiet-pull -d --no-deps charts-setup charts metrics
 > ('post_start', ['charts-setup', 'charts', 'metrics'])
 name: shop
@@ -237,11 +244,6 @@ data.enabled = ["charts"]
 data.installed_packages = false
 data.services = ["charts"]
 data.started = true
-! Updated: phlo.yaml
-! Added services: charts
-!
-! Starting newly-added services...
-! Services added and started.
 > compose up --quiet-pull -d --no-deps charts-setup charts metrics
 > ('post_start', ['charts-setup', 'charts', 'metrics'])
 name: shop
@@ -260,11 +262,10 @@ def test_add_a_profile_by_its_name(told: Shown) -> None:
         told(add_cmd, "watch")
         == """\
 [0]
-Updated: phlo.yaml
-Added profiles: watch
+Adding watch
+✓ metrics and charts are running
 
-Starting newly-added services...
-Services added and started.
+  phlo services stop   stop the services again
 > compose --profile watch up --quiet-pull -d --no-deps charts-setup charts metrics
 > ('post_start', ['charts-setup', 'charts', 'metrics'])
 name: shop
@@ -284,8 +285,10 @@ def test_add_without_starting(told: Shown) -> None:
         told(add_cmd, "--profile", "watch", "--no-start")
         == """\
 [0]
-Updated: phlo.yaml
-Added profiles: watch
+Adding watch
+✓ metrics and charts are in the project, and not started
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -300,9 +303,10 @@ services:
         told(add_cmd, "--service", "paging, db", "--service", "charts", "--no-start")
         == """\
 [0]
-Updated: phlo.yaml
-Updated: .phlo/docker-compose.yml
-Added services: paging, db, charts
+Adding paging, db and charts
+✓ paging, db and charts are in the project, and not started
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -321,13 +325,12 @@ def test_add_what_waits_for_a_setting(told: Shown) -> None:
         told(add_cmd, "door")
         == """\
 [0]
-Updated: phlo.yaml
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Added services: door
+Adding door
+✓ door is in the project, and not started
 
-door was added but not started until it is configured: set DOOR_ISSUER in .phlo/.env (or phlo.yaml env:).
-Then run `phlo services start`.
+  Waits   door does not start until it is configured: set DOOR_ISSUER in .phlo/.env (or phlo.yaml env:)
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -341,13 +344,12 @@ services:
         told(add_cmd, "door", "--service", "metrics")
         == """\
 [0]
-Updated: phlo.yaml
-Added services: door, metrics
+Adding door and metrics
+✓ door and metrics are running
 
-door was added but not started until it is configured: set DOOR_ISSUER in .phlo/.env (or phlo.yaml env:).
-Then run `phlo services start`.
-Starting newly-added services...
-Services added and started.
+  Waits   door does not start until it is configured: set DOOR_ISSUER in .phlo/.env (or phlo.yaml env:)
+
+  phlo services stop   stop the services again
 > compose up --quiet-pull -d --no-deps metrics
 > ('post_start', ['metrics'])
 name: shop
@@ -367,10 +369,12 @@ def test_add_what_runs_elsewhere(told: Shown) -> None:
         told(add_cmd, "bucket")
         == """\
 [0]
-Updated: phlo.yaml
-Added services: bucket
-bucket runs outside the stack and renders no container. To use it, set 'object_store:' with 'provider: bucket' in phlo.yaml.
+Adding bucket
+✓ bucket is in the project, and not started
 
+  To use it   it runs outside this lakehouse: set 'object_store:' with 'provider: bucket' in phlo.yaml
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -387,6 +391,7 @@ def test_add_nothing_known(told: Shown) -> None:
         told(add_cmd)
         == """\
 [1]
+Adding services
 ! Error: Specify a service name, --service, or --profile.
 """
     )
@@ -394,6 +399,7 @@ def test_add_nothing_known(told: Shown) -> None:
         told(add_cmd, "nobody")
         == """\
 [1]
+Adding nobody
 ! Error: Unknown service name(s): nobody
 """
     )
@@ -401,6 +407,7 @@ def test_add_nothing_known(told: Shown) -> None:
         told(add_cmd, "--profile", "nobody")
         == """\
 [1]
+Adding nobody
 ! Error: Invalid profile: nobody. Valid profile options: watch
 """
     )
@@ -419,17 +426,20 @@ def test_a_port_that_another_program_uses(told: Shown, lake: SimpleNamespace) ->
         told(add_cmd, "--check", "charts")
         == """\
 [0]
-Prepares with: charts-setup
-Starts: charts, metrics
-Changes: phlo.yaml
-charts needs port 3999, which another program uses.
-Nothing was changed.
+What would change
+  Prepares with   charts-setup
+  Starts          charts, metrics
+  Changes         phlo.yaml
+
+Nothing was changed: this only looked.
+! ! charts needs port 3999, which another program uses.
 """
     )
     assert (
         told(add_cmd, "charts")
         == """\
 [1]
+Adding charts
 ! Error: charts needs port 3999, which another program on this computer uses. Nothing was changed.
 !
 ! Run: phlo services ports
@@ -439,8 +449,10 @@ Nothing was changed.
         told(add_cmd, "charts", "--no-start")
         == """\
 [0]
-Updated: phlo.yaml
-Added services: charts
+Adding charts
+✓ charts is in the project, and not started
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -458,13 +470,13 @@ def test_add_what_does_not_start(told: Shown, lake: SimpleNamespace) -> None:
         told(add_cmd, "charts")
         == """\
 [1]
-Updated: phlo.yaml
-Added services: charts
-
-Starting newly-added services...
-Putting the project back as it was...
+Adding charts
+  ✗ Start the services
+!
 ! Error: charts-setup, charts, metrics did not start. This failed: compose up --quiet-pull -d --no-deps charts-setup charts metrics
-! The project is as it was before.
+!
+!
+! Nothing in the project was changed.
 > compose up --quiet-pull -d --no-deps charts-setup charts metrics
 > compose --profile watch rm --stop --force charts-setup charts metrics
 """
@@ -476,10 +488,12 @@ def test_add_again_what_was_removed(told: Shown, watched: SimpleNamespace) -> No
         told(remove_cmd, "metrics", "--yes", "--keep-running")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Removed metrics, charts, paging from phlo.yaml.
-! This removes metrics, charts, paging from phlo.yaml. Data volumes are kept.
+Removing metrics
+✓ Removed metrics, charts and paging
+
+  Data   kept
+
+  phlo services add metrics   put it back
 name: shop
 
 services:
@@ -495,11 +509,12 @@ services:
         told(add_cmd, "paging", "--no-start")
         == """\
 [0]
-Updated: phlo.yaml
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Added services: paging
-On again, because they are needed: charts, metrics
+Adding paging
+✓ paging is in the project, and not started
+
+  On again   charts, metrics, which it needs
+
+  phlo services start   start it
 name: shop
 
 services:
@@ -516,9 +531,11 @@ def test_what_removing_would_change(told: Shown, watched: SimpleNamespace) -> No
         told(remove_cmd, "--check", "charts")
         == """\
 [0]
-Stops: charts, metrics, paging
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Stops     charts, metrics, paging
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
@@ -537,18 +554,22 @@ data.stops = [{"description": "Pictures of the numbers", "name": "charts"}, {"de
         told(remove_cmd, "--check", "paging")
         == """\
 [0]
-Stops: paging
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Stops     paging
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
         told(remove_cmd, "--check", "watch")
         == """\
 [0]
-Stops: charts, metrics, paging
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Stops     charts, metrics, paging
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
 
@@ -558,11 +579,12 @@ def test_remove(told: Shown, watched: SimpleNamespace) -> None:
         told(remove_cmd, "charts", "--yes")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Removed charts, paging from phlo.yaml.
-! This removes charts, paging from phlo.yaml and stops charts, metrics, paging. Data volumes are kept.
-! Stopping charts, metrics, paging...
+Removing charts
+✓ Removed charts and paging
+
+  Data   kept
+
+  phlo services add charts   put it back
 > compose rm --stop --force charts paging charts-setup metrics
 name: shop
 
@@ -583,12 +605,9 @@ def test_remove_as_json(told: Shown, watched: SimpleNamespace) -> None:
 [0]
 reason_code = null
 status = "success"
-data.message = "Removed paging from phlo.yaml."
+data.message = "Removed paging"
 data.removed = ["paging"]
 data.stopped = true
-! This removes paging from phlo.yaml and stops paging. Data volumes are kept.
-! Stopping paging...
-! Updated: .phlo/docker-compose.yml
 > compose rm --stop --force paging
 name: shop
 
@@ -607,10 +626,12 @@ def test_remove_a_profile_and_leave_it_running(told: Shown, watched: SimpleNames
         told(remove_cmd, "watch", "--yes", "--keep-running")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Removed charts, metrics, paging from phlo.yaml.
-! This removes charts, metrics, paging from phlo.yaml. Data volumes are kept.
+Removing watch
+✓ Removed charts, metrics and paging
+
+  Data   kept
+
+  phlo services add watch   put it back
 name: shop
 
 services:
@@ -630,12 +651,14 @@ def test_remove_what_does_not_stop(told: Shown, watched: SimpleNamespace) -> Non
         told(remove_cmd, "charts", "--yes")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Updated: .phlo/.env
-Removed charts, paging from phlo.yaml.
-! This removes charts, paging from phlo.yaml and stops charts, metrics, paging. Data volumes are kept.
-! Stopping charts, metrics, paging...
-! Warning: Could not stop charts, metrics, paging.
+Removing charts
+
+✓ Removed charts and paging
+
+  Data   kept
+
+  phlo services add charts   put it back
+! ! Could not stop charts, metrics, paging.
 > compose rm --stop --force charts paging charts-setup metrics
 name: shop
 
@@ -656,10 +679,12 @@ def test_remove_what_runs_beside_the_containers(told: Shown, watched: SimpleName
         told(remove_cmd, "paging", "--yes")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Removed paging from phlo.yaml.
-! This removes paging from phlo.yaml. Data volumes are kept.
-! Stopping paging...
+Removing paging
+✓ Removed paging
+
+  Data   kept
+
+  phlo services add paging   put it back
 > compose rm --stop --force paging
 > stop processes ['paging']
 name: shop
@@ -679,7 +704,7 @@ def test_remove_without_an_answer(told: Shown, watched: SimpleNamespace) -> None
         told(remove_cmd, "charts")
         == """\
 [2]
-! This removes charts, paging from phlo.yaml and stops charts, metrics, paging. Data volumes are kept.
+! This removes charts and paging from phlo.yaml and stops charts, metrics, paging. Data volumes are kept.
 ! Error: Confirmation required
 !
 ! Review what it will change, then pass --yes to approve it.
@@ -728,8 +753,10 @@ def test_remove_what_no_package_has_any_more(told: Shown) -> None:
         told(remove_cmd, "nobody", "--check")
         == """\
 [0]
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
@@ -746,8 +773,7 @@ Nothing was changed.
         told(remove_cmd, "nobody", "--yes")
         == """\
 [0]
-Removed nobody from phlo.yaml.
-! This removes nobody from phlo.yaml; no installed package provides it any more.
+✓ Removed nobody from phlo.yaml
 name: shop
 
 services:
@@ -766,10 +792,9 @@ def test_remove_as_json_what_no_package_has_any_more(told: Shown) -> None:
 [0]
 reason_code = null
 status = "success"
-data.message = "Removed nobody from phlo.yaml."
+data.message = "Removed nobody from phlo.yaml"
 data.removed = ["nobody"]
 data.uninstalled = true
-! This removes nobody from phlo.yaml; no installed package provides it any more.
 name: shop
 
 services:
@@ -787,6 +812,7 @@ def test_without_a_project(told: Shown) -> None:
         told(add_cmd, "charts")
         == """\
 [1]
+Adding charts
 ! Error: .phlo directory not found.
 !
 ! Run: phlo services init
@@ -810,22 +836,22 @@ def test_what_runs_restarts_with_its_new_settings(told: Shown, lake: SimpleNames
         told(add_cmd, "feed", "--check")
         == """\
 [0]
-Starts: feed
-Restarts: db
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Starts     feed
+  Restarts   db
+  Changes    phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
         told(add_cmd, "feed")
         == """\
 [0]
-Updated: phlo.yaml
-Updated: .phlo/docker-compose.yml
-Added services: feed
+Adding feed
+✓ feed is running
 
-Starting newly-added services...
-Services added and started.
+  phlo services stop   stop the services again
 > compose up --quiet-pull -d --no-deps feed
 > compose up -d --no-deps db
 > ('post_start', ['feed'])
@@ -843,10 +869,12 @@ services:
         told(remove_cmd, "feed", "--yes")
         == """\
 [0]
-Updated: .phlo/docker-compose.yml
-Removed feed from phlo.yaml.
-! This removes feed from phlo.yaml and stops feed. Data volumes are kept.
-! Stopping feed...
+Removing feed
+✓ Removed feed
+
+  Data   kept
+
+  phlo services add feed   put it back
 > compose rm --stop --force feed
 > compose up -d --no-deps db
 name: shop
@@ -866,14 +894,13 @@ def test_what_runs_gets_its_old_settings_back(told: Shown, lake: SimpleNamespace
         told(add_cmd, "feed")
         == """\
 [1]
-Updated: phlo.yaml
-Updated: .phlo/docker-compose.yml
-Added services: feed
-
-Starting newly-added services...
-Putting the project back as it was...
+Adding feed
+  ✗ Start the services
+!
 ! Error: feed did not start. This failed: compose up --quiet-pull -d --no-deps feed
-! The project is as it was before.
+!
+!
+! Nothing in the project was changed.
 > compose up --quiet-pull -d --no-deps feed
 > compose rm --stop --force feed
 > compose up -d --no-deps db
@@ -886,6 +913,7 @@ def test_nothing_to_add(told: Shown) -> None:
         told(add_cmd, "--service", " , ")
         == """\
 [1]
+Adding services
 ! Error: Specify a service name, --service, or --profile.
 """
     )
@@ -895,6 +923,5 @@ def test_wap_is_offered_with_a_catalogue(
     told: Shown, lake: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("phlo.wap_offer.offered_by", lambda _root: "metrics")
-    monkeypatch.setattr("phlo.wap_offer.WAP_OFFER", "Check first, then publish.")
-    assert "\n\nCheck first, then publish.\n" in told(add_cmd, "metrics", "--no-start")
-    assert "Check first" not in told(add_cmd, "charts", "--no-start")
+    assert f"  {WAP_COMMAND} " in told(add_cmd, "metrics", "--no-start")
+    assert WAP_COMMAND not in told(add_cmd, "charts", "--no-start")

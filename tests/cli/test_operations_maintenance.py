@@ -275,14 +275,14 @@ def test_plan_defaults_to_human_summary_and_supports_envelope(provider):
     args = ["plan", "--operation", "compact", "--table", "lake.orders"]
     human = CliRunner().invoke(maintenance_group, args)
     assert human.exit_code == 0, human.output
-    assert "Maintenance plan: compact on lake.orders" in human.output
-    assert "No changes applied" in human.output
+    assert "✓ Planned compact on lake.orders" in human.output
+    assert "Nothing has changed yet" in human.output
     machine = CliRunner().invoke(maintenance_group, [*args, "--json"])
     assert machine.exit_code == 0, machine.output
     payload = json.loads(machine.stdout)
     assert payload["status"] == "planned"
     assert payload["data"]["provider_token"] == "plan-tok-1"
-    assert "Expires at: " in human.output
+    assert "  Expires " in human.output
 
 
 @pytest.mark.parametrize("status", ["blocked", "failed"])
@@ -326,7 +326,7 @@ def test_apply_rejected_provider_result_is_failure(provider, tmp_path, status, o
     elif output_args:
         assert json.loads(result.stdout) == evidence.to_dict()
     else:
-        assert status in result.stdout
+        assert f": {status}\n" in result.stderr
     entry = json.loads(next(journal_dir.glob("*.json")).read_text())
     assert entry["state"] == "failed"
     assert entry["result"] == evidence.to_dict()
@@ -623,8 +623,8 @@ def test_a_short_retention_window_is_planned_with_a_warning(provider, monkeypatc
     )
 
     assert result.exit_code == 0, result.output
-    assert "Warning: retention of 24h is shorter than the recommended 168h" in result.stderr
-    assert "Confirmation token: " in result.output
+    assert "! Retention of 24h is shorter than the recommended 168h" in result.stderr
+    assert "  Token " in result.output
     assert "plan-tok-2" not in result.output
 
 

@@ -7,6 +7,7 @@ Every command signs in with the project secrets ``AIRBYTE_CLIENT_ID`` and
 from __future__ import annotations
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 
 from phlo_airbyte.authorization import get_adapter
@@ -25,7 +26,7 @@ def airbyte_group(ctx: click.Context, airbyte_args: tuple[str, ...]) -> None:
     """
     args = list(airbyte_args)
     if not args or args[0] in {"-h", "--help", "help"}:
-        click.echo(ctx.get_help())
+        show.raw(ctx.get_help())
         return
     command = args.pop(0)
     if command == "status":
@@ -39,8 +40,7 @@ def airbyte_group(ctx: click.Context, airbyte_args: tuple[str, ...]) -> None:
             raise click.ClickException("sync requires a connection id")
         _sync(args[0])
         return
-    click.echo(f"Unknown airbyte command: {command}", err=True)
-    ctx.exit(2)
+    raise click.UsageError(f"There is no command {command!r} here.", ctx=ctx)
 
 
 def _client():
@@ -60,7 +60,7 @@ def _status() -> None:
         raise click.ClickException(
             f"Airbyte at {url} answers but refused to sign in: {exc}"
         ) from exc
-    click.echo(f"Airbyte health: ok ({url}, signed in)")
+    show.answer("✓", "Airbyte answers, and phlo can sign in", [("Address", url)])
 
 
 def _connections() -> None:
@@ -68,11 +68,14 @@ def _connections() -> None:
         connections = _client().list_connections()
     except Exception as exc:
         raise click.ClickException(f"Could not list Airbyte connections: {exc}") from exc
-    for connection in connections:
-        click.echo(
-            f"  - {connection.get('connectionId', '?')}: {connection.get('name', '')} "
-            f"({connection.get('status', 'unknown')})"
-        )
+    show.table(
+        ("Connection", "Name", "State"),
+        [
+            (item.get("connectionId", "?"), item.get("name"), item.get("status", "unknown"))
+            for item in connections
+        ],
+        empty="Airbyte has no connections yet.",
+    )
 
 
 def _sync(connection_id: str) -> None:
@@ -81,6 +84,11 @@ def _sync(connection_id: str) -> None:
         evidence = _client().run_sync(connection_id)
     except Exception as exc:
         raise click.ClickException(f"Airbyte sync failed: {exc}") from exc
-    click.echo(
-        f"Sync {evidence['job_id']}: {evidence['status']} ({evidence.get('rows_synced')} rows)"
+    show.done(
+        f"Synced {connection_id}",
+        [
+            ("Rows", evidence.get("rows_synced")),
+            ("State", evidence["status"]),
+            ("Job", evidence["job_id"]),
+        ],
     )

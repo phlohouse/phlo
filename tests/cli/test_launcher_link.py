@@ -9,6 +9,7 @@ import sys
 import textwrap
 import threading
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -87,3 +88,61 @@ def test_a_linked_command_that_finishes_returns_like_subprocess_run():
     result = run_linked([sys.executable, "-c", "print('done')"], stdout=subprocess.PIPE, text=True)
     assert result.returncode == 0
     assert result.stdout.strip() == "done"
+
+
+def test_the_terminal_is_passed_on_only_when_both_streams_reach_it(monkeypatch) -> None:
+    from phlo.cli import launcher_link
+
+    monkeypatch.setenv("TERM", "xterm")
+    monkeypatch.setenv("COLUMNS", "90")
+    monkeypatch.setenv("LINES", "30")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.setattr(launcher_link.sys, "stdout", SimpleNamespace(isatty=lambda: True))
+    monkeypatch.setattr(launcher_link.sys, "stderr", SimpleNamespace(isatty=lambda: False))
+    assert launcher_link.terminal_exec_args() == []
+    monkeypatch.setattr(launcher_link.sys, "stderr", SimpleNamespace(isatty=lambda: True))
+    assert launcher_link.terminal_exec_args() == [
+        "-e",
+        "PHLO_LAUNCHER_TERMINAL=90x30",
+        "-e",
+        "TERM=xterm",
+    ]
+
+
+def test_a_forwarded_command_prints_as_the_terminal_shows_it() -> None:
+    """One stream, in order, with colour: the failed step comes before the reason."""
+    script = (
+        "import click, time\n"
+        "from phlo.cli import show\n"
+        "from phlo.cli.main import cli\n"
+        "from phlo.hostjobs import steps\n"
+        "@cli.command('forwarded')\n"
+        "def forwarded():\n"
+        "    with show.working('Working'):\n"
+        "        steps.step('Load it')\n"
+        "        time.sleep(0.3)\n"
+        "        raise click.ClickException('the file is empty')\n"
+        "cli()\n"
+    )
+
+    def said(**environment: str) -> tuple[str, str]:
+        done = subprocess.run(
+            [sys.executable, "-c", script, "forwarded"],
+            capture_output=True,
+            text=True,
+            env={
+                **{k: v for k, v in os.environ.items() if k != "CI"},
+                "TERM": "xterm",
+                **environment,
+            },
+        )
+        return done.stdout, done.stderr
+
+    apart, errors = said()
+    assert "\x1b" not in apart + errors
+    assert "The file is empty" in errors
+    together, errors = said(PHLO_LAUNCHER_TERMINAL="90x30")
+    assert errors == ""
+    assert "\x1b[31m✗\x1b[0m Load it" in together
+    assert together.index("Load it") < together.index("The file is empty")

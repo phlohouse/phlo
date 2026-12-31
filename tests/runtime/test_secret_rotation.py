@@ -429,7 +429,7 @@ def test_cli_dry_run_and_refusal_of_a_named_secret(root, monkeypatch):
     assert dry.exit_code == 0, dry.output
     assert "PW: changed in db, then services restarted with it" in dry.output
     assert "HASH: not rotated: rows would stop joining" in dry.output
-    assert "Dry run: nothing changed." in dry.output
+    assert "Nothing changed: this only looked." in dry.output
     assert store.read_project_secrets(root / ".phlo") == {"PW": "a", "HASH": "b"}
 
     refused = runner.invoke(secrets_group, ["rotate", "HASH", "--yes"])

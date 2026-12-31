@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 import sys
 
-import click
+from phlo.cli import show
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError
 
 from phlo_dbos.store import Store
@@ -16,7 +16,7 @@ def _could_not_load(store: Store, launch_id: str, job: str, error: Exception) ->
     from phlo_dbos import reporting
 
     message = f"The pipelines could not be loaded: {error}"
-    click.echo(f"[{job}] {message}", err=True)
+    show.raw(f"[{job}] {message}", err=True)
     reporting.launch_given_up(store, launch_id, message)
     return 1
 
@@ -33,7 +33,7 @@ def main(argv: list[str]) -> int:
         store = engine.open_store()
     except (PhloConfigError, PhloInfrastructureError) as error:
         # Still recorded as waiting, so the worker tries it again.
-        click.echo(str(error), err=True)
+        show.raw(str(error), err=True)
         return engine.EXIT_INTERRUPTED
     locks = engine.open_locks(store, on_lost=engine.database_lost)
     try:
@@ -57,11 +57,11 @@ def main(argv: list[str]) -> int:
                     store=store,
                     locks=locks,
                     starts=starts,
-                    emit=LaunchPrinter(lambda line: click.echo(line), prefix=f"[{job}] "),
+                    emit=LaunchPrinter(lambda line: show.raw(line), prefix=f"[{job}] "),
                 )
         return 0 if state == "success" else 1
     except engine.LaunchBusy as busy:
-        click.echo(str(busy), err=True)
+        show.raw(str(busy), err=True)
         return 0
     finally:
         with contextlib.suppress(Exception):

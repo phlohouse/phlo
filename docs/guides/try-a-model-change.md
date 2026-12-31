@@ -18,20 +18,14 @@ uv run phlo try run orders_clean
 ```
 
 ```text
-Trying orders_clean and 2 models downstream
-Live tables are not changed by this run.
+  ✓ orders_clean    0.8 s
+  ✓ daily_revenue   0.7 s
+  ✓ country_totals  1.0 s
 
-  orders_clean     ok   0.8s
-  daily_revenue    ok   0.7s
-  country_totals   ok   1.0s
-  Built for 2026-12-21
-
-Compared with live
-
-  Table                Rows before   Rows after   Added   Removed   Changed
-  raw.orders_clean           4,500        4,320       0       180         0
-  raw.daily_revenue             80           80       0         0        75
-  raw.country_totals             4            4       0         0         4
+Table               Rows before  Rows after  Added  Removed  Changed
+raw.orders_clean          4,500       4,320      0      180        0
+raw.daily_revenue            80          80      0        0       75
+raw.country_totals            4           4      0        0        4
 
   raw.country_totals, matched on country
     revenue   4 of 4 rows changed
@@ -39,9 +33,13 @@ Compared with live
       ES   599614.26  ->  572298.37
       FR   547647.93  ->  529969.58
 
-Try orders_clean-1 is kept for 7 more days.
+✓ Built orders_clean on a copy
 
-Run: phlo try inspect orders_clean-1
+  Built for   2026-12-21
+  Kept for    7 more days
+
+  phlo try inspect orders_clean-1   see it again
+  phlo try discard orders_clean-1   delete it
 ```
 
 To try several changed models together, name each of them: `uv run phlo try run orders_clean daily_revenue`.

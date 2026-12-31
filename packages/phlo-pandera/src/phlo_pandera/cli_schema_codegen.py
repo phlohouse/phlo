@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option
 from phlo.logging import get_logger
@@ -496,10 +497,6 @@ def generate(
     """
     import datetime as _dt
 
-    from rich.console import Console
-
-    console = Console()
-
     # ``generate`` may execute user-provided source and create temporary DLT
     # state before writing the requested schema module. Check durable writes
     # first so a regulated denial leaves both source and output untouched.
@@ -541,7 +538,7 @@ def generate(
         if output_json:
             echo_json({"class": schema_class, "written": None, "code": module_code})
         else:
-            click.echo(module_code)
+            show.raw(module_code)
         return
 
     if overwrite and update:
@@ -553,4 +550,8 @@ def generate(
     if output_json:
         echo_json({"class": schema_class, "action": action.lower(), "written": str(output_path)})
     else:
-        console.print(f"[green]{action}[/green] {output_path}")
+        show.done(
+            f"{action} the schema {schema_class}",
+            [("File", output_path)],
+            next=[(f"phlo schema validate {output_path}", "check it")],
+        )

@@ -20,13 +20,17 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shutil
 import signal
 import subprocess
+import sys
 import threading
 from collections.abc import Callable, Generator, Sequence
 from typing import Any
 
 LAUNCHER_LINK_ENV = "PHLO_STOP_WITH_LAUNCHER"
+# The size of the terminal that the outer command writes to, as "100x40".
+TERMINAL_ENV = "PHLO_LAUNCHER_TERMINAL"
 # How long an interrupted outer command gives the inner one to unwind.
 _UNWIND_SECONDS = 15.0
 
@@ -34,6 +38,45 @@ _UNWIND_SECONDS = 15.0
 def was_forwarded(environ: dict[str, str] | None = None) -> bool:
     """Whether another phlo command started this one and waits for it."""
     return (environ if environ is not None else os.environ).get(LAUNCHER_LINK_ENV) == "1"
+
+
+def terminal_to_pass_on() -> dict[str, str]:
+    """What tells a forwarded command that a person's terminal is at the end of its pipes.
+
+    Its output then looks as it would here. Nothing when the output goes elsewhere.
+    """
+    if not sys.stdout.isatty() or not sys.stderr.isatty():
+        return {}
+    size = shutil.get_terminal_size()
+    also = {
+        name: value
+        for name, value in os.environ.items()
+        if name in {"TERM", "NO_COLOR", "CI"} and value
+    }
+    return {TERMINAL_ENV: f"{size.columns}x{size.lines}", **also}
+
+
+def terminal_exec_args() -> list[str]:
+    """:func:`terminal_to_pass_on` as options of ``compose exec``."""
+    return [
+        word for name, value in terminal_to_pass_on().items() for word in ("-e", f"{name}={value}")
+    ]
+
+
+def launchers_terminal(environ: dict[str, str] | None = None) -> str | None:
+    """The size of the terminal at the launcher's end, or None when there is none."""
+    return (environ if environ is not None else os.environ).get(TERMINAL_ENV)
+
+
+def take_the_launchers_terminal() -> bool:
+    """Write as if to the launcher's terminal. Returns whether there is one."""
+    size = launchers_terminal()
+    if not size:
+        return False
+    os.environ["COLUMNS"], _, os.environ["LINES"] = size.partition("x")
+    # The two pipes reach the terminal in any order, and steps are taken away by counting lines.
+    sys.stderr = sys.stdout
+    return True
 
 
 def stop_with_launcher(

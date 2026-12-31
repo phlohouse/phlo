@@ -16,10 +16,10 @@ import json
 import sys
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
 from phlo.logging import get_logger
-from rich.console import Console
 
 from phlo_openmetadata.authorization import get_openmetadata_adapter
 from phlo_openmetadata.capabilities import resolve_catalog_scanner
@@ -28,7 +28,6 @@ from phlo_openmetadata.nessie_sync import sync_nessie_tables_to_openmetadata
 from phlo_openmetadata.openmetadata import OpenMetadataClient
 from phlo_openmetadata.settings import get_settings
 
-console = Console()
 logger = get_logger(__name__)
 
 
@@ -91,16 +90,15 @@ def health(output_json: bool) -> None:
     if output_json:
         echo_json({"reachable": bool(ok), "uri": cfg.openmetadata_uri()})
         if not ok:
-            click.echo("OpenMetadata is not reachable", err=True)
+            show.raw("OpenMetadata is not reachable", err=True)
             sys.exit(1)
         return
     if ok:
         logger.info("openmetadata_health_check_succeeded")
-        console.print("[green]OpenMetadata is reachable[/green]")
+        show.done("OpenMetadata answers", [("Address", cfg.openmetadata_uri())])
         return
     logger.warning("openmetadata_health_check_failed")
-    console.print("[red]OpenMetadata is not reachable[/red]")
-    sys.exit(1)
+    raise user_error(f"OpenMetadata does not answer at {cfg.openmetadata_uri()}")
 
 
 @openmetadata.command()
@@ -120,7 +118,6 @@ def sync(
     exits 1 when sync fails or OpenMetadata is unreachable.
     """
     enforce_surface_mutation_authorization("openmetadata.sync", get_openmetadata_adapter)
-    say = (lambda *args, **kwargs: None) if output_json else console.print
     result: dict[str, object] = {"nessie": None, "dbt": None}
     logger.info(
         "openmetadata_sync_started",
@@ -173,18 +170,16 @@ def sync(
     )
     logger.info("openmetadata_nessie_sync_completed", stats=nessie_stats)
     result["nessie"] = nessie_stats
-    say(f"[green]Nessie sync[/green]: {nessie_stats}")
 
     if dbt:
         try:
             parser = DbtManifestParser.from_settings(cfg)
             dbt_stats = parser.sync_to_openmetadata(client, schema_name=dbt_schema)
             result["dbt"] = dbt_stats
-            say(f"[green]dbt sync[/green]: {dbt_stats}")
             logger.info("openmetadata_dbt_sync_completed", stats=dbt_stats)
         except FileNotFoundError:
             logger.warning("openmetadata_dbt_manifest_missing")
-            say("[yellow]dbt manifest not found; skipping dbt sync[/yellow]")
+            show.warning("There is no dbt manifest, so the dbt models were left out")
         except json.JSONDecodeError as e:
             logger.error("openmetadata_dbt_manifest_invalid_json", error=str(e))
             raise user_error(
@@ -192,11 +187,21 @@ def sync(
                 run="dbt docs generate",
             ) from e
 
-    if output_json:
-        echo_json(result)
     failed = sum(
         int(stats.get("failed", 0)) for stats in result.values() if isinstance(stats, dict)
     )
+    if output_json:
+        echo_json(result)
+        if failed:
+            show.raw(f"{failed} item(s) could not be synced to OpenMetadata", err=True)
+            raise SystemExit(1)
+        return
+    facts = [
+        (label, ", ".join(f"{number} {what}" for what, number in stats.items()))
+        for label, stats in (("Tables", result["nessie"]), ("dbt models", result["dbt"]))
+        if isinstance(stats, dict)
+    ]
     if failed:
-        click.echo(f"{failed} item(s) could not be synced to OpenMetadata", err=True)
+        show.failed(f"OpenMetadata refused {show.count(failed, 'item')}", facts)
         raise SystemExit(1)
+    show.done("OpenMetadata knows the catalogue now", facts)

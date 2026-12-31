@@ -69,8 +69,8 @@ def test_dry_run_reports_what_would_be_deleted(fakes: SimpleNamespace) -> None:
     fakes.policies = [_policy()]
     result = CliRunner().invoke(retention_group, ["run", "--local", "--dry-run"])
     assert result.exit_code == 0, result.output
-    assert "would delete 3 row(s)" in result.output
-    assert "raw.events: would_delete" in result.output
+    assert "This would delete 3 rows" in result.output
+    assert "raw.events  would delete" in result.output
     assert fakes.runs == [True]
 
 

@@ -279,7 +279,7 @@ def test_without_a_terminal_it_names_what_is_missing(shop: Shop) -> None:
 
 def test_a_chat_needs_someone_who_writes_sql(shop: Shop) -> None:
     result = run("chat", "one", "--stdin", typed="good")
-    assert "choose who writes SQL and drafts first" in result.stderr
+    assert "Choose who writes SQL and drafts first" in result.stderr
 
 
 def test_a_key_of_the_terminal_would_win(shop: Shop, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -316,7 +316,7 @@ def test_what_can_be_chosen_and_what_is(shop: Shop) -> None:
     on = json.loads(run("show", "--json").stdout)["data"]
     assert (on["writer"]["model"], on["chat"]["provider"]) == ("small-16384", "one")
     assert [one["has_key"] for one in on["companies"]] == [True, False]
-    assert "The chat: m-small-2, from One" in run("show").stdout
+    assert "  Chat             m-small-2, from One" in run("show").stdout
 
 
 def test_on_without_an_answer_is_not_called_off(shop: Shop) -> None:
@@ -336,11 +336,11 @@ def test_off_keeps_the_settings_and_can_delete_the_model(shop: Shop) -> None:
     shop.server.theirs = True
     run("use", "here", "--yes")
     result = run("off", "--delete-model")
-    assert "The model is deleted" in result.output
+    assert "  Model   deleted" in result.output
     assert shop.server.downloaded == set()
     assert shop.settings["enabled"] is False
     assert shop.settings["model"] == "small-16384"
-    assert "There was no model on this computer to delete" in run("off", "--delete-model").output
+    assert "there was none on this computer to delete" in run("off", "--delete-model").output
 
 
 def test_outside_a_project_it_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

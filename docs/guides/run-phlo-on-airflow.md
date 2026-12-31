@@ -70,10 +70,13 @@ Assets run one after another, in the order they depend on each other. Without `-
 A failed run prints the cause:
 
 ```text
-phlo_dlt_refunds failed (tasks: materialize)
-  Cause: ConnectionError: refunds API is down
-  Raised at domains/shop/ingest/refunds.py:17 in refunds
-  More: phlo logs --run 17b17440
+✗ phlo_dlt_refunds failed
+
+  Cause   ConnectionError: refunds API is down
+  Where   domains/shop/ingest/refunds.py:17
+
+  phlo why dlt_refunds       see what changed since it last worked
+  phlo logs --run 17b17440   see each step
 ```
 
 `phlo logs` shows Airflow runs like Dagster ones: what is running, what failed and why, and each run's steps.

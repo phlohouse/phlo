@@ -26,7 +26,11 @@ def table(name: str, **more: Any) -> dict[str, Any]:
     return {"table": name, "status": "deleted", "cutoff": "Monday", "column": "ts", **more}
 
 
-def test_a_retention_report() -> None:
+def saying(report: dict[str, Any]) -> click.Command:
+    return click.Command("say", callback=lambda: retention._print(report))
+
+
+def test_a_retention_report(shown: Shown) -> None:
     report = {
         "dry_run": False,
         "enforcer": "iceberg",
@@ -38,24 +42,37 @@ def test_a_retention_report() -> None:
             table("raw.d", snapshot_status="skipped", detail="no snapshots"),
         ],
     }
-    assert retention._render(report) == (
-        "Retention run (iceberg): deleted 5 row(s) across 4 table(s)\n"
-        "  raw.a: deleted, 5 row(s) older than Monday on ts\n"
-        "  raw.b: deleted, 0 row(s) older than Monday on ts [nothing to do]\n"
-        "  raw.c: deleted, 0 row(s) older than Monday on ts; snapshots expired (2 expired, "
-        "0 unreferenced file(s) removed)\n"
-        "  raw.d: deleted, 0 row(s) older than Monday on ts; snapshots skipped (0 expired) "
-        "[no snapshots]"
+    assert (
+        shown(saying(report))
+        == """\
+[0]
+Table  State    Rows  Older than    Snapshots            Unused files  Note
+raw.a  deleted     5  Monday on ts  -                               -  -
+raw.b  deleted     0  Monday on ts  -                               -  nothing to do
+raw.c  deleted     0  Monday on ts  expired (2 expired)             0  -
+raw.d  deleted     0  Monday on ts  skipped (0 expired)             -  no snapshots
+
+✓ 5 rows deleted in 4 tables
+
+  By   iceberg
+"""
     )
     planned = {
         "dry_run": True,
         "rows": 1,
         "tables": [table("raw.a", rows=1, snapshot_status="planned", files_removed=3)],
     }
-    assert retention._render(planned) == (
-        "Retention dry run (no table store used): would delete 1 row(s) across 1 table(s)\n"
-        "  raw.a: deleted, 1 row(s) older than Monday on ts; snapshots planned (0 expired, "
-        "3 unreferenced file(s) to remove)"
+    assert (
+        shown(saying(planned))
+        == """\
+[0]
+Table  State    Rows  Older than    Snapshots            Unused files
+raw.a  deleted     1  Monday on ts  planned (0 expired)             3
+
+This would delete 1 row in 1 table.
+
+  phlo retention run   delete them
+"""
     )
 
 
@@ -102,7 +119,13 @@ def test_retention_without_docker(
         raise FileNotFoundError
 
     monkeypatch.setattr(retention.subprocess, "run", missing)
-    assert shown(retention_group, "run") == "[1]\n! Error: docker command not found\n"
+    assert (
+        shown(retention_group, "run")
+        == """\
+[1]
+! ✗ The docker program is not installed
+"""
+    )
 
 
 OPERATIONS = [
@@ -236,19 +259,16 @@ def test_audit_queries(shown: Shown, tmp_path: Path) -> None:
         shown(audit_group, "queries")
         == """\
 [0]
-2026-12-01T08:00:00Z  -                           ok        999ms         0 rows  1
-2026-12-01T09:00:00Z  ana                         -             -         - rows  SELECT 1
-2026-12-02T07:00:00Z  aaaaaaaaaaaaaaaaaaaaaaaaa…  ok        1.00s    12,345 rows  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
-2026-12-02T08:00:00Z  bbbbbbbbbbbbbbbbbbbbbbbbbb  error    61.23s         1 rows  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
-    SYNTAX_ERROR: line 1 line 2
-2026-12-02T09:00:00Z  -                           error         -         - rows  z
-    FAILED: gone
+When                  Who                         State  Took      Rows  Query
+2026-12-01T08:00:00Z  -                           ok     999ms        0  1
+2026-12-01T09:00:00Z  ana                         -      -            -  SELECT 1
+2026-12-02T07:00:00Z  aaaaaaaaaaaaaaaaaaaaaaaaa…  ok     1.00s   12,345  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
+2026-12-02T08:00:00Z  bbbbbbbbbbbbbbbbbbbbbbbbbb  error  61.23s       1  yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy  SYNTAX_ERROR: line 1 line 2
+2026-12-02T09:00:00Z  -                           error  -            -  z  FAILED: gone
 """
     )
     failed = shown(audit_group, "queries", "--status", "error", "--limit", "1", "--json")
     assert f"data.items = {json.dumps(new[2:], sort_keys=True)}\n" in failed
     ana = shown(audit_group, "queries", "--user", "ana", "--since", "2026-12-01T09:00:00Z")
-    assert re.findall(r"^\d.*", ana, re.MULTILINE) == [
-        "2026-12-01T09:00:00Z  ana                         -             -         - rows  SELECT 1"
-    ]
+    assert re.findall(r"^\d.*", ana, re.MULTILINE) == ["2026-12-01T09:00:00Z  ana  SELECT 1"]
     assert "--limit: must be greater than 0" in shown(audit_group, "queries", "--limit", "0")

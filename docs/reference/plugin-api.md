@@ -79,7 +79,7 @@ Put `service.yaml` next to the module, and make sure that the wheel contains it.
 
 | Member | Meaning |
 | --- | --- |
-| `service_definition` | The contents of `service.yaml`. |
+| `service_definition` | The contents of `service.yaml`. An optional `title` there, such as `Database`, is what people see while the service starts. |
 | `category`, `is_default`, `profile` | Where the service is listed, and whether a new project gets it. |
 | `requires_capabilities`, `optional_capabilities` | What it needs, and what it uses if it is there. |
 | `get_dependencies()` | Services that start first. |
@@ -469,6 +469,37 @@ Only the first is required.
 ## Commands
 
 `CliCommandPlugin` has `get_cli_commands()`, which returns Click commands. Set `orchestrator` if a command is only for one orchestrator.
+
+Print with `phlo.cli.show`, and your command looks like phlo's own:
+
+```python
+import click
+
+from phlo.cli import show
+
+
+@click.command("widgets")
+@show.while_working(lambda **_: "Painting the widgets")
+def paint() -> None:
+    show.meanwhile("Mixing colours")
+    count = 3
+    show.done(
+        "The widgets are painted",
+        {"Widgets": count, "Open": "http://127.0.0.1:9000"},
+        next=[("phlo widgets list", "see them")],
+    )
+```
+
+| Function | Use it for |
+| --- | --- |
+| `while_working(title)` | The steps of a command that takes a while. They disappear when it worked. |
+| `meanwhile(name)` | The step that begins now. |
+| `done(title, facts, next=...)` | The result, with labelled facts and the next commands. |
+| `table(columns, rows)` | A list. |
+| `warning(text)` | Something to know that stops nothing. |
+| `detail(text)` | What only `--verbose` shows. |
+
+To fail, raise `phlo.cli.output.user_error(message, run="phlo ...")` with the command that puts it right.
 
 ## Orchestrators
 

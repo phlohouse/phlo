@@ -110,7 +110,7 @@ def _masked(line: str) -> str:
     line = re.sub(r"\b20(?:2[6-9]|[3-9]\d)-\d\d-\d\d(?: \d\d:\d\d(?::\d\d)?)?", "<now>", line)
     line = re.sub(r"\b(?=[a-f]*\d)[0-9a-f]{8,64}(?:\.\.\.|\b)", "<id>", line)
     line = re.sub(r"\bpid \d+", "pid <n>", line)
-    line = re.sub(r"\b\d+\.\d+s\b", "<n>s", line)
+    line = re.sub(r"\b(?:\d+ min )?\d+(?:\.\d+)? ?s\b", "<n> s", line)
     # Assets that run side by side are named in any order.
     line = re.sub(r"\w+(?:, \w+)+", lambda names: ", ".join(sorted(names[0].split(", "))), line)
     return " ".join(line.split())
@@ -655,6 +655,11 @@ def read_page(
         act()
 
 
+def _fails(commands: str, shown: str) -> bool:
+    """Whether the page shows a command that fails. ``phlo why`` works, and tells of a failure."""
+    return shown.startswith("✗") and "phlo why" not in commands
+
+
 def _do_block(reader: Reader, block: re.Match[str]) -> None:
     commands, shown = block["code"], block["shown"] or ""
     roughly = bool(block["roughly"])
@@ -667,7 +672,7 @@ def _do_block(reader: Reader, block: re.Match[str]) -> None:
         if '"city": "Leeds"' not in json.dumps(rows):
             reader.problem(f"the API gave no revenue per city: {printed[-2000:]}")
         return None
-    reader.type(commands, fails=shown.startswith("Did not "), shown=shown, roughly=roughly)
+    reader.type(commands, fails=_fails(commands, shown), shown=shown, roughly=roughly)
     return None
 
 

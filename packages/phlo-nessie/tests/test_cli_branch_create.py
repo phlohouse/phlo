@@ -25,8 +25,8 @@ def test_create_uses_references_response_shape(monkeypatch) -> None:
     result = CliRunner().invoke(cli_branch.branch, ["create", "feature/demo"])
 
     assert result.exit_code == 0
-    assert "Created branch: feature/demo" in result.output
-    assert "Head: fedcba09" in result.output
+    assert "Created the branch feature/demo" in result.output
+    assert "  Commit   fedcba09" in result.output
 
 
 def test_create_starts_from_an_earlier_commit(monkeypatch) -> None:

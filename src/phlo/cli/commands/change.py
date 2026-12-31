@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli._local_user import local_user
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.exports import reload_orchestrator
@@ -78,9 +79,9 @@ def _phlo(*arguments: str) -> tuple[int, dict[str, Any]]:
         try:
             found = json.loads(text[start:])
         except ValueError:
-            click.echo(text, nl=False, err=True)
+            show.raw(text, nl=False, err=True)
             continue
-        click.echo(text[:start], nl=False, err=True)
+        show.raw(text[:start], nl=False, err=True)
         answer = answer or found
     return done.returncode, answer
 
@@ -100,7 +101,7 @@ def _what_to_build(root: Path, change: Change) -> tuple[list[str], list[str]]:
     for tried in list_records():
         if (tried.change, tried.digest) == (change.id, change.digest) and tried.assets:
             return [asset["key"] for asset in tried.assets], tried.not_run
-    click.echo("Checking that the project loads with the change in it", err=True)
+    show.meanwhile("Checking that the project loads with the change in it")
     code, answer = _phlo("try", "run", "--change", change.id, "--dry-run")
     if code:
         raise PhloConfigError(
@@ -122,7 +123,7 @@ def _without_turned_off(
     off = {row["asset"] for row in known_assets() if row["turned_off"]}
     waits = [key for key in assets if key in off]
     if waits:
-        click.echo(f"Not built, because turned off: {', '.join(waits)}", err=True)
+        show.warning(f"Not built, because turned off: {', '.join(waits)}")
     return [key for key in assets if key not in off], [*left_out, *waits]
 
 
@@ -140,7 +141,7 @@ def _build(root: Path, outcome: Outcome, step: PutLive, *, build: bool) -> None:
             step.assets, step.left_out = _without_turned_off(root, step.assets, step.left_out)
         if build and step.assets:
             many = "1 table" if len(step.assets) == 1 else f"{len(step.assets)} tables"
-            click.echo(f"Building {many}", err=True)
+            show.meanwhile(f"Building {many}")
             begun = datetime.now(UTC)
             try:
                 with steps.step(step.steps, f"Built {many}"):
@@ -167,7 +168,7 @@ def _commit(root: Path, outcome: Outcome, step: PutLive, files: list[ChangedFile
     try:
         step.commit = live.commit(root, [file.path for file in files], message)
     except PhloConfigError as exc:
-        click.echo(f"Warning: the files are written but not committed: {exc.message}", err=True)
+        show.warning(f"The files are written but not committed: {exc.message}")
     records.keep(root, outcome)
 
 
@@ -187,11 +188,11 @@ def _answer(outcome: Outcome, step: PutLive, done: str, output_json: bool) -> No
             errors=[step.said or "the tables could not be built"] if failed else None,
             reason_code="build_failed" if failed else None,
         )
-        click.echo(text)
+        show.raw(text)
+    elif failed:
+        show.failed(done.rstrip("."), {"But": f"the tables are not up to date: {step.said}"})
     else:
-        click.echo(done)
-        if failed:
-            click.echo(f"The tables are not up to date: {step.said}", err=True)
+        show.done(done)
     if failed:
         sys.exit(1)
 
@@ -226,13 +227,16 @@ def list_cmd(output_json: bool) -> None:
             }
         )
         return
-    if not found:
-        click.echo("There are no changes. Make one on a model's page in Observatory.")
-        return
-    width = max(len(change.id) for change, _ in found)
-    for change, state in found:
-        note = change.note.splitlines()[0] if change.note else ""
-        click.echo(f"{change.id.ljust(width)}  {_WORDS[state]}  {note}".rstrip())
+    show.table(
+        ["Change", "State", "Note"],
+        [
+            [change.id, _WORDS[state], change.note.splitlines()[0] if change.note else None]
+            for change, state in found
+        ],
+        empty="There are no changes. Make one on a model's page in Observatory.",
+    )
+    if found:
+        show.what_next([("phlo change show <change>", "see what one does to the files")])
 
 
 @change_group.command("show", cls=PhloCommand)
@@ -259,13 +263,16 @@ def show_cmd(change_id: str, output_json: bool) -> None:
             }
         )
         return
-    click.echo(f"{change.id} by {change.by}: {_WORDS[state]}")
+    show.heading(f"{change.id}: {_WORDS[state]}", f"by {change.by}")
     if change.note:
-        click.echo(change.note)
-    if change.left_out:
-        click.echo("Left out: " + ", ".join(item.model for item in change.left_out))
-    if outcome and outcome.undone_models and not outcome.undone:
-        click.echo("Undone alone: " + ", ".join(outcome.undone_models))
+        show.line(change.note)
+    undone = outcome.undone_models if outcome and not outcome.undone else ()
+    show.facts(
+        {
+            "Left out": ", ".join(item.model for item in change.left_out) or None,
+            "Undone alone": ", ".join(undone) or None,
+        }
+    )
     for file in change.files:
         lines = difflib.unified_diff(
             (file.before or "").splitlines(),
@@ -274,7 +281,7 @@ def show_cmd(change_id: str, output_json: bool) -> None:
             file.path,
             lineterm="",
         )
-        click.echo("\n" + "\n".join(lines))
+        show.raw("\n" + "\n".join(lines))
 
 
 @change_group.command("live", cls=PhloCommand)
@@ -305,8 +312,12 @@ def live_cmd(change_id: str, no_build: bool, yes: bool, output_json: bool) -> No
     with steps.step(took, "Checked the project with the change in it"):
         assets, left_out = _what_to_build(root, change)
     if not yes and not output_json:
-        click.echo("Files:  " + ", ".join(file.path for file in change.files))
-        click.echo("Builds: " + ("nothing now" if no_build or not assets else ", ".join(assets)))
+        show.facts(
+            {
+                "Files": ", ".join(file.path for file in change.files),
+                "Builds": "nothing now" if no_build or not assets else ", ".join(assets),
+            }
+        )
     confirm_action(f"Put {change.id} live?", yes=yes, abort=True)
     # The files may have changed while the project was checked or the question was open.
     live.check_ready(root, change, review_required=required)
@@ -361,7 +372,7 @@ def undo_cmd(
             change_id, {_plain(key) for key in outcome.live.assets if _short(key) in gone}
         )
     if not yes and not output_json:
-        click.echo("Files: " + ", ".join(file.path for file in files))
+        show.facts({"Files": ", ".join(file.path for file in files)})
     what = f"{model} of {change_id}" if model else change_id
     confirm_action(f"Undo {what}?", yes=yes, abort=True)
     outcome = live.check_undo(root, outcome, change_id, model)

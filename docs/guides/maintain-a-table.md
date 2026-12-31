@@ -15,9 +15,10 @@ uv run phlo storage show
 ```text
 41.0 GB free of 270.6 GB
 
-412 tables, 18.4 GB
-     6.2 GB  raw.machine_readings (2114 files, many small files)
-     3.1 GB  raw.stock_levels (12 files, 9.6 GB of old versions)
+Tables  412 tables, 18.4 GB
+Table                 Size    Files  Old versions  Note
+raw.machine_readings  6.2 GB  2,114  -             many small files
+raw.stock_levels      3.1 GB     12  9.6 GB        -
 ```
 
 Below the tables, the list shows what else fills this computer: data left by tools that you removed, container images that nothing uses, and logs. To delete one of these, use the name that `phlo storage show` gives it:
@@ -79,9 +80,10 @@ uv run phlo storage undrop gold.budget
 ```
 
 ```text
-gold.budget  dropped 2026-12-24 09:12 UTC by ada@example.com
+Table        Dropped           By               Kept until
+gold.budget  2026-12-24 09:12  ada@example.com  2026-12-31 09:12
 
-Bring one back: phlo storage undrop TABLE
+  phlo storage undrop <table>   bring one back
 ```
 
 The table comes back as it was just before the drop. It does not matter what dropped it: SQL, a script or another tool. If there is a table of that name again, add `--as gold.budget_before`. `--days 90` looks further back.
@@ -141,7 +143,7 @@ uv run phlo operations maintenance apply \
 ```
 
 ```text
-Maintenance compact on raw.events: succeeded
+✓ compact on raw.events: succeeded
 ```
 
 Compaction changes files, not rows. Readers see the same data before, during and after.

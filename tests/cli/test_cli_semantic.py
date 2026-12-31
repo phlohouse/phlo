@@ -40,7 +40,7 @@ def _run(*args: str):
 def test_validate_and_list(project: Path) -> None:
     result = _run("validate")
     assert result.exit_code == 0, result.output
-    assert "1 model(s), 1 metric(s)" in result.output
+    assert "  Models    1\n  Metrics   1\n" in result.output
     listed = _run("list", "--json")
     data = json.loads(listed.output)["data"]
     assert data["dimensions"] == ["status"]
@@ -82,7 +82,7 @@ def test_publish_goes_to_every_installed_sink(project: Path, monkeypatch) -> Non
     monkeypatch.setattr("phlo.semantic.sinks.semantic_sinks", lambda: {"example": Sink()})
     result = _run("publish", "--dry-run")
     assert result.exit_code == 0, result.output
-    assert "would publish 1 new" in result.output
+    assert "  New       1 dataset\n" in result.output
     monkeypatch.setattr("phlo.semantic.sinks.semantic_sinks", lambda: {"down": Down()})
     failed = _run("publish")
     assert failed.exit_code == 1 and "down: unreachable" in failed.output

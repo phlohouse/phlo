@@ -83,7 +83,7 @@ Load one day:
 uv run phlo run dlt_users --partition 2025-01-15
 ```
 
-The command streams the run and ends with `Successfully ran dlt_users`. If it fails, the output names the step, the cause, and the command that shows more.
+When the run works, the command shows `✓ dlt_users loaded` and the number of rows. If the run fails, the output names the cause and the commands that show more.
 
 `--partition` is the day to load. It must have ended. If you leave it out, phlo loads the latest complete day.
 

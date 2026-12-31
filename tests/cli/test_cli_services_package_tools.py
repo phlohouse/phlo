@@ -90,7 +90,7 @@ def test_it_is_added_and_taken_out_again(project: _Project) -> None:
 
     added = _run(add_cmd, "fivetran")
     assert added.exit_code == 0, added.output
-    assert "How to use Fivetran: https://phlohouse.com/docs/" in added.output
+    assert "  Guide   https://phlohouse.com/docs/" in added.output
     assert project.fivetran() == (True, False)
     assert project.restarted == ["phlo-api"]
     # A second time there is nothing to do, and nothing restarts.

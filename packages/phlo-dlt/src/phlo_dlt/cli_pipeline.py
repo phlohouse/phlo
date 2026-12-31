@@ -48,6 +48,7 @@ Example:
 from __future__ import annotations
 
 import click
+from phlo.cli import show
 from phlo.cli.output import prompt_missing, user_error
 from phlo.logging import get_logger
 
@@ -71,24 +72,6 @@ def pipeline_group() -> None:
         ```
 
     """
-
-
-def _print_ingestion_next_steps(files: list[str], *, table: str) -> None:
-    """Print the next commands for a generated ingestion pipeline."""
-    schema_file = files[0]
-    pipeline_file = files[1]
-    test_file = files[2] if len(files) > 2 else None
-
-    click.echo("\nNext steps:")
-    click.echo(f"  1. Review schema: {schema_file}")
-    click.echo(f"  2. Review pipeline: {pipeline_file}")
-    if test_file:
-        click.echo(f"  3. Run generated tests: uv run pytest {test_file} -q")
-        click.echo(f"  4. Run: phlo run dlt_{table} --partition YYYY-MM-DD")
-        click.echo("  5. Inspect status: phlo status")
-    else:
-        click.echo(f"  3. Run: phlo run dlt_{table} --partition YYYY-MM-DD")
-        click.echo("  4. Inspect status: phlo status")
 
 
 @pipeline_group.command("create")
@@ -181,7 +164,6 @@ def create_pipeline_cmd(
         table=table,
         field_count=len(fields),
     )
-    click.echo(f"\nCreating {pipeline_type} pipeline for {domain}.{table}...\n")
 
     try:
         if pipeline_type == "ingestion":
@@ -194,11 +176,16 @@ def create_pipeline_cmd(
                 fields=list(fields),
             )
 
-            click.echo("Created files:\n")
-            for file_path in files:
-                click.echo(f"  - {file_path}")
-
-            _print_ingestion_next_steps(files, table=table)
+            tests = [(f"uv run pytest {files[2]} -q", "run its tests")] if len(files) > 2 else []
+            show.done(
+                f"Created the pipeline {domain}.{table}",
+                [("Files", "\n".join(str(file_path) for file_path in files))],
+                next=[
+                    *tests,
+                    (f"phlo run dlt_{table} --partition YYYY-MM-DD", "load a day"),
+                    ("phlo status", "see how it went"),
+                ],
+            )
             logger.info(
                 "dlt_pipeline_create_succeeded",
                 pipeline_type=pipeline_type,

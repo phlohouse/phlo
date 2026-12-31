@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
-from collections.abc import Collection, Sequence
+from collections.abc import Collection
 from dataclasses import replace
 from pathlib import Path
 from time import monotonic as _readiness_monotonic
@@ -22,9 +22,11 @@ from uuid import uuid4
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import processes
 from phlo.cli.commands.services.common import (
+    compose_failure,
     default_compose_profiles,
     default_compose_service_names,
     load_compose_service_names,
@@ -43,6 +45,8 @@ from phlo.cli.commands.services.ports import (
 )
 from phlo.cli.commands.services.processes import _load_project_config, _start_native_processes
 from phlo.cli.commands.services.required_env import _preflight_required_env_vars, _project_relative
+from phlo.cli.commands.services.running import running_services
+from phlo.cli.commands.services.tool_use import titles_of
 from phlo.cli.commands.services.utils import (
     _emit_service_lifecycle_events,
     _get_env_overrides,
@@ -472,8 +476,9 @@ def _generate_missing_secrets(
         return
     if is_managed(secrets_form(phlo_dir)):
         written = update_project_secrets(phlo_dir, generated)
-        click.echo(
-            f"Generated {', '.join(sorted(generated))} in {_project_relative(phlo_dir, written)}"
+        show.fact(
+            "Credentials",
+            f"made {', '.join(sorted(generated))} in {_project_relative(phlo_dir, written)}",
         )
         return
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -499,7 +504,10 @@ def _generate_missing_secrets(
         os.fchmod(descriptor, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)
-    click.echo(f"Generated {', '.join(sorted(generated))} in {_project_relative(phlo_dir, path)}")
+    show.fact(
+        "Credentials",
+        f"made {', '.join(sorted(generated))} in {_project_relative(phlo_dir, path)}",
+    )
 
 
 def _bind_sources(volumes: object) -> list[str]:
@@ -557,7 +565,7 @@ def _repair_host_overrides(phlo_dir: Path, backend_name: str | None) -> None:
         phlo_dir, project_container_host_identity(cli_backend=backend_name)
     )
     if added:
-        click.echo(
+        show.detail(
             f"Added the host user to {', '.join(added)} in "
             f"{_project_relative(phlo_dir, phlo_dir / HOST_OVERRIDES)}"
         )
@@ -588,7 +596,7 @@ def _update_generated_settings(
     )
     if changed:
         defaults.write_text(text, encoding="utf-8")
-        click.echo(f"Updated {', '.join(changed)} in {_project_relative(phlo_dir, defaults)}")
+        show.detail(f"Updated {', '.join(changed)} in {_project_relative(phlo_dir, defaults)}")
 
 
 def _resolve_start_environment(phlo_dir: Path, project_root: Path) -> str:
@@ -644,7 +652,8 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         environment=plan.environment or "production",
     )
 
-    _render_report(report)
+    if show.verbose() or show.current() is None:
+        _render_report(report)
 
     if report.passed:
         return
@@ -658,20 +667,19 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
         raise click.ClickException(
             "production readiness failed; checks: "
             + ", ".join(failed_ids)
-            + ". Pass --allow-unready-production to start anyway."
+            + ". Pass --allow-unready-production to start anyway.\n"
+            + "\n".join(f"{check.id.value}: {check.message}" for check in failing)
         )
     logger.warning(
         "production_start_unready_allowed",
         project_name=plan.project_name,
         failed_checks=failed_ids,
     )
-    click.echo(
-        "WARNING: starting production although the readiness checks failed "
-        "(--allow-unready-production). Missing or unverified:",
-        err=True,
+    show.warning(
+        "Starting production although the readiness checks failed "
+        "(--allow-unready-production). Missing or unverified:\n"
+        + "\n".join(f"{check.id.value}: {check.message}" for check in failing)
     )
-    for check in failing:
-        click.echo(f"WARNING: {check.id.value}: {check.message}", err=True)
 
 
 @click.command("start", help="Start the project's services.")
@@ -744,6 +752,7 @@ def _run_production_preflight(plan: StartPreflightPlan, *, allow_unready: bool =
     }
 )
 @require_mutation_authorization("services.start")
+@show.while_working(lambda **given: _what_starts(**given))
 def start_cmd(
     detach: bool,
     build: bool,
@@ -775,6 +784,7 @@ def start_cmd(
             names, {"--build": build, "--profile": profile, "--backend": backend_name}
         )
         containerless.start(names, detach=detach, timeout=ready_timeout, build=build)
+        _say_started(names, containerless.running(Path.cwd()))
         return
     refuse_old_layout(Path.cwd())
     _apply_compose_layers_opt_out(allow_compose_layers)
@@ -833,14 +843,12 @@ def start_cmd(
         () if services_list else default_compose_profiles(compose_file, enabled_names)
     )
 
-    _announce_start(services_list, project_name, native)
-
     discovery = ServiceDiscovery()
     resolved_services = _resolve_start_dependencies(
         services_list, discovery, project_name, compose_file
     )
     if not resolved_services:
-        click.echo("No services selected to start.")
+        show.line("No services selected to start.")
         return
 
     _update_generated_settings(phlo_dir, Path.cwd(), compose_file, discovery)
@@ -957,9 +965,12 @@ def start_cmd(
                 _stop_docker_services,
                 ready_timeout=ready_timeout,
             ):
+                _say_started(
+                    services_list if service or profile else [], processes.running(Path.cwd())
+                )
                 return
 
-            _wait_and_report_start(
+            started = _wait_and_report_start(
                 skip_docker_compose,
                 compose_file,
                 docker_services_list,
@@ -977,6 +988,11 @@ def start_cmd(
                 observatory_urls,
                 backend_name,
                 started_observatory="observatory" in docker_service_names,
+            )
+            # An engine that does not list what runs still said that these are ready.
+            _say_started(
+                services_list if service or profile else [],
+                running_services(phlo_dir, project_name) or started,
             )
         else:
             _report_start_failure(
@@ -1103,7 +1119,7 @@ def _preflight_start_plan(
             "services_start_build_ignored_native_only",
             project_name=project_name,
         )
-        click.echo("Warning: --build ignored when starting native-only services.", err=True)
+        show.warning("--build ignored when starting native-only services.")
 
 
 def _report_start_failure(
@@ -1132,7 +1148,7 @@ def _report_start_failure(
         service_count=len(docker_service_names),
         service_names=docker_service_names,
     )
-    message = f"container compose failed (exit {result.returncode}): {' '.join(cmd)}"
+    message = compose_failure("start the services", cmd, result.returncode)
     if build:
         # `--build` compiles the committed .phlo copies, which a shared
         # layout preserves across regeneration: a project initialised by
@@ -1169,8 +1185,8 @@ def _wait_and_report_start(
     native: bool,
     *,
     readiness_timeout: float = READINESS_TIMEOUT_SECONDS,
-) -> None:
-    """Wait for runtime readiness before publishing success and post-start hooks."""
+) -> list[str]:
+    """Wait until the containers are ready, run the post-start hooks, and name what started."""
     started_services: list[str] = []
     if not skip_docker_compose:
         # A zero exit from `compose up` only confirms container
@@ -1217,10 +1233,6 @@ def _wait_and_report_start(
 
     _start_beside(started_services)
 
-    click.echo("")
-    click.echo("The project's services started.")
-    if started_services:
-        click.echo(f"Services running: {', '.join(sorted(started_services))}")
     logger.info(
         "services_start_completed",
         project_name=project_name,
@@ -1228,6 +1240,7 @@ def _wait_and_report_start(
         started_services=sorted(started_services),
         native=native,
     )
+    return started_services
 
 
 def _start_beside(services: list[str]) -> None:
@@ -1335,7 +1348,7 @@ def _plan_start_modes(
                 "services_start_native_unavailable",
                 project_name=project_name,
             )
-            click.echo("Warning: No services support native mode; starting Docker only.", err=True)
+            show.warning("No service of this project can run as a process, so all start in Docker.")
             native = False
 
     native_to_start = [
@@ -1384,10 +1397,35 @@ def _resolve_start_targets(
     return services_list
 
 
-def _announce_start(services: Sequence[str], project_name: str, native: bool) -> None:
-    """Say what is about to start."""
-    if services:
-        click.echo(f"Starting services: {', '.join(services)}...")
+def _what_starts(
+    *, detach: bool, service: tuple[str, ...], profile: tuple[str, ...], **_: object
+) -> str | None:
+    """What the command says above its steps, or None where its services write to the terminal."""
+    if not detach and not runs_without_containers(Path.cwd()):
+        return None
+    names = [*titles_of(parse_service_args(service)), *profile]
+    return f"Starting {show.names(names)}" if names else "Starting the project's services"
+
+
+def _say_started(names: list[str], running: list[str]) -> None:
+    """The result of a start: what runs now, and what someone does next."""
+    if not running and not names:
+        show.attention(
+            "This project has no services to start",
+            next=[("phlo services add observatory", "add the web app")],
+        )
         return
-    note = " (native dev services enabled)" if native else ""
-    click.echo(f"Starting the services of {project_name}{note}...")
+    asked = show.names(titles_of(names))
+    title = (
+        f"{asked} {'are' if len(names) > 1 else 'is'} running"
+        if names
+        else "The project's services are running"
+    )
+    show.done(
+        title,
+        {"Services": ", ".join(sorted(running)) if not names else None},
+        next=[
+            ("phlo services status", "see how each one is"),
+            ("phlo services stop", "stop them again"),
+        ],
+    )

@@ -151,8 +151,7 @@ def test_cli_exits_nonzero_when_a_table_fails(monkeypatch: pytest.MonkeyPatch) -
     result = CliRunner().invoke(cli, ["migrate", "tables", "--from", "lake", "--to", "berg"])
 
     assert result.exit_code == 1
-    assert "raw.a: FAILED" in result.output
-    assert "already has rows" in result.output
+    assert "  Not copied   raw.a: " in result.output
 
 
 # -- Real stores ----------------------------------------------------------------

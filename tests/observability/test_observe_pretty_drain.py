@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import os
+import subprocess
 import sys
 from types import SimpleNamespace
 from typing import Any
@@ -37,6 +38,8 @@ def _reset(monkeypatch: pytest.MonkeyPatch) -> None:
         "OBSERVE_HTTP_API_KEY",
     ):
         monkeypatch.delenv(var, raising=False)
+    # A test that ran a command in this process left it on.
+    monkeypatch.setattr("phlo.logging_context._a_command_prints", False)
     phlo_observe.reset_for_tests()
     yield
     phlo_observe.reset_for_tests()
@@ -403,3 +406,30 @@ def test_console_logger_sweep_ignores_objects_that_import_on_class_access() -> N
     )
     assert console in phlo_observe._dagster_console_loggers(context)
     del proxy
+
+
+def test_a_command_prints_no_events_of_its_own(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """A command says what happens itself; only `OBSERVE_DRAINS=pretty` adds the events."""
+    script = (
+        "from phlo import telemetry\n"
+        "from phlo.logging_context import leave_printing_to_the_command\n"
+        "leave_printing_to_the_command()\n"
+        "telemetry.configure()\n"
+        "from observe_core.runtime import get_runtime\n"
+        "print([drain.name for drain in get_runtime().drains])\n"
+    )
+
+    def drains(**settings: str) -> str:
+        environment = {**os.environ, "PHLO_PROJECT_PATH": str(tmp_path), **settings}
+        done = subprocess.run(
+            [sys.executable, "-c", script],
+            env=environment,
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return done.stdout.strip()
+
+    assert "pretty" not in drains(PHLO_OBSERVE_PRETTY="true")
+    assert "pretty" in drains(OBSERVE_DRAINS="pretty")

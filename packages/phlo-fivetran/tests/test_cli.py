@@ -16,8 +16,8 @@ def _invoke(*args):
 def test_lists_connections(fake_fivetran):
     result = _invoke("connections")
     assert result.exit_code == 0, result.output
-    assert "sf_conn  salesforce" in result.output
-    assert "(paused)" in result.output
+    assert "sf_conn     salesforce" in result.output
+    assert "paused     never" in result.output
     rows = json.loads(_invoke("connections", "--json").output)
     assert [row["id"] for row in rows] == ["sf_conn", "pg_conn"]
 
@@ -34,10 +34,10 @@ def test_prints_tables_and_a_dbt_sources_block(fake_fivetran):
 
 def test_status_and_sync(fake_fivetran):
     status = _invoke("status", "sf_conn")
-    assert "Setup:       connected" in status.output
+    assert "  Setup       connected" in status.output
     result = _invoke("sync", "sf_conn", "--timeout", "60")
     assert result.exit_code == 0, result.output
-    assert "succeeded" in result.output
+    assert "✓ Synced sf_conn" in result.output
 
 
 def test_sync_failure_exits_non_zero(fake_fivetran):

@@ -19,7 +19,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-import click
+from phlo.cli import show
 from phlo.config.source_files import project_files
 from phlo.deploy.hold import Hold, current_hold
 from phlo.logging import get_logger
@@ -45,7 +45,7 @@ _AGAIN_SECONDS = 5.0
 
 
 def _say(line: str) -> None:
-    click.echo(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}")
+    show.raw(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}")
 
 
 def _warn(line: str) -> None:
@@ -317,7 +317,7 @@ def main(supervisor: int | None = None) -> int:
         return 0
     locks = engine.open_locks(store, on_lost=_database_lost)
     if not acquire_within(locks, WORKER_LOCK, 5.0):
-        click.echo("A worker is already running for this project.", err=True)
+        show.warning("A worker is already running for this project.")
         return 1
     launcher = Launcher(store, locks, settings.phlo_dbos_max_launches)
     try:
@@ -334,7 +334,7 @@ def main(supervisor: int | None = None) -> int:
         lines = schedules.describe()
         _say("Worker ready" + ("" if lines else "; this project has no schedules or watches"))
         for line in lines:
-            click.echo(f"         {line}")
+            show.raw(f"         {line}")
         code = _tick_until_changed(root, pipelines, files, stopping, schedules, launcher)
         schedules.close()
         if code == 0:

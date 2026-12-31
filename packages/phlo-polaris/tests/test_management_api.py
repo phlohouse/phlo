@@ -251,12 +251,12 @@ def test_status_lists_the_catalogs_and_hides_nothing(polaris, monkeypatch) -> No
         return CliRunner().invoke(cli.polaris_status_command, [])
 
     shown = status()
-    assert shown.exit_code == 0 and "ok" in shown.output and "- phlo" in shown.output
+    assert shown.exit_code == 0 and "  Catalogues   phlo" in shown.output
     polaris.broken = 500
     refused = status()
     assert refused.exit_code == 1 and "Could not list Polaris catalogues" in refused.output
     monkeypatch.setattr(PolarisResource, "health_check", lambda _self: False)
-    assert "unavailable" in status().output
+    assert "Polaris does not answer" in status().output
 
 
 def test_a_principal_without_credentials_is_an_error() -> None:

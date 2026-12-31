@@ -21,8 +21,8 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-import click
 from phlo.cache_folders import mark_cache
+from phlo.cli import show
 from phlo.exceptions import PhloCapabilitySetupError
 from phlo.logging import get_logger
 
@@ -103,7 +103,7 @@ def _check(digest: str, actual: str) -> None:
 def download_engine(repository: str, digest: str, executable: str, target: Path) -> Path:
     """Write this machine's engine from the image ``repository@digest`` to ``target``."""
     system, architecture = machine()
-    click.echo(f"Downloading the phlo-transform engine for {system}/{architecture}...", err=True)
+    show.meanwhile("Downloading the phlo-transform engine", f"{system}/{architecture}")
     try:
         registry = _Registry(repository)
         manifests = registry.manifest(digest)["manifests"]

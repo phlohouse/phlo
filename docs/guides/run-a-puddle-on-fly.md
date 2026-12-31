@@ -33,12 +33,14 @@ uv run phlo host add fly
 
 ```text
 A machine at Fly.io, called shop-fe1c37
-  where      lhr, London
-  size       shared-cpu-8x, 2 GB memory, 5 GB disk
 
-Fly.io costs about $0.028 for each hour the machine is awake, plus $1.24 a month for storage and for waking it.
-If it is awake 2 hours a day, that comes to about $2.90 a month, at December 2026 prices: https://fly.io/pricing
-Fly.io's Free plan covers the first $5 of each month.
+  Where   lhr, London
+  Size    shared-cpu-8x, 2 GB memory, 5 GB disk
+  Price   Fly.io costs about $0.028 for each hour the machine is awake, plus $1.24 a month for
+          storage and for waking it.
+          If it is awake 2 hours a day, that comes to about $2.90 a month, at December 2026
+          prices: https://fly.io/pricing
+          Fly.io's Free plan covers the first $5 of each month.
 
 Make shop-fe1c37? [y/N]:
 ```
@@ -58,10 +60,10 @@ git commit -m "Run on a machine of its own"
 uv run phlo deploy HEAD
 ```
 
-The first time takes a few minutes, because the machine installs the project's packages. phlo also copies the project's secrets to the machine. At the end, the command says when the machine wakes:
+The first time takes a few minutes, because the machine installs the project's packages. phlo also copies the project's secrets to the machine. At the end, the command says when the machine sleeps and wakes:
 
 ```text
-It sleeps when nothing runs, and wakes for: 0 6 * * * (Europe/London)
+Sleeps   when nothing runs, and wakes for: 0 6 * * * (Europe/London)
 ```
 
 From now on, when you run `phlo deploy v12` in this project, `v12` goes live on the machine, not in your folder. Everything in [Put a version live, and go back](put-a-version-live.md) works there too, such as `phlo deploy --back` and `phlo deploy --status`. `phlo deploy` wakes the machine if it sleeps. With `--dry-run`, it also wakes the machine and copies the version, to check it there, but puts nothing live.

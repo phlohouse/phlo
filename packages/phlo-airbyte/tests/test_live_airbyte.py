@@ -296,7 +296,7 @@ def _query(project: LiveProject, sql: str) -> list[list[str]]:
 def test_phlo_signs_in_to_airbyte(project: tuple[LiveProject, str]) -> None:
     live, connection = project
     status = live.exec("dagster", "phlo", "airbyte", "status")
-    assert "Airbyte health: ok" in status.stdout, status.stdout + status.stderr
+    assert "✓ Airbyte answers" in status.stdout, status.stdout + status.stderr
     listed = live.exec("dagster", "phlo", "airbyte", "connections")
     assert connection in listed.stdout, listed.stdout + listed.stderr
 

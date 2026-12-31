@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import click
 import requests
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 
 from phlo_polaris.authorization import get_polaris_cli_adapter
@@ -29,7 +30,7 @@ def polaris_group(ctx: click.Context, polaris_args: tuple[str, ...], confirm: bo
 def polaris_group_impl(ctx: click.Context, polaris_args: tuple[str, ...], *, confirm: bool) -> None:
     args = list(polaris_args)
     if not args or args[0] in {"-h", "--help", "help"}:
-        click.echo(ctx.get_help())
+        show.raw(ctx.get_help())
         return
     command = args.pop(0)
     if command == "status":
@@ -41,8 +42,7 @@ def polaris_group_impl(ctx: click.Context, polaris_args: tuple[str, ...], *, con
     if command == "migrate-from-nessie":
         _migrate_from_nessie(confirm=confirm)
         return
-    click.echo(f"Unknown polaris command: {command}", err=True)
-    ctx.exit(2)
+    raise click.UsageError(f"There is no command {command!r} here.", ctx=ctx)
 
 
 def _status() -> None:
@@ -50,15 +50,17 @@ def _status() -> None:
 
     client = PolarisResource()
     healthy = client.health_check()
-    click.echo(f"Polaris health:  {'ok' if healthy else 'unavailable'}")
     if not healthy:
+        show.answer(
+            "✗", "Polaris does not answer", next=[("phlo services status", "see what runs")]
+        )
         return
     try:
         catalogs = client.list_catalogs()
     except requests.RequestException as exc:
         raise click.ClickException(f"Could not list Polaris catalogues: {exc}") from exc
-    for catalog in catalogs:
-        click.echo(f"  - {catalog.get('name', '?')}")
+    names = [str(catalog.get("name", "?")) for catalog in catalogs]
+    show.answer("✓", "Polaris answers", [("Catalogues", "\n".join(names) or "none yet")])
 
 
 def _bootstrap() -> None:
@@ -68,7 +70,7 @@ def _bootstrap() -> None:
     code = bootstrap()
     if code != 0:
         raise click.ClickException("Polaris bootstrap failed")
-    click.echo("Polaris bootstrap complete")
+    show.done("Polaris is set up")
 
 
 def _migrate_from_nessie(*, confirm: bool) -> None:
@@ -78,25 +80,29 @@ def _migrate_from_nessie(*, confirm: bool) -> None:
         entries = plan_migration()
     except Exception as exc:
         raise click.ClickException(f"Could not inventory the Nessie source catalog: {exc}") from exc
-    click.echo(f"Migration plan: {len(entries)} table(s)")
-    for entry in entries:
-        click.echo(f"  - {entry.namespace}.{entry.table_name}")
     if not confirm:
-        click.echo(
-            "Dry run only. Pass --confirm to register these tables in Polaris. "
-            "Nessie metadata and data are never modified."
+        for entry in entries:
+            show.line(f"{entry.namespace}.{entry.table_name}")
+        show.line()
+        show.answer(
+            "✓",
+            f"{show.count(len(entries), 'table')} can move to Polaris. Nothing has changed yet.",
+            [("Nessie", "Its metadata and data are never changed")],
+            next=[
+                ("phlo polaris migrate-from-nessie --confirm", "register these tables in Polaris")
+            ],
         )
         return
     enforce_surface_mutation_authorization("migrate.import", get_polaris_cli_adapter)
     results = import_tables(entries)
     registered = sum(1 for result in results if result.get("registered"))
-    click.echo(f"Registered {registered}/{len(results)} table(s) in Polaris")
     failed = [result for result in results if not result.get("registered")]
     if failed:
         raise click.ClickException(
             "Not registered: "
             + "; ".join(f"{r['namespace']}.{r['table']} ({r.get('error')})" for r in failed)
         )
+    show.done(f"Registered {show.count(registered, 'table')} in Polaris")
 
 
 @click.command(name="polaris-status")

@@ -30,6 +30,12 @@ class CoreProcessSettings(ProjectRootProcessSettings):
         description="Token with which `phlo authz verify` asks a running service what it allows. phlo does not keep it.",
     )
 
+    phlo_verbose: str | None = Field(
+        None,
+        validation_alias="PHLO_VERBOSE",
+        description="With 1, every phlo command says how it goes about its work, as with --verbose.",
+    )
+
     phlo_private_run: bool = Field(
         False,
         validation_alias="PHLO_PRIVATE_RUN",

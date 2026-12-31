@@ -51,28 +51,27 @@ def _phlo(*arguments: str) -> Result:
 
 def test_deploy_status_and_back(repository: Repository) -> None:  # noqa: F811  # reason: fixture
     assert (
-        "No version was put live with phlo deploy yet. The folder has v2."
-        in _phlo("--status").output
+        "No version was put live with phlo deploy yet.\n  Folder   v2\n" in _phlo("--status").output
     )
 
     refused = _phlo("v1")  # Nobody is there to say yes.
     assert refused.exit_code == 2 and repository.here == "v2"
-    assert "v1 loads, with 1 asset. It replaces v2 and changes 1 file:" in refused.output
+    assert "v1 replaces v2\n\n  Loads          yes, with 1 asset\n" in refused.output
     assert "changed  domains/orders.py" in refused.output
 
     result = _phlo("v1", "--yes")
     assert result.exit_code == 0, result.output
-    assert "v1 is live. Every run from now on is marked with it." in result.output
+    assert "v1 is live  every run from now on is marked with it" in result.output
     assert "v1 is live already" in _phlo("v1").output
 
     status = _phlo("--status").output
-    assert "v1 is live since" in status and "put live by ana" in status
-    assert "Written since: orders" in status and "Return to v2 with: phlo deploy --back" in status
+    assert "✓ v1 is live\n" in status and "By              ana\n" in status
+    assert "Written since   orders\n" in status and "  phlo deploy --back   return to v2" in status
 
     back = _phlo("--back", "--yes")
     assert back.exit_code == 0, back.output
-    assert "Written since v1 went live. Going back changes no data:" in back.output
-    assert "orders  2 runs" in back.output and repository.here == "v2"
+    assert "Written since v1 went live" in back.output
+    assert "orders     2  2026-12-23" in back.output and repository.here == "v2"
 
 
 def test_json_and_dry_run(repository: Repository) -> None:  # noqa: F811  # reason: fixture
@@ -104,7 +103,7 @@ def test_back_after_a_deploy_that_changed_nothing_keeps_the_live_version(
     if as_json:
         assert json.loads(result.stdout)["status"] == "restored"
     else:
-        assert "v1 is still live, and jobs start again" in result.output
+        assert "  Live          v1\n" in result.output
     assert repository.here == "v1" and current_hold(repository.root) is None
 
 
@@ -208,12 +207,12 @@ def test_the_status_says_what_happened_since(
     assert _phlo("v1", "--yes").exit_code == 0
     assert "The folder was changed since" not in _phlo("--status").output
     repository.write("domains/orders.py", "# another\n")
-    assert "The folder was changed since: it has v1" in _phlo("--status").output
+    assert "changed since: it has v1" in _phlo("--status").output
     repository.git("checkout", "--quiet", "--", ".")
 
     tables = [WrittenTable(f"t{number}", 1, "2026-12-23T10:00:00Z") for number in range(7)]
     monkeypatch.setattr("phlo.deploy.engine.written_since", lambda _root, _moment: tables)
-    assert "Written since: t0, t1, t2, t3, t4 and 2 more" in _phlo("--status").output
+    assert "  Written since   t0, t1, t2, t3, t4 and 2 more" in _phlo("--status").output
     monkeypatch.setattr("phlo.deploy.engine.written_since", lambda _root, _moment: [])
     assert "Written since" not in _phlo("--status").output
     assert "No table was written since v1 went live." in _phlo("--back", "--yes").output
@@ -233,8 +232,8 @@ def test_a_deploy_that_stopped_half_way_is_taken_back(
     _phlo("v1", "--yes")
     services.apply = works
     status = _phlo("--status").output
-    assert "The deploy of v1 stopped half-way, and no run starts." in status
-    assert "Return to v2 with: phlo deploy --back" in status
+    assert "! The deploy of v1 stopped half-way, and no run starts" in status
+    assert "  phlo deploy --back   return to v2" in status
 
     back = _phlo("--back", "--yes", *(["--json"] if as_json else []))
     assert back.exit_code == 0, back.output
@@ -242,7 +241,7 @@ def test_a_deploy_that_stopped_half_way_is_taken_back(
         answer = json.loads(back.stdout)
         assert (answer["status"], answer["data"]) == ("restored", {"live": here})
     else:
-        assert "v2 is live again." in back.output
+        assert "v2 is live again" in back.output
     assert repository.here == "v2" and current_hold(repository.root) is None
 
 

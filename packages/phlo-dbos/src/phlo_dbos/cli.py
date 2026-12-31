@@ -18,11 +18,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.backfill import Backfill, backfill_command
 from phlo.cli.contract import PhloCommand
 from phlo.cli.full_refresh import full_refresh_option, refuse_full_refresh_of_a_day
 from phlo.cli.output import json_envelope, only_looks
 from phlo.cli.partitions import parse_partitions
+from phlo.cli.run_result import running, say_failed, say_ran
 from phlo.cli.starts_runs import starts_runs
 from phlo.orchestrators.backfills import BACKFILL_ENDS_TOGETHER_TAG
 
@@ -129,8 +131,13 @@ def run_assets(
     if resume:
         if selection or partition or partition_range or tags or full_refresh:
             raise click.UsageError("--resume carries on with what was launched; pass it alone.")
-        with _answer_only_on_stdout(output_json):
+        with (
+            _answer_only_on_stdout(output_json),
+            _at_work("what stopped half way", dry_run),
+        ):
             answer, code = _resume(output_json=output_json, dry_run=dry_run, wait=wait_seconds)
+            if not output_json:
+                _finish(answer, code, output_json=False)
         _finish(answer, code, output_json=output_json)
         return
     if not selection:
@@ -143,7 +150,7 @@ def run_assets(
         default_key = last_daily_partition_key()
         partitions = [default_key] if default_key else []
     launch_tags = _launch_tags(tags)
-    with _answer_only_on_stdout(output_json):
+    with _answer_only_on_stdout(output_json), _at_work(selection, dry_run):
         answer, code = _materialize(
             selection,
             partitions,
@@ -155,7 +162,14 @@ def run_assets(
             dry_run=dry_run,
             output_json=output_json,
         )
+        if not output_json:
+            # Inside, so that the steps stay when something failed.
+            _finish(answer, code, output_json=False)
     _finish(answer, code, output_json=output_json)
+
+
+def _at_work(selection: str, dry_run: bool) -> contextlib.AbstractContextManager[Any]:
+    return contextlib.nullcontext() if dry_run else show.working(running(selection))
 
 
 def _forward_backfill(ctx: click.Context) -> bool:
@@ -171,7 +185,7 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
     """Build the days as one launch, so models that read them all run once, after them."""
     # Its runs are one launch, which is cancelled as one.
     together = {**request.tags, BACKFILL_ENDS_TOGETHER_TAG: "true"} if request.tags else {}
-    with _answer_only_on_stdout(request.output_json):
+    with _answer_only_on_stdout(request.output_json), _at_work(request.selection, request.dry_run):
         answer, code = _materialize(
             request.selection,
             request.partitions,
@@ -186,7 +200,7 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
             parallel=request.parallel,
         )
     if request.output_json and answer is not None:
-        click.echo(answer)
+        show.raw(answer)
     return code
 
 
@@ -197,7 +211,7 @@ backfill = backfill_command(
 
 def _finish(answer: str | None, code: int, *, output_json: bool) -> None:
     if output_json and answer is not None:
-        click.echo(answer)
+        show.raw(answer)
     if code:
         sys.exit(code)
 
@@ -242,10 +256,10 @@ def _refresh_contracts(keys: list[str], warnings: list[str], *, quiet: bool) -> 
     except Exception as exc:  # reason: a refresh failure must not stop the run
         warnings.append(f"Schema contract refresh failed: {exc}")
         if not quiet:
-            click.echo(f"Warning: {warnings[-1]}", err=True)
+            show.warning(f"{warnings[-1]}")
         return
     if count and not quiet:
-        click.echo(f"Refreshed {count} schema contract(s)")
+        show.detail(f"Refreshed {show.count(count, 'schema contract')}")
 
 
 def _materialize(
@@ -305,7 +319,7 @@ def _materialize(
         )
     if not output_json:
         for warning in warnings:
-            click.echo(warning, err=True)
+            show.warning(warning)
     if dry_run:
         return _show_plan(
             selection,
@@ -316,7 +330,7 @@ def _materialize(
             output_json=output_json,
         ), 0
     if full_refresh and not output_json:
-        click.echo(f"Rebuilding from scratch: {', '.join(keys)}")
+        show.detail(f"Rebuilding from scratch: {', '.join(keys)}")
     if refresh:
         with engine.interrupt_kept():
             _refresh_contracts(keys, warnings, quiet=output_json)
@@ -325,6 +339,8 @@ def _materialize(
     locks = engine.open_locks(store, on_lost=engine.database_lost)
     held: bool | None = None
     printed = _printer(output_json)
+    if not output_json:
+        _expect(plan)
 
     def emit(event: dict[str, Any]) -> None:
         printed(event)
@@ -341,8 +357,10 @@ def _materialize(
             state = engine.run_launch(
                 launch_id, project=project, store=store, locks=locks, emit=emit
             )
-        outcomes, held = _outcomes(store, locks, project, [launch_id], wait, quiet=output_json)
-        answer = _report(store, [launch_id], selection, warnings, outcomes, output_json=output_json)
+        outcomes, held = _outcomes(store, locks, project, [launch_id], wait)
+        answer = _report(
+            store, [launch_id], selection, warnings, outcomes, printed, output_json=output_json
+        )
         return answer, 0 if state == "success" and not held else 1
     finally:
         if ended is not None:
@@ -351,6 +369,15 @@ def _materialize(
             engine.forget_expired(store)
         locks.close()
         store.close()
+
+
+def _expect(plan: dict[str, Any]) -> None:
+    """List what comes before it begins, by the name that the events use for it."""
+    for run in plan["runs"]:
+        where = f" {run['partition']}" if run["partition"] else ""
+        for unit in run["units"]:
+            name = f"{', '.join(unit['assets'])}{where}"
+            show.item(name, "to come", title=name)
 
 
 def _ended(store: Any, launch_id: str, held: bool | None) -> list[tuple[str | None, bool]]:
@@ -366,9 +393,9 @@ def _ended(store: Any, launch_id: str, held: bool | None) -> list[tuple[str | No
 
 
 def _printer(quiet: bool) -> Any:
-    from phlo_dbos.console import LaunchPrinter
+    from phlo_dbos.console import LaunchSteps
 
-    return (lambda _record: None) if quiet else LaunchPrinter()
+    return (lambda _record: None) if quiet else LaunchSteps()
 
 
 def _show_plan(
@@ -400,10 +427,13 @@ def _show_plan(
             reason_code="run_planned",
         )
     how = "rebuild from scratch, replacing each whole table" if full_refresh else "build"
-    click.echo(f"Dry run - would {how}:\n")
-    for run in runs:
-        where = f" [{run['partition']}]" if run["partition"] else ""
-        click.echo(f"  {', '.join(run['assets'])}{where}")
+    show.heading(f"This would {how}")
+    show.line()
+    show.table(
+        ["Partition", "Assets"],
+        [[run["partition"] or "all", ", ".join(run["assets"])] for run in runs],
+    )
+    show.note("\nNothing ran: this only looked.")
     return None
 
 
@@ -442,10 +472,9 @@ def _mention_interrupted(store: Any, locks: Any) -> None:
 
     count = len(interrupted_launches(store, locks))
     if count:
-        click.echo(
-            f"{count} earlier launch(es) were interrupted; carry on with them with: "
-            "phlo run --resume",
-            err=True,
+        show.warning(
+            f"{show.count(count, 'earlier launch', 'earlier launches')} stopped half way. "
+            "Go on with phlo run --resume."
         )
 
 
@@ -455,8 +484,6 @@ def _outcomes(
     project: Any,
     launch_ids: list[str],
     wait: float | None,
-    *,
-    quiet: bool,
 ) -> tuple[list[dict[str, Any]], bool]:
     """What became of staged launches, and whether that makes the command fail.
 
@@ -474,11 +501,6 @@ def _outcomes(
         ended = wap.outcome(launch)
         if ended is None and wait is not None:
             ended = wap.wait_until_settled(store, locks, project, launch, wait)
-            if not quiet:
-                from phlo_dbos.console import outcome_lines
-
-                for line in outcome_lines(ended.to_dict()):
-                    click.echo(line)
         if ended is not None:
             found.append(ended.to_dict())
             waits_for_person = ended.reason_code == wap.APPROVAL_REQUIRED
@@ -504,12 +526,14 @@ def _resume(*, output_json: bool, dry_run: bool, wait: float | None) -> tuple[st
                     status="planned" if found else "completed",
                     reason_code="run_planned" if found else "nothing_to_resume",
                 ), 0
-            click.echo(
-                f"Would resume {len(found)} launch(es)" if found else "Nothing was interrupted."
-            )
+            if found:
+                show.line(f"This would go on with {show.count(len(found), 'launch', 'launches')}.")
+            else:
+                show.done("Nothing to go on with: no launch stopped half way")
             return None, 0
         project = load_project()
         failed = False
+        printed = _printer(output_json)
         for launch_id in ids:
             with contextlib.suppress(engine.LaunchBusy):  # a worker took it meanwhile
                 with engine.claimed(locks, launch_id):
@@ -518,11 +542,12 @@ def _resume(*, output_json: bool, dry_run: bool, wait: float | None) -> tuple[st
                         project=project,
                         store=store,
                         locks=locks,
-                        emit=_printer(output_json),
+                        emit=printed,
                     )
                 failed = failed or state != "success"
-        outcomes, held = _outcomes(store, locks, project, ids, wait, quiet=output_json)
-        answer = _report(store, ids, "interrupted launches", [], outcomes, output_json=output_json)
+        outcomes, held = _outcomes(store, locks, project, ids, wait)
+        named = show.count(len(ids), "interrupted launch", "interrupted launches")
+        answer = _report(store, ids, named, [], outcomes, printed, output_json=output_json)
         return answer, 1 if failed or held else 0
     finally:
         locks.close()
@@ -535,11 +560,11 @@ def _report(
     selection: str,
     warnings: list[str],
     outcomes: list[dict[str, Any]],
+    came_to: Any,
     *,
     output_json: bool,
 ) -> str | None:
     """The launches' result: an answer for ``--json``, else closing lines."""
-    from phlo.runs.journal import short_run_id
 
     ended = [store.launch(launch_id) for launch_id in launch_ids]
     runs: list[dict[str, Any]] = []
@@ -573,6 +598,7 @@ def _report(
                 named = failed.setdefault(str(row["error"]), [])
                 if row["asset"] not in named:
                     named.append(row["asset"])
+    days = [(run["partition"], run["state"]) for run in runs if run["partition"]]
     failures = [f"{', '.join(assets)}: {error}" for error, assets in failed.items()]
     if output_json:
         return json_envelope(
@@ -586,22 +612,42 @@ def _report(
             reason_code="run_completed" if ok else "run_failed",
         )
     if ok:
-        click.echo(f"\nSuccessfully ran {selection}")
+        say_ran(
+            selection,
+            assets=len({row["asset"] for run in runs for row in run["assets"]}),
+            partitions=[run["partition"] for run in runs if run["partition"]],
+            rows=came_to.rows,
+            checks=came_to.checks,
+            failed=[
+                f"{check} of {asset}" + (f": {why}" if why else "")
+                for (asset, check), why in came_to.failed.items()
+            ],
+            live=_what_became(outcomes or ([came_to.outcome] if came_to.outcome else [])),
+            run_id=runs[0]["run_id"] if len(runs) == 1 else None,
+        )
         return None
-    click.echo(f"\nDid not finish {selection}", err=True)
-    for line in [*broken, *failures]:
-        # The whole of it was printed when it happened.
-        click.echo(f"  {line.splitlines()[0]}", err=True)
-    for run in runs:
-        if run["state"] == "failed":
-            click.echo(f"  More: phlo logs --run {short_run_id(run['run_id'])}", err=True)
+    say_failed(
+        selection,
+        [*broken, *failures],
+        run_ids=[run["run_id"] for run in runs if run["state"] == "failed"],
+        asset=next((names[0] for names in failed.values()), None),
+        **(
+            {
+                "partitions": [day for day, state in days if state != "success"],
+                "finished": [day for day, state in days if state == "success"],
+            }
+            if len(days) > 1
+            else {}
+        ),
+    )
     return None
 
 
-def _when(moment: float | None) -> str:
-    if moment is None:
-        return "-"
-    return datetime.fromtimestamp(moment, UTC).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+def _what_became(outcomes: list[dict[str, Any]]) -> str | None:
+    """Whether readers have the new data, for a launch that wrote to a private copy."""
+    from phlo_dbos.console import outcome_lines
+
+    return "\n".join(line.strip() for ended in outcomes for line in outcome_lines(ended)) or None
 
 
 @click.command(cls=PhloCommand, help="Show the latest run of each asset and what is unfinished.")
@@ -673,7 +719,7 @@ def status(ctx: click.Context, stale: bool, output_json: bool) -> None:
     if stale:
         rows = [row for row in rows if row["freshness"] not in _NOTHING_WRONG]
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "orchestrator": "dbos",
@@ -685,24 +731,48 @@ def status(ctx: click.Context, stale: bool, output_json: bool) -> None:
             )
         )
         return
-    if stale and not rows:
-        click.echo("No table failed, was never loaded or is past its limit.")
-        return
-    width = max([len(row["asset"]) for row in rows] + [5])
-    click.echo(f"{'ASSET':<{width}}  {'STATE':<11}  {'FINISHED':<19}  {'FRESHNESS':<11}  RUN")
-    for row in rows:
-        run_id = short_run_id(row["run_id"]) if row["run_id"] else "-"
-        click.echo(
-            f"{row['asset']:<{width}}  {row['state'] or 'never run':<11}  "
-            f"{_when(row['finished_at']):<19}  {_FRESHNESS_WORDS.get(row['freshness'], '-'):<11}  {run_id}"
-        )
-    click.echo(
-        "\nWorker: running" if worker else "\nWorker: not running (schedules need: phlo worker)"
+    show.table(
+        ["Asset", "Last run", "Finished", "Freshness", "Run"],
+        [
+            [
+                row["asset"],
+                _state(row["state"]),
+                show.minute(row["finished_at"]),
+                _FRESHNESS_WORDS.get(row["freshness"], "-"),
+                short_run_id(row["run_id"]) if row["run_id"] else "-",
+            ]
+            for row in rows
+        ],
+        empty="No table failed, was never loaded or is past its limit."
+        if stale
+        else "This project has no assets yet.",
     )
-    if running:
-        click.echo(f"Running now: {len(running)} launch(es)")
-    if interrupted:
-        click.echo(f"Interrupted: {len(interrupted)} launch(es); carry on with: phlo run --resume")
+    if not rows and not stale:
+        show.what_next([("phlo pipeline create", "make the first one")])
+        return
+    show.line()
+    show.facts(
+        {
+            "Worker": "running" if worker else "not running, and schedules need it",
+            "Running": show.count(len(running), "launch", "launches") if running else None,
+            "Interrupted": show.count(len(interrupted), "launch", "launches")
+            if interrupted
+            else None,
+        }
+    )
+    failed = next((row["asset"] for row in rows if row["state"] == "failed"), None)
+    show.what_next(
+        [
+            *([] if worker else [("phlo worker", "run the schedules")]),
+            *([("phlo run --resume", "go on with what stopped half way")] if interrupted else []),
+            *([(f"phlo why {failed}", "see why it failed")] if failed else []),
+        ]
+    )
+
+
+def _state(state: str | None) -> str:
+    symbol = {"success": "✓", "failed": "✗"}.get(state or "", "·")
+    return f"{show.mark(symbol)} {state or 'never run'}"
 
 
 @click.command(cls=PhloCommand, help="Run the project's schedules, watches, alerts and retention.")

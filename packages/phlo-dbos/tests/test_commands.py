@@ -24,6 +24,7 @@ from phlo.capabilities.specs import (
     PartitionSpec,
     RunSpec,
 )
+from phlo.cli import show
 from phlo.deploy.hold import lift_hold, place_hold
 from phlo.exceptions import PhloConfigError, PhloInfrastructureError, RetryableError
 
@@ -41,6 +42,9 @@ def here(shop, monkeypatch, tmp_path):
     monkeypatch.setenv("PHLO_DBOS_DATABASE_URL", shop.settings.database_url)
     monkeypatch.setattr("phlo_dbos.project.load_project", lambda: shop.project)
     monkeypatch.setattr(cli, "_refresh_contracts", lambda *_args, **_options: None)
+    # What takes half a second shows its time, as anything does on a busy machine.
+    monkeypatch.setattr(show._Row, "took", lambda _row: 0.0)
+    monkeypatch.setattr(show.Work, "took", lambda _work: 0.0)
     get_settings.cache_clear()
     yield shop
     get_settings.cache_clear()
@@ -85,11 +89,10 @@ def test_materialize_says_what_it_built(here, asset):
     )
     result = _phlo(cli.run_assets, "a+", "--tag", "team=sales")
     assert result.exit_code == 0, result.output
-    assert ": 2 assets" in result.output
-    assert "a: done (1 row, 1 check)" in result.output
-    assert "b: check positive failed (not blocking)" in result.output
-    assert "b: done (1 row, 1 check, 1 failed, not blocking: positive)" in result.output
-    assert "Successfully ran a+" in result.output
+    assert "  ✓ a              1 row, 1 check\n" in result.output
+    assert "  ✓ b              1 row, 1 check, 1 failed, not blocking: positive\n" in result.output
+    assert "✓ a+ loaded\n\n  Assets   2\n  Rows     2\n" in result.output
+    assert "  Failed   positive of b\n" in result.output
     [launch] = {row["launch_id"] for row in here.store.latest_assets().values()}
     tags = here.store.launch(launch)["plan"]["tags"]
     assert (tags["team"], tags["phlo/trigger"]) == ("sales", "cli")
@@ -106,14 +109,14 @@ def test_materialize_shows_a_warning_of_a_check_that_ran_with_its_asset(here):
     )
     result = _phlo(cli.run_assets, "a")
     assert result.exit_code == 0, result.output
-    assert "a: check odd failed (not blocking): 2 rows" in result.output
+    assert "  Failed   odd of a: 2 rows\n" in result.output
 
 
 def test_materialize_shows_a_failed_check_once(here, asset):
     here.add(asset("a", checks=(_check("a", False, blocking=False),)))
     result = _phlo(cli.run_assets, "a")
     assert result.exit_code == 0, result.output
-    assert result.output.count("a: check positive failed (not blocking)") == 1
+    assert result.output.count("positive of a") == 1
 
 
 def test_materialize_shows_retries_and_what_a_failure_stopped(here, asset):
@@ -131,10 +134,10 @@ def test_materialize_shows_retries_and_what_a_failure_stopped(here, asset):
     )
     result = _phlo(cli.run_assets, "--select", "flaky,broken+")
     assert result.exit_code == 1
-    assert "flaky: attempt 1 failed" in result.output and "flaky: done" in result.output
-    assert "after: skipped" in result.output
-    assert "Did not finish" in result.output and "broken: ValueError: no good" in result.output
-    assert "More: phlo logs --run" in result.output
+    assert "  ✓ flaky          1 row\n" in result.output
+    assert "  · after          skipped, an asset upstream of it failed" in result.output
+    assert "✗ flaky,broken+ failed\n\n  Cause   broken: ValueError: no good" in result.output
+    assert "  phlo logs --run " in result.output
 
 
 def test_a_json_answer_holds_only_the_answer(here, asset):
@@ -148,7 +151,7 @@ def test_a_dry_run_names_each_partition_and_starts_nothing(here, asset):
     here.add(asset("daily", partitions=PartitionSpec(kind="daily")))
     days = "2026-01-01,2026-01-02"
     result = _phlo(cli.run_assets, "daily", "--partition", days, "--dry-run")
-    assert "daily [2026-01-01]" in result.output and "daily [2026-01-02]" in result.output
+    assert "2026-01-01  daily\n2026-01-02  daily\n" in result.output
     result = _phlo(cli.run_assets, "daily", "--partition", days, "--dry-run", "--json")
     assert [run["partition"] for run in json.loads(result.stdout)["data"]["runs"]] == days.split(
         ","
@@ -174,17 +177,17 @@ def test_materialize_refuses_what_it_cannot_do(here, asset, arguments, message):
 
 def test_an_interrupted_launch_is_mentioned_and_carried_on_with(here, asset):
     here.add(asset("a"), asset("b"))
-    assert "Nothing was interrupted" in _phlo(cli.run_assets, "--resume").output
+    assert "Nothing to go on with" in _phlo(cli.run_assets, "--resume").output
     launch = here.plan("a")
     here.store.start_launch(launch, host="here", pid=1)
 
-    assert "1 earlier launch(es) were interrupted" in _phlo(cli.run_assets, "b").output
+    assert "1 earlier launch stopped half way" in _phlo(cli.run_assets, "b").output
     planned = _phlo(cli.run_assets, "--resume", "--dry-run", "--json")
     assert json.loads(planned.stdout)["data"]["launches"] == [launch]
-    assert "Would resume 1 launch(es)" in _phlo(cli.run_assets, "--resume", "--dry-run").output
+    assert "This would go on with 1 launch" in _phlo(cli.run_assets, "--resume", "--dry-run").output
 
     result = _phlo(cli.run_assets, "--resume")
-    assert result.exit_code == 0 and "Resuming: finished steps are kept" in result.output
+    assert result.exit_code == 0 and "1 interrupted launch loaded" in result.output
     assert here.store.launch(launch)["state"] == "success"
 
 
@@ -192,7 +195,7 @@ def test_a_launch_that_the_worker_has_yet_to_start_is_not_interrupted(here, asse
     here.add(asset("a"))
     here.plan("a")
     assert here.locks.acquire(worker.WORKER_LOCK)
-    assert "Nothing was interrupted" in _phlo(cli.run_assets, "--resume").output
+    assert "Nothing to go on with" in _phlo(cli.run_assets, "--resume").output
 
 
 def test_a_resumed_launch_that_fails_says_so(here, asset):
@@ -226,10 +229,10 @@ def test_status_tells_running_from_interrupted(here, asset):
     assert data["worker_running"] is True
 
     text = _phlo(cli.status).output
-    assert "never run" in text and "Worker: running" in text
-    assert "Running now: 1 launch(es)" in text and "Interrupted: 1 launch(es)" in text
+    assert "never run" in text and "  Worker        running" in text
+    assert "  Running       1 launch" in text and "  Interrupted   1 launch" in text
     here.locks.release(worker.WORKER_LOCK)
-    assert "Worker: not running" in _phlo(cli.status).output
+    assert "  Worker        not running" in _phlo(cli.status).output
 
 
 def test_only_the_runs_that_nobody_works_on_are_called_interrupted(here, asset):
@@ -809,8 +812,8 @@ def test_waiting_for_a_lock_ends(shop):
 @pytest.mark.parametrize(
     ("arguments", "reason"),
     [
-        (["a", "--select", "b"], "Give ASSET_NAME or --select, not both."),
-        (["a", "--timeout", "60"], "--timeout applies to --wait."),
+        (["a", "--select", "b"], "Give ASSET_NAME or --select, not both"),
+        (["a", "--timeout", "60"], "--timeout applies to --wait"),
     ],
 )
 def test_materialize_refuses_options_that_do_not_go_together(here, asset, arguments, reason):

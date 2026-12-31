@@ -14,12 +14,13 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, has_terminal, json_option, report, user_error
@@ -50,10 +51,6 @@ def host_error(exc: Any) -> click.ClickException:
     return user_error(message, details=[*details, *([f"Next: {exc.hint}"] if exc.hint else [])])
 
 
-def _say(message: str) -> None:
-    click.echo(message, err=True)
-
-
 def hosted(root: Path) -> HostedProject | None:
     """The project on its machine; None without one, and on the machine itself."""
     from phlo.cli.authorization import person_here
@@ -64,7 +61,9 @@ def hosted(root: Path) -> HostedProject | None:
     if not (root / "phlo.yaml").is_file() or on_host(root):
         return None
     found = _guarded(lambda: planned(root))
-    return HostedProject(root, *found, report=_say, person=person_here()) if found else None
+    return (
+        HostedProject(root, *found, report=show.meanwhile, person=person_here()) if found else None
+    )
 
 
 def _required() -> HostedProject:
@@ -156,9 +155,9 @@ def _stop_backups_here(root: Path) -> None:
 
     try:
         if schedule.remove(root):
-            _say("This computer no longer makes the scheduled backups. The machine does.")
+            show.fact("Backups", "the machine makes the scheduled ones now, and not this computer")
     except schedule.ScheduleError as exc:
-        _say(f"This computer may still make the scheduled backups, since {exc}")
+        show.warning(f"This computer may still make the scheduled backups, since {exc}")
 
 
 def _new_name(root: Path) -> str:
@@ -220,6 +219,7 @@ def _drop_host(root: Path) -> None:
 @click.option("-y", "--yes", is_flag=True, help="Make it without asking.")
 @json_option
 @require_mutation_authorization("host.add")
+@show.while_working(lambda provider, **_: f"Making a machine at {provider}")
 def add(
     provider: str,
     region: str | None,
@@ -283,28 +283,32 @@ def add(
             f"{plan.name} already exists", details=["Put a version on it: phlo deploy VERSION"]
         )
     if not output_json:
-        click.echo(
-            f"A machine at {host.title}, called {plan.name}\n"
-            f"  where      {plan.region}, {_about(host.regions, plan.region)}\n"
-            f"  size       {plan.size}, {plan.memory_mb / 1024:g} GB memory, "
-            f"{plan.disk_gb} GB disk\n"
+        show.heading(f"A machine at {host.title}, called {plan.name}")
+        show.line()
+        show.facts(
+            {
+                "Where": f"{plan.region}, {_about(host.regions, plan.region)}",
+                "Size": f"{plan.size}, {plan.memory_mb / 1024:g} GB memory, {plan.disk_gb} GB disk",
+                "Price": "\n".join(host.price(plan)),
+                "Not there": f"{', '.join(tools)}, which need Docker"
+                if (tools := _in_containers(root))
+                else None,
+            }
         )
-        for sentence in host.price(plan):
-            click.echo(sentence)
-        click.echo("")
-    if (tools := _in_containers(root)) and not output_json:
-        click.echo(f"These need Docker, so they do not run there: {', '.join(tools)}\n")
+        show.line()
     confirm_action(f"Make {plan.name}?", yes=yes, abort=True)
     _enable_worker(root)
     # Written first: whatever goes wrong from here, `phlo host remove` knows what to delete.
     _write_host(root, provider, plan)
     boot = boot_files(host.private_variables)
-    _guarded(lambda: host.create(plan, boot, _say))
+    _guarded(lambda: host.create(plan, boot, show.meanwhile))
     _stop_backups_here(root)
     report(
-        f"{plan.name} now exists. Put the project on it:\n"
-        '  git add -A && git commit -m "Run on a machine of its own"\n'
-        "  phlo deploy HEAD",
+        f"{plan.name} is made, and has no version of the project yet",
+        next=[
+            ('git add -A && git commit -m "Run on a machine of its own"', ""),
+            ("phlo deploy HEAD", "put the project on it"),
+        ],
         name=plan.name,
         provider=provider,
         region=plan.region,
@@ -328,6 +332,7 @@ def _about(choices: Any, name: str) -> str:
 @click.option("-y", "--yes", is_flag=True, help="Change it without asking.")
 @json_option
 @require_mutation_authorization("host.resize")
+@show.while_working(lambda **_: "Changing the machine")
 def resize(
     size: str | None, memory_mb: int | None, disk_gb: int | None, yes: bool, output_json: bool
 ) -> None:
@@ -353,14 +358,17 @@ def resize(
     )
     _guarded(lambda: project.host.check(plan))
     if not output_json:
-        for sentence in project.host.price(plan):
-            click.echo(sentence)
+        show.facts({"Price": "\n".join(project.host.price(plan))})
     confirm_action(f"Change {plan.name}? It will restart.", yes=yes, abort=True)
-    _guarded(lambda: project.host.resize(plan, _say))
+    _guarded(lambda: project.host.resize(plan, show.meanwhile))
     _write_host(project.root, _provider(project.root), plan)
     report(
-        f"{plan.name} has {plan.size}, {plan.memory_mb / 1024:g} GB of memory and a disk of "
-        f"{plan.disk_gb} GB.",
+        f"{plan.name} has its new size",
+        facts={
+            "Processors": plan.size,
+            "Memory": f"{plan.memory_mb / 1024:g} GB",
+            "Disk": f"{plan.disk_gb} GB",
+        },
         name=plan.name,
         size=plan.size,
         memory_mb=plan.memory_mb,
@@ -376,6 +384,7 @@ def resize(
 @click.option("--confirm", default=None, help="The machine's name, to delete it without asking.")
 @json_option
 @require_mutation_authorization("host.remove")
+@show.while_working(lambda **_: "Deleting the machine")
 def remove(confirm: str | None, output_json: bool) -> None:
     """Delete the machine, and the tables and runs on its disk.
 
@@ -395,20 +404,17 @@ def remove(confirm: str | None, output_json: bool) -> None:
         yes=confirm == name,
         abort=True,
     )
-    _guarded(lambda: project.host.remove(project.plan, _say))
+    _guarded(lambda: project.host.remove(project.plan, show.meanwhile))
     _drop_host(project.root)
     report(
-        f"{name} is gone. `phlo deploy` now changes the project in this folder again.",
+        f"{name} is gone",
+        facts={"Now": "phlo deploy changes the project in this folder again"},
         name=name,
         output_json=output_json,
     )
 
 
 # -- status
-
-
-def _when(moment: datetime) -> str:
-    return f"{moment.astimezone():%Y-%m-%d %H:%M}"
 
 
 def _in_words(name: str, state: HostState) -> str:
@@ -421,7 +427,7 @@ def _in_words(name: str, state: HostState) -> str:
     }[state.state]
     if state.state == "asleep":
         said += (
-            f", and wakes at {_when(state.wakes_at)}"
+            f", and wakes at {show.minute(state.wakes_at)}"
             if state.wakes_at
             else ". Nothing is scheduled, so it stays asleep until you wake it"
         )
@@ -487,13 +493,18 @@ def open_command(port: int | None) -> None:
     address = _guarded(project.shared_at)
 
     def opened(there: int | None) -> None:
-        click.echo(f"Observatory for {project.plan.name}: {address or f'http://localhost:{there}'}")
-        click.echo("The machine stays awake until you press Ctrl-C.")
+        show.done(
+            f"Observatory for {project.plan.name} is open",
+            {
+                "Open": address or f"http://localhost:{there}",
+                "Until": "you press Ctrl-C; the machine stays awake as long",
+            },
+        )
 
     try:
         asyncio.run(project.carry(None if address else port, opened))
     except KeyboardInterrupt:
-        click.echo("\nClosed. The machine will go to sleep in a few minutes.")
+        show.line("\nClosed. The machine will go to sleep in a few minutes.")
         return
     except (TimeoutError, ConnectionError) as exc:
         raise user_error("The machine did not answer", details=["Try again in a minute"]) from exc
@@ -554,6 +565,7 @@ def _refuse_kept_elsewhere(root: Path) -> None:
 @click.option("-y", "--yes", is_flag=True, help="Copy them without asking.")
 @json_option
 @require_mutation_authorization("host.secrets")
+@show.while_working(lambda **_: "Copying secrets")
 def secrets_command(names: tuple[str, ...], yes: bool, output_json: bool) -> None:
     """Copy secrets of this project to the machine.
 
@@ -592,6 +604,7 @@ def secrets_command(names: tuple[str, ...], yes: bool, output_json: bool) -> Non
 @host_group.command("bring-tables", cls=PhloCommand)
 @click.option("-y", "--yes", is_flag=True, help="Replace what the machine has without asking.")
 @require_mutation_authorization("host.tables")
+@show.while_working(lambda **_: "Bringing the tables")
 def bring_tables(yes: bool) -> None:
     """Copy this folder's tables, runs and secrets to the machine, replacing what it has.
 
@@ -621,15 +634,16 @@ def bring_tables(yes: bool) -> None:
         raise user_error("The backup failed, so nothing was copied")
     data = json.loads(made.stdout[made.stdout.index("{") :])["data"]
     backup = Path(data["path"])
-    _say(f"Copying it to {name}")
+    show.meanwhile(f"Copying it to {name}")
     ended = _guarded(
         lambda: project.bring(backup, ["phlo", "restore", backup.name, "--confirm", backup.name])
     )
     if ended != 0:
         raise SystemExit(ended)
-    click.echo(
-        f"{name} now has your tables. Only one of the two should load data from now on. "
-        "Stop this one with: phlo services stop"
+    show.done(
+        f"{name} has your tables",
+        note="only one of the two should load data from now on",
+        next=[("phlo services stop", "stop this one")],
     )
 
 
@@ -660,10 +674,13 @@ def deploy_there(
         if output_json:
             from phlo.cli.output import json_envelope
 
-            click.echo(json_envelope(data={"commit": chosen.commit}, status="deployed"))
+            show.raw(json_envelope(data={"commit": chosen.commit}, status="deployed"))
         else:
-            click.echo(f"\n{chosen.name} is live on {project.plan.name}.")
             _tell_times(project)
+            show.done(
+                f"{chosen.name} is live on {project.plan.name}",
+                next=[("phlo host open", "open its Observatory")],
+            )
         return 0
     if chosen is not None:
         project.report(f"Sending {chosen.name} to {project.plan.name}")
@@ -676,6 +693,7 @@ def deploy_there(
     if not asks and not looks:
         confirm_action(f"Put it live on {project.plan.name}?", yes=yes, abort=True)
         command.append("--yes")
+    show.leave()  # The command there shows its own steps.
     ended = project.run(command, terminal=asks)
     if ended == 0 and not looks and not output_json:
         _tell_times(project)
@@ -686,9 +704,9 @@ def _would_be_first(project: HostedProject, version: Version, *, output_json: bo
     if output_json:
         from phlo.cli.output import json_envelope
 
-        click.echo(json_envelope(data={"commit": version.commit, "first": True}, status="planned"))
+        show.raw(json_envelope(data={"commit": version.commit, "first": True}, status="planned"))
         return
-    click.echo(f"{version.name} would be the first version on {project.plan.name}.")
+    show.line(f"{version.name} would be the first version on {project.plan.name}.")
 
 
 def _to_send(project: HostedProject, version: str) -> Version:
@@ -724,9 +742,9 @@ def _first(project: HostedProject, version: Version, *, yes: bool) -> None:
     name = project.plan.name
     form = secrets_form(project.root / ".phlo")
     values = _own_secrets(project.root) if form == "plaintext" else {}
-    project.report(f"{version.name} is the first version on {name}.")
+    show.heading(f"{version.name} is the first version on {name}")
     if values:
-        project.report(f"It gets the project's secrets too: {', '.join(sorted(values))}")
+        show.facts({"Secrets": f"copied there too: {', '.join(sorted(values))}"})
     confirm_action(f"Put it live on {name}?", yes=yes, abort=True)
     project.report("Copying the project")
     _guarded(lambda: project.send(version))
@@ -900,33 +918,32 @@ def _tell_times(project: HostedProject) -> None:
         zones.setdefault(item["timezone"], set()).add(item["cron"])
     if zones:
         times = "; ".join(f"{', '.join(sorted(crons))} ({zone})" for zone, crons in zones.items())
-        click.echo(f"It sleeps when nothing runs, and wakes for: {times}")
+        show.fact("Sleeps", f"when nothing runs, and wakes for: {times}")
     else:
-        click.echo("It sleeps when nothing runs. No schedule wakes it, but phlo host open does.")
+        show.fact("Sleeps", "when nothing runs. No schedule wakes it, but phlo host open does")
     if hours := said["hours"]:
         crons = ", ".join(item["cron"] for item in hours)
         zone = hours[0]["timezone"]
-        click.echo(f"It stays awake during the hours set in host.awake: {crons} ({zone})")
+        show.fact("Stays awake", f"during the hours set in host.awake: {crons} ({zone})")
     if said["watches"]:
-        click.echo(
-            f"The sources watched by {', '.join(said['watches'])} are only checked while the "
-            "machine is awake. "
-            "To wake it for that, add times under host.wake in phlo.yaml."
+        show.fact(
+            "Watched",
+            f"{', '.join(said['watches'])}, only while the machine is awake. Times under "
+            "host.wake in phlo.yaml wake it for that",
         )
     backup = load_backup_config(project.root)
     if backup.schedule is None or backup.remote is None:
-        click.echo(
-            "No backup is sent off the machine yet. Its disk is on a single computer, which can "
-            "break. To send backups to a bucket: phlo backup remote on --endpoint URL --bucket NAME, "
-            "then phlo backup schedule enable"
+        show.fact(
+            "Backups", "none is sent off the machine yet, and its disk is on a single computer"
+        )
+        show.then(
+            "phlo backup remote on --endpoint <url> --bucket <name>", "send backups to a bucket"
         )
     if secrets_form(project.root / ".phlo") == "plaintext":
         there = _guarded(project.secret_names)
         if missing := sorted(_own_secrets(project.root).keys() - there):
-            click.echo(
-                f"The machine does not have {', '.join(missing)}. "
-                "To copy what is missing: phlo host secrets"
-            )
+            show.fact("Secrets", f"the machine does not have {', '.join(missing)}")
+            show.then("phlo host secrets", "copy what is missing")
 
 
 __all__ = ["awake", "deploy_there", "host_error", "host_group", "hosted"]

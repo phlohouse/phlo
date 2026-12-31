@@ -61,7 +61,7 @@ def test_doctor_mentions_it_without_warning(project: Path) -> None:
 def test_adding_the_catalogue_offers_it(
     project: Path, monkeypatch: pytest.MonkeyPatch, added: str, offered: bool
 ) -> None:
-    monkeypatch.setattr(add, "_add_services", lambda *_args: {"enabled": [added]})
+    monkeypatch.setattr(add, "_add_services", lambda *_args: {"enabled": [added], "started": False})
     result = CliRunner().invoke(cli, ["services", "add", added])
     assert result.exit_code == 0, result.output
     assert ("wap.enabled=true" in result.output) is offered

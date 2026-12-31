@@ -90,7 +90,7 @@ class FakeHost:
             ]
             return 0, json.dumps({"data": {"checks": checks}}), ""
         elif args[:2] == ["upgrade", "plan"]:
-            return 1, "", "Error: already on phlo 0.20.0; nothing to upgrade"
+            return 1, "", "Error: phlo 0.20.0 is the newest already"
         return 0, "", ""
 
     def services_init(self, project: Path, phlo_dir: Path, *, force: bool) -> None:

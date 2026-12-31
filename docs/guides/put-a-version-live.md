@@ -30,23 +30,18 @@ uv run phlo deploy v12
 ```
 
 ```text
-Checking v12 in a separate copy
+v12 replaces v11
 
-v12 loads, with 14 assets. It replaces v11 and changes 2 files:
-  changed  domains/shop/transform/gold/daily_revenue.sql
-  added    domains/refunds/ingest/refunds.py
-Running jobs finish first. New ones wait until the version is live.
+  Loads          yes, with 14 assets
+  Files          changed  domains/shop/transform/gold/daily_revenue.sql
+                 added    domains/refunds/ingest/refunds.py
+  Running jobs   finish first; new ones wait until the version is live
 
 Put v12 live? [y/N]: y
-Waiting for dlt_orders (run 4f0a91c2)
-Stopping dagster, dagster-code, phlo-api
-Changing the project's folder to v12
-Starting dagster, dagster-code, phlo-api
-Loading the project where it runs
-Loaded 14 assets
+✓ v12 is live  every run from now on is marked with it  40 s
 
-v12 is live. Every run from now on is marked with it.
-Return to the version before it with: phlo deploy --back
+  phlo deploy --status   see what is live
+  phlo deploy --back     return to the version before it
 ```
 
 What happens to your jobs:
@@ -70,8 +65,9 @@ This returns to the version that was live before, with the same checks. Run it a
 **Going back changes the code, not the data.** Rows a bad version wrote stay, and so do columns it added. The command lists the tables written since that version went live, so you know which ones to look at:
 
 ```text
-Written since v12 went live. Going back changes no data:
-  daily_revenue  3 runs, last 2026-12-23 09:55
+Written since v12 went live  going back changes no data
+Table          Runs  Last
+daily_revenue     3  2026-12-23 09:55
 ```
 
 To repair them, run them again on the old version, for example with `phlo run daily_revenue --partition 2026-12-22`. If a table cannot be rebuilt, [restore a backup](back-up-and-restore.md).
@@ -83,12 +79,15 @@ uv run phlo deploy --status
 ```
 
 ```text
-v12 is live since 2026-12-23 09:40, put live by ana
-Written since: dlt_refunds, daily_revenue
-Before it:
-  v11  live since 2026-12-16 14:02
-  v10  live since 2026-12-09 10:15
-Return to v11 with: phlo deploy --back
+✓ v12 is live
+
+  Since           2026-12-23 09:40
+  By              ana
+  Written since   dlt_refunds, daily_revenue
+  Before it       v11, live since 2026-12-16 14:02
+                  v10, live since 2026-12-09 10:15
+
+  phlo deploy --back   return to v11
 ```
 
 `phlo logs --runs` shows the version of each run. When a job fails, `phlo why` says if the code is another version than in the last good run. Runs are marked this way in any project with a git commit, whether or not you use `phlo deploy`. If you had changed files without committing them, the mark says `with uncommitted changes`.

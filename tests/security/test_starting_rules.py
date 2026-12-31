@@ -100,8 +100,13 @@ def test_a_new_lakehouse_can_be_synced(tmp_path: Path, backend: str) -> None:
     ("first", "written"), [("observatory-dev-discovery", True), ("team-readers", False)]
 )
 def test_only_the_file_that_phlo_wrote_gets_them(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], first: str, written: bool
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    first: str,
+    written: bool,
 ) -> None:
+    monkeypatch.setenv("PHLO_VERBOSE", "1")
     folder = tmp_path / "access"
     folder.mkdir()
     (folder / "roles.yaml").write_text("roles:\n  admin: {}\n", encoding="utf-8")

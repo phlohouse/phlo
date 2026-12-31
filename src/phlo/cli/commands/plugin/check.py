@@ -24,9 +24,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import click
-from rich.text import Text
 
-from phlo.cli.commands.plugin.utils import console
+from phlo.cli import show
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.process import get_process_settings
@@ -910,43 +909,30 @@ def _render_plugin_check_results(validation_results: dict[str, Any], containers:
         invalid_count=len(invalid),
         output_json=False,
     )
-    console.print(f"\n[green]✓ Valid Plugins: {len(valid)}[/green]")
-    if valid:
-        for plugin_id in valid:
-            console.print(f"  [green]✓[/green] {plugin_id}")
     if invalid:
         logger.warning("plugin_check_validation_failed", invalid_count=len(invalid))
-        console.print(f"\n[red]✗ Invalid Plugins: {len(invalid)}[/red]")
-        for plugin_id in invalid:
-            console.print(f"  [red]✗[/red] {plugin_id}")
-            if reason := validation_results.get("reasons", {}).get(plugin_id):
-                console.print(Text(f"    {reason}"))
+        reasons = validation_results.get("reasons", {})
+        show.failed(
+            f"{show.count(len(invalid), 'plugin')} of {len(valid) + len(invalid)} not valid",
+            [(plugin_id, reasons.get(plugin_id) or "no reason given") for plugin_id in invalid],
+        )
         sys.exit(1)
-
-    console.print("\n[green]All plugins are valid![/green]")
+    show.done(
+        f"{show.count(len(valid), 'plugin')} checked, all valid",
+        {"Plugins": "\n".join(valid) or None} if show.verbose() or len(valid) < 10 else (),
+    )
     if not containers:
         return
     checked = validation_results.get("containers")
     if not isinstance(checked, dict):
         raise RuntimeError("Container validation did not return a result mapping")
-    console.print(
-        f"\n[green]Generated container checks passed:[/green] "
-        f"{len(checked['dockerfiles'])} Dockerfile(s)"
-    )
+    show.fact("Dockerfiles", show.count(len(checked["dockerfiles"]), "file") + " checked")
     for service in checked["services"]:
-        if service["status"] == "waived":
-            waiver_line = Text("  ")
-            waiver_line.append("⚠ WAIVED", style="yellow")
-            waiver_line.append(
-                f" {service['package']} / {service['service']} → "
-                f"{service['image']}: {service['vulnerability_waiver']}"
-            )
-            console.print(waiver_line)
-            console.print(Text(f"    {service['detail']}", style="yellow"))
-            continue
-        console.print(
-            f"  [green]✓[/green] {service['package']} / {service['service']} "
-            f"→ {service['image']} ({service['status']})"
+        waived = service["status"] == "waived"
+        show.fact(
+            service["service"],
+            f"{service['image']} ({service['package']}, {service['status']})"
+            + (f"\n{service['vulnerability_waiver']}\n{service['detail']}" if waived else ""),
         )
 
 
@@ -975,6 +961,7 @@ def _render_plugin_check_results(validation_results: dict[str, Any], containers:
     metavar="SERVICE=IMAGE=EVIDENCE_SHA256=REASON",
     help="Waive one exact HIGH/CRITICAL finding set for one generated service image.",
 )
+@show.while_working(lambda **_: "Checking the plugins")
 def check_cmd(
     output_json: bool,
     containers: bool,
@@ -996,9 +983,6 @@ def check_cmd(
     try:
         if remote_images and not containers:
             raise click.UsageError("--remote-images requires --containers")
-        if not output_json:
-            console.print("Validating plugins...")
-
         # First discover plugins
         failures: list[dict[str, str]] = []
         discover_plugins(auto_register=True, failure_level="debug", failure_sink=failures)
@@ -1015,7 +999,7 @@ def check_cmd(
 
         if output_json:
             invalid = validation_results.get("invalid", [])
-            click.echo(
+            show.raw(
                 json_envelope(
                     data=validation_results,
                     status="error" if invalid else "success",

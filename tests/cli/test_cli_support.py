@@ -69,7 +69,7 @@ def test_support_status_json_reports_stable_contract(monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("compatible", "trust", "args", "expected_exit", "expected_output"),
     [
-        (False, "trusted", [], 1, "Compatible: False"),
+        (False, "trusted", [], 1, "✗ Some packages do not fit this phlo"),
         (None, "unavailable", ["--json"], 2, None),
     ],
     ids=["incompatible", "manifest-unavailable"],

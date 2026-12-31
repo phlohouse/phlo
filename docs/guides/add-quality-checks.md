@@ -110,7 +110,7 @@ uv run phlo run dlt_events --partition 2025-01-15
 uv run phlo logs --run RUN_ID
 ```
 
-`phlo run` prints the run id. The run's log has a line for each check:
+The last line of `phlo run` holds the run id. The run's log has a line for each check:
 
 ```text
 ├─ validate  ok
@@ -127,8 +127,9 @@ A check that has never failed may not check anything, so break a rule on purpose
 ```text
 dlt_events  failed
 ├─ validate  failed
-│  └─ error PanderaContractValidationError: Pandera contract validation failed: ...
-Cause  PanderaContractValidationError: ... (not retried: the same input fails the same way on every attempt)
+│  └─ error PanderaContractValidationError: 2 of 2 rows failed: ...
+Cause  PanderaContractValidationError: 2 of 2 rows failed: ...
+       not retried: the same input fails the same way on every attempt
        during validate
        did not run: write
 ```

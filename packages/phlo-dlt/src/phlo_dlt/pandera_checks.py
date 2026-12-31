@@ -206,14 +206,14 @@ class PanderaContractValidationError(NonRetryableError, RuntimeError):
         Only columns, rules and counts are included: the failing values stay
         in ``evaluation``.
         """
-        message = "Pandera contract validation failed"
+        found: list[str] = []
         failed, total = self.evaluation.failed_rows, self.evaluation.total_count
         if failed and total > 0:
-            message += f": {failed:,} of {total:,} rows failed"
+            found.append(f"{failed:,} of {total:,} rows failed")
         rules = _failed_rules(self.evaluation)
         if rules:
-            message += f": {'; '.join(rules)}"
-        RuntimeError.__init__(self, message)
+            found.append("; ".join(rules))
+        RuntimeError.__init__(self, ": ".join(found) or "The data breaks its contract")
 
 
 def _nullable_series_for_schema_column(column: Any, size: int) -> pd.Series:

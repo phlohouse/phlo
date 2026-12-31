@@ -85,12 +85,10 @@ def test_ports(shown: Shown, stack: SimpleNamespace, tmp_path: Path) -> None:
         shown(ports_cmd)
         == """\
 [0]
-Service              Host Port    Container Port   Source     Status
-----------------------------------------------------------------------
-⚠ db                 3000         5432             runtime    Running
-⚠ web                3000         3000             default    Running
-
-⚠ Port conflict: web and db both map to host port 3000
+Service  Port  Inside  From     Status
+db       3000    5432  runtime  ! taken twice
+web      3000    3000  default  ! taken twice
+! ! web and db both use port 3000 of this computer.
 """
     )
     assert (
@@ -112,11 +110,10 @@ data.2 = {"container_port": 7000, "env_var": null, "host_port": 7000, "service":
         shown(ports_cmd, "--all")
         == """\
 [0]
-Service              Host Port    Container Port   Source     Status
-----------------------------------------------------------------------
-  asleep             7000         7000             compose    Stopped
-  db                 5432         5432             compose    Stopped
-  web                3000         3000             default    Stopped
+Service  Port  Inside  From     Status
+asleep   7000    7000  compose  · stopped
+db       5432    5432  compose  · stopped
+web      3000    3000  default  · stopped
 """
     )
 
@@ -139,13 +136,12 @@ def test_ports_behind_a_proxy(
         shown(ports_cmd)
         == """\
 [0]
-Service              Host Port    Container Port   URL                                 Source     Status
----------------------------------------------------------------------------------------------------------
-  hidden             3002         3002                                                 compose    Running
-  traefik            443          443                                                  compose    Running
-  traefik            8080         80               http://traefik.phlo.localhost:8080  compose    Running
-  web                3000         3000                                                 compose    Running
-  web                3001         3001             http://web.phlo.localhost:8080      compose    Running
+Service  Port  Inside  Address                             From     Status
+hidden   3002    3002  -                                   compose  ✓ running
+traefik   443     443  -                                   compose  ✓ running
+traefik  8080      80  http://traefik.phlo.localhost:8080  compose  ✓ running
+web      3000    3000  -                                   compose  ✓ running
+web      3001    3001  http://web.phlo.localhost:8080      compose  ✓ running
 """
     )
     monkeypatch.setenv("TRAEFIK_DOMAIN", "lake.example")
@@ -162,11 +158,11 @@ def test_ports_of_a_stack_with_certificates(
 [0]
 No port mappings found.
 
-Internal TLS is on: Trino (HTTPS), MinIO (HTTPS), Nessie (HTTPS) and PostgreSQL
-(TLS) use certificates signed by the project CA at PROJECT/.phlo/certs/ca.crt.
+Internal TLS is on: Trino (HTTPS), MinIO (HTTPS), Nessie (HTTPS) and PostgreSQL (TLS) use certificates signed by the project CA at PROJECT/.phlo/certs/ca.crt.
+Import it into your OS or browser trust store to open the MinIO console.
+
   curl --cacert PROJECT/.phlo/certs/ca.crt https://localhost:<trino port>/v1/info
-  psql "host=localhost port=<postgres port> sslmode=verify-full sslrootcert=PROJECT/.phlo/certs/ca.crt ..."
-  Import the CA into your OS or browser trust store to open the MinIO console.
+  psql "host=localhost port=<postgres port> sslmode=verify-full sslrootcert=PROJECT/.phlo/certs/ca.crt"
 """
     )
     assert "certificates" not in shown(ports_cmd, "--json")
@@ -180,10 +176,19 @@ def test_ports_when_something_does_not_answer(
     assert shown(ports_cmd) == "[0]\nNo port mappings found.\n"
     monkeypatch.setattr(ports, "ServiceDiscovery", None)
     assert shown(ports_cmd) == (
-        "[1]\n! Error: Failed to discover services. Check that the packages are installed.\n"
+        """\
+[1]
+! ✗ Failed to discover services. Check that the packages are installed.
+"""
     )
     (tmp_path / "phlo.yaml").write_text("name: [")
-    assert shown(ports_cmd) == "[1]\n! Error: Failed to read PROJECT/phlo.yaml.\n"
+    assert (
+        shown(ports_cmd)
+        == """\
+[1]
+! ✗ Failed to read PROJECT/phlo.yaml
+"""
+    )
 
 
 @pytest.mark.parametrize(
@@ -323,20 +328,16 @@ def test_list(shown: Shown, stack: SimpleNamespace, tmp_path: Path) -> None:
         shown(list_cmd)
         == """\
 [0]
-
-Package Services (installed):
-  ✓ db                 Running    :15432  The db
-  ✗ odd                Unknown            The odd
-  ✗ out                Disabled           The out (disabled in phlo.yaml)
-  ✗ paused             Paused     :1      The paused
-  ✓ up                 Running            The up
-    wanted             Stopped            The wanted
-  ✓ web                Running    :80     The web
-
-Custom Services (phlo.yaml):
-  ✗ mine               Exited             Custom service: mine (inline)
-    zed                Stopped            A tool (inline)
-
+Service  Status               Port  What it is
+db       ✓ running           15432  The db
+odd      ✗ unknown               -  The odd
+out      · off in phlo.yaml      -  The out
+paused   ✗ paused                1  The paused
+up       ✓ running               -  The up
+wanted   · not running           -  The wanted
+web      ✓ running              80  The web
+mine     ✗ exited                -  Custom service: mine
+zed      · not running           -  A tool
 """
     )
     assert shown(list_cmd, "--all").count("\n") == shown(list_cmd).count("\n") + 1
@@ -379,20 +380,30 @@ def test_list_without_an_engine(shown: Shown, stack: SimpleNamespace) -> None:
         shown(list_cmd)
         == """\
 [1]
-
-Package Services (installed):
-    a-service-with-a-long-name Unknown            The a-service-with-a-long-name
-    web                        Unknown            The web
-
-! Warning: Runtime status unavailable. Check your container backend and retry.
+Service                     Status     What it is
+a-service-with-a-long-name  · unknown  The a-service-with-a-long-name
+web                         · unknown  The web
+! ! Runtime status unavailable. Check your container backend and retry.
 """
     )
 
 
 def test_list_without_services(shown: Shown, stack: SimpleNamespace) -> None:
-    assert shown(list_cmd) == "[0]\n\n"
+    assert (
+        shown(list_cmd)
+        == """\
+[0]
+No services here yet. `phlo services tools` lists what you can add.
+"""
+    )
     stack.services = [service("core", core=True)]
-    assert shown(list_cmd) == "[0]\n\n"
+    assert (
+        shown(list_cmd)
+        == """\
+[0]
+No services here yet. `phlo services tools` lists what you can add.
+"""
+    )
 
 
 @pytest.mark.parametrize(
@@ -432,29 +443,42 @@ def compose(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
     return state
 
 
+def ps(*services: tuple[str, str]) -> str:
+    """What `docker compose ps` says about them, one on a line."""
+    return "".join(
+        json.dumps({"Service": name, "State": "running", "Status": status}) + "\n"
+        for name, status in services
+    )
+
+
 def test_status(shown: Shown, compose: SimpleNamespace) -> None:
-    compose.stdout = "SERVICE\tSTATUS\tPORTS\n"
     assert (
         shown(status_cmd)
         == """\
 [0]
-SERVICE	STATUS	PORTS
+! No services are running
 
-No services are running.
-Run: phlo services start
+  phlo services start   start them
 """
     )
-    compose.stdout += "db\tUp 2 hours\t5432/tcp\n"
-    assert shown(status_cmd, "--service", "db,web") == "[0]\n" + compose.stdout
+    compose.stdout = ps(("db", "Up 2 hours"))
+    assert (
+        shown(status_cmd, "--service", "db,web")
+        == """\
+[0]
+Service  Status
+db       ✓ up 2 hours
+"""
+    )
     compose.native = {"web": {"pid": 22}, "api": {"pid": 11}, "gone": {"pid": 3}, "odd": "x"}
     assert (
         shown(status_cmd)
         == """\
 [0]
-SERVICE	STATUS	PORTS
-db	Up 2 hours	5432/tcp
-api	Up (native, pid 11)
-web	Up (native, pid 22)
+Service  Status
+db       ✓ up 2 hours
+api      ✓ running
+web      ✓ running
 """
     )
     compose.stdout = ""
@@ -462,22 +486,21 @@ web	Up (native, pid 22)
         shown(status_cmd)
         == """\
 [0]
-SERVICE	STATUS
-api	Up (native, pid 11)
-web	Up (native, pid 22)
+Service  Status
+api      ✓ running
+web      ✓ running
 """
     )
-    table = ["--format", "table {{.Service}}\t{{.Status}}\t{{.Ports}}"]
-    assert compose.asked[0] == ["compose", "ps", *table]
-    assert compose.asked[1] == ["compose", "ps", "db", "web", *table]
+    assert compose.asked[0] == ["compose", "ps", "--format", "json"]
+    assert compose.asked[1] == ["compose", "ps", "db", "web", "--format", "json"]
     compose.returncode = 1
     assert (
         shown(status_cmd)
         == """\
 [1]
-! Error: Could not check service status.
+! ✗ Could not check service status
 !
-! Run: phlo services status
+!   phlo services status
 """
     )
 
@@ -519,18 +542,23 @@ def test_status_without_an_engine(shown: Shown, compose: SimpleNamespace) -> Non
         shown(status_cmd)
         == """\
 [0]
-SERVICE	STATUS
-api	Up (native, pid 11)
-web	Up (native, pid 22)
+Service  Status
+api      ✓ running
+web      ✓ running
 """
     )
     assert (
-        shown(status_cmd, "--service", "web") == "[0]\nSERVICE\tSTATUS\nweb\tUp (native, pid 22)\n"
+        shown(status_cmd, "--service", "web")
+        == """\
+[0]
+Service  Status
+web      ✓ running
+"""
     )
     assert compose.asked == []
-    compose.stdout = "db\tUp\n"
+    compose.stdout = ps(("db", "Up"))
     # A service that is no process here is asked of the engine, not left out.
-    assert "db\tUp\n" in shown(status_cmd, "--service", "web,db")
+    assert "\ndb       ✓ up\n" in shown(status_cmd, "--service", "web,db")
 
 
 @pytest.mark.parametrize(
@@ -579,10 +607,12 @@ def test_a_project_without_containers(
         shown(status_cmd)
         == """\
 [0]
-SERVICE	STATUS
-web	Up (native, pid 22)
-trino	Up (in a container)
-dagster	Stopped
+Service  Status
+web      ✓ running
+trino    ✓ running in a container
+dagster  · stopped
+
+  phlo services start   start what is stopped
 """
     )
     assert (
@@ -602,29 +632,26 @@ data.2 = {"name": "dagster", "ports": [], "service": "dagster", "state": "exited
         shown(status_cmd, "--service", "trino")
         == """\
 [0]
-SERVICE	STATUS
-trino	Up (in a container)
+Service  Status
+trino    ✓ running in a container
 """
     )
     assert (
         shown(list_cmd)
         == """\
 [0]
-
-Package Services (installed):
-  ✓ trino              Running            The trino
-  ✓ web                Running            The web
-
+Service  Status     What it is
+trino    ✓ running  The trino
+web      ✓ running  The web
 """
     )
     assert (
         shown(ports_cmd)
         == """\
 [0]
-Service              Host Port    Container Port   Source     Status
-----------------------------------------------------------------------
-  trino              8080         8080             compose    Running
-  web                3000         3000             compose    Running
+Service  Port  Inside  From     Status
+trino    8080    8080  compose  ✓ running
+web      3000    3000  compose  ✓ running
 """
     )
     without_containers.in_containers, compose.native = [], {}
@@ -632,7 +659,9 @@ Service              Host Port    Container Port   Source     Status
         shown(status_cmd)
         == """\
 [0]
-This project has no services. Add one with: phlo services add observatory
+! This project has no services
+
+  phlo services add observatory   add the web app
 """
     )
     assert compose.asked == []

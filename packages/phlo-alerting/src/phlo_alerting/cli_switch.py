@@ -29,6 +29,7 @@ from phlo.alerts import (
     places_to_pick,
     send_test,
 )
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.apply import apply_setting
 from phlo.cli.contract import PhloCommand
@@ -90,7 +91,7 @@ def _change(root: Path, places: list[str], secrets: dict[str, str | None]) -> li
             update_project_secrets(phlo_dir, secrets)
         return apply_setting(root, after.document, setting="alerts", restart=restart)
     except BaseException:
-        click.echo("That did not work. Putting everything back as it was...", err=True)
+        show.meanwhile("Putting everything back as it was")
         if secrets:
             update_project_secrets(phlo_dir, was)
         write_settings(root, after.changes_to(before))
@@ -99,9 +100,8 @@ def _change(root: Path, places: list[str], secrets: dict[str, str | None]) -> li
             apply_setting(root, before.document, setting="alerts", restart=restart)
         except click.ClickException:
             logger.exception("alerts_switch_undo_failed")
-            click.echo(
-                "The services could not be put back. Run `phlo services start` to try again.",
-                err=True,
+            show.warning(
+                "The services could not be put back. Run `phlo services start` to try again."
             )
         raise
 
@@ -171,6 +171,7 @@ def _address(from_stdin: bool) -> str:
 )
 @json_option
 @require_mutation_authorization("alerts.configure")
+@show.while_working(lambda **_: "Turning alerts on")
 def alerts_on(observatory: bool, place: str | None, from_stdin: bool, output_json: bool) -> None:
     """Turn alerts on: where should they go?
 
@@ -197,12 +198,12 @@ def alerts_on(observatory: bool, place: str | None, from_stdin: bool, output_jso
         url = OBSERVATORY
     else:
         url = _filled_in(place, from_stdin) if place else _address(from_stdin)
-    click.echo("Sending a test...", err=True)
+    show.meanwhile("Sending a test")
     try:
         sent = send_test(url, root)
     except (AlertDeliveryError, AlertsConfigError) as exc:
         raise user_error(f"the test did not arrive, so nothing changed: {exc}") from exc
-    click.echo("The test was accepted. Turning alerts on...", err=True)
+    show.meanwhile("Turning alerts on")
     here = url == OBSERVATORY
     entry = OBSERVATORY if here else ALERTS_REFERENCE
     restarted = _change(
@@ -235,10 +236,13 @@ def alerts_places(output_json: bool) -> None:
     if output_json:
         echo_json({"places": found})
         return
+    rows = []
     for name, provider in places_to_pick().items():
         place = provider.place()
-        needs = ", ".join(field.label for field in place.fields) or "nothing to fill in"
-        click.echo(f"{name}  {place.label}: {needs}")
+        needs = ", ".join(field.label for field in place.fields)
+        rows.append((name, place.label, needs or "nothing"))
+    show.table(("Place", "Name", "Needs"), rows)
+    show.what_next([("phlo alerts on --place PLACE", "send alerts there")])
 
 
 @click.command("off", cls=PhloCommand)
@@ -246,6 +250,7 @@ def alerts_places(output_json: bool) -> None:
 @click.option("--address", is_flag=True, help="Only stop sending them to the address.")
 @json_option
 @require_mutation_authorization("alerts.configure")
+@show.while_working(lambda **_: "Turning alerts off")
 def alerts_off(observatory: bool, address: bool, output_json: bool) -> None:
     """Turn alerts off again and forget the address.
 

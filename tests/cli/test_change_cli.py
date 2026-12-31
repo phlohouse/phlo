@@ -198,4 +198,4 @@ def test_one_new_model_is_undone_alone_unless_something_reads_it(
     assert (root / folder / "refunds.sql").exists()
     assert not (root / folder / "cities.sql").exists()
     assert len(other.asked) == asked  # Nothing is left to build for it.
-    assert "Undone alone: cities" in _change("show", "orders-1").stdout
+    assert "Undone alone   cities" in _change("show", "orders-1").stdout

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import package_tools, processes
 from phlo.cli.commands.services.change_plan import (
@@ -36,7 +37,14 @@ from phlo.cli.commands.services.running import (
     restart_services,
     running_services,
 )
-from phlo.cli.commands.services.tool_use import cards_of, refuse_no_use, say_use, with_brought
+from phlo.cli.commands.services.tool_use import (
+    cards_of,
+    describe_tools,
+    refuse_no_use,
+    say_use,
+    titles_of,
+    with_brought,
+)
 from phlo.cli.commands.services.uninstalled import check_uninstalled
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
@@ -74,9 +82,10 @@ def _explain_external_services(names: list[str], all_services: dict) -> None:
         if service is None or not service.external:
             continue
         for role in sorted(service.provides):
-            click.echo(
-                f"{name} runs outside the stack and renders no container. To use it, set "
-                f"'{role}:' with 'provider: {name}' in {PHLO_CONFIG_FILE}."
+            show.fact(
+                "To use it",
+                f"it runs outside this lakehouse: set '{role}:' with 'provider: {name}' "
+                f"in {PHLO_CONFIG_FILE}",
             )
 
 
@@ -125,25 +134,48 @@ def add_cmd(
         if output_json:
             echo_json(change.to_dict())
         else:
-            say_use(_read_request(service_name, profiles, services).names(), added=False)
+            describe_tools(_read_request(service_name, profiles, services).names())
             describe(change)
         return
-    with progress_on_stderr(output_json):
+    asked = [*([service_name] if service_name else []), *parse_service_args(services), *profiles]
+    with (
+        progress_on_stderr(output_json),
+        show.working(f"Adding {show.names(titles_of(asked)) or 'services'}"),
+    ):
         result = _add_services(service_name, profiles, services, no_start)
-        say_use(_read_request(service_name, profiles, services).names(), added=True)
-        _offer_write_audit_publish(result)
+        if not output_json:
+            _say_added(result, _read_request(service_name, profiles, services).names())
     if output_json:
         echo_json(result)
 
 
+def _say_added(result: dict[str, object], names: list[str]) -> None:
+    """The result: what runs or is in the project now, and what someone does with it."""
+    what = show.names(titles_of(names)) or "The service"
+    are = "are" if len(names) > 1 else "is"
+    if result["started"]:
+        title = f"{what} {are} running"
+    elif "tools" in result:
+        title = f"{what} {are} in the project"
+    else:
+        title = f"{what} {are} in the project, and not started"
+        show.then("phlo services start", "start it")
+    say_use(names)
+    _offer_write_audit_publish(result)
+    if result["started"]:
+        show.then("phlo services stop", "stop the services again")
+    show.done(title)
+
+
 def _offer_write_audit_publish(result: dict[str, object]) -> None:
     """Say that write-audit-publish is possible, when a new service is what makes it so."""
-    from phlo.wap_offer import WAP_OFFER, offered_by
+    from phlo.wap_offer import WAP_COMMAND, offered_by
 
     # A catalogue's service has the catalogue's name.
     names = result.get("enabled")
     if isinstance(names, list) and offered_by(Path.cwd()) in names:
-        click.echo(f"\n{WAP_OFFER}")
+        show.fact("Checks", "write-audit-publish can hold back new data until it is checked")
+        show.then(WAP_COMMAND, "turn that on")
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,22 +358,17 @@ def _add_services(
     logger.info(
         "services_add_config_updated", service_count=len(names), profile_count=len(asked.profiles)
     )
-    click.echo(f"Updated: {changed_names(change.settings)}")
+    show.detail(f"Updated: {changed_names(change.settings)}")
     write_stack(stack, changed, phlo_dir)
 
     all_services = discovery.discover()
-    if asked.profiles:
-        click.echo(f"Added profiles: {', '.join(asked.profiles)}")
-    if asked.services:
-        click.echo(f"Added services: {', '.join(asked.services)}")
     again = set(get_enabled_disabled_service_names(config)[1]) - set(names)
     if again := sorted(again - set(get_enabled_disabled_service_names(changed)[1])):
-        click.echo(f"On again, because they are needed: {', '.join(again)}")
+        show.fact("On again", f"{', '.join(again)}, which it needs")
     _explain_external_services(asked.services, all_services)
     if no_start:
         return result
 
-    click.echo("")
     in_the_stack = [name for name in names if not all_services[name].external]
     services_to_start = _configured_services(phlo_dir, all_services, in_the_stack)
     if not services_to_start:
@@ -352,7 +379,6 @@ def _add_services(
     restarts = [part.name for part in change.restarts]
     volumes = project_volumes(project_name)
     steps.step("Start the services")
-    click.echo("Starting newly-added services...")
     as_processes = [name for name in services_to_start if never_in_container(all_services[name])]
     # Added again while it runs: Compose gives it the settings of now.
     starting = [name for name in new or services_to_start if name not in as_processes]
@@ -362,7 +388,6 @@ def _add_services(
     except NotStarted as exc:
         steps.went_wrong()
         steps.step("Put the project back as it was")
-        click.echo("Putting the project back as it was...")
         _stop_processes(as_processes)
         remove_containers(phlo_dir, project_name, new)
         remove_new_volumes(project_name, volumes)
@@ -371,14 +396,17 @@ def _add_services(
         # Those that have their new settings already get the old ones back.
         restart_services(phlo_dir, project_name, restarts)
         steps.worked()
+        why, details, run = show.parts_of(exc)
         raise user_error(
-            f"{exc}\nThe project is as it was before.", reason_code="service_not_started"
+            why,
+            details=[*details, "", "Nothing in the project was changed."],
+            run=run,
+            reason_code="service_not_started",
         ) from exc
     if installed_packages:
         steps.step("Give the others the new packages")
         restart_project_runtimes(phlo_dir=phlo_dir, project_name=project_name)
     result["started"] = True
-    click.echo("Services added and started.")
     return result
 
 
@@ -420,7 +448,5 @@ def _configured_services(phlo_dir: Path, all_services: dict, service_names: list
     )
     for name, env_names in missing.items():
         details = describe_missing_env(phlo_dir, all_services[name], env_names)
-        click.echo(f"{name} was added but not started until it is configured: {details}.")
-    if missing:
-        click.echo("Then run `phlo services start`.")
+        show.fact("Waits", f"{name} does not start until it is configured: {details}")
     return [name for name in service_names if name not in missing]

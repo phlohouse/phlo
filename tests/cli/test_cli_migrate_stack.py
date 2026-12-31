@@ -94,9 +94,9 @@ def test_a_move_asks_first_and_reports_what_it_did(
     result = _run("lake", answer="y\n")
     assert result.exit_code == 0, result.output
     assert fake.calls == [("puddle to lake", {"replace": False, "local": True})]
-    assert "read back: 2, with 7 rows" in result.output
-    assert "marked as done: 5" in result.output
-    assert "Views created: ok" in result.output
+    assert "2 tables with 7 rows, copied and checked" in result.output
+    assert "5 marked as done" in result.output
+    assert "  Views    ok" in result.output
     assert "View broken was not created: no column" in result.output
 
 
@@ -210,7 +210,7 @@ def test_a_failed_move_exits_with_its_advice(
     monkeypatch.setattr(fake, "move", fail)
     result = _run("lake", "--yes")
     assert result.exit_code == 1
-    assert "it broke\ntry this" in result.output
+    assert "✗ it broke\n  try this" in result.output
 
 
 @pytest.mark.parametrize("target", ["pond", "lake"])

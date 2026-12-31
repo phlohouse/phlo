@@ -13,11 +13,10 @@ import sys
 from pathlib import Path
 
 import click
-from rich.console import Console
-from rich.table import Table
 
 from phlo.capabilities.schema import CLASSIFICATION_ORDER
 from phlo.capabilities.specs import NormalizedSchema
+from phlo.cli import show
 from phlo.cli.authorization import get_cli_adapter
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
@@ -32,7 +31,6 @@ from phlo.schema_registry import (
     project_schema_registry,
 )
 
-console = Console()
 logger = get_logger(__name__)
 
 
@@ -99,7 +97,11 @@ def snapshot(
     if output_json:
         echo_json({"table": table, "snapshot_id": snapshot_id})
         return
-    console.print(f"[green]Snapshot:[/green] {snapshot_id}")
+    show.done(
+        f"Kept the schema of {table} as it is now",
+        [("Snapshot", snapshot_id)],
+        next=[(f"phlo contracts check --table {table}", "compare the last two")],
+    )
 
 
 @contracts.command("check")
@@ -126,10 +128,8 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
             if output_json:
                 echo_json({"table": table, "compared": False, "snapshots": 0})
                 return
-            console.print(
-                f"[yellow]No snapshot of {table} yet. Take one with "
-                "phlo contracts snapshot.[/yellow]"
-            )
+            show.line(f"There is no snapshot of {table} yet.")
+            show.what_next([(f"phlo contracts snapshot --table {table}", "take one")])
             return
 
         # The registry keeps each schema once, so a lone one never changed.
@@ -161,7 +161,7 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
             }
         )
         if actual_idx >= fail_on_idx:
-            click.echo(
+            show.raw(
                 f"Schema change is {plan.classification}; --fail-on {fail_on} blocks it "
                 f"({len(plan.changes)} change(s))",
                 err=True,
@@ -169,33 +169,22 @@ def check(table: str, fail_on: str, output_json: bool) -> None:
             sys.exit(1)
         return
 
-    classification_colors = {"safe": "green", "warning": "yellow", "breaking": "red"}
-    color = classification_colors.get(plan.classification, "white")
-
-    console.print(f"\n[bold]Compatibility Check: {plan.table_name}[/bold]")
-    console.print(f"Classification: [{color}]{plan.classification}[/{color}]")
-    console.print(f"Requires approval: {'Yes' if plan.requires_approval else 'No'}\n")
-
-    if plan.changes:
-        tbl = Table()
-        tbl.add_column("Field", style="cyan")
-        tbl.add_column("Change", style="magenta")
-        tbl.add_column("Old", style="dim")
-        tbl.add_column("New", style="dim")
-        tbl.add_column("Classification")
-
-        for change in plan.changes:
-            c_color = classification_colors.get(change.classification, "white")
-            tbl.add_row(
-                change.field_name,
-                change.change_type,
-                change.old_value or "",
-                change.new_value or "",
-                f"[{c_color}]{change.classification}[/{c_color}]",
-            )
-        console.print(tbl)
+    if not plan.changes:
+        show.done(f"The schema of {plan.table_name} did not change")
     else:
-        console.print("[green]No changes detected.[/green]")
+        from phlo.cli.commands.schema_migrate import print_changes
+
+        blocked = actual_idx >= fail_on_idx
+        print_changes(plan.changes)
+        show.line()
+        show.answer(
+            "✗" if blocked else "✓",
+            f"The change of {plan.table_name} is {plan.classification}",
+            [
+                ("Refused", f"by --fail-on {fail_on}" if blocked else None),
+                ("Needs", "an approval" if plan.requires_approval else None),
+            ],
+        )
 
     if actual_idx >= fail_on_idx:
         sys.exit(1)

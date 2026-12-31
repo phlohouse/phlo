@@ -1,4 +1,5 @@
 exit_code=1
 output<<EOF
+Starting not-a-profile
 Error: Invalid profile: not-a-profile. Valid profile options: api, observability
 EOF

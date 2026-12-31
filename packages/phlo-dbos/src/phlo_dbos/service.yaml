@@ -1,4 +1,5 @@
 name: dbos-worker
+title: Worker
 description: Runs your pipelines on time
 category: orchestration
 # DBOS needs no container when the project's data is on this machine. A project

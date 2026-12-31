@@ -32,7 +32,7 @@ NON_TEST_CHECKS = \
 	"version drift" "python3 scripts/check_version_drift.py" \
 	"py lint" "$(RUFF_RUN) check ." \
 	"py format" "$(RUFF_RUN) format --check ." \
-	"py complexity" "$(RUFF_RUN) check --config pyproject.toml --select C901 ." \
+	"py complexity" "$(RUFF_RUN) check --config pyproject.toml --select C901,TID251 ." \
 	"compatibility surface" "$(PY_RUN) scripts/check_compatibility_surface.py" \
 	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
@@ -228,7 +228,7 @@ venv-current:
 
 lint-python: venv-current
 	$(RUFF_RUN) check .
-	$(RUFF_RUN) check --config pyproject.toml --select C901 .
+	$(RUFF_RUN) check --config pyproject.toml --select C901,TID251 .
 	$(PY_RUN) scripts/check_imports.py
 
 format-python: venv-current

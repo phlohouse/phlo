@@ -25,6 +25,7 @@ from phlo.capabilities.interfaces import (
     FilesMoveError,
     MovableFilesStore,
 )
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
@@ -101,6 +102,7 @@ def use_group() -> None:
 @_yes
 @json_option
 @require_mutation_authorization("storage.use", when=_moves)
+@show.while_working(lambda check, **_: None if check else "Moving the tables' files")
 def use_r2(
     address: str | None,
     folder: str | None,
@@ -139,6 +141,7 @@ def use_r2(
 @_yes
 @json_option
 @require_mutation_authorization("storage.use", when=_moves)
+@show.while_working(lambda check, **_: None if check else "Moving the tables' files")
 def use_s3(
     address: str | None,
     region: str | None,
@@ -168,6 +171,7 @@ def use_s3(
 @_yes
 @json_option
 @require_mutation_authorization("storage.use", when=_moves)
+@show.while_working(lambda check, **_: None if check else "Moving the tables' files")
 def use_here(check: bool, yes: bool, output_json: bool) -> None:
     """Keep the tables' files in the project again.
 
@@ -266,23 +270,19 @@ def _move(bucket: BucketAddress | None, *, check: bool, yes: bool, output_json: 
             move = movable_store().plan_files_move(bucket)
             refuse_set_elsewhere(root, move)
             source, target = home_text(move.source), home_text(move.target)
-            click.echo(f"Trying {target}")
+            show.meanwhile(f"Trying {target}")
             move.check()
             facts: dict[str, Any] = {"from": source, "to": target}
             if check:
-                said = f"{target} works. Nothing was moved."
+                said = f"{target} works, and nothing was moved"
             else:
-                click.echo(
+                show.line(
                     f"The files of the tables go from {source} to {target}. What writes tables "
                     "stops for the last part."
                 )
                 confirm_action("Move them?", yes=yes, abort=True)
                 facts |= _carry_out(root, move)
-                said = (
-                    f"The tables' files are in {target} now: {facts['tables']} tables read. "
-                    f"The old files are still in {source}. Delete them when you no longer "
-                    "want them."
-                )
+                said = f"The tables' files are in {target} now"
         except (FilesMoveError, BackupError, StackError, TimeoutError) as exc:
             raise user_error(
                 f"{exc}.\nNothing changed: the tables use the files where they were.",
@@ -290,7 +290,18 @@ def _move(bucket: BucketAddress | None, *, check: bool, yes: bool, output_json: 
             ) from exc
         except PhloConfigError as exc:
             raise user_error(exc.message, details=exc.suggestions) from exc
-    report(said, output_json=output_json, moved=not check, **facts)
+    report(
+        said,
+        output_json=output_json,
+        facts=[]
+        if check
+        else [
+            ("Checked", f"Read {show.count(facts['tables'], 'table')} there"),
+            ("Old files", f"Still in {source}. Delete them when you no longer want them"),
+        ],
+        moved=not check,
+        **facts,
+    )
 
 
 def refuse_set_elsewhere(root: Path, move: FilesMove | CatalogueMove) -> None:
@@ -321,14 +332,17 @@ def _carry_out(root: Path, move: FilesMove) -> dict[str, Any]:
     from phlo.backup.engine import project_lock
 
     with project_lock(root):
-        click.echo("Copying the files")
-        first = move.copy(progress=click.echo)
+        show.meanwhile("Copying the files")
+        first = move.copy(progress=show.progress)
         with writers_stopped(root, move) as change_settings:
-            since = move.copy(progress=click.echo)
+            since = move.copy(progress=show.progress)
             copied = first.files + since.files
             before = f", {first.already_there} were there already" if first.already_there else ""
-            click.echo(f"Copied {copied} files, {size_text(first.bytes + since.bytes)}{before}")
-            click.echo("Reading every table there")
+            show.fact(
+                "Copied",
+                f"{show.count(copied, 'file')}, {size_text(first.bytes + since.bytes)}{before}",
+            )
+            show.meanwhile("Reading every table there")
             tables = move.try_tables()
             change_settings()
             try:
@@ -368,10 +382,10 @@ def writers_stopped(root: Path, move: FilesMove | CatalogueMove) -> Generator[Ca
 
     def change_settings() -> None:
         setting_change.apply(
-            root, change, report=click.echo, broken=broken, check=lambda: _in_force(root, move)
+            root, change, report=show.progress, broken=broken, check=lambda: _in_force(root, move)
         )
 
-    with no_new_runs(root, wait_seconds=_WAIT_SECONDS, progress=click.echo):
+    with no_new_runs(root, wait_seconds=_WAIT_SECONDS, progress=show.progress):
         try:
             containers.stop([name for name in writers if name not in native])
             if stopping := native.intersection(writers):
@@ -380,12 +394,13 @@ def writers_stopped(root: Path, move: FilesMove | CatalogueMove) -> Generator[Ca
         finally:
             down = set(writers) - set(containers.running()) - set(processes.running(root))
             if down:
-                click.echo(f"Starting {', '.join(sorted(down))} again")
+                show.meanwhile(f"Starting {show.names(sorted(down))} again")
                 try:
                     containers.start(sorted(down - native))
                     processes.restart(down & native)
                 except (StackError, click.ClickException) as exc:
-                    click.echo(f"Not everything started again: {exc}. Run: phlo services start")
+                    show.warning(f"Not everything started again: {exc}")
+                    show.then("phlo services start", "start the rest")
 
 
 def _with_settings(root: Path, move: FilesMove | CatalogueMove) -> dict[str, Any]:
@@ -417,7 +432,7 @@ class _Containers:
 
     def stop(self, names: list[str]) -> None:
         if self._stack and names:
-            click.echo(f"Stopping {', '.join(names)}")
+            show.meanwhile(f"Stopping {show.names(names)}")
             self._stack.stop(names)
 
     def start(self, names: list[str]) -> None:

@@ -15,6 +15,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, user_error
@@ -125,17 +126,17 @@ def list_cmd(only_off: bool, domain: str | None, local: bool, output_json: bool)
         return
     if not rows:
         if domain:
-            click.echo(f"There are none in the domain {domain}.")
+            show.line(f"There are none in the domain {domain}.")
         else:
-            click.echo("Nothing is turned off." if only_off else "This project has no assets yet.")
+            show.line("Nothing is turned off." if only_off else "This project has no assets yet.")
         return
-    width = max(len("ASSET"), *(len(row["asset"]) for row in rows))
-    names = max(len("DOMAIN"), *(len(row["domain"] or "-") for row in rows))
-    click.echo(f"{'DOMAIN':<{names}}  {'ASSET':<{width}}  {'STATE':<5}  SCHEDULE")
-    for row in rows:
-        state = "off" if row["turned_off"] else "on"
-        place = f"{row['domain'] or '-':<{names}}  {row['asset']:<{width}}"
-        click.echo(f"{place}  {state:<5}  {row['cron'] or '-'}")
+    show.table(
+        ["Domain", "Asset", "State", "Schedule"],
+        [
+            [row["domain"], row["asset"], "off" if row["turned_off"] else "on", row["cron"]]
+            for row in rows
+        ],
+    )
 
 
 @assets_group.command("off", cls=PhloCommand)
@@ -266,15 +267,24 @@ def domain_cmd(domain: str, assets: tuple[str, ...], output_json: bool) -> None:
         )
         return
     for warning in warnings:
-        click.echo(f"Warning: {warning}", err=True)
+        show.warning(f"{warning}")
     if change is None:
-        click.echo("Nothing is different.")
+        show.done("Nothing changed: it was so already")
     elif not live:
-        click.echo("Nothing is different yet: this project needs a review first.")
-        click.echo(f"Ask for one on the page of change {change} in Observatory, under Changes.")
+        _say_wait(change)
     else:
-        for name in names:
-            click.echo(f"{name}: {domain or 'as phlo finds it'}")
+        show.done(
+            f"{show.count(len(names), 'asset')} moved",
+            [(name, domain or "as phlo finds it") for name in names],
+        )
+
+
+def _say_wait(change: str | None) -> None:
+    show.attention(
+        "Nothing is different yet: this project needs a review first",
+        {"Change": change, "Ask for a review": "on its page in Observatory, under Changes"},
+        next=[(f"phlo change show {change}", "see what it does to the files")],
+    )
 
 
 def _put_in_files(
@@ -364,14 +374,15 @@ def _turn(names: Sequence[str], cron: str | None, *, off: bool, output_json: boo
         )
         return
     for warning in warnings:
-        click.echo(f"Warning: {warning}", err=True)
+        show.warning(f"{warning}")
     if not live:
-        click.echo(f"Nothing is turned {word} yet: this project needs a review first.")
-        click.echo(f"Ask for one on the page of change {change} in Observatory, under Changes.")
+        _say_wait(change)
         return
-    for row in chosen:
-        already = "" if row in changed else "already "
-        click.echo(f"{row['asset']} is {already}{word}")
-    if off and changed:
-        some = " ".join(row["asset"] for row in changed) if len(changed) < 6 else "ASSET"
-        click.echo(f"To turn {'it' if len(changed) == 1 else 'them'} on: phlo assets on {some}")
+    some = " ".join(row["asset"] for row in changed) if len(changed) < 6 else "<asset>"
+    show.done(
+        f"{show.count(len(changed), 'asset')} turned {word}"
+        if changed
+        else f"Nothing changed: turned {word} already",
+        [(row["asset"], word if row in changed else f"{word} already") for row in chosen],
+        next=[(f"phlo assets on {some}", "turn it on again")] if off and changed else [],
+    )

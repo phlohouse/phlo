@@ -83,8 +83,9 @@ uv run phlo run daily_sales
 ```
 
 ```text
-Did not finish daily_sales
-  daily_sales: PhloConfigError (PHLO-005): Nothing was built, because the transform workspace has errors: gold.daily_sales: contract column `city` is missing
+✗ daily_sales failed
+
+  Cause   PhloConfigError (PHLO-005): Nothing was built, because the transform workspace has errors: gold.daily_sales: contract column `city` is missing
 ```
 
 Nothing was built. The table is still there as it was, and finance notices nothing. The same happens when a type changes, for example when `revenue` becomes text.
@@ -201,8 +202,8 @@ Do it in three steps, with time between them:
     ```
 
     ```text
-      Table              Rows before   Rows after   Added   Removed   Changed
-      gold.daily_sales           250          250       0         0         0
+    Table             Rows before  Rows after  Added  Removed  Changed
+    gold.daily_sales          250         250      0        0        0
 
       gold.daily_sales: new column product_group
     ```

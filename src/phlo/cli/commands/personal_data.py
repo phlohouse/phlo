@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING, NoReturn
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope
+from phlo.cli.output import json_envelope, user_error
 from phlo.exceptions import PhloError
 
 if TYPE_CHECKING:
@@ -59,7 +60,7 @@ def personal_data(
     except (PhloError, RuntimeError, ValueError) as exc:
         _fail(str(exc), output_json)
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "engine": engine,
@@ -137,38 +138,36 @@ def _print(found: Sequence[Suggestion], unread: Sequence[str]) -> None:
     from phlo.application.personal_data import quoted
 
     if not found:
-        click.echo("No column looks like personal data that you have not decided about.")
+        show.done("No column looks like personal data that you have not decided about")
     table = None
     for one in found:
         if one.table != table:
-            click.echo(("\n" if table else "") + one.table)
+            if table:
+                show.line()
+            show.heading(one.table)
             table = one.table
         sure = "" if one.confidence == "likely" else "maybe "
-        click.echo(f"  {one.column}: {sure}{one.called}. {one.why}")
-        click.echo(
+        show.line(f"  {one.column}: {sure}{one.called}. {one.why}")
+        show.line(
             f"    {one.hide_sql};"
             if one.hide_sql
             else "    phlo cannot hide it, because its name has more than letters, digits and _."
         )
     if found:
-        click.echo("\nTo hide a column, run its SQL with phlo authz sql.")
-        click.echo("When one is no personal data, say so, and phlo leaves it out:")
         first = found[0]
-        click.echo(
+        show.line()
+        show.line("To hide a column, run its SQL with phlo authz sql.")
+        show.line("When one is no personal data, say so, and phlo leaves it out:")
+        show.line(
             f"    ALTER TABLE {first.table} ALTER COLUMN {quoted(first.column)} "
             "SET NOT PERSONAL DATA;"
         )
     if unread:
-        click.echo(
-            f"Could not read values of {', '.join(unread)}, so only names count there.", err=True
-        )
+        show.warning(f"Could not read values of {show.names(unread)}, so only names count there.")
 
 
 def _fail(message: str, output_json: bool) -> NoReturn:
-    if output_json:
-        click.echo(
-            json_envelope(errors=[message], status="error", reason_code="personal_data_failed")
-        )
-    else:
-        click.echo(f"Error: {message}", err=True)
+    if not output_json:
+        raise user_error(message, reason_code="personal_data_failed")
+    show.raw(json_envelope(errors=[message], status="error", reason_code="personal_data_failed"))
     sys.exit(1)

@@ -55,7 +55,7 @@ from typing import Any
 
 from phlo.config.telemetry import TelemetryProcessSettings
 from phlo.exceptions import redact_sensitive_text
-from phlo.logging_context import get_logger
+from phlo.logging_context import a_command_prints, get_logger
 
 logger = get_logger(__name__)
 
@@ -337,7 +337,7 @@ def configure(**overrides: Any) -> bool:
 
         detach_remote_drains(runtime)
         runtime.enrichers.append(_WithoutSecrets())
-        if want_pretty:
+        if want_pretty and ("pretty" in drain_names or not a_command_prints()):
             _attach_pretty_drain(runtime)
         if journal_dir is not None:
             _attach_journal_drain(runtime, journal_dir)

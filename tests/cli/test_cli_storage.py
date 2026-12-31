@@ -65,8 +65,8 @@ def test_the_tables_are_measured_in_the_container(monkeypatch: pytest.MonkeyPatc
     result = CliRunner().invoke(storage.storage_group, ["show"])
     assert result.exit_code == 0, result.output
     assert "1.0 GB free of 2.0 GB" in result.output
-    assert "raw.orders (24 files, 3.6 MB of old versions, many small files)" in result.output
-    assert "Container images (10 B of it unused: prune)" in result.output
+    assert "raw.orders  2.2 MB     24  3.6 MB        many small files" in result.output
+    assert "Container images  5.0 KB  10 B    prune" in result.output
     assert ran == [["phlo", "storage", "show", "--local", "--keep-days", "7", "--json"]]
 
 
@@ -112,7 +112,7 @@ def test_a_store_that_can_move_its_files_says_where_they_are(
         "in_project": False,
     }
     result = CliRunner().invoke(storage.storage_group, ["show"])
-    assert "The files of the tables are in s3://lake/shop/ at https://nas:9000" in result.output
+    assert "  Table files   s3://lake/shop/ at https://nas:9000" in result.output
 
 
 def _tidied(status: str, *notes: str) -> dict[str, Any]:
@@ -124,7 +124,10 @@ def test_tidying_here_says_how_many_files_are_left(monkeypatch: pytest.MonkeyPat
     _here(monkeypatch)
     monkeypatch.setattr("phlo.storage.lake.tidy_report", lambda *_, **__: _tidied("tidied"))
     result = CliRunner().invoke(storage.storage_group, ["tidy", "raw.orders"])
-    assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
+    assert (result.exit_code, result.output) == (
+        0,
+        "✓ 1 table tidied\n\n  raw.orders   24 files, now 1\n",
+    )
 
 
 def test_a_table_that_fails_fails_the_command_and_says_why(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -138,11 +141,14 @@ def test_a_table_that_fails_fails_the_command_and_says_why(monkeypatch: pytest.M
 
 
 def test_tidying_goes_to_the_container_with_what_was_asked(monkeypatch: pytest.MonkeyPatch) -> None:
-    ran = _container(monkeypatch, "raw.orders: 24 files, now 1\n")
+    ran = _container(monkeypatch, "✓ 1 table tidied\n\n  raw.orders   24 files, now 1\n")
     result = CliRunner().invoke(
         storage.storage_group, ["tidy", "raw.orders", "--keep-days", "30", "--check"]
     )
-    assert (result.exit_code, result.output) == (0, "raw.orders: 24 files, now 1\n")
+    assert (result.exit_code, result.output) == (
+        0,
+        "✓ 1 table tidied\n\n  raw.orders   24 files, now 1\n",
+    )
     assert ran[0][2:] == ["tidy", "raw.orders", "--keep-days", "30", "--check", "--local"]
 
 
@@ -163,11 +169,16 @@ def test_dropped_tables_are_listed_with_who_dropped_them(monkeypatch: pytest.Mon
     monkeypatch.setattr("phlo.storage.dropped.dropped_report", lambda *_, **__: [ORDERS, items])
     result = CliRunner().invoke(storage.storage_group, ["dropped"])
     assert result.exit_code == 0
-    assert result.output.splitlines()[:2] == [
-        "raw.orders  dropped 2026-12-25 13:17 UTC by ada@example.com, "
-        "and there is a table of that name again",
-        "raw.items  dropped 2026-12-25 13:17 UTC, kept until 2026-12-25 13:25 UTC",
-    ]
+    assert (
+        result.output
+        == """\
+Table       Dropped           By               Kept until        Note
+raw.orders  2026-12-25 13:17  ada@example.com  -                 there is a table of that name again
+raw.items   2026-12-25 13:17  -                2026-12-25 13:25  -
+
+  phlo storage undrop <table>   bring one back
+"""
+    )
     monkeypatch.setattr("phlo.storage.dropped.dropped_report", lambda *_, **__: [])
     result = CliRunner().invoke(storage.storage_group, ["dropped", "--days", "3"])
     assert result.output == "No table was dropped in the last 3 days.\n"
@@ -178,8 +189,8 @@ def test_dropped_tables_are_listed_with_who_dropped_them(monkeypatch: pytest.Mon
     [
         (TableNameTaken("It is taken."), "phlo storage undrop raw.orders --as raw.orders_before"),
         (LookupError("There is no such table."), "phlo storage dropped"),
-        (PermissionError("Main is protected."), "Main is protected."),
-        (PhloConfigError(message="The shelf cannot."), "The shelf cannot."),
+        (PermissionError("Main is protected."), "✗ Main is protected"),
+        (PhloConfigError(message="The shelf cannot."), "✗ The shelf cannot"),
     ],
 )
 def test_a_table_that_cannot_come_back_says_what_to_do(
@@ -251,7 +262,7 @@ def _clear(*words: str, **how: Any) -> Any:
 
 
 def test_clearing_deletes_the_place_and_nothing_asks_twice(clearing: list[list[str]]) -> None:
-    assert "Deleted: Container images." in _clear("computer:images", "--yes").output
+    assert "✓ Container images deleted" in _clear("computer:images", "--yes").output
     assert json.loads(_clear("leftover:old", "--yes", "--json").output)["data"]["place"]
     assert clearing == [
         ["docker", "image", "prune", "--all", "--force"],

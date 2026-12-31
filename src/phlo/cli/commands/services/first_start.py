@@ -9,6 +9,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.services.common import load_compose_service_names, run_compose
 from phlo.cli.commands.services.running import broken_among, restart_services
 from phlo.cli.commands.services.utils import _run_service_hooks
@@ -98,10 +99,9 @@ def finish_setup(
         return
     if slow := _wait_until_ready(project_name, names):
         logger.warning("services_add_not_ready", services=slow)
-        click.echo(
-            f"Warning: {', '.join(slow)} did not answer within {_READY_SECONDS // 60} minutes, "
-            "and may still be starting. Run `phlo services start` later to finish setting it up.",
-            err=True,
+        show.warning(
+            f"{', '.join(slow)} did not answer within {_READY_SECONDS // 60} minutes, "
+            "and may still be starting. Run `phlo services start` later to finish setting it up."
         )
     if restarts:
         restart_services(phlo_dir, project_name, restarts)

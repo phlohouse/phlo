@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 import click
 
 from phlo.capabilities.model_servers import LocalModel, ModelServer, ModelServerError, model_for
+from phlo.cli import show
 from phlo.cli.output import user_error
 from phlo.config_schema import AssistantConfig
 from phlo.logging import get_logger
@@ -242,11 +243,11 @@ def add(root: Path, server: ModelServer) -> Place:
     from phlo.cli.commands.services.project_before import ProjectBefore
 
     if not _in_container(server):
-        server.get_program(click.echo)
+        server.get_program(show.meanwhile)
     before = None if _enabled(root, server) else ProjectBefore.of(root)
     with _settings_kept(before):
         _free_port(root, server)
-        click.echo(f"Starting {server.title}")
+        show.meanwhile(f"Starting {server.title}")
         _add_services(server.service, (), (), False)
         place = _own(root, server, before=before)
         if not server.answers(place.address):

@@ -14,6 +14,7 @@ from typing import Any
 
 import yaml
 
+from phlo.cli import show
 from phlo.config.env import load_project_env, parse_project_config_env
 from phlo.config.layout import env_secrets_path
 from phlo.config.project_file import settings_or_empty
@@ -555,31 +556,32 @@ def summarize(results: Sequence[AdvisorCheck]) -> dict[str, int]:
     return {state.value: sum(1 for r in results if r.state == state) for state in AdvisorState}
 
 
-def render_terminal(results: Sequence[AdvisorCheck]) -> str:
-    """Render the report as a table: state, id, message, and the fix that turns it on."""
-    labels = {
-        AdvisorState.OK: "ok",
-        AdvisorState.INFO: "info",
-        AdvisorState.WARN: "WARN",
-        AdvisorState.NOT_APPLICABLE: "n/a",
+def print_report(results: Sequence[AdvisorCheck]) -> None:
+    """Print each check with its state, and the fix that turns it on."""
+    marks = {
+        AdvisorState.OK: "✓",
+        AdvisorState.INFO: "·",
+        AdvisorState.WARN: "!",
     }
-    lines = [
-        "phlo security advisor (read-only: nothing is blocked or changed)",
-        "",
-        f"{'STATE':<6} {'CHECK':<40} MESSAGE",
-    ]
+    show.heading("Security", "this only looks: nothing is blocked or changed")
+    show.line()
     for r in results:
-        lines.append(f"{labels[r.state]:<6} {r.id:<40} {r.message}")
+        if r.state not in marks:
+            continue
+        show.line(r.message, symbol=marks[r.state], aside=r.id)
         if r.fix:
-            lines.append(f"{'':<6} {'':<40} Fix: {r.fix}")
+            show.line(f"    Fix: {r.fix}")
     counts = summarize(results)
-    lines += [
-        "",
-        f"Summary: {counts['warn']} warnings, {counts['info']} info, {counts['ok']} ok, "
-        f"{counts['not_applicable']} not applicable",
-        "Hardening is opt-in. Use `phlo doctor --security --strict` to exit non-zero on warnings.",
-    ]
-    return "\n".join(lines)
+    show.line()
+    aside = f"{counts['ok']} on, {counts['info']} to know, {counts['not_applicable']} left out"
+    if counts["warn"]:
+        show.attention(
+            show.count(counts["warn"], "warning"),
+            note=aside,
+            next=[("phlo doctor --security --strict", "fail on a warning, for CI")],
+        )
+    else:
+        show.done("No warnings", note=aside)
 
 
 def render_json(results: Sequence[AdvisorCheck]) -> str:

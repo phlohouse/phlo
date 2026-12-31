@@ -13,6 +13,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli.launcher_link import terminal_exec_args
 from phlo.cli.output import echo_forwarded_json
 
 # A development service runs the workspace's phlo, which only its main process
@@ -74,6 +75,7 @@ def run_in_query_client(command: list[str], options: list[str]) -> int | None:
             *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
             "exec",
             "-T",
+            *([] if "--json" in options else terminal_exec_args()),
             *host_identity_exec_args(service),
             service,
             *with_secret_env(["/bin/sh", "-c", _WORKSPACE_PHLO, "phlo-query", *child]),

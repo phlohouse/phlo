@@ -107,7 +107,7 @@ def test_moving_plaintext_secrets_into_a_secret_manager_and_back(backend, phlo_d
     moved = _use(phlo_dir, "use", "memory", "--set", "path=team/demo")
 
     assert moved.exit_code == 0, moved.output
-    assert "Moved the project's secrets into memory: memory team/demo" in moved.output
+    assert "The secrets are in memory: memory team/demo" in moved.output
     assert not (phlo_dir / "secrets" / ".env").exists()
     config = (phlo_dir.parent / "phlo.yaml").read_text()
     assert config.startswith("# my lakehouse\nname: demo\n")
@@ -117,7 +117,7 @@ def test_moving_plaintext_secrets_into_a_secret_manager_and_back(backend, phlo_d
     assert store.is_managed("provider")
     assert store.read_project_secrets(phlo_dir) == {"POSTGRES_PASSWORD": "pw", "TOKEN": "t"}
     assert backend.contexts[-1].project_name == "demo"
-    assert "phlo.yaml secrets.provider" in _use(phlo_dir, "status").output
+    assert "phlo.yaml, under secrets.provider" in _use(phlo_dir, "status").output
 
     back = _use(phlo_dir, "use", "file")
 
@@ -216,7 +216,7 @@ def test_without_a_credential_reads_fail_closed_and_settings_still_load(
     assert _Settings(_project_root=phlo_dir.parent).postgres_password == ""
     status = _use(phlo_dir, "status")
     assert status.exit_code == 0
-    assert "This machine cannot read them: no token" in status.output
+    assert "cannot be read here: no token" in status.output
 
     def unreachable(context):
         raise SecretBackendError("cannot reach the manager")
@@ -224,7 +224,7 @@ def test_without_a_credential_reads_fail_closed_and_settings_still_load(
     monkeypatch.setattr(backend, "read", unreachable)
     status = _use(phlo_dir, "status")
     assert status.exit_code == 0
-    assert "This machine cannot read them: cannot reach the manager" in status.output
+    assert "cannot be read here: cannot reach the manager" in status.output
 
 
 def test_inside_a_container_the_delivered_file_is_read_not_the_manager(
@@ -365,7 +365,8 @@ def test_a_changed_secret_reaches_new_containers_and_long_running_processes(
     said = _use(phlo_dir, "use", "memory", "--set", "path=team/demo")
     assert said.exit_code == 0, said.output
     named = _use(phlo_dir, "set", "HUNT_TOKEN", "--stdin")
-    assert "Set HUNT_TOKEN in memory: memory team/demo." in named.output, named.output
+    assert "✓ HUNT_TOKEN is set" in named.output, named.output
+    assert "\n\n  In   memory: memory team/demo" in named.output, named.output
     assert "HUNT_TOKEN" in store.read_project_secrets(phlo_dir)
 
     # Another process, such as `phlo services init`, writes to the same place.

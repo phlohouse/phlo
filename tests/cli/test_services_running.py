@@ -126,10 +126,7 @@ def test_new_settings_for_what_runs(
     assert engine.asked == []
     running.restart_services(folder, "shop", ["db", "web"])
     assert engine.asked == ["compose up -d --no-deps db web"]
-    warning = (
-        "Warning: could not apply the new settings to running services; "
-        "run `phlo services start` to apply them.\n"
-    )
+    warning = "! Could not apply the new settings to running services; run `phlo services start` to apply them.\n"
     assert capsys.readouterr().err == ("" if fine else warning)
 
 
@@ -223,9 +220,9 @@ def test_what_loads_project_packages_restarts(
     running.restart_project_runtimes(phlo_dir=folder, project_name="shop")
     assert engine.asked == ["compose restart code other-code"] * 2
     said = capsys.readouterr()
-    assert said.out == "Restarting code, other-code to load the new packages...\n" * 2
+    assert said.out == ""
     assert said.err == (
-        "Warning: could not restart code, other-code; restart them with "
+        "! Could not restart code, other-code; restart them with "
         "`phlo services restart --service code,other-code`.\n"
     )
 
@@ -302,8 +299,7 @@ def test_a_new_service_that_stays_slow(
     did = setup.finish("db", "web")
     assert did == [*["wait 30s for db web"] * 10, "processes", "post_start db"]
     assert capsys.readouterr().err == (
-        "Warning: web did not answer within 5 minutes, and may still be starting. "
-        "Run `phlo services start` later to finish setting it up.\n"
+        "! web did not answer within 5 minutes, and may still be starting. Run `phlo services start` later to finish setting it up.\n"
     )
 
 

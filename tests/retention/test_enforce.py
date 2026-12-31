@@ -228,8 +228,12 @@ def test_unset_store_and_the_named_default_are_the_same_table() -> None:
         run_retention([default, other], now=NOW)
 
 
-def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> None:
-    from phlo.cli.commands.retention import _render
+def test_the_report_counts_removed_files_only_when_the_store_reports_them(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.cli.commands.retention import _print
+
+    monkeypatch.setenv("COLUMNS", "200")
 
     table = {
         "table": "raw.events",
@@ -240,9 +244,11 @@ def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> N
         "snapshot_status": "succeeded",
         "snapshots_expired": 0,
     }
-    run = _render({"dry_run": False, "enforcer": "iceberg", "rows": 2, "tables": [table]})
+    _print({"dry_run": False, "enforcer": "iceberg", "rows": 2, "tables": [table]})
+    run = capsys.readouterr().out
     assert "(0 expired)" in run
-    planned = _render(
+    assert "Unused files" not in run
+    _print(
         {
             "dry_run": True,
             "enforcer": "iceberg",
@@ -250,7 +256,8 @@ def test_the_report_counts_removed_files_only_when_the_store_reports_them() -> N
             "tables": [{**table, "files_removed": 13}],
         }
     )
-    assert "(0 expired, 13 unreferenced file(s) to remove)" in planned
+    planned = capsys.readouterr().out
+    assert "Unused files" in planned and "13" in planned
 
 
 def test_expiry_that_is_blocked_fails_the_run() -> None:

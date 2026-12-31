@@ -15,6 +15,7 @@ import click
 from packaging.requirements import InvalidRequirement, Requirement
 from packaging.utils import canonicalize_name
 
+from phlo.cli import show
 from phlo.cli.commands.services.change_plan import Part, ServiceChange
 from phlo.cli.commands.services.project_before import ProjectBefore, uninstall
 from phlo.cli.commands.services.running import restart_services
@@ -99,7 +100,6 @@ def add(tools: list[RegistryPlugin], *, restart: bool = True) -> dict[str, objec
     names = [tool.name for tool in tools]
     if change.packages:
         _bring_in(change.packages, change, restart=restart)
-    click.echo(f"{', '.join(tool.tool.title for tool in tools if tool.tool)} is in the project.")
     return {
         "profiles": [],
         "services": [],
@@ -134,7 +134,7 @@ def install(packages: list[str]) -> ServiceChange:
 def _bring_in(packages: list[str], change: ServiceChange, *, restart: bool) -> None:
     root = Path.cwd()
     before = ProjectBefore.of(root)
-    click.echo(f"Installing {', '.join(packages)}...")
+    show.detail(f"Installing {', '.join(packages)}")
     try:
         steps.coming(["Install its package", *_restarting(restart, change)])
         steps.step("Install its package")
@@ -169,9 +169,11 @@ def remove(tool: RegistryPlugin, *, yes: bool, restart: bool = True) -> list[str
     """Take the package out of the project, and restart what reads the project's packages."""
     root = Path.cwd()
     change = check_remove(tool)
-    click.echo(
-        f"This removes the package {tool.package}. Pipelines that use it stop working.", err=True
-    )
+    if not yes:
+        show.line(
+            f"This removes the package {tool.package}. Pipelines that use it stop working.",
+            err=True,
+        )
     confirm_action(f"Remove {tool.name}?", yes=yes, abort=True)
     before = ProjectBefore.of(root)
     try:
@@ -249,10 +251,8 @@ def _restart(root: Path, parts: list[Part]) -> None:
     if runs_without_containers(root):
         from phlo.cli.commands.services import processes
 
-        click.echo(f"Restarting {', '.join(names)} to load the change...")
         processes.restart(names)
         return
     steps.step("Start the services")
-    click.echo(f"Starting {', '.join(names)} again to load the change...")
     # Made again even when their settings are the same, since they read the packages at the start.
     restart_services(root / ".phlo", get_project_name(), names, always=True)

@@ -22,6 +22,7 @@ from pathlib import Path
 from subprocess import TimeoutExpired
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project
 from phlo.cli.commands.services.utils import (
@@ -213,7 +214,7 @@ def postgres_query(
         raise click.ClickException(f"Query timed out after {timeout_seconds} seconds.") from exc
 
     if result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)
 
 
 @click.command(name="dump")
@@ -276,7 +277,7 @@ def postgres_dump(
     except OSError as exc:
         raise click.ClickException(f"Failed to write dump file: {output_file}") from exc
 
-    click.echo(f"Wrote dump to {output_file}")
+    show.done("Wrote the database to a file", [("File", output_file)])
 
 
 @click.command(name="restore")
@@ -340,7 +341,7 @@ def postgres_restore(
         stderr = (result.stderr or "").strip()
         raise click.ClickException(stderr or f"Restore failed with status {result.returncode}.")
 
-    click.echo(f"Restored {input_file} into {resolved_db}")
+    show.done(f"Put {input_file} back in {resolved_db}")
 
 
 @click.command(name="vacuum")
@@ -387,4 +388,4 @@ def postgres_vacuum(
         raise click.ClickException(f"Vacuum timed out after {timeout_seconds} seconds.") from exc
 
     if result.stdout:
-        click.echo(result.stdout, nl=False)
+        show.raw(result.stdout, nl=False)

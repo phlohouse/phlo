@@ -17,9 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import click
-from rich.console import Console
-from rich.table import Table
 
+from phlo.cli import show
 from phlo.cli.output import json_envelope, user_error
 from phlo.metrics import (
     AssetMetrics,
@@ -31,11 +30,8 @@ from phlo.metrics import (
 )
 from phlo.runs import journal
 
-console = Console()
-
 _PERIOD = re.compile(r"(\d+)([hdw])")
 _HOURS = {"h": 1, "d": 24, "w": 24 * 7}
-_STATUS_COLOURS = {"ok": "green", "failed": "red", "running": "cyan", "cancelled": "yellow"}
 _UNKNOWN = "not recorded"
 
 
@@ -83,52 +79,72 @@ def metrics_summary(period: int, output_json: bool) -> None:
     """Show runs, durations, and data written across the project."""
     metrics = collect_summary(_root(), period_hours=period)
     if output_json:
-        click.echo(json_envelope(data=metrics.to_dict()))
+        show.raw(json_envelope(data=metrics.to_dict()))
         return
     if not metrics.runs:
-        console.print(f"No runs recorded in the last {_period_text(period)}.")
-        console.print("Runs appear here once something has run.")
+        show.line(f"No run in the last {_period_text(period)}.")
         _note_history(metrics)
         return
-    table = Table(title=f"Runs in the last {_period_text(period)}", show_header=False)
-    table.add_column("Metric", style="cyan")
-    table.add_column("Value")
-    table.add_row("Runs", f"{metrics.runs:,}")
-    for label, count in (
-        ("  ok", metrics.runs_ok),
-        ("  failed", metrics.runs_failed),
-        ("  cancelled", metrics.runs_cancelled),
-        ("  running", metrics.runs_running),
-    ):
-        if count or label.strip() in {"ok", "failed"}:
-            table.add_row(label, f"{count:,} ({count / metrics.runs:.0%})")
-    table.add_section()
-    table.add_row(
-        "Rows written",
-        _written(
-            f"{metrics.rows_written:,}" if metrics.rows_written is not None else None,
-            metrics.asset_writes_with_rows,
-            metrics.asset_writes,
-        ),
+    runs = ", ".join(
+        f"{count:,} {label} ({count / metrics.runs:.0%})"
+        for label, count in (
+            ("ok", metrics.runs_ok),
+            ("failed", metrics.runs_failed),
+            ("cancelled", metrics.runs_cancelled),
+            ("running", metrics.runs_running),
+        )
+        if count or label in {"ok", "failed"}
     )
-    table.add_row(
-        "Data written",
-        _written(
-            _format_bytes(metrics.bytes_written) if metrics.bytes_written is not None else None,
-            metrics.asset_writes_with_bytes,
-            metrics.asset_writes,
-        ),
+    durations = [
+        f"{label} {_seconds(value)}"
+        for label, value in (
+            ("p50", metrics.p50_duration_seconds),
+            ("p95", metrics.p95_duration_seconds),
+            ("p99", metrics.p99_duration_seconds),
+        )
+        if value is not None
+    ]
+    show.heading(f"{show.count(metrics.runs, 'run')} in the last {_period_text(period)}")
+    show.line()
+    show.facts(
+        [
+            ("Runs", runs),
+            (
+                "Rows written",
+                _written(
+                    f"{metrics.rows_written:,}" if metrics.rows_written is not None else None,
+                    metrics.asset_writes_with_rows,
+                    metrics.asset_writes,
+                ),
+            ),
+            (
+                "Data written",
+                _written(
+                    _format_bytes(metrics.bytes_written)
+                    if metrics.bytes_written is not None
+                    else None,
+                    metrics.asset_writes_with_bytes,
+                    metrics.asset_writes,
+                ),
+            ),
+            ("Duration", ", ".join(durations) or _UNKNOWN),
+            (
+                "Assets",
+                ", ".join(
+                    f"{number:,} {how}"
+                    for number, how in (
+                        (metrics.assets_ok, "ok"),
+                        (metrics.assets_warning, "ok with a failed check"),
+                        (metrics.assets_failed, "failed"),
+                    )
+                    if number
+                )
+                + " in the last run of each"
+                if metrics.assets
+                else "none ran",
+            ),
+        ]
     )
-    table.add_section()
-    table.add_row("Run duration p50", _seconds(metrics.p50_duration_seconds))
-    table.add_row("Run duration p95", _seconds(metrics.p95_duration_seconds))
-    table.add_row("Run duration p99", _seconds(metrics.p99_duration_seconds))
-    table.add_section()
-    table.add_row("Assets run", f"{metrics.assets:,}")
-    table.add_row("  last run ok", f"{metrics.assets_ok:,}")
-    table.add_row("  ok, a check failed", f"{metrics.assets_warning:,}")
-    table.add_row("  last run failed", f"{metrics.assets_failed:,}")
-    console.print(table)
     _note_history(metrics)
 
 
@@ -153,52 +169,40 @@ def metrics_asset(asset_name: str, runs: int, output_json: bool) -> None:
             run="phlo logs --runs",
         )
     if output_json:
-        click.echo(json_envelope(data=metrics.to_dict()))
+        show.raw(json_envelope(data=metrics.to_dict()))
         return
     _print_asset(metrics)
 
 
 def _print_asset(metrics: AssetMetrics) -> None:
     last = metrics.runs[0]
-    table = Table(title=metrics.asset_name, show_header=False)
-    table.add_column("Metric", style="cyan")
-    table.add_column("Value")
-    table.add_row("Last run", _status(last.status))
-    table.add_row("Last duration", _seconds(last.duration_seconds))
-    table.add_row("Average duration", _seconds(metrics.average_duration_seconds))
-    table.add_row(
-        "Failure rate",
-        f"{metrics.failure_rate:.1%}" if metrics.failure_rate is not None else _UNKNOWN,
+    rate, rows = metrics.failure_rate, metrics.average_rows_per_run
+    size = metrics.table_bytes
+    show.heading(metrics.asset_name)
+    show.line()
+    show.facts(
+        [
+            ("Last run", f"{last.status}, {_seconds(last.duration_seconds)}"),
+            ("Average duration", _seconds(metrics.average_duration_seconds)),
+            ("Average rows", f"{rows:,.0f}" if rows is not None else _UNKNOWN),
+            ("Failure rate", f"{rate:.1%}" if rate is not None else _UNKNOWN),
+            ("Table size", _format_bytes(size) if size is not None else _UNKNOWN),
+        ]
     )
-    table.add_row(
-        "Average rows per run",
-        f"{metrics.average_rows_per_run:,.0f}"
-        if metrics.average_rows_per_run is not None
-        else _UNKNOWN,
+    show.line()
+    show.table(
+        ("Run", "Result", "Duration", "Rows written", "Data written"),
+        [
+            (
+                journal.short_run_id(run.run_id),
+                run.status,
+                _seconds(run.duration_seconds, unknown="-"),
+                run.rows_written,
+                _format_bytes(run.bytes_written) if run.bytes_written is not None else None,
+            )
+            for run in metrics.runs
+        ],
     )
-    table.add_row(
-        "Table size after last load",
-        _format_bytes(metrics.table_bytes) if metrics.table_bytes is not None else _UNKNOWN,
-    )
-    console.print(table)
-    console.print()
-
-    count = len(metrics.runs)
-    runs = Table(title=f"Last {count} runs" if count > 1 else "Last run")
-    runs.add_column("Run", style="cyan")
-    runs.add_column("Status")
-    runs.add_column("Duration", justify="right")
-    runs.add_column("Rows written", justify="right")
-    runs.add_column("Data written", justify="right")
-    for run in metrics.runs:
-        runs.add_row(
-            journal.short_run_id(run.run_id),
-            _status(run.status),
-            _seconds(run.duration_seconds, unknown="-"),
-            f"{run.rows_written:,}" if run.rows_written is not None else "-",
-            _format_bytes(run.bytes_written) if run.bytes_written is not None else "-",
-        )
-    console.print(runs)
 
 
 @metrics_group.command(name="export")
@@ -223,7 +227,7 @@ def metrics_export(export_format: str, output: Path, period: int, output_json: b
     except OSError as exc:
         raise user_error(f"could not write {output}: {exc.strerror or exc}") from exc
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "format": export_format,
@@ -234,7 +238,7 @@ def metrics_export(export_format: str, output: Path, period: int, output_json: b
             )
         )
         return
-    console.print(f"[green]✓[/green] Metrics exported to {output}")
+    show.done("Wrote the metrics", [("File", output)])
 
 
 def _write_export(metrics: SummaryMetrics, export_format: str, output: Path) -> None:
@@ -263,7 +267,8 @@ def _note_history(metrics: SummaryMetrics) -> None:
     first = metrics.recorded_since
     start = datetime.now(UTC).timestamp() - metrics.period_hours * 3600
     if first and datetime.fromtimestamp(start, UTC).strftime("%Y-%m-%d") < first:
-        console.print(f"The period starts before the first recorded day, {first}.")
+        show.line()
+        show.note(f"The period starts before the first recorded day, {first}.")
 
 
 def _period_text(hours: int) -> str:
@@ -279,11 +284,6 @@ def _written(amount: str | None, reported: int, writes: int) -> str:
     if reported == writes:
         return amount
     return f"{amount} (from {reported:,} of {writes:,} asset writes; the rest reported none)"
-
-
-def _status(status: str) -> str:
-    colour = _STATUS_COLOURS[status]
-    return f"[{colour}]{status}[/{colour}]"
 
 
 def _seconds(value: float | None, *, unknown: str = _UNKNOWN) -> str:

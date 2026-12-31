@@ -409,7 +409,7 @@ def test_services_add_holds_back_a_service_whose_required_settings_are_unset(
 
     assert result.exit_code == 0, result.output
     assert commands == [["compose", "up", "--quiet-pull", "-d", "--no-deps", "pgweb"]]
-    assert "oauth2-proxy was added but not started until it is configured" in result.output
+    assert "oauth2-proxy does not start until it is configured" in result.output
     assert (
         "OAUTH2_PROXY_OIDC_ISSUER_URL in .phlo/overrides/.env (or phlo.yaml env:)" in result.output
     )
@@ -453,7 +453,7 @@ def test_adding_an_external_service_says_how_phlo_yaml_selects_it(capsys) -> Non
     container = ServiceDefinition(name="trino", description="engine", image="trino")
     _explain_external_services(["s3", "trino"], {"s3": bucket, "trino": container})
     out = capsys.readouterr().out
-    assert "s3 runs outside the stack" in out
+    assert "it runs outside this lakehouse" in out
     assert "'object_store:' with 'provider: s3'" in out
     assert "trino" not in out
 
@@ -486,7 +486,7 @@ def test_services_remove_names_dependents_and_needs_yes_without_a_terminal(
     refused = CliRunner().invoke(remove_module.remove_cmd, ["prometheus", "--keep-running"])
 
     assert refused.exit_code == 2, refused.output
-    assert "This removes prometheus, grafana from phlo.yaml" in refused.stderr
+    assert "This removes prometheus and grafana from phlo.yaml" in refused.stderr
     assert config_file.read_text() == original
     assert regenerated == []
 

@@ -20,9 +20,10 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import echo_forwarded_json, json_envelope
+from phlo.cli.output import echo_forwarded_json, json_envelope, user_error
 from phlo.exceptions import PhloConfigError
 
 
@@ -32,10 +33,9 @@ def exports_group() -> None:
 
 
 def _emit_error(message: str, output_json: bool, reason: str = "configuration_error") -> int:
-    if output_json:
-        click.echo(json_envelope(errors=[message], status="error", reason_code=reason))
-    else:
-        click.echo(f"Error: {message}", err=True)
+    if not output_json:
+        raise user_error(message, reason_code=reason)
+    show.raw(json_envelope(errors=[message], status="error", reason_code=reason))
     return 1
 
 
@@ -44,6 +44,7 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
     from phlo.cli.commands.services.utils import ensure_phlo_dir
     from phlo.cli.infrastructure.compose import compose_base_cmd, host_identity_exec_args
     from phlo.cli.infrastructure.utils import get_project_name
+    from phlo.cli.launcher_link import terminal_exec_args
     from phlo.orchestrators.selection import get_active_orchestrator
     from phlo.plugins.compose.secret_env import with_secret_env
 
@@ -58,6 +59,7 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
         *compose_base_cmd(phlo_dir=phlo_dir, project_name=get_project_name()),
         "exec",
         "-T",
+        *([] if "--json" in child else terminal_exec_args()),
         *host_identity_exec_args(service),
         service,
         *with_secret_env(child),
@@ -74,12 +76,11 @@ def run_in_orchestrator(child: list[str], *, orchestrator: str | None = None) ->
             text=True,
         )
     except FileNotFoundError:
-        click.echo("Error: docker command not found", err=True)
-        return 1
+        raise user_error("docker is not installed, and the project's services run in it") from None
     if as_json:
         echo_forwarded_json(completed.stdout or "", completed.stderr or "")
     elif completed.stdout:
-        click.echo(completed.stdout, nl=False)
+        show.raw(completed.stdout, nl=False)
     return completed.returncode
 
 
@@ -130,17 +131,21 @@ def destinations_cmd(output_json: bool = False) -> None:
         rows.append(row)
     failed = any(row["status"] == "error" for row in rows)
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(data={"destinations": rows}, status="error" if failed else "success")
         )
     elif not rows:
-        click.echo("No export destinations are configured (exports.destinations in phlo.yaml).")
+        show.line("This project has no export destinations: exports.destinations in phlo.yaml.")
     else:
-        for row in rows:
-            if row["status"] == "ok":
-                click.echo(f"{row['name']}: {row['kind']} {row['url']} ({row['layout']})")
-            else:
-                click.echo(f"{row['name']}: {row['error']}", err=True)
+        show.table(
+            ("Destination", "Kind", "Address", "Layout", "State"),
+            [
+                (row["name"], row["kind"], row["url"], row["layout"], "ok")
+                if row["status"] == "ok"
+                else (row["name"], None, None, None, row["error"])
+                for row in rows
+            ],
+        )
     if failed:
         sys.exit(1)
 
@@ -161,9 +166,12 @@ def _test_local(name: str, output_json: bool) -> int:
         return _emit_error(f"{name} ({resolved.label}): {exc}", output_json, "unreachable")
     data = {"name": name, "kind": resolved.destination_name, "url": resolved.label}
     if output_json:
-        click.echo(json_envelope(data={**data, "detail": detail}))
+        show.raw(json_envelope(data={**data, "detail": detail}))
     else:
-        click.echo(f"{name}: reachable ({resolved.destination_name} {resolved.label}): {detail}")
+        show.done(
+            f"{name} can be reached",
+            [("Kind", resolved.destination_name), ("Address", resolved.label), ("Found", detail)],
+        )
     return 0
 
 
@@ -230,7 +238,7 @@ def _deliver_local(name: str, to: tuple[str, ...], output_json: bool) -> int:
         results = deliver(delivery, targets)
     except ExportDeliveryFailed as exc:
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={"export": name, "run_id": delivery.run_id, "deliveries": exc.results},
                     errors=[str(exc)],
@@ -239,19 +247,25 @@ def _deliver_local(name: str, to: tuple[str, ...], output_json: bool) -> int:
                 )
             )
         else:
-            click.echo(f"Error: {exc}", err=True)
+            raise user_error(str(exc), reason_code="delivery_failed") from exc
         return 1
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(data={"export": name, "run_id": delivery.run_id, "deliveries": results})
         )
     else:
-        for result in results:
-            note = " (already there)" if result.get("already_delivered") else ""
-            click.echo(
-                f"{name} run {delivery.run_id} -> {result['destination']} "
-                f"{result['location']}{note}"
-            )
+        show.done(
+            f"Delivered {name}",
+            [
+                (
+                    result["destination"],
+                    result["location"]
+                    + (" (already there)" if result.get("already_delivered") else ""),
+                )
+                for result in results
+            ],
+            note=f"run {delivery.run_id}",
+        )
     return 0
 
 
