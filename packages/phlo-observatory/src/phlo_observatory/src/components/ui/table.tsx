@@ -11,6 +11,8 @@ export type Column<TRow> = {
   kind?: 'text' | 'number' | 'code'
   /** A fixed width. With one, the columns share the page's width and long text is cut. */
   width?: string
+  /** Without a fixed width: how narrow it gets, in pixels, before the table scrolls sideways. */
+  least?: number
   /** Lets long text take more lines instead of being cut. */
   wrap?: boolean
   /** Said when someone points at the heading. */
@@ -169,10 +171,10 @@ export function TableHead<TRow>({
 const wide = 'px-3 text-[13px] font-normal text-muted-foreground'
 
 /** The narrowest a table gets before it scrolls sideways: its set widths, and room for some words in each other column. */
-const leastWidth = <TRow,>(columns: ReadonlyArray<Column<TRow>>) =>
+export const leastWidth = <TRow,>(columns: ReadonlyArray<Column<TRow>>) =>
   columns.reduce(
-    (total, { width }) =>
-      total + (width?.endsWith('px') ? Number.parseInt(width, 10) : 150),
+    (total, { width, least = 150 }) =>
+      total + (width?.endsWith('px') ? Number.parseInt(width, 10) : least),
     0,
   )
 

@@ -203,6 +203,7 @@ function RunLogTable({
         {
           key: 'message',
           head: 'Message',
+          least: 368,
           cell: (event, index) => (
             <RowButton
               aria-expanded={expanded === keyOf(index)}

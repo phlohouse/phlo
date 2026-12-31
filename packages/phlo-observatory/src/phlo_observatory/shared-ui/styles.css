@@ -4,5 +4,25 @@
 @import '@fontsource-variable/geist-mono';
 @import './theme.css';
 
+/*
+ * One colour of its own is enough for an app: what is picked, links and focus follow --primary.
+ * On the blue of theme.css this comes out within a shade of its own colours.
+ */
+:root {
+  --ring: var(--primary);
+  --link: var(--primary);
+  --link-hover: color-mix(in srgb, var(--primary) 74%, black);
+  --primary-soft: color-mix(in srgb, var(--primary) 7%, white);
+  --primary-line: color-mix(in srgb, var(--primary) 13%, white);
+  --primary-ink: color-mix(in srgb, var(--primary) 45%, var(--foreground));
+}
+.dark {
+  --link: color-mix(in srgb, var(--primary) 55%, white);
+  --link-hover: color-mix(in srgb, var(--primary) 38%, white);
+  --primary-soft: color-mix(in srgb, var(--primary) 22%, var(--background));
+  --primary-line: color-mix(in srgb, var(--primary) 40%, var(--background));
+  --primary-ink: color-mix(in srgb, var(--primary) 30%, white);
+}
+
 /* The classes that the parts use. */
 @source './*.js';
