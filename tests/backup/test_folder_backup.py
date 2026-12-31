@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import gzip
+import random
 import subprocess
 import tarfile
 from collections.abc import Sequence
@@ -85,6 +87,51 @@ def test_a_backup_is_the_folder_while_nothing_writes(project: Path) -> None:
         names = tar.getnames()
     assert ".phlo/lake/raw/orders.parquet" in names and ".phlo/runs.sqlite" in names
     assert not [name for name in names if "engine" in name or "native" in name or "sharing" in name]
+
+
+def test_an_upgrade_finds_the_services_stopped_after_its_backup(project: Path) -> None:
+    services = _Services(project)
+    result = create_backup(project, services=services, restart=False)
+    assert services.calls == ["stop api worker"]
+    assert result.manifest["running_services"] == ["api", "worker"]
+
+
+@pytest.mark.parametrize("restart", [True, False])
+@pytest.mark.parametrize("failure", [OSError, KeyboardInterrupt])
+@pytest.mark.parametrize("part", ["project_files.backup", "_manifest", "_finish_set"])
+def test_a_backup_that_stops_half_way_leaves_nothing_and_starts_the_services(
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    part: str,
+    failure: type[BaseException],
+    restart: bool,
+) -> None:
+    def full(*_args: object) -> None:
+        raise failure
+
+    monkeypatch.setattr(f"phlo.backup.engine.{part}", full)
+    services = _Services(project)
+    with pytest.raises(failure):
+        create_backup(project, services=services, restart=restart)
+    assert services.running_services() == ["api", "worker"]
+    assert not list((project / ".phlo" / "backups").glob(".*.partial"))
+
+
+def test_files_of_many_blocks_come_back_the_same(project: Path) -> None:
+    lake = project / ".phlo" / "lake" / "raw"
+    files = {"none": b"", "random": random.Random(1).randbytes(3_500_000), "even": b"ab" * 2**20}
+    for name, content in files.items():
+        (lake / name).write_bytes(content)
+    services = _Services(project)
+    backup = create_backup(project, services=services)
+    with gzip.open(backup.path / "project" / "files.tar.gz") as packed:
+        assert len(packed.read()) > 5_500_000  # The standard tools read all of it.
+    for name in files:
+        (lake / name).write_bytes(b"changed")
+
+    restore_backup(project, backup.backup_id, confirm=backup.backup_id, services=services)
+
+    assert {name: (lake / name).read_bytes() for name in files} == files
 
 
 def test_table_files_in_a_bucket_are_named_as_missing(

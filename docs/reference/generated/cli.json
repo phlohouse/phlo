@@ -2166,6 +2166,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Do not start the services again once the backup is made, for a change that needs them stopped.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "leave_stopped",
+          "nargs": 1,
+          "options": [
+            "--leave-stopped"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Emit a structured result.",
           "is_flag": true,
           "kind": "option",

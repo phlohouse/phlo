@@ -947,6 +947,7 @@ Supports `--json`.
 | `--no-upload` | Do not upload to backup.remote even when it is configured. |  |
 | `--online`, `--offline` | Online keeps services running that declare their state can be copied live (default: backup.online in phlo.yaml, else offline). |  |
 | `--skip-space-check` | Start even when the target disk has less free space than the lakehouse holds. |  |
+| `--leave-stopped` | Do not start the services again once the backup is made, for a change that needs them stopped. |  |
 | `--json` | Emit a structured result. |  |
 
 ## `phlo backup list`

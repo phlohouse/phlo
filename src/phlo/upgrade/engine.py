@@ -217,7 +217,9 @@ class Backups(Protocol):
         """What a page shows of making one, while the services run or not."""
         ...
 
-    def create(self, root: Path, reason: str) -> str: ...
+    def create(self, root: Path, reason: str) -> str:
+        """Make one and return its id. It leaves the services stopped, unless it fails."""
+        ...
 
     def restore(
         self, root: Path, backup_id: str, *, options: Mapping[str, Any] | None = None
@@ -1100,11 +1102,15 @@ def _apply_alone(run: _Run, candidate: Path, *, rollback_on_failure: bool) -> Up
         run.journal.error = str(exc) or "stopped"
         run.save()
         outcome = "nothing was changed"
-        if held:
+        if held or run.journal.backup_id:
             try:
-                ctx.stack.start_services(held, run.journal.profiles)
+                # A backup that worked left all of them stopped.
+                now = ctx.stack.running_services()
+                down = [n for n in run.journal.running_services if n in held or n not in now]
+                if down:  # No name at all means every service.
+                    ctx.stack.start_services(down, run.journal.profiles)
             except UpgradeError as start_exc:
-                outcome += f", but scheduled runs are still held: {start_exc}"
+                outcome += f", but not every service runs again: {start_exc}"
         if isinstance(exc, KeyboardInterrupt):
             raise UpgradeError(f"the upgrade was stopped ({outcome})") from exc
         raise _as_upgrade_error(exc, outcome) from exc
@@ -2012,7 +2018,10 @@ class PhloBackups:
 
     def create(self, root: Path, reason: str) -> str:
         module = self._module()
-        return module.create_backup(root, reason=reason, progress=self.progress).backup_id
+        # Each caller stops the services next. Started in between, they could write what
+        # the backup does not hold.
+        made = module.create_backup(root, reason=reason, progress=self.progress, restart=False)
+        return made.backup_id
 
     def restore(
         self, root: Path, backup_id: str, *, options: Mapping[str, Any] | None = None
@@ -2027,7 +2036,7 @@ class PhloBackups:
         )
 
     def steps(self, *, running: bool) -> list[str]:
-        return self._module().steps_of_backup(running=running)
+        return self._module().steps_of_backup(running=running, restart=False)
 
     def reload(self, root: Path, backup_id: str, reload: DataReload) -> dict[str, Any]:
         return reload.reload(root, backup_id, self.progress)
