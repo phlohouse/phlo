@@ -16,7 +16,7 @@ uv add polars
 
 The pack is unpacked once, into `~/.local/share/phlo`. `phlo init` gives a new puddle a `.venv` made of hard links to that folder, and puts uv in `~/.local/bin` if the machine has none. Every other command goes to the phlo in the project's own `.venv`, or outside a project to the phlo in the pack.
 
-The project is an ordinary uv project, and nothing in it knows about this program. `uv run phlo` runs the same phlo, and so does `phlo` in an activated `.venv`. In a project that was made another way, this program runs the phlo that the project has. If the project has no `.venv` yet, it makes one, with uv where the pack is not enough. A pond, a lake or a project with dbt needs more than the pack has, so uv downloads the rest.
+The project is an ordinary uv project, and nothing in it knows about this program. `uv run phlo` runs the same phlo, and so does `phlo` in an activated `.venv`. In a project that was made another way, this program runs the phlo that the project has. If the project has no `.venv` yet, it makes one, with uv where the pack is not enough. A puddle with dbt needs a little more than the pack has, and a pond or a lake much more, so uv downloads the rest.
 
 ## State
 

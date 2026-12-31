@@ -90,13 +90,15 @@ pub fn adopt(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.
     std.sys.write_text("$root/uv.lock", lock(store, name_of(text)?)?)?
 }
 
-/// Whether the project runs on what is in the pack: a puddle as `phlo init` makes it.
-pub fn is_ours(root: str) -> bool needs { std.sys.Fs } fails { phlo.Stop } { read("$root/pyproject.toml")?.contains("\"phlo[puddle,dbos,transform]") }
+/// Whether the project is a puddle, which the pack has most or all packages of.
+pub fn is_ours(root: str) -> bool needs { std.sys.Fs } fails { phlo.Stop } { read("$root/pyproject.toml")?.contains("\"phlo[puddle,") }
 
-/// Whether the project asks for more than the pack has.
+/// Whether the project asks for more than the pack has, which is a puddle as `phlo init` makes it
+/// when nothing else is chosen.
 pub fn has_own_packages(store: str, root: str) -> bool needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
-    let name = name_of(read("$root/pyproject.toml")?)?
-    !std.sys.Fs.exists("$root/uv.lock")? || read("$root/uv.lock")? != lock(store, name)?
+    let project = read("$root/pyproject.toml")?
+    if !project.contains("\"phlo[puddle,dbos,transform]") || !std.sys.Fs.exists("$root/uv.lock")? { return true }
+    read("$root/uv.lock")? != lock(store, name_of(project)?)?
 }
 
 priv fn read(path: str) -> str needs { std.sys.Fs } fails { phlo.Stop } {
