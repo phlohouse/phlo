@@ -322,7 +322,8 @@ def test_api_tables_from_before_the_ledger_need_the_offline_environment_step(
         )
         cursor.execute("SELECT to_regclass('phlo.incident'), to_regclass('phlo.api_command')")
         assert cursor.fetchone() == (None, "phlo.api_command")
-    assert _rows(dsn, "phlo-api")[-1] == (10, "problems", "applied")
+    newest = API.steps[-1]
+    assert _rows(dsn, "phlo-api")[-1] == (newest.version, newest.name, "applied")
 
 
 def test_search_path_tables_an_earlier_release_put_in_public_are_kept(dsn: str) -> None:

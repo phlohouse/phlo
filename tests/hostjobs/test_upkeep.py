@@ -247,7 +247,7 @@ def test_the_helper_does_it_and_every_page_can_tell(fake: Path) -> None:
     assert found["update"] == {"now": "0.20.0", "newest": "0.21.0"}
 
     # Another phlo is here now, so what the one before found is over.
-    helper.version = "0.21.0"
+    helper.version += ".post1"
     helper._say(leaving=False)
     helper._said_at = float("-inf")
     helper._say()
