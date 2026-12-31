@@ -7,8 +7,8 @@ import {
 } from '@tanstack/react-router'
 import { usePane } from '@/lib/panes/context'
 import { sizesInitScript } from '@/lib/sizes'
-import { ThemeProvider, themeInitScript } from '@/lib/theme'
-import { TooltipProvider } from '@/components/ui/menu'
+import { themeInitScript } from '@/lib/theme'
+import { AppProvider } from '@/components/ui/app-provider'
 import type { ReactNode } from 'react'
 import '@/styles.css'
 
@@ -42,11 +42,9 @@ function RootComponent() {
   if (inPane) return <Outlet />
   return (
     <RootDocument>
-      <ThemeProvider>
-        <TooltipProvider delay={300}>
-          <Outlet />
-        </TooltipProvider>
-      </ThemeProvider>
+      <AppProvider>
+        <Outlet />
+      </AppProvider>
     </RootDocument>
   )
 }
@@ -57,8 +55,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      {/* A dialog lies over all pages, so it goes by the window's width. */}
-      <body className="@container/page">
+      <body>
         {children}
         <Scripts />
       </body>

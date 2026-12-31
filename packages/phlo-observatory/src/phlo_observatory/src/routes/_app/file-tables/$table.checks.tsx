@@ -5,7 +5,7 @@ import { CheckIcon, PlusIcon, TriangleAlertIcon } from 'lucide-react'
 import { getFileTable, saveFileTableChecks } from '@/lib/data/api/file-tables'
 import { checkEvidence, checkKey, checkWords, things } from '@/lib/file-tables'
 import { are, counted, errorWords, number } from '@/lib/words'
-import { PageTitle, Panel } from '@/components/activity/panel'
+import { PageTitle, Panel } from '@/components/ui/panel'
 import { AddCheck } from '@/components/file-tables/add-check'
 import {
   Beside,

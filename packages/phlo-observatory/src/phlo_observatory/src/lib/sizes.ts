@@ -27,6 +27,12 @@ export function showSize(name: string, pixels: number | null) {
   else style.setProperty(property(name), `${Math.round(pixels)}px`)
 }
 
+/** What the inlined script does, for an app that only starts in the browser. */
+export function showKeptSizes() {
+  for (const [name, pixels] of Object.entries(kept()))
+    if (typeof pixels === 'number') showSize(name, pixels)
+}
+
 /** Keeps a size. Without one, the part goes back to its usual size. */
 export function keepSize(name: string, pixels: number | null) {
   showSize(name, pixels)

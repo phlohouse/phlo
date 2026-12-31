@@ -414,7 +414,7 @@ async function lookAfter() {
   await browser('wait', '--text', '1 added, 2 more you can add')
   await capture('01u-tool-added')
   assert.match(
-    (await browser('get', 'text', '[aria-labelledby=tools-heading]')).text,
+    (await browser('get', 'text', '[data-check=tools]')).text,
     /Reports/,
   )
   await browser('open', `${base}/open/reports?env=staging`)

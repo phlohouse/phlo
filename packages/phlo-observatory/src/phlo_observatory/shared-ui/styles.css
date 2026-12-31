@@ -1,0 +1,8 @@
+/* Import it after 'tailwindcss'. */
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import './theme.css';
+
+/* The classes that the parts use. */
+@source './*.js';

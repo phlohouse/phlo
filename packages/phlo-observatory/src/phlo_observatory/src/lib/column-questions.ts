@@ -1,5 +1,5 @@
 /** Questions about one column of a table, and how the answers are worded. */
-import { dateWords } from './file-tables'
+import { dateWords } from './time'
 import { inSql, isNumber, typeWords } from './table-facts'
 
 const most = 8

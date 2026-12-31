@@ -4,7 +4,7 @@ import { useRouterState } from '@tanstack/react-router'
 import { z } from 'zod'
 import { useCapabilityPage } from './capability-pages'
 import { remember, useRemembered } from './remembered'
-import { formatJobLabel } from './utils'
+import { formatJobLabel } from './job-label'
 import { tableName } from './words'
 
 const recentSchema = z.array(

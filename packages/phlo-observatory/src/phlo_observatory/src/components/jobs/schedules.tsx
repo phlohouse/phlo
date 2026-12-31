@@ -1,7 +1,7 @@
 /** Shows what starts a job by itself: whole-job schedules and per-asset crons. */
 import { Mono } from '@/components/phlo/status'
 import { describeCron } from '@/lib/notebook'
-import { formatJobLabel } from '@/lib/utils'
+import { formatJobLabel } from '@/lib/job-label'
 import type { JobSchedule } from '@/lib/data/api/jobs'
 
 function cronText(item: { cron: string | null; timezone: string | null }) {

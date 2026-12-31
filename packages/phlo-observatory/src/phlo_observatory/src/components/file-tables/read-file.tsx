@@ -10,7 +10,7 @@ import {
   typeNames,
 } from '@/lib/file-tables'
 import { counted, number } from '@/lib/words'
-import { PageTitle, Panel } from '@/components/activity/panel'
+import { PageTitle, Panel } from '@/components/ui/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DataTable } from '@/components/ui/table'

@@ -35,6 +35,12 @@ This cutover does not migrate data or remove legacy backend API routes.
 This checks frontend liveness, not API connectivity, authentication, or readiness.
 An unavailable API appears as an error in the relevant screen.
 
+## Share its parts with other apps
+
+The parts in `src/components/ui`, the theme and the app frame are also the npm package
+`@phlohouse/ui`. [Its README](shared-ui/README.md) says how to use, build and publish it. These
+files must not import phlo's API or the router: `npm run shared-ui -- --check` fails then.
+
 ## Verify the app
 
 Run these commands from the frontend directory:

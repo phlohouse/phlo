@@ -239,6 +239,7 @@ jobs:
           "Types" "npm run typecheck"
           "Pages of packages" "npm run extensions -- --check"
           "knip" "npm run knip"
+          "Shared UI package" "npm run shared-ui -- --check"
           "Production bundle" "npm run build"
 
       - name: Verify production cache headers and request body limits

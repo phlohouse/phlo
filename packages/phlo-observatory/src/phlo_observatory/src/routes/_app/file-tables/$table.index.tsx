@@ -16,7 +16,6 @@ import {
 } from '@/lib/data/api/file-tables'
 import {
   countByKind,
-  dateWords,
   exampleCheck,
   fileTableSummary,
   fromFiles,
@@ -24,10 +23,10 @@ import {
   things,
 } from '@/lib/file-tables'
 import { forgetRecent } from '@/lib/recent'
-import { ago, moment, span, useTimeZone } from '@/lib/time'
+import { ago, dateWords, moment, span, useTimeZone } from '@/lib/time'
 import { useRefresh } from '@/lib/use-refresh'
 import { counted, errorWords, number, sentence } from '@/lib/words'
-import { PageTitle } from '@/components/activity/panel'
+import { PageTitle } from '@/components/ui/panel'
 import { Bars } from '@/components/ui/bars'
 import {
   Beside,

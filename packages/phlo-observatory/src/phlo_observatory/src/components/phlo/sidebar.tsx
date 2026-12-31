@@ -1,4 +1,4 @@
-/** The menu: five areas, with the pages of the one you are in. */
+/** The menu: phlo's own parts in the shared frame. */
 import { Link, getRouteApi, useRouterState } from '@tanstack/react-router'
 import {
   CheckIcon,
@@ -24,19 +24,22 @@ import { Kbd } from '@/components/ui/separator'
 import { usePanes } from '@/lib/panes/context'
 import { useRecent } from '@/lib/recent'
 import { cn } from '@/lib/utils'
-import { Heading } from '@/components/ui/heading'
-import { ResizeLine } from '@/components/ui/resize'
 import { Button } from '@/components/ui/button'
-import { StateMark } from '@/components/ui/marks'
+import {
+  Sidebar as Menu,
+  SidebarPerson,
+  SidebarSection,
+  sidebarLineClass,
+} from '@/components/ui/sidebar'
+import { currentPage } from '@/lib/navigation'
+import { ThemeSwitch } from '@/components/ui/theme-switch'
 import { useCommandPalette } from './command-palette'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
-import { currentPage } from './nav-items'
 import { ObservatoryRole } from './role-picker'
 import { Dot } from './status'
-import { ThemeSwitch } from './theme-switch'
 import { ToolLinks } from './tool-links'
-import type * as React from 'react'
-import type { NavArea, NavAreaId, NavPage } from './nav-items'
+import type { MenuBadges, RenderLink } from '@/lib/navigation'
+import type { NavArea, NavAreaId } from './nav-items'
 import type { RolesOfSomeone } from './role-picker'
 import type { Recent } from '@/lib/recent'
 import type { WebPage } from '@/lib/web-pages'
@@ -172,36 +175,6 @@ function BesideButton() {
   )
 }
 
-/** What needs someone's attention in an area, or runs, how many, and the page that shows it. */
-export type NavBadge = {
-  count: number
-  tone: 'bad' | 'warn' | 'now'
-  says: string
-  page: NavPage['to']
-}
-/** Only what is so now, so an area that is fine and quiet has none. */
-export type NavBadges = Partial<Record<NavAreaId, Array<NavBadge>>>
-
-/** One number for all that needs someone in an area. */
-export const ofWholeArea = (all: Array<NavBadge> = []) => {
-  const badges = all.filter(({ tone }) => tone !== 'now')
-  return badges.length
-    ? {
-        count: badges.reduce((sum, { count }) => sum + count, 0),
-        tone: badges.some(({ tone }) => tone === 'bad')
-          ? ('bad' as const)
-          : ('warn' as const),
-        says: badges.map(({ says }) => says).join(', '),
-      }
-    : null
-}
-
-export const badgeTones = {
-  bad: 'bg-bad text-white',
-  warn: 'bg-warn-wash text-warn-ink',
-  now: 'flex items-center gap-1 text-text-3',
-}
-
 /** Where someone is in the menu. */
 export function useCurrentPage(menu: Array<NavArea>) {
   const pathname = useRouterState({
@@ -210,117 +183,10 @@ export function useCurrentPage(menu: Array<NavArea>) {
   return currentPage(menu, pathname)
 }
 
-/** A link to a page of the menu. */
-export function NavPageLink({
-  page,
-  env,
-  current,
-  ...props
-}: {
-  page: NavPage
-  env: Env
-  current: boolean
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <Link
-      to={page.to}
-      search={{ env }}
-      aria-current={current ? 'page' : undefined}
-      {...props}
-    />
-  )
-}
-
-function CountBadge({ count, tone, says }: Omit<NavBadge, 'page'>) {
-  return (
-    <span
-      title={says}
-      className={cn('rounded-[5px] px-1.5 py-px text-xs', badgeTones[tone])}
-    >
-      {tone === 'now' ? <StateMark tone="now" /> : null}
-      <span aria-hidden>{count}</span>
-      <span className="sr-only">{says}</span>
-    </span>
-  )
-}
-
-const rowCls =
-  'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] text-text-2 hover:bg-nav-hover hover:text-foreground'
-const subCls =
-  'flex h-[30px] items-center gap-2 rounded-[7px] px-2.5 text-[13px] text-text-2 hover:bg-nav-hover hover:text-foreground'
-const onCls = 'bg-nav-on text-foreground hover:bg-nav-on'
-
-function Area({
-  area,
-  env,
-  current,
-  badges = [],
-}: {
-  area: NavArea
-  env: Env
-  current: ReturnType<typeof useCurrentPage>
-  badges?: Array<NavBadge>
-}) {
-  const first = area.pages[0]
-  if (!first) return null
-  const here = current?.area === area.id
-  const alone = area.pages.length === 1
-  // With the pages in sight, each number sits beside the one it is about.
-  const inside = here && !alone
-  const needed = inside ? null : ofWholeArea(badges)
-  const going = inside ? undefined : badges.find(({ tone }) => tone === 'now')
-  return (
-    <li>
-      <NavPageLink
-        page={first}
-        env={env}
-        current={here && alone}
-        className={cn(
-          rowCls,
-          here && alone && onCls,
-          here && 'text-foreground',
-        )}
-      >
-        <area.Icon className="size-4 shrink-0" strokeWidth={1.7} />
-        {area.label}
-        <span className="ml-auto flex items-center">
-          {going ? <CountBadge {...going} /> : null}
-          {needed ? <CountBadge {...needed} /> : null}
-        </span>
-      </NavPageLink>
-      {here && !alone ? (
-        <ul className="my-1 ml-[17px] flex list-none flex-col gap-0.5 border-l border-border p-0 pl-2">
-          {area.pages.map((page) => {
-            const on = current.page === page.to
-            const about = badges
-              .filter((badge) => badge.page === page.to)
-              // What needs someone is last, where it is in the other rows.
-              .toReversed()
-            return (
-              <li key={page.to}>
-                <NavPageLink
-                  page={page}
-                  env={env}
-                  current={on}
-                  className={cn(subCls, on && onCls)}
-                >
-                  <span className="min-w-0 truncate">{page.label}</span>
-                  <span className="ml-auto flex items-center">
-                    {about.map(({ page: _page, ...badge }) => (
-                      <CountBadge key={badge.tone} {...badge} />
-                    ))}
-                  </span>
-                </NavPageLink>
-              </li>
-            )
-          })}
-        </ul>
-      ) : null}
-    </li>
-  )
-}
+/** Links of the menu keep the environment. */
+export const linkIn =
+  (env: Env): RenderLink =>
+  (link) => <Link search={{ env }} {...link} />
 
 const recentIcon = {
   table: DatabaseIcon,
@@ -345,7 +211,7 @@ function RecentLink({ item, env }: { item: Recent; env: Env }) {
         to="/assets/$assetId"
         params={{ assetId: item.id }}
         search={{ env }}
-        className={subCls}
+        className={sidebarLineClass}
       >
         {inside}
       </Link>
@@ -356,13 +222,17 @@ function RecentLink({ item, env }: { item: Recent; env: Env }) {
         to="/jobs/$jobName"
         params={{ jobName: item.id }}
         search={{ env }}
-        className={subCls}
+        className={sidebarLineClass}
       >
         {inside}
       </Link>
     )
   return (
-    <Link to="/notebooks" search={{ env, path: item.id }} className={subCls}>
+    <Link
+      to="/notebooks"
+      search={{ env, path: item.id }}
+      className={sidebarLineClass}
+    >
       {inside}
     </Link>
   )
@@ -377,7 +247,7 @@ export function Sidebar({
 }: {
   env: Env
   menu: Array<NavArea>
-  badges: NavBadges
+  badges: MenuBadges<NavAreaId>
   tools: Array<WebPage>
   identity: { subject: string; email: string | null } & RolesOfSomeone
 }) {
@@ -386,88 +256,52 @@ export function Sidebar({
   // Nobody is known while the API is away.
   const name = (identity.email ?? identity.subject) || 'You'
   return (
-    <nav
-      aria-label="Primary navigation"
+    <Menu
       data-check="menu"
-      className="relative flex h-full w-(--menu-width) shrink-0 flex-col gap-3 px-2.5 py-3"
-    >
-      <EnvSwitcher env={env} />
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <QuickActionsButton />
-          <BesideButton />
-          <NotificationsButton key={env} env={env} tells />
-        </div>
-        <AskButton env={env} />
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {menu.map((area) => (
-            <Area
-              key={area.id}
-              area={area}
-              env={env}
-              current={current}
-              badges={badges[area.id]}
-            />
-          ))}
-        </ul>
-        <ToolLinks env={env} tools={tools} className={subCls} />
-        {recent.length ? (
-          <section aria-labelledby="recent-heading">
-            <Heading
-              level={2}
-              size="label"
-              id="recent-heading"
-              className="px-2.5 pb-1"
-            >
-              Where you left off
-            </Heading>
-            {recent.map((item) => (
-              <RecentLink
-                key={`${item.kind}:${item.id}`}
-                item={item}
-                env={env}
-              />
-            ))}
-          </section>
-        ) : null}
-      </div>
-
-      <div className="flex flex-col gap-2.5 border-t border-border px-2.5 pt-3 pb-1">
-        <div
-          role="group"
-          aria-label="Signed-in identity"
-          className="flex min-w-0 items-center gap-2.5"
-        >
-          <span
-            aria-hidden
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-medium text-background"
-          >
-            {name.charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0 flex-1 text-[13px]">
-            <div className="truncate" title={identity.subject}>
-              {name}
+      menu={menu}
+      current={current}
+      badges={badges}
+      renderLink={linkIn(env)}
+      top={
+        <>
+          <EnvSwitcher env={env} />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <QuickActionsButton />
+              <BesideButton />
+              <NotificationsButton key={env} env={env} tells />
             </div>
-            {identity.subject ? (
-              <ObservatoryRole
-                identity={identity}
-                className="text-xs text-muted-foreground"
-              />
-            ) : null}
+            <AskButton env={env} />
           </div>
-          <KeyboardShortcuts env={env} />
-        </div>
-        <ThemeSwitch />
-      </div>
-      <ResizeLine
-        name="menu"
-        label="Width of the menu"
-        sizes="from-right-edge"
-        className="block translate-x-[0.5px]"
-      />
-    </nav>
+        </>
+      }
+      bottom={
+        <>
+          <SidebarPerson
+            name={name}
+            title={identity.subject}
+            detail={
+              identity.subject ? (
+                <ObservatoryRole
+                  identity={identity}
+                  className="text-xs text-muted-foreground"
+                />
+              ) : null
+            }
+            actions={<KeyboardShortcuts env={env} />}
+          />
+          <ThemeSwitch />
+        </>
+      }
+    >
+      <ToolLinks env={env} tools={tools} className={sidebarLineClass} />
+      {recent.length ? (
+        <SidebarSection title="Where you left off">
+          {recent.map((item) => (
+            <RecentLink key={`${item.kind}:${item.id}`} item={item} env={env} />
+          ))}
+        </SidebarSection>
+      ) : null}
+    </Menu>
   )
 }
