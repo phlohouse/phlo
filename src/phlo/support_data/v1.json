@@ -2722,7 +2722,7 @@
       "status": "excluded",
       "reason": "Kubernetes is outside the tested v1 support boundary.",
       "evidence": [
-        "docs/guides/run-in-production.md#which-versions-are-supported"
+        "docs/guides/run-in-production.md#what-phlo-does-not-cover"
       ]
     },
     {
@@ -2730,7 +2730,7 @@
       "status": "excluded",
       "reason": "These deployment guarantees are outside the single-project v1 contract.",
       "evidence": [
-        "docs/guides/run-in-production.md#which-versions-are-supported"
+        "docs/guides/run-in-production.md#what-phlo-does-not-cover"
       ]
     },
     {

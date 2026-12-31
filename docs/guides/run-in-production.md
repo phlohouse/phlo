@@ -133,6 +133,12 @@ uv run phlo support status
 
 This lists the package versions that belong together, and whether yours match. `Production ready` in that list is about the phlo release, not your server. [Packages](../reference/packages.md) says how well each package is supported.
 
+## What phlo does not cover
+
+Version 1.0 is for one project on one server. Kubernetes, a second server that takes over when the first one fails, and servers in several regions are not part of it.
+
+phlo has not been validated for GxP or other regulated work. It has a regulated mode and can collect evidence about runs, but nobody has checked phlo against a regulatory standard.
+
 ## More than one API process
 
 Run one copy of the phlo API, which is the default. If one is not enough, read [Run several copies of the API](../reference/api-workers.md) first.
