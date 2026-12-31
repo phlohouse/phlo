@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 376,
+  "endpoint_count": 378,
   "endpoints": [
     {
       "deprecated": false,
@@ -1400,6 +1400,28 @@
       "operation_id": "v1_data_product_export_api_v1_data_products__product_id__export_get",
       "path": "/api/v1/data-products/{product_id}/export",
       "summary": "V1 Data Product Export",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Publish all tables of a data product, or none when one of them lacks something.",
+      "method": "POST",
+      "operation_id": "v1_data_product_publish_api_v1_data_products__product_id__publish_post",
+      "path": "/api/v1/data-products/{product_id}/publish",
+      "summary": "V1 Data Product Publish",
+      "tags": [
+        "v1 data products"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "Say what each table of a data product still needs before you can publish it.",
+      "method": "GET",
+      "operation_id": "v1_data_product_publishing_api_v1_data_products__product_id__publishing_get",
+      "path": "/api/v1/data-products/{product_id}/publishing",
+      "summary": "V1 Data Product Publishing",
       "tags": [
         "v1 data products"
       ]

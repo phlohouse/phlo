@@ -381,6 +381,8 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/data-products/{product_id}",
         "/api/v1/data-products/{product_id}/archive",
         "/api/v1/data-products/{product_id}/reclaim",
+        "/api/v1/data-products/{product_id}/publish",
+        "/api/v1/data-products/{product_id}/publishing",
         "/api/v1/data-products/{product_id}/restore",
         "/api/v1/data-products/{product_id}/export",
         "/api/v1/loads",

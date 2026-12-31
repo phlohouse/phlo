@@ -341,9 +341,13 @@ class TestCapabilityWiring:
 
         signature = inspect.signature(DataProductService.__init__)
         parameters = [name for name in signature.parameters if name != "self"]
-        assert set(parameters) == {"store", "evidence_source", "policy_source"}
-        for parameter in parameters:
-            assert signature.parameters[parameter].default is inspect.Parameter.empty
+        needed = {
+            name
+            for name in parameters
+            if signature.parameters[name].default is inspect.Parameter.empty
+        }
+        assert needed == {"store", "evidence_source", "policy_source"}
+        assert set(parameters) - needed == {"may_approve"}
 
     def test_policy_source_protocol_is_satisfied_by_test_double(self) -> None:
         assert isinstance(StaticPolicySource(project_policy()), StaticPolicySource)

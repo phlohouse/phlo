@@ -28,7 +28,7 @@ from phlo_api.actions import catalogue as listed
 from phlo_api.actions.levels import may_be_auto
 from phlo_api.actions.signing import SIGNED_ACTIONS
 from phlo_api.api import operation_controls
-from phlo_api.errors import BadGatewayError
+from phlo_api.errors import BadGatewayError, UnprocessableInputError
 from phlo_api.main import app
 from phlo_api.second_factor import takes_factor
 from phlo_api.security_manifest import HTTP_ROUTE_KEY_MANIFEST
@@ -486,6 +486,32 @@ def test_a_card_shows_what_the_page_does_not_say_now(monkeypatch: pytest.MonkeyP
     assert asyncio.run(before.differences(request, action, given)) == []
 
 
+def test_a_card_says_what_each_table_has_before_it_is_published(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    action = listed.catalogue(app)["data_product_publish"]
+    given = {"env": "dev", "product_id": "shop", "expected_version": 1}
+    request = cast(Any, SimpleNamespace(app=app))
+    table = {"table_id": "raw.orders", "state": "ready", "has": ["It has an owner."], "lacks": []}
+    now = {"state": "ready", "review_required": False, "tables": [table]}
+
+    def shown(**also: Any) -> list[tuple[str, str | None, str | None]]:
+        monkeypatch.setattr(before, "_read", AsyncMock(return_value={**now, **also}))
+        found = asyncio.run(before.differences(request, action, given))
+        return [(one.label, one.before, one.after) for one in found]
+
+    has = "It has an owner."
+    assert shown() == [("raw.orders", "Not published", f"Published. {has}")]
+    [(_, _, after)] = shown(review_required=True)
+    assert after == f"Published, once a second person has approved it. {has}"
+    # What cannot be published is said when it is asked for, and not after a person's yes.
+    lacking = {**table, "state": "blocked", "lacks": ["A check failed."]}
+    with pytest.raises(UnprocessableInputError, match="raw.orders: A check failed."):
+        shown(state="blocked", tables=[lacking])
+    with pytest.raises(UnprocessableInputError, match="published already"):
+        shown(state="published", tables=[{**table, "state": "published"}])
+
+
 def test_the_next_step_knows_what_a_file_defines(
     root: Path, admin: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -744,7 +770,7 @@ def test_what_takes_a_recent_sign_in_is_known(
 
 def test_only_reviews_are_left_to_a_person_each_time() -> None:
     reviews = {action.name for action in listed.catalogue(app).values() if action.reviews}
-    assert reviews == {"change_review", "wap_approval"}
+    assert reviews == {"change_review", "data_product_publish", "wap_approval"}
 
 
 def test_nothing_is_added_to_what_was_approved_ahead(admin: TestClient) -> None:

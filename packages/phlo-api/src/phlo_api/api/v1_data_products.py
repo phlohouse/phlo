@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
+from functools import partial
 from hashlib import sha256
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NoReturn
 from urllib.parse import urlencode
+from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 from phlo.data_product_projection import DataProductAuthority, build_data_product_authority
+from phlo.data_product_publish import Publishing, TableToPublish, look, publish
 from phlo.data_product_state import DataProductStoreResolutionError
 from phlo.plugins.observatory_settings import StorageUnavailableError
 from pydantic import ConfigDict, Field, StringConstraints, ValidationError, model_validator
@@ -169,6 +173,29 @@ class ProductExport(WireModel):
     definition: ProductDefinition
 
 
+class PublishingTable(WireModel):
+    table_id: str
+    # "review" waits for somebody else to approve it, and "ready" can be published now.
+    state: Literal["published", "ready", "review", "blocked"]
+    has: list[str]
+    lacks: list[str]
+
+
+class PublishingView(WireModel):
+    """How far a data product is, and what each of its tables has and lacks."""
+
+    env: Environment
+    product_id: str
+    state: Literal["published", "ready", "review", "blocked"]
+    review_required: bool
+    tables: list[PublishingTable]
+
+
+class PublishWrite(WireModel):
+    # Which version you looked at, for a named data product. Its tables may have changed since.
+    expected_version: int | None = Field(default=None, ge=1)
+
+
 def _authority() -> DataProductAuthority:
     if observatory._load_capability_registry() is None:
         raise BackendUnavailableError("Project declaration registry is unavailable.")
@@ -273,6 +300,10 @@ async def v1_data_products(
 
 def _record(request: Request, env: Environment, product_id: str) -> ProductRecord:
     _target(request, env)
+    return _kept(env, product_id)
+
+
+def _kept(env: Environment, product_id: str) -> ProductRecord:
     record = next((item for item in _records(env) if item.product_id == product_id), None)
     if record is None:
         raise NotFoundError("Data product was not found in this environment.")
@@ -578,3 +609,129 @@ async def v1_data_product_export(
             }
         ),
     )
+
+
+def _publisher(request: Request) -> str:
+    """Whoever asks, by the name that others know them by."""
+    principal = get_request_principal(request)
+    if principal is None:
+        raise HTTPException(401, "Authentication is required.")
+    return principal.email or principal.subject
+
+
+async def _to_publish(
+    request: Request, env: Environment, product_id: str, declared: bool
+) -> tuple[DataProductAuthority, list[str], ProductRecord | None]:
+    """The tables of a named data product, or the one table that the project's code declares."""
+    _target(request, env, allowed_query=frozenset({"env", "declared"}))
+    authority = _authority()
+    if not declared:
+        record = _kept(env, product_id)
+        if record.status == "archived":
+            raise ConflictError("It was put away. Bring it back before you publish it.")
+        return authority, record.member_table_ids, record
+    table = authority.governed_table(product_id)
+    if table is None:
+        raise NotFoundError("The project's code declares no such data product.")
+    return authority, [table.table], None
+
+
+async def _hidden(request: Request, env: Environment, tables: list[str]) -> list[str]:
+    visible = await _visible_relations(request, env)
+    return [table for table in tables if table not in visible]
+
+
+def _publishing(
+    env: Environment, product_id: str, found: Publishing, hidden: list[str]
+) -> dict[str, Any]:
+    """What was found, without a word about tables that this person may not see."""
+    shown = Publishing(
+        tables=tuple(
+            TableToPublish(
+                table.table_id,
+                "blocked",
+                lacks=("This table is not in this environment, or you may not see it.",),
+            )
+            if table.table_id in hidden
+            else table
+            for table in found.tables
+        ),
+        review_required=found.review_required,
+    )
+    return {"env": env, "product_id": product_id, **shown.to_read_model()}
+
+
+def _refuse(found: dict[str, Any]) -> NoReturn:
+    """An answer that nothing changed as asked, so that nobody takes it for published."""
+    missing = [
+        f"{table['table_id']}: {' '.join(table['lacks'])}"
+        for table in found["tables"]
+        if table["state"] == "blocked"
+    ]
+    raise ConflictError(f"It could not be published. {' '.join(missing)}")
+
+
+@router.get("/data-products/{product_id}/publishing", response_model=PublishingView)
+async def v1_data_product_publishing(
+    request: Request,
+    product_id: str = Path(min_length=1, max_length=512),
+    env: Environment = Query(),
+    declared: bool = Query(default=False),
+) -> dict[str, Any]:
+    """Say what each table of a data product still needs before you can publish it.
+
+    With ``declared``, the ID is a table that the project's code declares.
+    """
+    authority, tables, record = await _to_publish(request, env, product_id, declared)
+    hidden = await _hidden(request, env, tables) if record else []
+    found = await asyncio.to_thread(look, authority, tables, _publisher(request))
+    return _publishing(env, product_id, found, hidden)
+
+
+@router.post("/data-products/{product_id}/publish", response_model=PublishingView)
+async def v1_data_product_publish(
+    request: Request,
+    payload: PublishWrite,
+    product_id: str = Path(min_length=1, max_length=512),
+    env: Environment = Query(),
+    declared: bool = Query(default=False),
+) -> dict[str, Any]:
+    """Publish all tables of a data product, or none when one of them lacks something.
+
+    Where the project asks for a review, the first person to do this puts the tables up for
+    review, and somebody else publishes them. With ``declared``, the ID is a table that the
+    project's code declares.
+    """
+    authority, tables, record = await _to_publish(request, env, product_id, declared)
+    person = _publisher(request)
+    if record is not None:
+        if payload.expected_version is None:
+            raise UnprocessableInputError("Say which version you looked at.")
+        if payload.expected_version != record.version:
+            raise ConflictError("The data product changed. Look at it again before you publish it.")
+        if hidden := await _hidden(request, env, tables):
+            found = await asyncio.to_thread(look, authority, tables, person)
+            _refuse(_publishing(env, product_id, found, hidden))
+    action_id = f"publish-{uuid4().hex}"
+    done = await asyncio.to_thread(
+        partial(
+            publish,
+            authority,
+            tables,
+            actor=person,
+            owner=record.owner if record else None,
+            action_id=action_id,
+        )
+    )
+    audit_operation(
+        operation="data_product.publish",
+        target=f"{env}/{product_id}",
+        dry_run=False,
+        auth={"subject": person, "scopes": []},
+        payload={**payload.model_dump(), "action_id": action_id, "tables": tables},
+        result={"state": done.state},
+    )
+    published = _publishing(env, product_id, done, [])
+    if done.state == "blocked":
+        _refuse(published)
+    return published

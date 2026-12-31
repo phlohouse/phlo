@@ -142,6 +142,8 @@ class CandidateRecord:
     schema_version: int = DATA_PRODUCT_STATE_SCHEMA_VERSION
     last_action_id: str | None = None
     legacy_fields: dict[str, Any] | None = None
+    asked_by: str | None = None
+    """Who put it up for review, so that somebody else can approve it."""
 
     def __post_init__(self) -> None:
         if self.product_id != candidate_product_id(self.table_id):
@@ -170,6 +172,7 @@ class CandidateRecord:
             "schema_version": self.schema_version,
             "last_action_id": self.last_action_id,
             "legacy_fields": self.legacy_fields,
+            "asked_by": self.asked_by,
         }
 
 

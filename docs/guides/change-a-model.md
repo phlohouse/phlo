@@ -103,7 +103,7 @@ changes:
   commit: true       # commit the files to git when they go live
 ```
 
-Both are off by default. `review: required` needs [sign-in](secure-the-stack.md), because without it phlo cannot tell one person from another, and anyone can approve.
+Both are off by default. `review: required` needs [sign-in](secure-the-stack.md), because without it phlo cannot tell one person from another, and anyone can approve. The review rule also applies to [publishing a table](govern-a-data-product.md#when-someone-else-has-to-approve).
 
 With `commit: true`, phlo commits only the files of the change, on the branch that is checked out. It does not push.
 
@@ -117,6 +117,7 @@ In local development you may do all of it. If you [decide yourself who may do wh
 | Try a change | `asset.execute` |
 | See the rows a try changed | `table.query` |
 | Approve a change, put it live or undo it | `asset.manage` |
+| Publish a table or a data product | `asset.manage` |
 
 A try runs the changed SQL with the rights of your pipelines, so it can read every table and every file they can. Of the [roles that phlo sets up](../reference/auth-and-access.md#the-roles-to-start-with), administrators and developers may try a change. An analyst can write one and ask for a review, and a developer tries it.
 

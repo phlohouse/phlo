@@ -36,6 +36,8 @@ async def differences(
         return await _descriptions(request, given)
     if action.name == "job_describe":
         return await _job(request, given)
+    if action.name == "data_product_publish":
+        return await _publishing(request, given)
     if action.method in {"PUT", "PATCH"} and action.runs == "route":
         return await _fields(request, action, given)
     return []
@@ -75,6 +77,41 @@ async def _models(request: Request, given: Mapping[str, Any]) -> list[Difference
         before = now.get("sql") if isinstance(now, dict) else None
         found.append(Difference(label=text["model"], before=before, after=text["sql"]))
     return found
+
+
+async def _publishing(request: Request, given: Mapping[str, Any]) -> list[Difference]:
+    """What each table has now. A table that lacks something is said at once, not after a yes."""
+    if not given.get("declared") and given.get("expected_version") is None:
+        raise UnprocessableInputError("Say which version of the data product you looked at.")
+    now = await _read(
+        request,
+        "data_product_publishing",
+        {name: given[name] for name in ("product_id", "env", "declared") if name in given},
+    )
+    if not isinstance(now, dict):
+        return []
+    tables = now["tables"]
+    missing = [
+        f"{table['table_id']}: {' '.join(table['lacks'])}"
+        for table in tables
+        if table["state"] in {"blocked", "review"}
+    ]
+    if missing:
+        raise UnprocessableInputError(f"It cannot be published yet. {' '.join(missing)}")
+    if now["state"] == "published":
+        raise UnprocessableInputError("It is published already.")
+    after = "Published"
+    if now["review_required"]:
+        after = "Published, once a second person has approved it"
+    return [
+        Difference(
+            label=table["table_id"],
+            before="Not published",
+            after=" ".join((f"{after}.", *table["has"])),
+        )
+        for table in tables
+        if table["state"] == "ready"
+    ]
 
 
 async def _descriptions(request: Request, given: Mapping[str, Any]) -> list[Difference]:

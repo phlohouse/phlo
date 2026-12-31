@@ -8,6 +8,7 @@ import { FactStrip } from '@/components/ui/facts'
 import { Said } from '@/components/ui/notice'
 import { Block, PickHeader } from '@/components/ui/split'
 import { IfPage } from '@/components/phlo/if-page'
+import { PublishButton } from './publish'
 import type { Steps } from '@/components/activity/cause'
 import type { DeclaredProduct } from '@/lib/data/api/data-products'
 import type { ListedTable } from '@/lib/data/api/tables'
@@ -30,11 +31,13 @@ export function DeclaredView({
   env,
   product,
   table,
+  onChanged,
   ...steps
 }: Steps & {
   env: string
   product: DeclaredProduct
   table?: ListedTable
+  onChanged: () => void
 }) {
   const { table_id: id, asset_id: asset, owner, readiness } = product
   const quiet = buttonVariants({ variant: 'outline' })
@@ -45,6 +48,16 @@ export function DeclaredView({
         {...steps}
         actions={
           <>
+            {product.publication_state === null ||
+            product.publication_state === 'draft' ? (
+              <PublishButton
+                env={env}
+                id={id}
+                name={id}
+                declared
+                onChanged={onChanged}
+              />
+            ) : null}
             {table ? (
               <Link
                 to="/assets/$assetId"
@@ -111,7 +124,7 @@ export function DeclaredView({
       </Block>
       <Said className="px-3 py-2">
         This is the same in every environment. Loading the table does not
-        publish it. Change its state with <code>phlo products transition</code>.
+        publish it.
       </Said>
     </>
   )

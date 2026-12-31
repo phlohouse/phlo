@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (376)
+## Endpoints (378)
 
 ### action-availability
 
@@ -235,6 +235,8 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | `PUT /api/v1/data-products/{product_id}` | Change one data product. |
 | `POST /api/v1/data-products/{product_id}/archive` | Put a data product away. You can restore it. |
 | `GET /api/v1/data-products/{product_id}/export` | Download the description of one data product. |
+| `POST /api/v1/data-products/{product_id}/publish` | Publish all tables of a data product, or none when one of them lacks something. |
+| `GET /api/v1/data-products/{product_id}/publishing` | Say what each table of a data product still needs before you can publish it. |
 | `POST /api/v1/data-products/{product_id}/reclaim` | Delete a data product that was put away. Its tables stay. |
 | `POST /api/v1/data-products/{product_id}/restore` | Bring back a data product that was put away. |
 
