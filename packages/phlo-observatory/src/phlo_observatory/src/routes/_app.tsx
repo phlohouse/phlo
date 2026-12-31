@@ -174,7 +174,7 @@ function Shell() {
           initial={availability}
         >
           <PanesProvider env={env} owner={owner}>
-            <AssistantProvider env={env} away={away}>
+            <AssistantProvider env={env} owner={owner} away={away}>
               <TerminalsProvider role={me.role}>
                 <JobNamesProvider env={env}>
                   <RunsProvider env={env}>
