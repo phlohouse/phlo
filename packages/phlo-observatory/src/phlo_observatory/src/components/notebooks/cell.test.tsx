@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Exercises notebook cells: Markdown rendering, outputs, staleness and the kernels-off state. */
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotebookCellView } from './cell'
@@ -60,6 +60,10 @@ describe('notebook cells', () => {
     )
     expect(screen.getByText('trials').tagName).toBe('CODE')
     expect(screen.getByText('now').tagName).toBe('STRONG')
+    // What a text holds can take the keyboard, so no button may be around it.
+    expect(screen.getByText('now').closest('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text cell 1' }))
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDefined()
   })
 
   it('shows the answer of a Trino cell and that it was cut', () => {

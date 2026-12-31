@@ -262,13 +262,22 @@ function Blocks({
   })
 }
 
-/** Leaves out the first line of a table until the line below it says that it is one. */
+/** A line with a pipe outside code at the very end, with as much as there is of the line of dashes. */
+const halfTable = /(?:^|\n)[^\n]*\|[^\n]*(?:\n[|:\- \t]*)?$/
+
+/** Leaves out the last table until it has a row, so that its lines never show as text. */
 function withoutHalfTable(tokens: Array<Token>) {
   const last = tokens.at(-1)
-  return last?.type === 'paragraph' &&
-    /^\s*\|[^\n]*(\n[|:\- ]*)?$/.test(last.raw)
-    ? tokens.slice(0, -1)
-    : tokens
+  const rest = tokens.slice(0, -1)
+  if (last?.type === 'table') return last.rows.length ? tokens : rest
+  // Two dashes below a line make it a heading, until a pipe follows them.
+  if (last?.type !== 'paragraph' && last?.type !== 'heading') return tokens
+  const at = last.raw
+    .replace(/`[^`\n]*(`|$)/g, (code: string) => '.'.repeat(code.length))
+    .search(halfTable)
+  return at < 0 || last.raw.startsWith('#')
+    ? tokens
+    : [...rest, ...lexer(last.raw.slice(0, at))]
 }
 
 export function Markdown({

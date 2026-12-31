@@ -63,17 +63,24 @@ describe('markdown', () => {
     expect(table.textContent).not.toContain('|')
   })
 
-  it('waits for the second line of a table that is still being written', () => {
-    const { container, rerender } = render(
-      <Markdown growing source={'Look:\n\n| Step | Na'} />,
-    )
-    expect(container.textContent).toBe('Look:')
-    rerender(<Markdown growing source={'Look:\n\n| Step | Name |\n|--'} />)
-    expect(container.textContent).toBe('Look:')
-    rerender(
-      <Markdown growing source={'Look:\n\n| Step | Name |\n|---|---|'} />,
-    )
-    expect(screen.getByRole('table')).toBeDefined()
+  it('shows no part of a table before its first row, while it is still being written', () => {
+    const { container, rerender } = render(<Markdown growing source="Look:" />)
+    for (const table of [
+      '\n\n| Step | Name |\n|---|---|\n| a | b |',
+      '\n| Step | Name |\n|---|---|\n| a | b |',
+      '\n\nStep | Name\n--|--\na | b',
+      '\nStep | Name\n--|--\na | b',
+    ]) {
+      const head = table.lastIndexOf('\n') + 1
+      for (let end = table.indexOf('|') + 1; end <= head; end++) {
+        rerender(<Markdown growing source={`Look:${table.slice(0, end)}`} />)
+        expect(container.textContent).toBe('Look:')
+      }
+      rerender(<Markdown growing source={`Look:${table}`} />)
+      expect(screen.getByRole('table')).toBeDefined()
+    }
+    rerender(<Markdown growing source="Use `a | b` here" />)
+    expect(container.textContent).toBe('Use a | b here')
     rerender(<Markdown source="| not a table" />)
     expect(container.textContent).toBe('| not a table')
   })
