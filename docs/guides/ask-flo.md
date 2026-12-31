@@ -141,10 +141,10 @@ Only you can see your suggestions. phlo keeps them for as long as it keeps the t
 
 ### Give the chat the whole page
 
-To get more room, choose **Open as a page** at the top of the chat, or press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.
+To get more room, choose the arrows beside **Ask Flo** in the menu, or **Open as a page** at the top of the chat. You can also press `G` and then `A`. Your conversation carries on there, with your earlier chats beside it.
 
 - **To go back**, choose **Put it beside a page**. You return to the page that you came from.
-- **To look at something else**, open any other page from the menu or from an answer. The chat stays open beside that page.
+- **To look at something else**, open any other page from the menu or from an answer. The chat stays open beside that page, also when you refresh it.
 - **To keep a chat**, bookmark the page. The address is for that chat, and only you can open it.
 
 On a phone, the chat always fills the screen.
@@ -311,6 +311,9 @@ phlo counts tokens and not money, because prices differ and change. Your provide
 | Nothing answers at that address | Run `uv run phlo assistant use here` again, or `uv run phlo services start`. If you use your own server, see [A server that you run yourself](#a-server-that-you-run-yourself) |
 | The model's server does not have that model | In **Settings**, choose **Change the model** or **Change the chat**, and pick a model again |
 | The model's server did not accept the key | In **Settings**, choose **Change the model** or **Change the chat**, and give a different key |
+| The account that pays for the model has reached its limit | Raise the limit or add credit on your provider's own page. This is not phlo's `monthly_limit` |
+| The answer got too long for the model to write | Ask for less at once, such as one report instead of all of them |
+| The model stopped without an answer | Ask again. Flo has already asked the model twice |
 | The question is longer than the context size | Run `uv run phlo assistant use here` again. If you use your own server, set it to read more at a time |
 | The model's answer could not be read | Use a larger model |
 | There is no **Ask Flo** button | Flo is off. Ask an admin to set it up in **Settings** |

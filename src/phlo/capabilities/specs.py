@@ -252,6 +252,11 @@ class RunSpec:
     isolated_write: IsolatedWriteSpec | None = None
     group: RunGroupSpec | None = None
     watch: WatchSpec | None = None
+    fetches_first: bool = False
+    """Whether ``fn`` stages its source, then calls ``await_write_turn`` and only then writes.
+
+    An orchestrator may start such an asset for several days at once.
+    """
 
 
 @dataclass(frozen=True, slots=True)

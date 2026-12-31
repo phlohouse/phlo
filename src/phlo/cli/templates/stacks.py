@@ -144,13 +144,18 @@ def current_stack(pyproject: str) -> ProjectStack | None:
     return found[0] if len(found) == 1 else None
 
 
-def switch_extras(pyproject: str, source: ProjectStack, target: ProjectStack) -> str:
-    """Return pyproject.toml text that installs ``target`` instead of ``source``."""
-    before = _phlo_extras(pyproject)
-    extras = [target.name if extra == source.name else extra for extra in before]
+def switch_extras(
+    pyproject: str, source: ProjectStack, target: ProjectStack, *, provider: str | None = None
+) -> str:
+    """Return pyproject.toml text that installs ``target`` instead of ``source``.
+
+    ``provider`` is the transformation provider the project selected. dbt goes along
+    unless that is phlo-transform: a project with both runs on dbt until it selects one.
+    """
+    extras = [target.name if extra == source.name else extra for extra in _phlo_extras(pyproject)]
     if _brings_dbt(target):
         extras = [extra for extra in extras if extra != "dbt"]
-    elif _brings_dbt(source) and "transform" not in before:
+    elif _brings_dbt(source) and provider != "transform":
         extras.append("dbt")
     return _with_phlo_extras(pyproject, extras)
 

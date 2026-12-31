@@ -17,6 +17,7 @@ from phlo.cli.templates.stacks import (
 )
 from phlo.config.env import resolve_project_root
 from phlo.config.project_file import read_project_files
+from phlo.config.transformation import active_transformation_provider
 from phlo.operations.stack_checks import sql_problems
 from phlo.operations.stack_move import (
     MoveRecord,
@@ -78,7 +79,11 @@ def stack_edit(root: Path, source: ProjectStack, target: ProjectStack) -> StackE
         )
     except ValueError as exc:
         raise StackMoveError(message=str(exc)) from exc
-    return StackEdit(settings=settings, pyproject=switch_extras(pyproject, source, target))
+    provider = active_transformation_provider(root)
+    return StackEdit(
+        settings=settings,
+        pyproject=switch_extras(pyproject, source, target, provider=provider),
+    )
 
 
 def _exec_service() -> str | None:

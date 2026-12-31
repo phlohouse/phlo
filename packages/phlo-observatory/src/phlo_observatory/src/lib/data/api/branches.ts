@@ -58,7 +58,6 @@ export const wapPageSchema = z.object({
     }),
   ),
   scanned_runs: z.number().int().nonnegative(),
-  scan_limit: z.number().int().positive(),
   scan_limited: z.boolean(),
   catalog_available: z.boolean(),
 })

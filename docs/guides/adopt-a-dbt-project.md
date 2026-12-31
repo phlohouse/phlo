@@ -5,6 +5,7 @@ If you have a dbt project that runs on Snowflake, BigQuery, Databricks, Postgres
 ## Before you start
 
 - A phlo project with its services running.
+- dbt in that project. A lake includes it. For a puddle or a pond, see [Add the dbt project](transform-with-dbt.md#1-add-the-dbt-project).
 - A copy of the dbt project on your machine. phlo reads it and never changes it.
 - A way to load the tables that your models read. See [Write a load in Python](ingest-data.md) and [Sync Fivetran connections](sync-fivetran-connections.md).
 

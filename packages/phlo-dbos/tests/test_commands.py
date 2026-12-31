@@ -386,6 +386,42 @@ def test_stopping_a_call_that_cannot_be_interrupted_waits_only_the_grace_period(
     assert not caller.is_alive()
 
 
+@pytest.mark.parametrize("signalled", [True, False])
+def test_a_failed_call_waits_until_the_main_thread_has_looked_for_signals(monkeypatch, signalled):
+    """The handler runs in the main thread, which may get its turn only after the failure."""
+    signals: list[int] = []
+    group = calls.Calls(signals)
+    monkeypatch.setattr(group, "park", lambda: None)
+    previous = signal.signal(signal.SIGINT, lambda number, _frame: signals.append(number))
+    ended, failing, failures = threading.Event(), threading.Event(), []
+    looks: list[bool] = []
+
+    def tool_dies() -> None:
+        if signalled:
+            signal.raise_signal(signal.SIGINT)
+        failing.set()
+        raise ValueError("no answer")
+
+    def call() -> None:
+        try:
+            group.run(lambda: calls.stoppable(tool_dies), name="tool")
+        except Exception as error:
+            failures.append(error)
+        group.end(ended)
+
+    try:
+        # A call can fail before the main thread starts to watch.
+        group.will_watch()
+        threading.Thread(target=call, daemon=True).start()
+        failing.wait(5)
+        group.watch(ended, lambda: looks.append(ended.is_set()), every=5)
+    finally:
+        signal.signal(signal.SIGINT, previous)
+    # A launch that is over is not looked at again: a late signal can't cancel it.
+    assert True not in looks
+    assert [type(error) for error in failures] == [calls.LaunchStopped if signalled else ValueError]
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
 def test_a_stop_while_the_project_loads_is_counted_as_one(shop, asset, handlers, leaving):
     shop.add(asset("a"))

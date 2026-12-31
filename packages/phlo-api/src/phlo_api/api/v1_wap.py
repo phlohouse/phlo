@@ -16,6 +16,7 @@ from anyio.to_thread import run_sync
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from phlo.config.process import get_process_settings
 from phlo.logging import get_logger
+from phlo.orchestrators.backfills import BACKFILL_TAG
 from phlo.wap_approval import ApprovalError, WapApprovals, awaiting_candidate, decide
 from phlo.wap_evidence import WapEvidence
 from pydantic import AwareDatetime, Field
@@ -41,6 +42,7 @@ from phlo_api.v1_contract import Environment, RunStatus, WireModel
 logger = get_logger(__name__)
 router = APIRouter(tags=["v1 WAP"])
 _RUN_LIMIT = 500
+_MOST_ROWS = 10_000
 
 
 class WapApproval(WireModel):
@@ -94,7 +96,6 @@ class WapRunPage(WireModel):
     env: Environment
     items: list[WapRun]
     scanned_runs: int
-    scan_limit: int
     scan_limited: bool
     catalog_available: bool
 
@@ -304,17 +305,46 @@ def _approval(report: dict[str, Any] | None) -> WapApproval | None:
     )
 
 
+def _asked_for(row: dict[str, Any]) -> str:
+    """The launch or backfill that a run belongs to, or else the run itself."""
+    tags = _launch_tags(row)
+    return str(row.get("launchRunId") or tags.get(BACKFILL_TAG) or row.get("runId"))
+
+
+async def _recent_rows() -> tuple[list[Any], bool]:
+    """The rows of the newest runs, and whether there may be older ones.
+
+    The runs of one launch or backfill count as one, so that a load of many days hides
+    nothing else.
+    """
+    rows: list[Any] = []
+    asked_for: set[str] = set()
+    cursor: str | None = None
+    while True:
+        result, cursor = await v1_jobs._recent_runs_result(_RUN_LIMIT, cursor)
+        page = v1_jobs._field(result, "runsOrError", "Runs").get("results")
+        if not isinstance(page, list) or len(page) > _RUN_LIMIT:
+            raise BadGatewayError("Dagster returned an invalid WAP run inventory.")
+        rows += page
+        asked_for |= {_asked_for(row) for row in page if isinstance(row, dict)}
+        if cursor is None:
+            return rows, False
+        if len(asked_for) >= _RUN_LIMIT or len(rows) >= _MOST_ROWS:
+            return rows, True
+
+
 async def _runs(request: Request, env: Environment) -> WapRunPage:
     target = _target(request, env)
-    result = await v1_jobs._recent_runs_result(_RUN_LIMIT)
-    rows = v1_jobs._field(result, "runsOrError", "Runs").get("results")
-    if not isinstance(rows, list) or len(rows) > _RUN_LIMIT:
-        raise BadGatewayError("Dagster returned an invalid WAP run inventory.")
+    rows, scan_limited = await _recent_rows()
     references, catalog_available = await _references()
     items = []
     seen: set[str] = set()
     launches: set[str] = set()
     for row in rows:
+        # One launch's runs are one staged run: its newest stands for it.
+        launch = row.get("launchRunId") if isinstance(row, dict) else None
+        if launch and launch in launches:
+            continue
         item = await _observation(
             row, target.dagster_location, references, catalog_available, target.nessie_ref
         )
@@ -322,18 +352,14 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
             if item.run_id in seen:
                 raise BadGatewayError("Dagster returned duplicate WAP runs.")
             seen.add(item.run_id)
-            # One launch's runs are one staged run: its newest stands for it.
-            launch = row.get("launchRunId")
-            if launch and launch in launches:
-                continue
-            launches.add(launch)
+            if isinstance(launch, str):
+                launches.add(launch)
             items.append(item)
     return WapRunPage(
         env=env,
         items=sorted(items, key=lambda item: (item.created_at, item.run_id), reverse=True),
         scanned_runs=len(rows),
-        scan_limit=_RUN_LIMIT,
-        scan_limited=len(rows) == _RUN_LIMIT,
+        scan_limited=scan_limited,
         catalog_available=catalog_available,
     )
 
