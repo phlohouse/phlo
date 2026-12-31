@@ -1,8 +1,15 @@
+# Releases @phlohouse/ui on GitHub, with the version in shared-ui/package.json. Its tags start with
+# ui-v and it is never the latest release, so nothing takes it for a version of phlo.
 name: Publish UI package
 run-name: publish @phlohouse/ui from ${{ github.sha }}
 
 on:
   workflow_dispatch:
+    inputs:
+      npm:
+        description: Publish it on npm as well
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -40,8 +47,43 @@ jobs:
           path: ${{ runner.temp }}/phlohouse-ui-*.tgz
           if-no-files-found: error
 
-  publish:
+  release:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ui-package
+      # A version that has a release already stops here, since its tag exists.
+      - name: Release it on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          package="$(ls phlohouse-ui-*.tgz)"
+          version="${package#phlohouse-ui-}"
+          version="${version%.tgz}"
+          tag="ui-v$version"
+          address="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$package"
+          readme="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$tag/packages/phlo-observatory/src/phlo_observatory/shared-ui/README.md"
+          {
+            echo "Observatory's components, theme and app frame, for any app with React 19 and Tailwind CSS 4."
+            echo
+            echo '```sh'
+            echo "npm install $address"
+            echo '```'
+            echo
+            echo "[How to use it]($readme)"
+          } > notes.md
+          gh release create "$tag" "$package" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "@phlohouse/ui $version" --notes-file notes.md --latest=false
+
+  npm:
+    if: inputs.npm
+    needs: release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: npm
