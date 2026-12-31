@@ -167,7 +167,10 @@ class NewLevels(WireModel):
 
 
 def _view(action: Action, levels: Mapping[str, AgentLevel]) -> dict[str, Any]:
-    gives = [*action.secrets, *(["signature"] if action.name in SIGNED_ACTIONS else [])]
+    gives = [
+        *(one.name for one in action.secrets),
+        *(["signature"] if action.name in SIGNED_ACTIONS else []),
+    ]
     return {
         "name": action.name,
         "title": action.title,

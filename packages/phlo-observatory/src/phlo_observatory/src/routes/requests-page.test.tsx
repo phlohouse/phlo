@@ -25,8 +25,20 @@ import type {
   AgentRequest,
   RequestStep,
 } from '@/lib/data/api/requests'
+import type { AskedField } from '@/lib/data/api/host'
 
 const now = '2026-10-10T12:00:00Z'
+const field = (name: string, more: Partial<AskedField> = {}): AskedField => ({
+  name,
+  label: `The ${name}`,
+  kind: 'password',
+  required: true,
+  default: '',
+  placeholder: '',
+  help: null,
+  help_url: null,
+  ...more,
+})
 const step = (more: Partial<RequestStep> = {}): RequestStep => ({
   number: 1,
   action: 'asset_run',
@@ -37,7 +49,6 @@ const step = (more: Partial<RequestStep> = {}): RequestStep => ({
   ends: false,
   sign_with: null,
   secrets: [],
-  optional: [],
   changes: [],
   foretold: null,
   state: 'waiting',
@@ -226,20 +237,59 @@ describe('Agent requests', () => {
   })
 
   it('waits for the secret, and sends it with the yes', async () => {
-    await asked(request({ steps: [step({ secrets: ['value'] })] }))
+    await asked(request({ steps: [step({ secrets: [field('value')] })] }))
     const go = button('Load a table') as HTMLButtonElement
     expect(go.disabled).toBe(true)
-    await userEvent.type(screen.getByLabelText('Value'), 'hunter2')
+    await userEvent.type(screen.getByLabelText('The value'), 'hunter2')
     await userEvent.click(go)
     expect(sent()).toMatchObject({ secrets: { value: 'hunter2' } })
   })
 
   it('does without a secret that it does not need', async () => {
     await asked(
-      request({ steps: [step({ secrets: ['key'], optional: ['key'] })] }),
+      request({
+        steps: [step({ secrets: [field('key', { required: false })] })],
+      }),
     )
     await userEvent.click(button('Load a table'))
     expect(sent()).toMatchObject({ decision: 'approve' })
+  })
+
+  it('names each thing that a place for alerts needs', async () => {
+    await asked(
+      request({
+        steps: [
+          step({
+            secrets: [
+              field('values.server', { kind: 'text', label: 'Mail server' }),
+              field('values.port', {
+                kind: 'port',
+                label: 'Port',
+                default: '587',
+              }),
+            ],
+          }),
+        ],
+      }),
+    )
+    const go = button('Load a table') as HTMLButtonElement
+    await userEvent.type(screen.getByLabelText('Mail server'), 'mail.shop')
+    await userEvent.clear(screen.getByLabelText('Port'))
+    await userEvent.type(screen.getByLabelText('Port'), 'many')
+    expect(go.disabled).toBe(true)
+    await userEvent.clear(screen.getByLabelText('Port'))
+    await userEvent.type(screen.getByLabelText('Port'), '25')
+    await userEvent.click(go)
+    expect(sent()).toMatchObject({
+      secrets: { 'values.server': 'mail.shop', 'values.port': '25' },
+    })
+  })
+
+  it('asks for nothing where nothing is needed', async () => {
+    await asked(request({ steps: [step({ secrets: [] })] }))
+    expect(screen.queryByRole('textbox')).toBeNull()
+    expect(screen.queryByText(/never sees/)).toBeNull()
+    expect((button('Load a table') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('signs with the words of the person', async () => {

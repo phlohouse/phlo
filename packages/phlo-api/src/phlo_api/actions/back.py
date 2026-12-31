@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from phlo.alerts import OBSERVATORY
+
 from phlo_api.actions.catalogue import FILE
 from phlo_api.actions.kept import Request, Step
 
@@ -81,6 +83,11 @@ def _follow(step: Step) -> Again:
     return "problem_watch", {**step.arguments, "watching": not watching}
 
 
+def _alerts(step: Step) -> Again:
+    here = step.arguments["place"] == OBSERVATORY
+    return ("alerts.observatory.off" if here else "alerts.address.off"), {}
+
+
 _BACK: dict[str, Callable[[Step], Again | None]] = {
     FILE: lambda step: (FILE, {"path": step.arguments["path"], "content": step.was}),
     "branch_create": _branch,
@@ -100,7 +107,7 @@ _BACK: dict[str, Callable[[Step], Again | None]] = {
     "schedule_action": _schedule,
     "semantic_descriptions_save": _live_change,
     "table_list_create": _made("table_list_delete", "list_id"),
-    "alerts.on": lambda _step: ("alerts.address.off", {}),
+    "alerts.on": _alerts,
     "alerts.observatory.off": lambda _step: ("alerts.observatory.on", {}),
     "alerts.observatory.on": lambda _step: ("alerts.observatory.off", {}),
     "backups.remote.on": lambda _step: ("backups.remote.off", {}),

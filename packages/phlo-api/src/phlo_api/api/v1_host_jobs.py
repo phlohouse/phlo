@@ -291,6 +291,19 @@ async def v1_host_health(request: Request, look: bool = Query(default=True)) -> 
     }
 
 
+def _last_address(root: Path) -> store.Job | None:
+    """The job that chose the address in use. Observatory is a place too, and has none."""
+    return next(
+        (
+            job
+            for job in store.recent(root, 300)
+            if (job.kind, job.state) == ("alerts.on", "done")
+            and job.details.get("place") != OBSERVATORY
+        ),
+        None,
+    )
+
+
 @router.get("/alerts", response_model=Alerts)
 async def v1_alerts(request: Request) -> dict[str, Any]:
     """Whether phlo tells someone when something goes wrong, and where."""
@@ -300,7 +313,7 @@ async def v1_alerts(request: Request) -> dict[str, Any]:
     by_hand = setting is not None and alerts_by_hand(setting)
     places = setting.to if setting is not None else []
     away = any(place != OBSERVATORY for place in places)
-    done = await asyncio.to_thread(store.latest, root, "alerts.on", "done")
+    done = await asyncio.to_thread(_last_address, root)
     result = done.result if done and isinstance(done.result, dict) else {}
     label = result.get("label")
     return {

@@ -94,13 +94,18 @@ class ATool(_Details):
 
 
 class AnAlertPlace(_Details):
-    """A place for alerts, and what someone filled in for it, as JSON.
-
-    Which of it is secret is for the destination to know, so all of it is taken as such.
-    """
+    """A place for alerts, by the name that `alerts.look` gives it."""
 
     place: _NAME
-    values: SecretStr = Field(min_length=2, max_length=4000)
+    # What someone filled in for it, as JSON, where the place needs anything. Which of it is
+    # secret is for the destination to know, so all of it is taken as such.
+    values: SecretStr | None = Field(
+        default=None,
+        min_length=2,
+        max_length=4000,
+        title="What the place needs",
+        description="Which things these are depends on the place.",
+    )
 
     @property
     def names_it(self) -> str:
@@ -180,6 +185,28 @@ class ABackupSchedule(_Details):
         return self.cron
 
 
+# A person fills these in on a card too, which says the title and the description.
+_ACCESS_KEY = Annotated[
+    SecretStr,
+    Field(
+        min_length=1,
+        max_length=1000,
+        title="Access key",
+        description="The first half of the bucket's pair of keys, often called access key ID.",
+    ),
+]
+_SECRET_KEY = Annotated[
+    SecretStr,
+    Field(
+        min_length=1,
+        max_length=1000,
+        title="Secret key",
+        description="The other half, often called secret access key. The service shows it once, "
+        "when it makes the pair.",
+    ),
+]
+
+
 class ABucket(_Details):
     """Where a copy of every backup goes."""
 
@@ -187,8 +214,8 @@ class ABucket(_Details):
     bucket: _NAME
     region: _NAME | None = None
     lock_days: int | None = Field(default=None, ge=1, le=36500)
-    access_key: SecretStr = Field(min_length=1, max_length=1000)
-    secret_key: SecretStr = Field(min_length=1, max_length=1000)
+    access_key: _ACCESS_KEY
+    secret_key: _SECRET_KEY
 
     @property
     def names_it(self) -> str:
@@ -203,8 +230,8 @@ class AnR2Bucket(_Details):
 
     address: Annotated[str, StringConstraints(pattern=r"^https://[A-Za-z0-9.-]+/[A-Za-z0-9.-]+$")]
     folder: _FOLDER | None = None
-    access_key: SecretStr = Field(min_length=1, max_length=1000)
-    secret_key: SecretStr = Field(min_length=1, max_length=1000)
+    access_key: _ACCESS_KEY
+    secret_key: _SECRET_KEY
 
     @property
     def names_it(self) -> str:
@@ -235,7 +262,12 @@ class ACatalogueDatabase(ACatalogueService):
     """The database at the service for the lakehouse's catalogue, and an access token."""
 
     database: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,62}$")] | None = None
-    token: SecretStr = Field(min_length=1, max_length=4000)
+    token: SecretStr = Field(
+        min_length=1,
+        max_length=4000,
+        title="Access token",
+        description="The service makes one in its settings. phlo signs in there with it.",
+    )
     # Whether the service gets the bucket's keys, to read the tables itself.
     share_keys: bool = True
 
@@ -262,7 +294,14 @@ class CompanyKey(_Details):
     """A company with language models, and a key for it unless the project has one."""
 
     company: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
-    key: SecretStr | None = Field(default=None, min_length=1, max_length=4000)
+    key: SecretStr | None = Field(
+        default=None,
+        min_length=1,
+        max_length=4000,
+        title="API key",
+        description="The company makes one in your account there. Leave this empty when the "
+        "project has a key for it already.",
+    )
 
     @property
     def names_it(self) -> str:
@@ -346,7 +385,15 @@ class ASecret(_Details):
 class ASecretValue(ASecret):
     """A key of one's own, and what it is from now on."""
 
-    value: Annotated[SecretStr, Field(min_length=1, max_length=20_000)]
+    value: Annotated[
+        SecretStr,
+        Field(
+            min_length=1,
+            max_length=20_000,
+            title="Password or key",
+            description="phlo keeps it with the project's secrets, under the name above.",
+        ),
+    ]
 
 
 class AccessSql(_Details):
@@ -731,7 +778,7 @@ KINDS: dict[str, HostJobKind] = {
             details=AnAlertPlace,
             command=lambda details: Command(
                 ["alerts", "on", "--place", details.place, "--stdin", "--json"],
-                secret_input=details.values.get_secret_value(),
+                secret_input=details.values.get_secret_value() if details.values else "{}",
             ),
         ),
         HostJobKind(

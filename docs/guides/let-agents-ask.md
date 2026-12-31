@@ -32,7 +32,7 @@ An agent can ask for up to 12 steps together, such as a load, then a change to a
 
 Merging a branch, for example, needs a signature. The agent suggests the words, you can change them, and you sign when you approve. If phlo would ask you for a recent or second sign-in to do this yourself, it asks for it here too.
 
-The agent never sees a password. If an action needs one, you type it when you approve. phlo passes it on and keeps it out of the request. When an action makes a password or a token, only you see it, for ten minutes.
+The agent never sees a password. If an action needs one, or something else that only you can give, the request names each thing and says what it is. You type it when you approve. For example, alerts in a Slack channel need the address of the channel's webhook, and alerts in Observatory need nothing. phlo passes it on and keeps it out of the request. When an action makes a password or a token, only you see it, for ten minutes.
 
 ### Undo
 
