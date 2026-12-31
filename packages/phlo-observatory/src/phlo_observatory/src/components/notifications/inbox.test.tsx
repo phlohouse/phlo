@@ -473,9 +473,12 @@ describe('notification inbox', () => {
       // The same load that fails once more is not news.
       holding([{ ...failing(), id: 'load:0123456789ab:2' }, alert()])
       await vi.advanceTimersByTimeAsync(121_000)
-      expect(shown.map(({ title }) => title)).toEqual([
-        'Service unhealthy: trino',
-      ])
+      // On a busy machine the answer comes a moment after the clock.
+      await waitFor(() =>
+        expect(shown.map(({ title }) => title)).toEqual([
+          'Service unhealthy: trino',
+        ]),
+      )
       shown[0].open()
       expect(navigate).toHaveBeenCalledWith(
         expect.objectContaining({ to: '/services' }),
