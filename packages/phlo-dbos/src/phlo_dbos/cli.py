@@ -183,13 +183,16 @@ def _backfill(request: Backfill, ended: list[tuple[str | None, bool]]) -> int:
             output_json=request.output_json,
             ended=ended,
             keep=request.keep,
+            parallel=request.parallel,
         )
     if request.output_json and answer is not None:
         click.echo(answer)
     return code
 
 
-backfill = backfill_command(_backfill, forward=_forward_backfill, timeout_needs_wap=True)
+backfill = backfill_command(
+    _backfill, forward=_forward_backfill, timeout_needs_wap=True, fetches_ahead=True
+)
 
 
 def _finish(answer: str | None, code: int, *, output_json: bool) -> None:
@@ -258,6 +261,7 @@ def _materialize(
     full_refresh: bool = False,
     ended: list[tuple[str | None, bool]] | None = None,
     keep: Callable[[], None] | None = None,
+    parallel: int = 1,
 ) -> tuple[str | None, int]:
     """Plan, record and run one launch; ``ended`` receives each run's day and success.
 
@@ -289,12 +293,19 @@ def _materialize(
             job="materialize",
             tags=tags,
             keep_going=keep_going,
+            parallel=parallel,
         )
     except SelectionError as exc:
         raise click.UsageError(str(exc)) from exc
     warnings = [left_out_words(left_out)] if left_out else []
-    if warnings and not output_json:
-        click.echo(warnings[0], err=True)
+    if parallel > 1 and not any(engine.fetches(run) for run in plan["runs"]):
+        warnings.append(
+            "Nothing here can be read ahead of its turn, so the days are built one at a time: "
+            "only loads can that read a source and no other table."
+        )
+    if not output_json:
+        for warning in warnings:
+            click.echo(warning, err=True)
     if dry_run:
         return _show_plan(
             selection,

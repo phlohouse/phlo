@@ -6,12 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { WithInstalled } from '@/lib/installed-pages.fixture'
+import { keepChat } from '@/lib/kept-chat'
 import { onePane } from '@/lib/panes/arrangement'
 import { PanesContext } from '@/lib/panes/context'
 import { forgetReads } from '@/lib/use-read'
 import { AskLine, FixButton, useSqlWriter } from './ask-line'
 import { AskedDetail } from './asked-detail'
-import { ChatPanel } from './chat'
+import { AskButton, ChatPanel } from './chat'
 import { SuggestedMetrics } from './suggested-metrics'
 import { SuggestedModels, useModelIdeas } from './suggested-models'
 import type { Panes } from '@/lib/panes/context'
@@ -52,6 +53,7 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
   navigate: vi.fn(),
   assistant: {
     env: 'prod',
+    owner: 'ada',
     ready: true,
     shows: true,
     open: true,
@@ -87,13 +89,16 @@ vi.mock('@tanstack/react-router', async (original) => ({
     to,
     params,
     search,
+    'aria-label': label,
   }: {
     children: React.ReactNode
     to: string
     params?: Record<string, string>
     search?: Record<string, string>
+    'aria-label'?: string
   }) => (
     <a
+      aria-label={label}
       href={`${to.replace(/\$(\w+)/g, (_, key: string) => params?.[key] ?? '')}?${new URLSearchParams(search)}`}
     >
       {children}
@@ -180,6 +185,7 @@ beforeEach(() => {
   wide = true
   page = '/'
   address = {}
+  window.sessionStorage.clear()
   assistant.full = false
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
@@ -708,6 +714,54 @@ describe('the chat', () => {
     )
     // The chat that was open is gone with it.
     expect(await screen.findByText('Ask about your lakehouse')).toBeTruthy()
+  })
+
+  it('is still there after the page is loaded again, until a new one begins', async () => {
+    api.askAssistant.mockResolvedValue(answer)
+    api.getChat.mockResolvedValue({ items: [answer] })
+    const first = render(<ChatPanel />)
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Ask Flo' }),
+      'Who?{Enter}',
+    )
+    await screen.findByText(/is made from it/)
+    first.unmount()
+
+    const second = render(<ChatPanel />)
+    expect(await screen.findByText(/is made from it/)).toBeTruthy()
+    expect(api.getChat).toHaveBeenCalledWith({
+      data: { env: 'prod', id: answer.chat },
+    })
+    // Whoever loads a page again goes on there, and not in the chat.
+    expect(document.activeElement).toBe(document.body)
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    second.unmount()
+
+    render(<ChatPanel />)
+    expect(await screen.findByText('Ask about your lakehouse')).toBeTruthy()
+    expect(api.getChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens from the menu beside the page, or as a page', async () => {
+    const { rerender } = render(<AskButton env="prod" />)
+    const beside = () => screen.getByRole('button', { name: /Ask Flo/ })
+    const whole = () => screen.getByRole('link', { name: /whole page/ })
+    expect(beside().getAttribute('aria-pressed')).toBe('true')
+    expect(whole().getAttribute('href')).toBe('/ask?env=prod')
+    assistant.full = true
+    rerender(<AskButton env="prod" />)
+    expect(beside().getAttribute('aria-pressed')).toBe('false')
+    await userEvent.click(beside())
+    expect(assistant.leave).toHaveBeenCalledWith(true)
+  })
+
+  it('says why the chat from before did not open', async () => {
+    keepChat('ada', { chat: 'c9' })
+    api.getChat.mockRejectedValue(new Error('It is gone.'))
+    render(<ChatPanel />)
+    expect(await screen.findByText(/did not open: It is gone/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByText(/did not open/)).toBeNull()
   })
 
   describe('what it offers', () => {
