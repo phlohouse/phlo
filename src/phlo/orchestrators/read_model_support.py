@@ -20,6 +20,7 @@ from phlo.capabilities.orchestrator_reads import (
     OrchestratorReadModel,
     OrchestratorRun,
     OrchestratorUnavailable,
+    RunStatus,
 )
 from phlo.orchestrators.partition_keys import DAILY_START_DATE, partition_timezone
 
@@ -66,6 +67,10 @@ def event_run_row(run: OrchestratorRun) -> dict[str, Any]:
     }
 
 
+# A run that is being cancelled may not have begun, so asking for those can bring what waits.
+_BEGUN: tuple[RunStatus, ...] = ("STARTED", "SUCCESS", "FAILURE", "CANCELED")
+
+
 class ReadModelEventSource:
     """An orchestrator's location and recent runs, for the environment feed (``/v1/events``)."""
 
@@ -82,11 +87,20 @@ class ReadModelEventSource:
             raise EventSourceInvalid(str(exc)) from exc
 
     async def list_runs(self, limit: int) -> list[dict[str, Any]]:
-        """The newest runs as run rows."""
+        """The newest runs as run rows, with the latest that have begun.
+
+        A load of many days can create hundreds of runs at once. The newest are then its last
+        days, which only wait, while something happens to the others.
+        """
         try:
-            page = await self._model.list_runs(limit=limit)
+            newest = (await self._model.list_runs(limit=limit)).runs
+            begun = []
+            if any(run.status == "QUEUED" for run in newest):
+                begun = (await self._model.list_runs(limit=limit, statuses=_BEGUN)).runs
         except (OrchestratorUnavailable, OrchestratorActionRefused) as exc:
             raise EventSourceUnavailable(str(exc)) from exc
         except OrchestratorInvalid as exc:
             raise EventSourceInvalid(str(exc)) from exc
-        return [event_run_row(run) for run in page.runs]
+        half = limit // 2 if begun else limit
+        found = {run.run_id: run for run in [*newest[:half], *begun, *newest[half:]]}
+        return [event_run_row(run) for run in list(found.values())[:limit]]

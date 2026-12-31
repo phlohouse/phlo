@@ -40,7 +40,6 @@ const page = wapPageSchema.parse({
     },
   ],
   scanned_runs: 48,
-  scan_limit: 500,
   scan_limited: false,
   catalog_available: true,
 })

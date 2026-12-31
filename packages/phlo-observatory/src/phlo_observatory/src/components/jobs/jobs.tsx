@@ -25,8 +25,19 @@ export function stateOf({ status }: Pick<ApiRun, 'status'>): RunState {
   return status === 'STARTED' || status === 'CANCELING' ? 'running' : 'waiting'
 }
 
+const began = ({ started_at }: ApiRun) =>
+  started_at === null ? 0 : Date.parse(started_at)
+
+/**
+ * The runs, the newest first. Those of a load of many days can all be created at once: the
+ * latest of them is then the one that began last, and those that still wait come after it.
+ */
 export const newestFirst = (runs: Array<ApiRun>) =>
-  runs.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  runs.toSorted(
+    (a, b) =>
+      Date.parse(b.created_at) - Date.parse(a.created_at) ||
+      began(b) - began(a),
+  )
 
 /** How long its runs that worked take on average, or null when none did. */
 export function usually(runs: Array<ApiRun>) {

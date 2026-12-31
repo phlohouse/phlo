@@ -79,6 +79,8 @@ class Lakehouse:
         model.list_runs = self.list_runs
         model.get_run = self.get_run
         self.retried: list[str] = []
+        # How often it was asked for runs, which costs a load that writes to the same database.
+        self.asked = 0
         model.retry = self.retry
 
     async def list_assets(self) -> list[OrchestratorAsset]:
@@ -94,10 +96,18 @@ class Lakehouse:
         ]
 
     async def list_runs(self, *, limit, cursor=None, job_id=None, statuses=None):
+        """A page of them. Those created together are in the order they were placed in."""
+        self.asked += 1
         newest = sorted(self.runs, key=lambda run: run.created_at, reverse=True)
-        return OrchestratorRunPage(runs=newest)
+        start = int(cursor or 0)
+        following = start + limit
+        return OrchestratorRunPage(
+            runs=newest[start:following],
+            next_cursor=str(following) if following < len(newest) else None,
+        )
 
     async def get_run(self, run_id):
+        self.asked += 1
         return next((run for run in self.runs if run.run_id == run_id), None)
 
     async def retry(self, run_id, **_):
@@ -804,6 +814,73 @@ async def test_the_history_reads_old_pages_once() -> None:
     found = await _read_twice(RunHistory(read_page, read_run), NOW - timedelta(hours=48))
     assert len(found) == 1200
     assert asked == [None, "100", "600", "1100", None]
+
+
+@pytest.mark.anyio
+async def test_the_history_keeps_up_with_a_load_of_hundreds_of_days() -> None:
+    """All runs of such a load exist from the start, and the first days are on the last page."""
+    asked_for = NOW - timedelta(minutes=5)
+    before = [
+        model_api._run(run_id=f"old{number}", created_at=NOW - timedelta(hours=1 + number))
+        for number in range(1000)
+    ]
+    done = 0
+    pages = 0
+
+    async def read_page(limit: int, cursor: str | None):
+        nonlocal pages
+        pages += 1
+        days = [
+            model_api._run(
+                "SUCCESS" if day < done else "STARTED" if day == done else "QUEUED",
+                run_id=f"day{day}",
+                created_at=asked_for,
+            )
+            for day in reversed(range(729))
+        ]
+        runs, start = [*days, *before], int(cursor or 0)
+        return runs[start : start + limit], str(start + limit)
+
+    async def read_run(run_id: str):
+        raise AssertionError("one page holds hundreds of runs")
+
+    history = RunHistory(read_page, read_run)
+    await history.since(NOW - timedelta(hours=48))
+    for done in (3, 400):  # reason: read_page reads it
+        pages = 0
+        history.stale()
+        runs, _ = await history.since(NOW - timedelta(hours=48))
+        assert sum(run.run_id.startswith("day") and run.status == "SUCCESS" for run in runs) == done
+        assert [run.run_id for run in runs if run.status == "STARTED"] == [f"day{done}"]
+        assert pages <= 3
+
+
+@pytest.mark.anyio
+async def test_a_few_old_runs_that_go_on_are_read_one_by_one() -> None:
+    runs = [
+        model_api._run(
+            "STARTED" if number == 1100 else "SUCCESS",
+            run_id=f"r{number}",
+            created_at=NOW - timedelta(minutes=number),
+        )
+        for number in range(1200)
+    ]
+    pages, alone = [], []
+
+    async def read_page(limit: int, cursor: str | None):
+        pages.append(cursor)
+        start = int(cursor or 0)
+        page = runs[start : start + limit]
+        return page, str(start + limit) if start + limit < len(runs) else None
+
+    async def read_run(run_id: str):
+        alone.append(run_id)
+        return runs[1100]
+
+    history = RunHistory(read_page, read_run)
+    await _read_twice(history, NOW - timedelta(hours=48))
+    assert pages == [None, "100", "600", "1100", None]
+    assert alone == ["r1100"]
 
 
 @pytest.mark.anyio
