@@ -52,8 +52,10 @@ jobs:
           cd "$RUNNER_TEMP/made"
           uvx --python 3.13 --managed-python --from "phlo[puddle] @ $PHLO" phlo init phlo-project
           cd phlo-project
-          uv sync --managed-python --python 3.13
-          uv run phlo services add observatory
-          uv run phlo services stop
+          uv lock --managed-python --python 3.13
+          uv sync --locked --managed-python --python 3.13
+          uv run --locked phlo services add observatory
+          # The packages that it added are in the lock by now.
+          uv run --locked phlo services stop
       - name: Build it and go through it
         run: standalone/try.sh "$RUNNER_TEMP/made/phlo-project" "$RUNNER_TEMP/tried"
