@@ -1180,7 +1180,9 @@ def test_schedule_status(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
 """
     )
     report["last_run"] = {"status": "success", "finished_at": DONE, "backup_id": ID}
-    assert f"  Last   success, 31 Dec 2026 01:05 ({ID})\n" in shown(backup_group, "schedule", "status")
+    assert f"  Last   success, 31 Dec 2026 01:05 ({ID})\n" in shown(
+        backup_group, "schedule", "status"
+    )
     report["last_run"] = {"status": "error", "finished_at": DONE, "error": "disk full"}
     report.update(state="failed", problem="fix the disk")
     assert (
