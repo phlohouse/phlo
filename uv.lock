@@ -6917,7 +6917,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-querymd"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "altair" },
@@ -6928,9 +6928,9 @@ dependencies = [
     { name = "pyyaml" },
     { name = "vl-convert-python" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ff/aa/0f0b4429d39f3c2afef3d5cd42013fc678dd6351577d36ad4a23c9b8c0cb/phlo_querymd-0.3.0.tar.gz", hash = "sha256:11d7766e93d9a0d2d1f866d6d47fda7d4ba133ba7eedb19a69a5c0115e1fb0e4", size = 928940, upload-time = "2026-12-28T20:31:26.042Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f5/9c/19ae80c0d48d4dfd23ec7be627ea4323d49f3ec10225144caece0cfcdcdd/phlo_querymd-0.4.0.tar.gz", hash = "sha256:e3dca30ddd9ed25f4cdde87ddf6a855137b38f1643102f893f52483a3eb99fc8", size = 929930, upload-time = "2026-12-31T13:57:00.483Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/be/8e/3ad70a123cd1474cc47a4ebe9070df10663ecc96902120311d4cd43ba452/phlo_querymd-0.3.0-py3-none-any.whl", hash = "sha256:e8d7f93467451c66d3d82aaed8cf89fb1f15a975ede25b4dc7eb2c8b93e49c48", size = 902338, upload-time = "2026-12-28T20:31:24.622Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/c4/bf9c2a82f962a708c2d237d01219a0ab9c6487b1e04acf36c86aaeaaa4cd/phlo_querymd-0.4.0-py3-none-any.whl", hash = "sha256:43434b410f8b523a181e0659a3e04874d6f9603b0d6370a9a0a1a481fc0aa1ef", size = 903080, upload-time = "2026-12-31T13:56:58.515Z" },
 ]
 
 [[package]]
@@ -6951,7 +6951,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "phlo", editable = "." },
-    { name = "phlo-querymd", specifier = ">=0.3.0,<0.4" },
+    { name = "phlo-querymd", specifier = ">=0.4.0,<0.5" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.1.0" },
 ]
