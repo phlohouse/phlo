@@ -309,15 +309,37 @@ def _pyproject(extras: str) -> str:
     return f'[project]\nname = "x"\ndependencies = ["phlo[{extras}]>=0.20", "phlo-dlt"]\n'
 
 
-@pytest.mark.parametrize("extras", ["puddle,dbos,transform,files", "airflow,puddle,dbt"])
-def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) -> None:
+@pytest.mark.parametrize(
+    ("extras", "provider"),
+    [("puddle,dbos,transform,files", "transform"), ("airflow,puddle,dbt", None)],
+)
+def test_switching_extras_there_and_back_leaves_the_text_as_it_was(
+    extras: str, provider: str | None
+) -> None:
     small, big = STACKS["puddle"], STACKS["lake"]
     text = _pyproject(extras)
     assert current_stack(text) is small
-    moved = switch_extras(text, small, big)
+    moved = switch_extras(text, small, big, provider=provider)
     assert current_stack(moved) is big
     assert ">=0.20" in moved and "phlo-dlt" in moved
-    assert switch_extras(moved, big, small) == text
+    assert switch_extras(moved, big, small, provider=provider) == text
+
+
+@pytest.mark.parametrize(
+    ("extras", "provider", "expected"),
+    [
+        ("lake,dagster,transform", "dbt", "pond,dagster,transform,dbt"),
+        ("lake,dagster,transform", "transform", "pond,dagster,transform"),
+        ("lake,dagster", "transform", "pond,dagster"),
+        ("lake,dagster,transform", None, "pond,dagster,transform,dbt"),
+        ("lake,dagster", None, "pond,dagster,dbt"),
+    ],
+)
+def test_a_move_off_the_lake_keeps_dbt_when_the_project_runs_on_it(
+    extras: str, provider: str | None, expected: str
+) -> None:
+    moved = switch_extras(_pyproject(extras), STACKS["lake"], STACKS["pond"], provider=provider)
+    assert moved == _pyproject(expected)
 
 
 def test_defaults_is_the_lake_stack_on_dagster() -> None:
