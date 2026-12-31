@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
@@ -21,7 +22,11 @@ REPOSITORY = "registry.test/phlo/engine"
 
 def _layer(name: str, contents: bytes) -> bytes:
     buffer = io.BytesIO()
-    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+    # Without a time in it, the same contents make the same bytes in a later second too.
+    with (
+        gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0) as packed,
+        tarfile.open(fileobj=packed, mode="w") as archive,
+    ):
         info = tarfile.TarInfo(name)
         info.size = len(contents)
         archive.addfile(info, io.BytesIO(contents))
