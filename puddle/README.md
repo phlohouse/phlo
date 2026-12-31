@@ -17,11 +17,13 @@ The Python of each project's `.venv` is a link to the shared folder. If you dele
 
 ## State
 
-Only Linux on x86-64 is built and tried. Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
+It is built and tried on Linux (x86-64) and on a Mac with Apple silicon. macOS refuses a copy that a browser downloaded, because it is not signed with an Apple Developer ID; one that `curl` downloaded runs. `codesign` does not accept a program with a pack at its end, so only the small one could be signed as it is.
+
+Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
 
 ## Build it
 
-This needs Blood 0.0.28, clang, `strip` and uv, and the uv on PATH goes into the pack. The project has to be named `puddle-project`, since the program looks for that name in the lock.
+This needs Blood 0.0.28, clang, `strip` and uv (on a Mac also `codesign`), and the uv on PATH goes into the pack. The project has to be named `puddle-project`, since the program looks for that name in the lock.
 
 ```bash
 uvx --python 3.13 --managed-python --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo@main" phlo init puddle-project

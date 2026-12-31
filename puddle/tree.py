@@ -68,6 +68,8 @@ PYTHON_UNUSED = [
     "include",
     "share",
     "lib/*.so*",
+    "lib/*.dylib",
+    "lib/*.tbd*",
     "lib/*.a",
     "lib/pkgconfig",
     "lib/tcl*",
@@ -117,9 +119,11 @@ def strip(folder: Path) -> None:
 
 def share(folder: Path) -> None:
     """Make links of libraries that a wheel carries several times under other names."""
-    for parent in {path.parent for path in folder.rglob("*.so*")}:
+    libraries = [path for kind in ("*.so*", "*.dylib") for path in folder.rglob(kind)]
+    for parent in {path.parent for path in libraries}:
         seen: dict[bytes, Path] = {}
-        for path in sorted(parent.glob("*.so*"), key=lambda p: (-len(p.name), p.name)):
+        beside = [path for path in libraries if path.parent == parent]
+        for path in sorted(beside, key=lambda p: (-len(p.name), p.name)):
             if path.is_file() and not path.is_symlink():
                 first = seen.setdefault(hashlib.sha256(path.read_bytes()).digest(), path)
                 if first is not path:
