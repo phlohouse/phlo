@@ -7,12 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from phlo.capabilities import AssetSpec, clear_capabilities, register_capability
 from phlo.data_product_projection import build_data_product_authority
-from phlo.governance.surface import GovernanceSurface
+from phlo.governance.surface import GovernanceSurface, GovernedTable
 from security_test_support import authenticated_client
 from starlette.requests import Request
 
 from phlo_api.api import v1_data_products as products
+from phlo_api.api.known_domains import KnownDomains
 from phlo_api.errors import ConflictError
 from phlo_api.main import app
 
@@ -73,6 +75,34 @@ def test_draft_creation_resolves_canonical_members_without_publishing(setup_prod
         .json()["version"]
         == 1
     )
+
+
+def test_a_member_is_found_when_the_code_names_its_asset(setup_products, monkeypatch, tmp_path):
+    register_capability(
+        "asset",
+        AssetSpec(
+            key="dlt_qc_results",
+            group=None,
+            description=None,
+            metadata={"phlo/relation": "silver.qc_results"},
+        ),
+    )
+    surface = GovernanceSurface(
+        tables={"dlt_qc_results": GovernedTable(table="dlt_qc_results", owner="QC")}
+    )
+    authority = build_data_product_authority(str(tmp_path), surface=surface)
+    monkeypatch.setattr(products, "_authority", lambda: authority)
+    try:
+        made = authenticated_client("operator").post(
+            "/api/v1/data-products?env=sandbox", json=setup_products
+        )
+    finally:
+        clear_capabilities("asset")
+
+    other, member = made.json()["members"]
+    assert (member["table_id"], member["reason"]) == ("silver.qc_results", None)
+    assert member["canonical"]["declared"] and member["canonical"]["owner"] == "QC"
+    assert not other["canonical"]["declared"]
 
 
 def test_invalid_members_and_duplicate_ids_never_write(setup_products):
@@ -619,3 +649,11 @@ def test_product_reclaim_retains_recent_content_and_capacity_under_audit_policy(
         next(item for item in evidence if item["operation"] == "data_product.reclaim")["result"]
         == receipt.json()
     )
+
+
+def test_a_table_is_in_its_domain_by_either_of_its_names() -> None:
+    known = KnownDomains(by_asset={"dlt_orders": "Shop"}, by_table={"raw.orders": "Shop"})
+
+    assert known.of_tables(["dlt_orders"]) == "Shop"
+    assert known.of_tables(["lake.raw.orders", "dlt_orders"]) == "Shop"
+    assert known.of_tables(["raw.orders", "raw.unknown"]) is None

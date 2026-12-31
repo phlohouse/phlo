@@ -30,7 +30,7 @@ def governed_events():
 
 | Setting | Meaning |
 | --- | --- |
-| `table` | The asset that writes the table. It must match exactly. |
+| `table` | The table, such as `raw.events`, or the asset that writes it, such as `dlt_events`. |
 | `owner` | The person or team who looks after it. |
 | `consumers` | Who uses it, and for what. |
 | `sla` | What users can expect. Here, data that is at most 24 hours old. |
@@ -142,7 +142,7 @@ A data product puts tables that belong together under one name, with an owner an
 3. Say what it is for, and choose its tables. Then choose **Continue**.
 4. Check what it says, and save it.
 
-It is saved as a draft. On its page you can change it, ask questions about its tables, or put it in the archive.
+It is saved as a draft. On its page you can change it, ask questions about its tables, or put it in the archive. The page also says what each table still needs before it can be published. The data product is published once you have [published each of its tables](#4-review-it-and-publish-it).
 
 A data product gives nobody access to its tables, and you cannot share one from Observatory yet. To let people read the tables, [give them a role](../reference/auth-and-access.md#change-who-may-do-what).
 

@@ -140,6 +140,13 @@ class GovernanceSurface:
         """Return the governed table registered under ``table_name``."""
         return self.tables[table_name]
 
+    def find(self, name: str) -> GovernedTable | None:
+        """Return the table called ``name``, or written by the asset called that, or None."""
+        if name in self.tables:
+            return self.tables[name]
+        writers = get_capability_registry().table_writers()
+        return next((table for key, table in self.tables.items() if writers.same(key, name)), None)
+
     def to_read_model(self) -> dict[str, Any]:
         return {
             "tables": [self.tables[table].to_read_model() for table in sorted(self.tables)],
@@ -255,19 +262,26 @@ def build_governance_surface() -> GovernanceSurface:
     list-valued fields accumulate with deduplication instead.
     """
     builders: dict[str, _TableBuilder] = {}
+    writers = get_capability_registry().table_writers()
+
+    def builder_of(table: str) -> _TableBuilder:
+        # One declaration can name the table and the next the asset that writes it.
+        if table not in builders:
+            table = next((name for name in builders if writers.same(name, table)), table)
+        return _builder(builders, table)
 
     for spec in get_contract_specs():
-        _builder(builders, spec.table).apply_contract(spec)
+        builder_of(spec.table).apply_contract(spec)
 
     for asset in get_publish_assets():
         table = asset.metadata.get("table")
         if isinstance(table, str) and table:
-            _builder(builders, table).apply_publish(asset.metadata)
+            builder_of(table).apply_publish(asset.metadata)
 
     for asset in get_observe_assets():
         table = asset.metadata.get("table")
         if isinstance(table, str) and table:
-            _builder(builders, table).apply_observe(
+            builder_of(table).apply_observe(
                 asset.metadata,
                 [check.name for check in asset.checks],
             )
@@ -278,9 +292,9 @@ def build_governance_surface() -> GovernanceSurface:
     # declaring the table.
     access_only_tables: set[str] = set()
     for spec in get_access_policies():
-        builder = _builder(builders, spec.table)
+        builder = builder_of(spec.table)
         if not builder.declared:
-            access_only_tables.add(spec.table)
+            access_only_tables.add(builder.table)
         builder.apply_access(spec)
 
     _apply_names(builders)

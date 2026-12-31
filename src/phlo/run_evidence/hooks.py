@@ -12,6 +12,7 @@ lifecycle events through phlo.plugins.hooks.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from dataclasses import asdict
 from typing import Any
 
@@ -131,7 +132,7 @@ class CoreRunEvidenceHookProvider:
             failure_summary=getattr(event, "error", None),
         )
         stage = _stage_for_event(event, project_id=project_id, run_id=run_id)
-        quality_result = _quality_for_event(
+        quality_results = _quality_for_event(
             event, project_id=project_id, run_id=run_id, stage=stage
         )
         lineage_edges = _lineage_for_event(event, project_id=project_id, run_id=run_id)
@@ -156,7 +157,7 @@ class CoreRunEvidenceHookProvider:
             ),
             run=run,
             stage=stage,
-            quality_result=quality_result,
+            quality_results=tuple(quality_results),
             lineage_edges=tuple(lineage_edges),
             resources=tuple(resources),
             catalog_change=catalog_change,
@@ -258,11 +259,13 @@ def _quality_for_event(
     project_id: str,
     run_id: str,
     stage: RunStage | None,
-) -> RunQualityResult | None:
+) -> list[RunQualityResult]:
+    if isinstance(event, TransformEvent):
+        return _quality_of_transform(event, project_id=project_id, run_id=run_id, stage=stage)
     if not isinstance(event, QualityResultEvent):
-        return None
+        return []
     metadata = event.metadata or {}
-    return RunQualityResult(
+    result = RunQualityResult(
         project_id=project_id,
         run_id=run_id,
         quality_result_id=_stable_id(
@@ -288,6 +291,56 @@ def _quality_for_event(
             resource_type="quality_check", resource_id=event.check_name, tenant=project_id
         ),
     )
+    return [result]
+
+
+def _quality_of_transform(
+    event: TransformEvent, *, project_id: str, run_id: str, stage: RunStage | None
+) -> list[RunQualityResult]:
+    """The tests that a transformation tool ran with its models.
+
+    One build covers many models, so the event lists the results of each asset
+    under ``metrics["quality_checks"]`` and sends none of them as an event of its own.
+    """
+    found = (event.metrics or {}).get("quality_checks")
+    if not isinstance(found, Mapping):
+        return []
+    # Two tests of one asset can share a name. The one that failed counts.
+    worst: dict[tuple[str, str], Mapping[str, Any]] = {}
+    for asset, checks in found.items():
+        for check in checks:
+            key = (str(asset), str(check["check_name"]))
+            if key not in worst or _badness(check) > _badness(worst[key]):
+                worst[key] = check
+    return [
+        RunQualityResult(
+            project_id=project_id,
+            run_id=run_id,
+            # One run can build in several steps, and each says how its own tests ended.
+            quality_result_id=_stable_id(
+                project_id, run_id, "quality", event.event_id, asset, check_name
+            ),
+            check_id=check_name,
+            attempt=event.correlation.attempt,
+            asset=asset,
+            stage_id=stage.stage_id if stage else None,
+            severity=check.get("severity"),
+            blocking=is_blocking_severity(check.get("severity")),
+            passed=bool(check["passed"]),
+            metadata={"source": event.tool},
+            resource_ref=ResourceRef(
+                resource_type="quality_check", resource_id=check_name, tenant=project_id
+            ),
+        )
+        for (asset, check_name), check in worst.items()
+    ]
+
+
+def _badness(check: Mapping[str, Any]) -> int:
+    if check["passed"]:
+        return 0
+    severity = check.get("severity")
+    return 2 if severity is None or is_blocking_severity(severity) else 1
 
 
 def _lineage_for_event(

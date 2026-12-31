@@ -14,6 +14,7 @@ from phlo.capabilities import (
     AssetSpec,
     QueryEngineSpec,
     QueryRows,
+    RunSpec,
     clear_all_capabilities,
     get_capability_registry,
     register_capability,
@@ -231,6 +232,30 @@ def test_observe_puts_the_check_on_the_asset_that_writes_the_table() -> None:
     assert checks["load_orders"].fn is not None
     assert not checks["load_orders"].blocking
     assert checks["orders"].blocking
+
+
+def test_a_table_can_be_watched_by_the_name_of_its_asset() -> None:
+    register_capability(
+        "asset",
+        AssetSpec(
+            key="dlt_orders",
+            group=None,
+            description=None,
+            metadata={"phlo/relation": "raw.orders"},
+            run=RunSpec(fn=lambda _: []),
+        ),
+    )
+
+    @phlo.observe(table="dlt_orders", freshness_hours=4, row_count_change={"warn": 0.3})
+    def orders() -> None: ...
+
+    use(Engine({"main": 100}))
+    (check,) = get_capability_registry().list("check")
+    (asset,) = get_capability_registry().list("asset")
+
+    assert check.asset_key == "dlt_orders"
+    assert check.fn(runtime()).metadata["row_count"] == 100
+    assert asset.run.freshness_hours is not None
 
 
 def test_the_result_is_sent_to_whoever_listens(monkeypatch: pytest.MonkeyPatch) -> None:

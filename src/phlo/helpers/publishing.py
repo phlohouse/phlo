@@ -76,8 +76,8 @@ def governance_publish_readiness(table_name: str) -> dict[str, Any]:
     from phlo.governance.surface import build_governance_surface
 
     surface = build_governance_surface()
-    table = surface.tables.get(table_name)
-    warnings = [warning for warning in surface.warnings if warning.table == table_name]
+    table = surface.find(table_name)
+    warnings = list(table.warnings) if table is not None else []
     if table is None:
         warnings.append(
             GovernanceWarning(

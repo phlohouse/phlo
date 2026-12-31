@@ -27,9 +27,10 @@ class KnownDomains:
     by_table: Mapping[str, str] = field(default_factory=dict)
 
     def of_tables(self, tables: Iterable[str]) -> str | None:
-        """The domain that all these tables are in, by ``schema.table``."""
+        """The domain that all these tables are in, each by ``schema.table`` or its asset."""
         return shared_by(
-            self.by_table.get(".".join(table.lower().split(".")[-2:])) for table in tables
+            self.by_table.get(".".join(table.lower().split(".")[-2:])) or self.by_asset.get(table)
+            for table in tables
         )
 
     def of_file(self, path: str, tables: Iterable[str]) -> str | None:

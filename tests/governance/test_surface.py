@@ -18,6 +18,7 @@ import phlo
 from phlo.capabilities import AssetSpec, get_capability_registry
 from phlo.config.env import use_project_root
 from phlo.governance import build_governance_surface
+from phlo.helpers.publishing import governance_publish_readiness
 
 pytestmark = pytest.mark.core_regression
 
@@ -242,3 +243,32 @@ def test_the_owner_of_the_asset_counts_when_no_declaration_names_one(tmp_path: P
     assert surface.table("gold.sales").owner == "finance"
     assert surface.table("gold.orders").owner == "data-platform"
     assert "missing_owner" not in {warning.code for warning in surface.warnings}
+
+
+def test_declarations_that_name_the_asset_and_its_table_are_about_one_table(tmp_path: Path) -> None:
+    get_capability_registry().register(
+        "asset",
+        AssetSpec(
+            key="dlt_visits",
+            group=None,
+            description=None,
+            metadata={"phlo/relation": "raw.visits"},
+        ),
+    )
+
+    @phlo.contract(table="dlt_visits", owner="clinic")
+    @phlo.access(table="raw.visits", roles=["analyst"])
+    @phlo.publish(table="raw.visits", audience=["analytics"])
+    def visits() -> None:
+        return None
+
+    with use_project_root(tmp_path):
+        surface = build_governance_surface()
+
+        assert surface.warnings == ()
+        assert list(surface.tables) == ["dlt_visits"]
+        found = surface.find("raw.visits")
+        assert found is surface.find("dlt_visits") and found is not None
+        assert found.published and found.owner == "clinic"
+        assert surface.find("silver.visits") is None
+        assert governance_publish_readiness("raw.visits")["ready"]

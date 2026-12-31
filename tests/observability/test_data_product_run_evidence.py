@@ -40,15 +40,17 @@ def test_readiness_requires_the_bound_check(
                 payload={"passed": passed},
             ),
             run=PipelineRun(project_id=project, run_id="run", attempt=attempt),
-            quality_result=RunQualityResult(
-                project_id=project,
-                run_id="run",
-                attempt=attempt,
-                quality_result_id="quality",
-                asset=asset,
-                check_id=check,
-                passed=passed,
-                blocking=True,
+            quality_results=(
+                RunQualityResult(
+                    project_id=project,
+                    run_id="run",
+                    attempt=attempt,
+                    quality_result_id="quality",
+                    asset=asset,
+                    check_id=check,
+                    passed=passed,
+                    blocking=True,
+                ),
             ),
         )
         authority = build_data_product_authority(

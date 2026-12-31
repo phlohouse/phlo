@@ -41,6 +41,8 @@ def _isolate_governance_state(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
     registry = get_capability_registry()
     previous_stores = registry.list("data_product_state_store")
     registry.clear("data_product_state_store")
+    # Looking for the installed packages again would bring those stores back.
+    monkeypatch.setattr("phlo.cli.commands.governance.discover_capabilities", lambda: None)
     monkeypatch.setenv("PHLO_DATA_PRODUCT_STATE_STORE", "durable")
     phlo.clear_flow_declarations()
     try:
@@ -199,6 +201,29 @@ def test_governance_check_reads_the_projects_own_pipelines(
 
     assert result.exit_code == 1
     assert "marts.orders is published but has no owner" in result.output
+
+
+def test_governance_check_finds_the_owner_of_the_asset_that_writes_the_table(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.capabilities import AssetSpec
+    from phlo.capabilities.registry import get_capability_registry
+    from phlo.governance.surface import build_governance_surface
+
+    def list_the_loads_that_pipelines_declared() -> None:
+        assert build_governance_surface().tables, "asked before the pipelines were read"
+        orders = {"table_name": "marts.orders", "owner": "Sales"}
+        get_capability_registry().register_asset(AssetSpec(key="dlt_orders", metadata=orders))
+
+    _project(tmp_path, monkeypatch, UNOWNED)
+    monkeypatch.setattr(
+        "phlo.cli.commands.governance.discover_capabilities",
+        list_the_loads_that_pipelines_declared,
+    )
+
+    result = CliRunner().invoke(governance_group, ["check"])
+
+    assert "has no owner" not in result.output
 
 
 def test_governance_check_fails_when_a_pipeline_does_not_import(
