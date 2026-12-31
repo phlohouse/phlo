@@ -30,6 +30,10 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # ReleaseX counts changes from the newest tag on main, whatever its name. With the tag of
+      # a UI package there, it saw no release to make, or only what changed after that tag.
+      - name: Leave out tags that are not a version of phlo
+        run: git tag --list | { grep -vE '^v[0-9]+\.[0-9]' || true; } | xargs -r git tag --delete
       - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
         with:
           version: "0.14.0"
