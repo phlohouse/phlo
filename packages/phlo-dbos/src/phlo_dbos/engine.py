@@ -25,7 +25,7 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Collection, Generator, Mapping
 from concurrent.futures import Future
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -112,13 +112,14 @@ class Session:
         locks: Locks,
         emit: Emit,
         concurrency: int,
+        signals: Collection[int] = (),
     ) -> None:
         self.launch_id: str = launch["launch_id"]
         self.plan: dict[str, Any] = launch["plan"]
         self.project = project
         self.store = store
         self.locks = locks
-        self.calls = Calls()
+        self.calls = Calls(signals)
         # Whether DBOS has the launch; until then it may be waiting for its turn.
         self.begun = False
         # When it was last looked up whether someone asked to cancel it.
@@ -718,6 +719,7 @@ def run_launch(
         end_cancelled(store, launch_id, launch["cancel_requested"])
         emit({"event": "stopped", "launch_id": launch_id, "cancelled": True})
         return CANCELLED
+    requested: list[int] = []
     session = Session(
         launch=launch,
         project=project,
@@ -725,8 +727,8 @@ def run_launch(
         locks=locks,
         emit=emit,
         concurrency=settings.phlo_dbos_max_concurrency,
+        signals=requested,
     )
-    requested: list[int] = []
     try:
         with _stop_signals(requested):
             if starts is None:
