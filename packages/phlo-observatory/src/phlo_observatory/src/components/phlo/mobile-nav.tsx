@@ -14,7 +14,7 @@ import {
   useCurrentPage,
 } from './sidebar'
 import { ObservatoryRole } from './role-picker'
-import { ThemeToggleButton } from './theme-switch'
+import { ThemeMenuButton } from './theme-switch'
 import { useCommandPalette } from './command-palette'
 import type { NavArea } from './nav-items'
 import type { RolesOfSomeone } from './role-picker'
@@ -58,7 +58,7 @@ export function MobileTopBar({
       </Button>
       <AskIconButton />
       <NotificationsButton key={env} env={env} />
-      <ThemeToggleButton />
+      <ThemeMenuButton />
     </header>
   )
 }
