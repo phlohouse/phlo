@@ -166,8 +166,8 @@ def test_an_alert_tells_when_old_data_could_not_be_deleted(
         sent.extend(events)
         told.set()
 
-    monkeypatch.setattr("phlo.alerts.alerts_enabled", lambda _root: True)
-    monkeypatch.setattr("phlo.alerts.deliver", deliver)
+    monkeypatch.setattr("phlo.alerts.core.alerts_enabled", lambda _root: True)
+    monkeypatch.setattr("phlo.alerts.outbox.deliver", deliver)
     done = store.Job(
         id="b" * 32,
         kind="retention.run",

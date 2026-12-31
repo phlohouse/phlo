@@ -272,13 +272,14 @@ def tidy_cmd(
             sys.exit(status)
     _load_project()
     names: Sequence[str] = tables
+    report: dict[str, Any]
     try:
         if every:
             names = [row["table"] for row in lake_report(keep_days)["tables"]]
         if names:
             report = tidy_report(names, keep_days=keep_days, check=check)
         else:
-            report = {"keep_days": keep_days, "check": check, "tables": []}
+            report = {"check": check, "tables": []}
     except LookupError as exc:
         raise user_error(str(exc), run="phlo storage show") from exc
     except (PhloConfigError, RuntimeError) as exc:

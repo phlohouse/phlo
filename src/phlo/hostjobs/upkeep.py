@@ -277,7 +277,9 @@ class Clock:
 
 
 def _tell(root: Path, job: UpkeepJob, done: store.Job) -> None:
-    from phlo.alerts import AlertEvent, alerts_enabled, deliver
+    from phlo.alerts.core import alerts_enabled
+    from phlo.alerts.outbox import deliver
+    from phlo.capabilities.alerts import AlertEvent
 
     event = AlertEvent(
         kind="upkeep_failed",
