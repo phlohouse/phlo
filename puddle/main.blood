@@ -55,7 +55,15 @@ fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
             if rest.is_empty() { fail Stop { why: "name the command to run, such as: puddle run phlo status" } }
             in_project(rest)?
         }
-        "add" => in_project(joined(["phlo", "packages", "install"], rest))?,
+        "add" => {
+            if rest.is_empty() { fail Stop { why: "name the package to add, such as: puddle add phlo-files" } }
+            // phlo takes one at a time, and holds its own packages at the version that it is.
+            for package in rest {
+                let status = in_project(["phlo", "packages", "install", package.clone()])?
+                if status != 0 { return status }
+            }
+            0
+        }
         "remove" => in_project(joined(["uv", "remove"], rest))?,
         "sync" => sync()?,
         "uv" => uv(rest)?,

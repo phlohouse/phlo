@@ -101,10 +101,18 @@ def whole(program: Path, packed: Path, out: Path) -> None:
     out.chmod(0o755)
 
 
+def name_of(packed: Path) -> str:
+    data = packed.read_bytes()
+    size, length = struct.unpack_from("<QQ", data, len(data) - 64)
+    window = {"id": lzma.FILTER_LZMA1, "dict_size": max(4096, size)}
+    text = lzma.decompress(data[-64 - length : -64], lzma.FORMAT_RAW, filters=[window])
+    return text.decode().split("\n", 1)[0].removeprefix("id\t")
+
+
 def small(program: Path, packed: Path, url: str, out: Path) -> None:
     with packed.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
-    text = f"{url}\n{sha}\n{packed.stem}".encode()
+    text = f"{url}\n{sha}\n{name_of(packed)}".encode()
     out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PUDDLEGO")
     out.chmod(0o755)
 
