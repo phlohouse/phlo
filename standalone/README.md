@@ -1,9 +1,9 @@
 # phlo without installing anything first
 
-A trial of phlo as a program of its own. It is written in [Blood](https://blood-lang.org) and comes in two sizes:
+A trial of phlo as a program of its own. It is written in Go and comes in two sizes:
 
 - The single file has everything packed at its end: Python, phlo and its packages, the SQL engine, PostgreSQL, Observatory and uv. It needs no internet.
-- The launcher is under 1 MB. It downloads the same pack the first time and checks its SHA-256.
+- The launcher is 2 MB. It downloads the same pack the first time and checks its SHA-256.
 
 Both are called `phlo` and work the same way:
 
@@ -26,15 +26,15 @@ The project is an ordinary uv project, and nothing in it knows about this progra
 
 ## State
 
-It is built and tried on Linux (x86-64) and on a Mac with Apple silicon. macOS refuses a copy that a browser downloaded, because it is not signed with an Apple Developer ID; one that `curl` downloaded runs. `codesign` does not accept a program with a pack at its end, so only the small one could be signed as it is.
+It is tried on Linux (x86-64) and on a Mac with Apple silicon. macOS refuses a copy that a browser downloaded, because it is not signed with an Apple Developer ID; one that `curl` downloaded runs. `codesign` does not accept a program with a pack at its end, so only the launcher could be signed as it is.
 
-Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
+The program uses only Go's standard library, which has no LZMA, so `lzma.go` unpacks it. Downloads are left to `curl`, which knows the proxies and certificates of the machine and keeps the program 4 MB smaller.
 
-The same program in Go is in `go/`, to compare the two. `CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w"` builds it for a Mac on any machine, and `pack.py` takes it in place of the Blood one.
+Nothing is published, and there is no changelog note as long as nobody can download it.
 
 ## Build it
 
-This needs Blood 0.0.28, clang, `strip` and uv (on a Mac also `codesign`), and the uv on PATH goes into the pack. The project has to be named `phlo-project`, since the program looks for that name in the lock.
+Both versions are built on Linux. This needs Go, uv, curl and `strip`. The project has to be named `phlo-project`, since the program looks for that name in the lock.
 
 ```bash
 uvx --python 3.13 --managed-python --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo@main" phlo init phlo-project
@@ -44,13 +44,15 @@ uv run phlo services add observatory
 uv run phlo services stop
 cd ../phlo/standalone
 
-BLOOD_CPU=generic blood build -o ../../program
-python tree.py ../../phlo-project ../../tree
-python pack.py pack ../../tree 0.21.0-dev https://example.com ../../phlo.pack
-python pack.py whole ../../program ../../phlo.pack ../../single/phlo
-python pack.py small ../../program ../../phlo.pack https://example.com/0.21.0-dev/phlo-linux-x86_64.pack ../../launcher
+CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o ../../program
+python tree.py ../../phlo-project macos-arm64 ../../tree
+python pack.py pack ../../tree macos-arm64 0.21.0-dev https://example.com ../../phlo.pack
+python pack.py whole ../../program ../../phlo.pack ../../single
+python pack.py small ../../program ../../phlo.pack https://example.com/0.21.0-dev/phlo-macos-arm64.pack ../../launcher
 ```
+
+For Linux it is `GOOS=linux GOARCH=amd64` and `linux-x86_64`. `tree.py` downloads Python, the packages, the SQL engine and DuckDB's extensions for that system. Only the packages that come from Git are taken from the project, and those have no programs in them.
 
 `https://example.com` has `install`, a folder for each version with its launchers, and `latest` with the newest ones, where `phlo self update` looks. `@ADDRESS@` in `install` is to be replaced by it. The launchers are called `phlo-linux-x86_64` and `phlo-macos-arm64`. The pack can be anywhere else that takes large files, but has to stay there unchanged, because its launcher knows its address and SHA-256. `PHLO_INSTALL_ADDRESS` names another place for a trial, for `install` and for `phlo self update`.
 
-`PACK_PRESET=1` before `pack.py pack` packs in seconds, for a trial. `blood test` runs the tests.
+`try.sh` builds both, installs the Linux one from a local server, makes projects, updates and cleans up. CI runs it for each change here (`.github/workflows/standalone.yml`). It packs with `PACK_PRESET=1`, which takes seconds instead of minutes.

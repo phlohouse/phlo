@@ -1,6 +1,0 @@
-Package {
-    name: "phlo"
-    version: "0.1.0"
-    entry: "phlo.main"
-    ffi: Ffi { symbols: ["execve"] }
-}

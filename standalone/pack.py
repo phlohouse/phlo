@@ -1,8 +1,8 @@
 """Pack a folder for `phlo`, and join the program with it.
 
-pack.py pack FOLDER VERSION ADDRESS OUT   FOLDER in the format that pack.blood reads
-pack.py whole PROGRAM PACK OUT            the program with everything inside
-pack.py small PROGRAM PACK URL FOLDER     the program that downloads PACK from URL, in FOLDER
+pack.py pack FOLDER TARGET VERSION ADDRESS OUT   FOLDER in the format that pack.go reads
+pack.py whole PROGRAM PACK OUT                   the program with everything inside
+pack.py small PROGRAM PACK URL FOLDER            the program that downloads PACK from URL, in FOLDER
 
 ADDRESS has a folder for each version with its small programs, and `latest` with the newest ones.
 What is at URL must stay as it is, because older programs go on using it.
@@ -11,7 +11,6 @@ What is at URL must stay as it is, because older programs go on using it.
 import hashlib
 import lzma
 import os
-import platform
 import shutil
 import struct
 import sys
@@ -66,12 +65,7 @@ def chunks_of(folder: Path) -> list[list[Path]]:
     return [chunk for chunk in chunks if chunk]
 
 
-def program_name() -> str:
-    system = {"Linux": "linux", "Darwin": "macos"}[platform.system()]
-    return f"phlo-{system}-{platform.machine()}"
-
-
-def pack(folder: Path, version: str, address: str, out: Path) -> None:
+def pack(folder: Path, target: str, version: str, address: str, out: Path) -> None:
     chunks = chunks_of(folder)
 
     def packed(chunk: list[Path]) -> tuple[bytes, int, bool, str]:
@@ -84,7 +78,7 @@ def pack(folder: Path, version: str, address: str, out: Path) -> None:
         done = list(pool.map(packed, chunks))
     # Other files under the same version are another pack.
     mark = hashlib.sha256("".join(sha for *_, sha in done).encode()).hexdigest()[:8]
-    lines, at = [f"id\t{version}-{mark}", f"program\t{address}/latest/{program_name()}"], 0
+    lines, at = [f"id\t{version}-{mark}", f"program\t{address}/latest/phlo-{target}"], 0
     with out.open("wb") as file:
         for chunk, (data, size, x86, sha) in zip(chunks, done, strict=True):
             file.write(data)
@@ -137,8 +131,8 @@ def small(program: Path, packed: Path, url: str, folder: Path) -> None:
 
 if __name__ == "__main__":
     match sys.argv[1:]:
-        case ["pack", folder, version, address, out]:
-            pack(Path(folder), version, address, Path(out))
+        case ["pack", folder, target, version, address, out]:
+            pack(Path(folder), target, version, address, Path(out))
         case ["whole", program, packed, out]:
             whole(Path(program), Path(packed), Path(out))
         case ["small", program, packed, url, folder]:

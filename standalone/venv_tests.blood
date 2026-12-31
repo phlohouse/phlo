@@ -1,7 +1,0 @@
-namespace phlo.venv
-
-test "finds the project that a script belongs to" {
-    assert place_in("#!/bin/sh\n'''exec' '/a b/shop/.venv/bin/python' \"$$0\"") == "/a b/shop"
-    assert place_in("#!/home/me/shop/.venv/bin/python3\nimport sys") == "/home/me/shop"
-    assert place_in("#!/usr/bin/env python") == ""
-}

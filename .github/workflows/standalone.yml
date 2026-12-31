@@ -1,0 +1,59 @@
+name: Standalone phlo
+
+# Builds phlo as a program of its own from this commit, for Linux and for a Mac,
+# and goes through the Linux one: install, make a project, update, clean up. It
+# publishes nothing.
+
+on:
+  pull_request:
+    paths:
+      - "standalone/**"
+      - ".github/workflows/standalone.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  try:
+    name: standalone / build and try
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version-file: standalone/go.mod
+          cache: false
+      - name: Check the source
+        working-directory: standalone
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
+          go vet ./...
+          go test ./...
+          shellcheck install try.sh
+      - name: Make the project that it packs
+        env:
+          PHLO: git+https://github.com/${{ github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/made"
+          cd "$RUNNER_TEMP/made"
+          uvx --python 3.13 --managed-python --from "phlo[puddle] @ $PHLO" phlo init phlo-project
+          cd phlo-project
+          uv sync --managed-python --python 3.13
+          uv run phlo services add observatory
+          uv run phlo services stop
+      - name: Build it and go through it
+        run: standalone/try.sh "$RUNNER_TEMP/made/phlo-project" "$RUNNER_TEMP/tried"
