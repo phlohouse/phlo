@@ -16,7 +16,7 @@ export function PageHeader(
   return (
     <Header
       {...props}
-      renderLink={({ crumb, ...link }) => (
+      renderLink={(link, crumb) => (
         <Link
           search={(previous) => ({ env: previous.env, ...crumb.search })}
           {...link}

@@ -30,12 +30,10 @@ export function PageHeader<TCrumb extends Crumb>({
   crumbs?: Array<TCrumb>
   actions?: React.ReactNode
   /** Draws a crumb with the router of the app. Without it, a crumb is a plain link. */
-  renderLink?: (link: {
-    crumb: TCrumb
-    to: string
-    className: string
-    children: string
-  }) => React.ReactNode
+  renderLink?: (
+    link: { to: string; className: string; children: string },
+    crumb: TCrumb,
+  ) => React.ReactNode
   className?: string
 }) {
   return (
@@ -49,12 +47,10 @@ export function PageHeader<TCrumb extends Crumb>({
         {crumbs?.map((c) => (
           <React.Fragment key={c.to}>
             {renderLink ? (
-              renderLink({
-                crumb: c,
-                to: c.to,
-                className: crumbClass,
-                children: c.label,
-              })
+              renderLink(
+                { to: c.to, className: crumbClass, children: c.label },
+                c,
+              )
             ) : (
               <a href={c.to} className={crumbClass}>
                 {c.label}
