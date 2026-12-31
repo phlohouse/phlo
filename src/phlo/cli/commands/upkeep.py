@@ -44,7 +44,7 @@ def _known(name: str) -> str:
 @click.group("upkeep", cls=PhloGroup, invoke_without_command=True)
 @click.pass_context
 def upkeep_group(ctx: click.Context) -> None:
-    """What phlo does by itself: look for updates, make backups, tidy tables, delete old data.
+    """What phlo does by itself, such as updates, backups and tidying tables.
 
     Examples:
         phlo upkeep
