@@ -61,6 +61,8 @@ PYPI_VISIBILITY_DELAY_SECONDS = 30
 # miss it; wait for it rather than fail a release that did publish.
 READ_AFTER_WRITE_ATTEMPTS = 10
 READ_AFTER_WRITE_DELAY_SECONDS = 15
+# GitHub refuses a release whose text is longer than 125,000 characters.
+GITHUB_RELEASE_NOTES_LIMIT = 120_000
 
 Runner = Callable[[list[str]], str]
 PypiFiles = Callable[[str, str], dict[str, tuple[str, str]]]
@@ -397,31 +399,51 @@ def publish_images(
     runner: Runner,
     resolve: Callable[[str], str | None] = _remote_digest,
 ) -> None:
-    """Tag each tested image digest with the version, then sign and verify it."""
+    """Tag each tested image digest, then sign and verify it.
+
+    Every image gets the release's version. An image whose package has a version of its own
+    also gets that one, because the package's service files ask for it.
+    """
     for image in release.images:
         name, digest = str(image["name"]), str(image["digest"])
-        target = f"{name}:{release.version}"
+        _tag_image(runner, resolve, name, release.version, digest)
+        if image["version"] != release.version:
+            own = f"{name}:{image['version']}"
+            if (existing := resolve(own)) not in (None, digest):
+                # An earlier release published this version of the package, with its image.
+                print(f"{own} stays at {existing}, from an earlier release")
+            else:
+                _tag_image(runner, resolve, name, str(image["version"]), digest)
+        if _dry(runner):
+            runner(["cosign", "sign", "--yes", f"{name}@{digest}"])
+        else:
+            sign_image(runner, f"{name}@{digest}", SIGNING_IDENTITY)
+
+
+def _tag_image(
+    runner: Runner, resolve: Callable[[str], str | None], name: str, version: str, digest: str
+) -> None:
+    """Tag one tested digest with a version, or accept an identical tag."""
+    target = f"{name}:{version}"
+    existing = resolve(target)
+    if existing is None:
+        runner(
+            [
+                "docker",
+                "buildx",
+                "imagetools",
+                "create",
+                "--prefer-index=false",
+                "-t",
+                target,
+                f"{name}@{digest}",
+            ]
+        )
+        if _dry(runner):
+            return
         existing = resolve(target)
-        if existing is None:
-            runner(
-                [
-                    "docker",
-                    "buildx",
-                    "imagetools",
-                    "create",
-                    "--prefer-index=false",
-                    "-t",
-                    target,
-                    f"{name}@{digest}",
-                ]
-            )
-            if _dry(runner):
-                runner(["cosign", "sign", "--yes", f"{name}@{digest}"])
-                continue
-            existing = resolve(target)
-        if existing != digest:
-            raise PublishError(f"{target} resolves to {existing}, not the tested {digest}")
-        sign_image(runner, f"{name}@{digest}", SIGNING_IDENTITY)
+    if existing != digest:
+        raise PublishError(f"{target} resolves to {existing}, not the tested {digest}")
 
 
 def sign_image(runner: Runner, reference: str, identity: str) -> None:
@@ -547,8 +569,22 @@ def release_notes(release: Release, changelog: Path, output: Path) -> Path:
         raise PublishError(f"{changelog} has no section for {release.version}")
     following = re.search(r"^## ", text[match.end() :], re.MULTILINE)
     end = match.end() + following.start() if following else len(text)
-    output.write_text(text[match.end() : end].strip() + "\n", encoding="utf-8")
+    notes = text[match.end() : end].strip() + "\n"
+    output.write_text(_fit_github_release(notes, release.tag), encoding="utf-8")
     return output
+
+
+def _fit_github_release(notes: str, tag: str) -> str:
+    """Cut notes that GitHub would refuse after a whole entry, and link to all of them."""
+    if len(notes) <= GITHUB_RELEASE_NOTES_LIMIT:
+        return notes
+    intro = (
+        "These notes are too long for this page, so it holds only the first part. "
+        f"[Read them all]({REPOSITORY_URL}/blob/{tag}/CHANGELOG.md).\n\n"
+    )
+    kept = notes[: GITHUB_RELEASE_NOTES_LIMIT - len(intro)]
+    last_entry = kept.rfind("\n- ")
+    return intro + kept[: last_entry if last_entry > 0 else None].rstrip() + "\n"
 
 
 def publish(candidate: Path, changelog: Path, *, dry_run: bool = False) -> None:
