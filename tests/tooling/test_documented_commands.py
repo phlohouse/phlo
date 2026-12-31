@@ -105,6 +105,9 @@ def _contracts() -> list[dict[str, dict]]:
     """
     reference = ROOT / "docs/reference/generated/cli.json"
     default = {item["command"]: item for item in json.loads(reference.read_text())["commands"]}
+    # The downloadable program (standalone/update.go) answers this one itself.
+    default["phlo self"] = {"kind": "group", "parameters": []}
+    default["phlo self update"] = {"kind": "command", "parameters": []}
     contracts = [default]
     for entry_point in entry_points(group="phlo.plugins.cli"):
         plugin = entry_point.load()()
