@@ -649,6 +649,14 @@ def test_a_place_that_is_not_there_is_refused(
     assert (refused.status_code, why in refused.text) == (422, True)
 
 
+def test_alerts_are_refused_when_nobody_can_say_what_they_need(
+    root: Path, admin: TestClient
+) -> None:
+    (root / host_store.RECORDS / "helper.json").unlink()
+    refused = _ask(admin, _step("alerts.on", place="email"))
+    assert (refused.status_code, "phlo helper start" in refused.text) == (422, True)
+
+
 def test_a_request_that_an_earlier_phlo_kept_can_be_read(root: Path) -> None:
     store = kept.RequestStore(root)
     store.add(_kept(), None)
