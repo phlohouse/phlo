@@ -214,6 +214,23 @@ describe('pages beside each other', () => {
     expect(screen.getByLabelText('Words of a')).toBeTruthy()
   })
 
+  it('leaves someone who already went on where they are', async () => {
+    open('/a')
+    await screen.findByLabelText('Words of a')
+    const frames: Array<FrameRequestCallback> = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) =>
+      frames.push(frame),
+    )
+    await beside('/b')
+    await screen.findByLabelText('Words of b')
+    await userEvent.click(screen.getByLabelText('Words of a'))
+    expect(frames.length).toBeGreaterThan(0)
+    act(() => frames.forEach((frame) => frame(0)))
+    expect(screen.getByLabelText('Words of a')).toBe(
+      document.activeElement as HTMLElement,
+    )
+  })
+
   it('puts another page in the place of the main one when that closes', async () => {
     open('/a')
     await screen.findByLabelText('Words of a')
