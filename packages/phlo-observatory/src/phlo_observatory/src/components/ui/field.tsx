@@ -53,6 +53,24 @@ function FieldDescription({
   )
 }
 
+/** Why the field is wrong. It shows while the field is `invalid`, and is read out with it. */
+function FieldError({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof FieldPrimitive.Error>) {
+  return children ? (
+    <FieldPrimitive.Error
+      match
+      data-slot="field-error"
+      className={cn('text-[12.5px] leading-snug text-bad-text', className)}
+      {...props}
+    >
+      {children}
+    </FieldPrimitive.Error>
+  ) : null
+}
+
 function Label({ className, ...props }: React.ComponentProps<'label'>) {
   return (
     // reason: This generic primitive's consumer supplies the associated control.
@@ -95,4 +113,4 @@ function Labelled({
   )
 }
 
-export { Labelled, Field, FieldLabel, FieldDescription, Label }
+export { Labelled, Field, FieldLabel, FieldDescription, FieldError, Label }

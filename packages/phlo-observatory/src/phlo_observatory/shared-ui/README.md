@@ -71,18 +71,21 @@ const shared = { menu, current, renderLink }
 
 - Pages: `PageHeader`, `PageBody`, `Split` (a list beside its details), `Panel`, `Block`
 - Data: `DataTable`, `VirtualTable`, `Facts`, `FactStrip`, `Marks`, `ColumnBars`, `Bars`
-- Forms: `Button`, `Input`, `Select`, `CheckLine`, `Switch`, `Segmented`, `Labelled`
+- Forms: `Button`, `Input`, `Select`, `CheckLine`, `Switch`, `Segmented`, `Labelled`, and `Field`
+  with `FieldLabel` and `FieldError`
 - Messages: `Notice`, `Said`, `EmptyState`, `PageSkeleton`, `Badge`
 - On top of the page: `Dialog`, `DropdownMenu`, `Tooltip`, `Command`
 
 Charts need `recharts`, so they are apart: `import { ChartContainer } from '@phlohouse/ui/chart'`.
 
 [The demo](https://github.com/phlohouse/phlo/tree/main/packages/phlo-observatory/src/phlo_observatory/shared-ui/demo)
-is a small app that uses most of these.
+is an app of its own that uses most of these: a router, forms, a table with six thousand rows and its
+own colour.
 
 ## Your own colours
 
-Every colour is a CSS variable. Set the ones you want to change after the import, for both themes:
+Every colour is a CSS variable. Set `--primary` after the import, for both themes, and links, focus
+and what is picked follow it:
 
 ```css
 :root {
@@ -94,7 +97,15 @@ Every colour is a CSS variable. Set the ones you want to change after the import
 ```
 
 [theme.css](https://github.com/phlohouse/phlo/blob/main/packages/phlo-observatory/src/phlo_observatory/src/theme.css)
-lists them all. The names of shadcn/ui are among them, so its components fit in as well.
+lists the others, such as `--background` and `--radius`. The names of shadcn/ui are among them, so its components fit in as well.
+
+For a font of your own, load it and name it after the import:
+
+```css
+@theme inline {
+  --font-sans: 'Inter', sans-serif;
+}
+```
 
 ## Working on it
 

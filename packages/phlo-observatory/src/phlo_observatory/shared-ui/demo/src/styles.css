@@ -1,2 +1,10 @@
 @import 'tailwindcss';
 @import '@phlohouse/ui/styles.css';
+
+/* The one colour of its own. What is picked, links and focus follow it. */
+:root {
+  --primary: #2f7d4f;
+}
+.dark {
+  --primary: #3c8f5f;
+}

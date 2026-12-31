@@ -6,6 +6,7 @@ import {
   TableCell,
   TableColumns,
   TableHead,
+  leastWidth,
 } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import type { Column } from '@/components/ui/table'
@@ -34,6 +35,7 @@ export function VirtualTable<TRow>({
   detail,
   onEnd,
   empty,
+  fills = false,
 }: {
   label: string
   columns: ReadonlyArray<Column<TRow>>
@@ -44,6 +46,8 @@ export function VirtualTable<TRow>({
   /** Asks for more rows, once the last one is in view. Leave it out when there are none. */
   onEnd?: () => Promise<unknown>
   empty: React.ReactNode
+  /** Takes the height that the page has left, instead of a part of the window. */
+  fills?: boolean
 }) {
   const scrollRef = React.useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
@@ -62,17 +66,26 @@ export function VirtualTable<TRow>({
       void onEnd()
   }, [onEnd, rows.length, lastIndex])
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl border border-border-card bg-card">
+    <div
+      className={cn(
+        'min-w-0 overflow-hidden rounded-xl border border-border-card bg-card',
+        fills && 'flex min-h-60 flex-1 flex-col',
+      )}
+    >
       <div
         ref={scrollRef}
         role="region"
         aria-label={`${label}. Scroll for more rows and all columns.`}
         tabIndex={0}
-        className="max-h-[min(60vh,640px)] overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className={cn(
+          'overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+          fills ? 'min-h-0 flex-1' : 'max-h-[min(60vh,640px)]',
+        )}
       >
         <table
           aria-label={label}
-          className="w-full min-w-[960px] table-fixed border-separate border-spacing-0"
+          className="w-full table-fixed border-separate border-spacing-0"
+          style={{ minWidth: leastWidth(columns) }}
         >
           <TableColumns columns={columns} />
           <TableHead columns={columns} sticks />
