@@ -121,7 +121,6 @@
     {
       "description": "s3fs brings aiobotocore, which takes one narrow range of botocore. A newer range does not install beside it; raise it by hand when aiobotocore does.",
       "matchPackageNames": ["botocore"],
-      "matchUpdateTypes": ["major", "minor"],
       "enabled": false
     }
   ]
