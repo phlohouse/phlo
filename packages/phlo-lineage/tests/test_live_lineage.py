@@ -39,7 +39,8 @@ def test_lineage_show_reads_the_project_store_from_the_host(project: LiveProject
 
 def test_lineage_status_counts_the_captured_assets(project: LiveProject) -> None:
     status = project.phlo("lineage", "status").stdout
-    assert "Total Dependencies: 2" in status, status
+    assert "3 assets in the lineage graph" in status, status
+    assert "Dependencies   2" in status, status
 
 
 def test_lineage_export_writes_the_graph(project: LiveProject) -> None:

@@ -906,6 +906,7 @@ def materialize_wap(config: RunConfig) -> WapRun:
                 "dlt_events",
                 "--partition",
                 config.partition,
+                "--json",
             ),
             cwd=config.project_dir,
             env=environment,
@@ -921,10 +922,25 @@ def materialize_wap(config: RunConfig) -> WapRun:
             f"WAP materialization did not finish in {WAP_LAUNCH_TIMEOUT_SECONDS}s: "
             f"{exc.stdout!r}\n{exc.stderr!r}"
         ) from exc
-    match = re.search(r"logical run ([0-9a-z]+), Dagster run ([0-9a-z-]+)", result.stdout)
-    if match is None:
+    try:
+        payload = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            f"WAP launch did not return a JSON envelope: {result.stdout!r} {result.stderr!r}"
+        ) from exc
+    data = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(data, dict):
         raise RuntimeError(f"WAP launch did not return a Dagster run ID: {result.stdout!r}")
-    return WapRun(logical_run_id=match.group(1), dagster_run_id=match.group(2))
+    logical_run_id = data.get("logical_run_id")
+    dagster_run_id = data.get("run_id")
+    if (
+        not isinstance(logical_run_id, str)
+        or not logical_run_id
+        or not isinstance(dagster_run_id, str)
+        or not dagster_run_id
+    ):
+        raise RuntimeError(f"WAP launch did not return a Dagster run ID: {result.stdout!r}")
+    return WapRun(logical_run_id=logical_run_id, dagster_run_id=dagster_run_id)
 
 
 def wait_for_wap_promotion(config: RunConfig, wap_run: WapRun) -> None:

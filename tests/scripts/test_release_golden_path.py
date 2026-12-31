@@ -399,7 +399,17 @@ def test_wap_materialization_runs_as_dagster_user_in_local_container(
         return release_golden_path.subprocess.CompletedProcess(
             args,
             0,
-            "Launched WAP materialization for dlt_events on pipeline-run-logical (logical run logical, Dagster run dagster-1)\n",
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "status": "submitted",
+                    "data": {
+                        "logical_run_id": "logical",
+                        "run_id": "dagster-1",
+                        "branch": "pipeline-run-logical",
+                    },
+                }
+            ),
             "",
         )
 
@@ -417,7 +427,7 @@ def test_wap_materialization_runs_as_dagster_user_in_local_container(
     )
     assert str(candidate_layer) in commands[0][0]
     args, kwargs = commands[1]
-    assert args[-4:] == ["run", "dlt_events", "--partition", config.partition]
+    assert args[-5:] == ["run", "dlt_events", "--partition", config.partition, "--json"]
     assert args[args.index("dagster") + 1 : args.index("dagster") + 3] == ["phlo", "run"]
     assert args[args.index("--workdir") + 1] == "/app"
     assert args[args.index("--user") + 1] == "1001:1234"
