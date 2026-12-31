@@ -305,7 +305,7 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no process groups to signal")
 @pytest.mark.parametrize(
     ("number", "code", "status"),
-    [(signal.SIGINT, 130, "cancelled"), (signal.SIGHUP, 143, "interrupted")],
+    [("SIGINT", 130, "cancelled"), ("SIGHUP", 143, "interrupted")],
 )
 def test_a_tool_that_dies_of_the_same_signal_is_no_failure(project, number, code, status):
     """A terminal sends Ctrl-C, or its closing, to phlo and to the tools that it runs."""
@@ -313,7 +313,7 @@ def test_a_tool_that_dies_of_the_same_signal_is_no_failure(project, number, code
     process = _start(project, "run", "tool", own_group=True)
     _until_running(project, "tool")
     time.sleep(0.2)  # reason: the tool starts just after its asset says so
-    os.killpg(process.pid, number)
+    os.killpg(process.pid, getattr(signal, number))
     out, err = process.communicate(timeout=60)
     assert process.returncode == code, out + err
     assert "the tool gave no answer" not in out + err
