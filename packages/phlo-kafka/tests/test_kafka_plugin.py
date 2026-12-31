@@ -17,6 +17,12 @@ def test_service_definition_is_digest_pinned_and_kraft() -> None:
     assert "KAFKA_CONTROLLER_QUORUM_VOTERS" in environment
 
 
+def test_kafka_writes_events_to_its_volume() -> None:
+    """Otherwise they go with the container, which every upgrade replaces."""
+    compose = KafkaServicePlugin().service_definition["compose"]
+    assert f"kafka-data:{compose['environment']['KAFKA_LOG_DIRS']}" in compose["volumes"]
+
+
 def test_resource_provider_exposes_kafka_client() -> None:
     provider = KafkaResourceProvider()
     resources = provider.get_resources()

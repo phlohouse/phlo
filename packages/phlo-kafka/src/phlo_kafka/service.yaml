@@ -36,6 +36,8 @@ compose:
     KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
     KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
     KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+    # The volume below. Without this Kafka writes to /tmp, and the events go with the container.
+    KAFKA_LOG_DIRS: /var/lib/kafka/data
     KAFKA_LOG_RETENTION_MS: ${KAFKA_RETENTION_MS:-604800000}
     CLUSTER_ID: ${KAFKA_CLUSTER_ID:-5L6g3nShT-eMCtK--X86sw}
   ports:
