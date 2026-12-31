@@ -2,10 +2,10 @@ module github.com/phlohouse/phlo/packages/phlo-monitor/go
 
 go 1.26.0
 
-toolchain go1.26.12
+toolchain go1.27.5
 
 require (
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/muesli/termenv v0.16.0
 	golang.org/x/term v0.49.0
 )

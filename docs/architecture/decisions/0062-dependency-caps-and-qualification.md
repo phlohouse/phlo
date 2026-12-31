@@ -35,9 +35,10 @@ history and Polaris compare-and-swap files.
 
 1. **Cap a dependency when a release breaks a phlo contract.** The root
    [pyproject.toml](../../../pyproject.toml) and the consuming package manifests
-   declare FastAPI `<0.137` (root and phlo-api) and PyIceberg `<0.12` (root,
-   phlo-iceberg, phlo-polaris, phlo-dlt and phlo-testing), so a lock refresh
-   cannot reintroduce the release.
+   first declared FastAPI `<0.137` (root and phlo-api) and PyIceberg `<0.12`
+   (root, phlo-iceberg, phlo-polaris, phlo-dlt and phlo-testing), so a lock
+   refresh could not reintroduce the release. Both have since been raised, and
+   the manifests now cap FastAPI at `<0.171` and PyIceberg at `<0.13`.
 2. **Qualify before lifting.** A cap is removed only after the owning contract
    tests pass against the new release with real behaviour, not by weakening or
    skipping those tests. For PyIceberg, that means application-controlled retry
@@ -50,7 +51,7 @@ history and Polaris compare-and-swap files.
    upper bound below the next major they have not qualified, for example
    `pyarrow>=27.0.0,<28` for ingestion, Iceberg and the test harness. Orchestration
    and transformation dependencies follow the same pattern (`dagster>=1.13,<1.14`,
-   `dbt-duckdb>=1.9,<1.12`).
+   `dbt-duckdb>=1.12,<1.13`).
 
 ## Consequences
 
