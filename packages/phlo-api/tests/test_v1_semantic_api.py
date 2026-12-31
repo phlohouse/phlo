@@ -529,3 +529,17 @@ def test_home_says_when_the_engine_is_away(home, semantic_api) -> None:
     engine.run = away
     assert client.get("/api/v1/home/graphs?env=prod").status_code == 503
     assert [audit["result"]["outcome"] for audit in audits] == ["received", "unavailable"]
+
+
+def test_a_home_without_graphs_needs_no_engine(home, semantic_api, monkeypatch) -> None:
+    read, _, project, _ = home
+    audits = semantic_api[3]
+    _choose(project, "graphs: []\n")
+
+    def away(*_args: Any) -> None:
+        raise AssertionError("Nothing has to be counted.")
+
+    monkeypatch.setattr(v1_home.v1_semantic, "_engine", away)
+    body = read()
+    assert (body["graphs"], body["chosen"], body["total"]) == ([], True, 3)
+    assert audits == []

@@ -63,6 +63,26 @@ def test_moving_a_graph_keeps_the_comments(project: Path) -> None:
     assert "  # The one that counts.\n  - metric: revenue\n" in planned.content
 
 
+def test_each_graph_keeps_its_own_comment_wherever_it_goes(project: Path) -> None:
+    by_day, by_city, orders = (
+        "  # By day, for the shop.\n  - metric: revenue\n",
+        "  # By city, for sales.\n  - metric: revenue\n    by: city\n    days: 7 # a week\n",
+        "  # What people pay.\n  - metric: order_value\n",
+    )
+    (project / FILE).write_text(f"graphs:\n{by_day}{by_city}{orders}")
+    first, second, third = chosen_graphs(project) or []
+
+    def written(*graphs: HomeGraph) -> str:
+        return plan_graphs(project, graphs).content
+
+    assert written(third, second, first) == f"graphs:\n{orders}{by_city}{by_day}"
+    assert written(second, third) == f"graphs:\n{by_city}{orders}"
+    longer = second.model_copy(update={"most": 3})
+    changed = written(longer, first)
+    assert changed.startswith("graphs:\n  # By city, for sales.\n  - metric: revenue\n")
+    assert changed.endswith(by_day)
+
+
 def test_the_choice_can_go_back_to_observatory(project: Path) -> None:
     (project / FILE).write_text(WRITTEN)
     planned = plan_graphs(project, None)

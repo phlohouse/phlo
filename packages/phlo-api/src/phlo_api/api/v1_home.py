@@ -542,7 +542,8 @@ async def _counted(
     layer = v1_semantic._layer() or SemanticLayer(models=(), metrics=())
     catalog = v1_semantic.catalog_of(layer, env)
     about = {"env": env, "chosen": chosen, "total": len(catalog.metrics), "today": today}
-    if not layer.metrics and not graphs:
+    # There is nothing to count, so it needs no engine.
+    if graphs == [] or (graphs is None and not layer.metrics):
         now = dt.datetime.now(dt.UTC)
         return HomeGraphs.model_validate(
             {**about, "revision": revision, "counted_at": now, "graphs": []}
@@ -560,7 +561,7 @@ async def _counted(
     async def work() -> HomeGraphs:
         names = (
             [graph.metric for graph in graphs]
-            if graphs
+            if graphs is not None
             else [metric.name for metric in layer.metrics]
         )
         asked = SemanticQueryRequest(metrics=list(dict.fromkeys(names))[:50])
