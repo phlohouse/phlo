@@ -36,6 +36,7 @@ type OwnAddress =
   | '/system-health'
   | '/tools'
   | '/backups'
+  | '/upkeep'
   | '/storage'
   | '/upgrades'
   | '/people'
@@ -133,6 +134,7 @@ const areas: Array<OwnArea> = [
       { label: 'Tools', to: '/tools' },
       { label: 'Upgrades', to: '/upgrades' },
       { label: 'Backups', to: '/backups' },
+      { label: 'Upkeep', to: '/upkeep' },
       { label: 'Storage', to: '/storage' },
       { label: 'People and access', to: '/people' },
       { label: 'Personal data', to: '/personal-data' },

@@ -234,6 +234,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_host_jobs",
             "v1_host_job",
             "v1_host_look",
+            "v1_upkeep",
             "v1_alerts",
             "v1_terminals",
             "v1_assistant_record",

@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.registry import CapabilityRegistry
 from phlo.capabilities.specs import (
     AssetSpec,

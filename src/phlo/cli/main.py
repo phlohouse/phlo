@@ -181,6 +181,10 @@ _BUILTIN_COMMANDS = {
         "phlo.cli.commands.helper:helper_group",
         "The process that does on this machine what Observatory asks for.",
     ),
+    "upkeep": (
+        "phlo.cli.commands.upkeep:upkeep_group",
+        "What phlo does by itself: look for updates, make backups.",
+    ),
     "governance": (
         "phlo.cli.commands.governance:governance_group",
         "Check and export governance readiness from phlo declarations.",

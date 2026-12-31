@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from phlo import cron as cron_schedules
 from phlo.application.discovery import discover_capabilities
-from phlo.backup import cron as cron_schedules
 from phlo.capabilities.resolver import list_capabilities, resolve_capability
 
 

@@ -12,16 +12,18 @@ import tarfile
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from phlo.backup import capabilities, engine, overview, project_files, prune, schedule, volumes
+from phlo.backup import capabilities, engine, overview, project_files, prune, volumes
 from phlo.backup.errors import BackupError
 from phlo.backup.stack import Mount, ServiceSpec, StackError, StackModel
 from phlo.config import age_keys, project_secrets, sops_dotenv
+from phlo.config.project import clear_config_cache
 from phlo.config_schema import BackupRetentionConfig
 from phlo.logging import LogRouterHandler
 
@@ -812,7 +814,7 @@ def test_prune_plan_invariants_never_drop_newest_whole_unreadable_or_protected(
 # -- backup.overview -------------------------------------------------------------------
 
 
-def test_overview_reports_checks_retention_remote_and_schedule_drift(
+def test_overview_reports_checks_retention_remote_and_who_makes_them(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _write(
@@ -830,8 +832,6 @@ def test_overview_reports_checks_retention_remote_and_schedule_drift(
             "    object_lock:\n      days: 7\n"
         ),
     )
-    # Schedule configured in phlo.yaml but not installed.
-    monkeypatch.setattr(schedule, "installed", lambda _r: schedule.Installed("cron", None, None))
     data = overview.overview(tmp_path)
     assert data["keep_days"] == 14 and data["keep_last"] == 5
     assert data["waits_for_runs"] is True
@@ -841,18 +841,17 @@ def test_overview_reports_checks_retention_remote_and_schedule_drift(
         "locked_days": 7,
     }
     assert data["free_bytes"] > 0
-    assert "does not run it" in data["schedule"]["problem"]
+    # Nothing runs here that would make them.
+    assert "phlo helper start" in data["schedule"]["problem"]
 
-    # Installed cron expression differs from phlo.yaml.
-    drifted = schedule.cron_line(tmp_path, "30 4 * * *")
-    monkeypatch.setattr(schedule, "installed", lambda _r: schedule.Installed("cron", drifted, None))
-    report = overview.schedule_report(tmp_path, overview.load_backup_config(tmp_path))
-    assert "differs from backup.schedule" in report["problem"]
+    there = SimpleNamespace(is_there=True)
+    monkeypatch.setattr(overview, "helper_state", lambda _root: there)
+    config = overview.load_backup_config(tmp_path)
+    report = overview.schedule_report(tmp_path, config)
+    assert report["by"] == "phlo" and "problem" not in report
 
-    # Matching schedule clears the problem.
-    matching = schedule.cron_line(tmp_path, "0 2 * * *")
-    monkeypatch.setattr(
-        schedule, "installed", lambda _r: schedule.Installed("cron", matching, None)
-    )
-    ok_report = overview.schedule_report(tmp_path, overview.load_backup_config(tmp_path))
-    assert "problem" not in ok_report
+    with (tmp_path / "phlo.yaml").open("a") as settings:
+        settings.write("helper: false\n")
+    clear_config_cache()
+    report = overview.schedule_report(tmp_path, config)
+    assert "helper: false" in report["problem"] and "helper: false" in report["why_not"]

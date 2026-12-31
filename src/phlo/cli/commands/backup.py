@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import shlex
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -467,7 +467,7 @@ def backup_verify(backup: str, remote: bool, output_json: bool) -> None:
 def backup_run(output_json: bool) -> None:
     """Run one scheduled backup: create, upload, prune, record the outcome.
 
-    This is what `phlo backup schedule enable` installs. It follows phlo.yaml:
+    This is what phlo starts when `backup.schedule` says so. It follows phlo.yaml:
     backup.online picks the mode, backup.remote uploads, backup.retention
     prunes. The outcome is written to .phlo/backups/last-run.json.
     """
@@ -576,7 +576,7 @@ for _command in TABLE_COMMANDS:
 
 @backup_group.group("schedule", cls=PhloGroup)
 def schedule_group() -> None:
-    """Run backups on a schedule with the host's scheduler (cron or Task Scheduler)."""
+    """Make backups on a schedule, for as long as phlo runs. `phlo upkeep` shows it too."""
 
 
 @schedule_group.command("enable", cls=PhloCommand)
@@ -584,8 +584,7 @@ def schedule_group() -> None:
     "--cron",
     "expression",
     default=None,
-    help="Cron schedule in the computer's own time, or the project's with a machine of "
-    "`phlo host add` (default: backup.schedule, else '0 2 * * *').",
+    help="Cron schedule on the project's clock (default: backup.schedule, else '0 2 * * *').",
 )
 @click.option(
     "--keep-days",
@@ -596,37 +595,24 @@ def schedule_group() -> None:
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.schedule")
 def schedule_enable(expression: str | None, keep_days: int | None, output_json: bool) -> None:
-    """Install the schedule and record it as backup.schedule in phlo.yaml."""
-    from phlo.backup import cron, schedule
-
+    """Make backups on a schedule, and record it as backup.schedule in phlo.yaml."""
     config = _backup_config()
     on_machine = load_project_model(Path.cwd()).host
-    expression = expression or config.schedule or "0 2 * * *"
     try:
-        expression = cron.parse(expression).expression
-        if on_machine:
-            entry = schedule.Installed(f"the machine {on_machine.name}", None)
-            schedule.remove(Path.cwd())  # The tables that this computer has are not the live ones.
-        else:
-            if os.name != "nt":  # Task Scheduler gives a task its user's own variables.
-                schedule.check_environment(Path.cwd())
-            entry = schedule.install(Path.cwd(), expression)
-        set_backup_setting("schedule", expression)
+        done = turn_on_schedule(expression or config.schedule or "0 2 * * *")
         if keep_days is not None:
             kept = config.retention.model_dump(exclude_none=True) if config.retention else {}
             set_backup_setting("retention", {**kept, "keep_days": keep_days})
-    except (cron.CronError, schedule.ScheduleError, OSError) as exc:
+    except (ValueError, OSError) as exc:
         raise _fail(exc) from exc
-    data = {"schedule": expression, "scheduler": entry.scheduler, "entry": entry.entry}
     if output_json:
-        show.raw(json_envelope(data=data))
+        show.raw(json_envelope(data=done, warnings=[done["warning"]] if done["warning"] else None))
         return
-    clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
     show.done(
         "Backups are made on a schedule",
         {
-            "When": f"{expression}, {clock}",
-            "By": entry.scheduler,
+            "When": _when(done["schedule"]),
+            "By": done["by"],
             "Kept": "every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}"
             if config.retention is None and keep_days is None
             else None,
@@ -640,22 +626,73 @@ def schedule_enable(expression: str | None, keep_days: int | None, output_json: 
             ("phlo backup schedule status", "see how the last one went"),
         ],
     )
+    if done["warning"]:
+        show.warning(done["warning"])
+
+
+_HOW_THE_SCHEDULE_GOES = {
+    "ok": "Backups are made on a schedule",
+    "never_run": "Backups are scheduled, and none was made yet",
+    "missed": "The last scheduled backup was not made",
+    "failed": "The last scheduled backup failed",
+}
+
+
+def _when(expression: str) -> str:
+    from phlo import cron
+
+    return f"{cron.in_words(expression) or expression} ({project_timezone(Path.cwd()).key})"
+
+
+def _on_the_projects_clock(moment: str) -> str:
+    zone = project_timezone(Path.cwd())
+    return datetime.fromisoformat(moment).astimezone(zone).strftime("%d %b %Y %H:%M")
+
+
+def turn_on_schedule(expression: str) -> dict[str, Any]:
+    """Set when backups are made, and see to it that this computer makes them."""
+    from phlo import cron
+    from phlo.backup import schedule
+
+    root = Path.cwd()
+    project = load_project_model(root)
+    expression = cron.parse(expression).expression
+    if project.host:
+        schedule.end(root)  # The tables that this computer has are not the live ones.
+        set_backup_setting("schedule", expression)
+        return {
+            "schedule": expression,
+            "by": f"the machine {project.host.name}",
+            "warning": None,
+        }
+    if not project.helper:
+        raise user_error(
+            "phlo does nothing by itself in this project: phlo.yaml says `helper: false`",
+            details=[
+                "Take that out, or have a scheduler of your own run `phlo backup run`.",
+            ],
+        )
+    set_backup_setting("schedule", expression)
+    return {"schedule": expression, "by": "phlo", "warning": schedule.begin(root)}
+
+
+def turn_off_schedule() -> bool:
+    """Make no more backups by itself. Returns whether it did."""
+    from phlo.backup import schedule
+
+    scheduled = _backup_config().schedule is not None
+    schedule.end(Path.cwd())
+    set_backup_setting("schedule", None)
+    return scheduled
 
 
 @schedule_group.command("disable", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.schedule")
 def schedule_disable(output_json: bool) -> None:
-    """Remove the schedule from the host and from phlo.yaml. Sets are kept."""
-    from phlo.backup import schedule
-
+    """Take the schedule out of phlo.yaml. The backups that were made stay."""
     on_machine = load_project_model(Path.cwd()).host
-    scheduled = _backup_config().schedule is not None
-    try:
-        removed = schedule.remove(Path.cwd()) or (on_machine is not None and scheduled)
-        set_backup_setting("schedule", None)
-    except (schedule.ScheduleError, OSError) as exc:
-        raise _fail(exc) from exc
+    removed = turn_off_schedule()
     if output_json:
         show.raw(json_envelope(data={"removed": removed}))
         return
@@ -680,25 +717,26 @@ def schedule_status(output_json: bool) -> None:
     if output_json:
         show.raw(json_envelope(data=report))
         return
-    if report["state"] == "off" and not report["installed"]:
+    if report["state"] == "off":
         why = report["why_not"]
-        show.line(f"There is no backup schedule{f': {why}' if why else ''}.")
+        show.line(f"There is no backup schedule. {why}." if why else "There is no backup schedule.")
         if not why:
             show.what_next([("phlo backup schedule enable", "turn one on")])
         return
     on_machine = load_project_model(Path.cwd()).host
-    clock = f"{project_timezone(Path.cwd()).key} time" if on_machine else "host local time"
     away = on_machine and not on_host(Path.cwd())
     last = {} if away else report.get("last_run") or {}
     named = f" ({last['backup_id']})" if last.get("backup_id") else ""
     show.answer(
         "!" if report.get("problem") or last.get("error") else "✓",
-        f"Backups are {'on' if away else report['state']}",
+        _HOW_THE_SCHEDULE_GOES["ok" if away else report["state"]],
         {
-            "When": f"{report.get('schedule')}, {clock}",
-            "By": report["scheduler"],
-            "Next": report.get("next_run"),
-            "Last": f"{last.get('status')} at {last.get('finished_at')}{named}" if last else None,
+            "When": _when(report["schedule"]),
+            "By": report["by"],
+            "Next": _on_the_projects_clock(report["next_run"]),
+            "Last": f"{last.get('status')}, {_on_the_projects_clock(last['finished_at'])}{named}"
+            if last
+            else None,
             "Error": last.get("error"),
             "Problem": None if away else report.get("problem"),
         },

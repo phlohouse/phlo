@@ -4,7 +4,6 @@ import {
   cronFor,
   dailyAt,
   headline,
-  isElsewhere,
   isTable,
   kept,
   nameBeside,
@@ -27,7 +26,7 @@ const found = (
   more: Partial<Backups> = {},
 ): Backups => ({
   backups,
-  schedule: { state: 'off', installed: false, why_not: null },
+  schedule: { state: 'off', why_not: null },
   keep_days: null,
   keep_last: null,
   online: false,
@@ -79,7 +78,7 @@ it('says how long backups are kept', () => {
 })
 
 it('says what is wrong with the schedule', () => {
-  const here = { installed: true, why_not: null }
+  const here = { why_not: null }
   expect(trouble({ state: 'ok', ...here }, 'UTC', now)).toBeNull()
   expect(trouble({ state: 'missed', ...here }, 'UTC', now)).toContain(
     'did not happen',
@@ -95,17 +94,6 @@ it('says what is wrong with the schedule', () => {
       now,
     ),
   ).toMatch(/failed, .*Disk full\./)
-})
-
-it('knows a schedule that another computer runs', () => {
-  expect(
-    isElsewhere({ state: 'never_run', installed: false, why_not: null }),
-  ).toBe(true)
-  expect(
-    isElsewhere({ state: 'never_run', installed: true, why_not: null }),
-  ).toBe(false)
-  for (const state of ['off', 'ok', 'failed', 'missed'] as const)
-    expect(isElsewhere({ state, installed: false, why_not: null })).toBe(false)
 })
 
 it('knows a whole table name, and calls the one from a backup after it', () => {

@@ -4,7 +4,7 @@
 
 The services are down for a few minutes while it runs. Scheduled runs wait from the backup until the new version is up.
 
-You can also do this in Observatory. Open **Lakehouse**, then **Upgrades**. The page checks for a newer version of phlo when you open it. It shows the release notes and what would change in your project. You can upgrade from this page, and you can go back to the old version later. The upgrade runs outside Observatory's pages, so it continues while they are offline. Only administrators can see the Upgrades page.
+You can also do this in Observatory. Open **Lakehouse**, then **Upgrades**. phlo looks for a newer version [once a day](upkeep.md), and Home says when there is one. The page also checks when you open it. It shows the release notes and what would change in your project. You can upgrade from this page, and you can go back to the old version later. The upgrade runs outside Observatory's pages, so it continues while they are offline. Only administrators can see the Upgrades page.
 
 The steps below are for a project whose services run in containers. A project without containers, such as a puddle, needs two commands. The first shows the newer packages and what is new in phlo, and installs nothing:
 

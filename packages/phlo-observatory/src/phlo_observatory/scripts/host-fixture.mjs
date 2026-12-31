@@ -275,7 +275,7 @@ export function hostAnswers() {
   const backups = {
     not_possible: null,
     backups: [],
-    schedule: { state: 'off', installed: false, why_not: null },
+    schedule: { state: 'off', why_not: null },
     keep_days: null,
     keep_last: null,
     online: false,
@@ -549,7 +549,6 @@ export function hostAnswers() {
       Object.assign(backups, {
         schedule: {
           state: 'never_run',
-          installed: true,
           why_not: null,
           schedule: cron,
         },
@@ -568,10 +567,47 @@ export function hostAnswers() {
       }),
   }
   const jobs = []
+  /** What phlo does by itself. */
+  const upkeep = () => {
+    const { schedule: cron = null } = backups.schedule
+    const job = (name, title, kind, more) => ({
+      name,
+      title,
+      about: `${title}, at its time.`,
+      kind,
+      next_at: more.cron && now(),
+      elsewhere: null,
+      going: null,
+      last: null,
+      ...more,
+    })
+    return {
+      running: true,
+      enabled: true,
+      timezone: 'UTC',
+      jobs: [
+        job('updates', 'Look for a phlo update', 'upgrades.check', {
+          cron: '0 7 * * *',
+          when: 'every day at 07:00',
+          usual: '0 7 * * *',
+        }),
+        job('backups', 'Back up the lakehouse', 'backups.run', {
+          cron,
+          when: cron && 'every day at 02:00',
+          usual: '0 2 * * *',
+        }),
+      ],
+      update:
+        upgrades.release === '0.21.0'
+          ? null
+          : { now: upgrades.release, newest: '0.21.0' },
+    }
+  }
 
   return (method, url, body) => {
     const about = url.pathname.replace('/api/v1', '')
     const helper = { running: true, version: upgrades.release }
+    if (about === '/upkeep') return upkeep()
     const look = about.replace('/host-looks/', '')
     if (Object.hasOwn(looks, look))
       return {

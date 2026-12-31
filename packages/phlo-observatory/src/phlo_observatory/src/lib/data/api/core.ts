@@ -2,6 +2,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { readHostHealth } from './host'
+import { readUpkeep } from './upkeep'
 import { readActivity } from './activity'
 import { getActionAvailability } from './action-availability'
 import { readProblems } from './problems'
@@ -65,6 +66,7 @@ export const nothingKnown = (env: string): Known => ({
     services: null,
     health: null,
     asked: 0,
+    upkeep: null,
     panelErrors: [],
     environmentBinding: { dagsterLocation: null, nessieRef: null },
     me: {
@@ -182,6 +184,7 @@ export const getShell = createServerFn({ method: 'GET' })
       adminSettings,
       health,
       asked,
+      upkeep,
     ] = await Promise.all([
       optionalPermittedRead(readActivity(env, '24h')),
       optionalPermittedRead(
@@ -208,6 +211,7 @@ export const getShell = createServerFn({ method: 'GET' })
       // Every page asks, so this must not keep the computer looking all day.
       optionalPermittedRead(readHostHealth(env, false)),
       optionalPermittedRead(readWaiting(env)),
+      optionalPermittedRead(readUpkeep(env)),
     ])
     const workspaceFeatures =
       adminSettings.state === 'available'
@@ -224,6 +228,7 @@ export const getShell = createServerFn({ method: 'GET' })
         serviceList.state === 'available' ? serviceList.data.items : null,
       health: health.state === 'available' ? health.data : null,
       asked: asked.state === 'available' ? asked.data.waiting : 0,
+      upkeep: upkeep.state === 'available' ? upkeep.data : null,
       panelErrors: [activity, serviceList, problems].flatMap((result, index) =>
         result.state === 'unavailable' && !result.denied
           ? [

@@ -156,21 +156,21 @@ For a single backup, use `uv run phlo backup create --online`. Only the API and 
 
 ## Schedule backups
 
-Make a backup every night. This uses the scheduler of your computer: cron on Linux and macOS, Task Scheduler on Windows.
+Make a backup every night. phlo does this itself while it is running, as one of [its own jobs](upkeep.md).
 
 ```bash
-uv run phlo backup schedule enable                 # 02:00 every night, host local time
+uv run phlo backup schedule enable                 # 02:00 every night, on the project's clock
 uv run phlo backup schedule enable --cron "0 */6 * * *"
 uv run phlo backup schedule enable --keep-days 30  # and delete those older than 30 days
 uv run phlo backup schedule status                 # next run, last run, any problem
 uv run phlo backup schedule disable
 ```
 
-The computer must be on at that time, and Docker running if you use it. A scheduled backup does not have the variables of your shell. If it needs one of them to open your secrets or your bucket, `schedule enable` says so and schedules nothing. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
+The time is in the `timezone` set in `phlo.yaml`, or in UTC if you have not set one. If the computer was off at that time, phlo makes the backup a few minutes after it is running again. The scheduled backup also uploads to your bucket and deletes old backups, if you have set those up.
 
-To see whether it worked, use `uv run phlo backup schedule status`, or read `.phlo/logs/backup-schedule.log`. With [alerts](send-alerts.md) on, you get a message when one fails.
+`schedule enable` also makes phlo's helper start with the computer, so that backups continue after a restart. On Linux and macOS this needs `cron`. After a restart, the helper does not have the variables of your shell. If a backup needs one of them to open your secrets or your bucket, the command tells you which one.
 
-On macOS, do not keep the project under `~/Documents`, `~/Desktop` or `~/Downloads`, or give `cron` Full Disk Access in System Settings. Otherwise macOS does not let it read the files.
+To see whether it worked, use `uv run phlo backup schedule status`, or open **Lakehouse**, then **Upkeep** in Observatory. With [alerts](send-alerts.md) on, you get a message when one fails.
 
 ## Prune old sets
 

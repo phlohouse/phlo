@@ -1,6 +1,7 @@
 """``phlo helper``: the process that does on this machine what Observatory asks for.
 
-``phlo services start`` starts it when the project runs the API, so these
+It also does phlo's own jobs when their time comes, which ``phlo upkeep`` lists.
+``phlo services start`` starts it when the project runs the API or makes backups, so these
 commands are for looking at it, and for the rare time it has to be started or
 ended by hand (after a reboot, for example).
 
@@ -35,17 +36,18 @@ def _wanted(root: Path) -> bool:
 
 
 def start_with_services(root: Path, services: Collection[str]) -> None:
-    """Start the helper beside a stack that has the API. A failure never stops the services."""
+    """Start the helper for the API, or for backups. A failure never stops the services."""
     from phlo.hostjobs.helper import ensure_running
+    from phlo.hostjobs.upkeep import is_wanted
 
-    if _ASKS not in services or not _wanted(root):
+    if not _wanted(root) or not (_ASKS in services or is_wanted(root)):
         return
     try:
         ensure_running(root)
     except OSError as exc:
         logger.warning("host_helper_not_started", exc_info=True)
         show.warning(
-            f"Observatory cannot restart or change services here: {exc}. "
+            f"Observatory cannot change services here, and phlo does nothing by itself: {exc}. "
             "Try again with `phlo helper start`."
         )
 

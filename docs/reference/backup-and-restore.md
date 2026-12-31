@@ -9,7 +9,7 @@
 | `phlo backup create [--reason TEXT] [--target DIR] [--no-upload] [--online\|--offline] [--skip-space-check] [--leave-stopped] [--json]` | Write a new backup set; with `backup.remote` configured, also upload it. `--online` keeps the stack serving (default: `backup.online`). Refuses to start, before stopping anything, when the target disk has less free space than the lakehouse holds plus 1 GB; `--skip-space-check` starts anyway. `--leave-stopped` does not start the services again once the backup is made; `phlo upgrade` uses it, so that nothing loads rows between its backup and the new version. Requires mutation authorisation for `backup.create`. |
 | `phlo backup run [--json]` | One scheduled run: create (online when `backup.online` is set), upload, prune by `backup.retention`, record the outcome in `.phlo/backups/last-run.json`. |
 | `phlo backup prune [--keep-last N] [--keep-days N] [--remote] [--apply] [--json]` | Show, or with `--apply` delete, the sets the retention policy no longer keeps, and archived WAL no kept base backup needs. |
-| `phlo backup schedule enable [--cron EXPR]` / `disable` / `status` | Install or remove the host scheduler entry for `phlo backup run` and record `backup.schedule`; `status` shows the next run and whether the last one succeeded. |
+| `phlo backup schedule enable [--cron EXPR]` / `disable` / `status` | Turn the scheduled backup on or off (`backup.schedule`); `status` shows the next run and whether the last one succeeded. |
 | `phlo backup pitr enable` / `disable` / `status` | Turn WAL archiving for point-in-time recovery on or off (`backup.pitr`) and recreate PostgreSQL; `status` shows the archive and how far back recovery reaches. |
 | `phlo backup push BACKUP [--json]` | Upload an existing set to `backup.remote`. |
 | `phlo backup list [--remote] [--json]` | List the sets under `.phlo/backups`, or in `backup.remote`, newest first. |
@@ -152,12 +152,15 @@ With a `backup.remote` block in `phlo.yaml` (see [configuration](configuration.m
 
 ## Scheduled backups (opt-in)
 
-`phlo backup schedule enable [--cron "0 2 * * *"]` writes `backup.schedule` to `phlo.yaml` and installs an entry in the host's own scheduler, because a backup stops and starts containers and so runs on the host:
+`phlo backup schedule enable [--cron "0 2 * * *"]` writes `backup.schedule` to `phlo.yaml`. phlo's helper on the host then runs `phlo backup run` at that time, because a backup stops and starts services. `phlo upkeep` and the Upkeep page of Observatory list it with [phlo's other jobs](../guides/upkeep.md).
 
-- Linux and macOS: one line in the user's crontab, tagged with the project path so `disable` removes only it. The line `cd`s into the project, runs this installation's `python -m phlo backup run`, passes `PATH` and any `DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG` or `CONTAINER_HOST` from the shell that enabled it, and appends to `.phlo/logs/backup-schedule.log`.
-- Windows: a Task Scheduler task, for daily, weekly and every-N-minutes/hours schedules.
+- The expression is a standard five-field cron schedule in the project's `timezone` (`@hourly`, `@daily`, `@weekly` and `@monthly` also work).
+- `enable` starts the helper and sets it to start with the machine: an `@reboot` line in the user's crontab on Linux and macOS, on Windows a Task Scheduler task, which starts it when you sign in. Without `cron` the schedule still works, and the command warns that phlo has to be started by hand after a restart. `disable` removes it.
+- `enable` and `disable` also remove the crontab line that an older version used to make backups.
+- If a backup time passed while the machine was off or asleep, phlo makes one backup, five minutes after the helper is running again. A new schedule starts at its next time.
+- With `helper: false`, phlo makes no scheduled backups, and `phlo doctor` says so. Run `phlo backup run` from a scheduler of your own instead.
 
-The expression is a standard five-field cron schedule in host local time (`@hourly`, `@daily`, `@weekly` and `@monthly` also work). Each run writes `.phlo/backups/last-run.json`. A run that finds another backup or restore running records `skipped`, not a failure. `phlo backup schedule status` shows the next run, the last run and any problem, and `phlo doctor` fails `backup.schedule` when the last run failed or no run has succeeded since the last scheduled time more than an hour ago.
+Each run writes `.phlo/backups/last-run.json`. A run that finds another backup or restore running records `skipped`, not a failure. `phlo backup schedule status` shows the next run, the last run and any problem, and `phlo doctor` fails `backup.schedule` when the last run failed or no run has succeeded since the last scheduled time more than an hour ago.
 
 ## Pruning (opt-in)
 

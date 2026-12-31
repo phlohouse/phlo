@@ -24,7 +24,6 @@ import {
 import {
   dailyAt,
   headline,
-  isElsewhere,
   kept,
   standing,
   taken,
@@ -230,8 +229,7 @@ function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
   const { schedule } = found
   const cannot = schedule.why_not
   const at = dailyAt(schedule.schedule)
-  const elsewhere = isElsewhere(schedule)
-  const wrong = elsewhere ? null : trouble(schedule, zone, now)
+  const wrong = trouble(schedule, zone, now)
   return (
     <Block
       title={
@@ -246,14 +244,8 @@ function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
       <p className="m-0 mb-2 text-text-2">
         {schedule.state === 'off'
           ? 'Have phlo make one every day, and you only lose a day when something goes wrong.'
-          : `${kept(found)} The computer has to be on at that time.`}
+          : `${kept(found)} phlo makes up for a time that it missed.`}
       </p>
-      {elsewhere ? (
-        <Said tone="warn" className="mb-2">
-          The project has this schedule, but this computer does not run it. That
-          is fine when another one does, such as your server.
-        </Said>
-      ) : null}
       {cannot ? (
         <Said tone="warn" className="mb-2">
           {sentence(cannot)}.
@@ -265,13 +257,9 @@ function Timed({ found, zone, now, onAsk }: Shown & { found: Backups }) {
           disabled={cannot !== null}
           onClick={() => onAsk({ what: 'plan' })}
         >
-          {schedule.state === 'off'
-            ? 'Back up every day'
-            : elsewhere
-              ? 'Back up here too'
-              : 'Change this'}
+          {schedule.state === 'off' ? 'Back up every day' : 'Change this'}
         </Button>
-        {schedule.state === 'off' || elsewhere ? null : (
+        {schedule.state === 'off' ? null : (
           <Button variant="ghost" onClick={() => onAsk({ what: 'unplan' })}>
             Stop it
           </Button>

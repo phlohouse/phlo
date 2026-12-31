@@ -13,16 +13,15 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from phlo import cron
 from phlo.backup import (
     capabilities,
-    cron,
     engine,
     folder,
     overview,
     pitr,
     project_files,
     remote,
-    schedule,
     table_copy,
     volumes,
 )
@@ -264,52 +263,6 @@ def test_files_of_the_live_version_are_put_back_and_named(tmp_path: Path) -> Non
 # -- the schedule
 
 
-def test_each_project_has_a_line_of_its_own(tmp_path: Path) -> None:
-    one, two = tmp_path / "one", tmp_path / "two"
-    lines = [schedule.cron_line(path, "0 2 * * *", {}) for path in (one, two)]
-    assert schedule._project_tag(one) != schedule._project_tag(two)
-    assert len(schedule._project_tag(one)) == 12
-    for line, path in zip(lines, (one, two), strict=True):
-        assert [schedule._is_ours(line, other, schedule.BACKUP) for other in (one, two)] == [
-            path == one,
-            path == two,
-        ]
-
-
-@pytest.mark.parametrize(
-    ("expression", "tail"),
-    [
-        ("*/15 * * * *", "/SC MINUTE /MO 15"),
-        ("5 */6 * * *", "/SC HOURLY /MO 6 /ST 00:05"),
-        ("5 * * * *", "/SC HOURLY /ST 00:05"),
-        ("5 3 * * *", "/SC DAILY /ST 03:05"),
-        ("5 3 * * 1,3,0", "/SC WEEKLY /D SUN,MON,WED /ST 03:05"),
-        ("*/15 3 * * *", None),
-        ("*/15 * * * 1", None),
-        ("5 */6 * * 1", None),
-        ("5 * * * 1", None),
-        ("5,6 3 * * *", None),
-        ("5 3 1 * *", None),
-        ("5 3 * 1 *", None),
-    ],
-)
-def test_what_windows_can_schedule(tmp_path: Path, expression: str, tail: str | None) -> None:
-    if tail is None:
-        with pytest.raises(schedule.ScheduleError, match="Task Scheduler"):
-            schedule.schtasks_args(tmp_path, expression)
-        return
-    args = schedule.schtasks_args(tmp_path, expression)
-    assert args[:6] == [
-        "schtasks",
-        "/Create",
-        "/F",
-        "/TN",
-        f"phlo-backup-schedule-{schedule._project_tag(tmp_path)}",
-        "/TR",
-    ]
-    assert " ".join(args[7:]) == tail
-
-
 def test_a_run_every_hour_as_the_clock_changes() -> None:
     london = ZoneInfo("Europe/London")
     hourly, at_half_one = cron.parse("30 * * * *"), cron.parse("30 1 * * *")
@@ -341,7 +294,7 @@ def test_the_schedule_of_a_project_on_another_machine(
     soon = datetime.fromisoformat(report["next_run"])
     assert (soon.hour, soon.minute, soon.tzinfo) == (2, 0, UTC)
     assert report["state"] == "ok"
-    assert (report["installed"], report["scheduler"]) == (True, "the machine box")
+    assert report["by"] == "the machine box"
 
 
 # -- another place

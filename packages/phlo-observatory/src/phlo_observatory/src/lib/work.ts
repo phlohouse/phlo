@@ -79,6 +79,12 @@ const says: Record<string, (details: Details) => Words> = {
     not: 'The backup could not be made',
     stop: 'The copy that is being made is thrown away. The backups you have stay.',
   }),
+  'backups.run': () => ({
+    doing: 'Making the scheduled backup',
+    done: 'The scheduled backup is made',
+    not: 'The scheduled backup could not be made',
+    stop: 'The copy that is being made is thrown away. The backups you have stay.',
+  }),
   'backups.check': () => ({
     doing: 'Checking a backup',
     done: 'The backup is whole',

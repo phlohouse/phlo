@@ -1,8 +1,7 @@
 """``phlo services boot``: start the project's services when the machine starts.
 
 A stack in containers needs nothing here: its container engine starts what ran
-before. Services that run as processes are started by the scheduler of the host,
-as ``phlo backup schedule`` uses it, so no administrator is needed.
+before. Services that run as processes are started by the scheduler of the host.
 """
 
 from __future__ import annotations
@@ -11,14 +10,11 @@ from pathlib import Path
 
 import click
 
-from phlo.backup.schedule import AT_BOOT, HostJob, Installed, ScheduleError
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_option, report, user_error
+from phlo.hostjobs import boot
 
-START_AT_BOOT = HostJob(
-    "start-at-boot", ("services", "start"), Path(".phlo/logs/start-at-boot.log")
-)
 _CONTAINERS = (
     "This project's services run in containers, which restart by themselves when their engine "
     "does. Make sure that Docker (or Podman) starts with the machine."
@@ -31,7 +27,7 @@ def _in_containers() -> bool:
     return not runs_without_containers(Path.cwd())
 
 
-def _moment(entry: Installed) -> str:
+def _moment(entry: boot.Installed) -> str:
     return "when you sign in" if entry.scheduler == "task-scheduler" else "when the machine does"
 
 
@@ -49,7 +45,6 @@ def enable(output_json: bool) -> None:
     Examples:
         phlo services boot enable
     """
-    from phlo.backup import schedule
     from phlo.cli.commands.services.common import load_enabled_service_names
 
     if _in_containers():
@@ -60,11 +55,11 @@ def enable(output_json: bool) -> None:
             "this project has no services to start", run="phlo services add observatory"
         )
     try:
-        entry = schedule.install(Path.cwd(), AT_BOOT, job=START_AT_BOOT)
-    except (ScheduleError, OSError) as exc:
+        entry = boot.install(Path.cwd(), boot.SERVICES)
+    except (boot.BootError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
     report(
-        f"The services start {_moment(entry)}. What that start says goes to {START_AT_BOOT.log}.",
+        f"The services start {_moment(entry)}. What that start says goes to {boot.SERVICES.log}.",
         enabled=True,
         by=entry.scheduler,
         entry=entry.entry,
@@ -81,14 +76,12 @@ def disable(output_json: bool) -> None:
     Examples:
         phlo services boot disable
     """
-    from phlo.backup import schedule
-
     if _in_containers():
         report(_CONTAINERS, enabled=True, by="containers", output_json=output_json)
         return
     try:
-        removed = schedule.remove(Path.cwd(), job=START_AT_BOOT)
-    except (ScheduleError, OSError) as exc:
+        removed = boot.remove(Path.cwd(), boot.SERVICES)
+    except (boot.BootError, OSError) as exc:
         raise click.ClickException(str(exc)) from exc
     report(
         "The services stay stopped after a reboot."
@@ -108,12 +101,10 @@ def status(output_json: bool) -> None:
     Examples:
         phlo services boot status
     """
-    from phlo.backup import schedule
-
     if _in_containers():
         report(_CONTAINERS, enabled=True, by="containers", output_json=output_json)
         return
-    entry = schedule.installed(Path.cwd(), job=START_AT_BOOT)
+    entry = boot.installed(Path.cwd(), boot.SERVICES)
     report(
         f"The services start {_moment(entry)}."
         if entry.entry

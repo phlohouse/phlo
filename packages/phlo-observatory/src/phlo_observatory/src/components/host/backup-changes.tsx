@@ -397,7 +397,7 @@ function PlanBackups({ found, zone: _zone, ...common }: Common) {
         command: `phlo backup schedule enable --cron "${cron ?? '0 2 * * *'}" --keep-days ${days}`,
         action: 'Back up every day',
         doing: 'Setting it up',
-        done: `A backup is made every day at ${at}. The computer has to be on then.`,
+        done: `A backup is made every day at ${at}, while phlo runs.`,
       }}
       ready={cron !== null}
       {...common}
@@ -410,9 +410,7 @@ function PlanBackups({ found, zone: _zone, ...common }: Common) {
             value={at}
             onChange={(event) => setAt(event.target.value)}
           />
-          <FieldDescription>
-            By the clock of the lakehouse’s computer.
-          </FieldDescription>
+          <FieldDescription>By the clock of the project.</FieldDescription>
         </Field>
         <Field>
           <FieldLabel>Keep each for</FieldLabel>

@@ -13,6 +13,7 @@ from phlo.backup import BackupError
 from phlo.cli.commands import backup as commands
 from phlo.cli.commands import backup_tables
 from phlo.cli.commands.backup import backup_group, restore_cmd
+from phlo.config.project import clear_config_cache
 
 ID = "20261202T215903Z-5216c0"
 NEW_ID = "20261203T080000Z-aa11bb"
@@ -1016,19 +1017,17 @@ raw.b
 def scheduler(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     from phlo.backup import schedule
 
-    state = SimpleNamespace(installed=[], set=[], removals=0, removed=True)
+    state = SimpleNamespace(begun=0, ended=0, set=[], warning=None)
 
-    def remove(_root: Path) -> bool:
-        state.removals += 1
-        return state.removed
+    def begin(_root: Path) -> str | None:
+        state.begun += 1
+        return state.warning
 
-    def install(_root: Path, expression: str) -> schedule.Installed:
-        state.installed.append(expression)
-        return schedule.Installed("cron", f"{expression} phlo backup run")
+    def end(_root: Path) -> None:
+        state.ended += 1
 
-    monkeypatch.setattr(schedule, "check_environment", lambda _root: None)
-    monkeypatch.setattr(schedule, "install", install)
-    monkeypatch.setattr(schedule, "remove", remove)
+    monkeypatch.setattr(schedule, "begin", begin)
+    monkeypatch.setattr(schedule, "end", end)
     monkeypatch.setattr(
         commands, "set_backup_setting", lambda name, value: state.set.append((name, value))
     )
@@ -1047,8 +1046,8 @@ def test_schedule_enable(shown: Shown, scheduler: SimpleNamespace) -> None:
 [0]
 ✓ Backups are made on a schedule
 
-  When   0 2 * * *, host local time
-  By     cron
+  When   every day at 02:00 (UTC)
+  By     phlo
   Kept   every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}
 
   phlo backup schedule status   see how the last one went
@@ -1061,8 +1060,8 @@ def test_schedule_enable(shown: Shown, scheduler: SimpleNamespace) -> None:
 [0]
 ✓ Backups are made on a schedule
 
-  When   30 4 * * *, host local time
-  By     cron
+  When   every day at 04:30 (UTC)
+  By     phlo
 
   phlo backup schedule status   see how the last one went
 """
@@ -1074,12 +1073,12 @@ def test_schedule_enable(shown: Shown, scheduler: SimpleNamespace) -> None:
 exit_code = 0
 reason_code = null
 status = "success"
-data.entry = "0 2 * * * phlo backup run"
+data.by = "phlo"
 data.schedule = "0 2 * * *"
-data.scheduler = "cron"
+data.warning = null
 """
     )
-    assert scheduler.installed == ["0 2 * * *", "30 4 * * *", "0 2 * * *"]
+    assert scheduler.begun == 3
     assert scheduler.set[:3] == [
         ("schedule", "0 2 * * *"),
         ("schedule", "30 4 * * *"),
@@ -1109,7 +1108,7 @@ def test_schedule_on_a_machine(shown: Shown, scheduler: SimpleNamespace, tmp_pat
 [0]
 ✓ Backups are made on a schedule
 
-  When   5 5 * * *, Europe/Paris time
+  When   every day at 05:05 (Europe/Paris)
   By     the machine shed
   Kept   every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}
 
@@ -1117,8 +1116,7 @@ def test_schedule_on_a_machine(shown: Shown, scheduler: SimpleNamespace, tmp_pat
   phlo backup schedule status   see how the last one went
 """
     )
-    assert (scheduler.installed, scheduler.removals) == ([], 1)
-    scheduler.removed = False
+    assert (scheduler.begun, scheduler.ended) == (0, 1)
     assert (
         shown(backup_group, "schedule", "disable")
         == """\
@@ -1132,7 +1130,8 @@ def test_schedule_on_a_machine(shown: Shown, scheduler: SimpleNamespace, tmp_pat
     )
 
 
-def test_schedule_disable(shown: Shown, scheduler: SimpleNamespace) -> None:
+def test_schedule_disable(shown: Shown, scheduler: SimpleNamespace, tmp_path: Path) -> None:
+    (tmp_path / "phlo.yaml").write_text("name: shop\nbackup: {schedule: 5 5 * * *}\n")
     assert (
         shown(backup_group, "schedule", "disable")
         == """\
@@ -1141,7 +1140,8 @@ def test_schedule_disable(shown: Shown, scheduler: SimpleNamespace) -> None:
 """
     )
     assert scheduler.set == [("schedule", None)]
-    scheduler.removed = False
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    clear_config_cache()
     nothing = """\
 [0]
 ✓ Nothing changed: there was no schedule
@@ -1150,13 +1150,16 @@ def test_schedule_disable(shown: Shown, scheduler: SimpleNamespace) -> None:
     assert "data.removed = false" in shown(backup_group, "schedule", "disable", "--json")
 
 
+NEXT = "2027-01-01T01:00:00+00:00"
+DONE = "2026-12-31T01:05:00+00:00"
+
+
 def timed(**changes: Any) -> dict[str, Any]:
     return {
         "state": "ok",
-        "installed": True,
         "schedule": "0 2 * * *",
-        "scheduler": "cron",
-        "next_run": "tomorrow",
+        "by": "phlo",
+        "next_run": NEXT,
         "why_not": None,
         **changes,
     }
@@ -1169,27 +1172,27 @@ def test_schedule_status(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-✓ Backups are ok
+✓ Backups are made on a schedule
 
-  When   0 2 * * *, host local time
-  By     cron
-  Next   tomorrow
+  When   every day at 02:00 (UTC)
+  By     phlo
+  Next   01 Jan 2027 01:00
 """
     )
-    report["last_run"] = {"status": "success", "finished_at": "today", "backup_id": ID}
-    assert f"  Last   success at today ({ID})\n" in shown(backup_group, "schedule", "status")
-    report["last_run"] = {"status": "error", "finished_at": "today", "error": "disk full"}
-    report.update(state="failing", problem="fix the disk")
+    report["last_run"] = {"status": "success", "finished_at": DONE, "backup_id": ID}
+    assert f"  Last   success, 31 Dec 2026 01:05 ({ID})\n" in shown(backup_group, "schedule", "status")
+    report["last_run"] = {"status": "error", "finished_at": DONE, "error": "disk full"}
+    report.update(state="failed", problem="fix the disk")
     assert (
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-! Backups are failing
+! The last scheduled backup failed
 
-  When      0 2 * * *, host local time
-  By        cron
-  Next      tomorrow
-  Last      error at today
+  When      every day at 02:00 (UTC)
+  By        phlo
+  Next      01 Jan 2027 01:00
+  Last      error, 31 Dec 2026 01:05
   Error     disk full
   Problem   fix the disk
 """
@@ -1201,20 +1204,16 @@ def test_schedule_status(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
 exit_code = 0
 reason_code = null
 status = "success"
-data.installed = true
-data.last_run = {"error": "disk full", "finished_at": "today", "status": "error"}
-data.next_run = "tomorrow"
+data.by = "phlo"
+data.last_run = {"error": "disk full", "finished_at": "2026-12-31T01:05:00+00:00", "status": "error"}
+data.next_run = "2027-01-01T01:00:00+00:00"
 data.problem = "fix the disk"
 data.schedule = "0 2 * * *"
-data.scheduler = "cron"
-data.state = "failing"
+data.state = "failed"
 data.why_not = null
 """
     )
-    # Taken out of phlo.yaml, but the computer still has it.
     report.update(state="off")
-    assert "! Backups are off\n" in shown(backup_group, "schedule", "status")
-    report.update(installed=False)
     assert shown(backup_group, "schedule", "status") == (
         """\
 [0]
@@ -1223,11 +1222,11 @@ There is no backup schedule.
   phlo backup schedule enable   turn one on
 """
     )
-    report.update(why_not="cron is missing")
+    report.update(why_not="phlo.yaml says no")
     assert shown(backup_group, "schedule", "status") == (
         """\
 [0]
-There is no backup schedule: cron is missing.
+There is no backup schedule. phlo.yaml says no.
 """
     )
 
@@ -1236,17 +1235,17 @@ def test_schedule_status_of_a_machine(
     shown: Shown, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     on_a_machine(tmp_path)
-    report = timed(scheduler="the machine shed", last_run={"status": "success"})
+    report = timed(by="the machine shed", last_run={"status": "success", "finished_at": DONE})
     monkeypatch.setattr("phlo.backup.overview.schedule_report", lambda *_args: report)
     assert (
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-✓ Backups are on
+✓ Backups are made on a schedule
 
-  When   0 2 * * *, Europe/Paris time
+  When   every day at 02:00 (Europe/Paris)
   By     the machine shed
-  Next   tomorrow
+  Next   01 Jan 2027 02:00
 
   phlo host run -- phlo backup schedule status   see how the last one went
 """
@@ -1499,29 +1498,15 @@ def test_a_table_that_is_not_in_the_backup(shown: Shown, one_table: SimpleNamesp
     assert shown(restore_cmd, ID, "--table", "raw.a") == said
 
 
-def test_a_scheduler_that_refuses(
-    shown: Shown, scheduler: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+def test_what_keeps_the_schedule_from_a_restart_is_said(
+    shown: Shown, scheduler: SimpleNamespace
 ) -> None:
-    from phlo.backup import schedule
-
-    refuse = refusing(schedule.ScheduleError("cron says no"))
-    monkeypatch.setattr(schedule, "check_environment", refuse)
-    assert (
-        shown(backup_group, "schedule", "enable")
-        == """\
-[1]
-! ✗ cron says no
-"""
+    scheduler.warning = "After a restart, start phlo by hand."
+    said = shown(backup_group, "schedule", "enable")
+    assert said.startswith("[0]\n") and "! ! After a restart, start phlo by hand.\n" in said
+    assert 'warnings = ["After a restart, start phlo by hand."]' in (
+        shown(backup_group, "schedule", "enable", "--json")
     )
-    monkeypatch.setattr(schedule, "remove", refuse)
-    assert (
-        shown(backup_group, "schedule", "disable")
-        == """\
-[1]
-! ✗ cron says no
-"""
-    )
-    assert scheduler.set == []
 
 
 def test_the_alert_about_a_failed_backup(

@@ -152,12 +152,12 @@ def _in_containers(root: Path) -> list[str]:
 def _stop_backups_here(root: Path) -> None:
     """From now on the machine makes them; those of this folder would mix with its own."""
     from phlo.backup import schedule
+    from phlo.config.project import load_project_model
 
-    try:
-        if schedule.remove(root):
-            show.fact("Backups", "the machine makes the scheduled ones now, and not this computer")
-    except schedule.ScheduleError as exc:
-        show.warning(f"This computer may still make the scheduled backups, since {exc}")
+    if load_project_model(root).backup.schedule is None:
+        return
+    schedule.end(root)
+    show.fact("Backups", "the machine makes the scheduled ones now, and not this computer")
 
 
 def _new_name(root: Path) -> str:

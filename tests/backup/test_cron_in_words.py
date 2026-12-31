@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from phlo.backup.cron import in_words
+from phlo.cron import in_words
 
 
 @pytest.mark.parametrize(

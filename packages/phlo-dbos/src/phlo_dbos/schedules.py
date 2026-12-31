@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone

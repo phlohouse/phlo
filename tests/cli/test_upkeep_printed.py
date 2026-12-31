@@ -1,0 +1,157 @@
+"""What `phlo upkeep` and `phlo upgrade check` print and change."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from click.testing import CliRunner
+
+from phlo.cli.commands import helper as helper_commands
+from phlo.cli.commands.upgrade import upgrade_group
+from phlo.cli.commands.upkeep import upkeep_group
+from phlo.config.project import clear_config_cache
+from phlo.hostjobs import helper, store, upkeep
+from phlo.upgrade.engine import UpgradeError
+
+Shown = Callable[..., str]
+LOOKED = {"now": "0.20.0", "newest": "0.21.0", "newer": True, "packages": ["phlo"]}
+
+
+@pytest.fixture
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        store, "helper_state", lambda _root: SimpleNamespace(is_there=True, version="0.20.0")
+    )
+    clear_config_cache()
+    return tmp_path
+
+
+def _run(*args: str) -> str:
+    result = CliRunner().invoke(upkeep_group, [*args])
+    assert result.exit_code == 0, result.output
+    return result.output
+
+
+def _job(name: str) -> dict:
+    found = json.loads(_run("status", "--json"))["data"]
+    return next(job for job in found["jobs"] if job["name"] == name)
+
+
+def test_it_lists_each_job_with_its_time(project: Path) -> None:
+    said = _run()
+    assert "updates  Look for a phlo update  every day at 07:00" in said
+    assert "backups  Back up the lakehouse   off" in said
+    assert "Times are in UTC." in said
+
+
+def test_a_job_gets_another_time_and_is_turned_off_and_on(project: Path) -> None:
+    assert "every Monday at 07:00" in _run("set", "updates", "--at", "0 7 * * 1")
+    assert _job("updates")["cron"] == "0 7 * * 1"
+    assert "Look for a phlo update: off" in _run("set", "updates", "--off")
+    assert _job("updates")["cron"] is None
+    _run("set", "updates")
+    assert _job("updates")["cron"] == "0 7 * * *"
+
+
+@pytest.mark.parametrize(
+    ("args", "says"),
+    [
+        (["set", "dinner", "--off"], "phlo has no job dinner"),
+        (["set", "updates", "--at", "at seven"], "at seven"),
+        (["set", "updates", "--at", "0 7 * * *", "--off"], "do not go together"),
+        (["run", "dinner"], "phlo has no job dinner"),
+    ],
+)
+def test_it_says_what_is_wrong(project: Path, args: list[str], says: str) -> None:
+    before = (project / "phlo.yaml").read_text("utf-8")
+    result = CliRunner().invoke(upkeep_group, args)
+    assert result.exit_code != 0
+    assert says in result.output
+    assert (project / "phlo.yaml").read_text("utf-8") == before
+
+
+def test_a_job_can_be_done_now(project: Path) -> None:
+    assert "phlo does it now" in _run("run", "updates")
+    assert [job.kind for job in store.recent(project, 5)] == ["upgrades.check"]
+
+
+def test_without_the_helper_it_says_that_nothing_happens(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store, "helper_state", lambda _root: None)
+    assert "phlo helper start" in _run()
+    result = CliRunner().invoke(upkeep_group, ["run", "updates"])
+    assert result.exit_code != 0
+    assert "helper does not run" in result.output
+    (project / "phlo.yaml").write_text("name: shop\nhelper: false\n", encoding="utf-8")
+    assert "phlo.yaml says `helper: false`" in _run()
+
+
+@pytest.mark.parametrize(
+    ("settings", "starts"),
+    [
+        ("", False),
+        ("backup: {schedule: 0 2 * * *}\n", True),
+        ("backup: {schedule: 0 2 * * *}\nhelper: false\n", False),
+    ],
+)
+def test_starting_the_services_starts_the_helper_when_it_has_work(
+    project: Path, monkeypatch: pytest.MonkeyPatch, settings: str, starts: bool
+) -> None:
+    (project / "phlo.yaml").write_text(f"name: shop\n{settings}", encoding="utf-8")
+    monkeypatch.delenv(helper.JOB_ENV, raising=False)
+    started: list[Path] = []
+    monkeypatch.setattr(helper, "ensure_running", started.append)
+    helper_commands.start_with_services(project, ["postgres"])
+    assert bool(started) is starts
+
+
+def test_looking_for_an_update_is_told_and_kept(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("phlo.upgrade.check.look_for_newer", lambda _root: LOOKED)
+    result = CliRunner().invoke(upgrade_group, ["check"])
+    assert result.exit_code == 0, result.output
+    assert "There is a newer phlo: 0.21.0" in result.output
+    assert "phlo upgrade plan" in result.output
+
+    same = {**LOOKED, "newest": "0.20.0", "newer": False}
+    monkeypatch.setattr("phlo.upgrade.check.look_for_newer", lambda _root: same)
+    result = CliRunner().invoke(upgrade_group, ["check"])
+    assert "phlo 0.20.0 is the newest that this project accepts" in result.output
+
+    def silent(_root: Path) -> None:
+        raise UpgradeError("nobody answered")
+
+    monkeypatch.setattr("phlo.upgrade.check.look_for_newer", silent)
+    result = CliRunner().invoke(upgrade_group, ["check"])
+    assert result.exit_code != 0
+    assert "nobody answered" in result.output
+
+
+def test_a_failed_job_says_why(project: Path) -> None:
+    moment = datetime(2026, 12, 31, 7, 0, tzinfo=UTC)
+    upkeep.Clock(project).finished(
+        store.Job(
+            id="a" * 32,
+            kind="upgrades.check",
+            details={},
+            asked_by=upkeep.ASKED_BY,
+            asked_at=moment,
+            started_at=moment,
+            finished_at=moment,
+            state="failed",
+            said="No network.",
+        )
+    )
+    said = _run()
+    assert "did not work, 31 Dec 07:00" in said
+    assert "Look for a phlo update: No network." in said

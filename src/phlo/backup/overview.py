@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import shutil
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from phlo.backup import cron, schedule
+from phlo.backup import schedule
 from phlo.backup.checks import read_checks
 from phlo.backup.engine import DEFAULT_DIR, list_backups
 from phlo.config.project import (
@@ -18,6 +17,9 @@ from phlo.config.project import (
 )
 from phlo.config_schema import BackupConfig
 from phlo.hosting.machine import on_host
+from phlo.hostjobs.store import helper_state
+
+_HELPER_OFF = "phlo.yaml says helper: false, so phlo does nothing by itself here"
 
 
 def overview(project_dir: Path) -> dict[str, Any]:
@@ -55,38 +57,22 @@ def _existing(path: Path) -> Path:
 
 def schedule_report(root: Path, config: BackupConfig) -> dict[str, Any]:
     """The schedule, its next run, how the last run went, and what is wrong with it."""
-    if host := load_project_model(root).host:
-        return _on_machine(root, config, host.name)
-    entry = schedule.installed(root)
-    report = schedule.health(config.schedule, schedule.read_last_run(root))
-    report["installed"] = entry.entry is not None
-    report["scheduler"] = entry.scheduler
-    report["why_not"] = entry.why_not
-    installed = schedule.installed_expression(entry.entry) if entry.scheduler == "cron" else None
-    if config.schedule and not entry.entry:
-        report["problem"] = (
-            "phlo.yaml has a backup schedule, but this computer does not run it. "
-            "To run it here: phlo backup schedule enable"
-        )
-    elif installed and config.schedule and installed != config.schedule:
-        report["problem"] = (
-            f"the installed schedule ({installed}) differs from backup.schedule; "
-            "run phlo backup schedule enable"
-        )
-    return report
-
-
-def _on_machine(root: Path, config: BackupConfig, name: str) -> dict[str, Any]:
-    """The same for a project of ``phlo host add``, whose machine does the backups."""
-    here = on_host(root)
-    report = schedule.health(config.schedule, schedule.read_last_run(root) if here else None)
-    if config.schedule and not here:
+    project, zone = load_project_model(root), project_timezone(root)
+    if project.host and not on_host(root):
         # Only the machine knows how the last one went.
-        soon = cron.parse(config.schedule).next_instant(datetime.now(UTC), project_timezone(root))
-        report.update(state="ok", next_run=soon.isoformat())
-    return {
-        **report,
-        "installed": bool(config.schedule),
-        "scheduler": f"the machine {name}",
-        "why_not": None,
-    }
+        report = schedule.health(config.schedule, None, zone)
+        if config.schedule:
+            report["state"] = "ok"
+        return {**report, "by": f"the machine {project.host.name}", "why_not": None}
+    report = schedule.health(config.schedule, schedule.read_last_run(root), zone)
+    if project.host:
+        return {**report, "by": f"the machine {project.host.name}", "why_not": None}
+    helper = helper_state(root)
+    if config.schedule and not project.helper:
+        report["problem"] = f"Nothing makes the backups: {_HELPER_OFF}"
+    elif config.schedule and not (helper and helper.is_there):
+        report["problem"] = (
+            "phlo does not run on this computer, so no backup is made. "
+            "To start it: phlo helper start"
+        )
+    return {**report, "by": "phlo", "why_not": None if project.helper else _HELPER_OFF}

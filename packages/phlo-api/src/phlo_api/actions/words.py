@@ -270,6 +270,7 @@ KINDS_THAT_SHOW: frozenset[str] = frozenset(
         "sign_in.plan",
         "packages.search",
         "tries.show",
+        "upgrades.check",
         "upgrades.plan",
     }
 )
@@ -386,6 +387,7 @@ AREAS: dict[str, str] = {
     "v1 semantic layer": "Metrics",
     "v1 staging": "Branches",
     "v1 tables": "Tables",
+    "v1 upkeep": "Settings",
     "v1 workbooks": "Files and sources",
 }
 
@@ -410,6 +412,7 @@ KIND_AREAS: dict[str, str] = {
     "tools": "Services",
     "tries": "Models",
     "upgrades": "Services",
+    "upkeep": "Settings",
 }
 
 #: Everything else, such as what the platform says about itself.
