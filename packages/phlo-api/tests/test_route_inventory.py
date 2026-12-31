@@ -60,6 +60,7 @@ _GUARDED_NON_GET_ROUTES: dict[tuple[str, str], str] = {
     ("PUT", "/api/v1/data-products/{product_id}"): "v1_manifest",
     ("POST", "/api/v1/data-products/{product_id}/archive"): "v1_manifest",
     ("POST", "/api/v1/data-products/{product_id}/reclaim"): "v1_manifest",
+    ("POST", "/api/v1/data-products/{product_id}/publish"): "v1_manifest",
     ("POST", "/api/v1/data-products/{product_id}/restore"): "v1_manifest",
     ("POST", "/api/v1/me/role"): "v1_manifest",
     ("POST", "/api/v1/metric-models"): "v1_manifest",

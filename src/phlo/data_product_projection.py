@@ -20,11 +20,14 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Collection, Mapping
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
+from phlo.capabilities.authentication import NO_AUTH_EMAIL, NO_AUTH_USER
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.runtime import configured_project_id
 from phlo.config.env import resolve_project_root
+from phlo.config.project import load_project_model
 from phlo.data_product.evidence import EvidenceRecord
 from phlo.data_product.models import (
     REVIEW_STATE_OPEN,
@@ -410,6 +413,14 @@ class DataProductAuthority:
         """Evaluate the project policy for one data product's transition."""
         return self._service.readiness(self.canonical_id(product_id), action)
 
+    def needs_someone_else(self, actor: str | None) -> bool:
+        """Whether somebody else has to approve what this person puts up for review."""
+        return self._service.needs_someone_else(actor)
+
+    def why_not_approve(self, product_id: str, actor: str | None) -> str | None:
+        """Return why this person may not approve a table that is up for review, or None."""
+        return self._service.why_not_approve(self.canonical_id(product_id), actor)
+
     def allowed_transitions(self, product_id: str) -> tuple[str, ...]:
         """Return the state-machine actions available from the current state."""
         return self._service.allowed_transitions(self.canonical_id(product_id))
@@ -552,9 +563,9 @@ def build_data_product_authority(
     declarations, the checks of each table's latest run, and every registered
     ``data_product_evidence`` provider -- unless the caller supplies one.
     """
+    root = project_root or str(resolve_project_root())
     resolved_surface = surface if surface is not None else build_governance_surface()
     if store is None:
-        root = project_root or str(resolve_project_root())
         store = resolve_data_product_state_store(root, mode=store_mode)
     if evidence_source is None:
         evidence_source = CompositeEvidenceSource(
@@ -567,8 +578,30 @@ def build_data_product_authority(
         store=store,
         evidence_source=evidence_source,
         policy_source=policy_source,
+        may_approve=_someone_else if review_required(root) else None,
     )
     return DataProductAuthority(service=service, surface=resolved_surface)
+
+
+# Who someone is without sign-in, in the API and on the command line.
+_NOBODY = frozenset({None, NO_AUTH_USER, NO_AUTH_EMAIL, "anonymous", "local:root"})
+
+
+def review_required(project_root: str | Path) -> bool:
+    """Whether the project wants a second person before anything goes live."""
+    return load_project_model(Path(project_root)).changes.review == "required"
+
+
+def _someone_else(asked_by: str | None, actor: str | None) -> str | None:
+    """Why this person may not approve what ``asked_by`` put up for review, or None."""
+    if asked_by in _NOBODY:
+        # Without sign-in everyone is the same person, so there is nobody else to wait for.
+        return None
+    if actor in _NOBODY:
+        return f"{asked_by} asked for it, and phlo cannot tell that you are someone else. Sign in to approve it."
+    if actor == asked_by:
+        return "Someone else has to approve it, because you asked for it."
+    return None
 
 
 def _first_non_none(*values: Any) -> Any:
@@ -598,4 +631,5 @@ __all__ = [
     "build_data_product_authority",
     "default_project_policy",
     "latest_quality_evidence",
+    "review_required",
 ]

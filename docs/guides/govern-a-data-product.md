@@ -68,19 +68,38 @@ uv run phlo products inspect dlt_events
 
 `State` is `open`: nobody has looked at it yet. Under `Ready` you see what still has to happen before it can be published.
 
-## 4. Review it and publish it
+## 4. Publish it
 
-Until a table is approved, its name starts with `candidate:`. Someone claims it, reviews it and promotes it:
+See what the table has and what it still needs. This changes nothing:
+
+```bash
+uv run phlo products publish dlt_events --dry-run
+```
+
+Then publish it:
+
+```bash
+uv run phlo products publish dlt_events
+```
+
+You can also open the table's page under **Data**, then **Data products**, and choose **Publish**, or ask [Flo](ask-flo.md). Flo shows you the request first, and nothing happens until you approve it.
+
+phlo stops when the table has no owner, when nothing says how sensitive it is, or when a check of its last load failed. It then says what is missing and publishes nothing.
+
+phlo records who published the table and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). If you [decide who may do what](secure-the-stack.md#decide-who-may-do-what), the person needs permission to publish.
+
+### When someone else has to approve
+
+If you [require a review](change-a-model.md#require-a-review), nobody can publish a table on their own. When the first person chooses **Publish**, that asks for a review. The table then waits until a second person chooses **Publish**, which approves and publishes it. `phlo products publish` works the same way, and so does `promote` below.
+
+### One step at a time
+
+Publishing has four steps, and you can also run them one at a time. Until a table is approved, its name starts with `candidate:`. Someone claims it, reviews it and promotes it. It then becomes a `draft` under its own name, ready to publish:
 
 ```bash
 uv run phlo products transition candidate:dlt_events claim --expected-state open --action-id claim-events-1
 uv run phlo products transition candidate:dlt_events review --expected-state claimed --action-id review-events-1
 uv run phlo products transition candidate:dlt_events promote --expected-state review --action-id promote-events-1
-```
-
-`promote` stops when the table has no owner, when nothing says how sensitive it is, or when a check of its last load failed. After it the table is a `draft` under its own name. Publish it:
-
-```bash
 uv run phlo products transition dlt_events publish --expected-state draft --action-id publish-events-1
 ```
 
@@ -88,8 +107,6 @@ To turn a table down, use `reject` in place of `promote`. To take a published ta
 
 - `--expected-state` is the state that the data product is in now. If someone else has changed it since, the command stops.
 - `--action-id` is a name you choose. If you run the command twice with the same one, it takes effect once.
-
-phlo records who made the change and when. The records are in the project's PostgreSQL, or in `.phlo/state/records.sqlite` on a [puddle](run-a-puddle-or-pond.md). The person needs permission to make it, if you [decide who may do what](secure-the-stack.md#decide-who-may-do-what).
 
 ## 5. Look at it
 
@@ -142,7 +159,13 @@ A data product puts tables that belong together under one name, with an owner an
 3. Say what it is for, and choose its tables. Then choose **Continue**.
 4. Check what it says, and save it.
 
-It is saved as a draft. On its page you can change it, ask questions about its tables, or put it in the archive. The page also says what each table still needs before it can be published. The data product is published once you have [published each of its tables](#4-review-it-and-publish-it).
+It is saved as a draft. On its page you can change it, ask questions about its tables, or put it in the archive. The page also says what each table still needs before it can be published.
+
+To publish it, choose **Publish** on its page. phlo shows what each table has and what it lacks, and then publishes all of its tables in one step. If one of them lacks something, none is published. From the command line, use its short name:
+
+```bash
+uv run phlo products publish shop
+```
 
 A data product gives nobody access to its tables, and you cannot share one from Observatory yet. To let people read the tables, [give them a role](../reference/auth-and-access.md#change-who-may-do-what).
 

@@ -1,5 +1,5 @@
 {
-  "command_count": 336,
+  "command_count": 337,
   "commands": [
     {
       "capabilities": {
@@ -12663,6 +12663,97 @@
           "default": false,
           "envvar": null,
           "help": "Print the data products as JSON.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "output_json",
+          "nargs": 1,
+          "options": [
+            "--json"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "capabilities": {
+        "confirmation_flag": false,
+        "dry_run": true,
+        "json": true
+      },
+      "command": "phlo products publish",
+      "description": "Publish a data product with all its tables, or one table.",
+      "kind": "command",
+      "package": "phlo",
+      "parameters": [
+        {
+          "default": "Sentinel.UNSET",
+          "envvar": null,
+          "kind": "argument",
+          "name": "name",
+          "nargs": 1,
+          "options": [],
+          "required": true,
+          "type": "text"
+        },
+        {
+          "default": null,
+          "envvar": null,
+          "help": "Its environment, when several have one of this name.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "env",
+          "nargs": 1,
+          "options": [
+            "--env"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "text"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say what each table has and lacks, no more.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "dry_run",
+          "nargs": 1,
+          "options": [
+            "--dry-run"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "choices": [
+            "durable",
+            "memory"
+          ],
+          "default": null,
+          "envvar": null,
+          "help": "Override the store mode (default: durable; memory is the explicit test mode).",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "store_mode",
+          "nargs": 1,
+          "options": [
+            "--store-mode"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "choice"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Emit machine-readable JSON.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

@@ -163,3 +163,82 @@ def test_reads_report_missing_evidence_without_changing_state(project, output_js
     assert store().load("candidate:gold.customer_health") is None
     assert store().audit_events() == ()
     assert not (root / ".phlo/observatory/data_product_review.json").exists()
+
+
+@pytest.fixture
+def shop(project, monkeypatch, make_service):
+    """A project with a data product that somebody made in Observatory."""
+    from phlo.data_product.evidence import EvidenceRecord
+    from phlo.data_product_publish import groups_namespace_by_folder
+    from phlo.plugins.observatory_settings import InMemorySettingsService, SettingsScope
+
+    folder, store = project
+    kinds = ("governance_surface", "ownership", "quality_checks", "run_evidence")
+    payload = {"declared": True, "owner": "Sales", "passed": True}
+    evidence = [
+        EvidenceRecord(kind=kind, subject="gold.customer_health", payload=payload, source="test")
+        for kind in kinds
+    ]
+    table = GovernedTable(table="gold.customer_health")
+    monkeypatch.setattr(
+        commands,
+        "build_data_product_authority",
+        lambda *_args, **_kwargs: DataProductAuthority(
+            service=make_service(store=store(), records=evidence),
+            surface=GovernanceSurface(tables={table.table: table}),
+        ),
+    )
+    item = {
+        "product_id": "health",
+        "env": "sandbox",
+        "name": "Customer health",
+        "owner": "Sales",
+        "status": "draft",
+        "member_table_ids": ["gold.customer_health"],
+    }
+    kept = InMemorySettingsService()
+    items = {"schema_version": 1, "items": [item, {**item, "env": "prod"}]}
+    kept.put(SettingsScope.GLOBAL, groups_namespace_by_folder(folder), items)
+    monkeypatch.setattr(commands, "get_settings_service", lambda: kept)
+    return store
+
+
+def test_a_data_product_is_published_by_its_name_or_its_table(shop):
+    invoke = CliRunner().invoke
+
+    unclear = invoke(commands.products_group, ["publish", "health"])
+    assert unclear.exit_code == 1 and "health in sandbox, health in prod" in unclear.output
+
+    looked = invoke(
+        commands.products_group,
+        ["publish", "customer health", "--env", "sandbox", "--dry-run"],
+    )
+    assert looked.exit_code == 0 and "ready to publish" in looked.output
+    assert shop().load("candidate:gold.customer_health") is None
+
+    done = invoke(commands.products_group, ["publish", "health", "--env", "sandbox", "--json"])
+    assert json.loads(done.stdout)["data"]["state"] == "published", done.output
+    assert shop().load("gold.customer_health").owner == "Sales"
+
+    table = invoke(commands.products_group, ["publish", "gold.customer_health"])
+    assert table.exit_code == 0 and "gold.customer_health is published" in table.output
+
+    gone = invoke(commands.products_group, ["publish", "nothing"])
+    assert gone.exit_code == 1 and "called nothing" in gone.output
+
+
+def test_a_table_that_lacks_something_is_named_and_not_published(project, monkeypatch):
+    from phlo.plugins.observatory_settings import StorageUnavailableError
+
+    def closed():
+        raise StorageUnavailableError("The database is not running.")
+
+    monkeypatch.setattr(commands, "get_settings_service", closed)
+    invoke = CliRunner().invoke
+
+    done = invoke(commands.products_group, ["publish", "gold.customer_health"])
+    assert done.exit_code == 1
+    assert "not ready to publish" in done.output and "nothing was published" in done.output
+
+    gone = invoke(commands.products_group, ["publish", "health"])
+    assert gone.exit_code == 1 and "The database is not running" in gone.output

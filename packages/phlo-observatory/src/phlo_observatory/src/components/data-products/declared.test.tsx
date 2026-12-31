@@ -12,6 +12,7 @@ vi.mock('@tanstack/react-router', () => ({
     <a href={to}>{children}</a>
   ),
 }))
+vi.mock('./publish', () => ({ PublishButton: () => <button>Publish</button> }))
 vi.mock('@/components/assets/table-owner', () => ({
   TableOwner: ({ owner }: { owner: string | null }) => <span>{owner}</span>,
 }))
@@ -54,18 +55,34 @@ describe('a data product that the code declares', () => {
   })
 
   it('says what is missing, and offers a table only when there is one', () => {
-    const view = render(<DeclaredView env="dev" product={product} />)
+    const view = render(
+      <DeclaredView env="dev" product={product} onChanged={vi.fn()} />,
+    )
     expect(screen.getByText('Not ready to publish')).toBeTruthy()
     expect(screen.getByText('Nobody owns it.')).toBeTruthy()
     expect(screen.getByText('Nobody yet')).toBeTruthy()
     expect(screen.queryByText('Open the table')).toBeNull()
+    expect(screen.getByText('Publish')).toBeTruthy()
 
     const table = {
       asset_id: 'daily_sales',
       description: 'What each day brought in.',
     } as ListedTable
-    view.rerender(<DeclaredView env="dev" product={product} table={table} />)
+    view.rerender(
+      <DeclaredView
+        env="dev"
+        product={product}
+        table={table}
+        onChanged={vi.fn()}
+      />,
+    )
     expect(screen.getByText('Open the table')).toBeTruthy()
     expect(screen.getByText('What each day brought in.')).toBeTruthy()
+
+    const published = { ...product, publication_state: 'published' }
+    view.rerender(
+      <DeclaredView env="dev" product={published} onChanged={vi.fn()} />,
+    )
+    expect(screen.queryByText('Publish')).toBeNull()
   })
 })

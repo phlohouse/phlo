@@ -14,6 +14,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from phlo.data_product_publish import GROUPS, groups_namespace, groups_namespace_by_folder
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import (
     SettingsScope,
@@ -30,6 +31,9 @@ STATE_SCHEMA_VERSION = 1
 
 def state_namespace(project_root: Path, collection: str) -> str:
     """Return a stable, non-sensitive namespace for one project's collection."""
+    if collection == GROUPS:
+        # Commands read these too, and find the project by its name.
+        return groups_namespace(project_root) or groups_namespace_by_folder(project_root)
     project_id = sha256(str(project_root.resolve()).encode()).hexdigest()
     return f"observatory.{collection}.{project_id}"
 
@@ -63,6 +67,7 @@ def mutate_collection(
     """Apply a collection mutation under the durable store's transaction."""
     namespace = state_namespace(project_root, collection)
     result_items: list[dict[str, Any]] = []
+    earlier = _kept_by_folder(project_root, collection, namespace)
 
     def apply(current: dict[str, Any] | None) -> dict[str, Any]:
         """Seed items from the legacy JSON on the first transaction pass, apply the
@@ -78,6 +83,8 @@ def mutate_collection(
         items = (
             _items_from_state(current, collection)
             if current is not None
+            else earlier
+            if earlier is not None
             else _legacy_items(
                 _legacy_path(project_root, collection),
                 collection,
@@ -89,6 +96,20 @@ def mutate_collection(
 
     get_settings_service().mutate(SettingsScope.GLOBAL, namespace, apply)
     return result_items
+
+
+def _kept_by_folder(
+    project_root: Path, collection: str, namespace: str
+) -> list[dict[str, Any]] | None:
+    """The data products of a project from before they were kept under its name."""
+    by_folder = groups_namespace_by_folder(project_root)
+    if collection != GROUPS or namespace == by_folder:
+        return None
+    store = get_settings_service()
+    if store.get(SettingsScope.GLOBAL, namespace) is not None:
+        return None
+    record = store.get(SettingsScope.GLOBAL, by_folder)
+    return _items_from_state(record.settings, collection) if record else None
 
 
 def _legacy_path(project_root: Path, collection: str) -> Path:

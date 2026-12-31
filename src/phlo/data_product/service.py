@@ -11,7 +11,7 @@ attempts write nothing, and every attempt appends an audit event.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
@@ -76,10 +76,14 @@ class DataProductService:
         store: DataProductStateStore,
         evidence_source: DataProductEvidenceSource,
         policy_source: DataProductPolicySource,
+        may_approve: Callable[[str | None, str | None], str | None] | None = None,
     ) -> None:
         self._store = store
         self._evidence_source = evidence_source
         self._policy_source = policy_source
+        # Says why someone may not approve what someone else put up for review, where the
+        # project asks for a second person.
+        self._may_approve = may_approve
 
     @property
     def store(self) -> DataProductStateStore:
@@ -142,6 +146,17 @@ class DataProductService:
                 if current in from_states
             )
         )
+
+    def needs_someone_else(self, actor: str | None) -> bool:
+        """Whether this person may not approve what they put up for review themselves."""
+        return self._may_approve is not None and self._may_approve(actor, actor) is not None
+
+    def why_not_approve(self, product_id: str, actor: str | None) -> str | None:
+        """Return why this person may not approve the table that is up for review, or None."""
+        if self._may_approve is None:
+            return None
+        record = self._store.load(_validated_resource_id(product_id))
+        return self._may_approve(getattr(record, "asked_by", None), actor)
 
     # -- Transitions -----------------------------------------------------
 
@@ -210,6 +225,17 @@ class DataProductService:
                     TransitionStatus.BLOCKED,
                     before_state=before_state,
                     message=f"Policy blocked {request.action!r} on {resource_id}.",
+                    verdict=verdict,
+                )
+
+            if request.action == "promote" and (
+                why := self.why_not_approve(resource_id, request.actor)
+            ):
+                return self._failed_outcome(
+                    request,
+                    TransitionStatus.BLOCKED,
+                    before_state=before_state,
+                    message=why,
                     verdict=verdict,
                 )
 
@@ -384,6 +410,9 @@ def _plan_writes(
         to_state = transitions[request.action][1]
         owner = record.owner if record else (request.owner or request.actor)
         schema_version = record.schema_version if record else DATA_PRODUCT_STATE_SCHEMA_VERSION
+        asked_by = (
+            request.actor if request.action == "review" else getattr(record, "asked_by", None)
+        )
         if to_state == ReviewState.PROMOTED.value:
             candidate = CandidateRecord(
                 product_id=resource_id,
@@ -396,6 +425,7 @@ def _plan_writes(
                 policy_version=policy_version,
                 schema_version=schema_version,
                 last_action_id=request.action_id,
+                asked_by=asked_by,
             )
             promoted = DataProductRecord(
                 product_id=table_id,
@@ -427,6 +457,7 @@ def _plan_writes(
             policy_version=policy_version,
             schema_version=schema_version,
             last_action_id=request.action_id,
+            asked_by=asked_by,
         )
         return (
             StoreWrite(

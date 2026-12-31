@@ -6,10 +6,19 @@ from threading import Barrier
 from types import SimpleNamespace
 
 import pytest
+import security_test_support
 from fastapi.testclient import TestClient
 from phlo.capabilities import AssetSpec, clear_capabilities, register_capability
-from phlo.data_product_projection import build_data_product_authority
+from phlo.data_product.evidence import EvidenceRecord
+from phlo.data_product_projection import (
+    CompositeEvidenceSource,
+    GovernanceSurfaceEvidenceSource,
+    build_data_product_authority,
+)
+from phlo.data_product_publish import groups
+from phlo.data_product_state import new_memory_store
 from phlo.governance.surface import GovernanceSurface, GovernedTable
+from phlo.plugins.observatory_settings import get_settings_service
 from security_test_support import authenticated_client
 from starlette.requests import Request
 
@@ -657,3 +666,104 @@ def test_a_table_is_in_its_domain_by_either_of_its_names() -> None:
     assert known.of_tables(["dlt_orders"]) == "Shop"
     assert known.of_tables(["lake.raw.orders", "dlt_orders"]) == "Shop"
     assert known.of_tables(["raw.orders", "raw.unknown"]) is None
+
+
+@pytest.fixture
+def ready_products(setup_products, monkeypatch, tmp_path):
+    """The same data product, whose two tables have all that publishing needs."""
+    tables = {
+        name: GovernedTable(table=name, published=True, owner="QC", classifications=("internal",))
+        for name in setup_products["member_table_ids"]
+    }
+
+    class Checks:
+        def evidence(self, subject, kinds):
+            if "quality_checks" not in kinds:
+                return ()
+            return (
+                EvidenceRecord("quality_checks", subject, payload={"passed": True}, source="test"),
+            )
+
+    surface = GovernanceSurface(tables=tables)
+    store = new_memory_store()
+
+    def authority():
+        return build_data_product_authority(
+            str(tmp_path),
+            surface=surface,
+            store=store,
+            evidence_source=CompositeEvidenceSource(
+                GovernanceSurfaceEvidenceSource(surface), Checks()
+            ),
+        )
+
+    monkeypatch.setattr(products, "_authority", authority)
+    # As whoever puts a change to a model live.
+    rights = security_test_support._ACTIONS_BY_PRINCIPAL
+    monkeypatch.setitem(rights, "admin", rights["admin"] | {"asset.manage"})
+    made = authenticated_client("operator").post(
+        "/api/v1/data-products?env=sandbox", json=setup_products
+    )
+    assert made.status_code == 201, made.text
+    return "/api/v1/data-products/batch-record-cgt04"
+
+
+def test_a_data_product_is_published_in_one_step(ready_products):
+    client = authenticated_client("admin")
+    before = client.get(f"{ready_products}/publishing?env=sandbox")
+    assert before.status_code == 200, before.text
+    assert before.json()["state"] == "ready"
+    assert "It has an owner." in before.json()["tables"][0]["has"]
+
+    publish = f"{ready_products}/publish?env=sandbox"
+    assert client.post(publish, json={}).status_code == 422
+    assert client.post(publish, json={"expected_version": 2}).status_code == 409
+    done = client.post(publish, json={"expected_version": 1})
+
+    assert done.status_code == 200, done.text
+    assert [table["state"] for table in done.json()["tables"]] == ["published", "published"]
+    members = client.get(f"{ready_products}?env=sandbox").json()["members"]
+    assert {one["canonical"]["publication_state"] for one in members} == {"published"}
+
+
+def test_a_declared_table_is_published_by_itself(ready_products):
+    client = authenticated_client("admin")
+    table = "/api/v1/data-products/silver.qc_results"
+    assert client.get(f"{table}/publishing?env=sandbox").status_code == 404
+    done = client.post(f"{table}/publish?env=sandbox&declared=true", json={})
+    assert done.json()["state"] == "published", done.text
+    gone = client.post("/api/v1/data-products/no.table/publish?env=sandbox&declared=true", json={})
+    assert gone.status_code == 404
+
+
+def test_publishing_takes_the_right_to_and_tables_that_one_may_see(ready_products, monkeypatch):
+    publish = f"{ready_products}/publish?env=sandbox"
+    for name in ("viewer", "operator"):
+        refused = authenticated_client(name).post(publish, json={"expected_version": 1})
+        assert refused.status_code == 403
+
+    async def one(_request, _env):
+        return {"gold.batch_release_metrics"}
+
+    monkeypatch.setattr(products, "_visible_relations", one)
+    admin = authenticated_client("admin")
+    refused = admin.post(publish, json={"expected_version": 1})
+    assert refused.status_code == 409 and "you may not see it" in refused.text
+    now = admin.get(f"{ready_products}/publishing?env=sandbox").json()
+    assert now["state"] == "blocked"
+    assert now["tables"][1]["has"] == []
+    assert now["tables"][0]["state"] == "ready"
+
+
+def test_what_was_kept_by_folder_is_kept_under_the_projects_name(setup_products, tmp_path):
+    client = authenticated_client("operator")
+    client.post("/api/v1/data-products?env=sandbox", json=setup_products)
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+
+    client.put(
+        "/api/v1/data-products/batch-record-cgt04?env=sandbox",
+        json={**setup_products, "name": "New name", "expected_version": 1},
+    )
+
+    named = groups(get_settings_service(), tmp_path)
+    assert [group.name for group in named] == ["New name"]

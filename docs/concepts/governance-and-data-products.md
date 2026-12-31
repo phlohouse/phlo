@@ -27,7 +27,7 @@ When several tables belong together, you can also [offer them under one name](..
 
 ## The life of a data product
 
-A table becomes a data product in two stages. First someone proposes it and someone else reviews it:
+A table becomes a data product in two stages. First someone proposes it, then it is reviewed. If you [require a review](../guides/change-a-model.md#require-a-review), someone else has to do it:
 
 ![First a table goes from claimed to review to promoted, or is rejected. Then it goes from draft to published to retired.](../images/life-of-a-data-product.svg)
 
@@ -39,7 +39,7 @@ Then its owner publishes it, and one day retires it:
 
 `draft` → `published` → `retired`
 
-You change the state with `phlo products transition`. phlo records who did it and when.
+`phlo products publish` takes a table through all of this in one step. Given a data product, it does the same for all of its tables. `phlo products transition` takes one step at a time. phlo records who did it and when.
 
 ## Contracts: promising a shape
 
