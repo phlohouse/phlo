@@ -143,6 +143,7 @@ fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, st
     }
     let store = phlo.store.ready()?
     let quiet = !new.is_empty() && !args.contains("--json") && !args.contains("--help") && !args.contains("-h")
+    if quiet { std.sys.Stdio.eprintln("Making ${new[0]}") }
     let status = run(packed(store, args), dir, [("PYTHONPATH", "$store/site")], quiet)?
     if status != 0 { return status }
     for name in new {
@@ -155,7 +156,7 @@ fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, st
             // Another phlo can come first on PATH, such as one that uv installed.
             let program = std.sys.Process.self_path()?
             let me = if first_on_path("phlo")? is .Some(at) && std.sys.Fs.resolve(at)? == std.sys.Fs.resolve(program)? { "phlo" } else { program }
-            std.sys.Stdio.write_out("Made $name. To open it:\n\n  cd $name\n  $me services add observatory\n\nTo add a package: uv add NAME\n$note")?
+            std.sys.Stdio.write_out("Made $name. To open it:\n\n  cd $name\n  $me services add observatory\n\nTo add a package: $me packages install NAME\n$note")?
         }
     }
     0
@@ -175,8 +176,9 @@ fn give_uv(store: str) -> str needs { std.sys.Env, std.sys.Fs } fails { Stop, st
     let .Some(home) = std.sys.Env.var_non_empty("HOME") else { fail Stop { why: "HOME is not set" } }
     let dir = "$home/.local/bin"
     std.sys.Fs.make_dir_all(dir)?
+    if std.sys.Fs.exists("$dir/uv")? { return "" }
     for name in ["uv", "uvx"] {
         if !std.sys.Fs.exists("$dir/$name")? { let _ = std.sys.Fs.copy_file("$store/bin/$name", "$dir/$name")? }
     }
-    "uv is in $dir. If your shell does not find it: export PATH=\"$dir:$$PATH\"\n"
+    "\nphlo has also put uv in $dir, for when you want it yourself.\n"
 }

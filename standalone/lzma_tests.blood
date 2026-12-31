@@ -12,7 +12,7 @@ fn padded(hex: str) -> Vec<u8> fails { std.Malformed } {
 
 fn refuses(src: [u8], size: u64) -> bool {
     try {
-        let _ = unpack(src, size)?
+        let _ = unpack(src, size) { _ => {} }?
         false
     } catch {
         Corrupt { .. } => true,
@@ -20,12 +20,12 @@ fn refuses(src: [u8], size: u64) -> bool {
 }
 
 test "unpacks text with repeats near and far" {
-    let out = unpack(padded(TEXT)?, 8882)?
+    let out = unpack(padded(TEXT)?, 8882) { _ => {} }?
     assert std.enc.hex_str(std.crypto.sha256(out)) == "0040ee8c8e4fc9fc04226f5ac544423b70510709a798dff4bf3f9f885a859238"
 }
 
 test "turns call targets of x86 programs back" {
-    let out = unpack(padded(CALLS)?, 883)?
+    let out = unpack(padded(CALLS)?, 883) { _ => {} }?
     unfilter_x86(mut out)
     assert std.enc.hex_str(std.crypto.sha256(out)) == "d82c718961771ac82546f796a069dfb62d6f1a2876aa2bb42d3e971a52d8a599"
 }

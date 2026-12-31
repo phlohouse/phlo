@@ -9,6 +9,7 @@ PROJECT has a puddle with Observatory. OUT gets:
     project/      what phlo downloads into a project's .phlo folder
     bin/          uv, for a machine that has none
     programs/     programs that go into a project's .venv/bin, such as ruff
+    warm.py       runs once after unpacking
     *.txt, uv.lock
 """
 
@@ -189,6 +190,7 @@ def main(project: Path, out: Path) -> None:
     (out / "scripts.txt").write_text("\n".join(scripts))
     version = subprocess.check_output([python / "bin/python3", "-V"], text=True).split()[1]
     (out / "python.txt").write_text(version)
+    shutil.copy(Path(__file__).with_name("warm.py"), out)
 
 
 if __name__ == "__main__":

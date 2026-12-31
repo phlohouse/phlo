@@ -11,10 +11,14 @@ Both are called `phlo` and work the same way:
 phlo init shop --template online-shop
 cd shop
 phlo services add observatory
-uv add polars
+phlo packages install phlo-files
 ```
 
-The pack is unpacked once, into `~/.local/share/phlo`. `phlo init` gives a new puddle a `.venv` made of hard links to that folder, and puts uv in `~/.local/bin` if the machine has none. Every other command goes to the phlo in the project's own `.venv`, or outside a project to the phlo in the pack.
+`install` is an installer in the style of `curl -fsSL ADDRESS/install | bash`. It puts the launcher into `~/.phlo/bin`, lets it download and unpack everything with a progress bar, and adds that folder to the PATH of the shell. `install --binary PATH` does the same with the single file and no internet, and `--no-modify-path` leaves the shell alone. To remove phlo, delete `~/.phlo` and `~/.local/share/phlo` and the line in the shell's settings.
+
+The pack is unpacked once, into `~/.local/share/phlo`. Right after that, `warm.py` does what the first command would otherwise wait for. `phlo init` gives a new puddle a `.venv` made of hard links to that folder. Every other command goes to the phlo in the project's own `.venv`, or outside a project to the phlo in the pack.
+
+Nobody needs to install or type uv. phlo uses the one in the pack to install packages. For people who want it, `phlo init` also puts it in `~/.local/bin` if the machine has none.
 
 The project is an ordinary uv project, and nothing in it knows about this program. `uv run phlo` runs the same phlo, and so does `phlo` in an activated `.venv`. In a project that was made another way, this program runs the phlo that the project has. If the project has no `.venv` yet, it makes one, with uv where the pack is not enough. A puddle with dbt needs a little more than the pack has, and a pond or a lake much more, so uv downloads the rest.
 
@@ -42,5 +46,7 @@ python pack.py pack ../../tree 0.21.0-dev ../../phlo.pack
 python pack.py whole ../../program ../../phlo.pack ../../single/phlo
 python pack.py small ../../program ../../phlo.pack https://example.com/phlo.pack ../../launcher/phlo
 ```
+
+For the installer, the launchers are named `phlo-linux-x86_64` and `phlo-macos-arm64` and lie next to `install`, with `@ADDRESS@` in it replaced by where that is. `PHLO_INSTALL_ADDRESS` names another place for a trial.
 
 `PACK_PRESET=1` before `pack.py pack` packs in seconds, for a trial. `blood test` runs the tests.

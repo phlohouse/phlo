@@ -56,7 +56,7 @@ pub fn open(path: str) -> Pack needs { std.sys.Fs } fails { phlo.Stop, std.sys.I
     let whole = le64(tail, 16)
     let end = std.sys.Fs.stat(path)?.len - TAIL
     if packed > whole || whole > end || size > LARGEST_LIST { fail phlo.Stop { why: "the list of packed files is damaged" } }
-    let raw = phlo.lzma.unpack(part(path, end - packed, packed)?, size) catch { _ => fail phlo.Stop { why: "the list of packed files is damaged" } }
+    let raw = phlo.lzma.unpack(part(path, end - packed, packed)?, size) { _ => {} } catch { _ => fail phlo.Stop { why: "the list of packed files is damaged" } }
     if std.crypto.sha256(raw)[..] != tail[24..56] { fail phlo.Stop { why: "the list of packed files is damaged" } }
     try { read(std.text.from_utf8(raw)?, end - whole)? } catch {
         std.Malformed { .. } | std.Overflow { .. } => fail phlo.Stop { why: "the list of packed files is damaged" },
@@ -95,9 +95,9 @@ pub fn read(text: str, base: u64) -> Pack fails { std.Malformed, std.Overflow } 
     p
 }
 
-fn unpack_chunk(from: str, c: Chunk, to: str) needs { std.sys.Fs } fails { phlo.Stop } {
+fn unpack_chunk(from: str, c: Chunk, to: str, bar: phlo.progress.Bar) needs { std.sys.Fs, std.sys.Stdio } fails { phlo.Stop } {
     try {
-        let data = phlo.lzma.unpack(part(from, c.at, c.packed)?, c.size)?
+        let data = phlo.lzma.unpack(part(from, c.at, c.packed)?, c.size) { n => phlo.progress.add(bar, n) }?
         if c.x86 { phlo.lzma.unfilter_x86(mut data) }
         if std.enc.hex_str(std.crypto.sha256(data)) != c.sha { fail phlo.Stop { why: "a part of the packed files is damaged" } }
         for f in c.files {
@@ -113,16 +113,20 @@ fn unpack_chunk(from: str, c: Chunk, to: str) needs { std.sys.Fs } fails { phlo.
 }
 
 /// Unpacks everything into the empty folder `to`, several chunks at a time.
-pub fn unpack(from: str, p: Pack, to: str) needs { std.sys.Fs, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
+pub fn unpack(from: str, p: Pack, to: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let made: Set<str> = Set.new()
     for c in p.chunks {
         for f in c.files { folder(to, f.path, mut made)? }
     }
     for l in p.links { folder(to, l.path, mut made)? }
+    let size: u64 = 0
+    for c in p.chunks { size += c.size }
+    let bar = phlo.progress.start("Unpacking", size)
     let done: Result<Vec<u64>, phlo.Stop> = std.tasks.all_n(p.chunks.len(), 4) { i => try {
-        unpack_chunk(from, p.chunks[i], to)?
+        unpack_chunk(from, p.chunks[i], to, bar)?
         i
     } }
+    phlo.progress.finish(bar)
     let _ = done?
     for l in p.links { std.sys.Fs.symlink(l.target, "$to/${l.path}")? }
 }

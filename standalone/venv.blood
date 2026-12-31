@@ -8,19 +8,27 @@ pub fn make(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.s
     let python = "$store/python/bin/python3"
     let env = "$root/.venv"
     let version = phlo.store.words("$store/python.txt")?[0]
-    let minor = version[..version.find_from(".", 2) ?? version.len()]
+    let minor = version[..version.find_from(".", 2) ?? version.len()].clone()
     std.sys.Fs.make_dir_all("$env/bin")?
     std.sys.write_text("$env/pyvenv.cfg", "home = $store/python/bin\nimplementation = CPython\nversion_info = $version\ninclude-system-site-packages = false\n")?
     std.sys.write_text("$env/.gitignore", "*")?
     let packages = "$env/lib/python$minor/site-packages"
     std.sys.Fs.make_dir_all(packages)?
     let made: Set<str> = Set.new()
+    let tag = "cpython-${minor.replace(".", "")}"
     let own: Set<str> = Set.new()
     for c in p.chunks {
         for f in c.files {
             if f.path.starts_with("site/") {
                 phlo.pack.folder(packages, f.path[5..], mut made)?
                 link("$store/${f.path}", "$packages/${f.path[5..]}")?
+                if f.path.ends_with(".py") {
+                    let ready = compiled(f.path, tag)
+                    if std.sys.Fs.exists("$store/$ready")? {
+                        phlo.pack.folder(packages, ready[5..], mut made)?
+                        link("$store/$ready", "$packages/${ready[5..]}")?
+                    }
+                }
             } else if f.path.starts_with("project/") {
                 phlo.pack.folder("$root/.phlo", f.path[8..], mut own)?
                 link("$store/${f.path}", "$root/.phlo/${f.path[8..]}")?
@@ -40,6 +48,12 @@ pub fn make(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.s
     for name in ["python3", "python$minor", "python"] {
         symlink(python, "$env/bin/$name")?
     }
+}
+
+/// Where Python keeps what it compiled from the file at `path`, under the name `tag` of its version.
+priv fn compiled(path: str, tag: str) -> str {
+    let start = (path.rfind("/") catch { std.NotFound {} => return "" }) + 1
+    "${path[..start]}__pycache__/${path[start..path.len() - 3]}.$tag.pyc"
 }
 
 /// One console script, given as its name, module and function. Its first line cannot name a

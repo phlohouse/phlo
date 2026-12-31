@@ -4,7 +4,7 @@ namespace phlo.store
 const REMOTE: str = "PHLOGETS"
 
 /// Where the packed files are: at the end of this program, or at an address.
-priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str } }
+priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str, size: u64 } }
 
 pub fn home() -> str needs { std.sys.Env } fails { phlo.Stop } {
     if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(data) { return "$data/phlo" }
@@ -21,7 +21,8 @@ priv fn source() -> Source needs { std.sys.Fs, std.sys.Process } fails { phlo.St
         let len = phlo.pack.le64(tail, n - 16)
         let all = phlo.pack.ending(program, len + 16)?
         let f = split(all[0..len])?
-        return .Remote { url: f[0].clone(), sha: f[1].clone(), id: f[2].clone() }
+        let size = std.num.parse_u64(f[3]) catch { _ => fail phlo.Stop { why: "this program is damaged" } }
+        return .Remote { url: f[0].clone(), sha: f[1].clone(), id: f[2].clone(), size }
     }
     fail phlo.Stop { why: "this program was built without its packed files" }
 }
@@ -52,12 +53,12 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
             if !std.sys.Fs.exists(dir)? { unpack(program, p, dir)? }
             dir
         }
-        .Remote { url, sha, id } => {
+        .Remote { url, sha, id, size } => {
             let dir = "${home()?}/$id"
             if !std.sys.Fs.exists(dir)? {
                 std.sys.Fs.make_dir_all(home()?)?
                 let file = "$dir.pack"
-                download(url, sha, file)?
+                download(url, sha, size, file)?
                 errdefer (std.sys.Fs.remove(file) catch { _ => {} })
                 unpack(file, phlo.pack.open(file)?, dir)?
                 std.sys.Fs.remove(file)?
@@ -68,32 +69,47 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
 }
 
 /// Unpacks next to `dir` and renames, so that a half unpacked folder is never used.
-priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
-    let begun = std.sys.Clock.now()
+priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let fresh = "$dir.${std.sys.Process.pid()}"
-    std.sys.Stdio.eprintln("Unpacking phlo, once for all projects")
     std.sys.Fs.make_dir_all(fresh)?
     errdefer (std.sys.Fs.remove_tree(fresh) catch { _ => {} })
     phlo.pack.unpack(from, p, fresh)?
     std.sys.write_text("$fresh/files.txt", p.text)?
+    warm(fresh)?
     std.sys.Fs.rename(fresh, dir) catch {
         // Another phlo was quicker.
         e => if std.sys.Fs.exists("$dir/files.txt")? { std.sys.Fs.remove_tree(fresh)? } else { fail e },
     }
-    std.sys.Stdio.eprintln("Unpacked in ${(std.sys.Clock.now() - begun) / 1_000_000} ms")
+}
+
+/// Gets the unpacked files ready to run. Without this phlo works too, but the first one is slow.
+priv fn warm(dir: str) needs { std.sys.Stdio, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
+    let c = std.sys.command("$dir/python/bin/python3")
+    c.args = ["-I", "$dir/warm.py", dir.clone()]
+    let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    let child = std.sys.spawn_io(c, how)?
+    let bar = phlo.progress.start("Getting it ready", 100)
+    let dots = std.bytes.Bytes.new()
+    loop {
+        let n = child.read_stdout_some(mut dots) catch { _ => 0 }
+        if n == 0 { break }
+        phlo.progress.add(bar, n)
+    }
+    phlo.progress.finish(bar)
+    let how = (move child).close_exit()?
+    if !(how is .Code(0)) { fail phlo.Stop { why: "phlo's own Python does not run here" } }
 }
 
 /// Downloads with the system's curl, and keeps the file only when its SHA-256 is right. When the
 /// connection breaks, what came so far stays, and the next try goes on from there.
-priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
-    std.sys.Stdio.eprintln("Downloading phlo")
+priv fn download(url: str, sha: str, size: u64, to: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { phlo.Stop, std.sys.IoError } {
     let part = "$to.part"
     let begun = std.sys.Fs.exists(part)?
-    let status = curl(url, part)?
+    let status = curl(url, part, size)?
     // 22, 33 and 36: the server would not go on from there, so start again.
     if status == 22 || status == 33 || status == 36 {
         if std.sys.Fs.exists(part)? { std.sys.Fs.remove(part)? }
-        if begun { status = curl(url, part)? }
+        if begun { status = curl(url, part, size)? }
     }
     if status != 0 { fail phlo.Stop { why: "cannot download phlo from $url" } }
     if checksum(part)? != sha {
@@ -103,11 +119,34 @@ priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, s
     std.sys.Fs.rename(part, to)?
 }
 
-priv fn curl(url: str, part: str) -> u8 needs { std.sys.Env, std.sys.Process } fails { phlo.Stop } {
-    phlo.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
-        std.sys.IoError { .. } => fail phlo.Stop { why: "curl is needed to download phlo" },
-        phlo.Stop { why } => fail phlo.Stop { why },
+/// Runs curl and returns its exit code, and shows how much of the file is there meanwhile.
+priv fn curl(url: str, part: str, size: u64) -> u8 needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { phlo.Stop, std.sys.IoError } {
+    let c = std.sys.command("curl")
+    c.args = ["--fail", "--location", "--silent", "--show-error", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()]
+    let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    let child = std.sys.spawn_io(c, how) catch { _ => fail phlo.Stop { why: "curl is needed to download phlo" } }
+    let bar = phlo.progress.start("Downloading phlo", size)
+    let had: u64 = 0
+    loop {
+        let ended = child.try_wait() catch { _ => .Some(.Unknown) }
+        let now = size_of(part)
+        if now > had {
+            phlo.progress.add(bar, now - had)
+            had = now
+        }
+        if ended is .Some(_) { break }
+        std.sys.Clock.sleep(std.time.Duration { ns: 100_000_000 })
     }
+    phlo.progress.finish(bar)
+    match (move child).close_exit()? {
+        .Code(code) => code,
+        _ => 1,
+    }
+}
+
+priv fn size_of(path: str) -> u64 needs { std.sys.Fs } {
+    let info = std.sys.Fs.stat(path) catch { _ => return 0 }
+    info.len
 }
 
 priv fn checksum(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {

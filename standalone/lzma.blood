@@ -30,6 +30,8 @@ const PROBS: u64 = 8032
 /// Spare bytes that the input needs after its end. One step reads fewer than this, so looking
 /// once a step is enough to stop at the end of a stream that is cut short.
 pub const SPARE: u64 = 96
+/// After how many bytes `unpack` says how far it is.
+const STEP: u64 = 2_097_152
 
 @overflow(wrap)
 @inline
@@ -102,8 +104,9 @@ priv fn length(mut r: Range, src: [u8], mut p: [u16], base: u64, pos: u64) -> u6
 }
 
 /// Unpacks a raw LZMA stream (lc 3, lp 0, pb 2) of exactly `size` bytes. `src` ends with `SPARE` other bytes.
+/// Tells `tick` now and then how many more bytes are done.
 @overflow(wrap)
-pub fn unpack(src: [u8], size: u64) -> Vec<u8> fails { Corrupt } {
+pub fn unpack(src: [u8], size: u64, tick: |u64| -> ()) -> Vec<u8> fails { Corrupt } {
     let out: Vec<u8> = Vec.filled(size, 0)
     if src.len() < 5 + SPARE { fail Corrupt { at: 0 } }
     let last = src.len() - SPARE
@@ -116,8 +119,13 @@ pub fn unpack(src: [u8], size: u64) -> Vec<u8> fails { Corrupt } {
     let rep2: u64 = 0
     let rep3: u64 = 0
     let at: u64 = 0
+    let told: u64 = 0
     while at < size {
         if r.at > last { fail Corrupt { at } }
+        if at - told >= STEP {
+            tick(at - told)
+            told = at
+        }
         let pos = at & POS_MASK
         if bit(mut r, src, mut probs, IS_MATCH + (state << 4) + pos) == 0 {
             let before: u64 = if at > 0 { out[at - 1].to_u64() } else { 0 }
@@ -190,6 +198,7 @@ pub fn unpack(src: [u8], size: u64) -> Vec<u8> fails { Corrupt } {
         for i in 0..len { out[at + i] = out[from + i] }
         at += len
     }
+    tick(size - told)
     out
 }
 

@@ -1,6 +1,6 @@
 """Pack a folder for `phlo`, and join the program with it.
 
-pack.py pack FOLDER ID OUT          FOLDER in the format that pack.blood reads
+pack.py pack FOLDER VERSION OUT     FOLDER in the format that pack.blood reads
 pack.py whole PROGRAM PACK OUT      the program with everything inside
 pack.py small PROGRAM PACK URL OUT  the program that downloads PACK from URL
 """
@@ -62,7 +62,7 @@ def chunks_of(folder: Path) -> list[list[Path]]:
     return [chunk for chunk in chunks if chunk]
 
 
-def pack(folder: Path, name: str, out: Path) -> None:
+def pack(folder: Path, version: str, out: Path) -> None:
     chunks = chunks_of(folder)
 
     def packed(chunk: list[Path]) -> tuple[bytes, int, bool, str]:
@@ -73,7 +73,9 @@ def pack(folder: Path, name: str, out: Path) -> None:
     # The largest first, so that no large one is left for the end.
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         done = list(pool.map(packed, chunks))
-    lines, at = [f"id\t{name}"], 0
+    # Other files under the same version are another pack.
+    mark = hashlib.sha256("".join(sha for *_, sha in done).encode()).hexdigest()[:8]
+    lines, at = [f"id\t{version}-{mark}"], 0
     with out.open("wb") as file:
         for chunk, (data, size, x86, sha) in zip(chunks, done, strict=True):
             file.write(data)
@@ -113,15 +115,15 @@ def name_of(packed: Path) -> str:
 def small(program: Path, packed: Path, url: str, out: Path) -> None:
     with packed.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
-    text = f"{url}\n{sha}\n{name_of(packed)}".encode()
+    text = f"{url}\n{sha}\n{name_of(packed)}\n{packed.stat().st_size}".encode()
     out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PHLOGETS")
     out.chmod(0o755)
 
 
 if __name__ == "__main__":
     match sys.argv[1:]:
-        case ["pack", folder, name, out]:
-            pack(Path(folder), name, Path(out))
+        case ["pack", folder, version, out]:
+            pack(Path(folder), version, Path(out))
         case ["whole", program, packed, out]:
             whole(Path(program), Path(packed), Path(out))
         case ["small", program, packed, url, out]:
