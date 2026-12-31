@@ -1,28 +1,28 @@
 """Lay out what `puddle` packs, from a project that uv made and that ran once.
 
-    tree.py PROJECT OUT PROGRAM
+    tree.py PROJECT OUT
 
 PROJECT has a puddle with Observatory. OUT gets:
 
     python/       the interpreter
     site/         the project's packages, without what a puddle never runs
     project/      what phlo downloads into a project's .phlo folder
-    bin/puddle    the program, for `uv` inside a project
+    bin/          uv, for a machine that has none
+    programs/     programs that go into a project's .venv/bin, such as ruff
     *.txt, uv.lock
 """
 
 import configparser
 import hashlib
-import json
-import os
 import re
 import shutil
 import subprocess
 import sys
 import tomllib
-import urllib.request
 from importlib.metadata import distributions
 from pathlib import Path
+
+from pack import is_program
 
 # Never run on a puddle: tests, headers, a second build of the same thing.
 UNUSED = [
@@ -37,7 +37,6 @@ UNUSED = [
     "**/*.pxi",
     "**/*.pyx",
     "pip",
-    "uv",
     "nodejs_wheel/include",
     "nodejs_wheel/share",
     "nodejs_wheel/lib/node_modules",
@@ -101,12 +100,19 @@ def strip(folder: Path) -> None:
     for path in folder.rglob("*"):
         if path.is_symlink() or not path.is_file():
             continue
-        with path.open("rb") as file:
-            if file.read(4) != b"\x7fELF":
-                continue
         # An extension of DuckDB has its signature at its end.
-        if path.suffix != ".duckdb_extension" and not path.name.startswith("python3"):
+        if (
+            not is_program(path)
+            or path.suffix == ".duckdb_extension"
+            or path.name.startswith("python3")
+        ):
+            continue
+        if sys.platform != "darwin":
             subprocess.run(["strip", "--strip-unneeded", path], stderr=subprocess.DEVNULL)
+        elif path.name != "node":  # Node keeps the signature that lets it compile JavaScript.
+            subprocess.run(["strip", "-x", path], stderr=subprocess.DEVNULL)
+            # A Mac runs nothing whose signature no longer fits.
+            subprocess.run(["codesign", "--force", "--sign", "-", path], check=True)
 
 
 def share(folder: Path) -> None:
@@ -131,21 +137,10 @@ def console_scripts(site: Path) -> list[str]:
             for name, target in parser["console_scripts"].items():
                 module, function = re.sub(r"\s|\[.*\]", "", target).split(":")
                 lines.append(f"{name} {module} {function}")
-    return sorted(line for line in lines if not line.startswith("uv "))
+    return sorted(lines)
 
 
-def uv_wheel(version: str) -> str:
-    """The address and SHA-256 of uv's wheel for this machine."""
-    with urllib.request.urlopen(f"https://pypi.org/pypi/uv/{version}/json") as answer:
-        files = json.load(answer)["urls"]
-    machine = os.uname().machine
-    for file in files:
-        if re.search(rf"manylinux.*{machine}", file["filename"]):
-            return f"{file['url']}\n{file['digests']['sha256']}"
-    raise SystemExit(f"uv {version} has no wheel for {machine}")
-
-
-def main(project: Path, out: Path, program: Path) -> None:
+def main(project: Path, out: Path) -> None:
     python = (project / ".venv/bin/python").resolve().parents[1]
     site = next((project / ".venv/lib").glob("python3.*/site-packages"))
     shutil.copytree(python, out / "python", symlinks=True)
@@ -174,7 +169,12 @@ def main(project: Path, out: Path, program: Path) -> None:
     strip(out / "project")
 
     (out / "bin").mkdir()
-    shutil.copy(program, out / "bin/puddle")
+    for name in ("uv", "uvx"):
+        shutil.copy(shutil.which(name) or sys.exit(f"{name} is not on PATH"), out / "bin")
+    (out / "programs").mkdir()
+    for path in (project / ".venv/bin").iterdir():
+        if not path.is_symlink() and is_program(path):
+            shutil.copy(path, out / "programs")
     settings = tomllib.loads((project / "pyproject.toml").read_text())
     asked = [spec for spec in settings["project"]["dependencies"] if not spec.startswith("phlo[")]
     (out / "requires.txt").write_text("\n".join(asked))
@@ -185,7 +185,6 @@ def main(project: Path, out: Path, program: Path) -> None:
     (out / "scripts.txt").write_text("\n".join(scripts))
     version = subprocess.check_output([python / "bin/python3", "-V"], text=True).split()[1]
     (out / "python.txt").write_text(version)
-    (out / "uv.txt").write_text(uv_wheel("0.13.4"))
 
 
 if __name__ == "__main__":

@@ -15,7 +15,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CHUNK = 160 << 20
-
+# How a program or library starts on Linux, and on a Mac for one or for several processors.
+PROGRAMS = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
 
 # 9e by default; PACK_PRESET=1 packs for a trial in seconds.
 PRESET = int(os.environ.get("PACK_PRESET", 9 | lzma.PRESET_EXTREME))
@@ -32,7 +33,7 @@ def raw(data: bytes, x86: bool) -> bytes:
 
 def is_program(path: Path) -> bool:
     with path.open("rb") as file:
-        return file.read(4) == b"\x7fELF"
+        return file.read(4) in PROGRAMS
 
 
 def is_x86(path: Path) -> bool:

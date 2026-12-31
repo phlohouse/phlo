@@ -4,7 +4,7 @@ namespace puddle.store
 const REMOTE: str = "PUDDLEGO"
 
 /// Where the packed files are: at the end of this program, or at an address.
-priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str }, Unpacked { dir: str } }
+priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str } }
 
 pub fn home() -> str needs { std.sys.Env } fails { puddle.Stop } {
     if std.sys.Env.var_non_empty("PUDDLE_HOME") is .Some(own) { return own }
@@ -24,9 +24,6 @@ priv fn source() -> Source needs { std.sys.Fs, std.sys.Process } fails { puddle.
         let f = split(all[0..len])?
         return .Remote { url: f[0].clone(), sha: f[1].clone(), id: f[2].clone() }
     }
-    // The copy that the pack puts next to the engine, for `uv` inside a project.
-    let dir = std.path.normalize("$program/../..")
-    if std.sys.Fs.exists("$dir/files.txt")? { return .Unpacked { dir } }
     fail puddle.Stop { why: "this program was built without its packed files" }
 }
 
@@ -42,17 +39,12 @@ pub fn name() -> str needs { std.sys.Fs, std.sys.Process } fails { puddle.Stop, 
     match source()? {
         .Here { program } => puddle.pack.open(program)?.id,
         .Remote { id, .. } => id,
-        .Unpacked { dir } => {
-            let parts = dir.split("/")
-            parts[parts.len() - 1].clone()
-        },
     }
 }
 
 /// The unpacked files, downloading and unpacking them the first time.
 pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
     match source()? {
-        .Unpacked { dir } => dir,
         .Here { program } => {
             let p = puddle.pack.open(program)?
             let dir = "${home()?}/${p.id}"
@@ -64,7 +56,8 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
             if !std.sys.Fs.exists(dir)? {
                 std.sys.Fs.make_dir_all(home()?)?
                 let file = "$dir.pack"
-                download(url, sha, file, "phlo")?
+                download(url, sha, file)?
+                errdefer (std.sys.Fs.remove(file) catch { _ => {} })
                 unpack(file, puddle.pack.open(file)?, dir)?
                 std.sys.Fs.remove(file)?
             }
@@ -89,20 +82,31 @@ priv fn unpack(from: str, p: puddle.pack.Pack, dir: str) needs { std.sys.Fs, std
     std.sys.Stdio.eprintln("Unpacked in ${(std.sys.Clock.now() - begun) / 1_000_000} ms")
 }
 
-/// Downloads with the system's curl, and keeps the file only when its SHA-256 is right.
-pub fn download(url: str, sha: str, to: str, what: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
-    std.sys.Stdio.eprintln("Downloading $what")
+/// Downloads with the system's curl, and keeps the file only when its SHA-256 is right. When the
+/// connection breaks, what came so far stays, and the next try goes on from there.
+priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+    std.sys.Stdio.eprintln("Downloading phlo")
     let part = "$to.part"
-    let status = puddle.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
-        std.sys.IoError { .. } => fail puddle.Stop { why: "curl is needed to download $what" },
-        puddle.Stop { why } => fail puddle.Stop { why },
+    let begun = std.sys.Fs.exists(part)?
+    let status = curl(url, part)?
+    // 22, 33 and 36: the server would not go on from there, so start again.
+    if status == 22 || status == 33 || status == 36 {
+        if std.sys.Fs.exists(part)? { std.sys.Fs.remove(part)? }
+        if begun { status = curl(url, part)? }
     }
-    if status != 0 { fail puddle.Stop { why: "cannot download $what from $url" } }
+    if status != 0 { fail puddle.Stop { why: "cannot download phlo from $url" } }
     if checksum(part)? != sha {
         std.sys.Fs.remove(part)?
-        fail puddle.Stop { why: "the download of $what is not the file that was expected, so it was deleted" }
+        fail puddle.Stop { why: "the download of phlo is not the file that was expected, so it was deleted" }
     }
     std.sys.Fs.rename(part, to)?
+}
+
+priv fn curl(url: str, part: str) -> u8 needs { std.sys.Env, std.sys.Process } fails { puddle.Stop } {
+    puddle.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
+        std.sys.IoError { .. } => fail puddle.Stop { why: "curl is needed to download phlo" },
+        puddle.Stop { why } => fail puddle.Stop { why },
+    }
 }
 
 priv fn checksum(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {

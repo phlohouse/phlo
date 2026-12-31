@@ -7,6 +7,8 @@ namespace puddle.pack
 
 pub const MAGIC: str = "PUDDLE02"
 pub const TAIL: u64 = 64
+/// No list comes near this size, so a larger one is damage.
+const LARGEST_LIST: u64 = 67_108_864
 
 pub struct Chunk { at: u64, packed: u64, size: u64, x86: bool, sha: str, files: Vec<File> }
 pub struct File { path: str, mode: u32, at: u64, size: u64 }
@@ -36,10 +38,13 @@ pub fn ending(path: str, n: u64) -> Vec<u8> needs { std.sys.Fs } fails { std.sys
 
 pub fn is_pack(tail: [u8]) -> bool { tail.len() == TAIL && tail[56..64] == std.bytes.of_str(MAGIC).view_of() }
 
+/// Packed bytes, with the spare ones that unpacking needs.
 fn part(path: str, at: u64, len: u64) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
     defer std.sys.Fs.close_quiet(move fd)
-    std.sys.Fs.read_exact_at(fd, at, len)?
+    let data = std.sys.Fs.read_exact_at(fd, at, len)?
+    for _ in 0..puddle.lzma.SPARE { data.push(0) }
+    data
 }
 
 /// Reads the list of a pack that ends the file at `path`.
@@ -50,7 +55,7 @@ pub fn open(path: str) -> Pack needs { std.sys.Fs } fails { puddle.Stop, std.sys
     let packed = le64(tail, 8)
     let whole = le64(tail, 16)
     let end = std.sys.Fs.stat(path)?.len - TAIL
-    if packed > whole || whole > end { fail puddle.Stop { why: "the list of packed files is damaged" } }
+    if packed > whole || whole > end || size > LARGEST_LIST { fail puddle.Stop { why: "the list of packed files is damaged" } }
     let raw = puddle.lzma.unpack(part(path, end - packed, packed)?, size) catch { _ => fail puddle.Stop { why: "the list of packed files is damaged" } }
     if std.crypto.sha256(raw)[..] != tail[24..56] { fail puddle.Stop { why: "the list of packed files is damaged" } }
     try { read(std.text.from_utf8(raw)?, end - whole)? } catch {

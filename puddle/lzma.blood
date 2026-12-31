@@ -27,6 +27,10 @@ const REP_LEN: u64 = 1360
 const LITERAL: u64 = 1888
 const PROBS: u64 = 8032
 
+/// Spare bytes that the input needs after its end. One step reads fewer than this, so looking
+/// once a step is enough to stop at the end of a stream that is cut short.
+pub const SPARE: u64 = 96
+
 @overflow(wrap)
 @inline
 priv fn bit(mut r: Range, src: [u8], mut p: [u16], i: u64) -> u64 {
@@ -97,11 +101,12 @@ priv fn length(mut r: Range, src: [u8], mut p: [u16], base: u64, pos: u64) -> u6
     18 + tree(mut r, src, mut p, base + 272, 8)
 }
 
-/// Unpacks a raw LZMA stream (lc 3, lp 0, pb 2) of exactly `size` bytes.
+/// Unpacks a raw LZMA stream (lc 3, lp 0, pb 2) of exactly `size` bytes. `src` ends with `SPARE` other bytes.
 @overflow(wrap)
 pub fn unpack(src: [u8], size: u64) -> Vec<u8> fails { Corrupt } {
     let out: Vec<u8> = Vec.filled(size, 0)
-    if src.len() < 5 { fail Corrupt { at: 0 } }
+    if src.len() < 5 + SPARE { fail Corrupt { at: 0 } }
+    let last = src.len() - SPARE
     let probs: Vec<u16> = Vec.filled(PROBS, HALF)
     let r = Range { width: 4_294_967_295, code: 0, at: 5 }
     for i in 1..5 { r.code = (r.code << 8) | src[i].to_u32() }
@@ -112,6 +117,7 @@ pub fn unpack(src: [u8], size: u64) -> Vec<u8> fails { Corrupt } {
     let rep3: u64 = 0
     let at: u64 = 0
     while at < size {
+        if r.at > last { fail Corrupt { at } }
         let pos = at & POS_MASK
         if bit(mut r, src, mut probs, IS_MATCH + (state << 4) + pos) == 0 {
             let before: u64 = if at > 0 { out[at - 1].to_u64() } else { 0 }

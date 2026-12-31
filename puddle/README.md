@@ -8,29 +8,31 @@ A trial of phlo on one machine as one file. The program is written in [Blood](ht
 ```bash
 puddle init shop --template online-shop
 cd shop
-puddle start
+uv run phlo services add observatory
 ```
 
-Both work like uv. The pack is unpacked once, into `~/.local/share/puddle`. Each project gets a `.venv` of its own, made of hard links to that folder, with an ordinary `pyproject.toml` and `uv.lock`. So `puddle add PACKAGE` changes that project only, and uv works in it as in any other project. uv is not in the pack: the first `puddle add` downloads it.
+`puddle` only sets things up. It unpacks once, into `~/.local/share/puddle`, and gives the new project a `.venv` made of hard links to that folder. If the machine has no uv, it puts uv in `~/.local/bin`. The project is then an ordinary uv project with a `pyproject.toml` and a `uv.lock`, so `uv add`, `uv run` and `uv sync` work as in any other. Nothing in the project calls `puddle`.
+
+The Python of each project's `.venv` is a link to the shared folder. If you delete that folder, the next `uv run` makes the `.venv` again and needs the internet for it.
 
 ## State
 
-Only Linux on x86-64 is built and tried. Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack and uv.
+Only Linux on x86-64 is built and tried. Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
 
 ## Build it
 
-This needs Blood 0.0.28, clang, `strip` and uv. The project has to be named `puddle-project`, since the program looks for that name in the lock.
+This needs Blood 0.0.28, clang, `strip` and uv, and the uv on PATH goes into the pack. The project has to be named `puddle-project`, since the program looks for that name in the lock.
 
 ```bash
 uvx --python 3.13 --managed-python --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo@main" phlo init puddle-project
 cd puddle-project
-uv sync --no-dev --managed-python --python 3.13
-uv run --no-dev phlo services add observatory
-uv run --no-dev phlo services stop
+uv sync --managed-python --python 3.13
+uv run phlo services add observatory
+uv run phlo services stop
 cd ../phlo/puddle
 
 BLOOD_CPU=generic blood build -o ../../program
-python tree.py ../../puddle-project ../../tree ../../program
+python tree.py ../../puddle-project ../../tree
 python pack.py pack ../../tree 0.21.0-dev ../../puddle.pack
 python pack.py whole ../../program ../../puddle.pack ../../puddle
 python pack.py small ../../program ../../puddle.pack https://example.com/puddle.pack ../../puddle-small

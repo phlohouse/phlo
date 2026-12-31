@@ -4,21 +4,19 @@
 /// PostgreSQL and Observatory packed at its end and needs no internet. The other is small and
 /// downloads that pack the first time. Both unpack it once into a folder that every project
 /// shares, and give each project an environment of its own made of hard links, as uv does.
+/// From there on the project is uv's: nothing in it knows about this program.
 namespace puddle
 
 const USAGE: str = """
     puddle: phlo on one machine, without Docker
 
-      puddle init NAME [--template T]   make a project
-      puddle start                      start Observatory for the project in this folder
-      puddle stop                       stop it
-      puddle run COMMAND ...            run a command in the project, such as: puddle run phlo status
-      puddle add PACKAGE ...            add packages to the project
-      puddle remove PACKAGE ...         take packages out
-      puddle sync                       make the project's environment, for a project from Git
-      puddle uv ...                     the uv that phlo uses here
-      puddle cache dir | clean          the folder that all projects share
+      puddle init NAME [--template T]   make a project, and put uv in place if there is none
       puddle version
+
+    The project is an ordinary uv project. In its folder, go on with uv:
+
+      uv run phlo services add observatory
+      uv add PACKAGE
     """
 
 /// A reason to stop, for the person at the keyboard.
@@ -42,32 +40,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Proc
 }
 
 fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    if args.is_empty() {
-        std.sys.Stdio.write_out("$USAGE\n")?
-        return 0
-    }
-    let rest = args.slice(1, args.len())
-    match args[0] {
-        "init" => init(rest)?,
-        "start" => start()?,
-        "stop" => in_project(["phlo", "services", "stop"])?,
-        "run" => {
-            if rest.is_empty() { fail Stop { why: "name the command to run, such as: puddle run phlo status" } }
-            in_project(rest)?
-        }
-        "add" => {
-            if rest.is_empty() { fail Stop { why: "name the package to add, such as: puddle add phlo-files" } }
-            // phlo takes one at a time, and holds its own packages at the version that it is.
-            for package in rest {
-                let status = in_project(["phlo", "packages", "install", package.clone()])?
-                if status != 0 { return status }
-            }
-            0
-        }
-        "remove" => in_project(joined(["uv", "remove"], rest))?,
-        "sync" => sync()?,
-        "uv" => uv(rest)?,
-        "cache" => cache(rest)?,
+    match args.get_cloned(0) ?? "help" {
+        "init" => init(args.slice(1, args.len()))?,
         "version" | "--version" => {
             std.sys.Stdio.write_out("puddle ${puddle.store.name()?}\n")?
             0
@@ -76,7 +50,7 @@ fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
             std.sys.Stdio.write_out("$USAGE\n")?
             0
         }
-        other => fail Stop { why: "there is no command \"$other\". Run puddle help to see them." },
+        other => fail Stop { why: "there is no command \"$other\". Puddle only makes projects; use uv in them. Run puddle help for more." },
     }
 }
 
@@ -109,35 +83,6 @@ pub fn run(argv: Vec<str>, dir: str, add: Vec<(str, str)>, quiet: bool) -> u8 ne
 
 fn here() -> str needs { std.sys.Fs } fails { std.sys.IoError } { std.sys.Fs.resolve(".")? }
 
-/// The project that this folder is in.
-fn project() -> str needs { std.sys.Fs } fails { Stop, std.sys.IoError } {
-    let dir = here()?
-    loop {
-        if std.sys.Fs.exists("$dir/phlo.yaml")? { return dir }
-        let up = std.path.parent(dir) catch { std.NotFound {} => dir.clone() }
-        if up == dir { fail Stop { why: "this folder is not in a phlo project. Make one with: puddle init NAME" } }
-        dir = up
-    }
-}
-
-fn environment(root: str) -> Vec<(str, str)> needs { std.sys.Env } {
-    let path = std.sys.Env.var("PATH") ?? "/usr/bin:/bin"
-    [("PATH", "$root/.venv/bin:$path"), ("VIRTUAL_ENV", "$root/.venv")]
-}
-
-fn in_project(argv: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    let root = project()?
-    if !has_python(root) { prepare(root)? }
-    in_environment(root, argv)?
-}
-
-fn in_environment(root: str, argv: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { Stop, std.sys.IoError } {
-    let own = "$root/.venv/bin/${argv[0]}"
-    let full: Vec<str> = argv.clone()
-    if std.sys.Fs.exists(own)? { full[0] = own }
-    run(full, here()?, environment(root), false)?
-}
-
 fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
     if args.is_empty() || args[0].starts_with("-") { fail Stop { why: "name the project: puddle init NAME" } }
     let name = args[0]
@@ -150,67 +95,22 @@ fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, st
     if status != 0 { return status }
     puddle.venv.adopt(store, root)?
     puddle.venv.make(store, root)?
-    std.sys.Stdio.write_out("Made $name. To open it:\n\n  cd $name\n  puddle start\n")?
+    let first = give_uv(store)?
+    std.sys.Stdio.write_out("Made $name. ${first}To open it:\n\n  cd $name\n  uv run phlo services add observatory\n")?
     0
 }
 
-fn start() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    let root = project()?
-    let settings = std.sys.Fs.read_text("$root/phlo.yaml") catch { _ => fail Stop { why: "cannot read phlo.yaml" } }
-    if settings.contains("observatory:") {
-        in_project(["phlo", "services", "start"])?
-    } else {
-        in_project(["phlo", "services", "add", "observatory"])?
+/// Puts uv where its own installer does, unless there is one, and returns what to say about it.
+fn give_uv(store: str) -> str needs { std.sys.Env, std.sys.Fs } fails { Stop, std.sys.IoError } {
+    let path = std.sys.Env.var("PATH") ?? ""
+    for dir in path.split(":") {
+        if !dir.is_empty() && std.sys.Fs.exists("$dir/uv")? { return "" }
     }
-}
-
-fn sync() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    prepare(project()?)?
-    0
-}
-
-/// Whether the project has a Python that is still there. Its own is a link to the shared folder.
-fn has_python(root: str) -> bool needs { std.sys.Fs } {
-    try {
-        let _ = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str("$root/.venv/bin/python"))?
-        true
-    } catch {
-        std.sys.IoError { .. } => false,
+    let .Some(home) = std.sys.Env.var_non_empty("HOME") else { fail Stop { why: "HOME is not set" } }
+    let dir = "$home/.local/bin"
+    std.sys.Fs.make_dir_all(dir)?
+    for name in ["uv", "uvx"] {
+        if !std.sys.Fs.exists("$dir/$name")? { let _ = std.sys.Fs.copy_file("$store/bin/$name", "$dir/$name")? }
     }
-}
-
-/// Makes the environment of a project that has none, with the packages it asks for itself.
-fn prepare(root: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    let store = puddle.store.ready()?
-    // It can have one whose Python was gone until the line above.
-    if !has_python(root) { puddle.venv.make(store, root)? }
-    if puddle.venv.has_own_packages(store, root)? && in_environment(root, ["uv", "sync", "--inexact", "--directory", root.clone()])? != 0 {
-        fail Stop { why: "uv could not add the project's own packages" }
-    }
-}
-
-/// Runs uv, which only adding packages needs. The first time it is downloaded.
-fn uv(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { Stop, std.sys.IoError } {
-    let store = puddle.store.ready()?
-    let program = "$store/bin/uv"
-    if !std.sys.Fs.exists(program)? {
-        let f = puddle.store.words("$store/uv.txt")?
-        let wheel = "$store/uv.whl"
-        puddle.store.download(f[0], f[1], wheel, "uv")?
-        let code = "import sys,zipfile,os,shutil\nz=zipfile.ZipFile(sys.argv[1])\nn=[n for n in z.namelist() if n.endswith('/scripts/uv')][0]\nt=sys.argv[2]+'.new'\nshutil.copyfileobj(z.open(n),open(t,'wb'))\nos.chmod(t,0o755)\nos.replace(t,sys.argv[2])"
-        if run(["$store/python/bin/python3", "-I", "-c", code, wheel.clone(), program.clone()], store, [], false)? != 0 { fail Stop { why: "cannot unpack uv" } }
-        std.sys.Fs.remove(wheel)?
-    }
-    run(joined([program], args), here()?, [("UV_PYTHON_DOWNLOADS", "never")], false)?
-}
-
-fn cache(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { Stop, std.sys.IoError } {
-    let home = puddle.store.home()?
-    match args.get_cloned(0) ?? "" {
-        "dir" => std.sys.Stdio.write_out("$home\n")?,
-        // A project's packages are links, which keep their files. Its Python is not.
-        "clean" => if std.sys.Fs.exists(home)? { std.sys.Fs.remove_tree(home)? },
-        _ => fail Stop { why: "say puddle cache dir or puddle cache clean" },
-    }
-    0
+    "uv is in $dir, where your shell does not look yet. First run:\n\n  export PATH=\"$dir:$$PATH\"\n\n"
 }
