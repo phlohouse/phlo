@@ -219,8 +219,8 @@ class WarehouseRoundTrip:
         listing = project.phlo_json("connections", "list")
         rows = {row["name"]: row for row in listing["connections"]}
         assert rows[CONNECTION]["type"] == self.case.kind
-        assert "reachable" in project.phlo("connections", "test", CONNECTION).stdout
-        assert "reachable" in project.phlo("exports", "test", DESTINATION).stdout
+        assert "can be reached" in project.phlo("connections", "test", CONNECTION).stdout
+        assert "can be reached" in project.phlo("exports", "test", DESTINATION).stdout
 
     def test_sling_copies_the_table_into_the_lakehouse(self, project: LiveProject) -> None:
         project.phlo("run", "--select", "sling_warehouse_orders", timeout=900)
