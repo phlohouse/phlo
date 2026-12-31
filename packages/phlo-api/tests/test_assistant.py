@@ -2496,7 +2496,7 @@ def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Mo
 COMMAND = {"action": "command_run", "arguments": {"command": "phlo services restart"}}
 
 
-def _cut_off(admin: TestClient, project: Path, job_state: str | None) -> dict[str, Any]:
+def _restarted(admin: TestClient, project: Path, job_state: str | None) -> dict[str, Any]:
     """An answer whose command starts phlo again, as the page finds it afterwards."""
     ask_id = admin.post(ASKS, json=APPROVED).json()["id"]
     one = f"/api/v1/assistant/asks/{ask_id}?env=dev"
@@ -2533,7 +2533,7 @@ def test_the_chat_goes_on_after_a_restart_that_it_caused(
     admin: TestClient, project: Path, model: Model, job: str, told: str
 ) -> None:
     model.replies = [_plan(COMMAND)]
-    cut = _cut_off(admin, project, job)
+    cut = _restarted(admin, project, job)
     assert (cut["state"], cut["why"]) == ("cut_off", None)
     model.replies = ["All is well."]
     done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
@@ -2556,7 +2556,7 @@ def test_an_answer_after_a_restart_stays_as_careful_as_the_one_before(
 ) -> None:
     """It forgot that it had read a web page and seen rows, and what depends on that."""
     model.replies = [_plan(COMMAND)]
-    cut = _cut_off(admin, project, "done")
+    cut = _restarted(admin, project, "done")
     with AskStore(project)._open() as db:
         db.execute(
             "UPDATE asks SET shown = ?, said = 'Ann bought 3.' WHERE id = ?",
@@ -2582,7 +2582,7 @@ def test_two_pages_that_go_on_at_the_same_moment_get_one_answer(
     admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     model.replies = [_plan(COMMAND)]
-    cut = _cut_off(admin, project, "done")
+    cut = _restarted(admin, project, "done")
     model.replies = ["All is well."]
     first = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
     find, looks = AskStore.find, []
@@ -2600,7 +2600,7 @@ def test_what_was_approved_is_not_done_a_second_time_after_a_restart(
     admin: TestClient, project: Path, model: Model
 ) -> None:
     model.replies = [_plan(COMMAND)]
-    cut = _cut_off(admin, project, "done")
+    cut = _restarted(admin, project, "done")
     model.replies = [_plan(COMMAND), _plan(LIST), "Done."]
     done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
     assert "so it was not done a second time" in model.seen
@@ -2613,7 +2613,7 @@ def test_a_person_looks_when_nobody_knows_whether_it_was_done(
     admin: TestClient, project: Path, model: Model
 ) -> None:
     model.replies = [_plan(COMMAND)]
-    cut = _cut_off(admin, project, None)
+    cut = _restarted(admin, project, None)
     request = cut["result"]["offers"][0]["request"]
 
     def lose(one: kept.Request) -> None:
@@ -2633,7 +2633,7 @@ def test_the_steps_after_a_restart_are_done_without_another_yes(
     admin: TestClient, project: Path, model: Model
 ) -> None:
     model.replies = [_plan(COMMAND, LIST)]
-    cut = _cut_off(admin, project, "done")
+    cut = _restarted(admin, project, "done")
     path = f"/api/v1/action-requests/{cut['result']['offers'][0]['request']}"
     now = admin.get(path).json()
     assert (now["state"], now["interrupted"]) == ("paused", True)
