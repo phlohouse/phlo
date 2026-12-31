@@ -789,6 +789,36 @@ def test_a_plan_can_go_on_after_a_step_that_started_the_api_again(
     assert [step["state"] for step in listed["items"][0]["steps"]] == ["done", "waiting"]
 
 
+def _left_after_a_restart(root: Path, by: str) -> None:
+    """A plan of two, whose first step started the API again, approved by someone."""
+    _left_by_the_api(root, "done", cut_off=True, steps=2)
+
+    def approved(one: kept.Request) -> None:
+        one.run_all, one.decided_by = True, by
+        one.steps[1].action, one.steps[1].arguments = "services.restart", {"services": ["trino"]}
+
+    kept.RequestStore(root).change("r1", approved)
+
+
+def test_what_was_approved_goes_on_once_after_a_restart(root: Path, admin: TestClient) -> None:
+    me = _ask(admin, _step("services.restart", services=["postgres"])).json()["asked_by"]
+    _left_after_a_restart(root, me)
+    found = _read(admin, {"id": "r1"})
+    assert (found["state"], found["interrupted"]) == ("paused", True)
+    assert _decide(admin, found, "go_on").status_code == 202
+    assert _decide(admin, found, "go_on").status_code == 409
+    job = _until_true(lambda: _read(admin, found)["steps"][1]["job"])
+    asked = [one.id for _, one in host_store.requests(root)]
+    assert asked.count(job) == 1
+
+
+def test_only_who_approved_it_has_it_go_on(root: Path, admin: TestClient) -> None:
+    _left_after_a_restart(root, "someone:else")
+    found = _read(admin, {"id": "r1"})
+    assert _decide(admin, found, "go_on").status_code == 403
+    assert _read(admin, found)["state"] == "paused"
+
+
 def test_a_job_that_still_runs_is_not_called_a_failure(root: Path, admin: TestClient) -> None:
     _left_by_the_api(root, "running", cut_off=True, steps=2)
     found = _read(admin, {"id": "r1"})

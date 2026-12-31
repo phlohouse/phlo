@@ -17,7 +17,14 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import uuid4
 
-AskState = Literal["working", "done", "failed", "stopped"]
+AskState = Literal[
+    "working",
+    "done",
+    "failed",
+    "stopped",
+    # The API stopped before the end of an answer in a chat, which another answer goes on from.
+    "cut_off",
+]
 FOLDER = Path(".phlo") / "state" / "assistant"
 _FILE = "asks.sqlite"
 # Whoever works on a question says so more often than this.
@@ -123,9 +130,10 @@ class AskStore:
         given: Mapping[str, Any],
         provider: str,
         model: str,
+        ask: str | None = None,
     ) -> str:
-        """Write down a new question, and return its id."""
-        ask, now = uuid4().hex, _now()
+        """Write down a new question, and return its id, which is ``ask`` when that is given."""
+        ask, now = ask or uuid4().hex, _now()
         with self._open() as db:
             db.execute(
                 "INSERT INTO asks (id, env, kind, person, role, chat, given, asked_at, touched_at,"
@@ -171,6 +179,14 @@ class AskStore:
                 (*values.values(), ask),
             )
 
+    def cut_off(self, ask: str, **last: Any) -> None:
+        """Write down that the API stops before a question is answered."""
+        with self._open() as db:
+            row = db.execute("SELECT kind, stop FROM asks WHERE id = ?", (ask,)).fetchone()
+        if row is not None:
+            state, why = _cut(row["kind"], stopped=bool(row["stop"]))
+            self.end(ask, state, why=why, **last)
+
     def change_offer(self, ask: str, number: int, field: str, was: Any, now: Any) -> bool:
         """Write down what became of something an answer offered. False when it says otherwise."""
         with self._open() as db:
@@ -188,7 +204,12 @@ class AskStore:
     def stop(self, ask: str) -> None:
         """Ask whoever works on it to stop."""
         with self._open() as db:
-            db.execute("UPDATE asks SET stop = 1 WHERE id = ? AND state = 'working'", (ask,))
+            db.execute(
+                "UPDATE asks SET stop = 1,"
+                " state = CASE state WHEN 'cut_off' THEN 'stopped' ELSE state END"
+                " WHERE id = ? AND state IN ('working', 'cut_off')",
+                (ask,),
+            )
 
     def find(self, ask: str, person: str | None) -> Ask | None:
         """One question of ``person``, or of anybody with None."""
@@ -367,10 +388,17 @@ def _kept(value: Any) -> Any:
     return json.dumps(value, default=str) if isinstance(value, (dict, list)) else value
 
 
+def _cut(kind: str, *, stopped: bool) -> tuple[AskState, str | None]:
+    """What a question is once the API stopped while it was being answered."""
+    if stopped:
+        return "stopped", None
+    return ("cut_off", None) if kind == "chat" else ("failed", _CUT_OFF)
+
+
 def _ask(row: sqlite3.Row) -> Ask:
     state, why = row["state"], row["why"]
     if state == "working" and datetime.now(UTC) - _at(row["touched_at"]) > _ALIVE:
-        state, why = "failed", _CUT_OFF
+        state, why = _cut(row["kind"], stopped=bool(row["stop"]))
     return Ask(
         **{key: row[key] for key in ("id", "env", "kind", "person", "role", "chat", "provider")},
         **{key: row[key] for key in ("model", "read", "wrote", "doing", "said")},

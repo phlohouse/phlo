@@ -61,6 +61,7 @@ const request = (more: Partial<AgentRequest> = {}): AgentRequest => ({
   reason: null,
   undoes: null,
   undone_by: null,
+  interrupted: false,
   way_back: null,
   shown_once: {},
   steps: [step()],

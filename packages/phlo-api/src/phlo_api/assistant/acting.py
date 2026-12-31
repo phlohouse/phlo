@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from contextlib import suppress
 from functools import partial
 from typing import Any
+from uuid import uuid4
 
 from phlo import project_files
 from phlo.capabilities.model_providers import ModelTool
@@ -47,6 +48,14 @@ APPROVED = "The person approved all actions of this chat"
 OFFERED = (
     "The page now shows this to the person with a button. Nothing has happened, and it only "
     "happens when they press it. You then hear how it went and can go on."
+)
+_DID_ALREADY = (
+    "This was done just before phlo started again, so it was not done a second time. Go on with "
+    "what comes after it. This is how it went:"
+)
+_UNSURE = (
+    "phlo stopped while it did this, and cannot tell whether it was done. Look whether it was, and "
+    "tell the person what you found."
 )
 _HERE = frozenset({WRITES_A_FILE, RUNS_A_COMMAND})
 _MOST_OFFERS = 6
@@ -97,7 +106,9 @@ class Acting:
     ) -> None:
         self.asking = asking
         self.offers: list[dict[str, Any]] = []
-        self._step, self._so_far = step, so_far
+        # What the answer that a restart cut off had done, until this one does something else.
+        self.just_did: list[kept.Request] = []
+        self.step, self._so_far = step, so_far
         self.does: dict[str, Callable[[Mapping[str, str]], Awaitable[str]]] = {
             "look_at_phlo": partial(look_at_phlo, asking),
             "offer_actions": self._offer,
@@ -108,7 +119,7 @@ class Acting:
         name = given["action"].strip().strip("`")
         arguments = await self._in_env(name, _json(given["arguments"] or "{}", dict))
         listed = await self.asking.lookups.get(f"actions/{name}")
-        await self._step("search", f"In this project: {listed['title']}")
+        await self.step("search", f"In this project: {listed['title']}")
         found = await self.asking.lookups.post(f"actions/{name}/look", {"arguments": arguments})
         self.asking.show(ROWS, ERROR_TEXT, OUTPUT, FILE_DATA)
         if not found["works"]:
@@ -163,7 +174,15 @@ class Acting:
             "through": "chat",
             # What it read there may have talked it into this.
             "wait": self.asking.waits or WEB in self.asking.shown,
+            # Sent again after a restart, it is still the same request.
+            "key": f"chat-{uuid4().hex}",
         }
+        did = next((one for one in self.just_did if _does(one, steps)), None)
+        if did is not None and did.state == "done":
+            return f"{_DID_ALREADY}\n{how_it_went(did, self.asking.assistant.settings)[0]}"
+        # It may have been done, so a person looks at it first.
+        unsure = did is not None and any(step.said == kept.CUT_OFF for step in did.steps)
+        asked["wait"] = asked["wait"] or unsure
         if instead_of is None:
             same = next(
                 (one for one in self.offers if one.get("asked", {}).get("steps") == steps), None
@@ -189,12 +208,12 @@ class Acting:
             instead_of.clear()
             instead_of.update(offer)
             offer = instead_of
-        await self._step("offer", in_words(offer))
+        await self.step("offer", in_words(offer))
         if sure["by_itself"]:
             return await self._do_now(offer, LETS)
-        if self.asking.approved_ahead:
+        if self.asking.approved_ahead and not unsure:
             return await self._do_now(offer, APPROVED)
-        return OFFERED
+        return f"{_UNSURE} {OFFERED}" if unsure else OFFERED
 
     def room(self) -> None:
         if self.asking.approved_ahead:
@@ -214,6 +233,9 @@ class Acting:
             raise LookupRefused(f"{', '.join(moved)} changed in the meantime. Read it again.")
         now = await lookups.post("action-requests", offer.pop("asked"))
         offer["request"] = now["id"]
+        # A restart that it causes must find it written down.
+        await self._so_far()
+        self.just_did.clear()
         if may == APPROVED:
             decide = f"action-requests/{now['id']}/decide"
             try:
@@ -222,9 +244,12 @@ class Acting:
                 )
             except LookupRefused as exc:
                 return f"This one waits for the person. {exc} {OFFERED}"
+        return await self._followed(offer, now, may)
+
+    async def _followed(self, offer: dict[str, Any], now: dict[str, Any], may: str) -> str:
+        """Wait for a request that runs, and say how it went."""
+        lookups = self.asking.lookups
         try:
-            # Whoever stops the answer still sees what it did.
-            await self._so_far()
             waited = 0.0
             while now["state"] == "running" and waited < _WAITS:
                 await asyncio.sleep(_LOOKS_EVERY)
@@ -251,6 +276,31 @@ class Acting:
             return f"{may}, so it was done.\n{said}"
         return f"{may}, but not all of it worked.\n{said}"
 
+    async def after_restart(self, offer: dict[str, Any]) -> str:
+        """How something went that the answer before a restart did, once it is over."""
+        found = f"action-requests/{offer['request']}"
+        now = await self.asking.lookups.get(found)
+        if now["state"] == "pending":
+            return "It waits for the person, and you hear how it went."
+        if now["interrupted"]:
+            try:
+                now = await self.asking.lookups.post(f"{found}/decide", {"decision": "go_on"})
+            except LookupRefused:
+                # A page that is open on the request may have been first.
+                now = await self.asking.lookups.get(found)
+                if now["interrupted"]:
+                    raise
+        went = await self._followed(offer, now, "phlo did it")
+        self.just_did.append(_as_kept(await self.asking.lookups.get(found)))
+        return went
+
+    async def carry_over(self, offer: dict[str, Any]) -> str | None:
+        """Take in an offer that a restart came before, and do it where nobody has to look."""
+        self.offers.append(offer)
+        if self.asking.approved_ahead and "asked" in offer:
+            return await self._do_now(offer, APPROVED)
+        return None
+
     def taken_back(self) -> bool:
         """Forget what still waits. What was done by itself stays in sight."""
         done = [one for one in self.offers if one.get("request") or one.get("change")]
@@ -260,7 +310,7 @@ class Acting:
 
     async def hand_over(self) -> None:
         """Have all that was offered wait for the person."""
-        for number, offer in enumerate(list(self.offers)):
+        for offer in list(self.offers):
             asked = offer.pop("asked", None)
             if asked is None:
                 continue
@@ -268,9 +318,8 @@ class Acting:
             if moved:
                 self._left_out(offer, f"{', '.join(moved)} changed in the meantime.")
                 continue
-            key = f"chat-{self.asking.id}-{number}"
             try:
-                now = await self.asking.lookups.post("action-requests", {**asked, "key": key})
+                now = await self.asking.lookups.post("action-requests", asked)
             except LookupRefused as exc:
                 self._left_out(offer, str(exc))
                 continue
@@ -279,6 +328,17 @@ class Acting:
     def _left_out(self, offer: dict[str, Any], why: str) -> None:
         self.offers.remove(offer)
         self.asking.said += f"\n\nI could not offer this after all: {in_words(offer)}. {why}"
+
+
+def _does(request: kept.Request, steps: list[dict[str, Any]]) -> bool:
+    """Whether a request is for exactly these steps."""
+
+    def plain(action: str, arguments: Mapping[str, Any]) -> tuple[str, dict[str, Any]]:
+        return action, {name: value for name, value in arguments.items() if name != "env"}
+
+    return [plain(one.action, one.arguments) for one in request.steps] == [
+        plain(one["action"], one["arguments"]) for one in steps
+    ]
 
 
 def _files_now(steps: list[dict[str, Any]]) -> dict[str, str | None]:

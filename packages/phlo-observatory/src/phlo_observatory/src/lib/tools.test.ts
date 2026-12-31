@@ -44,6 +44,7 @@ const change = (more: Partial<ToolChange> = {}): ToolChange => ({
   restarts: [],
   packages: [],
   removes_packages: [],
+  moves_packages: [],
   passwords: [],
   needs: [],
   taken_ports: [],
@@ -177,5 +178,24 @@ describe('a tool in a lakehouse without containers', () => {
       'Move it to a pond or a lake',
     )
     expect(canChange(tool({ in_container: true }))).toBe(true)
+  })
+})
+
+describe('what installing packages changes', () => {
+  it('names one, and counts more', () => {
+    expect(words({ packages: ['lxml 6.0'] })).toEqual([
+      'The project gets the package lxml 6.0',
+    ])
+    const [all] = points(tool(), change({ packages: ['a', 'b', 'c', 'd'] }))
+    expect(all).toMatchObject({
+      words: 'The project gets 4 packages',
+      more: 'a, b, c, d. Everyone who uses this project gets them too.',
+    })
+  })
+
+  it('warns of the versions that change', () => {
+    expect(words({ moves_packages: ['pandas 2.1 to 2.3'] })).toEqual([
+      '1 package changes version',
+    ])
   })
 })

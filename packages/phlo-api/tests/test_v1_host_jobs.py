@@ -329,6 +329,17 @@ def test_a_look_can_be_at_one_thing(root):
     assert client.get("/api/v1/host-looks/tools.look", params={"name": "a"}).status_code == 422
 
 
+def test_a_look_can_be_at_packages(root):
+    client = authenticated_client("admin")
+    _helper(root)
+    look = "/api/v1/host-looks/packages.add.look"
+    assert client.get(look, params={"packages": ["lxml", "pandas>=2"]}).status_code == 200
+    [(_, asked)] = store.requests(root)
+    assert asked.details == {"packages": ["lxml", "pandas>=2"]}
+    assert client.get(look).status_code == 422
+    assert client.get(look, params={"packages": "--yes"}).status_code == 422
+
+
 def test_only_administrators_look_and_only_at_what_is_listed(root):
     _helper(root)
     assert authenticated_client("admin").get("/api/v1/host-looks/alerts.off").status_code == 404

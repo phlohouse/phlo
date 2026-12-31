@@ -85,7 +85,7 @@ type CardProps<T> = {
   /** It can be tried here first, and go live from here after that. */
   tries?: boolean
   /** It was seen to end, so that the chat can go on from there. */
-  onOver: () => void
+  onOver: (request?: AgentRequest) => void
 }
 
 export function OfferCard({ offer, ...more }: CardProps<Offer>) {
@@ -189,6 +189,14 @@ function WebCard({
   )
 }
 
+/** phlo starts again, often because of what was just approved. */
+export const Restarting = ({ className }: { className?: string }) => (
+  <Said className={cn('flex items-center gap-2', className)}>
+    <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-warn" />
+    phlo is starting again. This goes on by itself once it is back.
+  </Said>
+)
+
 /** A no without a reason ends it. With one, the chat can offer something better. */
 const saysMore = ({ state, reason }: AgentRequest) =>
   state === 'rejected' ? reason !== null : state !== 'expired'
@@ -206,12 +214,12 @@ function RequestCard({
     void readAgain()
     void readJobNamesAgain()
   }, [readAgain])
-  const { request, error, lookAgain } = useFollowedRequest(
+  const { request, error, away, lookAgain } = useFollowedRequest(
     env,
     asked,
     (now) => {
       showIt()
-      if (saysMore(now)) onOver()
+      if (saysMore(now)) onOver(now)
     },
   )
   const [undoing, setUndoing] = React.useState<string | null>(null)
@@ -239,7 +247,8 @@ function RequestCard({
             }}
           />
         ) : null}
-        {error || undo.error || !request ? (
+        {away ? <Restarting className="px-3 py-2" /> : null}
+        {error || undo.error || (!request && !away) ? (
           <Said className="px-3 py-2" tone={error ? 'bad' : 'quiet'}>
             {error ?? undo.error ?? 'Looking at it…'}
           </Said>

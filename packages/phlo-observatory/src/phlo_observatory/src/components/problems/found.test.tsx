@@ -101,6 +101,7 @@ const finding = (
   only_you: false,
   ...more,
 })
+const someId = expect.stringMatching(/^[0-9a-f]{32}$/)
 const answer = (result: unknown, more: object = {}) => ({
   id: 'a1',
   state: 'done',
@@ -180,7 +181,9 @@ describe('looking into a problem', () => {
     expect(screen.getByText(/It changes nothing\./)).toBeTruthy()
     await press('Look into it')
     expect(await screen.findByText('Refunds count double.')).toBeTruthy()
-    expect(asked()).toEqual([{ kind: 'look_into', problem_id: 'p-1' }])
+    expect(asked()).toEqual([
+      { id: someId, kind: 'look_into', problem_id: 'p-1' },
+    ])
     expect(screen.getByRole('link', { name: 'Query' })).toBeTruthy()
     expect((await axe(container)).violations).toHaveLength(0)
   })
@@ -346,7 +349,9 @@ describe('the words it writes', () => {
     expect(await within(dialog).findByText(/Flo wrote this/)).toBeTruthy()
     expect(within(dialog).getByDisplayValue('Its text')).toBeTruthy()
     expect(within(dialog).getByDisplayValue('Mine')).toBeTruthy()
-    expect(asked()).toEqual([{ kind: 'write_issue', problem_id: 'p-1' }])
+    expect(asked()).toEqual([
+      { id: someId, kind: 'write_issue', problem_id: 'p-1' },
+    ])
   })
 
   it('says what it was, for someone to correct', async () => {

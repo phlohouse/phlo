@@ -71,7 +71,7 @@ def renderer() -> ReportRenderer:
     if found is None:
         raise PhloConfigError(
             message="Nothing that draws reports is installed",
-            suggestions=["Run `phlo packages install phlo-reports`"],
+            suggestions=["Run `phlo services add reports`"],
         )
     return found
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
+from sqlite3 import IntegrityError
 from typing import Annotated, Any, Literal, Self
 from uuid import uuid4
 
@@ -39,7 +40,7 @@ from phlo_api.api.operation_controls import (
     require_scope,
 )
 from phlo_api.api.v1 import _target
-from phlo_api.assistant import work
+from phlo_api.assistant import restarts, work
 from phlo_api.assistant.abilities import abilities_of
 from phlo_api.assistant.lookups import Lookups
 from phlo_api.assistant.outcomes import KINDS, in_words, outcome_of
@@ -55,7 +56,7 @@ Words = Annotated[str, StringConstraints(min_length=1, max_length=8000, strip_wh
 Sql = Annotated[str, StringConstraints(min_length=1, max_length=100_000)]
 Name = Annotated[str, StringConstraints(min_length=1, max_length=512)]
 _LOOKS = frozenset({"look_into", "add_to_report"})
-AskState = Literal["working", "done", "failed", "stopped"]
+AskState = Literal["working", "done", "failed", "stopped", "cut_off"]
 
 
 class Used(WireModel):
@@ -161,8 +162,12 @@ class NewAsk(WireModel):
     about: About | None = None
     # An offer of the chat's last answer that was done, to go on from how it went.
     after: AfterOffer | None = None
+    # The answer of this chat that a restart of phlo cut off, to go on from how far it got.
+    after_restart: str | None = Field(default=None, max_length=64)
     # You approve all actions of this answer ahead, so that it does them and goes on.
     approve_all: bool = False
+    # The id of the question, when you choose it. Sent again, it is still the same question.
+    id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
     @model_validator(mode="after")
     def _enough(self) -> Self:
@@ -178,11 +183,16 @@ class NewAsk(WireModel):
             "add_to_report": "asset_id",
             "chat": "text",
         }.get(self.kind)
-        if self.after is not None and (self.kind != "chat" or self.chat is None or self.text):
-            raise ValueError("Going on after an offer takes a chat, and no words of its own.")
+        goes_on = self.after is not None or self.after_restart is not None
+        if goes_on and (self.kind != "chat" or self.chat is None or self.text):
+            raise ValueError("Going on takes a chat, and no words of its own.")
+        if self.after is not None and self.after_restart is not None:
+            raise ValueError("Go on after an offer or after a restart, not both.")
+        if self.after_restart is not None and (self.about or self.approve_all):
+            raise ValueError("What the page showed and what was approved is known already.")
         if self.approve_all and self.kind != "chat":
             raise ValueError("Only the chat does things, so only there can you approve them.")
-        if needed and self.after is None and getattr(self, needed) is None:
+        if needed and not goes_on and getattr(self, needed) is None:
             raise ValueError(f"A question of kind {self.kind} needs {needed}.")
         if self.kind == "add_to_report" and self.text is None:
             raise ValueError("Say in text what the report says.")
@@ -299,8 +309,8 @@ _FROM_GIVEN = frozenset({"text", "goes_on", "approve_all"})
 
 def view_of(ask: Ask) -> dict[str, Any]:
     return {
-        "text": ask.given.get("text"),
-        "goes_on": "after" in ask.given,
+        "text": restarts.WORDS if restarts.GIVEN in ask.given else ask.given.get("text"),
+        "goes_on": "after" in ask.given or restarts.GIVEN in ask.given,
         "approve_all": ask.given.get("approve_all", False),
         **{key: getattr(ask, key) for key in AskView.model_fields if key not in _FROM_GIVEN},
     }
@@ -391,6 +401,22 @@ async def v1_assistant_ask(
     """Ask the model for something. Nothing is saved or run for it, unless you approve all
     actions of the chat ahead."""
     auth = require_scope(request, "lakehouse:read")
+    # Two windows can both see that phlo is back, and get the same answer.
+    ask = restarts.id_after(body.after_restart) if body.after_restart else body.id
+    try:
+        if ask and (known := await asyncio.to_thread(_store().find, ask, _person(request))):
+            return view_of(known)
+        return await _new_ask(request, body, env, auth, ask)
+    except ConflictError:
+        # The other one can have been first by a moment.
+        if ask and (known := await asyncio.to_thread(_store().find, ask, _person(request))):
+            return view_of(known)
+        raise
+
+
+async def _new_ask(
+    request: Request, body: NewAsk, env: Environment, auth: dict[str, Any], ask: str | None
+) -> dict[str, Any]:
     if body.approve_all:
         require_person(request)
     assistant = await asyncio.to_thread(_ready)
@@ -404,11 +430,18 @@ async def v1_assistant_ask(
             raise NotFoundError("There is no such chat.")
         if earlier[-1].state == "working":
             raise ConflictError("The last question of this chat is still being answered.")
-    given = body.model_dump(exclude={"kind", "chat"}, exclude_none=True)
+    given = body.model_dump(exclude={"kind", "chat", "id"}, exclude_none=True)
+    if body.after_restart is not None:
+        cut = earlier[-1]
+        if cut.id != body.after_restart or cut.state != "cut_off":
+            raise ConflictError("This chat went on already.")
+        given = restarts.question_after(cut)
+        if given.get("approve_all"):
+            require_person(request)
     if body.after is not None:
         given |= await _went(request, body.after, earlier, assistant.settings)
     try:
-        return await _begin(request, env, body.kind, given, assistant, auth, chat, earlier)
+        return await _begin(request, env, body.kind, given, assistant, auth, chat, earlier, ask=ask)
     except Exception:
         if body.after is not None and "web" in given:
             # It never went out, so they can press the button again.
@@ -484,6 +517,7 @@ async def _begin(
     auth: dict[str, Any],
     chat: str | None,
     earlier: list[Ask],
+    ask: str | None = None,
 ) -> dict[str, Any]:
     _target(request, env)
     enforce_rate_limit(auth["subject"], "assistant.ask")
@@ -500,19 +534,23 @@ async def _begin(
                 f"{_MOST_AT_ONCE} of your questions are being answered already. "
                 "Wait for one of them, or stop it."
             )
-        ask = store.begin(
-            env=env,
-            kind=kind,
-            person=person,
-            role=CURRENT_ROLE.get(),
-            chat=chat,
-            given=given,
-            provider=who.name,
-            model=who.model,
-        )
+        try:
+            new = store.begin(
+                ask=ask,
+                env=env,
+                kind=kind,
+                person=person,
+                role=CURRENT_ROLE.get(),
+                chat=chat,
+                given=given,
+                provider=who.name,
+                model=who.model,
+            )
+        except IntegrityError as exc:
+            raise ConflictError("This was asked already.") from exc
         audit_operation(
             operation="assistant.ask",
-            target=ask,
+            target=new,
             dry_run=False,
             auth=auth,
             payload={
@@ -524,7 +562,7 @@ async def _begin(
             },
             seal=False,
         )
-        return ask
+        return new
 
     ask = await asyncio.to_thread(write)
     work.start(

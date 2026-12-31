@@ -55,6 +55,7 @@ from phlo.security.validation import require_regulated_validation
 
 from phlo_api.api.operation_controls import initialize_operation_controls
 from phlo_api.assistant.tidying import keep_tidy
+from phlo_api.assistant.work import cut_all_off
 from phlo_api.errors import BackendUnavailableError, PhloApiError, error_envelope
 from phlo_api.legacy_routes import move_to_v1
 from phlo_api.observatory_api.http_client import lifespan_client
@@ -88,7 +89,10 @@ async def _lifespan(application: FastAPI):
         scheduler = _notebook_scheduler()
         tidying = asyncio.create_task(keep_tidy(), name="assistant-tidy")
         async with lifespan_client():
-            yield
+            try:
+                yield
+            finally:
+                await cut_all_off()
     finally:
         from phlo_api.notebook_kernels import REGISTRY as notebook_kernels
 

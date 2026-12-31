@@ -153,7 +153,7 @@ On a phone, the chat always fills the screen.
 
 Ask what went wrong, or ask for a change. For example: "Why did payments fail this week, and can you fix it?". The chat reads the error, the code that loads the table and the folder that the data comes from. Then it offers to fix it, and shows you exactly what would happen.
 
-The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, pause a schedule, make a branch or note what you found about a problem. When it knows all the steps, it offers them as one plan, and you approve the plan once.
+The chat can offer to do anything that you can do in Observatory or with the `phlo` command: change a file, load some days again, run a command, [add a tool](#let-the-chat-install-what-it-needs), pause a schedule, make a branch or note what you found about a problem. When it knows all the steps, it offers them as one plan, and you approve the plan once.
 
 - **To approve**, press the button that says what happens, such as **Run a command**. phlo does it as you, with your permissions.
 - **To say no**, choose **Dismiss**. If you tell the chat what should be different, it offers something else.
@@ -176,6 +176,29 @@ Afterwards the chat checks the result. Then it offers the next step, or says tha
 
 If the chat can find something out or choose it for itself, such as a name for a new table, it does not ask you. Instead, it tells you what it chose. If you want something else, tell the chat, or choose **Dismiss**.
 
+### Let the chat install what it needs
+
+Some jobs need a tool that your project does not have yet, or a Python package. For example, a report needs the Reports tool, and a source that reads web pages may need `beautifulsoup4`. The chat then offers to install it. You do not have to copy a command.
+
+Before you decide, the card shows what would change: the packages that the project gets, the packages that move to another version, the services that start, and the services that start again. If a package does not exist or does not fit your project, the chat finds that out first and does not offer to install it.
+
+1. Read the card.
+2. Choose **Add a tool** or **Install Python packages**.
+
+phlo adds the packages to `pyproject.toml` and `uv.lock`, and starts again whatever reads them. Then the chat carries on with the job.
+
+- **To take a tool out again**, choose **Undo it**. To take out a Python package, ask the chat, or run `uv remove`.
+- **A package is code from other people.** It can do whatever your project can do, so check its name before you install it.
+- **You can install a Python package only at the lakehouse's own computer**, the same as with commands. An administrator can add a tool from any computer.
+
+### When phlo starts again
+
+Some actions make phlo start again, such as installing a package, restarting a service or changing a setting. While phlo is away, the chat says "phlo is starting again" and waits. When phlo is back, the chat carries on by itself. You do not have to ask again.
+
+- **What you approved happens once.** The chat first finds out how far it got. It does the steps that are left, and does not repeat a step that is done.
+- **If phlo cannot tell whether a step finished**, the chat tells you and waits for you to decide.
+- **You can close the page.** If you come back within 15 minutes, the chat carries on. After that, choose **Go on**.
+
 ### Approve all actions
 
 By default, the chat asks you about every action. If you want it to do a whole job without stopping to ask, change **Ask for every action** to **Approve all actions** below the box where you type. After that, the chat does not offer an action and wait. It does the action at once, reads the result and continues until the job is done.
@@ -192,7 +215,7 @@ The chat still stops and waits for you when:
 
 If an administrator set an action to **Never**, the chat cannot do that action.
 
-Some settings make phlo start again. If the chat changes one of them, its answer ends there. The page shows that the change was made, and you can ask for the rest.
+If an action makes phlo start again, the chat waits and then [carries on](#when-phlo-starts-again).
 
 **Agent requests** lists everything that the chat did in this way, marked **Approved ahead**. If phlo can undo every step, you can undo it there or in the chat. To stop the chat, press the stop button. A step that has already started still finishes, but the steps after it do not run.
 

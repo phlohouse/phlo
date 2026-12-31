@@ -29,10 +29,11 @@ import {
   getChat,
   getChats,
 } from '@/lib/data/api/assistant'
+import { isRestarting } from '@/lib/data/api/client'
 import { keepChat, keptChat } from '@/lib/kept-chat'
 import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
-import { useAsk } from '@/lib/use-ask'
+import { newAskId, useAsk } from '@/lib/use-ask'
 import { useFollowEnd } from '@/lib/use-follow-end'
 import { useNarrow } from '@/lib/use-narrow'
 import { readAgain, useRead } from '@/lib/use-read'
@@ -40,7 +41,7 @@ import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
-import { OfferCard } from '@/components/ask/offers'
+import { OfferCard, Restarting } from '@/components/ask/offers'
 import { PageButtons, usePageOpener } from '@/components/ask/pages'
 import { useOpenPaths } from '@/lib/panes/context'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
@@ -435,11 +436,13 @@ function Chat({
     setText('')
     setListing(false)
     let went = false
+    const id = newAskId()
     await answer(async () => {
       const first = await askAssistant({
         data: {
           env,
           ask: {
+            id,
             kind: 'chat',
             text: words,
             chat,
@@ -461,20 +464,31 @@ function Chat({
   const goOn = async (after: Done) => {
     setBefore(all)
     setRefused(null)
+    const id = newAskId()
     await answer(async () => {
       try {
         return await askAssistant({
           data: {
             env,
-            ask: { kind: 'chat', chat, after, approve_all: approveAll },
+            ask: { id, kind: 'chat', chat, after, approve_all: approveAll },
           },
         })
       } catch (reason) {
-        setRefused(after)
+        if (!isRestarting(reason)) setRefused(after)
         throw reason
       }
     })
   }
+  /** Goes on from an answer that a restart of phlo cut off. */
+  const pickUp = ({ id }: Ask) => {
+    setBefore(all)
+    void answer(() =>
+      askAssistant({
+        data: { env, ask: { kind: 'chat', chat, after_restart: id } },
+      }),
+    )
+  }
+  usePickUp(asking, all, pickUp)
   const next = asking.busy ? undefined : done.at(0)
   const goesOn = React.useRef(goOn)
   goesOn.current = goOn
@@ -575,6 +589,7 @@ function Chat({
               refused={refused}
               onAsk={(words, about) => void ask(words, about)}
               onDone={(one) => setDone((now) => [...now, one])}
+              onPickUp={pickUp}
             />
           )}
           <Composer
@@ -601,6 +616,38 @@ function Chat({
 /** An offer that was done, by its question and its place there. */
 type Done = { ask: string; number: number }
 
+const minutes = 60_000
+/** Whoever opens a chat of last week does not expect it to go on by itself. */
+const isRecent = ({ finished_at: end, asked_at: asked }: Ask) =>
+  Date.now() - Date.parse(end ?? asked) < 15 * minutes
+
+/** It starts phlo again each time that it goes on. */
+const loops = (all: Array<Ask>) =>
+  all.length >= 4 && all.slice(-4).every(({ state }) => state === 'cut_off')
+
+/** Goes on by itself from the last answer, when a restart of phlo cut it off just now. */
+function usePickUp(
+  { asked, busy, trouble }: Asking,
+  all: Array<Ask>,
+  pickUp: (cut: Ask) => void,
+) {
+  const last = busy || trouble ? undefined : all.at(-1)
+  const picksUp = React.useRef(pickUp)
+  picksUp.current = pickUp
+  const pickedUp = React.useRef<string | null>(null)
+  const goesOnFrom =
+    last?.state === 'cut_off' &&
+    (last === asked || isRecent(last)) &&
+    !loops(all)
+      ? last
+      : null
+  React.useEffect(() => {
+    if (!goesOnFrom || pickedUp.current === goesOnFrom.id) return
+    pickedUp.current = goesOnFrom.id
+    picksUp.current(goesOnFrom)
+  }, [goesOnFrom])
+}
+
 function Talk({
   env,
   all,
@@ -610,6 +657,7 @@ function Talk({
   refused,
   onAsk,
   onDone,
+  onPickUp,
 }: {
   env: Env
   all: Array<Ask>
@@ -619,6 +667,7 @@ function Talk({
   refused: Done | null
   onAsk: (words: string, about: AskAbout) => void
   onDone: (done: Done) => void
+  onPickUp: (cut: Ask) => void
 }) {
   const zone = useTimeZone()
   const { full } = useAssistant()
@@ -642,10 +691,15 @@ function Talk({
             ask={one}
             kept={one.id === kept?.id ? kept.why : null}
             refused={one.id === refused?.ask ? refused.number : null}
+            away={one === asking.asked && asking.away}
             onDone={onDone}
+            onPickUp={
+              one === last && !asking.busy ? () => onPickUp(one) : undefined
+            }
           />
         ))}
         {sent ? <Asked>{sent}</Asked> : null}
+        {asking.away && !asking.asked ? <Restarting /> : null}
         {asking.trouble && last?.state !== 'failed' ? (
           <Notice tone="bad">{asking.trouble}</Notice>
         ) : null}
@@ -664,20 +718,33 @@ function Asked({ children }: { children: string }) {
   )
 }
 
+const isDone = (offer: ChatParts['offers'][number]) =>
+  offer.kind === 'request'
+    ? offer.request !== null
+    : offer.kind === 'web'
+      ? offer.done
+      : offer.change !== null || offer.job !== null
+
 /** A question with its answer, or as much of the answer as there is. */
 function Exchange({
   env,
   ask,
   kept,
   refused,
+  away,
   onDone,
+  onPickUp,
 }: {
   env: Env
   ask: Ask
   kept: Kept | null
   /** The number of an offer that phlo would not go on from. */
   refused: number | null
+  /** phlo starts again while it answers this. */
+  away: boolean
   onDone: (done: Done) => void
+  /** Goes on from it, when a restart cut it off and nothing came after it. */
+  onPickUp?: () => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
   const { steps, queries, offers, pages, sources, tables } = parts.success
@@ -745,37 +812,92 @@ function Exchange({
             <QueryBlock key={index} env={env} {...query} />
           ))}
           {/* Not before it is all there, because an answer can still change its offer. */}
-          {working
-            ? null
-            : offers.map((offer, number) => (
-                <OfferCard
-                  key={number}
-                  env={env}
-                  ask={ask.id}
-                  number={number}
-                  offer={offer}
-                  refused={number === refused}
-                  onOver={() => {
-                    // Whoever stopped it does not want it to go on by itself.
-                    if (ask.state !== 'stopped') onDone({ ask: ask.id, number })
-                  }}
-                />
-              ))}
+          {working ? null : (
+            <Offers
+              env={env}
+              ask={ask}
+              offers={offers}
+              refused={refused}
+              onDone={onDone}
+            />
+          )}
           {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
-          {working ? (
-            <Said className="flex items-center gap-2">
-              <span className="size-1.5 animate-pulse rounded-full bg-link" />
-              {ask.doing ?? 'Thinking'}…
-            </Said>
-          ) : ask.state === 'stopped' ? (
-            <Said>You stopped it.</Said>
-          ) : ask.state === 'failed' ? (
-            <Notice tone="bad">{ask.why}</Notice>
-          ) : null}
+          <HowItIs ask={ask} away={away} onPickUp={onPickUp} />
         </MessageContent>
       </Message>
     </>
   )
+}
+
+/** What an answer offers to do, each with its button. */
+function Offers({
+  env,
+  ask,
+  offers,
+  refused,
+  onDone,
+}: {
+  env: Env
+  ask: Ask
+  offers: ChatParts['offers']
+  refused: number | null
+  onDone: (done: Done) => void
+}) {
+  const cut = ask.state === 'cut_off'
+  return offers.map((offer, number) =>
+    // The next answer offers again what nobody could press yet.
+    cut && !isDone(offer) ? null : (
+      <OfferCard
+        key={number}
+        env={env}
+        ask={ask.id}
+        number={number}
+        offer={offer}
+        refused={number === refused}
+        onOver={(request) => {
+          // Whoever stopped it does not want it to go on by itself.
+          if (ask.state === 'stopped') return
+          // The answer after a restart waits for what this one did by itself.
+          const alone = request?.ahead || request?.by_itself
+          if (cut && (!request || alone)) return
+          onDone({ ask: ask.id, number })
+        }}
+      />
+    ),
+  )
+}
+
+/** What an answer is doing, or how it ended when that was not with an answer. */
+function HowItIs({
+  ask,
+  away,
+  onPickUp,
+}: {
+  ask: Ask
+  away: boolean
+  onPickUp?: () => void
+}) {
+  if (ask.state === 'working')
+    return away ? (
+      <Restarting />
+    ) : (
+      <Said className="flex items-center gap-2">
+        <span className="size-1.5 animate-pulse rounded-full bg-link" />
+        {ask.doing ?? 'Thinking'}…
+      </Said>
+    )
+  if (ask.state === 'stopped') return <Said>You stopped it.</Said>
+  if (ask.state === 'failed') return <Notice tone="bad">{ask.why}</Notice>
+  if (ask.state === 'cut_off' && onPickUp)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Said>phlo started again before this was finished.</Said>
+        <Button size="sm" variant="outline" onClick={onPickUp}>
+          Go on
+        </Button>
+      </div>
+    )
+  return null
 }
 
 /** The pages on the web that an answer is from, for whoever wants to check it. */
