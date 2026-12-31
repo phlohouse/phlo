@@ -1,14 +1,14 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "requests>=2.32.5",
+    "requests>=2.34.2",
 ]
 description = "The Apache Polaris catalogue for phlo"
 name = "phlo-polaris"
@@ -35,10 +35,10 @@ polaris = "phlo_polaris.plugin:PolarisServicePlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pyarrow>=19.0.0",
+    "pyarrow>=27.0.0",
     "pyiceberg[sql-sqlite]>=0.12,<0.13",
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 iceberg = ["phlo-iceberg>=0.14.0"]
 postgres = ["phlo-postgres>=0.19.0,<0.20"]

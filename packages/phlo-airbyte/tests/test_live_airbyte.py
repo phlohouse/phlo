@@ -170,7 +170,7 @@ def _lake_address(project: LiveProject, service: str, network: str) -> str:
         "--rm",
         "-i",
         "--restart=Never",
-        "--image=busybox:1.36",
+        "--image=busybox:1.38",
         "--",
         "nslookup",
         service,

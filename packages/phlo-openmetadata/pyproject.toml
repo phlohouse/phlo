@@ -1,14 +1,14 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "requests>=2.32.5",
+    "requests>=2.34.2",
 ]
 description = "OpenMetadata integration for phlo"
 name = "phlo-openmetadata"
@@ -39,8 +39,8 @@ openmetadata = "phlo_openmetadata.upgrade_adoptions:DATA_ADOPTIONS"
 [project.optional-dependencies]
 dbt = ["phlo-dbt>=0.1.0"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 lineage = ["phlo-lineage>=0.1.0"]
 nessie = ["phlo-nessie>=0.1.0"]

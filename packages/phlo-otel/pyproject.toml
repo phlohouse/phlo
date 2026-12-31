@@ -1,16 +1,16 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "opentelemetry-api>=1.46.0",
-    "opentelemetry-sdk>=1.46.0",
-    "opentelemetry-exporter-otlp-proto-grpc>=1.46.0",
+    "opentelemetry-api>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.46.2",
 ]
 description = "OpenTelemetry traces and metrics for phlo"
 name = "phlo-otel"
@@ -28,8 +28,8 @@ otel = "phlo_otel.hooks_plugin:OtelHookPlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

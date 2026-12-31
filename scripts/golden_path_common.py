@@ -133,7 +133,7 @@ def verify_bind_mount_visibility(path: Path) -> tuple[bool, str]:
                 f"{target_path}:/mnt:ro",
                 # Fully qualified: Podman refuses unqualified short names
                 # unless the host configures a search registry.
-                "docker.io/library/alpine:3.24.1",
+                "docker.io/library/alpine:3.25.1",
                 "sh",
                 "-lc",
                 f"test -f /mnt/{marker}",

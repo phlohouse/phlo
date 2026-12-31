@@ -2,7 +2,7 @@
 build-backend = "build_backend"
 backend-path = ["."]
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
@@ -28,8 +28,8 @@ observatory = "phlo_observatory.plugin:ObservatoryServicePlugin"
 [project.optional-dependencies]
 native = ["nodejs-wheel-binaries>=24.19,<25"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 postgres = ["phlo-postgres>=0.1.0"]
 

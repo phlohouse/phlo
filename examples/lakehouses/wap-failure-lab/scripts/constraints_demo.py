@@ -64,7 +64,7 @@ def ready(url: str, *, trino: bool = False) -> None:
 def lakehouse(stack: ExitStack, directory: Path) -> tuple[TrinoResource, str]:
     network = stack.enter_context(Network())
     nessie = stack.enter_context(
-        DockerContainer("ghcr.io/projectnessie/nessie:0.108.3")
+        DockerContainer("ghcr.io/projectnessie/nessie:0.110.2")
         .with_network(network)
         .with_network_aliases("nessie")
         .with_env("NESSIE_VERSION_STORE_TYPE", "IN_MEMORY")

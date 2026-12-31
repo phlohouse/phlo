@@ -1,18 +1,18 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
-    "wheel",
+    "setuptools>=84.2.1",
+    "wheel>=0.48.0",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "duckdb>=1.4.0,<3",
-    "fsspec>=2024.6.0",
-    "pandas>=2.0.0",
-    "pyarrow>=14.0.0",
-    "sqlglot>=30.2.1,<31",
+    "duckdb>=2.0.1,<3",
+    "fsspec>=2026.9.0",
+    "pandas>=3.1.2",
+    "pyarrow>=27.0.0",
+    "sqlglot>=30.41.0,<31",
 ]
 description = "DuckDB for phlo: queries run in the same process, on the project's tables"
 name = "phlo-duckdb"
@@ -34,8 +34,8 @@ duckdb = "phlo_duckdb.plugin:DuckDBResourceProvider"
 [project.optional-dependencies]
 dbt = ["dbt-duckdb>=1.12,<1.13"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

@@ -23,7 +23,7 @@ Part of the `api` profile.
 | Variable              | Default                    | Description             |
 | --------------------- | -------------------------- | ----------------------- |
 | `HASURA_PORT`         | `8082`                     | Hasura API port |
-| `HASURA_IMAGE`        | `hasura/graphql-engine:v2.49.5@sha256:...` | Complete immutable Hasura image reference |
+| `HASURA_IMAGE`        | `hasura/graphql-engine:v2.51.11@sha256:...` | Complete immutable Hasura image reference |
 | `HASURA_ADMIN_SECRET` | auto-generated | Admin secret            |
 
 ## Auto-Configuration

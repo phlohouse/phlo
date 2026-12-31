@@ -53,7 +53,7 @@ BIGQUERY_IMAGE = (
     "f4e428d265a93dc5ce36c294e1c584c7c9b384117d47ab8ddbb63d8d50b7f393"
 )
 #: What the front image installs: fakesnow, and the Thrift types for Databricks.
-FRONT_PACKAGES = ("fakesnow[server]==0.14.1", "databricks-sql-connector==4.11.0")
+FRONT_PACKAGES = ("fakesnow[server]==0.15.1", "databricks-sql-connector==4.11.0")
 
 HOSTS = {
     "snowflake": (f"{SNOWFLAKE_ACCOUNT}.snowflakecomputing.com",),

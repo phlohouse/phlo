@@ -159,7 +159,7 @@ def test_generated_preview_reads_denies_writes_and_recovers_evidence(
             == 0
         )
         with (
-            DockerContainer("ghcr.io/projectnessie/nessie:0.108.3")
+            DockerContainer("ghcr.io/projectnessie/nessie:0.110.2")
             .with_network(network)
             .with_network_aliases("nessie")
             .with_env("NESSIE_VERSION_STORE_TYPE", "IN_MEMORY")

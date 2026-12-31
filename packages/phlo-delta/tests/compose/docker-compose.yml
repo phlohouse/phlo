@@ -29,7 +29,7 @@ services:
       "
 
   trino:
-    image: trinodb/trino:477
+    image: trinodb/trino:484
     depends_on:
       minio:
         condition: service_healthy

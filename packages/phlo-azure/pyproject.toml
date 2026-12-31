@@ -1,12 +1,12 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41", "azure-storage-blob>=12.31"]
+dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41.0", "azure-storage-blob>=12.31.1"]
 description = "Azure Storage as a phlo project's object store"
 name = "phlo-azure"
 license = "AGPL-3.0-or-later"

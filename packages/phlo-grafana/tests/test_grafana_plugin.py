@@ -32,8 +32,8 @@ def test_grafana_uses_pinned_upstream_image():
     service_def = GrafanaServicePlugin().service_definition
 
     assert service_def["image"] == (
-        "grafana/grafana:13.1.1@"
-        "sha256:7cb8c64c4d57a57e734073f3cc94620adb24a0acb929bd80ba9f14017e3a975b"
+        "grafana/grafana:13.4.1@"
+        "sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7"
     )
     assert "build" not in service_def
     assert all(file["dest"] != "grafana/Dockerfile" for file in service_def["files"])

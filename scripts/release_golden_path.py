@@ -1437,7 +1437,7 @@ def remove_tree(path: Path) -> None:
                 "--rm",
                 "--volume",
                 f"{path}:/cleanup",
-                "alpine:3.24.1",
+                "alpine:3.25.1",
                 "sh",
                 "-c",
                 "rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*",

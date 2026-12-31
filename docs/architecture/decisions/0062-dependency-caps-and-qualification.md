@@ -48,7 +48,7 @@ history and Polaris compare-and-swap files.
    that reproduces each failure, and the evidence for upgrades that were made.
 4. **Bound unqualified majors on shared paths.** Shared provider paths declare an
    upper bound below the next major they have not qualified, for example
-   `pyarrow>=26.0.0,<27` for ingestion, Iceberg and the test harness. Orchestration
+   `pyarrow>=27.0.0,<28` for ingestion, Iceberg and the test harness. Orchestration
    and transformation dependencies follow the same pattern (`dagster>=1.13,<1.14`,
    `dbt-duckdb>=1.9,<1.12`).
 

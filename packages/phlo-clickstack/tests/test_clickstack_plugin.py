@@ -87,8 +87,8 @@ def test_clickstack_uses_pinned_upstream_image() -> None:
     definition = ClickStackServicePlugin().service_definition
 
     assert definition["image"] == (
-        "docker.io/hyperdx/hyperdx-all-in-one:2.31.0@"
-        "sha256:b01cc48cb5aaf30d630865a88217c826ab86fb9828374201f6cd7c539d5beed1"
+        "docker.io/hyperdx/hyperdx-all-in-one:2.49.0@"
+        "sha256:7a0bb90ed3051bf59f8d87bb0b717ad1b6b93f7584ff6ccb89e656de215d6946"
     )
     assert "build" not in definition
     assert "CLICKSTACK_IMAGE" not in definition["env_vars"]

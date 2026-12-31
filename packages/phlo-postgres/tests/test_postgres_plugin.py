@@ -37,8 +37,8 @@ def test_postgres_service_uses_pinned_upstream_image() -> None:
     service_definition = PostgresServicePlugin().service_definition
 
     assert service_definition["image"] == (
-        "postgres:18.4-alpine3.24@"
-        "sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"
+        "postgres:18.7-alpine3.25@"
+        "sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"
     )
     assert "build" not in service_definition
 
@@ -91,8 +91,8 @@ def test_postgres_exporter_uses_pinned_upstream_image() -> None:
     service_definition = PostgresExporterServicePlugin().service_definition
 
     assert service_definition["image"] == (
-        "quay.io/prometheuscommunity/postgres-exporter:v0.20.1@"
-        "sha256:ac5ec343104fae0e2d84a27bb8d69b38430a11910c5382cad85d478d2bab713e"
+        "quay.io/prometheuscommunity/postgres-exporter:v0.21.1@"
+        "sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615"
     )
     assert "build" not in service_definition
 

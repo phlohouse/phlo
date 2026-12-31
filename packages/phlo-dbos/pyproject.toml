@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
@@ -9,7 +9,7 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "dbos>=3.9.0,<4",
-    "sqlalchemy>=2.0.38",
+    "sqlalchemy>=2.1.10",
 ]
 description = "DBOS orchestrator for phlo: durable runs, schedules and recovery without a server or Docker"
 name = "phlo-dbos"
@@ -36,8 +36,8 @@ dbos-worker = "phlo_dbos.plugin:DbosWorkerServicePlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 

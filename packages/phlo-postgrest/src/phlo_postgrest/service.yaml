@@ -18,7 +18,7 @@ tool:
   keeps: The copies stay in PostgreSQL.
   guide: https://phlohouse.com/docs/guides/expose-data#publish-tables-to-postgres
 
-image: postgrest/postgrest:v14.15@sha256:2f8e7b656f09db697a8875177694b417b35cb76c21370de07fc54e711e902326
+image: postgrest/postgrest:v18.0@sha256:69ce4e101755c94fd8381ba9a1fc69793a1853fb53dc3482a0771da98205dcaa
 
 depends_on:
   - postgres

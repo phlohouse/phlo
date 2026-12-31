@@ -1,16 +1,16 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "google-cloud-bigquery>=3.30",
-    "sqlalchemy-bigquery>=1.12",
-    "sqlalchemy>=2.0",
+    "google-cloud-bigquery>=3.47.2",
+    "sqlalchemy-bigquery>=1.19.0",
+    "sqlalchemy>=2.1.10",
 ]
 description = "BigQuery as a warehouse phlo pipelines read from and write to"
 name = "phlo-bigquery"
@@ -28,8 +28,8 @@ bigquery = "phlo_bigquery.plugin:BigQueryResourceProvider"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

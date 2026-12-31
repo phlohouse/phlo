@@ -31,7 +31,7 @@ from uuid import uuid4
 
 POSTGRES_IMAGE = "postgres:18-alpine"
 MINIO_IMAGE = "ghcr.io/phlohouse/phlo-minio:0.17.7"
-NESSIE_IMAGE = "ghcr.io/projectnessie/nessie:0.108.3"
+NESSIE_IMAGE = "ghcr.io/projectnessie/nessie:0.110.2"
 MC_IMAGE = MINIO_IMAGE
 HELPER_IMAGE = "python@sha256:2f17fc044b579bab302c2e8054d3a686e2cb9a83de48e70534b94cd8ebbe06a9"
 #: The Python in that image, for which its libraries are installed.
