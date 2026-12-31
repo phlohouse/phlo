@@ -207,6 +207,13 @@ _SECRET_KEY = Annotated[
 ]
 
 
+class AnUpkeepTime(_Details):
+    """One of phlo's own jobs, and when it runs. Without a time it does not."""
+
+    job: str = Field(pattern=r"^[a-z][a-z_]{0,31}$")
+    cron: str | None = Field(default=None, max_length=100, pattern=r"^[^-]")
+
+
 class ABucket(_Details):
     """Where a copy of every backup goes."""
 
@@ -871,6 +878,13 @@ KINDS: dict[str, HostJobKind] = {
             stops=True,
         ),
         HostJobKind(
+            name="backups.run",
+            title="Make the scheduled backup",
+            details=Nothing,
+            command=lambda _details: Command(["backup", "run", "--json"]),
+            stops=True,
+        ),
+        HostJobKind(
             name="backups.check",
             title="Check a backup",
             details=ABackup,
@@ -1171,6 +1185,24 @@ KINDS: dict[str, HostJobKind] = {
             command=lambda _details: Command(["upgrade", "status", "--json"]),
             alone=False,
             looks=True,
+        ),
+        HostJobKind(
+            name="upkeep.set",
+            title="Change when phlo does its own jobs",
+            details=AnUpkeepTime,
+            command=lambda details: Command(
+                ["upkeep", "set", details.job]
+                + (["--at", details.cron] if details.cron else ["--off"])
+                + ["--json"]
+            ),
+        ),
+        HostJobKind(
+            name="upgrades.check",
+            title="Look for a phlo update",
+            details=Nothing,
+            command=lambda _details: Command(["upgrade", "check", "--json"]),
+            alone=False,
+            tells=True,
         ),
         HostJobKind(
             name="upgrades.plan",

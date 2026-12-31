@@ -32,7 +32,6 @@ const backupsSchema = lookSchema(
     schedule: z.object({
       state: z.enum(['off', 'ok', 'failed', 'never_run', 'missed']),
       schedule: z.string().optional(),
-      // By the clock of the lakehouse's computer, so without a time zone.
       next_run: z.string().optional(),
       last_run: z
         .object({
@@ -40,9 +39,7 @@ const backupsSchema = lookSchema(
           error: z.string().nullable(),
         })
         .optional(),
-      // Whether this computer makes them. Another copy of the project may do it instead.
-      installed: z.boolean(),
-      // Why this computer cannot start anything at a set time.
+      // Why phlo cannot do anything by itself here.
       why_not: z.string().nullable(),
       problem: z.string().optional(),
     }),

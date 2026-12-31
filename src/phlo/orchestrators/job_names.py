@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from phlo.backup.cron import in_words
 from phlo.capabilities.orchestrator_reads import OrchestratorAsset
+from phlo.cron import in_words
 
 #: The job that builds whichever tables it is asked for.
 SELECTED_TABLES = "Selected tables"

@@ -95,7 +95,7 @@ def next_scheduled_run(
     project: Project, keys: Sequence[str], settings: DbosSettings, now: datetime
 ) -> datetime | None:
     """When a schedule nobody stopped next builds one of ``keys``; None when none does."""
-    from phlo.backup import cron
+    from phlo import cron
     from phlo.config.project import project_timezone
 
     from phlo_dbos import engine

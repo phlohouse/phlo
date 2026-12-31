@@ -125,7 +125,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr("phlo.hosting.settings.known_hosts", lambda: {"test": machine_here})
     monkeypatch.setattr("phlo.cli.commands.host._KNOWN_SECONDS", 0)
     monkeypatch.setattr("phlo.cli.commands.host._tell_times", lambda _project: None)
-    monkeypatch.setattr("phlo.backup.schedule.remove", lambda _root: True)
+    monkeypatch.setattr("phlo.backup.schedule.end", lambda _root: None)
     monkeypatch.chdir(root)
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(root))
     clear_config_cache()
@@ -190,6 +190,9 @@ def test_add_shows_the_price_and_makes_nothing_without_a_yes(world) -> None:
 
 
 def test_add_writes_the_machine_down_and_enables_what_runs_the_schedules(world) -> None:
+    with (world.root / "phlo.yaml").open("a") as settings:
+        settings.write("backup: {schedule: 0 2 * * *}\n")
+    clear_config_cache()
     result = phlo("host", "add", "test", "--region", "fra", "--yes")
     assert result.exit_code == 0, result.output
     assert "the machine makes the scheduled ones now" in result.output
@@ -436,19 +439,18 @@ def test_a_backup_schedule_is_only_written_down(on_host, monkeypatch) -> None:
     """The machine follows the setting. This computer's tables are not the live ones."""
 
     def install(*_arguments: object, **_options: object) -> None:
-        raise AssertionError("installed here")
+        raise AssertionError("made here")
 
-    monkeypatch.setattr("phlo.backup.schedule.install", install)
+    monkeypatch.setattr("phlo.backup.schedule.begin", install)
     result = phlo("backup", "schedule", "enable", "--cron", "0 3 * * *")
     assert result.exit_code == 0, result.output
     assert "the machine shop-1" in result.output and "phlo deploy HEAD" in result.output
     clear_config_cache()
     assert load_project_model(on_host.root).backup.schedule == "0 3 * * *"
     said = json.loads(phlo("backup", "schedule", "status", "--json").stdout)["data"]
-    assert said["scheduler"] == "the machine shop-1" and "problem" not in said
+    assert said["by"] == "the machine shop-1" and "problem" not in said
     off = phlo("backup", "schedule", "disable")
     assert "✓ The backup schedule is off" in off.output and "phlo deploy HEAD" in off.output
-    monkeypatch.setattr("phlo.backup.schedule.remove", lambda _root: False)
     phlo("backup", "schedule", "enable", "--cron", "0 3 * * *")
     said = json.loads(phlo("backup", "schedule", "disable", "--json").stdout)["data"]
     assert said["removed"] is True

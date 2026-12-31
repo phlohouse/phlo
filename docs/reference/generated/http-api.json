@@ -4,7 +4,7 @@
     "title": "phlo API",
     "version": "0.1.0"
   },
-  "endpoint_count": 378,
+  "endpoint_count": 379,
   "endpoints": [
     {
       "deprecated": false,
@@ -3788,6 +3788,17 @@
       "summary": "V1 Turned Off Save",
       "tags": [
         "v1 descriptions"
+      ]
+    },
+    {
+      "deprecated": false,
+      "description": "What phlo does by itself: when each job runs, how it went, and whether phlo has an update.",
+      "method": "GET",
+      "operation_id": "v1_upkeep_api_v1_upkeep_get",
+      "path": "/api/v1/upkeep",
+      "summary": "V1 Upkeep",
+      "tags": [
+        "v1 upkeep"
       ]
     },
     {

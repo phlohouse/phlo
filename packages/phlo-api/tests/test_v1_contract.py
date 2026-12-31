@@ -271,6 +271,7 @@ def test_documented_route_decisions_partition_the_mounted_inventory() -> None:
         "/api/v1/host-jobs/{job_id}",
         "/api/v1/host-jobs/{job_id}/stop",
         "/api/v1/host-looks/{kind}",
+        "/api/v1/upkeep",
         "/api/v1/host-terminals",
         "/api/v1/host-terminals/{terminal_id}",
         "/api/v1/host-terminals/{terminal_id}/input",

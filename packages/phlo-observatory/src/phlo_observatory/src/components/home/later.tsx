@@ -3,7 +3,9 @@ import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { getBackups } from '@/lib/data/api/backups'
 import { getAlerts } from '@/lib/data/api/host'
+import { getUpkeep } from '@/lib/data/api/upkeep'
 import { remember, useRemembered } from '@/lib/remembered'
+import { troubled, updateWords } from '@/lib/upkeep'
 import { useRead } from '@/lib/use-read'
 import { are, counted } from '@/lib/words'
 import { TableListButton } from '@/components/activity/table-list'
@@ -14,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Line, Lines, ListStrip } from '@/components/ui/split'
 import type { Activity } from '@/lib/data/api/activity'
 import type { Env } from '@/lib/data/types'
+import type { Upkeep } from '@/lib/data/api/upkeep'
 import type { HomeView } from '@/lib/home'
 
 const showsHelper = (env: Env) => `phlo:offer-assistant:${env}`
@@ -76,6 +79,32 @@ function tablesToSee(
   ]
 }
 
+/** What phlo found or could not do by itself. */
+const ofUpkeep = (env: Env, upkeep: Upkeep): Array<Item> => [
+  ...troubled(upkeep).map(({ name, title }) => ({
+    id: name,
+    says: `${title}: it did not work the last time`,
+    does: (
+      <Link to="/upkeep" search={{ env, pick: name }}>
+        See why
+      </Link>
+    ),
+  })),
+  ...(upkeep.update
+    ? [
+        {
+          id: 'update',
+          says: updateWords(upkeep.update),
+          does: (
+            <Link to="/upgrades" search={{ env }}>
+              See what it brings
+            </Link>
+          ),
+        },
+      ]
+    : []),
+]
+
 /** Whether nobody is told of trouble, and whether nothing is kept for when it is too late. */
 function useUnguarded(env: Env) {
   // Only an admin gets an answer, and an unread one is no reason to suggest anything.
@@ -85,7 +114,11 @@ function useUnguarded(env: Env) {
   const backups = useRead(['home-backups', env], () =>
     getBackups({ data: { env } }),
   ).value?.result
+  const upkeep = useRead(['home-upkeep', env], () =>
+    getUpkeep({ data: { env } }),
+  ).value
   return {
+    upkeep,
     admin: alerts !== null,
     quiet: alerts?.on === false,
     unsaved: backups?.backups.length === 0 && backups.schedule.state === 'off',
@@ -107,7 +140,7 @@ export function Later({
   helperRuns: boolean
 }) {
   const [asking, setAsking] = React.useState(false)
-  const { admin, quiet, unsaved } = useUnguarded(env)
+  const { admin, quiet, unsaved, upkeep } = useUnguarded(env)
   const { state: helper } = useAssistant()
   const offered = useRemembered(showsHelper(env), (kept) => kept !== false)
   const items = tablesToSee(env, view, tables, domains)
@@ -156,6 +189,7 @@ export function Later({
         </Button>
       ),
     })
+  if (upkeep && !domains) items.unshift(...ofUpkeep(env, upkeep))
   return (
     <>
       {items.length ? (

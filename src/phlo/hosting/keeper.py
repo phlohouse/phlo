@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.hosts import HostError, HostPlan, ProjectHost
 from phlo.capabilities.interfaces import (
     Activity,

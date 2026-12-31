@@ -359,11 +359,19 @@ How programs outside the stack reach it. `uv run phlo connect` prints the addres
 | `catalog` | `false` | Runs a read-only Iceberg catalogue for query engines outside the stack. |
 | `host` | `localhost` | The host name that those programs should use. |
 
+### `upkeep`
+
+When phlo does [small jobs of its own](../guides/upkeep.md). `uv run phlo upkeep set` writes these keys. The time for backups is [`backup.schedule`](#backup).
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `updates` | `0 7 * * *` | When to look for a newer phlo, as a five-field cron expression in the project's `timezone`. `never` turns it off. |
+
 ### `backup`
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `schedule` | none | When to back up, as a five-field cron expression in this computer's time. `uv run phlo backup schedule enable` sets it and starts it. |
+| `schedule` | none | When to back up, as a five-field cron expression in the project's `timezone`. phlo's helper makes the backup. `uv run phlo backup schedule enable` sets it. |
 | `online` | `false` | Backs up without stopping the services that allow it. |
 | `pitr` | `false` | Keeps PostgreSQL's log of changes, so that you can restore to a moment in time. |
 | `retention` | none | Which backups to keep. Without it, none is ever deleted. |

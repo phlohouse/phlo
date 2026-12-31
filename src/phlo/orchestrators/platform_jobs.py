@@ -7,7 +7,7 @@ from collections.abc import Callable, Collection, Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.alerts import AlertEvent
 from phlo.capabilities.specs import AssetSpec
 from phlo.config.project import load_schedules_config, project_timezone

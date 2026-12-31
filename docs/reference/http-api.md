@@ -16,7 +16,7 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 - `http://localhost:4000/docs` shows the parameters and answers of each one, and lets you try it.
 - The API is alpha: it can still change between releases. The [stability policy](stability-policy.md) has the rules.
 
-## Endpoints (378)
+## Endpoints (379)
 
 ### action-availability
 
@@ -724,6 +724,12 @@ curl 'http://localhost:4000/api/v1/tables?env=dev'
 | Request | What it does |
 | --- | --- |
 | `POST /api/v1/turned-off` | Turn assets or a whole job off, so that nothing runs them, or on again. |
+
+### upkeep
+
+| Request | What it does |
+| --- | --- |
+| `GET /api/v1/upkeep` | What phlo does by itself: when each job runs, how it went, and whether phlo has an update. |
 
 ### uploads
 

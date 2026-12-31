@@ -411,6 +411,40 @@ def rollback_cmd(token: str, confirm: str, output_json: bool = False) -> None:
     show.done(f"Rolled back to phlo {plan.from_version}", [("Services", journal.left_down())])
 
 
+@upgrade_group.command("check", cls=PhloCommand)
+@json_option
+@show.while_working(lambda **_: "Looking for a newer phlo")
+def check_cmd(output_json: bool) -> None:
+    """Say whether there is a newer phlo for this project. It changes nothing.
+
+    phlo looks by itself once a day too: `phlo upkeep` shows when.
+
+    Examples:
+        phlo upgrade check
+    """
+    from phlo.upgrade.check import look_for_newer
+    from phlo.upgrade.engine import UpgradeError
+    from phlo.upgrade.overview import note_newest
+
+    root = Path.cwd()
+    try:
+        found = look_for_newer(root)
+    except UpgradeError as exc:
+        _fail(exc, output_json)
+        return
+    note_newest(root, found["newest"])
+    if output_json:
+        _emit(found, "ready" if found["newer"] else "up_to_date")
+    elif found["newer"]:
+        show.done(
+            f"There is a newer phlo: {found['newest']}",
+            [("You have", found["now"])],
+            next=[("phlo upgrade plan", "see what it changes")],
+        )
+    else:
+        show.done(f"phlo {found['now']} is the newest that this project accepts")
+
+
 @upgrade_group.command("packages", cls=PhloCommand)
 @click.argument("token", required=False)
 @json_option

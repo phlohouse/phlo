@@ -12,7 +12,7 @@ from dataclasses import replace
 from datetime import datetime, timedelta, tzinfo
 from typing import Literal
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.specs import NO_SCHEDULE, AssetSpec, PartitionSpec
 from phlo.config.env import resolve_project_root
 from phlo.config.project import load_schedules_config, project_timezone

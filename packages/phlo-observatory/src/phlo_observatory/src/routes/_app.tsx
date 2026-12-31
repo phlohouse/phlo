@@ -203,14 +203,14 @@ function Frame({
   tools: Array<WebPage>
 }) {
   const { away } = Route.useRouteContext()
-  const { activity, services, health, asked, me, panelErrors } =
+  const { activity, services, health, asked, upkeep, me, panelErrors } =
     Route.useLoaderData()
   const apiUnavailable = useRouterState({
     select: (s) => s.matches.some((match) => match.status === 'error'),
   })
   const badges = apiUnavailable
     ? {}
-    : navBadges(activity, services, health, asked)
+    : navBadges(activity, services, health, asked, upkeep)
   return (
     <div className="flex h-dvh overflow-hidden bg-background">
       <a

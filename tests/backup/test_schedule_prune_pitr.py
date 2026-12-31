@@ -21,7 +21,8 @@ import pytest
 from click.testing import CliRunner
 from pydantic import ValidationError
 
-from phlo.backup import capabilities, cron, pitr, prune, recovery, schedule, volumes
+from phlo import cron
+from phlo.backup import capabilities, pitr, prune, recovery, schedule, volumes
 from phlo.backup.stack import Mount, ServiceSpec, StackModel, parse_model
 from phlo.cli.commands.backup import backup_group
 from phlo.config_schema import BackupConfig, BackupRetentionConfig
@@ -32,7 +33,7 @@ from phlo.plugins.discovery.services import ServiceDefinition
 
 
 def _wall(*parts: int) -> datetime:
-    """A naive wall-clock time: cron schedules are in host local time."""
+    """A naive wall-clock time: what a cron schedule is worked out on."""
     return datetime(*parts, tzinfo=UTC).replace(tzinfo=None)
 
 
@@ -296,142 +297,84 @@ def test_a_linked_set_that_is_damaged_ends_the_pruning(tmp_path: Path) -> None:
     assert (sets / whole).is_dir()
 
 
-def test_a_schedule_is_refused_when_its_runs_could_not_open_the_secrets(tmp_path: Path) -> None:
+def test_what_a_backup_lacks_after_a_restart(tmp_path: Path) -> None:
     (tmp_path / "phlo.yaml").write_text(
         "name: shop\nbackup:\n  remote: {endpoint: 'https://s3.example.com', bucket: b}\n"
     )
     env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}
     keys = {"BACKUP_REMOTE_ACCESS_KEY": "a", "BACKUP_REMOTE_SECRET_KEY": "b"}
 
-    with pytest.raises(schedule.ScheduleError, match="BACKUP_REMOTE_ACCESS_KEY"):
-        schedule.check_environment(tmp_path, {**env, **keys})
+    missing = schedule.lacks_after_restart(tmp_path, {**env, **keys})
+    assert missing and "BACKUP_REMOTE_ACCESS_KEY" in missing
 
     (tmp_path / ".phlo" / "secrets").mkdir(parents=True)
     (tmp_path / ".phlo" / "secrets" / ".env").write_text(
         "".join(f"{name}={value}\n" for name, value in keys.items())
     )
-    schedule.check_environment(tmp_path, env)
+    assert schedule.lacks_after_restart(tmp_path, env) is None
 
 
 # -- schedule ------------------------------------------------------------------------
 
 
-class _Crontab:
-    def __init__(self, lines: list[str] | None = None, missing: bool = False) -> None:
-        self.text = "\n".join(lines or [])
-        self.missing = missing
+def test_beginning_and_ending_the_schedule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    started, entries = [], {"backup-schedule"}
+    monkeypatch.setattr(schedule, "ensure_running", started.append)
+    monkeypatch.setattr(schedule, "lacks_after_restart", lambda _root: None)
+    monkeypatch.setattr(schedule.boot, "remove", lambda _root, one: entries.discard(one.name))
+    monkeypatch.setattr(schedule.boot, "install", lambda _root, one: entries.add(one.name))
 
-    def __call__(self, args, **kwargs) -> subprocess.CompletedProcess[str]:
-        if args == ["crontab", "-l"]:
-            if self.missing:
-                return subprocess.CompletedProcess(args, 1, "", "no crontab for user\n")
-            return subprocess.CompletedProcess(args, 0, self.text + "\n", "")
-        if args == ["crontab", "-"]:
-            self.text = kwargs["input"].rstrip("\n")
-            self.missing = False
-            return subprocess.CompletedProcess(args, 0, "", "")
-        raise AssertionError(args)
+    assert schedule.begin(tmp_path) is None
+    # The line that made the backups before is gone, so that they are not made twice.
+    assert (started, entries) == ([tmp_path], {"helper-at-boot"})
+    schedule.end(tmp_path)
+    assert entries == set()
 
 
-def test_install_replaces_only_this_projects_line(tmp_path: Path) -> None:
-    other = "0 1 * * * echo other"
-    table = _Crontab(missing=True)
-    schedule.install(tmp_path, "0 2 * * *", run=table, windows=False)
-    table.text = other + "\n" + table.text
-    entry = schedule.install(tmp_path, "@hourly", run=table, windows=False)
-    lines = table.text.splitlines()
-    assert lines[0] == other
-    assert len(lines) == 2 and lines[1] == entry.entry
-    assert lines[1].startswith("0 * * * * cd ")
-    assert (
-        schedule.installed_expression(schedule.installed(tmp_path, run=table, windows=False).entry)
-        == "0 * * * *"
-    )
-    assert schedule.remove(tmp_path, run=table, windows=False) is True
-    assert table.text == other
-    assert schedule.remove(tmp_path, run=table, windows=False) is False
+def test_what_a_restart_would_end_is_said(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_cron(*_: Any) -> None:
+        raise schedule.boot.NoCronError("this computer has no cron")
+
+    monkeypatch.setattr(schedule, "ensure_running", lambda _root: True)
+    monkeypatch.setattr(schedule.boot, "remove", lambda *_: False)
+    monkeypatch.setattr(schedule.boot, "install", lambda *_: None)
+    monkeypatch.setattr(schedule, "lacks_after_restart", lambda _root: "KEY is not set")
+    assert "KEY is not set" in (schedule.begin(tmp_path) or "")
+    monkeypatch.setattr(schedule.boot, "install", no_cron)
+    assert "start phlo by hand: this computer has no cron" in (schedule.begin(tmp_path) or "")
 
 
-def test_a_crontab_that_cannot_be_read_is_not_replaced(tmp_path: Path) -> None:
-    def refused(args, **_: Any) -> subprocess.CompletedProcess[str]:
-        assert args == ["crontab", "-l"], "the user's other jobs would be lost"
-        return subprocess.CompletedProcess(args, 1, "", "user is not allowed to use cron\n")
-
-    with pytest.raises(schedule.ScheduleError, match="not allowed to use cron"):
-        schedule.install(tmp_path, "0 2 * * *", run=refused, windows=False)
-
-
-def test_schedule_that_cannot_run_is_not_recorded(
+def test_no_schedule_where_phlo_does_nothing_by_itself(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = "name: shop\n"
+    settings = "name: shop\nhelper: false\n"
     (tmp_path / "phlo.yaml").write_text(settings, encoding="utf-8")
     monkeypatch.chdir(tmp_path)
-
-    def no_crontab(*_: Any, **__: Any) -> None:
-        raise schedule.ScheduleError("crontab is not installed")
-
-    monkeypatch.setattr(schedule, "install", no_crontab)
 
     result = CliRunner().invoke(backup_group, ["schedule", "enable"])
 
     assert result.exit_code != 0
-    assert "crontab is not installed" in result.output
+    assert "phlo backup run" in result.output
     assert (tmp_path / "phlo.yaml").read_text(encoding="utf-8") == settings
-
-
-def test_cron_line_escapes_percent_and_passes_engine_environment(tmp_path: Path) -> None:
-    project = tmp_path / "50%"
-    project.mkdir()
-    line = schedule.cron_line(
-        project,
-        "0 2 * * *",
-        {"PATH": "/opt/homebrew/bin:/usr/bin", "DOCKER_HOST": "unix:///x.sock", "HOME": "/h"},
-    )
-    assert "50\\%" in line and "50%" not in line.replace("50\\%", "")
-    assert "PATH=/opt/homebrew/bin:/usr/bin" in line
-    assert "DOCKER_HOST=unix:///x.sock" in line
-    assert "HOME=" not in line
-    assert "-m phlo backup run" in line
-
-
-@pytest.mark.parametrize(
-    ("expression", "tail"),
-    [
-        ("0 2 * * *", ["/SC", "DAILY", "/ST", "02:00"]),
-        ("*/15 * * * *", ["/SC", "MINUTE", "/MO", "15"]),
-        ("5 */6 * * *", ["/SC", "HOURLY", "/MO", "6", "/ST", "00:05"]),
-        ("30 3 * * 1,3", ["/SC", "WEEKLY", "/D", "MON,WED", "/ST", "03:30"]),
-    ],
-)
-def test_task_scheduler_arguments(tmp_path: Path, expression: str, tail: list[str]) -> None:
-    args = schedule.schtasks_args(tmp_path, expression)
-    assert args[:3] == ["schtasks", "/Create", "/F"]
-    assert args[-len(tail) :] == tail
-
-
-def test_task_scheduler_refuses_what_it_cannot_express(tmp_path: Path) -> None:
-    with pytest.raises(schedule.ScheduleError):
-        schedule.schtasks_args(tmp_path, "0 2 1 * *")
 
 
 def test_health_reports_ok_missed_failed_and_never_run() -> None:
     now = datetime.now(UTC)
-    assert schedule.health(None, None)["state"] == "off"
-    assert schedule.health("0 * * * *", None, now=now)["state"] == "never_run"
+    assert schedule.health(None, None, UTC)["state"] == "off"
+    assert schedule.health("0 * * * *", None, UTC, now=now)["state"] == "never_run"
     recent = {
         "status": "success",
         "finished_at": now.isoformat(),
         "last_success_at": now.isoformat(),
     }
-    assert schedule.health("0 * * * *", recent, now=now)["state"] == "ok"
+    assert schedule.health("0 * * * *", recent, UTC, now=now)["state"] == "ok"
     old = (now - timedelta(days=3)).isoformat()
     stale = {"status": "success", "finished_at": old, "last_success_at": old}
-    assert schedule.health("0 * * * *", stale, now=now)["state"] == "missed"
+    assert schedule.health("0 * * * *", stale, UTC, now=now)["state"] == "missed"
     failed = {"status": "failed", "error": "boom", "last_success_at": now.isoformat()}
-    assert schedule.health("0 * * * *", failed, now=now)["state"] == "failed"
+    assert schedule.health("0 * * * *", failed, UTC, now=now)["state"] == "failed"
     skipped = {"status": "skipped", "last_success_at": now.isoformat()}
-    assert schedule.health("0 * * * *", skipped, now=now)["state"] == "ok"
+    assert schedule.health("0 * * * *", skipped, UTC, now=now)["state"] == "ok"
 
 
 def _project(tmp_path: Path, backup: dict[str, Any]) -> Path:
@@ -699,16 +642,6 @@ def test_no_archiving_service_means_no_recovery(tmp_path: Path) -> None:
     stack = _ModelStack(tmp_path, StackModel({"postgres": ServiceSpec("postgres", "pg")}, {}))
     with pytest.raises(pitr.PitrError, match="phlo backup pitr enable"):
         recovery._declared_service(stack, None)
-
-
-def test_a_computer_without_cron_says_so_before_anyone_fills_in_a_time(tmp_path) -> None:
-    def no_crontab(*_args, **_kwargs):
-        raise FileNotFoundError("crontab")
-
-    found = schedule.installed(tmp_path, run=no_crontab, windows=False)
-
-    assert found.entry is None
-    assert "no cron" in (found.why_not or "")
 
 
 def test_prune_plan_exact_age_boundary_default_clock_and_reasons() -> None:

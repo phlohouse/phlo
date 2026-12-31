@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from phlo.hostjobs.kinds import KINDS, HostJobKind, checked, shown
 from phlo.hostjobs.lines import JSON_LINES_ENV
 from phlo.hostjobs.reach import why_others_can
 from phlo.hostjobs.steps import STEPS_ENV
+from phlo.hostjobs.upkeep import ASKED_BY, Clock, UpkeepJob
 from phlo.hostjobs.usage import Watch
 from phlo.logging import get_logger
 from phlo.plugins.compose.git_source import git_install
@@ -85,6 +87,15 @@ class _Running:
     stopping: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class _Own:
+    """One of phlo's own jobs that waits for its turn, and the time that it is for."""
+
+    job: store.Job
+    upkeep: UpkeepJob
+    slot: datetime
+
+
 class Helper:
     """Takes requests one after another until it is asked to go."""
 
@@ -99,6 +110,9 @@ class Helper:
         self._names_at = float("-inf")
         self._said_at = 0.0
         self._watch = Watch(root)
+        self._clock = Clock(root)
+        # The jobs of phlo's own whose time came, until nothing is in their way.
+        self._own: list[_Own] = []
         # What printed a password, and when that goes.
         self._private: dict[str, float] = {}
 
@@ -110,6 +124,7 @@ class Helper:
             self._finish()
             self.leaving = self.leaving or store.was_asked_to_leave(self.root, os.getpid())
             if not self.leaving:
+                self._keep_up()
                 self._take()
                 self._stop_asked()
                 self._open_terminals()
@@ -124,6 +139,7 @@ class Helper:
             if not self._running and not self.leaving and _version() != self.version:
                 # An upgrade put another phlo here. Go on as that one.
                 logger.info("host_helper_new_version", before=self.version, after=_version())
+                self._drop_own()
                 self._say(leaving=True)
                 self._end_names()
                 os.execv(
@@ -132,6 +148,7 @@ class Helper:
             time.sleep(_LOOK_EVERY)
         self._forget_private(everything=True)
         self._end_names()
+        self._drop_own()
         self._say(leaving=True)
 
     def leave(self, *_: object) -> None:
@@ -161,10 +178,12 @@ class Helper:
         for job in store.everything(self.root, _KEPT_JOBS):
             if job.kind in KINDS and KINDS[job.kind].private:
                 (self.root / store.RECORDS / f"{job.id}.log").unlink(missing_ok=True)
-            if job.state == "running":
+            # Nothing of phlo's own waits in the folder of requests, so nobody would begin it.
+            if job.state == "running" or (job.state == "waiting" and job.asked_by == ASKED_BY):
                 job.state, job.finished_at = "interrupted", datetime.now(UTC)
                 job.said = "The computer or phlo stopped before this was finished."
                 store.keep(self.root, job)
+                self._clock.finished(job)
         records = sorted(
             (self.root / store.RECORDS).glob("[0-9a-f]*.json"),
             key=lambda path: path.stat().st_mtime,
@@ -188,10 +207,59 @@ class Helper:
                     os.killpg(running.process.pid, signal.SIGINT)
             else:
                 store.forget_stop(self.root, running.job.id)
-        at_hand = {running.job.id for running in self._running}
+        at_hand = {running.job.id for running in self._running} | {own.job.id for own in self._own}
         waiting = {name.removesuffix(".json") for name, _ in store.requests(self.root)}
         for job_id in wanted - at_hand - waiting:
             store.forget_stop(self.root, job_id)
+
+    def _keep_up(self) -> None:
+        """Do phlo's own jobs when their time comes, one of each kind at a time."""
+        for upkeep, slot in self._clock.due(datetime.now(UTC)):
+            if any(own.upkeep is upkeep for own in self._own):
+                continue
+            if any(running.job.kind == upkeep.kind for running in self._running):
+                self._clock.started(upkeep, slot)  # Someone asked for it just before.
+                continue
+            job = store.Job(
+                id=uuid.uuid4().hex,
+                kind=upkeep.kind,
+                details={},
+                asked_by=ASKED_BY,
+                asked_at=datetime.now(UTC),
+            )
+            store.keep(self.root, job)
+            self._own.append(_Own(job, upkeep, slot))
+        for own in list(self._own):
+            kind, details = checked(own.job.kind, {})
+            stopped = store.asked_to_stop(self.root, own.job.id)
+            if not stopped and self._in_the_way(kind):
+                continue
+            self._own.remove(own)
+            self._clock.started(own.upkeep, own.slot)
+            if stopped:
+                self._end_before_it_began(own.job, "stopped", "Someone stopped it before it began.")
+                store.forget_stop(self.root, own.job.id)
+            else:
+                self._start(own.job, kind, details)
+
+    def _drop_own(self) -> None:
+        """This process ends, and with it what waits only here. The next one finds it is due."""
+        for own in self._own:
+            self._end_before_it_began(own.job, "interrupted", "phlo stopped before it began.")
+        self._own.clear()
+
+    def _end_before_it_began(self, job: store.Job, state: store.State, said: str) -> None:
+        job.state, job.said, job.finished_at = state, said, datetime.now(UTC)
+        store.keep(self.root, job)
+        self._clock.finished(job)
+
+    def _in_the_way(self, kind: HostJobKind) -> bool:
+        """Whether something runs that this cannot run beside."""
+        return bool(self._running) and (
+            kind.alone
+            or any(running.kind.alone for running in self._running)
+            or len(self._running) >= _SIDE_BY_SIDE
+        )
 
     def _take(self) -> None:
         for name, request in store.requests(self.root):
@@ -214,11 +282,7 @@ class Helper:
                 store.keep(self.root, job)
                 store.discard(self.root, name)
                 continue
-            if self._running and (
-                kind.alone
-                or any(running.kind.alone for running in self._running)
-                or len(self._running) >= _SIDE_BY_SIDE
-            ):
+            if self._own or self._in_the_way(kind):
                 return  # In the order they were asked for.
             if why := self._why_not(kind, details):
                 job.state, job.said, job.finished_at = "refused", why, datetime.now(UTC)
@@ -353,6 +417,7 @@ class Helper:
                 errors = answer.get("errors") or store.lines(self.root, job.id, 3)
                 job.said = "\n".join(map(str, errors)) or f"It ended with exit code {code}."
             store.keep(self.root, job)
+            self._clock.finished(job)
             if running.kind.private:
                 self._private[job.id] = time.monotonic() + _PRIVATE_FOR
             if running.kind.looks:

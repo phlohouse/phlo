@@ -18,7 +18,7 @@ from jsonschema import ValidationError, validate
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 from pydantic import ValidationError as ModelValidationError
 
-from phlo.backup import cron
+from phlo import cron
 from phlo.capabilities.settings import SettingsRecord, SettingsScope, SettingsStore
 from phlo.config.base import BaseConfig
 from phlo.config.project import get_environment_targets, project_timezone

@@ -43,6 +43,7 @@ PAGES: Mapping[str, str] = {
     "tools": "Tools",
     "upgrades": "Upgrades",
     "backups": "Backups",
+    "upkeep": "Upkeep",
     "storage": "Storage",
     "people": "People and access",
     "personal_data": "Personal data",

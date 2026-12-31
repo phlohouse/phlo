@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from phlo.backup import cron
+from phlo import cron
 
 NEW_YORK = ZoneInfo("America/New_York")
 

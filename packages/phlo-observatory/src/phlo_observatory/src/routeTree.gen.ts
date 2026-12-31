@@ -35,6 +35,7 @@ import { Route as AppStorageRouteImport } from './routes/_app/storage'
 import { Route as AppSystemHealthRouteImport } from './routes/_app/system-health'
 import { Route as AppTerminalRouteImport } from './routes/_app/terminal'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
+import { Route as AppUpkeepRouteImport } from './routes/_app/upkeep'
 import { Route as IoTerminalsRouteImport } from './routes/io.terminals'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets/index'
 import { Route as AppAssetsAssetIdRouteImport } from './routes/_app/assets/$assetId'
@@ -198,6 +199,11 @@ const AppTerminalRoute = AppTerminalRouteImport.update({
 const AppToolsRoute = AppToolsRouteImport.update({
   id: '/tools',
   path: '/tools',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUpkeepRoute = AppUpkeepRouteImport.update({
+  id: '/upkeep',
+  path: '/upkeep',
   getParentRoute: () => AppRoute,
 } as any)
 const IoTerminalsRoute = IoTerminalsRouteImport.update({
@@ -404,6 +410,7 @@ export interface FileRoutesByFullPath {
   '/system-health': typeof AppSystemHealthRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
+  '/upkeep': typeof AppUpkeepRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
   '/changes/$changeId': typeof AppChangesChangeIdRoute
@@ -465,6 +472,7 @@ export interface FileRoutesByTo {
   '/system-health': typeof AppSystemHealthRoute
   '/terminal': typeof AppTerminalRoute
   '/tools': typeof AppToolsRoute
+  '/upkeep': typeof AppUpkeepRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/': typeof AppIndexRoute
   '/assets/$assetId': typeof AppAssetsAssetIdRoute
@@ -529,6 +537,7 @@ export interface FileRoutesById {
   '/_app/system-health': typeof AppSystemHealthRoute
   '/_app/terminal': typeof AppTerminalRoute
   '/_app/tools': typeof AppToolsRoute
+  '/_app/upkeep': typeof AppUpkeepRoute
   '/io/terminals': typeof IoTerminalsRouteWithChildren
   '/_app/': typeof AppIndexRoute
   '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
@@ -594,6 +603,7 @@ export interface FileRouteTypes {
     | '/system-health'
     | '/terminal'
     | '/tools'
+    | '/upkeep'
     | '/io/terminals'
     | '/assets/$assetId'
     | '/changes/$changeId'
@@ -655,6 +665,7 @@ export interface FileRouteTypes {
     | '/system-health'
     | '/terminal'
     | '/tools'
+    | '/upkeep'
     | '/io/terminals'
     | '/'
     | '/assets/$assetId'
@@ -718,6 +729,7 @@ export interface FileRouteTypes {
     | '/_app/system-health'
     | '/_app/terminal'
     | '/_app/tools'
+    | '/_app/upkeep'
     | '/io/terminals'
     | '/_app/'
     | '/_app/assets/$assetId'
@@ -946,6 +958,13 @@ declare module '@tanstack/react-router' {
       path: '/tools'
       fullPath: '/tools'
       preLoaderRoute: typeof AppToolsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/upkeep': {
+      id: '/_app/upkeep'
+      path: '/upkeep'
+      fullPath: '/upkeep'
+      preLoaderRoute: typeof AppUpkeepRouteImport
       parentRoute: typeof AppRoute
     }
     '/io/terminals': {
@@ -1220,6 +1239,7 @@ interface AppRouteChildren {
   AppSystemHealthRoute: typeof AppSystemHealthRoute
   AppTerminalRoute: typeof AppTerminalRoute
   AppToolsRoute: typeof AppToolsRoute
+  AppUpkeepRoute: typeof AppUpkeepRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
   AppChangesChangeIdRoute: typeof AppChangesChangeIdRoute
@@ -1278,6 +1298,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSystemHealthRoute: AppSystemHealthRoute,
   AppTerminalRoute: AppTerminalRoute,
   AppToolsRoute: AppToolsRoute,
+  AppUpkeepRoute: AppUpkeepRoute,
   AppIndexRoute: AppIndexRoute,
   AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
   AppChangesChangeIdRoute: AppChangesChangeIdRoute,

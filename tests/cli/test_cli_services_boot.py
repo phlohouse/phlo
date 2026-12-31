@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from click.testing import CliRunner
 
-from phlo.backup import schedule
-from phlo.cli.commands.services.boot import START_AT_BOOT, boot_group
+from phlo.cli.commands.services.boot import boot_group
 from phlo.config.project import clear_config_cache
+from phlo.hostjobs import boot
 
 pytestmark = pytest.mark.usefixtures("installed_once")
 
@@ -26,9 +26,9 @@ def crontab(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
         return subprocess.CompletedProcess(command, 0, table["text"], "")
 
     for name in ("install", "remove", "installed"):
-        original = getattr(schedule, name)
+        original = getattr(boot, name)
         monkeypatch.setattr(
-            schedule,
+            boot,
             name,
             lambda *args, _original=original, **options: _original(
                 *args, run=run, windows=False, **options
@@ -57,15 +57,15 @@ def test_the_host_starts_the_services_and_stops_doing_so(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, crontab: dict[str, str]
 ) -> None:
     _project(tmp_path, monkeypatch, "none")
-    backup = schedule.install(tmp_path, "0 2 * * *").entry
+    helper = boot.install(tmp_path, boot.HELPER).entry
 
     assert _run("status")["enabled"] is False
     assert _run("enable")["enabled"] is True
     line = _run("status")["entry"]
     assert line.startswith("@reboot cd ") and "-m phlo services start" in line
-    assert schedule.installed(tmp_path).entry == backup  # each job keeps its own line
+    assert boot.installed(tmp_path, boot.HELPER).entry == helper  # each command keeps its own line
     assert _run("disable")["removed"] is True
-    assert crontab["text"].splitlines() == ["0 1 * * * something else", backup]
+    assert crontab["text"].splitlines() == ["0 1 * * * something else", helper]
 
 
 def test_a_project_without_services_is_told_to_add_one(
@@ -94,6 +94,6 @@ def test_containers_start_again_without_it(
 
 
 def test_windows_starts_them_at_sign_in(tmp_path: Path) -> None:
-    args = schedule.schtasks_args(tmp_path, schedule.AT_BOOT, START_AT_BOOT)
+    args = boot.schtasks_args(tmp_path, boot.SERVICES)
 
     assert args[-2:] == ["/SC", "ONLOGON"] and "services start" in args[args.index("/TR") + 1]

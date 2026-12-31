@@ -128,6 +128,11 @@ def as_current_format(document: dict[str, Any]) -> dict[str, Any]:
 @project_root_cached
 def load_project_model(project_root: Path) -> ProjectConfig:
     """Read and validate phlo.yaml once for all core configuration consumers."""
+    return project_model_now(project_root)
+
+
+def project_model_now(project_root: Path) -> ProjectConfig:
+    """The same as phlo.yaml is this moment, for a process that outlives a change to it."""
     started = time.perf_counter()
     config_path = project_root / "phlo.yaml"
     logger.debug(

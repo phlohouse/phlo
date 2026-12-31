@@ -8,11 +8,11 @@ from zoneinfo import ZoneInfo
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from phlo.backup.cron import parse as parse_cron
 from phlo.backup.prune import plan as plan_prune
 from phlo.config_schema import BackupRetentionConfig
+from phlo.cron import parse as parse_cron
 
-# -- backup.cron --------------------------------------------------------------
+# -- cron ---------------------------------------------------------------------
 
 
 _CRON_EXPR = st.one_of(

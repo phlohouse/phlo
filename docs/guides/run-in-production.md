@@ -78,7 +78,7 @@ uv run phlo services ports
 uv run phlo backup schedule enable
 ```
 
-This makes a backup every night at 02:00. Backups stay on the same machine unless you also send them elsewhere, so do that too: see [Back up and restore](back-up-and-restore.md#send-sets-to-an-s3-bucket).
+This makes a backup every night at 02:00 in the project's `timezone`. Backups stay on the same machine unless you also send them elsewhere, so do that too: see [Back up and restore](back-up-and-restore.md#send-sets-to-an-s3-bucket).
 
 Before people depend on the server, restore a backup into a copy of the project and look at the data. A backup you have never restored may not work.
 

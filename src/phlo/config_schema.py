@@ -603,8 +603,8 @@ class BackupConfig(BaseModel):
     remote: BackupRemoteConfig | None = None
     schedule: str | None = Field(
         default=None,
-        description="Cron schedule (host local time) for `phlo backup run`; "
-        "installed with `phlo backup schedule enable`.",
+        description="When phlo makes a backup, as a cron schedule on the project's clock. "
+        "`phlo backup schedule enable` sets it.",
     )
     online: bool = Field(
         default=False,
@@ -623,7 +623,7 @@ class BackupConfig(BaseModel):
 def _cron_expression(value: str | None) -> str | None:
     if value is None:
         return None
-    from phlo.backup.cron import CronError, parse
+    from phlo.cron import CronError, parse
 
     try:
         return parse(value).expression
@@ -651,6 +651,30 @@ class TidyConfig(BaseModel):
     def valid_cron(cls, value: str) -> str:
         """Refuse a schedule that no orchestrator would run."""
         return _cron_expression(value) or value
+
+
+#: In place of a cron expression: it does not run by itself.
+NEVER = "never"
+
+
+class UpkeepConfig(BaseModel):
+    """When phlo does its own jobs. Backups and tidying have their times in their own settings."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    updates: str = Field(
+        default="0 7 * * *",
+        description=(
+            "When phlo looks for a newer phlo, which it never installs by itself. It asks where "
+            "the project gets its packages, and says nothing of the project there. `never` keeps "
+            "it from looking."
+        ),
+    )
+
+    @field_validator("updates")
+    @classmethod
+    def _checked(cls, value: str) -> str:
+        return value if value == NEVER else (_cron_expression(value) or NEVER)
 
 
 class SchedulesConfig(BaseModel):
@@ -1339,6 +1363,8 @@ class ProjectConfig(BaseModel):
     timezone: str = "UTC"
     # What runs by itself, and what happens after a run was missed.
     schedules: SchedulesConfig = Field(default_factory=SchedulesConfig)
+    # When phlo does its own jobs, apart from the runs of the orchestrator.
+    upkeep: UpkeepConfig = Field(default_factory=UpkeepConfig)
     infrastructure: InfrastructureConfig = Field(default_factory=InfrastructureConfig)
     services: ProjectServices = Field(default_factory=ProjectServices)
     capabilities: CapabilityDefaultsConfig = Field(default_factory=CapabilityDefaultsConfig)

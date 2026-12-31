@@ -185,15 +185,11 @@ Nothing was deleted: this only looked.
 
 
 def test_a_schedule_is_put_in_and_taken_out(project, monkeypatch) -> None:
-    monkeypatch.setattr("phlo.backup.schedule.check_environment", lambda _: None)
-    monkeypatch.setattr(
-        "phlo.backup.schedule.install",
-        lambda _root, when: SimpleNamespace(scheduler="cron", entry=f"{when} phlo"),
-    )
-    monkeypatch.setattr("phlo.backup.schedule.remove", lambda _: True)
+    monkeypatch.setattr("phlo.backup.schedule.begin", lambda _: None)
+    monkeypatch.setattr("phlo.backup.schedule.end", lambda _: None)
 
     said = _run("backup", "schedule", "enable")
-    assert "  When   0 2 * * *, host local time\n  By     cron\n" in said.output
+    assert "  When   every day at 02:00 (UTC)\n  By     phlo\n" in said.output
     assert "  Kept   every one" in said.output
     assert yaml.safe_load(Path("phlo.yaml").read_text())["backup"] == {"schedule": "0 2 * * *"}
 
@@ -203,14 +199,13 @@ def test_a_schedule_is_put_in_and_taken_out(project, monkeypatch) -> None:
     kept = {"schedule": "0 4 * * *", "retention": {"keep_days": 9}}
     assert yaml.safe_load(Path("phlo.yaml").read_text())["backup"] == kept
     again = _data(_run("backup", "schedule", "enable", "--json"))
-    assert again == {"schedule": "0 4 * * *", "scheduler": "cron", "entry": "0 4 * * * phlo"}
+    assert again == {"schedule": "0 4 * * *", "by": "phlo", "warning": None}
 
     wrong = _run("backup", "schedule", "enable", "--cron", "soon")
     assert wrong.exit_code == 1 and wrong.output.startswith("✗ ")
 
     assert _run("backup", "schedule", "disable").output == "✓ The backup schedule is off\n"
     assert "schedule" not in yaml.safe_load(Path("phlo.yaml").read_text()).get("backup", {})
-    monkeypatch.setattr("phlo.backup.schedule.remove", lambda _: False)
     assert (
         _run("backup", "schedule", "disable").output == "✓ Nothing changed: there was no schedule\n"
     )
@@ -218,34 +213,38 @@ def test_a_schedule_is_put_in_and_taken_out(project, monkeypatch) -> None:
 
 
 def test_how_the_schedule_stands(project, monkeypatch) -> None:
-    report: dict[str, Any] = {"state": "off", "installed": False, "why_not": None}
+    report: dict[str, Any] = {"state": "off", "why_not": None}
     monkeypatch.setattr("phlo.backup.overview.schedule_report", lambda *_: report)
     assert (
         "phlo backup schedule enable   turn one on" in _run("backup", "schedule", "status").output
     )
-    report["why_not"] = "there is no cron here"
+    report["why_not"] = "phlo.yaml says no"
     assert (
         _run("backup", "schedule", "status").output
-        == "There is no backup schedule: there is no cron here.\n"
+        == "There is no backup schedule. phlo.yaml says no.\n"
     )
     report.update(
-        state="failing",
-        installed=True,
+        state="failed",
         schedule="0 2 * * *",
-        scheduler="cron",
-        next_run="tomorrow",
-        last_run={"status": "failed", "finished_at": "today", "backup_id": "s1", "error": "full"},
+        by="phlo",
+        next_run="2027-01-01T02:00:00+00:00",
+        last_run={
+            "status": "failed",
+            "finished_at": "2026-12-31T02:01:00+00:00",
+            "backup_id": "s1",
+            "error": "full",
+        },
         problem="The last backup failed.",
     )
     assert (
         _run("backup", "schedule", "status").output
         == """\
-! Backups are failing
+! The last scheduled backup failed
 
-  When      0 2 * * *, host local time
-  By        cron
-  Next      tomorrow
-  Last      failed at today (s1)
+  When      every day at 02:00 (UTC)
+  By        phlo
+  Next      01 Jan 2027 02:00
+  Last      failed, 31 Dec 2026 02:01 (s1)
   Error     full
   Problem   The last backup failed.
 """
