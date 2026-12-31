@@ -174,7 +174,7 @@ organisation. A place frees up when the project's first upload goes through. So 
 release with more than three new packages goes in rounds: register three, let the
 release upload them, register the next three, then re-run the failed jobs of that
 **Release** run. Packages that aren't registered yet fail in their own job, and
-nothing after those jobs starts until every one has uploaded. A pending publisher
+the other packages wait until every one has uploaded. A pending publisher
 doesn't reserve the project's name.
 
 The separate environments are needed because PyPI keeps one pending publisher
