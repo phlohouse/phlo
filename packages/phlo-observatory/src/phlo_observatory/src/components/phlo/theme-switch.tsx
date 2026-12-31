@@ -1,48 +1,62 @@
-/** Provides controls for selecting and toggling the active colour theme. */
-import { MoonIcon, SunIcon } from 'lucide-react'
+/** Provides controls for choosing the colour theme. */
+import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/toggle-group'
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-/** Light / Dark segmented switch (sidebar) — shares one setting with every screen and tab. */
+const choices = [
+  { value: 'system', label: 'System', Icon: MonitorIcon },
+  { value: 'light', label: 'Light', Icon: SunIcon },
+  { value: 'dark', label: 'Dark', Icon: MoonIcon },
+] as const
+
+/** System / Light / Dark segmented switch (sidebar) — shares one setting with every screen and tab. */
 export function ThemeSwitch({ className }: { className?: string }) {
-  const { theme, setTheme } = useTheme()
+  const { choice, setTheme } = useTheme()
   return (
     <Segmented
       aria-label="Theme"
       fills
       className={className}
-      value={theme === 'dark' ? 'dark' : 'light'}
+      value={choice}
       onValueChange={setTheme}
-      options={[
-        { value: 'light', label: 'Light' },
-        { value: 'dark', label: 'Dark' },
-      ]}
+      options={choices}
     />
   )
 }
 
-/** Icon-only toggle for the phone header. */
-export function ThemeToggleButton({ className }: { className?: string }) {
-  const { theme, setTheme } = useTheme()
-  const next = theme === 'dark' ? 'light' : 'dark'
+/** The same choice behind one icon, for the phone header. */
+export function ThemeMenuButton({ className }: { className?: string }) {
+  const { choice, setTheme } = useTheme()
+  const { label, Icon } =
+    choices.find((one) => one.value === choice) ?? choices[0]
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setTheme(next)}
-      aria-label={`Switch to ${next} mode`}
-      className={cn(
-        'inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-text-3 hover:bg-soft',
-        className,
-      )}
-    >
-      {theme === 'dark' ? (
-        <SunIcon className="size-[18px]" />
-      ) : (
-        <MoonIcon className="size-[18px]" />
-      )}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" />}
+        aria-label={`Theme: ${label}. Change theme`}
+        className={cn('size-11 text-text-3', className)}
+      >
+        <Icon className="size-[18px]" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[160px]">
+        <DropdownMenuRadioGroup value={choice} onValueChange={setTheme}>
+          {choices.map((one) => (
+            <DropdownMenuRadioItem key={one.value} value={one.value}>
+              <one.Icon className="size-4 text-muted-foreground" />
+              {one.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
