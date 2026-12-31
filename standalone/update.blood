@@ -51,7 +51,7 @@ priv fn tidy(keep: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails {
 priv fn address_of(program: str) -> str needs { std.sys.Env } fails { phlo.Stop } {
     if program == "" { fail phlo.Stop { why: "this phlo was built without an address to update from" } }
     let .Some(other) = std.sys.Env.var_non_empty("PHLO_INSTALL_ADDRESS") else { return program.clone() }
-    "$other/${std.path.file_name(program) catch { std.NotFound {} => "phlo" }}"
+    "$other/latest/${std.path.file_name(program) catch { std.NotFound {} => "phlo" }}"
 }
 
 /// A copy that may be run.

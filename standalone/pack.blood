@@ -104,10 +104,13 @@ fn unpack_chunk(from: str, c: Chunk, to: str, old: str, bar: phlo.progress.Bar) 
         if c.x86 { phlo.lzma.unfilter_x86(mut data) }
         if std.enc.hex_str(std.crypto.sha256(data)) != c.sha { fail phlo.Stop { why: "a part of the packed files is damaged" } }
         for f in c.files {
-            if old != "" && shared("$old/${f.path}", "$to/${f.path}", f.mode, data[f.at..f.at + f.size]) { continue }
-            let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$to/${f.path}"), std.sys.OpenHow.CreateNew, f.mode)?
-            defer std.sys.Fs.close_quiet(move fd)
-            std.sys.Fs.write_all(fd, data[f.at..f.at + f.size])?
+            let bytes = data[f.at..f.at + f.size]
+            if old == "" || !shared("$old/${f.path}", "$to/${f.path}", f.mode, bytes) {
+                let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$to/${f.path}"), std.sys.OpenHow.CreateNew, f.mode)?
+                defer std.sys.Fs.close_quiet(move fd)
+                std.sys.Fs.write_all(fd, bytes)?
+            }
+            phlo.progress.add(bar, f.size)
         }
     } catch {
         phlo.lzma.Corrupt { at } => fail phlo.Stop { why: "a part of the packed files is damaged near byte $at" },
@@ -138,7 +141,8 @@ pub fn unpack(from: str, p: Pack, to: str, old: str) needs { std.sys.Fs, std.sys
     }
     for l in p.links { folder(to, l.path, mut made)? }
     let size: u64 = 0
-    for c in p.chunks { size += c.size }
+    // Each byte counts twice: once unpacked, and once in its file.
+    for c in p.chunks { size += 2 * c.size }
     let bar = phlo.progress.start("Unpacking", size)
     let done: Result<Vec<u64>, phlo.Stop> = std.tasks.all_n(p.chunks.len(), 4) { i => try {
         unpack_chunk(from, p.chunks[i], to, old, bar)?

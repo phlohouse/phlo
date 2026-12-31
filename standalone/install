@@ -5,7 +5,7 @@
 # ~/.local/share/phlo, and adds ~/.phlo/bin to the PATH of your shell.
 set -euo pipefail
 
-# Where the programs are, as phlo-linux-x86_64 and phlo-macos-arm64.
+# Has a folder for each version and one called latest, with phlo-linux-x86_64 and phlo-macos-arm64.
 address=${PHLO_INSTALL_ADDRESS:-@ADDRESS@}
 
 dim='\033[0;2m' red='\033[0;31m' orange='\033[38;5;214m' plain='\033[0m'
@@ -24,6 +24,7 @@ Install phlo
 Usage: install [options]
 
 Options:
+    -v, --version VERSION  Install this version, such as 0.21.0, and not the latest
     -b, --binary PATH      Install this program instead of downloading one
         --no-modify-path   Leave the settings of your shell alone
     -h, --help             Show this
@@ -78,12 +79,17 @@ add_to_path() {
 }
 
 main() {
-    local binary='' modify_path=true
+    local binary='' version=latest modify_path=true
     while [ $# -gt 0 ]; do
         case "$1" in
             -h | --help)
                 usage
                 exit 0
+                ;;
+            -v | --version)
+                version=${2:-}
+                [[ $version =~ ^[0-9][0-9A-Za-z.-]*$ ]] || stop "--version needs a version such as 0.21.0"
+                shift
                 ;;
             -b | --binary)
                 binary=${2:-}
@@ -107,7 +113,7 @@ main() {
     if [ -n "$binary" ]; then
         cp "$binary" "$fresh"
     else
-        curl -fsSL --retry 3 "$address/phlo-$target" -o "$fresh" || stop "Could not download phlo from $address"
+        curl -fsSL --retry 3 "$address/$version/phlo-$target" -o "$fresh" || stop "Could not download $address/$version/phlo-$target"
     fi
     chmod 755 "$fresh"
     # Downloads and unpacks the rest. In a project this would run the project's own phlo, so not

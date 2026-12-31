@@ -2,9 +2,10 @@
 
 pack.py pack FOLDER VERSION ADDRESS OUT   FOLDER in the format that pack.blood reads
 pack.py whole PROGRAM PACK OUT            the program with everything inside
-pack.py small PROGRAM PACK FOLDER         the program that downloads PACK, in FOLDER
+pack.py small PROGRAM PACK URL FOLDER     the program that downloads PACK from URL, in FOLDER
 
-PACK and the small program are to be put at ADDRESS.
+ADDRESS has a folder for each version with its small programs, and `latest` with the newest ones.
+What is at URL must stay as it is, because older programs go on using it.
 """
 
 import hashlib
@@ -83,7 +84,7 @@ def pack(folder: Path, version: str, address: str, out: Path) -> None:
         done = list(pool.map(packed, chunks))
     # Other files under the same version are another pack.
     mark = hashlib.sha256("".join(sha for *_, sha in done).encode()).hexdigest()[:8]
-    lines, at = [f"id\t{version}-{mark}", f"program\t{address}/{program_name()}"], 0
+    lines, at = [f"id\t{version}-{mark}", f"program\t{address}/latest/{program_name()}"], 0
     with out.open("wb") as file:
         for chunk, (data, size, x86, sha) in zip(chunks, done, strict=True):
             file.write(data)
@@ -122,14 +123,14 @@ def about(packed: Path) -> tuple[str, str]:
     return first.removeprefix("id\t"), second.removeprefix("program\t")
 
 
-def small(program: Path, packed: Path, folder: Path) -> None:
+def small(program: Path, packed: Path, url: str, folder: Path) -> None:
     with packed.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
     name, newest = about(packed)
-    address, _, own_name = newest.rpartition("/")
-    lines = [f"{address}/{packed.name}", sha, name, str(packed.stat().st_size), newest]
+    lines = [url, sha, name, str(packed.stat().st_size), newest]
     text = "\n".join(lines).encode()
-    out = folder / own_name
+    out = folder / newest.rpartition("/")[2]
+    folder.mkdir(parents=True, exist_ok=True)
     out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PHLOGETS")
     out.chmod(0o755)
 
@@ -140,7 +141,7 @@ if __name__ == "__main__":
             pack(Path(folder), version, address, Path(out))
         case ["whole", program, packed, out]:
             whole(Path(program), Path(packed), Path(out))
-        case ["small", program, packed, folder]:
-            small(Path(program), Path(packed), Path(folder))
+        case ["small", program, packed, url, folder]:
+            small(Path(program), Path(packed), url, Path(folder))
         case _:
             sys.exit(__doc__)

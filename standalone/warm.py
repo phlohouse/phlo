@@ -6,7 +6,6 @@ side by side. What is the same file as in the version before is done already. Wr
 each percent done.
 """
 
-import contextlib
 import os
 import subprocess
 import sys
@@ -25,6 +24,8 @@ for path in sys.argv[1:]:
 """
 # Loading a library takes about as long as compiling this many files.
 LIBRARY = 10
+# How many percent of the work it is to look for what the version before has done.
+SHARING = 60
 
 
 def compile_all(files: list[str]) -> int:
@@ -41,6 +42,11 @@ def touch(command: list[str], work: int) -> int:
     return work
 
 
+def dots(shown: int, now: int) -> int:
+    os.write(1, b"." * (now - shown))
+    return now
+
+
 def parts(items: list[str], size: int) -> list[list[str]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
 
@@ -49,26 +55,38 @@ def is_shared(path: Path, store: Path, old: Path | None) -> bool:
     """Whether this is a hard link to the same file of the version before."""
     if old is None:
         return False
-    before = old / path.relative_to(store)
-    return before.exists() and before.samefile(path)
+    here = path.stat()
+    if here.st_nlink < 2:
+        return False
+    try:
+        before = (old / path.relative_to(store)).stat()
+    except OSError:
+        return False
+    return (here.st_dev, here.st_ino) == (before.st_dev, before.st_ino)
 
 
 def share_compiled(path: Path, store: Path, old: Path) -> bool:
-    before = Path(cache_from_source(old / path.relative_to(store)))
     here = Path(cache_from_source(path))
     here.parent.mkdir(exist_ok=True)
-    with contextlib.suppress(OSError):
-        here.hardlink_to(before)
-    return here.exists()
+    try:
+        os.link(cache_from_source(old / path.relative_to(store)), here)
+    except FileExistsError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def main(store: Path, old: Path | None) -> None:
-    files = [
-        str(p)
-        for folder in ("python/lib", "site")
-        for p in (store / folder).rglob("*.py")
-        if not (old and is_shared(p, store, old) and share_compiled(p, store, old))
-    ]
+    sources = [p for name in ("python/lib", "site") for p in (store / name).rglob("*.py")]
+    shown = 0
+    files = [str(p) for p in sources]
+    if old:
+        files = []
+        for at, path in enumerate(sources):
+            if not (is_shared(path, store, old) and share_compiled(path, store, old)):
+                files.append(str(path))
+            shown = dots(shown, at * SHARING // len(sources))
     libraries: list[str] = []
     programs: list[str] = []
     if sys.platform == "darwin":
@@ -82,7 +100,7 @@ def main(store: Path, old: Path | None) -> None:
         found = [p for name in (*folders, postgres) for p in (store / name).glob("*")]
         programs = [str(p) for p in found if not is_shared(p, store, old)]
     total = len(files) + LIBRARY * (len(libraries) + len(programs))
-    done = shown = 0
+    done, first = 0, shown
     with ProcessPoolExecutor(os.cpu_count()) as compiling, ThreadPoolExecutor(8) as loading:
         work = [
             loading.submit(touch, [sys.executable, "-I", "-c", LOAD, *some], LIBRARY * len(some))
@@ -92,10 +110,8 @@ def main(store: Path, old: Path | None) -> None:
         work += [compiling.submit(compile_all, some) for some in parts(files, 50)]
         for finished in as_completed(work):
             done += finished.result()
-            now = done * 100 // total
-            os.write(1, b"." * (now - shown))
-            shown = now
-    os.write(1, b"." * (100 - shown))
+            shown = dots(shown, first + done * (100 - first) // total)
+    dots(shown, 100)
 
 
 if __name__ == "__main__":
