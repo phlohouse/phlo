@@ -95,7 +95,8 @@ export function AssistantProvider({
     if (!onItsPage) before.current = href
   }, [href, onItsPage])
   const state = read.value
-  const unknown = allowed && !state && !away
+  // Its own page says so itself until then.
+  const unknown = allowed && !state && !away && !onItsPage
   const on = allowed && state?.enabled === true
   const full = on && onItsPage && !away
   const narrow = useNarrow()

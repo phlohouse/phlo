@@ -49,7 +49,7 @@ function Shell() {
   )
 }
 
-function load(owner = 'ada') {
+function load(owner = 'ada', address = '/runs?env=prod&run=r1') {
   const root = createRootRoute({
     component: () => (
       <AssistantProvider env="prod" owner={owner} away={false}>
@@ -65,7 +65,7 @@ function load(owner = 'ada') {
     })
   const router = createRouter({
     routeTree: root.addChildren([at('/runs'), at('/ask')]),
-    history: createMemoryHistory({ initialEntries: ['/runs?env=prod&run=r1'] }),
+    history: createMemoryHistory({ initialEntries: [address] }),
   })
   const { unmount } = render(<RouterProvider router={router as never} />)
   return { router, unmount }
@@ -118,4 +118,15 @@ it('keeps its place while nothing answers, and comes back by itself', async () =
   await vi.advanceTimersByTimeAsync(5100)
   await screen.findByRole('button', { name: 'fill' })
   screen.getByText('beside it')
+})
+
+it('is not beside its own page while nothing answers', async () => {
+  keepChat('ada', { open: true })
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  getAssistant.mockRejectedValueOnce(new Error('It is starting.'))
+  load('ada', '/ask?env=prod')
+  await screen.findByRole('heading', { name: '/ask' })
+  screen.getByText('closed')
+  await vi.advanceTimersByTimeAsync(5100)
+  await screen.findByText('as the page')
 })
