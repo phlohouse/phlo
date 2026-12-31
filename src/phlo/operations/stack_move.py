@@ -51,6 +51,7 @@ from phlo.config.project_file import (
 from phlo.hostjobs import steps
 from phlo.operations.generated_stack import BASELINE, file_digest
 from phlo.operations.run_history import history_dir
+from phlo.plugins.compose.native import forget_stopped
 from phlo.yaml_reader import load_yaml
 
 # A stack's first start installs packages in its containers, which takes minutes on
@@ -304,6 +305,8 @@ class StackMove:
     def _write_services(self, *, wanted: bool) -> None:
         """Generate the stack's services, or leave none behind that the project no longer has."""
         self._remove_generated()
+        # What ran as a process would otherwise start as one again beside a stack in containers.
+        forget_stopped(self.root)
         if wanted:
             self.commands.phlo("services", "init", "--force")
             # Containers would otherwise start from images with the other stack's packages.

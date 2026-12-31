@@ -24,6 +24,7 @@ from phlo.operations.stack_move import (
     moves,
     new_record,
 )
+from phlo.plugins.compose.native import note_stopped, stopped_processes
 from phlo.upgrade.engine import CommandResult
 
 EDIT = StackEdit(settings=[FileChange("phlo.yaml", "old", "new")], pyproject="new packages")
@@ -422,6 +423,20 @@ def test_observatory_is_added_where_a_stack_has_it_only_when_asked(
         "services add observatory --no-start [new packages]",
         f"{START} [new packages]",
     ]
+
+
+def test_what_ran_as_processes_runs_in_containers_after_the_move_and_going_back(
+    root: Path,
+) -> None:
+    commands = RecordedCommands(root, up=True)
+    move, record = StackMove(root, commands, exec_service="runner"), _record(root)
+    for go in (
+        lambda: move.move(record, EDIT, replace=False, local=False),
+        lambda: move.undo(record),
+    ):
+        note_stopped(root, ["postgres", "observatory"])
+        go()
+        assert stopped_processes(root) == []
 
 
 def test_a_failed_move_keeps_why(root: Path) -> None:
