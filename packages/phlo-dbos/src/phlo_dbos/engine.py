@@ -10,6 +10,11 @@ workflow per unit (an asset, or a provider group) at once; a unit waits for
 the units upstream of it, then builds its assets and runs their checks, each
 as a DBOS step. A unit downstream of a failed one is skipped, the others go on.
 
+A launch planned with ``parallel`` starts some runs ahead of their turn. Only
+units that stage their source before they write do anything then; each waits
+for every earlier run to end before it touches a table, so tables change in
+the same order as they would one run at a time.
+
 DBOS replays a workflow by position, so the workflows here only branch on what
 steps and child workflows returned. Waiting (for upstream units, for a place,
 for an asset another launch is writing) happens between steps and is not
@@ -36,13 +41,14 @@ from typing import Any
 import phlo.telemetry as phlo_observe
 from dbos import DBOS, DBOSConfig, SetWorkflowID
 from dbos import error as dbos_error
+from phlo.capabilities.write_turn import write_turn
 from phlo.exceptions import PhloInfrastructureError
 from phlo.logging import get_logger
 from phlo.orchestrators.asset_selection import reachable
 from sqlalchemy.exc import OperationalError
 
 from phlo_dbos import reporting, steps, wap
-from phlo_dbos.calls import Calls, GroupFailed, StepFailed
+from phlo_dbos.calls import Calls, GroupFailed, LaunchStopped, StepFailed, not_counted
 from phlo_dbos.locks import FileLocks, Locks, PostgresLocks, acquire_within
 from phlo_dbos.project import Project
 from phlo_dbos.settings import DbosSettings, get_settings
@@ -58,8 +64,13 @@ SUCCESS, FAILED, SKIPPED, CANCELLED = "success", "failed", "skipped", "cancelled
 CANCEL_CHECK_SECONDS = 1.0
 # How long a runner waits for a contested launch lock before reporting LaunchBusy.
 CLAIM_WAIT_SECONDS = 2.0
+# How soon a run that started ahead notices that it may write.
+TURN_CHECK_SECONDS = 0.05
 # How often a resumed launch polls DBOS for a recovered workflow's result.
 RESULT_POLL_SECONDS = 0.2
+# How often it does so for a unit that is known to have ended, and how long it waits to hear that.
+JUST_ENDED_POLL_SECONDS = 0.01
+HEARD_WITHIN_SECONDS = 60.0
 # How often a launch waiting for its staging ref judges what is in its way.
 SETTLE_SECONDS = 15.0
 EXIT_CANCELLED = 130
@@ -128,6 +139,8 @@ class Session:
         self._emit_guard = threading.Lock()
         self._places = threading.Semaphore(concurrency)
         self._outcomes: dict[tuple[int, int], Future[str]] = {}
+        self._runs_ended = [threading.Event() for _ in self.plan["runs"]]
+        self._broke = threading.Event()
         self._outcomes_guard = threading.Lock()
 
     def emit(self, event: str, **values: Any) -> None:
@@ -136,10 +149,32 @@ class Session:
             # A terminal that closed must not end the launch it was watching.
             self._emit({"event": event, "launch_id": self.launch_id, **values})
 
+    def label(self, run: int, assets: list[str]) -> str:
+        """What a unit is called to whoever watches: by its day too, where days overlap."""
+        day = self.plan["runs"][run]["partition"]
+        named = ", ".join(assets)
+        return f"{named} for {day}" if self.plan.get("parallel", 1) > 1 and day else named
+
     def outcome(self, run: int, unit: int) -> Future[str]:
         """Where a unit's outcome appears."""
         with self._outcomes_guard:
             return self._outcomes.setdefault((run, unit), Future())
+
+    def run_ended(self, run: int) -> None:
+        """Let the next run write."""
+        self._runs_ended[run].set()
+
+    def give_up(self) -> None:
+        """Let no run write any more: the launch broke before it came to them."""
+        self._broke.set()
+
+    def wait_for_turn(self, run: int) -> None:
+        """Return once every earlier run has ended."""
+        while run and not self._runs_ended[run - 1].is_set():
+            if self._broke.is_set():
+                raise LaunchStopped("its launch broke off before its turn")
+            self.calls.pause()
+            self._runs_ended[run - 1].wait(TURN_CHECK_SECONDS)
 
     def remember_finished_units(self) -> None:
         """Take over the outcomes of units an earlier process finished."""
@@ -210,27 +245,71 @@ class Session:
         return {**planned, "assets": [key for key in planned["assets"] if key not in missing]}
 
     @contextmanager
-    def writing(self, assets: list[str], label: str) -> Generator[None]:
-        """Hold the assets' locks and one of the launch's places."""
-        taken: list[str] = []
-        told = False
+    def writing(self, run: int, assets: list[str], label: str) -> Generator[Writing]:
+        """Hold one of the launch's places, and from its turn on the assets' locks."""
+        writing = Writing(self, run, assets, label)
         try:
-            # Sorted, so two launches never wait for each other's assets.
-            for asset in sorted(assets):
-                name = f"asset:{asset}"
-                while not self.locks.acquire(name):
-                    if self.calls.stopping.is_set():
-                        self.calls.park()
+            yield writing
+        finally:
+            writing.end()
+
+    def take_place(self) -> bool:
+        """Take one of the places for units that run at the same time, if one comes free soon."""
+        return self._places.acquire(timeout=TURN_CHECK_SECONDS)
+
+    def give_place(self) -> None:
+        """Give a place back."""
+        self._places.release()
+
+
+class Writing:
+    """What a unit holds while it is built."""
+
+    def __init__(self, session: Session, run: int, assets: list[str], label: str) -> None:
+        self._session = session
+        self._run = run
+        # Sorted, so two launches never wait for each other's assets.
+        self._assets = sorted(assets)
+        self._label = label
+        self._locked: list[str] = []
+        self._placed = False
+        self._begun = False
+
+    def fetch(self) -> None:
+        """Let the unit read its source, which needs a place only."""
+        while not self._placed:
+            self._session.calls.pause()
+            self._placed = self._session.take_place()
+
+    def begin(self) -> None:
+        """Let the unit write, after every earlier run and any other launch that writes it."""
+        if self._begun:
+            return
+        with not_counted():
+            # The runs that it waits for need the place more.
+            self._give_place()
+            self._session.wait_for_turn(self._run)
+            told = False
+            for asset in self._assets:
+                while not self._session.locks.acquire(f"asset:{asset}"):
                     if not told:
                         told = True
-                        self.emit("waiting", unit=label, asset=asset)
-                    time.sleep(0.5)
-                taken.append(name)
-            with self._places:
-                yield
-        finally:
-            for name in taken:
-                self.locks.release(name)
+                        self._session.emit("waiting", unit=self._label, asset=asset)
+                    self._session.calls.pause(0.5)
+                self._locked.append(asset)
+            self.fetch()
+            self._begun = True
+
+    def _give_place(self) -> None:
+        if self._placed:
+            self._placed = False
+            self._session.give_place()
+
+    def end(self) -> None:
+        """Give everything back."""
+        self._give_place()
+        while self._locked:
+            self._session.locks.release(f"asset:{self._locked.pop()}")
 
 
 _session: Session | None = None
@@ -304,22 +383,23 @@ def _note_loads(session: Session, run_id: str, assets: list[str]) -> None:
 
 
 @_needs_database
-def _materialize(run: int, unit: int) -> list[dict[str, Any]]:
+def _materialize(run: int, unit: int, writing: Writing) -> list[dict[str, Any]]:
     session = _current()
     planned = session.plan["runs"][run]
     work = session.work(run, unit)
-    label = ", ".join(work["assets"])
+    label = session.label(run, work["assets"])
     spec = session.project.assets.get(work["assets"][0])
     limit = spec.run.max_runtime_seconds if spec is not None and spec.run is not None else None
     attempt = session.store.start_try(planned["run_id"], work["assets"])
     try:
-        return session.calls.run(
-            lambda: steps.materialize(
-                session.launch_id, session.project, session.plan, planned, work, attempt
-            ),
-            name=label,
-            limit=limit,
-        )
+        with write_turn(writing.begin):
+            return session.calls.run(
+                lambda: steps.materialize(
+                    session.launch_id, session.project, session.plan, planned, work, attempt
+                ),
+                name=label,
+                limit=limit,
+            )
     except StepFailed as failed:
         _note_reported(session, planned["run_id"], failed.reported)
         session.emit("attempt_failed", unit=label, attempt=attempt, message=str(failed))
@@ -364,20 +444,25 @@ def _is_blocking(session: Session, check: Mapping[str, str]) -> bool:
     return next((c.blocking for c in declared if c.name == check["name"]), True)
 
 
-def _build(session: Session, run: int, unit: int, work: Mapping[str, Any]) -> str:
+def _build(session: Session, run: int, unit: int, work: Mapping[str, Any], writing: Writing) -> str:
     """Build a unit and run its checks; record and return how it ended."""
     planned = session.plan["runs"][run]
     assets, run_id = work["assets"], planned["run_id"]
-    label = ", ".join(assets)
+    label = session.label(run, assets)
     session.store.update_assets(run_id, assets, moment="started_at", state="running")
     session.emit("started", run_id=run_id, unit=label, partition=work["partition"])
     try:
-        summaries = _step("materialize", _materialize, run, unit, **_retry_options(session, work))
+        summaries = _step(
+            "materialize", _materialize, run, unit, writing, **_retry_options(session, work)
+        )
         reasons: dict[str, str] = {}
     except GroupFailed as partly:
         summaries, reasons = partly.built, partly.failed
     except StepFailed as failed:
         summaries, reasons = [], dict.fromkeys(assets, str(failed))
+    if summaries:
+        # A source without rows wrote nothing, yet its checks read the table.
+        writing.begin()
     results = {summary["asset"]: summary for summary in summaries}
     built = [asset for asset in assets if asset in results]
     left_out = [asset for asset in assets if asset not in results and asset not in reasons]
@@ -477,6 +562,8 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     work = planned["units"][unit]
     for upstream in work["upstream"]:
         session.outcome(run, upstream).result()
+    if not work.get("fetches_first"):
+        session.wait_for_turn(run)
     missing = session.missing_upstream(run, unit)
     for reason in dict.fromkeys(missing.values()):
         skipped = [asset for asset in work["assets"] if missing.get(asset) == reason]
@@ -486,7 +573,7 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
         session.emit(
             "finished",
             run_id=planned["run_id"],
-            unit=", ".join(skipped),
+            unit=session.label(run, skipped),
             state=SKIPPED,
             message=reason,
         )
@@ -494,8 +581,12 @@ def _build_unit(launch_id: str, run: int, unit: int) -> str:
     state = FAILED if missing and session.failed_before(run, unit) else SKIPPED
     work = session.work(run, unit)
     if work["assets"]:
-        with session.writing(work["assets"], ", ".join(work["assets"])):
-            built = _build(session, run, unit, work)
+        with session.writing(run, work["assets"], session.label(run, work["assets"])) as writing:
+            if work.get("fetches_first"):
+                writing.fetch()
+            else:
+                writing.begin()
+            built = _build(session, run, unit, work, writing)
         _step("report_failures", _report_failures, run, unit)
         state = FAILED if state == FAILED else built
     return state
@@ -516,34 +607,77 @@ def _report_failures(run: int, unit: int) -> None:
     reporting.report_failures({"run_id": run_id, "job": session.plan["job"]}, assets)
 
 
+def _start_run(session: Session, number: int) -> list[Any]:
+    """Start a run's units; those that may not begin yet wait by themselves."""
+    run = session.plan["runs"][number]
+    if session.store.start_run(run["run_id"]):
+        session.emit(
+            "run_started",
+            run_id=run["run_id"],
+            partition=run["partition"],
+            assets=[asset for unit in run["units"] for asset in unit["assets"]],
+        )
+    handles = []
+    for unit in range(len(run["units"])):
+        with SetWorkflowID(f"{run['run_id']}:{unit}"):
+            handles.append(DBOS.start_workflow(unit_workflow, session.launch_id, number, unit))
+    return handles
+
+
+def _state_of(session: Session, run: int, unit: int, handle: Any) -> str:
+    """How a unit ended, soon after it did: this process hears of most before DBOS is asked."""
+    interval = RESULT_POLL_SECONDS
+    with suppress(TimeoutError):
+        session.outcome(run, unit).result(HEARD_WITHIN_SECONDS)
+        interval = JUST_ENDED_POLL_SECONDS
+    return handle.get_result(polling_interval_sec=interval)
+
+
+def fetches(run: Mapping[str, Any]) -> bool:
+    """Whether the run holds a load that may read its source ahead of the run's turn."""
+    return any(unit.get("fetches_first") for unit in run["units"])
+
+
 @DBOS.workflow(name="phlo_launch")
 @_needs_database
 def launch_workflow(launch_id: str) -> str:
     """Take the launch's runs in order; stop at a failed one unless told to go on."""
     session = _current()
+    try:
+        return _take_runs(session)
+    except BaseException:
+        session.give_up()
+        raise
+
+
+def _take_runs(session: Session) -> str:
     ended = SUCCESS
-    for number, run in enumerate(session.plan["runs"]):
-        if session.store.start_run(run["run_id"]):
-            session.emit(
-                "run_started",
-                run_id=run["run_id"],
-                partition=run["partition"],
-                assets=[asset for unit in run["units"] for asset in unit["assets"]],
-            )
-        handles = []
-        for unit in range(len(run["units"])):
-            with SetWorkflowID(f"{run['run_id']}:{unit}"):
-                handles.append(DBOS.start_workflow(unit_workflow, launch_id, number, unit))
-        states = [handle.get_result(polling_interval_sec=RESULT_POLL_SECONDS) for handle in handles]
+    runs = session.plan["runs"]
+    started: dict[int, list[Any]] = {}
+    ahead = 1
+    for number, run in enumerate(runs):
+        for later in range(number, min(number + ahead, len(runs))):
+            if later in started:
+                continue
+            if later > number and not fetches(runs[later]):
+                break
+            started[later] = _start_run(session, later)
+        states = [
+            _state_of(session, number, unit, handle) for unit, handle in enumerate(started[number])
+        ]
         # A unit is skipped after a failure in this run, or because a group left
         # out what it needs; only the first makes the run a failed one.
         state = FAILED if FAILED in states else SUCCESS
         _step("finish_run", _finish_run, number, state)
         session.emit("run_finished", run_id=run["run_id"], state=state)
+        session.run_ended(number)
         if state == FAILED:
             ended = FAILED
             if not session.plan["keep_going"]:
                 break
+        elif fetches(run) and session.plan["keep_going"]:
+            # The first day makes the tables, whose columns the next ones are held against.
+            ahead = session.plan.get("parallel", 1)
     return ended
 
 

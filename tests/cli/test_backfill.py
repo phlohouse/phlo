@@ -118,3 +118,29 @@ def test_unclear_requests_are_refused(run, orchestrator, arguments: tuple[str, .
 def test_models_that_failed_after_every_day_loaded_are_built_again() -> None:
     assert still_to_build(DAYS, [*((day, True) for day in DAYS), (None, False)]) == [DAYS[-1]]
     assert still_to_build(DAYS, [(DAYS[0], True), (DAYS[0], False)]) == DAYS
+
+
+def test_days_are_read_at_once_where_the_orchestrator_can(
+    run, orchestrator, tmp_path: Path
+) -> None:
+    refused = run("dlt_orders", "--partitions", DAYS[0], "--parallel", "4")
+    assert refused.exit_code == 2 and not orchestrator.asked
+
+    able = backfill_command(orchestrator.build, fetches_ahead=True)
+    orchestrator.failing = {DAYS[1]}
+    CliRunner().invoke(able, ["dlt_orders", "--partitions", ",".join(DAYS), "--parallel", "4"])
+    CliRunner().invoke(able, ["--resume"])
+    CliRunner().invoke(able, ["--resume", "--parallel", "2"])
+    CliRunner().invoke(able, ["dlt_orders", "--partitions", DAYS[0]])
+    assert [request.parallel for request in orchestrator.asked] == [4, 4, 2, 1]
+
+
+def test_a_backfill_saved_without_a_number_of_days_goes_on_one_by_one(
+    run, orchestrator, tmp_path: Path
+) -> None:
+    state = {"asset_name": "dlt_orders", "remaining_partitions": [DAYS[0]], "tags": {}}
+    path = tmp_path / STATE_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state), encoding="utf-8")
+    assert run("--resume").exit_code == 0
+    assert [request.parallel for request in orchestrator.asked] == [1]

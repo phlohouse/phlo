@@ -5,6 +5,7 @@
 Accepted (2026-12-24).
 
 - Decision owner: phlo project maintainers
+- Amended (2026-12-31): `phlo backfill --parallel` works on DBOS too, see decision 7. That it stayed with Dagster had no reason other than that nothing else offered it.
 - Applies to `schedules` in `phlo.yaml`, `cron` on assets, `phlo backfill` and the adapters for Dagster, Airflow and DBOS.
 
 ## Context
@@ -18,7 +19,8 @@ The course on phlohouse.com wrote the same `cron` on five loads, on the models a
 3. **A scheduled table is late `late_after_hours` after its time** (2), if it was not loaded. `freshness_hours` on an asset still wins.
 4. **`tidy` and `heartbeat` are schedules like the others.** They are off until someone sets them, because tidying deletes old versions, and a heartbeat sends a request out.
 5. **The core decides and the adapters act.** `phlo.orchestrators.asset_schedules` and `phlo.orchestrators.platform_jobs` say which days were missed, what is late and what is due. Each adapter turns that into its own runs. No part of the core names an orchestrator.
-6. **`phlo backfill` is a core command.** An adapter offers it with the function that builds its days. `--parallel` and `--delay` stay with Dagster.
+6. **`phlo backfill` is a core command.** An adapter offers it with the function that builds its days. `--delay` stays with Dagster.
+7. **On DBOS, `--parallel` overlaps the reading and not the writing.** A load says that it stages its source before it touches a table (`RunSpec.fetches_first`), and waits for its turn in between (`await_write_turn`). Its turn comes when every earlier day has ended, models included, so tables change in the same order as with one day at a time. A load that reads another table, and one that does not say this, waits for its day. The first day runs alone, because it makes the table whose columns the next ones are held against. The default is one day, since phlo does not know what a source can take.
 
 ## Consequences
 
@@ -30,4 +32,5 @@ The course on phlohouse.com wrote the same `cron` on five loads, on the models a
 
 - **Let each orchestrator catch up in its own way.** Rejected: Airflow would run every missed time, Dagster only the last, and DBOS one, so the same project would hold different data.
 - **Load every missing day since the first.** Rejected: a gap that somebody left on purpose would come back each night.
+- **Let days write at the same time on DBOS.** Rejected: when two days hold the same row, the later one has to win, and a model of one day could see rows of the next.
 - **Make a load start what reads it.** Rejected: a model with three loads would be built three times.

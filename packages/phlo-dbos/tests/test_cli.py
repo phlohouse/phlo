@@ -341,6 +341,14 @@ def test_a_stopped_backfill_resumes_with_the_days_it_did_not_build(project, numb
     assert planned == ["2026-01-02", "2026-01-03"]
 
 
+def test_a_backfill_says_when_no_load_can_be_read_ahead(project):
+    days = ("--start-date", "2026-01-01", "--end-date", "2026-01-03")
+    arguments = ("backfill", "daily", *days, "--parallel", "3", "--dry-run", "--json")
+    code, out, _err = _phlo(project, *arguments)
+    assert code == 0
+    assert "one at a time" in json.loads(out)["warnings"][0]
+
+
 def test_failures_dry_runs_and_status_in_json(project):
     code, out, _err = _phlo(project, "run", "first,broken", "--json")
     answer = json.loads(out)

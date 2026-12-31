@@ -13,7 +13,8 @@ import ctypes
 import re
 import threading
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Generator
+from contextlib import contextmanager
 from typing import Any
 
 from phlo.exceptions import redact_sensitive_text
@@ -82,6 +83,9 @@ class _CallThread(threading.Thread):
     stopped_because: StepFailed | None = None
     # Whether the call failed by itself, which leaves nothing to interrupt.
     failed = False
+    # How long it waited for something that is not its own, and since when it does.
+    waited = 0.0
+    waits_since: float | None = None
 
     def __init__(self, calls: Calls | None = None, **options: Any) -> None:
         super().__init__(**options)
@@ -109,6 +113,37 @@ def stoppable(work: Callable[[], Any]) -> Any:
 
 def _why_stopped(thread: threading.Thread) -> StepFailed:
     return getattr(thread, "stopped_because", None) or LaunchStopped("its launch was stopped")
+
+
+@contextmanager
+def not_counted() -> Generator[None]:
+    """Leave the time that the block takes out of the running call's time limit."""
+    thread = threading.current_thread()
+    if not isinstance(thread, _CallThread):
+        yield
+        return
+    since = thread.waits_since = time.monotonic()
+    try:
+        yield
+    finally:
+        thread.waited += time.monotonic() - since
+        thread.waits_since = None
+
+
+def _join(thread: _CallThread, limit: float | None) -> None:
+    """Wait for the call to end, or until it has worked for ``limit`` seconds."""
+    if limit is None:
+        thread.join()
+        return
+    began = time.monotonic()
+    while thread.is_alive():
+        if thread.waits_since is not None:
+            thread.join(0.2)
+            continue
+        left = limit + thread.waited - (time.monotonic() - began)
+        if left <= 0:
+            return
+        thread.join(left)
 
 
 def _interrupt(thread: _CallThread, reason: StepFailed) -> None:
@@ -223,6 +258,15 @@ class Calls:
         for looked in asking:
             looked.set()
 
+    def pause(self, seconds: float = 0.0) -> None:
+        """Wait a moment, and for good once the launch is stopping.
+
+        A thread that runs project code never waits for good: it is interrupted instead.
+        """
+        if self.stopping.is_set() and not isinstance(threading.current_thread(), _CallThread):
+            self.park()
+        time.sleep(seconds)
+
     def park(self) -> None:
         """Wait for the process to exit, once the launch is stopping.
 
@@ -255,7 +299,7 @@ class Calls:
         if stopping:
             self.park()
         try:
-            thread.join(limit)
+            _join(thread, limit)
             overran = thread.is_alive()
             if overran:
                 _interrupt(

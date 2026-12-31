@@ -115,7 +115,7 @@ Besides your own columns, every row records where it came from:
 uv run phlo backfill dlt_users --start-date 2025-01-01 --end-date 2025-01-14
 ```
 
-With Dagster, `--parallel 4` loads four days at a time.
+Add `--parallel 4` to read four days from the source at a time, with DBOS or Dagster. Check first how many requests at once the source allows.
 
 If some days fail, the command lists each with its error. Fix the cause, then load only what is missing:
 

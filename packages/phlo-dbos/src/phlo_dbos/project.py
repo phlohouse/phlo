@@ -120,6 +120,20 @@ def load_project() -> Project:
 PartitionFor = Callable[[AssetSpec], str | None]
 
 
+def _fetches_first(spec: AssetSpec) -> bool:
+    """Whether a day of the asset can be read from its source while earlier days are written.
+
+    One that reads other tables cannot: those may change with the earlier days.
+    """
+    return (
+        spec.run is not None
+        and spec.run.fetches_first
+        and spec.partitions is not None
+        and spec.run.isolated_write is None
+        and not spec.deps
+    )
+
+
 def _plan_units(
     project: Project, keys: Sequence[str], partition_for: PartitionFor
 ) -> list[dict[str, Any]]:
@@ -158,6 +172,7 @@ def _plan_units(
                     if check.fn is not None
                 ],
                 "upstream": sorted(position[up] for up in upstream[number]),
+                "fetches_first": len(project.units[number]) == 1 and _fetches_first(spec),
             }
         )
     return units
@@ -212,11 +227,13 @@ def plan_launch(
     job: str,
     tags: Mapping[str, str],
     keep_going: bool = False,
+    parallel: int = 1,
 ) -> dict[str, Any]:
     """Plan the runs that build ``keys`` for each of ``partitions``.
 
     One partition (or none) is one run. Several are one run each, in order,
     with the assets that have no partitions built once before or after them.
+    With ``parallel``, that many of them read their sources at the same time.
     """
     _refuse_impossible_days(project, keys, partitions)
     if len(partitions) <= 1:
@@ -228,6 +245,7 @@ def plan_launch(
         "job": job,
         "tags": dict(tags),
         "keep_going": keep_going,
+        "parallel": parallel,
         "runs": [
             _run(launch_id, number, _plan_units(project, batch, lambda _spec, key=key: key))
             for number, (key, batch) in enumerate(batches)
@@ -268,5 +286,6 @@ def plan_tick(
         "job": job,
         "tags": dict(tags),
         "keep_going": len(batches) > 1,
+        "parallel": 1,
         "runs": [_run(launch_id, number, units) for number, units in enumerate(batches)],
     }

@@ -20,6 +20,7 @@ from phlo.capabilities.specs import (
     CheckResult,
     PartitionSpec,
 )
+from phlo.capabilities.write_turn import await_write_turn
 from phlo.orchestrators.wap.launch import _evidence
 from phlo.orchestrators.wap.serial import project_launch_queue, request_launch
 from phlo.wap_approval import approval_tags, awaiting_candidate, decide
@@ -48,6 +49,23 @@ def writes(lake):
         return body
 
     return of
+
+
+@pytest.fixture
+def lake_writes_on_its_turn(lake):
+    """An asset body that has the third day before the second, and finds nothing live yet."""
+    third = threading.Event()
+
+    def body(runtime):
+        if runtime.partition_key == "2026-01-02":
+            assert third.wait(20), "the third day was not read ahead"
+        elif runtime.partition_key == "2026-01-03":
+            third.set()
+        await_write_turn()
+        assert lake.contents("main") == []
+        lake.write(runtime.tags["phlo/ref"], runtime.partition_key)
+
+    return body
 
 
 def _check(asset: str, passed: bool, blocking: bool = True) -> AssetCheckSpec:
@@ -101,6 +119,18 @@ def test_a_launch_is_staged_whole_and_published_as_one(shop, lake, asset, writes
     assert outcome["commit_hash"] == lake.heads["main"]
     # Data on a staging ref is not loaded yet; published, it is.
     assert {load["asset"] for load in shop.store.loads()} == set(shop.states(launch))
+
+
+def test_days_read_at_once_are_still_written_in_order_and_published_as_one(
+    shop, lake, asset, lake_writes_on_its_turn
+):
+    days = tuple(f"2026-01-0{number}" for number in range(1, 6))
+    body = lake_writes_on_its_turn
+    shop.add(asset("daily", body=body, partitions=PartitionSpec(kind="daily"), fetches_first=True))
+    launch = shop.plan("daily", partitions=days, keep_going=True, parallel=4)
+    assert shop.run(launch) == "success"
+    assert lake.contents("main") == list(days)
+    assert _outcome(shop)["published"]
 
 
 @pytest.mark.parametrize("why", ["asset", "check"])
