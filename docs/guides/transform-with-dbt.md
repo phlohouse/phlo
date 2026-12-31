@@ -6,18 +6,22 @@ In phlo you run models with `phlo run`, not with dbt's own commands. Each model 
 
 ## Before you start
 
-You need a project, and a table to read from. On a pond or a lake, start its services first. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [phlo-transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. To switch one that you already have, set `PHLO_TRANSFORMATION_PROVIDER: dbt` under `env:` in `phlo.yaml`.
+You need a project, and a table to read from. On a pond or a lake, start its services first. The example reads `raw.events`, which the load `dlt_events` writes. It has the columns `event_id`, `name` and `value`. Put your own names in their place. A puddle or a pond builds its models with [phlo-transform](transform-with-phlo-transform.md), unless you create the project with `phlo init --transform dbt`. To switch a project that you already have to dbt, add dbt as in step 1. Then set `PHLO_TRANSFORMATION_PROVIDER: dbt` under `env:` in `phlo.yaml`.
 
 To bring in a dbt project you already run on a warehouse, see [Adopt a dbt project](adopt-a-dbt-project.md).
 
-To start a new project with sample dbt models already in it, use `phlo init --template dbt-medallion`. This template uses dbt on every stack.
+To start a new project with sample dbt models already in it, use the `dbt-medallion` template. This template uses dbt, so add `dbt` in the square brackets:
+
+```bash
+uvx --python 3.14 --from "phlo[puddle,dbt] @ git+https://github.com/phlohouse/phlo" phlo init shop --template dbt-medallion
+```
 
 ## 1. Add the dbt project
 
-Every stack includes the `phlo-dbt` package. If you chose the packages of your project yourself and left it out, add it:
+A lake includes dbt. So does a puddle or a pond that you created with `--transform dbt` or from a dbt template. Other puddles and ponds do not include it. If yours does not, or you chose the packages of your project yourself and left dbt out, add it:
 
 ```bash
-uv add phlo-dbt
+uv add phlo-dbt 'phlo-duckdb[dbt]'
 ```
 
 Create a folder for the models:
