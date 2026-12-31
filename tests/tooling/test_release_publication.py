@@ -39,10 +39,12 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
     triggers = release.get("on") or release[True]
     assert set(triggers) == {"push", "workflow_dispatch"}
     assert triggers["push"] == {"branches": ["main"]}
-    assert set(triggers["workflow_dispatch"]["inputs"]) == {"sha"}
+    assert set(triggers["workflow_dispatch"]["inputs"]) == {"sha", "new-projects"}
     assert release["permissions"] == {"contents": "read"}
     jobs = release["jobs"]
     assert set(jobs) == {
+        "new-projects",
+        "create-project",
         "select",
         "security",
         "build",
@@ -53,9 +55,12 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
         "publish",
         "arm64",
     }
-    assert jobs["select"]["if"] == (
-        "github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'"
-    )
+    on_main = "github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'"
+    # Creating projects on PyPI and releasing never happen in one run.
+    assert jobs["select"]["if"] == f"{on_main} && inputs.new-projects == ''"
+    assert jobs["new-projects"]["if"] == f"{on_main} && inputs.new-projects != ''"
+    assert jobs["create-project"]["needs"] == "new-projects"
+    assert jobs["create-project"]["environment"] == jobs["publish-project"]["environment"]
     select = next(step for step in jobs["select"]["steps"] if step.get("id") == "select")["run"]
     assert "release_publish.py select" in select and "--require" in select
     assert jobs["build"]["uses"] == "./.github/workflows/release-build.yml"

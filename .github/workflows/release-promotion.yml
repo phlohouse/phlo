@@ -19,6 +19,10 @@ run-name: release ${{ inputs.sha || github.sha }}
 # .github/workflows/release-promotion.yml@refs/heads/main. Projects listed in
 # .github/pypi-own-environments.json upload first, each from its own
 # pypi-<project> environment, because PyPI accepts one new project per environment.
+#
+# Dispatched with new-projects instead of a SHA, it releases nothing: it creates those
+# projects on PyPI with an empty 0.0.0, so that a release needs no pending publishers.
+# That lives here because PyPI binds each publisher to this file.
 
 on:
   push:
@@ -28,15 +32,72 @@ on:
       sha:
         description: Full SHA of the ReleaseX merge commit to (re)publish
         type: string
-        required: true
+        default: ""
+      new-projects:
+        description: "Instead of a release: projects to create on PyPI, separated by spaces"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
 jobs:
+  new-projects:
+    name: new projects / select
+    if: github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main' && inputs.new-projects != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      projects: ${{ steps.projects.outputs.projects }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Accept only listed projects, and no release at the same time
+        id: projects
+        env:
+          SHA: ${{ inputs.sha }}
+          PROJECTS: ${{ inputs.new-projects }}
+        run: |
+          set -euo pipefail
+          if [ -n "$SHA" ]; then
+            echo "Give a release SHA or new projects, not both" >&2
+            exit 1
+          fi
+          read -ra projects <<< "$PROJECTS"
+          python3 scripts/release_publish.py own-environments "${projects[@]}" >> "$GITHUB_OUTPUT"
+
+  create-project:
+    needs: new-projects
+    name: new projects / create ${{ matrix.project }}
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.new-projects.outputs.projects) }}
+    environment: pypi-${{ matrix.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-publish-${{ matrix.project }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@5a095e7a2014a4212f075830d4f7277575a9d098
+        with:
+          version: "0.14.0"
+      - name: Create the project with an empty 0.0.0, unless PyPI has it
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: python3 scripts/release_publish.py create-project --project "$PROJECT"
+
   select:
     name: release / select
-    if: github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'
+    if: github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main' && inputs.new-projects == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

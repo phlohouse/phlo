@@ -164,18 +164,25 @@ For a package that is new to PyPI:
 
 1. Add it to `.github/pypi-own-environments.json`. The release refuses a new
    project that isn't there.
-2. Before the release, register a
-   [pending publisher](https://pypi.org/manage/account/publishing/) for it with
-   the values above and the environment `pypi-<project>`. The first release then
-   creates the project.
+2. Register a [pending publisher](https://pypi.org/manage/account/publishing/) for it with
+   the values above and the environment `pypi-<project>`.
+3. Create the project ahead of the release, with an empty version 0.0.0:
+
+   ```bash
+   gh workflow run release-promotion.yml --ref main -f new-projects="phlo-a phlo-b"
+   ```
+
+   This releases nothing. PyPI turns the pending publisher into the project's own, and the
+   next release uploads the real version.
 
 PyPI lets one person hold three pending publishers at a time, also inside a PyPI
-organisation. A place frees up when the project's first upload goes through. So a
-release with more than three new packages goes in rounds: register three, let the
-release upload them, register the next three, then re-run the failed jobs of that
-**Release** run. Packages that aren't registered yet fail in their own job, and
-the other packages wait until every one has uploaded. A pending publisher
-doesn't reserve the project's name.
+organisation. A place frees up when the project is created. So more than three new
+packages go in rounds: register three, run the workflow for them, and register the next
+three. A pending publisher doesn't reserve the project's name.
+
+A pending publisher that is still waiting at the release works too: the release then
+creates the project. Packages that aren't registered yet fail in their own job, and the
+other packages wait until every one has uploaded.
 
 The separate environments are needed because PyPI keeps one pending publisher
 per owner, repository, workflow and environment. A second one with the same

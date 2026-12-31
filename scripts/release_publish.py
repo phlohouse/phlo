@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -301,8 +302,7 @@ def upload_to_pypi(
     project: str | None = None,
 ) -> None:
     """Upload files attested and through trusted publishing, then verify what is public."""
-    if any(os.environ.get(name) for name in TOKEN_VARIABLES):
-        raise PublishError("PyPI publication uses trusted publishing, not token credentials")
+    refuse_token_credentials()
     if missing and not _dry(runner) and not os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"):
         # Without it, signing would fall back to an interactive browser sign-in.
         raise PublishError("PyPI publication needs the workflow's OIDC token (id-token: write)")
@@ -357,6 +357,71 @@ def publish_project(release: Release, project: str, runner: Runner, files: PypiF
     refuse_unlisted_new_projects(release)
     missing = of_project(release, missing_pypi_files(release, files), project)
     upload_to_pypi(release, runner, files, missing, project=project)
+
+
+def refuse_token_credentials() -> None:
+    """Stop when the environment holds a PyPI token: uploads use trusted publishing."""
+    if any(os.environ.get(name) for name in TOKEN_VARIABLES):
+        raise PublishError("PyPI publication uses trusted publishing, not token credentials")
+
+
+def selected_projects(names: list[str]) -> list[str]:
+    """Return ``names``, or every project with its own environment when there are none."""
+    own = own_environment_projects()
+    unlisted = sorted(set(names) - set(own))
+    if unlisted:
+        raise PublishError(f"not in {OWN_ENVIRONMENTS.name}: {', '.join(unlisted)}")
+    return names or own
+
+
+def write_empty_package(project: str, directory: Path) -> None:
+    """Write a package with metadata and no code, which only holds the project's place."""
+    summary = f"Holds the place of {project}, whose first release comes with the next phlo release"
+    (directory / "README.md").write_text(
+        f"# {project}\n\n{summary}. This version is empty.\n\n"
+        f"See [phlo]({REPOSITORY_URL}) for what phlo is.\n",
+        encoding="utf-8",
+    )
+    (directory / "pyproject.toml").write_text(
+        f"""\
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=84.2.1"]
+
+[project]
+name = "{project}"
+version = "0.0.0"
+description = "{summary}"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "AGPL-3.0-or-later"
+authors = [{{ name = "phlo Team", email = "team@phlo.dev" }}]
+urls = {{ Repository = "{REPOSITORY_URL}" }}
+
+[tool.setuptools]
+py-modules = []
+""",
+        encoding="utf-8",
+    )
+
+
+def create_project(project: str, runner: Runner) -> None:
+    """Create one project on PyPI with an empty 0.0.0, unless PyPI already has it.
+
+    Its pending publisher becomes the project's publisher, so a release can then upload it.
+    """
+    selected_projects([project])
+    refuse_token_credentials()
+    if pypi_project_exists(project):
+        print(f"PyPI already has {project}")
+        return
+    with tempfile.TemporaryDirectory() as temporary:
+        source, dist = Path(temporary) / "source", Path(temporary) / "dist"
+        source.mkdir()
+        write_empty_package(project, source)
+        runner(["uv", "build", "--wheel", "--out-dir", str(dist), str(source)])
+        wheel = dist / f"{project.replace('-', '_')}-0.0.0-py3-none-any.whl"
+        runner(["uv", "publish", "--trusted-publishing", "always", str(wheel)])
 
 
 def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
@@ -585,9 +650,14 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Fail instead of printing release=false (manual dispatch).",
     )
-    commands.add_parser(
+    own = commands.add_parser(
         "own-environments", help="Print the projects that upload from their own environment."
     )
+    own.add_argument("projects", nargs="*", help="Print only these, and refuse any other.")
+    create = commands.add_parser(
+        "create-project", help="Create a project on PyPI with an empty 0.0.0."
+    )
+    create.add_argument("--project", required=True)
     tag_command = commands.add_parser(
         "tag", help="Create the release tag, or stop if it names another commit."
     )
@@ -622,7 +692,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise PublishError(f"{args.sha} is not the merge commit of a ReleaseX release PR")
             print(f"release={'true' if selected else 'false'}")
         elif args.command == "own-environments":
-            print(f"projects={json.dumps(own_environment_projects())}")
+            print(f"projects={json.dumps(selected_projects(args.projects))}")
+        elif args.command == "create-project":
+            create_project(args.project, run)
         elif args.command == "tag":
             release = Release(args.candidate)
             # A changelog without this version stops the release here, before anything is public.
