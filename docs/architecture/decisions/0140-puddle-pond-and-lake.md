@@ -30,6 +30,10 @@ Accepted (2026-12-22). Amended 2026-12-29: `puddle` is the default.
 - **An option that a puddle cannot follow is refused, not reinterpreted.** `--object-store` and `--wap` need a lake, and the error says to add `--stack lake`. Choosing the lake for the user would start a dozen services nobody named.
 - **`phlo[defaults]` still installs a lake on Dagster.** Projects made before this have it in `pyproject.toml`, and would lose their packages at the next `uv sync`. New projects name their stack: `phlo[lake,dagster]`.
 
+## Amendment (2026-12-31): dbt comes only with the stacks that use it
+
+A puddle and a pond build models with phlo-transform, but their extras also installed dbt. That was 42 packages, including a 176 MB program that nothing on a puddle or a pond ran. `phlo[puddle]` and `phlo[pond]` now leave dbt out. `phlo init` adds the `dbt` extra when the user or the template picks dbt, and `phlo migrate stack` adds it when a project that uses dbt leaves the lake.
+
 ## Consequences
 
 - phlo-transform has to run on a user's machine, so its engine is published for macOS and Windows as well as Linux, in the same pinned image, and downloaded on first use.

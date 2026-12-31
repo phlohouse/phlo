@@ -50,9 +50,10 @@ def test_stack_extra_packages_follow_the_puddle_extra() -> None:
     specs = ducklake.stack_extra_packages(REPO_ROOT)
     names = {Path(spec.split("[")[0]).name for spec in specs}
 
-    assert {"phlo-ducklake", "phlo-duckdb", "phlo-dbt", "phlo-dlt", "phlo-api"} <= names
+    assert {"phlo-ducklake", "phlo-duckdb", "phlo-dlt", "phlo-api"} <= names
     assert not {"phlo-trino", "phlo-nessie", "phlo-minio", "phlo-iceberg"} & names
-    assert f"{REPO_ROOT / 'packages' / 'phlo-duckdb'}[dbt]" in specs
+    with_dbt = ducklake.stack_extra_packages(REPO_ROOT, "dbt")
+    assert f"{REPO_ROOT / 'packages' / 'phlo-duckdb'}[dbt]" in with_dbt
 
 
 def test_stack_extra_packages_refuses_a_package_outside_the_workspace(tmp_path: Path) -> None:

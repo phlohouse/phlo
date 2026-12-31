@@ -82,8 +82,6 @@
       "name": "phlo-dbt",
       "scope": "blessed_core",
       "stacks": [
-        "puddle",
-        "pond",
         "lake"
       ],
       "status": "supported",
@@ -109,7 +107,8 @@
       "scope": "optional",
       "stacks": [
         "puddle",
-        "pond"
+        "pond",
+        "lake"
       ],
       "status": "supported",
       "version": "0.2.0"

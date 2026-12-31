@@ -118,7 +118,7 @@ def _setup_venv(run: GoldenPathRun) -> Path:
     python = project_dir / ".venv" / "bin" / "python"
     run_command(["uv", "venv", "--python", "3.12", str(project_dir / ".venv")], cwd=project_dir)
     install = ["uv", "pip", "install", "--python", str(python), "-e", str(run.phlo_source)]
-    for extra in ("puddle", "dagster"):
+    for extra in ("puddle", "dagster", "dbt"):
         for spec in stack_extra_packages(run.phlo_source, extra):
             install.extend(["-e", spec])
     run_command(install, cwd=project_dir, timeout=900)
@@ -205,7 +205,7 @@ def _init_project(run: GoldenPathRun) -> None:
     for line in ("table_store: ducklake", "catalog: ducklake", "query_engine: duckdb"):
         _expect(line in phlo_yaml, f"phlo init --stack puddle did not write {line!r}")
 
-    log_step("Step 2: Install phlo[puddle,dagster] from this checkout")
+    log_step("Step 2: Install phlo[puddle,dagster,dbt] from this checkout")
     run.project_python = _setup_venv(run)
 
     if _bucket_mode(run):

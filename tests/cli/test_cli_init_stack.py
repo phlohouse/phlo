@@ -87,7 +87,7 @@ def test_pond_keeps_the_lake_in_services(tmp_path: Path, template: str) -> None:
 def test_orchestrator_and_transform_can_be_swapped_on_any_stack(tmp_path: Path, stack: str) -> None:
     options = ("--stack", stack, "--orchestrator", "dagster", "--transform", "dbt")
     dependencies, config, output = _init(tmp_path / "proj", *options)
-    assert f"phlo[{stack},dagster]" in dependencies
+    assert f"phlo[{stack},dagster,dbt]" in dependencies
     assert config.get("env", {}) == STACKS[stack].env
     assert "dbos-worker" not in config.get("services", {})
     assert "phlo services start" in output
@@ -109,6 +109,14 @@ def test_each_stack_has_an_extra_and_defaults_is_a_lake_on_dagster() -> None:
         # An orchestrator joins a stack by its own extra.
         assert not {name for name in extras[stack.name] if name.startswith("phlo-dagster")}
     assert set(extras["defaults"]) == {*extras["lake"], *extras["dagster"]}
+
+
+def test_only_a_stack_that_builds_with_dbt_installs_it() -> None:
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    extras = pyproject["project"]["optional-dependencies"]
+    for stack in STACKS.values():
+        has_dbt = any("dbt" in requirement for requirement in extras[stack.name])
+        assert has_dbt == (stack.transform == "dbt"), stack.name
 
 
 def test_puddle_is_the_default(tmp_path: Path) -> None:
@@ -134,7 +142,7 @@ def test_a_dbt_template_keeps_dbt_on_the_default_stack(tmp_path: Path) -> None:
     """Its models are dbt models, which phlo-transform would not run."""
     for template in ("basic", "dbt-medallion"):
         dependencies, config, _ = _init(tmp_path / template, "--template", template)
-        assert "phlo[puddle,dbos]" in dependencies
+        assert "phlo[puddle,dbos,dbt]" in dependencies
         assert config["env"] == {"PHLO_ORCHESTRATOR": "dbos"}
 
 
@@ -301,7 +309,7 @@ def _pyproject(extras: str) -> str:
     return f'[project]\nname = "x"\ndependencies = ["phlo[{extras}]>=0.20", "phlo-dlt"]\n'
 
 
-@pytest.mark.parametrize("extras", ["puddle,dbos,files", "airflow,puddle"])
+@pytest.mark.parametrize("extras", ["puddle,dbos,transform,files", "airflow,puddle,dbt"])
 def test_switching_extras_there_and_back_leaves_the_text_as_it_was(extras: str) -> None:
     small, big = STACKS["puddle"], STACKS["lake"]
     text = _pyproject(extras)
@@ -317,7 +325,7 @@ def test_defaults_is_the_lake_stack_on_dagster() -> None:
     text = _pyproject("defaults,files")
     assert current_stack(text) is big
     moved = switch_extras(text, big, small)
-    assert "phlo[puddle,dagster,files]" in moved
+    assert "phlo[puddle,dagster,files,dbt]" in moved
     assert switch_extras(moved, small, big) == _pyproject("lake,dagster,files")
 
 

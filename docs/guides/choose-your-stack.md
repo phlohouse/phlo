@@ -44,11 +44,11 @@ You can change two of these parts when you create the project, on any stack:
 A template gives the new project some example code. List the templates, then name one:
 
 ```bash
-uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
+uvx --python 3.14 --from "phlo[puddle,dbt] @ git+https://github.com/phlohouse/phlo" phlo init --list-templates
 uvx --python 3.14 --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo" phlo init demo --template csv-batch
 ```
 
-The template `online-shop` is the project of the [course](../learn/index.md).
+The template `online-shop` is the project of the [course](../learn/index.md). The templates `basic` and `dbt-medallion` use dbt, so make those with `phlo[puddle,dbt]` in place of `phlo[puddle]`.
 
 ### Complete projects
 

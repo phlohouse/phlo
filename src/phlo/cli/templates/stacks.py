@@ -146,8 +146,18 @@ def current_stack(pyproject: str) -> ProjectStack | None:
 
 def switch_extras(pyproject: str, source: ProjectStack, target: ProjectStack) -> str:
     """Return pyproject.toml text that installs ``target`` instead of ``source``."""
-    extras = [target.name if extra == source.name else extra for extra in _phlo_extras(pyproject)]
+    before = _phlo_extras(pyproject)
+    extras = [target.name if extra == source.name else extra for extra in before]
+    if _brings_dbt(target):
+        extras = [extra for extra in extras if extra != "dbt"]
+    elif _brings_dbt(source) and "transform" not in before:
+        extras.append("dbt")
     return _with_phlo_extras(pyproject, extras)
+
+
+def _brings_dbt(stack: ProjectStack) -> bool:
+    """Whether the stack's own extra installs dbt."""
+    return stack.transform == "dbt"
 
 
 def switch_config(
@@ -283,9 +293,9 @@ def apply_stack(project_dir: Path, stack: ProjectStack, orchestrator: str | None
     config.write_text(text, encoding="utf-8")
 
 
-# SQL transformation engines a new project can start on. dbt comes with every
-# stack; phlo-transform adds the phlo[transform] extra, selects it as the
-# transformation provider and writes an empty workspace.
+# SQL transformation engines a new project can start on. dbt comes with a lake, and
+# other stacks add it with the phlo[dbt] extra. phlo-transform adds the phlo[transform]
+# extra, selects it as the transformation provider and writes an empty workspace.
 TRANSFORMS = ("dbt", "phlo-transform")
 
 PHLO_TRANSFORM_WORKSPACE = """# phlo-transform workspace. SQL models live in
@@ -298,6 +308,9 @@ default_materialization = "table"
 def apply_transform(project_dir: Path, transform: str) -> None:
     """Set a freshly rendered project up for ``transform``."""
     if transform == "dbt":
+        stack = current_stack((project_dir / "pyproject.toml").read_text(encoding="utf-8"))
+        if stack is None or not _brings_dbt(stack):
+            _add_extras(project_dir, "dbt")
         return
     if transform != "phlo-transform":
         raise ValueError(f"unknown transform engine {transform!r}")

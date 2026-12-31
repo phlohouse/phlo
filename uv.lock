@@ -4898,6 +4898,10 @@ databricks = [
 dbos = [
     { name = "phlo-dbos" },
 ]
+dbt = [
+    { name = "phlo-dbt" },
+    { name = "phlo-duckdb", extra = ["dbt"] },
+]
 defaults = [
     { name = "phlo-alerting" },
     { name = "phlo-api" },
@@ -4963,9 +4967,8 @@ pond = [
     { name = "phlo-alerting" },
     { name = "phlo-api" },
     { name = "phlo-core-plugins" },
-    { name = "phlo-dbt" },
     { name = "phlo-dlt" },
-    { name = "phlo-duckdb", extra = ["dbt"] },
+    { name = "phlo-duckdb" },
     { name = "phlo-ducklake" },
     { name = "phlo-monitor" },
     { name = "phlo-oauth2-proxy" },
@@ -4980,9 +4983,8 @@ puddle = [
     { name = "phlo-alerting" },
     { name = "phlo-api" },
     { name = "phlo-core-plugins" },
-    { name = "phlo-dbt" },
     { name = "phlo-dlt" },
-    { name = "phlo-duckdb", extra = ["dbt"] },
+    { name = "phlo-duckdb" },
     { name = "phlo-ducklake" },
     { name = "phlo-monitor" },
     { name = "phlo-oauth2-proxy" },
@@ -5146,16 +5148,16 @@ requires-dist = [
     { name = "phlo-dagster", marker = "extra == 'defaults'", editable = "packages/phlo-dagster" },
     { name = "phlo-databricks", marker = "extra == 'databricks'", editable = "packages/phlo-databricks" },
     { name = "phlo-dbos", marker = "extra == 'dbos'", editable = "packages/phlo-dbos" },
+    { name = "phlo-dbt", marker = "extra == 'dbt'", editable = "packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'defaults'", editable = "packages/phlo-dbt" },
     { name = "phlo-dbt", marker = "extra == 'lake'", editable = "packages/phlo-dbt" },
-    { name = "phlo-dbt", marker = "extra == 'pond'", editable = "packages/phlo-dbt" },
-    { name = "phlo-dbt", marker = "extra == 'puddle'", editable = "packages/phlo-dbt" },
     { name = "phlo-dlt", marker = "extra == 'defaults'", editable = "packages/phlo-dlt" },
     { name = "phlo-dlt", marker = "extra == 'lake'", editable = "packages/phlo-dlt" },
     { name = "phlo-dlt", marker = "extra == 'pond'", editable = "packages/phlo-dlt" },
     { name = "phlo-dlt", marker = "extra == 'puddle'", editable = "packages/phlo-dlt" },
-    { name = "phlo-duckdb", extras = ["dbt"], marker = "extra == 'pond'", editable = "packages/phlo-duckdb" },
-    { name = "phlo-duckdb", extras = ["dbt"], marker = "extra == 'puddle'", editable = "packages/phlo-duckdb" },
+    { name = "phlo-duckdb", marker = "extra == 'pond'", editable = "packages/phlo-duckdb" },
+    { name = "phlo-duckdb", marker = "extra == 'puddle'", editable = "packages/phlo-duckdb" },
+    { name = "phlo-duckdb", extras = ["dbt"], marker = "extra == 'dbt'", editable = "packages/phlo-duckdb" },
     { name = "phlo-ducklake", marker = "extra == 'pond'", editable = "packages/phlo-ducklake" },
     { name = "phlo-ducklake", marker = "extra == 'puddle'", editable = "packages/phlo-ducklake" },
     { name = "phlo-files", marker = "extra == 'files'", editable = "packages/phlo-files" },
@@ -5223,7 +5225,7 @@ requires-dist = [
     { name = "structlog", specifier = ">=25.5.0" },
     { name = "tzdata", specifier = ">=2025.2" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "airflow", "dbos", "dagster", "lake", "puddle", "pond", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "reports", "stencil", "github", "jira", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["codemods", "core-services", "defaults", "airflow", "dbos", "dagster", "lake", "puddle", "pond", "dbt", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "reports", "stencil", "github", "jira", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.0" }]

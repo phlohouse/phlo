@@ -352,7 +352,7 @@ def test_csv_batch_readme_includes_runnable_template_command(tmp_path) -> None:
     ("template_name", "expected_dependencies"),
     [
         ("minimal", ["phlo[puddle,dbos,transform]"]),
-        ("basic", ["phlo[puddle,dbos]", "phlo-dbt"]),
+        ("basic", ["phlo[puddle,dbos,dbt]", "phlo-dbt"]),
         ("csv-batch", ["phlo[puddle,dbos,transform]", "phlo-dlt", "phlo-pandera"]),
         ("api-ingestion", ["phlo[puddle,dbos,transform]", "phlo-dlt", "phlo-pandera"]),
         # Its stack is a lake: it shows ClickStack, which runs in Docker.
