@@ -1437,6 +1437,14 @@ def cleanup(
     return errors
 
 
+# The recorder may still write here too, as in `_remove_while_written`.
+_EMPTY_CLEANUP = (
+    "for attempt in 1 2 3 4 5; do "
+    "rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?* && exit 0; sleep 1; "
+    "done; exit 1"
+)
+
+
 def remove_tree(path: Path) -> None:
     """Delete a run-owned directory, including files containers wrote as root."""
     try:
@@ -1456,7 +1464,7 @@ def remove_tree(path: Path) -> None:
                 "alpine:3.25.1",
                 "sh",
                 "-c",
-                "rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*",
+                _EMPTY_CLEANUP,
             ),
             cwd=path.parent,
         )

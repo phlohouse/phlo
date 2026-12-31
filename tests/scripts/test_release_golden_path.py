@@ -1030,9 +1030,38 @@ def test_cleanup_uses_docker_for_root_owned_generated_files(tmp_path: Path, monk
             "alpine:3.25.1",
             "sh",
             "-c",
-            "rm -rf /cleanup/* /cleanup/.[!.]* /cleanup/..?*",
+            release_golden_path._EMPTY_CLEANUP,
         ]
     ]
+
+
+@pytest.mark.parametrize(("failures", "status"), [(0, 0), (2, 0), (5, 1)])
+def test_container_cleanup_outlasts_a_recorder_that_still_writes(
+    tmp_path: Path, failures: int, status: int
+) -> None:
+    folder = tmp_path / "cleanup"
+    (folder / ".phlo").mkdir(parents=True)
+    (folder / "file").touch()
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    tries = tmp_path / "tries"
+    (tools / "sleep").write_text("#!/bin/sh\n")
+    (tools / "rm").write_text(
+        f'#!/bin/sh\necho try >>"{tries}"\n'
+        f'[ "$(wc -l <"{tries}")" -gt {failures} ] || exit 1\n'
+        'exec /bin/rm "$@"\n'
+    )
+    for tool in tools.iterdir():
+        tool.chmod(0o755)
+
+    result = subprocess.run(
+        ["sh", "-c", release_golden_path._EMPTY_CLEANUP.replace("/cleanup", str(folder))],
+        env={"PATH": f"{tools}:/usr/bin:/bin"},
+        check=False,
+    )
+
+    assert result.returncode == status
+    assert (list(folder.iterdir()) == []) is (status == 0)
 
 
 def test_runtime_error_returns_nonzero_without_masking_cleanup_failure(
