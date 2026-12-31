@@ -114,6 +114,13 @@ async function buildPackage() {
     join(dist, 'package.json'),
     `${JSON.stringify(manifest, null, 2)}\n`,
   )
+  const { version } = manifest
+  if (
+    !readFileSync(join(source, 'README.md'), 'utf8').includes(
+      `/ui-v${version}/phlohouse-ui-${version}.tgz`,
+    )
+  )
+    throw new Error(`The README does not say how to install ${version}`)
   for (const name of ['README.md', 'LICENSE', 'styles.css'])
     copyFileSync(join(source, name), join(dist, name))
   copyFileSync(join(root, 'src/theme.css'), join(dist, 'theme.css'))

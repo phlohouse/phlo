@@ -6,8 +6,11 @@ with React 19 and Tailwind CSS 4. It works with every router, and has a light an
 ## Install
 
 ```sh
-npm install @phlohouse/ui
+npm install https://github.com/phlohouse/phlo/releases/download/ui-v0.1.0/phlohouse-ui-0.1.0.tgz
 ```
+
+It is on GitHub only for now. To update, install the address of
+[a newer version](https://github.com/phlohouse/phlo/releases?q=ui-v).
 
 Import the styles after Tailwind:
 
@@ -118,8 +121,8 @@ npm run shared-ui -- --check           # also installs it in the demo and builds
 npm run shared-ui -- --demo /tmp/demo  # the same, and keeps the built demo
 ```
 
-To publish, raise `version` in `shared-ui/package.json`, merge it, and run the workflow
-"Publish UI package".
+To publish, raise `version` in `shared-ui/package.json` and in the address above, merge it, and run
+the workflow "Publish UI package".
 
 ## Licence
 
