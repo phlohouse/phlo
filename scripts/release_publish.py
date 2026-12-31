@@ -405,6 +405,12 @@ py-modules = []
     )
 
 
+def require_project(project: str) -> None:
+    """Stop when PyPI does not show the project."""
+    if not pypi_project_exists(project):
+        raise PublishError(f"PyPI has no {project}")
+
+
 def create_project(project: str, runner: Runner) -> None:
     """Create one project on PyPI with an empty 0.0.0, unless PyPI already has it.
 
@@ -422,6 +428,8 @@ def create_project(project: str, runner: Runner) -> None:
         runner(["uv", "build", "--wheel", "--out-dir", str(dist), str(source)])
         wheel = dist / f"{project.replace('-', '_')}-0.0.0-py3-none-any.whl"
         runner(["uv", "publish", "--trusted-publishing", "always", str(wheel)])
+    # Wait until PyPI shows it, so that a second run skips it.
+    eventually(lambda: require_project(project), f"PyPI project {project}")
 
 
 def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:

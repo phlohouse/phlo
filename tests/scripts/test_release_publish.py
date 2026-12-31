@@ -739,9 +739,13 @@ def test_a_new_project_without_its_own_environment_stops_before_any_upload(
 
 def test_a_new_project_is_created_once_with_an_empty_version(monkeypatch) -> None:
     monkeypatch.setattr(publish, "own_environment_projects", lambda: ["phlo-new"])
-    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
+    # PyPI has no such project, and shows it a moment after the upload.
+    answers = iter([False, False, True])
+    monkeypatch.setattr(publish, "pypi_project_exists", lambda project: next(answers))
+    monkeypatch.setattr(publish, "_sleep", lambda seconds: None)
     runner = Recorder()
     publish.create_project("phlo-new", runner)
+    assert next(answers, None) is None
     [upload] = runner.ran("uv", "publish")
     assert upload[2:4] == ["--trusted-publishing", "always"]
     assert Path(upload[4]).name == "phlo_new-0.0.0-py3-none-any.whl"

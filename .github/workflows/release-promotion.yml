@@ -64,7 +64,12 @@ jobs:
             echo "Give a release SHA or new projects, not both" >&2
             exit 1
           fi
-          read -ra projects <<< "$REQUESTED"
+          # Every name on every line; read ends at the end of the text, which it reports as 1.
+          read -r -d '' -a projects <<< "$REQUESTED" || true
+          if [ "${#projects[@]}" -eq 0 ]; then
+            echo "new-projects names no project" >&2
+            exit 1
+          fi
           python3 scripts/release_publish.py own-environments "${projects[@]}" >> "$GITHUB_OUTPUT"
 
   create-project:

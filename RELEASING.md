@@ -196,7 +196,7 @@ List the release set with:
 jq -r '.release_set.packages[].name' registry/support/v1.json | sort
 ```
 
-Only the publish jobs grant `id-token: write`. The publish script refuses
+Only the publish jobs, and `create-project` for new projects, grant `id-token: write`. The publish script refuses
 long-lived token credentials. ReleaseX prepares version PRs but cannot publish.
 
 ## Verify a published release

@@ -404,3 +404,36 @@ def test_of_the_pull_requests_only_the_release_one_rehearses() -> None:
         "&& github.event.pull_request.head.repo.full_name == github.repository "
         "|| github.event_name != 'pull_request' && github.ref == 'refs/heads/main'"
     )
+
+
+@pytest.mark.parametrize(
+    ("sha", "requested", "projects"),
+    [
+        ("", "phlo-dbos phlo-s3", ["phlo-dbos", "phlo-s3"]),
+        ("", "phlo-dbos\nphlo-s3\n", ["phlo-dbos", "phlo-s3"]),
+        ("", "  ", None),
+        ("", "phlo-dbos phlo-typo", None),
+        ("a" * 40, "phlo-dbos", None),
+    ],
+)
+def test_creating_projects_takes_exactly_the_names_given(
+    tmp_path: Path, sha: str, requested: str, projects: list[str] | None
+) -> None:
+    [step] = [
+        step
+        for step in workflow("release-promotion.yml")["jobs"]["new-projects"]["steps"]
+        if step.get("id") == "projects"
+    ]
+    output = tmp_path / "output"
+    output.touch()
+    result = subprocess.run(
+        [BASH, "-c", step["run"]],
+        cwd=WORKFLOWS.parents[1],
+        env={**os.environ, "SHA": sha, "REQUESTED": requested, "GITHUB_OUTPUT": str(output)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (result.returncode == 0) is (projects is not None), result.stderr
+    expected = f"projects={json.dumps(projects)}\n" if projects else ""
+    assert output.read_text() == expected
