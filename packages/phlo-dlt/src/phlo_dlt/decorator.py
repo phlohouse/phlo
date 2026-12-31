@@ -922,6 +922,7 @@ def phlo_ingestion(
                 retry_delay_seconds=retry_delay_seconds,
                 cron=cron,
                 freshness_hours=freshness_hours,
+                fetches_first=True,
             ),
             checks=check_specs,
         )

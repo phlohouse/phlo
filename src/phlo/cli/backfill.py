@@ -40,6 +40,8 @@ class Backfill:
     # What marks each run as part of this backfill (``phlo.orchestrators.backfills``).
     # Days that are resumed carry the marks of the backfill they were left by.
     tags: dict[str, str] = field(default_factory=dict)
+    # How many days may read their source at the same time.
+    parallel: int = 1
 
 
 # Runs the days, carrying on after a failed one. Returns the exit code and the
@@ -113,13 +115,14 @@ def still_to_build(asked: list[str], runs: Iterable[tuple[str | None, bool]]) ->
     return left or (asked[-1:] if None in failed else [])
 
 
-def _saved(path: Path) -> tuple[str, list[str], dict[str, str]]:
+def _saved(path: Path) -> tuple[str, list[str], dict[str, str], int]:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
         return (
             str(state["asset_name"]),
             [str(day) for day in state["remaining_partitions"]],
             {str(name): str(value) for name, value in state["tags"].items()},
+            int(state.get("parallel", 1)),
         )
     except FileNotFoundError:
         raise user_error(
@@ -143,6 +146,7 @@ def _save(path: Path, request: Backfill, left: list[str]) -> None:
         "completed_partitions": [day for day in request.partitions if day not in left],
         "remaining_partitions": left,
         "tags": request.tags,
+        "parallel": request.parallel,
     }
     # A crash while writing leaves the older file whole.
     draft = path.with_suffix(".tmp")
@@ -150,18 +154,31 @@ def _save(path: Path, request: Backfill, left: list[str]) -> None:
     draft.replace(path)
 
 
+def _parallel_option(offered: bool) -> Callable[[Callable[..., None]], Callable[..., None]]:
+    if not offered:
+        return lambda command: command
+    return click.option(
+        "--parallel",
+        type=click.IntRange(min=1),
+        help="Days to read from the source at the same time (default 1). They are still "
+        "written one at a time, oldest first",
+    )
+
+
 def backfill_command(
     build: BuildPartitions,
     *,
     forward: Callable[[click.Context], bool] | None = None,
     timeout_needs_wap: bool = False,
+    fetches_ahead: bool = False,
 ) -> click.Command:
     """The ``phlo backfill`` command that builds days with ``build``.
 
     ``forward`` runs the command somewhere else (a container that holds the
     orchestrator) and returns true when it did. With ``timeout_needs_wap``,
     ``--timeout`` limits only the wait for a publication, and is refused where
-    nothing is published.
+    nothing is published. ``fetches_ahead`` offers ``--parallel``, for an
+    orchestrator that can read the sources of several days at once.
     """
 
     @click.command(
@@ -184,6 +201,7 @@ def backfill_command(
         type=click.FloatRange(min=1),
         help="With write-audit-publish, seconds to wait until the data is live",
     )
+    @_parallel_option(fetches_ahead)
     @click.option("--dry-run", is_flag=True, help="Show what would run without running it")
     @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
     @click.pass_context
@@ -199,6 +217,7 @@ def backfill_command(
         timeout: float | None,
         dry_run: bool,
         output_json: bool,
+        parallel: int | None = None,
     ) -> None:
         """Build the days in one launch, and remember the ones that failed."""
         from phlo.config.env import resolve_project_root
@@ -213,7 +232,8 @@ def backfill_command(
         if resume:
             if asset_name or select or start_date or end_date or partitions:
                 raise click.UsageError("--resume carries on with the last backfill; pass it alone.")
-            selection, days, tags = _saved(path)
+            selection, days, tags, before = _saved(path)
+            parallel = parallel or before
         else:
             if select and asset_name:
                 raise click.UsageError("Give ASSET_NAME or --select, not both.")
@@ -228,7 +248,9 @@ def backfill_command(
             else:
                 click.echo("No days to build.")
             return
-        request = Backfill(selection, days, timeout, dry_run, output_json, tags=tags)
+        request = Backfill(
+            selection, days, timeout, dry_run, output_json, tags=tags, parallel=parallel or 1
+        )
         if dry_run:
             ctx.exit(build(request, []))
         try:

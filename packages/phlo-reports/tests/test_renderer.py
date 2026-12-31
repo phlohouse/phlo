@@ -196,3 +196,12 @@ def test_the_browser_for_pdfs_goes_into_every_image_that_makes_them(tmp_path) ->
 def test_only_a_project_that_uses_reports_gets_the_browser(tmp_path, file, text, uses) -> None:
     (tmp_path / file).write_text(text, encoding="utf-8")
     assert uses_reports(tmp_path) is uses
+
+
+def test_a_report_is_set_in_the_faces_of_observatory(tmp_path):
+    page, _ = draw(tmp_path)
+
+    assert '--body: "Geist"' in page.html and '--mono: "Geist Mono"' in page.html
+    # The chart is drawn in it too, on the page and in its static picture.
+    assert '"font":"Geist"' in page.html and 'font-family="Geist"' in page.html
+    assert "Inter" not in page.html.partition("</style>")[0]
