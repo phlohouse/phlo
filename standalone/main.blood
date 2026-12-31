@@ -37,7 +37,7 @@ fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
         return become(packed(store, args), [("PYTHONPATH", "$store/site")])?
     }
     if !has_python(root) { prepare(root)? }
-    if !std.sys.Fs.exists("$root/.venv/bin/phlo")? { fail Stop { why: "this project's .venv has no phlo in it. Run: uv sync" } }
+    if !std.sys.Fs.exists("$root/.venv/bin/phlo")? { fail Stop { why: "this project's .venv has no phlo in it. Delete the folder .venv and run this again." } }
     become(joined(["$root/.venv/bin/phlo"], args), environment(root)?)?
 }
 
@@ -143,7 +143,7 @@ fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, st
     }
     let store = phlo.store.ready()?
     let quiet = !new.is_empty() && !args.contains("--json") && !args.contains("--help") && !args.contains("-h")
-    if quiet { std.sys.Stdio.eprintln("Making ${new[0]}") }
+    if quiet { std.sys.Stdio.eprintln("Making the project") }
     let status = run(packed(store, args), dir, [("PYTHONPATH", "$store/site")], quiet)?
     if status != 0 { return status }
     for name in new {
