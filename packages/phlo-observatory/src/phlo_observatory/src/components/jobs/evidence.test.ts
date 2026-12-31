@@ -153,3 +153,27 @@ it('puts the jobs that failed last time first, each with its newest run first', 
     never: 2,
   })
 })
+
+it('takes the day a long load is on for its latest run, not a day that waits', () => {
+  // DBOS creates the run of every day at once.
+  const day = (id: string, status: ApiRun['status'], began: number | null) => ({
+    ...run(id, 'one'),
+    status,
+    started_at:
+      began === null ? null : new Date(began * 1000 + 1).toISOString(),
+  })
+  const [row] = jobRows(jobs.slice(0, 1), [
+    day('day-4', 'QUEUED', null),
+    day('day-3', 'STARTED', 6),
+    day('day-2', 'SUCCESS', 3),
+    day('day-1', 'SUCCESS', 0),
+    run('newer', 'one', 5),
+  ])
+  expect(row.runs.map((one) => one.run_id)).toEqual([
+    'newer',
+    'day-3',
+    'day-2',
+    'day-1',
+    'day-4',
+  ])
+})

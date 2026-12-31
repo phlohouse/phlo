@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from phlo.orchestrators.backfills import BACKFILL_TAG
 from phlo_dagster import event_source as dagster_events
 from phlo_nessie.table_branches import NessieBranches
 from test_v1_branches import branch_api as branch_api
@@ -227,6 +228,27 @@ def test_scan_boundary_is_reported_and_empty_is_not_provider_failure(wap_api):
     assert result["items"] == []
     assert result["scanned_runs"] == 500
     assert result["scan_limited"] is True
+
+
+def test_a_load_of_many_days_hides_no_older_staged_run(wap_api, monkeypatch):
+    client, runs, _, root, _ = wap_api
+    _write_report(root, runs[0])
+    days = [
+        _run(f"day-{number}", tags=[{"key": BACKFILL_TAG, "value": "whole"}])
+        for number in range(729)
+    ]
+    rows = [*days, runs[0]]
+
+    async def recent(limit, cursor=None):
+        start = int(cursor or 0)
+        page = {"__typename": "Runs", "results": rows[start : start + limit]}
+        following = str(start + limit) if start + limit < len(rows) else None
+        return {"data": {"runsOrError": page}}, following
+
+    monkeypatch.setattr(v1_jobs, "_recent_runs_result", recent)
+    result = client.get("/api/v1/wap/runs?env=prod").json()
+    assert "dagster-prod-one" in {item["run_id"] for item in result["items"]}
+    assert (result["scanned_runs"], result["scan_limited"]) == (730, False)
 
 
 def test_explicit_env_and_read_scope_are_required(wap_api, monkeypatch):

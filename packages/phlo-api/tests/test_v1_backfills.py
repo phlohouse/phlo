@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -109,6 +109,38 @@ def test_a_backfill_is_one_line_that_says_how_far_it_is(lakehouse) -> None:
     [running] = found["running"]
     assert (running["backfill"]["worked"], running["slow"]) == (4, False)
     assert _get(http, "run-activity/runs?state=waiting")["total"] == 0
+
+
+def test_a_load_of_two_years_is_followed_without_slowing_it(lakehouse) -> None:
+    """Every page of Observatory asks for this again and again, while the load goes on."""
+    http, house = lakehouse
+    days = [(date(2025, 1, 1) + timedelta(days=number)).isoformat() for number in range(729)]
+    whole = backfill_tags(days, backfill_id="whole", started_at=shop.NOW - timedelta(hours=1))
+    # DBOS makes all the runs at once and lists the last day first.
+    for day in reversed(days):
+        _place(house, day, "QUEUED", tags=whole)
+    _get(http, "run-activity/backfills/whole")
+
+    for done in (3, 162, 500):
+        # Three seconds a day, and the last one ended a second ago.
+        for number in range(done + 1):
+            ended = shop.NOW - timedelta(seconds=1 + 3 * (done - 1 - number))
+            house.runs[-1 - number] = replace(
+                house.runs[-1 - number],
+                status="SUCCESS" if number < done else "STARTED",
+                started_at=ended - timedelta(seconds=3),
+                ended_at=ended if number < done else None,
+            )
+        for kept in activity._histories.values():
+            kept.stale()
+        house.asked = 0
+        load = _get(http, "run-activity/backfills/whole")
+        asked = house.asked
+        assert (load["progress"]["worked"], load["progress"]["current"]) == (done, days[done])
+        # What the page shows the log of.
+        assert load["run"]["run_id"] == f"day-{days[done]}"
+        assert load["progress"]["left_seconds"] == pytest.approx(3 * (729 - done), abs=30)
+        assert asked <= 3
 
 
 def test_a_backfill_says_how_each_day_went(lakehouse) -> None:
