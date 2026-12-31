@@ -120,7 +120,6 @@ const container = (tool: Tool): Array<Point> =>
       ]
     : []
 
-
 /** One point for each new package, or one for all when many come along. */
 function newPackages(packages: Array<string>): Array<Point> {
   if (!packages.length) return []

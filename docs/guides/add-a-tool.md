@@ -2,7 +2,7 @@
 
 A tool is something you add to a lakehouse, such as Superset for dashboards, Kafka for events or Fivetran for loads. This guide shows how to see what a tool would change, add it, and take it out again.
 
-You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same. You can also ask [Flo](ask-flo.md#let-the-chat-install-what-it-needs), which offers a tool when your job needs one.
+You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same. You can also ask [Flo](ask-flo.md#let-the-chat-install-what-it-needs), phlo's AI helper. It offers a tool when your job needs one.
 
 To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. See [Start, stop or restart a service from the browser](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser).
 
@@ -67,7 +67,7 @@ If the tool does not start, phlo shows the last lines of its log and puts everyt
 
 ### Add any Python package
 
-A package that is not a tool goes into the project with one command. `--check` shows what would change, and `--restart` starts again the services that read the project's packages:
+You can add a package that is not a tool with one command. Use `--check` to see what would change. Use `--restart` to start again the services that read the project's packages:
 
 ```bash
 uv run phlo packages install beautifulsoup4 lxml --check

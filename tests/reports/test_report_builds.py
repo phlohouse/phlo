@@ -125,7 +125,7 @@ def test_without_a_renderer_reports_are_only_files(project):
 
     with pytest.raises(KeyError):
         project.asset("sales")
-    with pytest.raises(PhloConfigError, match="phlo-reports"):
+    with pytest.raises(PhloConfigError, match="phlo services add reports"):
         built.renderer()
 
 

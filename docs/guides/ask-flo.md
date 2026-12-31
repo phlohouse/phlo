@@ -180,7 +180,7 @@ If the chat can find something out or choose it for itself, such as a name for a
 
 Some jobs need a tool that your project does not have yet, or a Python package. For example, a report needs the Reports tool, and a source that reads web pages may need `beautifulsoup4`. The chat then offers to install it. You do not have to copy a command.
 
-The card shows what would change before you decide: the packages that the project gets, the packages that move to another version, the services that start, and the services that start again. If a package does not exist or does not fit your project, the chat finds that out first and offers nothing.
+Before you decide, the card shows what would change: the packages that the project gets, the packages that move to another version, the services that start, and the services that start again. If a package does not exist or does not fit your project, the chat finds that out first and does not offer to install it.
 
 1. Read the card.
 2. Choose **Add a tool** or **Install Python packages**.
@@ -189,11 +189,11 @@ phlo adds the packages to `pyproject.toml` and `uv.lock`, and starts again whate
 
 - **To take a tool out again**, choose **Undo it**. To take out a Python package, ask the chat, or run `uv remove`.
 - **A package is code from other people.** It can do whatever your project can do, so check its name before you install it.
-- **You can install only at the lakehouse's own computer**, as with commands. Adding a tool works from any computer, for an administrator.
+- **You can install a Python package only at the lakehouse's own computer**, the same as with commands. An administrator can add a tool from any computer.
 
 ### When phlo starts again
 
-Some actions make phlo start again, such as an install, a restart of a service or a new setting. While phlo is away, the chat says "phlo is starting again" and waits. When phlo is back, the chat carries on by itself. You do not have to ask again.
+Some actions make phlo start again, such as installing a package, restarting a service or changing a setting. While phlo is away, the chat says "phlo is starting again" and waits. When phlo is back, the chat carries on by itself. You do not have to ask again.
 
 - **What you approved happens once.** The chat first finds out how far it got. It does the steps that are left, and does not repeat a step that is done.
 - **If phlo cannot tell whether a step finished**, the chat tells you and waits for you to decide.

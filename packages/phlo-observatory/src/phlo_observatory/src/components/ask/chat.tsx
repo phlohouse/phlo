@@ -448,19 +448,7 @@ function Chat({
       }),
     )
   }
-  const cut = asking.busy || asking.trouble ? undefined : all.at(-1)
-  const picksUp = React.useRef(pickUp)
-  picksUp.current = pickUp
-  const pickedUp = React.useRef<string | null>(null)
-  const goesOnFrom =
-    cut?.state === 'cut_off' && (cut === asked || isRecent(cut)) && !loops(all)
-      ? cut
-      : null
-  React.useEffect(() => {
-    if (!goesOnFrom || pickedUp.current === goesOnFrom.id) return
-    pickedUp.current = goesOnFrom.id
-    picksUp.current(goesOnFrom)
-  }, [goesOnFrom])
+  usePickUp(asking, all, pickUp)
   const next = asking.busy ? undefined : done.at(0)
   const goesOn = React.useRef(goOn)
   goesOn.current = goOn
@@ -596,6 +584,29 @@ const isRecent = ({ finished_at: end, asked_at: asked }: Ask) =>
 /** It starts phlo again each time that it goes on. */
 const loops = (all: Array<Ask>) =>
   all.length >= 4 && all.slice(-4).every(({ state }) => state === 'cut_off')
+
+/** Goes on by itself from the last answer, when a restart of phlo cut it off just now. */
+function usePickUp(
+  { asked, busy, trouble }: Asking,
+  all: Array<Ask>,
+  pickUp: (cut: Ask) => void,
+) {
+  const last = busy || trouble ? undefined : all.at(-1)
+  const picksUp = React.useRef(pickUp)
+  picksUp.current = pickUp
+  const pickedUp = React.useRef<string | null>(null)
+  const goesOnFrom =
+    last?.state === 'cut_off' &&
+    (last === asked || isRecent(last)) &&
+    !loops(all)
+      ? last
+      : null
+  React.useEffect(() => {
+    if (!goesOnFrom || pickedUp.current === goesOnFrom.id) return
+    pickedUp.current = goesOnFrom.id
+    picksUp.current(goesOnFrom)
+  }, [goesOnFrom])
+}
 
 function Talk({
   env,
@@ -761,53 +772,92 @@ function Exchange({
             <QueryBlock key={index} env={env} {...query} />
           ))}
           {/* Not before it is all there, because an answer can still change its offer. */}
-          {working
-            ? null
-            : offers.map((offer, number) =>
-                // The next answer offers again what nobody could press yet.
-                ask.state === 'cut_off' && !isDone(offer) ? null : (
-                  <OfferCard
-                    key={number}
-                    env={env}
-                    ask={ask.id}
-                    number={number}
-                    offer={offer}
-                    refused={number === refused}
-                    onOver={(request) => {
-                      // Whoever stopped it does not want it to go on by itself.
-                      if (ask.state === 'stopped') return
-                      // The answer after a restart waits for what this one did by itself.
-                      const alone = request?.ahead || request?.by_itself
-                      if (ask.state === 'cut_off' && (!request || alone)) return
-                      onDone({ ask: ask.id, number })
-                    }}
-                  />
-                ),
-              )}
+          {working ? null : (
+            <Offers
+              env={env}
+              ask={ask}
+              offers={offers}
+              refused={refused}
+              onDone={onDone}
+            />
+          )}
           {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
-          {working && away ? (
-            <Restarting />
-          ) : working ? (
-            <Said className="flex items-center gap-2">
-              <span className="size-1.5 animate-pulse rounded-full bg-link" />
-              {ask.doing ?? 'Thinking'}…
-            </Said>
-          ) : ask.state === 'stopped' ? (
-            <Said>You stopped it.</Said>
-          ) : ask.state === 'failed' ? (
-            <Notice tone="bad">{ask.why}</Notice>
-          ) : ask.state === 'cut_off' && onPickUp ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <Said>phlo started again before this was finished.</Said>
-              <Button size="sm" variant="outline" onClick={onPickUp}>
-                Go on
-              </Button>
-            </div>
-          ) : null}
+          <HowItIs ask={ask} away={away} onPickUp={onPickUp} />
         </MessageContent>
       </Message>
     </>
   )
+}
+
+/** What an answer offers to do, each with its button. */
+function Offers({
+  env,
+  ask,
+  offers,
+  refused,
+  onDone,
+}: {
+  env: Env
+  ask: Ask
+  offers: ChatParts['offers']
+  refused: number | null
+  onDone: (done: Done) => void
+}) {
+  const cut = ask.state === 'cut_off'
+  return offers.map((offer, number) =>
+    // The next answer offers again what nobody could press yet.
+    cut && !isDone(offer) ? null : (
+      <OfferCard
+        key={number}
+        env={env}
+        ask={ask.id}
+        number={number}
+        offer={offer}
+        refused={number === refused}
+        onOver={(request) => {
+          // Whoever stopped it does not want it to go on by itself.
+          if (ask.state === 'stopped') return
+          // The answer after a restart waits for what this one did by itself.
+          const alone = request?.ahead || request?.by_itself
+          if (cut && (!request || alone)) return
+          onDone({ ask: ask.id, number })
+        }}
+      />
+    ),
+  )
+}
+
+/** What an answer is doing, or how it ended when that was not with an answer. */
+function HowItIs({
+  ask,
+  away,
+  onPickUp,
+}: {
+  ask: Ask
+  away: boolean
+  onPickUp?: () => void
+}) {
+  if (ask.state === 'working')
+    return away ? (
+      <Restarting />
+    ) : (
+      <Said className="flex items-center gap-2">
+        <span className="size-1.5 animate-pulse rounded-full bg-link" />
+        {ask.doing ?? 'Thinking'}…
+      </Said>
+    )
+  if (ask.state === 'stopped') return <Said>You stopped it.</Said>
+  if (ask.state === 'failed') return <Notice tone="bad">{ask.why}</Notice>
+  if (ask.state === 'cut_off' && onPickUp)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Said>phlo started again before this was finished.</Said>
+        <Button size="sm" variant="outline" onClick={onPickUp}>
+          Go on
+        </Button>
+      </div>
+    )
+  return null
 }
 
 /** The pages on the web that an answer is from, for whoever wants to check it. */
