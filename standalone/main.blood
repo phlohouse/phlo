@@ -152,24 +152,26 @@ fn init(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, st
         prepare(root)?
         let note = give_uv(store)?
         if quiet {
-            let me = if on_path("phlo")? { "phlo" } else { std.sys.Process.self_path()? }
+            // Another phlo can come first on PATH, such as one that uv installed.
+            let program = std.sys.Process.self_path()?
+            let me = if first_on_path("phlo")? is .Some(at) && std.sys.Fs.resolve(at)? == std.sys.Fs.resolve(program)? { "phlo" } else { program }
             std.sys.Stdio.write_out("Made $name. To open it:\n\n  cd $name\n  $me services add observatory\n\nTo add a package: uv add NAME\n$note")?
         }
     }
     0
 }
 
-fn on_path(name: str) -> bool needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+fn first_on_path(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
     let path = std.sys.Env.var("PATH") ?? ""
     for dir in path.split(":") {
-        if !dir.is_empty() && std.sys.Fs.exists("$dir/$name")? { return true }
+        if !dir.is_empty() && std.sys.Fs.exists("$dir/$name")? { return .Some("$dir/$name") }
     }
-    false
+    .None
 }
 
 /// Puts uv where its own installer does, unless there is one, and returns what to say about it.
 fn give_uv(store: str) -> str needs { std.sys.Env, std.sys.Fs } fails { Stop, std.sys.IoError } {
-    if on_path("uv")? { return "" }
+    if first_on_path("uv")? is .Some(_) { return "" }
     let .Some(home) = std.sys.Env.var_non_empty("HOME") else { fail Stop { why: "HOME is not set" } }
     let dir = "$home/.local/bin"
     std.sys.Fs.make_dir_all(dir)?
