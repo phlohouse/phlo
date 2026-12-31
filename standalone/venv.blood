@@ -16,8 +16,8 @@ pub fn make(store: str, root: str) needs { std.sys.Fs, std.tasks.Tasks } fails {
     let version = phlo.store.words("$store/python.txt")?[0]
     let minor = version[..version.find_from(".", 2) ?? version.len()].clone()
     std.sys.Fs.make_dir_all("$env/bin")?
-    std.sys.write_text("$env/pyvenv.cfg", "home = $store/python/bin\nimplementation = CPython\nversion_info = $version\ninclude-system-site-packages = false\n")?
-    std.sys.write_text("$env/.gitignore", "*")?
+    write("$env/pyvenv.cfg", "home = $store/python/bin\nimplementation = CPython\nversion_info = $version\ninclude-system-site-packages = false\n", 438)?
+    write("$env/.gitignore", "*", 438)?
     let packages = "$env/lib/python$minor/site-packages"
     std.sys.Fs.make_dir_all(packages)?
     let made: Set<str> = Set.new()
@@ -80,8 +80,11 @@ priv fn script(env: str, f: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoErr
     executable("$env/bin/${f[0]}", "#!/bin/sh\n'''exec' '$env/bin/python' \"$$0\" \"$$@\"\n' '''\nimport sys\nfrom ${f[1]} import $first\nif __name__ == \"__main__\":\n    sys.exit($function())\n")?
 }
 
-priv fn executable(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), std.sys.OpenHow.Truncate, 493)?
+priv fn executable(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } { write(path, text, 493)? }
+
+/// A file that others may read as far as the umask lets them. `std.sys.write_text` keeps a new one private.
+pub fn write(path: str, text: str, mode: u32) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), std.sys.OpenHow.Truncate, mode)?
     defer std.sys.Fs.close_quiet(move fd)
     std.sys.Fs.write_all(fd, text)?
 }
@@ -151,8 +154,8 @@ pub fn adopt(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.
         }
     }
     out.push("\n${read("$store/sources.txt")?}\n")
-    std.sys.write_text(path, out)?
-    std.sys.write_text("$root/uv.lock", lock(store, name_of(text)?)?)?
+    write(path, out, 438)?
+    write("$root/uv.lock", lock(store, name_of(text)?)?, 438)?
 }
 
 /// Whether the project is a puddle, which the pack has most or all packages of.

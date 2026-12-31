@@ -30,6 +30,8 @@ It is built and tried on Linux (x86-64) and on a Mac with Apple silicon. macOS r
 
 Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
 
+The same program in Go is in `go/`, to compare the two. `CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w"` builds it for a Mac on any machine, and `pack.py` takes it in place of the Blood one.
+
 ## Build it
 
 This needs Blood 0.0.28, clang, `strip` and uv (on a Mac also `codesign`), and the uv on PATH goes into the pack. The project has to be named `phlo-project`, since the program looks for that name in the lock.

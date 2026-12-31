@@ -147,8 +147,8 @@ priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Env, std.
     errdefer (std.sys.Fs.remove_tree(fresh) catch { _ => {} })
     let old = latest()?
     phlo.pack.unpack(from, p, fresh, old)?
-    std.sys.write_text("$fresh/files.txt", p.text)?
-    std.sys.write_text("$fresh/$PROJECTS", "")?
+    phlo.venv.write("$fresh/files.txt", p.text, 438)?
+    phlo.venv.write("$fresh/$PROJECTS", "", 438)?
     warm(fresh, old)?
     std.sys.Fs.rename(fresh, dir) catch {
         // Another phlo was quicker.
