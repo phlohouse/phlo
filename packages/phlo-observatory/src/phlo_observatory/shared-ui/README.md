@@ -6,7 +6,7 @@ with React 19 and Tailwind CSS 4. It works with every router, and has a light an
 ## Install
 
 ```sh
-npm install https://github.com/phlohouse/phlo/releases/download/ui-v0.1.0/phlohouse-ui-0.1.0.tgz
+npm install https://github.com/phlohouse/phlo/releases/download/ui-v0.1.1/phlohouse-ui-0.1.1.tgz
 ```
 
 It is on GitHub only for now. To update, install the address of
@@ -126,5 +126,7 @@ the workflow "Publish UI package".
 
 ## Licence
 
-The npm package is MIT, with everything in it. The sources in phlo's repository, which it is built
-from, are AGPL-3.0-or-later like the rest of phlo.
+AGPL-3.0-or-later, like the rest of phlo. An app that uses the package and is given to others, or
+that others use over a network, has to follow the AGPL as well. If yours can't, contact us about a
+commercial licence. The few parts that come from MIT projects keep their notices, in
+`THIRD_PARTY_NOTICES.md`.

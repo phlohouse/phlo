@@ -177,4 +177,4 @@ Issues and pull requests are welcome. Open an issue before a large change. [CONT
 
 ## Licence
 
-AGPL-3.0-or-later, for phlo and every `phlo-*` package in this repository. See [LICENSE](LICENSE). The npm package `@phlohouse/ui`, which is built from Observatory's components, is MIT. Third-party code bundled in a package keeps its own licence and notice. If you want to use phlo in a proprietary product or service without complying with the AGPL, contact us about commercial licensing.
+AGPL-3.0-or-later, for phlo, every `phlo-*` package in this repository and the npm package `@phlohouse/ui`. See [LICENSE](LICENSE). Third-party code bundled in a package keeps its own licence and notice. If you want to use phlo in a proprietary product or service without complying with the AGPL, contact us about commercial licensing.
