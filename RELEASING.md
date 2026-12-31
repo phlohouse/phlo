@@ -52,7 +52,14 @@ continues only for the exact merge commit of that PR. Then it:
 7. publishes the GitHub release with the changelog section, `bom.json` and the
    distributions;
 8. opens or updates the "ci: release arm64 smoke is failing" issue if arm64 was
-   red, and closes it once a release's arm64 smoke is green again.
+   red, and closes it once a release's arm64 smoke is green again;
+9. builds the downloadable phlo program out of the packages that are now on PyPI,
+   for Linux and Macs, and publishes it as the GitHub release `program-<version>`
+   (`standalone.yml`).
+
+The website takes the program from there: `https://phlohouse.com/install` and
+`/download/latest/` have the new version after its next deploy. That runs daily, or
+sooner when someone runs **Deploy to GitHub Pages** in phlohouse/website.
 
 A typical release takes about an hour. Ordinary merges and tag pushes publish
 nothing.
@@ -81,6 +88,11 @@ stops the release before anything else is uploaded.
   can only complete a release whose public files match the rebuild. If it stops
   on a mismatch, decide by hand: yank and release a patch version, or delete
   the unpublished tag and rerun.
+
+- **Only the program failed.** The release itself is complete. Use **Re-run failed
+  jobs**. If the program needs a fix, merge it and dispatch **Standalone phlo** on `main`
+  with the released version and "publish". A program that is already published
+  never changes: its next version has the fix.
 
 Never delete a PyPI file and upload different bytes under the same version.
 PyPI forbids it, and the workflow refuses it.

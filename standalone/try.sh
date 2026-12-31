@@ -21,13 +21,7 @@ fail() {
 }
 
 step "Build"
-for target in linux-x86_64 macos-arm64; do
-    system=linux processor=amd64
-    if [ $target = macos-arm64 ]; then system=darwin processor=arm64; fi
-    (cd "$here" && CGO_ENABLED=0 GOOS=$system GOARCH=$processor go build -trimpath -ldflags="-s -w" -o "$folder/program-$target")
-    python3 "$here/tree.py" "$project" $target "tree-$target" &
-done
-for job in $(jobs -p); do wait "$job"; done
+"$here/build.sh" "$project" "$folder"
 
 step "Pack"
 cp -al tree-linux-x86_64 newer

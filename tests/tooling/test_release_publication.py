@@ -51,6 +51,7 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
         "tag",
         "publish-project",
         "publish",
+        "program",
         "arm64",
     }
     assert jobs["select"]["if"] == (
@@ -74,6 +75,12 @@ def test_release_publishes_from_main_only_after_its_own_smoke() -> None:
         for step in publish["steps"]
     )
     assert "release_publish.py publish --candidate candidate" in publish["steps"][-1]["run"]
+    # The downloadable program packs what is on PyPI, so it comes last.
+    program = jobs["program"]
+    assert program["needs"] == ["select", "publish"]
+    assert program["if"] == "needs.select.outputs.release == 'true'"
+    assert program["uses"] == "./.github/workflows/standalone.yml"
+    assert program["with"] == {"version": "${{ needs.select.outputs.version }}"}
     # Building happens once, in release-build.yml; publishing never rebuilds.
     assert "uv build" not in str(release)
     assert "id-token" not in str(workflow("release-build.yml"))
