@@ -1,6 +1,7 @@
 /** One step of a request: what it is done to, what changes, and how it went. */
 import { CommandLine } from '@/components/activity/command-line'
 import { TextDiff } from '@/components/phlo/text-diff'
+import { InstallChange } from '@/components/requests/install-change'
 import { Badge } from '@/components/ui/badge'
 import { Facts } from '@/components/ui/facts'
 import { Fold } from '@/components/ui/fold'
@@ -91,6 +92,7 @@ export function StepBody({
       ) : given.length ? (
         <Given given={given} />
       ) : null}
+      <InstallChange env={env} step={step} />
       <Answer step={step} once={once} />
       <Details
         parts={[

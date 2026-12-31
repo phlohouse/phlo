@@ -32,6 +32,7 @@ const ends = {
   done: ['ok', 'Answered'],
   failed: ['bad', 'Did not work'],
   stopped: ['none', 'Stopped'],
+  cut_off: ['none', 'Cut off when phlo started again'],
   working: ['now', 'Being answered'],
 } as const
 

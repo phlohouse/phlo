@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -29,6 +29,7 @@ from phlo.capabilities.model_providers import (
     WebPage,
 )
 from phlo.changes import records
+from phlo.cli.commands.services.tools import Offered
 from phlo.config_schema import AssistantConfig
 from phlo.hostjobs import store as hostjobs
 from phlo.semantic import SemanticLayer
@@ -39,7 +40,7 @@ from security_test_support import (
     client_that_stays,
 )
 
-from phlo_api.actions import commands, kept
+from phlo_api.actions import commands, kept, requests
 from phlo_api.actions.catalogue import call_of, the_action
 from phlo_api.actions.requests import target_of, title_of
 from phlo_api.api import operation_controls, v1_assistant
@@ -47,9 +48,11 @@ from phlo_api.api.v1_changes import NewChange
 from phlo_api.assistant import (
     chat,
     failures,
+    installs,
     metric_ideas,
     model_ideas,
     pages,
+    phlo_itself,
     sql,
     tidying,
     work,
@@ -238,6 +241,18 @@ def _table(name: str, columns: Mapping[str, str | None], **more: Any) -> dict[st
     }
 
 
+def _tool(name: str, *, added: bool = False, no_use: str | None = None) -> Offered:
+    names = frozenset({name, name.title().casefold()})
+    return Offered(name, names, name.title(), f"Makes {name}.", None, added, no_use)
+
+
+TOOLS = [
+    _tool("reports"),
+    _tool("notebooks", added=True),
+    _tool("superset", no_use="It needs Docker."),
+]
+
+
 @pytest.fixture
 def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[str, Any]]:
     """Runs one job against a stand-in, and gives what the page would get."""
@@ -247,6 +262,8 @@ def ask(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., dict[s
 
     for module in (sql, model_ideas, metric_ideas, chat, failures):
         monkeypatch.setattr(module, "known_tables", tables)
+    for module in (phlo_itself, installs):
+        monkeypatch.setattr(module, "offered", lambda _: TOOLS)
 
     def run(
         job: Callable[[Asking], Any], model: Model, looks: Looks | None = None, **given: Any
@@ -1184,7 +1201,11 @@ def _told(model: Model) -> str:
             {},
             {"list_files", "read_file", "search_files", "offer_edit", "offer_descriptions"},
         ),
-        (ALL, {"show_files": False}, {"offer_descriptions", "offer_load", "offer_command"}),
+        (
+            ALL,
+            {"show_files": False},
+            {"offer_descriptions", "offer_load", "offer_command", "offer_install"},
+        ),
         (
             ALL,
             {},
@@ -1196,6 +1217,7 @@ def _told(model: Model) -> str:
                 "offer_descriptions",
                 "offer_load",
                 "offer_command",
+                "offer_install",
             },
         ),
     ],
@@ -1215,6 +1237,108 @@ def test_the_chat_gets_only_what_the_person_may_do(
     model = Model([_call("offer_command", command="ls", why=""), "No."])
     found = ask(chat.answer, model, shop, text="Hi", may=may, settings=settings)
     assert bool(found["offers"]) is ("offer_command" in there)
+
+
+CHANGE = {
+    "packages": ["phlo-reports 0.21.0"],
+    "moves_packages": [],
+    "starts": [],
+    "restarts": [{"name": "phlo-api"}],
+    "needs": [],
+    "no_containers": None,
+    "taken_ports": [],
+    "complete": True,
+}
+
+
+def _install(name: str) -> tuple[ToolCall, ...]:
+    return _call("offer_install", name=name, why="It shows trends.")
+
+
+@dataclass
+class Installs(Looks):
+    """A lakehouse's computer that says what installing something changes."""
+
+    change: dict[str, Any] | None = field(default_factory=lambda: dict(CHANGE))
+    looked: list[tuple[str, Any]] = field(default_factory=list)
+
+    async def post(self, path: str, body: Mapping[str, Any]) -> Any:
+        if not path.endswith("/look"):
+            return await super().post(path, body)
+        self.looked.append((path, body["arguments"]))
+        said = None if self.change else "There is no such package."
+        return {"works": self.change is not None, "said": said, "result": self.change}
+
+
+@pytest.mark.parametrize(
+    ("name", "action", "arguments", "title"),
+    [
+        ("Reports", "tools.add", {"name": "reports"}, "Add Reports"),
+        ("lxml, `httpx`", "packages.add", {"packages": ["lxml", "httpx"]}, "Install lxml, httpx"),
+    ],
+)
+def test_the_chat_offers_to_install_what_is_missing(
+    ask: Callable[..., Any],
+    shop: Looks,
+    name: str,
+    action: str,
+    arguments: dict[str, Any],
+    title: str,
+) -> None:
+    looks = Installs(shop.answers)
+    model = Model([_install(name), "Press it."])
+    found = ask(chat.answer, model, looks, text="A report, please", may=ALL)
+    assert looks.looked == [(f"actions/{action}.look/look", arguments)]
+    (asked,) = looks.asked_for
+    assert asked["steps"] == [{"action": action, "arguments": arguments}]
+    assert found["offers"][0]["title"] == title
+    assert "It installs: phlo-reports 0.21.0. It restarts: phlo-api." in _told(model)
+    task = model.asked[0].task
+    assert "Tools that the project has: notebooks" in task
+    assert "- reports: Reports. Makes reports." in task and "It needs Docker." in task
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "why"),
+    [
+        ("notebooks", {}, "has Notebooks already"),
+        ("superset", {}, "It needs Docker."),
+        ("reports, lxml", {}, "Offer it by itself"),
+        (" , ", {}, "Say what to install."),
+        ("trino", {}, "part of a stack"),
+        ("nosuchthing", None, "There is no such package."),
+        ("lxml", {"packages": []}, "has lxml already"),
+        ("reports", {"no_containers": "Start Docker."}, "Start Docker."),
+        ("reports", {"taken_ports": [{"port": 8088}]}, "needs port 8088"),
+    ],
+)
+def test_what_cannot_be_installed_goes_back_to_the_model(
+    ask: Callable[..., Any], shop: Looks, name: str, change: dict[str, Any] | None, why: str
+) -> None:
+    looks = Installs(shop.answers, change=None if change is None else CHANGE | change)
+    model = Model([_install(name), "No."])
+    found = ask(chat.answer, model, looks, text="Install it", may=ALL)
+    assert (found["offers"], looks.asked_for) == ([], [])
+    assert why in _told(model)
+
+
+@pytest.mark.parametrize(
+    ("command", "installs"),
+    [
+        ("phlo packages install reports", True),
+        ("cd x && uv add lxml", True),
+        ("python -m pip install lxml", True),
+        ("uv run phlo services add notebooks", True),
+        ("phlo packages list", False),
+        ("grep 'uv add' README.md", False),
+    ],
+)
+def test_a_command_that_installs_becomes_an_offer_to_install(
+    ask: Callable[..., Any], shop: Looks, command: str, installs: bool
+) -> None:
+    model = Model([_call("offer_command", command=command, why="It helps."), "Here."])
+    found = ask(chat.answer, model, shop, text="Do it", may=ALL)
+    assert (found["offers"] == [], "Use offer_install" in _told(model)) == (installs, installs)
 
 
 def test_the_chat_reads_code_and_the_page_says_so(ask: Callable[..., Any], shop: Looks) -> None:
@@ -2303,6 +2427,200 @@ def test_the_chat_finds_an_action_and_offers_a_plan(admin: TestClient, model: Mo
     second = _finished(admin, admin.post(ASKS, json=after))
     assert second["text"] == "Get ready: they said no"
     assert "Why: Not now." in model.asked[-1].turns[-1].text
+
+
+COMMAND = {"action": "command_run", "arguments": {"command": "phlo services restart"}}
+
+
+def _cut_off(admin: TestClient, project: Path, job_state: str | None) -> dict[str, Any]:
+    """An answer whose command starts phlo again, as the page finds it afterwards."""
+    ask_id = admin.post(ASKS, json=APPROVED).json()["id"]
+    one = f"/api/v1/assistant/asks/{ask_id}?env=dev"
+    for _ in range(600):
+        offers = (admin.get(one).json()["result"] or {}).get("offers", [])
+        if offers and offers[0]["request"]:
+            request = admin.get(f"/api/v1/action-requests/{offers[0]['request']}").json()
+            if request["steps"][0]["job"]:
+                break
+        # reason: the answer is written on a thread of its own, and this looks as the page does.
+        time.sleep(0.05)
+
+    async def stop() -> None:
+        for task in requests._working:
+            task.cancel()
+        await work.cut_all_off()
+
+    assert admin.portal is not None
+    admin.portal.call(stop)
+    if job_state is not None:
+        job = hostjobs.find(project, request["steps"][0]["job"])
+        assert job is not None
+        job.state, job.finished_at = cast(Any, job_state), datetime.now(UTC) - timedelta(minutes=1)
+        hostjobs.keep(project, job)
+    return admin.get(one).json()
+
+
+def _after_restart(cut: dict[str, Any]) -> dict[str, Any]:
+    return {"kind": "chat", "chat": cut["chat"], "after_restart": cut["id"]}
+
+
+@pytest.mark.parametrize(("job", "told"), [("done", "phlo did it"), ("failed", "not all of it")])
+def test_the_chat_goes_on_after_a_restart_that_it_caused(
+    admin: TestClient, project: Path, model: Model, job: str, told: str
+) -> None:
+    model.replies = [_plan(COMMAND)]
+    cut = _cut_off(admin, project, job)
+    assert (cut["state"], cut["why"]) == ("cut_off", None)
+    model.replies = ["All is well."]
+    done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    assert (done["said"], done["goes_on"], done["approve_all"]) == ("All is well.", True, True)
+    heard = model.asked[-1].turns[-1].text
+    assert heard.startswith("Sort it out") and "phlo started again" in heard and told in heard
+    # Another window that was open gets the same answer, and the chat goes on once.
+    assert admin.post(ASKS, json=_after_restart(cut)).json()["id"] == done["id"]
+    assert len(admin.get(f"/api/v1/assistant/chats/{cut['chat']}?env=dev").json()["items"]) == 2
+
+    model.replies = ["Yes."]
+    _finished(admin, admin.post(ASKS, json={**APPROVED, "chat": cut["chat"], "text": "Sure?"}))
+    said = [turn.text for turn in model.asked[-1].turns]
+    assert said[0] == "Sort it out" and said[1].startswith("All is well.")
+    assert "You offered: Get ready: phlo services restart" in said[1] and len(said) == 3
+
+
+def test_what_was_approved_is_not_done_a_second_time_after_a_restart(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    model.replies = [_plan(COMMAND)]
+    cut = _cut_off(admin, project, "done")
+    model.replies = [_plan(COMMAND), _plan(LIST), "Done."]
+    done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    assert "so it was not done a second time" in model.seen
+    assert [offer["title"] for offer in done["result"]["offers"]] == ["Get ready"]
+    assert len(admin.get("/api/v1/action-requests").json()["items"]) == 2
+    assert len(list(hostjobs.requests(project))) == 1
+
+
+def test_a_person_looks_when_nobody_knows_whether_it_was_done(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    model.replies = [_plan(COMMAND)]
+    cut = _cut_off(admin, project, None)
+    request = cut["result"]["offers"][0]["request"]
+
+    def lose(one: kept.Request) -> None:
+        one.steps[0].state, one.steps[0].said, one.steps[0].job = "failed", kept.CUT_OFF, None
+        kept.end(one, "failed", None)
+
+    kept.RequestStore(project).change(request, lose)
+    model.replies = [_plan(COMMAND), "Look at it."]
+    done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    (offer,) = done["result"]["offers"]
+    again = admin.get(f"/api/v1/action-requests/{offer['request']}").json()
+    assert (again["state"], again["id"] == request) == ("pending", False)
+    assert "cannot tell whether it was done" in model.seen
+
+
+def test_the_steps_after_a_restart_are_done_without_another_yes(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    model.replies = [_plan(COMMAND, LIST)]
+    cut = _cut_off(admin, project, "done")
+    path = f"/api/v1/action-requests/{cut['result']['offers'][0]['request']}"
+    now = admin.get(path).json()
+    assert (now["state"], now["interrupted"]) == ("paused", True)
+    decide = {"decision": "go_on"}
+    other = {"X-Test-Subject": "test:someone-else"}
+    assert admin.post(f"{path}/decide", json=decide, headers=other).status_code == 403
+    model.replies = ["Both are done."]
+    _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    now = admin.get(path).json()
+    assert (now["state"], now["interrupted"]) == ("done", False)
+    assert [step["state"] for step in now["steps"]] == ["done", "done"]
+    assert admin.post(f"{path}/decide", json=decide).status_code == 409
+
+
+def test_what_was_offered_before_a_restart_still_stands(
+    admin: TestClient, project: Path, model: Model
+) -> None:
+    store = AskStore(project)
+    asked = {
+        "steps": [LIST],
+        "title": None,
+        "why": "It helps.",
+        "through": "chat",
+        "wait": False,
+        "key": "chat-1",
+    }
+    offer = {"kind": "request", "title": "Keep a list", "why": "It helps.", "request": None}
+    offer |= {"steps": [{"title": "Keep a list", "target": "Daily"}], "asked": asked}
+    ask_id = store.begin(
+        env="dev",
+        kind="chat",
+        person="test:admin",
+        role=None,
+        chat="c1",
+        given={"text": "Keep my list"},
+        provider="hosted",
+        model="talker",
+    )
+    steps = [{"kind": "table", "text": "What orders is"}]
+    store.tell(ask_id, result={"offers": [{**offer, "written_for": {}}], "steps": steps})
+    store.cut_off(ask_id, said="I looked.")
+    model.replies = ["Press it."]
+    cut = admin.get(f"/api/v1/assistant/asks/{ask_id}?env=dev").json()
+    done = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    (kept_offer,) = done["result"]["offers"]
+    waiting = admin.get(f"/api/v1/action-requests/{kept_offer['request']}").json()
+    assert (waiting["state"], waiting["steps"][0]["arguments"]["name"]) == ("pending", "Daily")
+    heard = model.asked[-1].turns[-1].text
+    assert "What orders is" in heard and "I looked." in heard and "it still stands" in heard
+
+
+@pytest.mark.parametrize(
+    ("kind", "stopped", "state"),
+    [("chat", False, "cut_off"), ("chat", True, "stopped"), ("sql", False, "failed")],
+)
+@pytest.mark.parametrize("told", [True, False])
+def test_what_a_stopped_api_leaves_behind(
+    project: Path, monkeypatch: pytest.MonkeyPatch, kind: str, stopped: bool, state: str, told: bool
+) -> None:
+    store = AskStore(project)
+    ask_id = store.begin(
+        env="dev",
+        kind=kind,
+        person="ada",
+        role=None,
+        chat="c1",
+        given={"text": "?"},
+        provider="own",
+        model="words",
+    )
+    if stopped:
+        store.stop(ask_id)
+    if told:
+        store.cut_off(ask_id, said="Half")
+    else:
+        # Nothing was written down when it was killed.
+        monkeypatch.setattr("phlo.asks._ALIVE", timedelta(seconds=-1))
+    found = store.find(ask_id, "ada")
+    assert found is not None
+    assert (found.state, bool(found.why)) == (state, state == "failed")
+    # Whoever stops it now does not want it to go on.
+    if state == "cut_off" and told:
+        store.stop(ask_id)
+        found = store.find(ask_id, "ada")
+        assert found is not None and found.state == "stopped"
+
+
+def test_a_question_that_is_sent_again_is_asked_once(admin: TestClient, model: Model) -> None:
+    model.replies = ["Hello."]
+    body = {"kind": "chat", "text": "Hi", "id": "a" * 32}
+    first = _finished(admin, admin.post(ASKS, json=body))
+    again = admin.post(ASKS, json=body)
+    assert (again.status_code, again.json()["said"], len(model.asked)) == (202, "Hello.", 1)
+    assert first["id"] == "a" * 32
+    theirs = admin.post(ASKS, json=body, headers={"X-Test-Subject": "test:someone-else"})
+    assert theirs.status_code == 409
 
 
 def _wants_the_web(project: Path) -> tuple[str, AskStore]:

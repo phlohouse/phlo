@@ -1,4 +1,4 @@
-"""What the chat knows of phlo itself: every action, command and setting, and phlo in Python.
+"""What the chat knows of phlo itself: every action, tool, command and setting, and phlo in Python.
 
 The names stand in its instructions, so that it never has to search for what phlo can do.
 What one of them takes is a look at phlo itself, and never at the web.
@@ -17,6 +17,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from phlo.capabilities.model_providers import ModelTool
+from phlo.cli.commands.services.tools import offered
 
 from phlo_api.actions.commands import all_commands
 from phlo_api.api.operation_controls import project_root
@@ -50,6 +51,30 @@ def sees_everything(asking: Asking) -> bool:
     )
 
 
+async def tools_in_words(asking: Asking) -> list[str]:
+    """The tools of phlo, those that the project has and those that it could get."""
+    tools = await asyncio.to_thread(offered, project_root())
+    has = [tool.name for tool in tools if tool.added]
+    could = [tool for tool in tools if not tool.added and tool.no_use is None]
+    not_here = [tool for tool in tools if not tool.added and tool.no_use is not None]
+    how = (
+        "for offer_install"
+        if asking.may.loads
+        else f"which you cannot offer to add. {asking.may.why_not_here}"
+    )
+    return [
+        f"Tools that the project has: {', '.join(has) or 'none'}",
+        f"Tools that it could get, {how}:",
+        *(f"- {tool.name}: {tool.title}. {tool.does}" for tool in could),
+        *(
+            ["Tools that do not work in this lakehouse:"]
+            + [f"- {tool.name}: {tool.no_use}" for tool in not_here]
+            if not_here
+            else []
+        ),
+    ]
+
+
 async def what_phlo_does(asking: Asking) -> str:
     """Everything that can be done, by name, for the chat's instructions."""
     listed = (await asking.lookups.get("actions", limit=_MOST_ACTIONS))["items"]
@@ -68,6 +93,7 @@ async def what_phlo_does(asking: Asking) -> str:
             "Actions that only read, for read_with_action:",
             *(f"- {area}: {', '.join(names)}" for area, names in sorted(reads.items())),
         ]
+    parts += await tools_in_words(asking)
     parts.append(f"Settings in phlo.yaml: {', '.join(setting_names())}")
     if asking.may.here:
         groups = defaultdict(list)

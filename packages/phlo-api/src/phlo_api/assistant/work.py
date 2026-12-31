@@ -13,6 +13,7 @@ from phlo.assistant import Assistant, AssistantConfig
 from phlo.capabilities.model_providers import ModelTurn, ModelUnavailable
 from phlo.config.project import project_timezone
 
+from phlo_api.assistant import restarts
 from phlo_api.assistant.abilities import Abilities
 from phlo_api.assistant.asking import (
     CODE,
@@ -60,6 +61,7 @@ AskKind = Literal[
 # How much of a chat the model hears again. A small one forgets the rest anyway.
 _REMEMBERED = 6
 _LONGEST_REMEMBERED = 4000
+_KNOWN = frozenset({"done", "cut_off"})
 
 
 async def _test(asking: Asking) -> dict[str, Any]:
@@ -107,7 +109,7 @@ def start(
     may: Abilities,
 ) -> None:
     """Work on a question that is written down already."""
-    turns, again = _remembered(earlier, assistant.settings)
+    turns, again = _remembered(earlier, assistant.settings, given)
     asking = Asking(
         id=ask,
         assistant=assistant,
@@ -124,6 +126,18 @@ def start(
     task = asyncio.create_task(_work(kind, asking), name=f"assistant-{ask}")
     _at_work[ask] = task
     task.add_done_callback(lambda _: _at_work.pop(ask, None))
+
+
+async def cut_all_off() -> None:
+    """End the answers that this process works on, because the API stops.
+
+    Left alone they would not be ended at all: the server is gone before asyncio gets to
+    cancel them, and a page would wait for a sign of life that no longer comes.
+    """
+    tasks = list(_at_work.values())
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def _stays_alive(store: AskStore, ask: str) -> None:
@@ -158,7 +172,7 @@ async def _work(kind: AskKind, asking: Asking) -> None:
         await end("failed", why=str(exc))
     except asyncio.CancelledError:
         # The API itself is stopping.
-        store.end(ask, "failed", why="The API stopped while the model was answering. Ask again.")
+        store.cut_off(ask, said=asking.said.strip(), shown=asking.shown)
         raise
     # reason: nobody waits for this task, so the page has to be told whatever went wrong.
     except Exception:
@@ -172,7 +186,9 @@ async def _work(kind: AskKind, asking: Asking) -> None:
         await asyncio.gather(alive, return_exceptions=True)
 
 
-def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[ModelTurn], list[str]]:
+def _remembered(
+    earlier: list[Ask], settings: AssistantConfig, given: Mapping[str, Any]
+) -> tuple[list[ModelTurn], list[str]]:
     """The last turns of a chat, and which rows, errors and logs their answers may repeat."""
     allowed = {
         ROWS: settings.show_rows,
@@ -186,7 +202,10 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
     }
     turns: list[ModelTurn] = []
     again: list[str] = []
-    for ask in [item for item in earlier if item.state == "done"][-_REMEMBERED:]:
+    # What a restart cut off is part of the answer that went on from it.
+    parts = {one[restarts.GIVEN]["ask"] for one in _all(earlier, given) if restarts.GIVEN in one}
+    whole = [item for item in earlier if item.state in _KNOWN and item.id not in parts]
+    for ask in whole[-_REMEMBERED:]:
         queries = (ask.result or {}).get("queries") or []
         seen = [what for what in ask.shown if what in allowed]
         if all(allowed[what] for what in seen):
@@ -197,7 +216,7 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
                     *(f"```sql\n{item['sql']}\n```" for item in queries),
                     *(
                         offered(offer)
-                        for offer in (ask.result or {}).get("offers") or []
+                        for offer in restarts.all_offers(ask)
                         if offer["kind"] in KINDS
                     ),
                 ]
@@ -209,6 +228,10 @@ def _remembered(earlier: list[Ask], settings: AssistantConfig) -> tuple[list[Mod
             ModelTurn("model", said[:_LONGEST_REMEMBERED]),
         ]
     return turns, again
+
+
+def _all(earlier: list[Ask], given: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    return [*(ask.given for ask in earlier), given]
 
 
 __all__ = ["AskKind", "start"]

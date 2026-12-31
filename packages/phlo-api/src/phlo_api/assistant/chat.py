@@ -17,6 +17,7 @@ from typing import Any
 
 from phlo.capabilities.model_providers import ModelTool, ModelTurn, ModelUnavailable, ToolCall
 
+from phlo_api.assistant import restarts
 from phlo_api.assistant.about import about_problem, about_table
 from phlo_api.assistant.asking import ERROR_TEXT, ROWS, TEXT, Asking, answer_shape
 from phlo_api.assistant.failures import story_of
@@ -66,6 +67,10 @@ look_at_phlo explains too. Look before you say no. After that a no is certain, s
 have not confirmed it, and name what comes closest. When it can be done, offer it in the same answer. Look at phlo in Python \
 with look_at_phlo too, before you write code for it. Do not write out the change or the command in your \
 answer, because the page shows it below.
+When what someone wants needs a tool of phlo that the project does not have, such as reports, or a \
+Python package that its code cannot import, offer it with offer_install. Never tell them to install \
+it, and never do without it in silence. Offer that alone first, say what you do once it is in, and \
+go on when you hear that it worked.
 When someone asks to see something or to be taken to it, use open_page. After something new was \
 made, such as a table, use open_page too, so that they have a button to it. \
 It can open several pages beside each other, with a tab or a filter.
@@ -450,6 +455,8 @@ async def answer(asking: Asking) -> dict[str, Any]:
     if outcome := given.get("outcome"):
         text = f"({text}.)\n{outcome}\n\n{_GO_ON}"
         asking.show(*given["outcome_shows"])
+    if restarted := given.get(restarts.GIVEN):
+        text = f"{text}\n\n{await restarts.how_far_it_got(talk.project.acting, restarted)}"
     if about := await _about(asking):
         text = f"{text}\n\n(This is open on the page beside the chat, and may be what I mean:\n{about})"
     text += _open_pages(asking)

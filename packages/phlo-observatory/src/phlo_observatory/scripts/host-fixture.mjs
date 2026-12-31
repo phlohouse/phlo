@@ -163,6 +163,7 @@ const change = (more) => ({
   restarts: [],
   packages: [],
   removes_packages: [],
+  moves_packages: [],
   passwords: [],
   needs: [],
   taken_ports: [],

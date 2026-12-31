@@ -121,6 +121,8 @@ class Request(WireModel):
     ahead: bool = False
     # Do not stop before a step that ends something.
     run_all: bool = False
+    # The API stopped between two steps, and what was approved covers the next one too.
+    interrupted: bool = False
     # The request that this one takes back, and the one that takes this back.
     undoes: str | None = None
     undone_by: str | None = None

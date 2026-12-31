@@ -2,7 +2,7 @@
 
 A tool is something you add to a lakehouse, such as Superset for dashboards, Kafka for events or Fivetran for loads. This guide shows how to see what a tool would change, add it, and take it out again.
 
-You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same.
+You can do this from Observatory, on **Lakehouse**, then **Tools**. Only administrators see it. The commands below do the same. You can also ask [Flo](ask-flo.md#let-the-chat-install-what-it-needs), which offers a tool when your job needs one.
 
 To stop a tool for a while and keep it, use **Lakehouse**, then **Services**. See [Start, stop or restart a service from the browser](monitor-and-debug.md#start-stop-or-restart-a-service-from-the-browser).
 
@@ -64,6 +64,15 @@ uv run phlo services add superset
 phlo starts only what is new, and then tells you what to do first. Some tools are not much use without another one, so phlo adds that one too. Grafana, for example, brings Prometheus, Loki and Alloy, because it shows what they collect. Your other services keep running, except those the check named.
 
 If the tool does not start, phlo shows the last lines of its log and puts everything back: files, packages and containers. A tool that is only slow stays, with a warning after five minutes.
+
+### Add any Python package
+
+A package that is not a tool goes into the project with one command. `--check` shows what would change, and `--restart` starts again the services that read the project's packages:
+
+```bash
+uv run phlo packages install beautifulsoup4 lxml --check
+uv run phlo packages install beautifulsoup4 lxml --restart
+```
 
 ## Remove it
 

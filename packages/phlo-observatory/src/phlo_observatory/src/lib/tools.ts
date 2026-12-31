@@ -120,22 +120,54 @@ const container = (tool: Tool): Array<Point> =>
       ]
     : []
 
-/** What a change does, apart from phlo.yaml, which has its lines shown. */
-export function points(tool: Tool, change: ToolChange): Array<Point> {
+
+/** One point for each new package, or one for all when many come along. */
+function newPackages(packages: Array<string>): Array<Point> {
+  if (!packages.length) return []
+  const one = packages.length === 1
   return [
-    ...container(tool),
+    {
+      key: 'packages',
+      words: one
+        ? `The project gets the package ${packages[0]}`
+        : `The project gets ${counted(packages.length, 'package')}`,
+      more: one
+        ? 'So everyone who uses this project gets it too.'
+        : `${packages.join(', ')}. Everyone who uses this project gets them too.`,
+      tone: 'ok',
+    },
+  ]
+}
+
+const movedPackages = ({ moves_packages: moved }: ToolChange): Array<Point> =>
+  moved.length
+    ? [
+        {
+          key: 'moves',
+          words: `${counted(moved.length, 'package')} ${are(moved.length, 'changes', 'change')} version`,
+          more: `${moved.join(', ')}.`,
+          tone: 'warn',
+        },
+      ]
+    : []
+
+/** What a change does, apart from phlo.yaml, which has its lines shown. */
+export const points = (tool: Tool, change: ToolChange): Array<Point> => [
+  ...container(tool),
+  ...installPoints(change),
+]
+
+/** The same, for whoever does not know the tool, or when there is none. */
+export function installPoints(change: ToolChange): Array<Point> {
+  return [
     ...change.removes_packages.map((name) => ({
       key: `removes ${name}`,
       words: `The project no longer has the package ${name}`,
       more: 'Pipelines that use it stop working.',
       tone: 'bad' as const,
     })),
-    ...change.packages.map((name) => ({
-      key: `package ${name}`,
-      words: `The project gets the package ${name}`,
-      more: 'So everyone who uses this project gets the tool too.',
-      tone: 'ok' as const,
-    })),
+    ...newPackages(change.packages),
+    ...movedPackages(change),
     ...change.starts.map(({ name, description }) => ({
       key: `starts ${name}`,
       words: `A new service: ${name}`,

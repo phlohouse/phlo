@@ -227,6 +227,10 @@ const unreachable = 'phlo API is unreachable.'
 export const isAway = (error: unknown) =>
   error instanceof Error && error.message === unreachable
 
+/** The same, or Observatory itself does not answer, which the browser calls a TypeError. */
+export const isRestarting = (error: unknown) =>
+  isAway(error) || error instanceof TypeError
+
 /** Optional reads may fail independently; identity and permission failures may not. */
 export async function optionalRead<T>(request: Promise<T>) {
   try {
