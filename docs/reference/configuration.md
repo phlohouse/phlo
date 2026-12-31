@@ -241,7 +241,7 @@ schedules:
 | `catch_up_days` | `7` | How many days back a scheduled run looks for days that were missed, to load them too, also after you paused a schedule. `0` loads only the latest day. |
 | `late_after_hours` | `2` | How long after its scheduled time a table counts as late. A table with `freshness_hours` goes by those. `phlo status --stale` uses the same limits. |
 | `heartbeat` | none | A web address that phlo requests every 5 minutes while schedules run. An outside service then tells you when the requests stop. |
-| `tidy` | none | When to [tidy every table](../guides/maintain-a-table.md#tidy-on-a-schedule). To keep old versions for longer than 7 days, write `{cron: 0 4 * * 0, keep_days: 30}`. |
+| `tidy` | none | When to [tidy every table](../guides/maintain-a-table.md#tidy-on-a-schedule). phlo does this [itself](../guides/upkeep.md), on every orchestrator. To keep old versions for longer than 7 days, write `{cron: 0 4 * * 0, keep_days: 30}`. |
 
 Times are in the project's `timezone`.
 
@@ -280,7 +280,7 @@ alerts: [observatory, "${SLACK_WEBHOOK_URL}"]
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `to` | required | Where alerts go: one place or a list. `observatory` shows them [behind the bell](../guides/send-alerts.md#in-observatory) in Observatory. Anything else is a URL. |
-| `events` | all | Which events to send: `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `service_unhealthy` and `computer_low`. The last two also tell you when all is well again. |
+| `events` | all | Which events to send: `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `problem_reported`, `backup_failed`, `upkeep_failed`, `service_unhealthy` and `computer_low`. The last two also tell you when all is well again. |
 | `ignore_unusual_loads` | none | Assets whose loads may have [any size](../guides/send-alerts.md#loads-of-an-unusual-size). `*` stands for any text. |
 
 `${NAME}` is read from the project's secrets. Set it with `uv run phlo secrets set NAME`.
@@ -361,11 +361,12 @@ How programs outside the stack reach it. `uv run phlo connect` prints the addres
 
 ### `upkeep`
 
-When phlo does [small jobs of its own](../guides/upkeep.md). `uv run phlo upkeep set` writes these keys. The time for backups is [`backup.schedule`](#backup).
+When phlo does [small jobs of its own](../guides/upkeep.md). `uv run phlo upkeep set` writes these keys. The time for backups is [`backup.schedule`](#backup), and the time for tidying tables is [`schedules.tidy`](#schedules).
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `updates` | `0 7 * * *` | When to look for a newer phlo, as a five-field cron expression in the project's `timezone`. `never` turns it off. |
+| `old_data` | `17 3 * * *` | When to delete rows that are older than their table's [`retention`](../guides/retain-data.md) says. A table without it keeps all of its rows. `never` turns it off. |
 
 ### `backup`
 

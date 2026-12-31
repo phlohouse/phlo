@@ -200,24 +200,6 @@ def test_the_heartbeat_requests_its_address(project, monkeypatch):
     assert "s3cret" not in str(failed.value)
 
 
-def test_tidying_takes_every_table_and_fails_when_one_does(project, monkeypatch):
-    project("schedules: {tidy: 0 4 * * 0}\n")
-    assert platform_jobs.tidy_cron() == "0 4 * * 0"
-    tables = ["raw.a", "raw.b"]
-    monkeypatch.setattr(
-        "phlo.storage.lake.lake_report", lambda _days: {"tables": [{"table": t} for t in tables]}
-    )
-    status = {"raw.a": "tidied", "raw.b": "tidied"}
-    monkeypatch.setattr(
-        "phlo.storage.lake.tidy_report",
-        lambda names, **_: {"tables": [{"table": t, "status": status[t]} for t in names]},
-    )
-    assert [row["table"] for row in platform_jobs.tidy_tables()["tables"]] == tables
-    status["raw.b"] = "failed"
-    with pytest.raises(RuntimeError, match="raw.b"):
-        platform_jobs.tidy_tables()
-
-
 def test_a_start_date_is_the_first_day_that_can_be_missed():
     partitions = PartitionSpec(kind="daily", start_date=date(2026, 3, 8))
     slot = datetime(2026, 3, 10, 6, tzinfo=UTC)

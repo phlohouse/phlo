@@ -44,7 +44,7 @@ def _known(name: str) -> str:
 @click.group("upkeep", cls=PhloGroup, invoke_without_command=True)
 @click.pass_context
 def upkeep_group(ctx: click.Context) -> None:
-    """What phlo does by itself: look for updates, make backups.
+    """What phlo does by itself, such as updates, backups and tidying tables.
 
     Examples:
         phlo upkeep
@@ -131,7 +131,7 @@ def set_cmd(job: str, expression: str | None, off: bool, output_json: bool) -> N
     """
     from phlo import cron
     from phlo.cli.commands.backup import turn_off_schedule, turn_on_schedule
-    from phlo.cli.commands.backup_settings import set_upkeep_setting
+    from phlo.cli.commands.backup_settings import set_tidy_time, set_upkeep_setting
     from phlo.config_schema import NEVER
     from phlo.hostjobs.upkeep import find_job
 
@@ -143,8 +143,10 @@ def set_cmd(job: str, expression: str | None, off: bool, output_json: bool) -> N
     warning = None
     try:
         text = None if off else cron.parse(expression or found.usual).expression
-        if job != "backups":
-            set_upkeep_setting(job, text or NEVER)
+        if job == "tidy":
+            set_tidy_time(text)
+        elif job != "backups":
+            set_upkeep_setting(job.replace("-", "_"), text or NEVER)
         elif text:
             warning = turn_on_schedule(text)["warning"]
         else:

@@ -52,7 +52,7 @@ def _container(monkeypatch: pytest.MonkeyPatch, answer: str, code: int = 0) -> l
     monkeypatch.setattr(
         "phlo.cli.commands.in_service.orchestrator_command", lambda child: list(child)
     )
-    monkeypatch.setattr(storage.subprocess, "run", run)
+    monkeypatch.setattr(storage, "subprocess", SimpleNamespace(run=run))
     return ran
 
 
@@ -128,6 +128,35 @@ def test_tidying_here_says_how_many_files_are_left(monkeypatch: pytest.MonkeyPat
         0,
         "✓ 1 table tidied\n\n  raw.orders   24 files, now 1\n",
     )
+
+
+def test_every_table_is_tidied_for_the_days_the_project_says(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _here(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    settings = "name: shop\nschedules: {tidy: {cron: 0 4 * * 0, keep_days: 30}}\n"
+    (tmp_path / "phlo.yaml").write_text(settings, encoding="utf-8")
+    tables: list[dict[str, str]] = []
+    asked: list[Any] = []
+    monkeypatch.setattr("phlo.storage.lake.lake_report", lambda _days: {"tables": tables})
+    monkeypatch.setattr(
+        "phlo.storage.lake.tidy_report",
+        lambda names, **how: asked.append((names, how["keep_days"])) or _tidied("tidied"),
+    )
+    empty = CliRunner().invoke(storage.storage_group, ["tidy", "--all"])
+    assert (empty.exit_code, asked) == (0, [])
+    assert "There are no tables yet" in empty.output
+    tables.append({"table": "raw.orders"})
+    assert CliRunner().invoke(storage.storage_group, ["tidy", "--all"]).exit_code == 0
+    assert asked == [(["raw.orders"], 30)]
+
+
+@pytest.mark.parametrize("words", [[], ["raw.orders", "--all"]])
+def test_tidying_needs_tables_or_all(words: list[str]) -> None:
+    result = CliRunner().invoke(storage.storage_group, ["tidy", *words])
+    assert result.exit_code != 0
+    assert "use --all" in result.output
 
 
 def test_a_table_that_fails_fails_the_command_and_says_why(monkeypatch: pytest.MonkeyPatch) -> None:

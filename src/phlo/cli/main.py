@@ -183,7 +183,7 @@ _BUILTIN_COMMANDS = {
     ),
     "upkeep": (
         "phlo.cli.commands.upkeep:upkeep_group",
-        "What phlo does by itself: look for updates, make backups.",
+        "What phlo does by itself, such as updates, backups and tidying tables.",
     ),
     "governance": (
         "phlo.cli.commands.governance:governance_group",

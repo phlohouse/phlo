@@ -47,9 +47,23 @@ def _job(name: str) -> dict:
 
 def test_it_lists_each_job_with_its_time(project: Path) -> None:
     said = _run()
-    assert "updates  Look for a phlo update  every day at 07:00" in said
-    assert "backups  Back up the lakehouse   off" in said
+    assert "updates   Look for a phlo update  every day at 07:00" in said
+    assert "backups   Back up the lakehouse   off" in said
     assert "Times are in UTC." in said
+
+
+def test_tidying_keeps_its_days_when_its_time_changes(project: Path) -> None:
+    settings = "name: shop\nschedules:\n  tidy: {cron: 0 4 * * 0, keep_days: 30}\n"
+    (project / "phlo.yaml").write_text(settings, encoding="utf-8")
+    _run("set", "tidy", "--at", "0 5 * * *")
+    assert _job("tidy")["cron"] == "0 5 * * *"
+    assert "keep_days: 30" in (project / "phlo.yaml").read_text("utf-8")
+    _run("set", "tidy", "--off")
+    assert _job("tidy")["cron"] is None
+    _run("set", "old-data", "--off")
+    assert "old_data: never" in (project / "phlo.yaml").read_text("utf-8")
+    _run("set", "old-data")
+    assert _job("old-data")["cron"] == "17 3 * * *"
 
 
 def test_a_job_gets_another_time_and_is_turned_off_and_on(project: Path) -> None:
@@ -98,9 +112,10 @@ def test_without_the_helper_it_says_that_nothing_happens(
 @pytest.mark.parametrize(
     ("settings", "starts"),
     [
-        ("", False),
+        ("", True),
+        ("upkeep: {updates: never, old_data: never}\n", False),
         ("backup: {schedule: 0 2 * * *}\n", True),
-        ("backup: {schedule: 0 2 * * *}\nhelper: false\n", False),
+        ("helper: false\n", False),
     ],
 )
 def test_starting_the_services_starts_the_helper_when_it_has_work(

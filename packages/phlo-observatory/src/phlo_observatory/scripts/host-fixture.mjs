@@ -596,6 +596,16 @@ export function hostAnswers() {
           when: cron && 'every day at 02:00',
           usual: '0 2 * * *',
         }),
+        job('tidy', 'Tidy the tables', 'storage.tidy.all', {
+          cron: null,
+          when: null,
+          usual: '0 4 * * 0',
+        }),
+        job('old-data', 'Delete old data', 'retention.run', {
+          cron: '17 3 * * *',
+          when: 'every day at 03:17',
+          usual: '17 3 * * *',
+        }),
       ],
       update:
         upgrades.release === '0.21.0'

@@ -89,7 +89,7 @@ It prints what it will run, and when:
          watch dlt_files: dlt_files
 ```
 
-The worker runs everything that happens by itself: `cron=` schedules, `watch=`, alerts about late tables, tidying, and retention policies.
+The worker runs everything that happens by itself: `cron=` schedules, `watch=`, and alerts about late tables.
 
 - Times are in the project's [time zone](../concepts/assets-partitions-and-schedules.md#time-zone), which is UTC until you choose one.
 - Assets with the same `cron` run together, in the order they depend on each other.

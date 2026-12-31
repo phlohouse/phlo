@@ -57,7 +57,7 @@ schedules:
   tidy: 0 4 * * 0
 ```
 
-It does the same as `phlo storage tidy` for all tables, so it also deletes versions older than seven days. To keep them for longer:
+`uv run phlo upkeep set tidy` writes the same setting. The job does what `uv run phlo storage tidy --all` does, so it also deletes versions older than seven days. To keep them for longer:
 
 ```yaml
 schedules:
@@ -66,7 +66,7 @@ schedules:
     keep_days: 30
 ```
 
-If a table fails, the others are still tidied, and the failure is in the log. Schedules must be running: Dagster or Airflow on a lake, or the [DBOS worker](run-phlo-on-dbos.md#run-schedules).
+If a table fails, the others are still tidied. phlo does this itself while it is running, as one of [its own jobs](upkeep.md), so it is not among your runs. `uv run phlo upkeep` shows how the last run went.
 
 ## Bring back a dropped table
 

@@ -72,15 +72,11 @@ This changes nothing. It lists each table, the date before which rows would be d
 uv run phlo retention run
 ```
 
-From now on this also happens by itself every day at 03:17. On a puddle, that is while `uv run phlo worker` is running.
-
-On a lake, restart Dagster once so that it knows about it:
+From now on this also happens by itself every day at 03:17, while phlo is running. It is one of [phlo's own jobs](upkeep.md), so it is not among your runs. `uv run phlo upkeep` shows when it runs next, and how many rows it deleted the last time. To choose another time:
 
 ```bash
-uv run phlo services restart --service dagster-code
+uv run phlo upkeep set old-data --at "0 1 * * *"
 ```
-
-The job is called `phlo_retention` in Dagster. Each run shows how many rows it deleted from each table.
 
 ## 4. Verify
 

@@ -210,7 +210,7 @@ _SECRET_KEY = Annotated[
 class AnUpkeepTime(_Details):
     """One of phlo's own jobs, and when it runs. Without a time it does not."""
 
-    job: str = Field(pattern=r"^[a-z][a-z_]{0,31}$")
+    job: str = Field(pattern=r"^[a-z][a-z-]{0,31}$")
     cron: str | None = Field(default=None, max_length=100, pattern=r"^[^-]")
 
 
@@ -994,6 +994,18 @@ KINDS: dict[str, HostJobKind] = {
             details=TablesToTidy,
             # It deletes files that a backup may be copying.
             command=_tidy,
+        ),
+        HostJobKind(
+            name="storage.tidy.all",
+            title="Tidy every table",
+            details=Nothing,
+            command=lambda _details: Command(["storage", "tidy", "--all", "--json"]),
+        ),
+        HostJobKind(
+            name="retention.run",
+            title="Delete old data",
+            details=Nothing,
+            command=lambda _details: Command(["retention", "run", "--json"]),
         ),
         HostJobKind(
             name="storage.use.r2",

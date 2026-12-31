@@ -10,6 +10,7 @@ import json
 import shlex
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -225,36 +226,60 @@ def _in_service(name: str, *words: str, output_json: bool) -> int | None:
 
 
 @storage_group.command("tidy", cls=PhloCommand)
-@click.argument("tables", nargs=-1, required=True, metavar="TABLE...")
+@click.argument("tables", nargs=-1, metavar="TABLE...")
+@click.option("--all", "every", is_flag=True, help="Every table of the lakehouse.")
 @click.option(
     "--keep-days",
     type=click.IntRange(min=1),
-    default=KEEP_DAYS,
-    show_default=True,
-    help="Delete versions of the table that are older than this.",
+    help="Delete versions of the table that are older than this. Without it, as many days as "
+    f"schedules.tidy in phlo.yaml says, or {KEEP_DAYS}.",
 )
 @click.option("--check", is_flag=True, help="Say what would go, and change nothing.")
 @click.option("--local", is_flag=True, help="Run in this process, not in a container.")
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("storage.tidy", when=lambda kwargs: not kwargs.get("check"))
 def tidy_cmd(
-    tables: tuple[str, ...], keep_days: int, check: bool, local: bool, output_json: bool
+    tables: tuple[str, ...],
+    every: bool,
+    keep_days: int | None,
+    check: bool,
+    local: bool,
+    output_json: bool,
 ) -> None:
     """Join a table's small files, and delete its old versions.
 
     The rows stay as they are. After this you cannot go back to a version
     older than --keep-days, or query it.
     """
-    from phlo.storage.lake import tidy_report
+    from phlo.config.project import load_schedules_config
+    from phlo.storage.lake import lake_report, tidy_report
 
+    if bool(tables) == every:
+        raise user_error("name the tables to tidy, or use --all", run="phlo storage show")
+    if keep_days is None:
+        tidy = load_schedules_config().tidy
+        keep_days = tidy.keep_days if tidy else KEEP_DAYS
     if not local:
-        words = [*tables, "--keep-days", str(keep_days), *(["--check"] if check else [])]
+        words = [
+            *tables,
+            *(["--all"] if every else []),
+            "--keep-days",
+            str(keep_days),
+            *(["--check"] if check else []),
+        ]
         status = _in_service("tidy", *words, output_json=output_json)
         if status is not None:
             sys.exit(status)
     _load_project()
+    names: Sequence[str] = tables
+    report: dict[str, Any]
     try:
-        report = tidy_report(tables, keep_days=keep_days, check=check)
+        if every:
+            names = [row["table"] for row in lake_report(keep_days)["tables"]]
+        if names:
+            report = tidy_report(names, keep_days=keep_days, check=check)
+        else:
+            report = {"check": check, "tables": []}
     except LookupError as exc:
         raise user_error(str(exc), run="phlo storage show") from exc
     except (PhloConfigError, RuntimeError) as exc:
@@ -266,6 +291,8 @@ def tidy_cmd(
     ]
     if output_json:
         show.raw(json_envelope(data=report, errors=failed))
+    elif not report["tables"]:
+        show.line("There are no tables yet.")
     else:
         _print_tidied(report)
         if failed:

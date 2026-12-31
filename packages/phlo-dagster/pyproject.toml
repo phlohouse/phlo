@@ -33,8 +33,7 @@ name = "phlo Team"
 dagster = "phlo_dagster.cli_plugin:DagsterCliPlugin"
 
 [project.entry-points."phlo.plugins.dagster"]
-retention = "phlo_dagster.retention:RetentionDagsterExtension"
-upkeep = "phlo_dagster.upkeep:UpkeepDagsterExtension"
+heartbeat = "phlo_dagster.heartbeat:HeartbeatDagsterExtension"
 
 [project.entry-points."phlo.plugins.orchestrators"]
 dagster = "phlo_dagster.adapter:DagsterOrchestratorAdapter"

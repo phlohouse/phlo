@@ -28,6 +28,11 @@ function alertLink(item: AlertItem, env: Env) {
         says: 'Open Backups',
         link: linkOptions({ to: '/backups', search }),
       }
+    case 'upkeep_failed':
+      return {
+        says: 'Open Upkeep',
+        link: linkOptions({ to: '/upkeep', search }),
+      }
     case 'approval_waiting':
       // Home lists what waits for a decision.
       return { says: 'Open Home', link: linkOptions({ to: '/', search }) }

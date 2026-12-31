@@ -47,6 +47,13 @@ export const Route = createFileRoute('/_app/upkeep')({
   component: UpkeepPage,
 })
 
+/** What else happens, for the jobs that do more than look. */
+const warnings: Partial<Record<string, Array<string>>> = {
+  backups: ['Services can stop for a moment while the data is copied.'],
+  tidy: ['You cannot go back to a deleted version of a table, or query it.'],
+  'old-data': ['Only a backup from before brings deleted rows back.'],
+}
+
 type Ask = { what: 'time' | 'off' | 'run'; job: UpkeepJob; from?: Element }
 
 function UpkeepPage() {
@@ -74,7 +81,7 @@ function UpkeepPage() {
       ) : (
         <PageBody>
           <EmptyState title="Only admins see what phlo does by itself">
-            It looks for updates and makes backups of this lakehouse.
+            It looks for updates, makes backups and looks after the tables.
           </EmptyState>
         </PageBody>
       )}
@@ -89,12 +96,7 @@ function UpkeepPage() {
               kind: ask.job.kind,
               details: {},
               title: `${ask.job.title} now`,
-              changes: [
-                ask.job.about,
-                ...(ask.job.name === 'backups'
-                  ? ['Services can stop for a moment while the data is copied.']
-                  : []),
-              ],
+              changes: [ask.job.about, ...(warnings[ask.job.name] ?? [])],
               stays: ['Its time for the next one.'],
               command: `phlo upkeep run ${ask.job.name}`,
               action: 'Do it now',
@@ -261,6 +263,14 @@ function JobPane({
               the backups
             </Link>
             .
+          </p>
+        </Block>
+      ) : null}
+      {job.name === 'old-data' ? (
+        <Block title="Which tables">
+          <p className="m-0">
+            A table says for itself how long it keeps its rows, with{' '}
+            <code>retention</code> in its code or in phlo.yaml.
           </p>
         </Block>
       ) : null}
