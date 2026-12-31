@@ -66,7 +66,8 @@ provides:
     uri: trino://trino:8080/iceberg
     database: iceberg
     # The Python packages that speak to it, for a program that has none of its own.
-    python_driver: trino==0.341.0 tzlocal==5.4.5 lz4==4.4.5
+    # Superset's image has Python 3.10, and trino 0.341 needs 3.11.
+    python_driver: trino==0.340.0 tzlocal==5.4.5 lz4==4.4.5
 
 depends_on:
   - nessie
