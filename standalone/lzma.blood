@@ -1,6 +1,6 @@
 /// LZMA, and the filter that makes x86 programs pack better. Blood's own `xz` package keeps to
 /// a 64 MB dictionary and has no x86 filter.
-namespace puddle.lzma
+namespace phlo.lzma
 
 @derive(Copy)
 pub struct Corrupt { at: u64 }

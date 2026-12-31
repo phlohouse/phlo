@@ -1,4 +1,4 @@
-"""Lay out what `puddle` packs, from a project that uv made and that ran once.
+"""Lay out what `phlo` packs, from a project that uv made and that ran once.
 
     tree.py PROJECT OUT
 

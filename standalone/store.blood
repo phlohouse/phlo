@@ -1,52 +1,53 @@
 /// The folder that all projects share, one inside it for each version of the pack.
-namespace puddle.store
+namespace phlo.store
 
-const REMOTE: str = "PUDDLEGO"
+const REMOTE: str = "PHLOGETS"
 
 /// Where the packed files are: at the end of this program, or at an address.
 priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str } }
 
-pub fn home() -> str needs { std.sys.Env } fails { puddle.Stop } {
-    if std.sys.Env.var_non_empty("PUDDLE_HOME") is .Some(own) { return own }
-    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(data) { return "$data/puddle" }
-    let .Some(user) = std.sys.Env.var_non_empty("HOME") else { fail puddle.Stop { why: "HOME is not set" } }
-    "$user/.local/share/puddle"
+pub fn home() -> str needs { std.sys.Env } fails { phlo.Stop } {
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(data) { return "$data/phlo" }
+    let .Some(user) = std.sys.Env.var_non_empty("HOME") else { fail phlo.Stop { why: "HOME is not set" } }
+    "$user/.local/share/phlo"
 }
 
-priv fn source() -> Source needs { std.sys.Fs, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+priv fn source() -> Source needs { std.sys.Fs, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
     let program = std.sys.Process.self_path()?
-    let tail = puddle.pack.ending(program, puddle.pack.TAIL)?
-    if puddle.pack.is_pack(tail) { return .Here { program } }
+    let tail = phlo.pack.ending(program, phlo.pack.TAIL)?
+    if phlo.pack.is_pack(tail) { return .Here { program } }
     let n = tail.len()
     if n >= 16 && tail[n - 8..n] == std.bytes.of_str(REMOTE).view_of() {
-        let len = puddle.pack.le64(tail, n - 16)
-        let all = puddle.pack.ending(program, len + 16)?
+        let len = phlo.pack.le64(tail, n - 16)
+        let all = phlo.pack.ending(program, len + 16)?
         let f = split(all[0..len])?
         return .Remote { url: f[0].clone(), sha: f[1].clone(), id: f[2].clone() }
     }
-    fail puddle.Stop { why: "this program was built without its packed files" }
+    fail phlo.Stop { why: "this program was built without its packed files" }
 }
 
-priv fn split(raw: [u8]) -> Vec<str> fails { puddle.Stop } {
-    let text = std.text.from_utf8_slice(raw) catch { _ => fail puddle.Stop { why: "this program is damaged" } }
+priv fn split(raw: [u8]) -> Vec<str> fails { phlo.Stop } {
+    let text = std.text.from_utf8_slice(raw) catch { _ => fail phlo.Stop { why: "this program is damaged" } }
     [w.clone() for w in text.trim().split("\n")]
 }
 
 /// The lines of a small file in the store.
-pub fn words(path: str) -> Vec<str> needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } { split(std.sys.Fs.read(path)?)? }
+pub fn words(path: str) -> Vec<str> needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } { split(std.sys.Fs.read(path)?)? }
 
-pub fn name() -> str needs { std.sys.Fs, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
-    match source()? {
-        .Here { program } => puddle.pack.open(program)?.id,
+/// Where the unpacked files are, or will be.
+pub fn place() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
+    let id = match source()? {
+        .Here { program } => phlo.pack.open(program)?.id,
         .Remote { id, .. } => id,
     }
+    "${home()?}/$id"
 }
 
 /// The unpacked files, downloading and unpacking them the first time.
-pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
+pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     match source()? {
         .Here { program } => {
-            let p = puddle.pack.open(program)?
+            let p = phlo.pack.open(program)?
             let dir = "${home()?}/${p.id}"
             if !std.sys.Fs.exists(dir)? { unpack(program, p, dir)? }
             dir
@@ -58,7 +59,7 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
                 let file = "$dir.pack"
                 download(url, sha, file)?
                 errdefer (std.sys.Fs.remove(file) catch { _ => {} })
-                unpack(file, puddle.pack.open(file)?, dir)?
+                unpack(file, phlo.pack.open(file)?, dir)?
                 std.sys.Fs.remove(file)?
             }
             dir
@@ -67,16 +68,16 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
 }
 
 /// Unpacks next to `dir` and renames, so that a half unpacked folder is never used.
-priv fn unpack(from: str, p: puddle.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
+priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let begun = std.sys.Clock.now()
     let fresh = "$dir.${std.sys.Process.pid()}"
     std.sys.Stdio.eprintln("Unpacking phlo, once for all projects")
     std.sys.Fs.make_dir_all(fresh)?
     errdefer (std.sys.Fs.remove_tree(fresh) catch { _ => {} })
-    puddle.pack.unpack(from, p, fresh)?
+    phlo.pack.unpack(from, p, fresh)?
     std.sys.write_text("$fresh/files.txt", p.text)?
     std.sys.Fs.rename(fresh, dir) catch {
-        // Another puddle was quicker.
+        // Another phlo was quicker.
         e => if std.sys.Fs.exists("$dir/files.txt")? { std.sys.Fs.remove_tree(fresh)? } else { fail e },
     }
     std.sys.Stdio.eprintln("Unpacked in ${(std.sys.Clock.now() - begun) / 1_000_000} ms")
@@ -84,7 +85,7 @@ priv fn unpack(from: str, p: puddle.pack.Pack, dir: str) needs { std.sys.Fs, std
 
 /// Downloads with the system's curl, and keeps the file only when its SHA-256 is right. When the
 /// connection breaks, what came so far stays, and the next try goes on from there.
-priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
     std.sys.Stdio.eprintln("Downloading phlo")
     let part = "$to.part"
     let begun = std.sys.Fs.exists(part)?
@@ -94,18 +95,18 @@ priv fn download(url: str, sha: str, to: str) needs { std.sys.Env, std.sys.Fs, s
         if std.sys.Fs.exists(part)? { std.sys.Fs.remove(part)? }
         if begun { status = curl(url, part)? }
     }
-    if status != 0 { fail puddle.Stop { why: "cannot download phlo from $url" } }
+    if status != 0 { fail phlo.Stop { why: "cannot download phlo from $url" } }
     if checksum(part)? != sha {
         std.sys.Fs.remove(part)?
-        fail puddle.Stop { why: "the download of phlo is not the file that was expected, so it was deleted" }
+        fail phlo.Stop { why: "the download of phlo is not the file that was expected, so it was deleted" }
     }
     std.sys.Fs.rename(part, to)?
 }
 
-priv fn curl(url: str, part: str) -> u8 needs { std.sys.Env, std.sys.Process } fails { puddle.Stop } {
-    puddle.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
-        std.sys.IoError { .. } => fail puddle.Stop { why: "curl is needed to download phlo" },
-        puddle.Stop { why } => fail puddle.Stop { why },
+priv fn curl(url: str, part: str) -> u8 needs { std.sys.Env, std.sys.Process } fails { phlo.Stop } {
+    phlo.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
+        std.sys.IoError { .. } => fail phlo.Stop { why: "curl is needed to download phlo" },
+        phlo.Stop { why } => fail phlo.Stop { why },
     }
 }
 

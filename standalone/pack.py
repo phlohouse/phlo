@@ -1,4 +1,4 @@
-"""Pack a folder for `puddle`, and join the program with it.
+"""Pack a folder for `phlo`, and join the program with it.
 
 pack.py pack FOLDER ID OUT          FOLDER in the format that pack.blood reads
 pack.py whole PROGRAM PACK OUT      the program with everything inside
@@ -91,7 +91,7 @@ def pack(folder: Path, name: str, out: Path) -> None:
         listing = raw(text, x86=False)
         file.write(listing)
         file.write(struct.pack("<QQQ", len(text), len(listing), at + len(listing)))
-        file.write(hashlib.sha256(text).digest() + b"PUDDLE02")
+        file.write(hashlib.sha256(text).digest() + b"PHLOPACK")
     print(out, round(out.stat().st_size / 1e6, 1), "MB in", len(chunks), "chunks")
 
 
@@ -114,7 +114,7 @@ def small(program: Path, packed: Path, url: str, out: Path) -> None:
     with packed.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
     text = f"{url}\n{sha}\n{name_of(packed)}".encode()
-    out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PUDDLEGO")
+    out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PHLOGETS")
     out.chmod(0o755)
 
 

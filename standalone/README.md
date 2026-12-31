@@ -1,0 +1,46 @@
+# phlo without installing anything first
+
+A trial of phlo as a program of its own. It is written in [Blood](https://blood-lang.org) and comes in two sizes:
+
+- The single file has everything packed at its end: Python, phlo and its packages, the SQL engine, PostgreSQL, Observatory and uv. It needs no internet.
+- The launcher is under 1 MB. It downloads the same pack the first time and checks its SHA-256.
+
+Both are called `phlo` and work the same way:
+
+```bash
+phlo init shop --template online-shop
+cd shop
+phlo services add observatory
+uv add polars
+```
+
+The pack is unpacked once, into `~/.local/share/phlo`. `phlo init` gives a new puddle a `.venv` made of hard links to that folder, and puts uv in `~/.local/bin` if the machine has none. Every other command goes to the phlo in the project's own `.venv`, or outside a project to the phlo in the pack.
+
+The project is an ordinary uv project, and nothing in it knows about this program. `uv run phlo` runs the same phlo, and so does `phlo` in an activated `.venv`. In a project that was made another way, this program runs the phlo that the project has. If the project has no `.venv` yet, it makes one, with uv where the pack is not enough. A pond, a lake or a project with dbt needs more than the pack has, so uv downloads the rest.
+
+## State
+
+It is built and tried on Linux (x86-64) and on a Mac with Apple silicon. macOS refuses a copy that a browser downloaded, because it is not signed with an Apple Developer ID; one that `curl` downloaded runs. `codesign` does not accept a program with a pack at its end, so only the small one could be signed as it is.
+
+Blood 0.0.28 is "pre-alpha", and its authors say not to use its cryptography in production. For that reason the program leaves downloads to `curl`, and uses Blood's own SHA-256 only to check the pack.
+
+## Build it
+
+This needs Blood 0.0.28, clang, `strip` and uv (on a Mac also `codesign`), and the uv on PATH goes into the pack. The project has to be named `phlo-project`, since the program looks for that name in the lock.
+
+```bash
+uvx --python 3.13 --managed-python --from "phlo[puddle] @ git+https://github.com/phlohouse/phlo@main" phlo init phlo-project
+cd phlo-project
+uv sync --managed-python --python 3.13
+uv run phlo services add observatory
+uv run phlo services stop
+cd ../phlo/standalone
+
+BLOOD_CPU=generic blood build -o ../../program
+python tree.py ../../phlo-project ../../tree
+python pack.py pack ../../tree 0.21.0-dev ../../phlo.pack
+python pack.py whole ../../program ../../phlo.pack ../../single/phlo
+python pack.py small ../../program ../../phlo.pack https://example.com/phlo.pack ../../launcher/phlo
+```
+
+`PACK_PRESET=1` before `pack.py pack` packs in seconds, for a trial. `blood test` runs the tests.

@@ -1,13 +1,13 @@
 /// A project's own environment. Its packages are hard links to the shared folder, so it takes
 /// no space and no time, and uv can add to it or take away from it like any other.
-namespace puddle.venv
+namespace phlo.venv
 
-pub fn make(store: str, root: str) needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } {
-    let text = std.sys.Fs.read_text("$store/files.txt") catch { _ => fail puddle.Stop { why: "$store is damaged. Delete that folder and try again." } }
-    let p = puddle.pack.read(text, 0) catch { _ => fail puddle.Stop { why: "$store is damaged. Delete that folder and try again." } }
+pub fn make(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let text = std.sys.Fs.read_text("$store/files.txt") catch { _ => fail phlo.Stop { why: "$store is damaged. Delete that folder and try again." } }
+    let p = phlo.pack.read(text, 0) catch { _ => fail phlo.Stop { why: "$store is damaged. Delete that folder and try again." } }
     let python = "$store/python/bin/python3"
     let env = "$root/.venv"
-    let version = puddle.store.words("$store/python.txt")?[0]
+    let version = phlo.store.words("$store/python.txt")?[0]
     let minor = version[..version.find_from(".", 2) ?? version.len()]
     std.sys.Fs.make_dir_all("$env/bin")?
     std.sys.write_text("$env/pyvenv.cfg", "home = $store/python/bin\nimplementation = CPython\nversion_info = $version\ninclude-system-site-packages = false\n")?
@@ -19,10 +19,10 @@ pub fn make(store: str, root: str) needs { std.sys.Fs } fails { puddle.Stop, std
     for c in p.chunks {
         for f in c.files {
             if f.path.starts_with("site/") {
-                puddle.pack.folder(packages, f.path[5..], mut made)?
+                phlo.pack.folder(packages, f.path[5..], mut made)?
                 link("$store/${f.path}", "$packages/${f.path[5..]}")?
             } else if f.path.starts_with("project/") {
-                puddle.pack.folder("$root/.phlo", f.path[8..], mut own)?
+                phlo.pack.folder("$root/.phlo", f.path[8..], mut own)?
                 link("$store/${f.path}", "$root/.phlo/${f.path[8..]}")?
             } else if f.path.starts_with("programs/") {
                 link("$store/${f.path}", "$env/bin/${f.path[9..]}")?
@@ -31,11 +31,11 @@ pub fn make(store: str, root: str) needs { std.sys.Fs } fails { puddle.Stop, std
     }
     for l in p.links {
         if l.path.starts_with("site/") {
-            puddle.pack.folder(packages, l.path[5..], mut made)?
+            phlo.pack.folder(packages, l.path[5..], mut made)?
             symlink(l.target, "$packages/${l.path[5..]}")?
         }
     }
-    for line in puddle.store.words("$store/scripts.txt")? { script(env, line.split(" "))? }
+    for line in phlo.store.words("$store/scripts.txt")? { script(env, line.split(" "))? }
     // Last: a project with a python in it is finished.
     for name in ["python3", "python$minor", "python"] {
         symlink(python, "$env/bin/$name")?
@@ -75,14 +75,14 @@ priv fn symlink(target: str, at: str) needs { std.sys.Fs } fails { std.sys.IoErr
 }
 
 /// Gives a new project the lock and the packages that the pack was made with.
-pub fn adopt(store: str, root: str) needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } {
+pub fn adopt(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
     let path = "$root/pyproject.toml"
     let text = read(path)?
     let out = ""
     for line in text.lines() {
         out.push("$line\n")
         if line.starts_with("    \"phlo[") {
-            for more in puddle.store.words("$store/requires.txt")? { out.push("    \"$more\",\n") }
+            for more in phlo.store.words("$store/requires.txt")? { out.push("    \"$more\",\n") }
         }
     }
     out.push("\n${read("$store/sources.txt")?}\n")
@@ -90,20 +90,29 @@ pub fn adopt(store: str, root: str) needs { std.sys.Fs } fails { puddle.Stop, st
     std.sys.write_text("$root/uv.lock", lock(store, name_of(text)?)?)?
 }
 
-priv fn read(path: str) -> str needs { std.sys.Fs } fails { puddle.Stop } {
+/// Whether the project runs on what is in the pack: a puddle as `phlo init` makes it.
+pub fn is_ours(root: str) -> bool needs { std.sys.Fs } fails { phlo.Stop } { read("$root/pyproject.toml")?.contains("\"phlo[puddle,dbos,transform]") }
+
+/// Whether the project asks for more than the pack has.
+pub fn has_own_packages(store: str, root: str) -> bool needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let name = name_of(read("$root/pyproject.toml")?)?
+    !std.sys.Fs.exists("$root/uv.lock")? || read("$root/uv.lock")? != lock(store, name)?
+}
+
+priv fn read(path: str) -> str needs { std.sys.Fs } fails { phlo.Stop } {
     std.sys.Fs.read_text(path) catch {
-        std.sys.IoError { kind, .. } => fail puddle.Stop { why: "$path: $kind" },
-        std.Malformed { .. } => fail puddle.Stop { why: "$path is not text" },
+        std.sys.IoError { kind, .. } => fail phlo.Stop { why: "$path: $kind" },
+        std.Malformed { .. } => fail phlo.Stop { why: "$path is not text" },
     }
 }
 
-priv fn lock(store: str, name: str) -> str needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } {
-    read("$store/uv.lock")?.replace("name = \"puddle-project\"", "name = \"$name\"")
+priv fn lock(store: str, name: str) -> str needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    read("$store/uv.lock")?.replace("name = \"phlo-project\"", "name = \"$name\"")
 }
 
-priv fn name_of(pyproject: str) -> str fails { puddle.Stop } {
+priv fn name_of(pyproject: str) -> str fails { phlo.Stop } {
     for line in pyproject.lines() {
         if line.starts_with("name = \"") { return line[8..line.len() - 1].clone() }
     }
-    fail puddle.Stop { why: "pyproject.toml has no name" }
+    fail phlo.Stop { why: "pyproject.toml has no name" }
 }

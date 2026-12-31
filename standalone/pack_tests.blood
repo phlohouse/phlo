@@ -1,4 +1,4 @@
-namespace puddle.pack
+namespace phlo.pack
 
 test "reads the list of packed files" {
     let p = read("id\ttrial\nchunk\t0\t7\t9\tx86\tab\nfile\t493\t0\t4\tbin/a\nfile\t420\t4\t5\tsite/b c\nlink\ta\tbin/z", 100)?

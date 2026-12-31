@@ -1,0 +1,2 @@
+### Added
+- development: try phlo as a single file that needs no Python, and as a small program that downloads it, in `standalone/`
