@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-31). Builds on [ADR 0182](0182-observatory-pages-share-their-parts.md), and adds an exception to [ADR 0171](0171-agpl-with-a-contributor-agreement.md) (point 1).
+Accepted (2026-12-31). Builds on [ADR 0182](0182-observatory-pages-share-their-parts.md) and [ADR 0171](0171-agpl-with-a-contributor-agreement.md).
 
 - Decision owner: phlo project maintainers
 
@@ -15,14 +15,15 @@ Other apps should be able to look and work like Observatory. Its pages are alrea
 1. **The parts in `components/ui`, the theme and the app frame are published as `@phlohouse/ui`.** This includes the sidebar and the bars of a phone.
 2. **They stay in Observatory's folder, and Observatory uses the same files.** `shared-ui/` holds only what the package adds: its list of exports, its manifest and a demo.
 3. **A shared part does not import phlo's API or the router.** An app passes in its own pages and says how to draw a link. CI builds the package, installs it in the demo outside Observatory, and builds the demo.
-4. **The package has its own version,** and its own workflow publishes it. A phlo release does not. Each version is a release on GitHub with a tag such as `ui-v0.1.0`. It is never marked as the latest release, which is how phlo's own tools find phlo. npm is a choice in the same workflow, and is off.
-5. **The npm package is MIT,** so that closed apps can use it. Its sources in this repository stay AGPL-3.0-or-later. phlo holds the rights to them, so it can offer the package under another licence.
+4. **The package has its own version,** and its own workflow publishes it. A phlo release does not. Each version is a release on GitHub with a tag such as `ui-v0.1.1`. It is never marked as the latest release, which is how phlo's own tools find phlo. npm is a choice in the same workflow, and is off.
+5. **The package is AGPL-3.0-or-later,** like every other package of phlo. It keeps the notices of the MIT code in it. Those who cannot follow the AGPL can ask for a commercial licence.
 
 ## Consequences
 
 - A change to a part changes Observatory at once, and other apps when they take a new version.
 - Renaming a part, or changing what it takes, breaks other apps. It needs a new minor version while the package is below 1.0.
 - phlo's own colours, such as those of the table layers, are in the package too. Other apps can ignore them.
+- An app that uses the package has to follow the AGPL, unless it belongs to phlo's owner or has a commercial licence.
 
 ## Alternatives considered
 
