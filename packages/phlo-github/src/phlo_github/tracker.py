@@ -21,6 +21,7 @@ from phlo_github.settings import GitHubSettings, get_settings
 
 TOKEN = "GITHUB_ISSUES_TOKEN"
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_NUMBER = re.compile(r"^#[0-9]+$")
 _REMOTE = re.compile(r"^(?:[a-z+]+://)?(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d+/|[:/])(?P<path>.+)$")
 # GitHub gives at most 100 in one answer. A token for more needs the setting.
 _MOST = 100
@@ -80,6 +81,18 @@ class GitHubIssues:
         made = self._ask(root, "POST", f"/repos/{place}/issues", {"title": title, "body": text})
         return MadeIssue(label=f"#{made['number']}", url=str(made["html_url"]))
 
+    def close(self, root: Path, place: str, label: str, why: str) -> bool:
+        """Close the issue ``label``, such as ``#482``, with a comment, unless it is closed."""
+        if not _REPOSITORY.match(place) or not _NUMBER.match(label):
+            raise IssueTrackerError(f"{label} isn't an issue of {place}.")
+        issue = f"/repos/{place}/issues/{label.removeprefix('#')}"
+        if self._ask(root, "GET", issue, None)["state"] == "closed":
+            return False
+        self._ask(root, "PATCH", issue, {"state": "closed", "state_reason": "completed"})
+        # Said last, so that a second try never says it twice.
+        self._ask(root, "POST", f"{issue}/comments", {"body": why})
+        return True
+
     def _ask(self, root: Path, method: str, path: str, body: dict[str, str] | None) -> Any:
         settings = get_settings(root)
         try:
@@ -103,7 +116,8 @@ class GitHubIssues:
                 allow_redirects=False,
             )
         except requests.Timeout as exc:
-            raise IssueTrackerError(_no_answer(method)) from exc
+            made = path.endswith("/issues")
+            raise IssueTrackerError(_no_answer(made=made), unsure=made) from exc
         except requests.RequestException as exc:
             raise IssueTrackerError("phlo can't reach GitHub.") from exc
         if answer.status_code in {200, 201}:
@@ -133,8 +147,8 @@ def own_repository(root: Path, api_url: str) -> str | None:
     return path if _REPOSITORY.match(path) else None
 
 
-def _no_answer(method: str) -> str:
-    if method == "POST":
+def _no_answer(*, made: bool) -> str:
+    if made:
         return (
             "GitHub took too long to answer. The issue may have been made, "
             "so look there before you try again."

@@ -36,6 +36,7 @@ class Tracker:
     missing: IssueSetup | None = None
     refuses: str | None = None
     made: list[tuple[str, str, str]] = field(default_factory=list)
+    closed: list[tuple[str, str, str]] = field(default_factory=list)
 
     def setup(self, root: Path) -> IssueSetup | None:
         return self.missing
@@ -48,6 +49,12 @@ class Tracker:
             raise IssueTrackerError(self.refuses)
         self.made.append((place, title, text))
         return MadeIssue(f"T-{len(self.made)}", f"https://tickets.example.com/{len(self.made)}")
+
+    def close(self, root: Path, place: str, label: str, why: str) -> bool:
+        if self.refuses:
+            raise IssueTrackerError(self.refuses)
+        self.closed.append((place, label, why))
+        return True
 
 
 @pytest.fixture

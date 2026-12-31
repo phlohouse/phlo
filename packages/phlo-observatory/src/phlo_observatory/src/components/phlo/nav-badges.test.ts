@@ -21,6 +21,7 @@ it('counts a newer phlo, and what phlo could not do by itself', () => {
     enabled: true,
     timezone: 'UTC',
     jobs: [],
+    watches: [],
     update: { now: '0.20.0', newest: '0.21.0' },
   }
   const said = (found: Upkeep) =>

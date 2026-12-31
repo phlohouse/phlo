@@ -10,7 +10,6 @@ from typing import Any
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, Query, Request
-from phlo.capabilities.issue_trackers import MadeIssue
 from phlo.config.project import project_timezone
 from pydantic import Field
 
@@ -172,7 +171,7 @@ async def v1_problem_issue_create(
             if problem.ended_at is not None:
                 raise ConflictError("It is over already.")
             made = issues.create(body.tracker, body.place, title, body.text)
-            store.set_issue(cur, env, problem_id, _kept(body.tracker, made))
+            store.set_issue(cur, env, problem_id, issues.kept(body.tracker, made))
             store.note_event(cur, env, problem_id, actor, "issue", {"url": made.url})
             keep_result(cur, env, actor, target, key, {"problem_id": problem_id})
 
@@ -197,7 +196,7 @@ async def v1_issue_create(
             if done := replayed(cur, env, request, "issue", key, given):
                 return done
             text = issues.about_table(body.text, body.asset_id)
-            kept = _kept(body.tracker, issues.create(body.tracker, body.place, title, text))
+            kept = issues.kept(body.tracker, issues.create(body.tracker, body.place, title, text))
             keep_result(cur, env, actor, "issue", key, kept)
             return kept
 
@@ -209,8 +208,3 @@ def _title(words: str) -> str:
     if not title:
         raise UnprocessableInputError("The issue needs a title.")
     return title
-
-
-def _kept(tracker: str, made: MadeIssue) -> dict[str, Any]:
-    title = issues.trackers()[tracker].title
-    return {"tracker": title, "label": made.label, "url": made.url}

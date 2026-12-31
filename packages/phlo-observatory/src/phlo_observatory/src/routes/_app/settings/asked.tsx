@@ -2,6 +2,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { getAsked } from '@/lib/data/api/assistant'
+import { flo } from '@/lib/upkeep'
 import { dayAndClock, useTimeZone } from '@/lib/time'
 import { AskedDetail, endOf, kindOf } from '@/components/ask/asked-detail'
 import { AdminsOnly } from '@/components/host/admins-only'
@@ -60,7 +61,7 @@ const columns = (
     head: 'Who',
     width: '30%',
     title: (ask) => ask.person,
-    cell: (ask) => ask.person,
+    cell: (ask) => (ask.person === flo ? 'Flo, by itself' : ask.person),
   },
 ]
 

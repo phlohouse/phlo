@@ -6,7 +6,7 @@ import shlex
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     BaseModel,
@@ -212,6 +212,31 @@ class AnUpkeepTime(_Details):
 
     job: str = Field(pattern=r"^[a-z][a-z-]{0,31}$")
     cron: str | None = Field(default=None, max_length=100, pattern=r"^[^-]")
+
+
+class AnUpkeepWatch(_Details):
+    """What phlo does about problems by itself, and whether it may."""
+
+    job: Literal["look-into", "make-issues", "close-issues"]
+    on: bool
+    # Minutes for looking into problems, hours for making issues.
+    after: int | None = Field(default=None, ge=0, le=8760)
+    most: int | None = Field(default=None, ge=1, le=1000)
+    tracker: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,63}$")
+    place: str | None = Field(default=None, max_length=512, pattern=r"^[^-\s]\S*$")
+
+
+def _watch(details: AnUpkeepWatch) -> Command:
+    if not details.on:
+        return Command(["upkeep", "set", details.job, "--off", "--json"])
+    unit = "h" if details.job == "make-issues" else "m"
+    return Command(
+        ["upkeep", "set", details.job]
+        + ([] if details.after is None else ["--after", f"{details.after}{unit}"])
+        + ([] if details.most is None else ["--most", str(details.most)])
+        + ([] if details.place is None else ["--in", f"{details.tracker}:{details.place}"])
+        + ["--json"]
+    )
 
 
 class ABucket(_Details):
@@ -1207,6 +1232,12 @@ KINDS: dict[str, HostJobKind] = {
                 + (["--at", details.cron] if details.cron else ["--off"])
                 + ["--json"]
             ),
+        ),
+        HostJobKind(
+            name="upkeep.watch",
+            title="Change what phlo does about problems",
+            details=AnUpkeepWatch,
+            command=_watch,
         ),
         HostJobKind(
             name="upgrades.check",

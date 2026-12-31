@@ -22,6 +22,7 @@ from phlo.config.secret_references import SecretReferenceError, project_secret_l
 from phlo_jira.settings import get_settings
 
 TOKEN = "JIRA_API_TOKEN"
+_ISSUE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*-[0-9]+$")
 _KEY = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 # Jira refuses a longer or a broken title.
 _LONGEST_TITLE = 255
@@ -96,6 +97,30 @@ class Jira:
         key = str(made["key"])
         return MadeIssue(label=key, url=f"{settings.jira_url.rstrip('/')}/browse/{key}")
 
+    def close(self, root: Path, place: str, label: str, why: str) -> bool:
+        """Move the issue ``label``, such as ``DATA-12``, to a finished state, and say why.
+
+        Each project names its own states. phlo takes the first step that ends in one that Jira
+        counts as done.
+        """
+        if not _ISSUE.match(label) or not label.startswith(f"{place}-"):
+            raise IssueTrackerError(f"{label} isn't an issue of {place}.")
+        status = self._ask(root, "GET", f"/issue/{label}?fields=status", None)["fields"]["status"]
+        if _is_done(status):
+            return False
+        steps = self._ask(root, "GET", f"/issue/{label}/transitions", None)["transitions"]
+        step = next((one for one in steps if _is_done(one["to"])), None)
+        if step is None:
+            raise IssueTrackerError(
+                f"Jira offers no way to finish {label} from {status.get('name', 'where it is')}."
+            )
+        self._ask(
+            root, "POST", f"/issue/{label}/transitions", {"transition": {"id": str(step["id"])}}
+        )
+        # Said last, so that a second try never says it twice.
+        self._ask(root, "POST", f"/issue/{label}/comment", {"body": wiki_text(why)})
+        return True
+
     def _ask(self, root: Path, method: str, path: str, body: dict[str, Any] | None) -> Any:
         settings = get_settings(root)
         try:
@@ -119,9 +144,12 @@ class Jira:
                 allow_redirects=False,
             )
         except requests.Timeout as exc:
-            raise IssueTrackerError(_no_answer(method)) from exc
+            made = path.endswith("/issue")
+            raise IssueTrackerError(_no_answer(made=made), unsure=made) from exc
         except requests.RequestException as exc:
             raise IssueTrackerError(f"phlo can't reach {settings.jira_url}.") from exc
+        if answer.status_code == 204:
+            return None
         if answer.status_code in {200, 201}:
             try:
                 return answer.json()
@@ -130,6 +158,11 @@ class Jira:
                     "The address in JIRA_URL doesn't answer like Jira."
                 ) from exc
         raise IssueTrackerError(_refusal(answer))
+
+
+def _is_done(status: dict[str, Any]) -> bool:
+    """Return whether Jira counts this state as finished, whatever a project calls it."""
+    return (status.get("statusCategory") or {}).get("key") == "done"
 
 
 def wiki_text(text: str) -> str:
@@ -155,8 +188,8 @@ def _plain(words: str) -> str:
     return _MARKUP.sub(r"\\\1", words)
 
 
-def _no_answer(method: str) -> str:
-    if method == "POST":
+def _no_answer(*, made: bool) -> str:
+    if made:
         return (
             "Jira took too long to answer. The issue may have been made, "
             "so look there before you try again."

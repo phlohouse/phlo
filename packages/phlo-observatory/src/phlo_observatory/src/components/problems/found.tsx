@@ -27,6 +27,7 @@ import { Input } from '@/components/ui/input'
 import { Notice, Said } from '@/components/ui/notice'
 import { Block, Line, Lines } from '@/components/ui/split'
 import { partsOfPatch } from '@/lib/line-diff'
+import { flo } from '@/lib/upkeep'
 import type { Changing } from '@/components/problems/use-problem'
 import type {
   Evidence,
@@ -133,7 +134,7 @@ function When({
 }) {
   const zone = useTimeZone()
   const who = fromAssistant
-    ? by.you
+    ? by.you || by.id === flo
       ? ''
       : `, for ${nameInside(by)}`
     : `, ${nameInside(by)}`

@@ -7065,10 +7065,13 @@ Supports `--json`.
 ```text
 Change when phlo does a job, or turn it off. phlo.yaml keeps it.
 
-Without --at or --off it is turned on at its usual time.
+With nothing else it is turned on at its usual time. --at is for jobs with a time of day.
+--after, --most and --in are for what phlo does about problems.
 
 Examples:
     phlo upkeep set updates --at "0 7 * * 1"
+    phlo upkeep set look-into --after 10m --most 5
+    phlo upkeep set make-issues --in github:acme/shop-data --after 24h
     phlo upkeep set updates --off
 ```
 
@@ -7082,6 +7085,9 @@ Supports `--json`.
 | --- | --- | --- |
 | `JOB` | Required. |  |
 | `--at` `TEXT` | A cron schedule on the project's clock. |  |
+| `--after` `TEXT` | How long a problem goes on first, such as 10m or 24h. |  |
+| `--most` `INTEGER RANGE` | How many problems in a day. |  |
+| `--in` `TEXT` | Where issues go, such as github:acme/shop-data. |  |
 | `--off` | Do not do it. |  |
 | `--json` | Return a structured result. |  |
 

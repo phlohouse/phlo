@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Request
 from phlo.hostjobs import store, upkeep
@@ -48,6 +48,37 @@ class UpkeepJob(WireModel):
     last: UpkeepLast | None
 
 
+class WatchLast(WireModel):
+    at: datetime
+    worked: bool
+    said: str
+    problem_id: str | None
+
+
+class WatchSettings(WireModel):
+    """The numbers and places of one, as far as it has them."""
+
+    after_minutes: int | None = None
+    after_hours: int | None = None
+    most_a_day: int | None = None
+    tracker: str | None = None
+    place: str | None = None
+
+
+class UpkeepWatch(WireModel):
+    """Something that phlo does when a problem gives it reason to, and at no fixed time."""
+
+    name: str
+    title: str
+    about: str
+    # Nothing while it is off.
+    when: str | None
+    settings: WatchSettings | None
+    # What has to be on too before it does anything.
+    lacks: Literal["assistant", "make-issues"] | None
+    last: WatchLast | None
+
+
 class NewerPhlo(WireModel):
     now: str
     newest: str
@@ -59,6 +90,7 @@ class Upkeep(WireModel):
     enabled: bool
     timezone: str
     jobs: list[UpkeepJob]
+    watches: list[UpkeepWatch]
     # What the last look for an update found, while it is still news.
     update: NewerPhlo | None
 

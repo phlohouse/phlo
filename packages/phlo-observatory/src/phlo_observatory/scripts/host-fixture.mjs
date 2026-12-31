@@ -607,6 +607,19 @@ export function hostAnswers() {
           usual: '17 3 * * *',
         }),
       ],
+      watches: [
+        ['look-into', 'Look into new problems', 'assistant'],
+        ['make-issues', 'Make issues', null],
+        ['close-issues', 'Close issues', 'make-issues'],
+      ].map(([name, title, lacks]) => ({
+        name,
+        title,
+        about: `${title}, when there is a reason.`,
+        when: null,
+        settings: null,
+        lacks,
+        last: null,
+      })),
       update:
         upgrades.release === '0.21.0'
           ? null

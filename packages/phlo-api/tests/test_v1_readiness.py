@@ -240,6 +240,7 @@ def test_storage_schema_outage_and_recovery_without_api_restart(readiness_client
                     "003_incident_query_parity.sql",
                     "006_people.sql",
                     "009_problems.sql",
+                    "010_problems_by_itself.sql",
                 ):
                     cursor.execute((sql_dir / name).read_text(encoding="utf-8"))
                 cursor.execute(

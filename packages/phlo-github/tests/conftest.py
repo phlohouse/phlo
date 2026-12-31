@@ -1,7 +1,7 @@
 """A stand-in for GitHub's REST API over HTTP, for phlo-github's tests.
 
-It follows GitHub's reference for the two calls that phlo makes: listing the repositories
-of a token, and making an issue. Run it on its own to point a real project at it:
+It follows GitHub's reference for the calls that phlo makes: listing the repositories
+of a token, and making, reading, closing and commenting on an issue. Run it on its own to point a real project at it:
 ``python conftest.py --port 8765`` (token ``fake-token``).
 """
 
@@ -30,6 +30,7 @@ class FakeGitHub(ThreadingHTTPServer):
     def __init__(self, port: int = 0) -> None:
         super().__init__(("127.0.0.1", port), _Handler)
         self.issues: list[dict[str, Any]] = []
+        self.comments: list[tuple[str, str]] = []
         self.refuse: tuple[int, dict[str, str], Any] | None = None
         self.repositories = [
             _repository("acme/website"),
@@ -72,14 +73,39 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self._refused():
             return
+        if (issue := self._issue()) is not None:
+            self._answer(200, {"state": "open", **issue})
+            return
         if urlsplit(self.path).path != "/user/repos":
             self._answer(404, {"message": "Not Found"})
             return
         self._answer(200, self.server.repositories)
 
+    def _issue(self) -> dict[str, Any] | None:
+        repository, _, number = self.path.removeprefix("/repos/").partition("/issues/")
+        number = number.removesuffix("/comments")
+        if not number.isdigit():
+            return None
+        found = self.server.issues[int(number) - 482 : int(number) - 481]
+        return next((one for one in found if one["repository"] == repository), None)
+
+    def do_PATCH(self) -> None:
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self._refused():
+            return
+        if (issue := self._issue()) is None:
+            self._answer(404, {"message": "Not Found"})
+            return
+        issue.update(body)
+        self._answer(200, issue)
+
     def do_POST(self) -> None:
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self._refused():
+            return
+        if self.path.endswith("/comments") and self._issue() is not None:
+            self.server.comments.append((self.path, body["body"]))
+            self._answer(201, {"id": 1})
             return
         names = {repo["full_name"] for repo in self.server.repositories}
         repository = self.path.removeprefix("/repos/").removesuffix("/issues")

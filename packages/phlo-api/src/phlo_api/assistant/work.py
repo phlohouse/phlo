@@ -101,7 +101,7 @@ def start(
     store: AskStore,
     earlier: list[Ask],
     may: Abilities,
-) -> None:
+) -> asyncio.Task[None]:
     """Work on a question that is written down already."""
     turns, again = _remembered(earlier, assistant.settings, given)
     asking = Asking(
@@ -120,6 +120,7 @@ def start(
     task = asyncio.create_task(_work(kind, asking), name=f"assistant-{ask}")
     _at_work[ask] = task
     task.add_done_callback(lambda _: _at_work.pop(ask, None))
+    return task
 
 
 async def cut_all_off() -> None:
