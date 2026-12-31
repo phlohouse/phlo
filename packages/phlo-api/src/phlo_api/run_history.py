@@ -13,7 +13,7 @@ ever read for a run the orchestrator placed in the environment asked about.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,7 +29,10 @@ _NEXT_PAGE = 500
 _KEEP = timedelta(days=31)
 # Requests this close together (a page opens several) share one answer.
 _FRESH_SECONDS = 2.0
+# At most this many runs are asked for one by one. Only what is far back is read that way.
 _STILL_GOING_READS = 200
+# Asking for a page of runs takes about as long as asking for this many one by one.
+_PAGE_IS_WORTH = 10
 
 
 class HistoryRun(Protocol):
@@ -85,6 +88,7 @@ class RunHistory[R: HistoryRun]:
         cursor: str | None = None
         scanned, limit = 0, _FIRST_PAGE
         oldest: datetime | None = None
+        read_back_to = self._worth_paging_to(going)
         reached_end = met_known = False
         while scanned < MAX_RUNS:
             page, cursor = await self.read_page(limit, cursor)
@@ -96,29 +100,47 @@ class RunHistory[R: HistoryRun]:
             if cursor is None:
                 reached_end = True
                 break
-            if covered and any(run.run_id in known for run in page):
-                met_known = True
-                break
+            met_known = met_known or any(run.run_id in known for run in page)
+            if covered and met_known:
+                # A load of many days has hundreds of runs still to go, and pages hold them all.
+                if not going or read_back_to is None or (oldest and oldest < read_back_to):
+                    break
+                limit = _NEXT_PAGE
+                continue
             if oldest is not None and oldest < moment:
                 break
             limit = _NEXT_PAGE
         await self._reread(going)
         if reached_end:
             self._full = True
-        if not met_known:
+        if not (covered and met_known):
             self._known_since = datetime.min.replace(tzinfo=UTC) if reached_end else oldest
         self._read_at = monotonic()
         self._forget()
 
+    def _worth_paging_to(self, going: Collection[str]) -> datetime | None:
+        """The start of the oldest unfinished run, when pages back to it cost less than one by one."""
+        if not going:
+            return None
+        oldest = min(self._runs[run_id].created_at for run_id in going)
+        since = sum(run.created_at >= oldest for run in self._runs.values())
+        pages = 1 + since // _NEXT_PAGE
+        return oldest if pages * _PAGE_IS_WORTH < len(going) else None
+
     async def _reread(self, run_ids: Iterable[str]) -> None:
-        """Ask again about runs that were still going and are not among the newest."""
+        """Ask again about runs that were still going and were in none of the pages."""
         slots = asyncio.Semaphore(8)
 
         async def read(run_id: str) -> tuple[str, R | None]:
             async with slots:
                 return run_id, await self.read_run(run_id)
 
-        chosen = list(run_ids)[:_STILL_GOING_READS]
+        # When there are too many, those that have begun are the ones that end next.
+        waits = sorted(
+            run_ids,
+            key=lambda one: (self._runs[one].status == "QUEUED", self._runs[one].created_at),
+        )
+        chosen = waits[:_STILL_GOING_READS]
         for run_id, run in await asyncio.gather(*(read(run_id) for run_id in chosen)):
             if run is None:
                 self._runs.pop(run_id, None)

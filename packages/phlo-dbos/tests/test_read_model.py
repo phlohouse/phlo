@@ -335,3 +335,27 @@ def test_a_write_counts_although_a_check_failed_after_it(shop, asset, published)
     assert write.metadata == {"rows_inserted": 3}
     [check] = ask(published.list_check_executions(("loaded",), limit=5))
     assert (check.check_name, check.passed) == ("contract", False)
+
+
+def test_the_feed_of_a_long_load_holds_the_days_that_have_begun(shop, published):
+    """All its runs are created at once, and the newest are the last days, which only wait."""
+    from phlo.orchestrators.read_model_support import ReadModelEventSource
+
+    from phlo_dbos.project import plan_launch
+
+    days = [f"2025-{month:02}-{day:02}" for month in range(1, 13) for day in range(1, 29)]
+    plan = plan_launch("long", shop.project, ["shop.orders"], days, job="materialize", tags={})
+    shop.store.add_launch("long", plan, origin="cli")
+    ids = [run["run_id"] for run in plan["runs"]]
+    for run_id in ids[:3]:
+        shop.store.start_run(run_id)
+    shop.store.finish_run(ids[0], "success")
+
+    rows = ask(ReadModelEventSource(published).list_runs(100))
+    assert len(rows) == 100
+    assert {row["runId"]: row["status"] for row in rows if row["status"] != "QUEUED"} == {
+        ids[0]: "SUCCESS",
+        ids[1]: "STARTED",
+        ids[2]: "STARTED",
+    }
+    assert rows[0]["runId"] == ids[-1]
