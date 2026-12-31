@@ -353,7 +353,8 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
             if item.run_id in seen:
                 raise BadGatewayError("Dagster returned duplicate WAP runs.")
             seen.add(item.run_id)
-            launches.add(launch)
+            if isinstance(launch, str):
+                launches.add(launch)
             items.append(item)
     return WapRunPage(
         env=env,
