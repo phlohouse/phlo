@@ -140,7 +140,7 @@ ${dim}phlo is ready. To start with an example shop:${plain}
 
 $reload  phlo init shop --template online-shop
   cd shop
-  phlo services add observatory          ${dim}# opens in your browser${plain}
+  phlo services add observatory          ${dim}# prints the address to open${plain}
 "
 }
 
