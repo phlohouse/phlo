@@ -13,7 +13,7 @@ import ctypes
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 from phlo.exceptions import redact_sensitive_text
@@ -78,14 +78,25 @@ class _CallThread(threading.Thread):
     """A thread running project code, and why it was stopped, if it was."""
 
     stopped_because: StepFailed | None = None
+    # Whether the launch around the call is ending.
+    ending: Callable[[], bool] = staticmethod(lambda: False)
 
 
 def stoppable(work: Callable[[], Any]) -> Any:
-    """Run ``work``; when the call around it is stopped, fail with the reason."""
+    """Run ``work``; when the call around it is stopped, fail with the reason.
+
+    Whatever fails while the launch is ending counts as stopped too, see
+    :meth:`Calls.ending`.
+    """
+    thread = threading.current_thread()
     try:
         return work()
     except Interrupted:
-        raise _why_stopped(threading.current_thread()) from None
+        raise _why_stopped(thread) from None
+    except Exception:
+        if isinstance(thread, _CallThread) and thread.ending():
+            raise _why_stopped(thread) from None
+        raise
 
 
 def _why_stopped(thread: threading.Thread) -> StepFailed:
@@ -129,12 +140,24 @@ class Poll:
 
 
 class Calls:
-    """The project calls of one launch."""
+    """The project calls of one launch.
 
-    def __init__(self) -> None:
+    ``signals`` are the stop signals that this process has had, as they come in.
+    """
+
+    def __init__(self, signals: Collection[int] = ()) -> None:
+        self._signals = signals
         self._running: set[_CallThread] = set()
         self._guard = threading.Lock()
         self.stopping = threading.Event()
+
+    def ending(self) -> bool:
+        """Whether the launch is stopping, or is about to because a signal came.
+
+        Ctrl-C in a terminal reaches the tools that the project's code runs too. One
+        that dies of it fails its call before the launch gets round to stopping.
+        """
+        return self.stopping.is_set() or bool(self._signals)
 
     def park(self) -> None:
         """Wait for the process to exit, once the launch is stopping.
@@ -160,8 +183,9 @@ class Calls:
                 pass
 
         thread = _CallThread(target=target, name=name, daemon=True)
+        thread.ending = self.ending
         with self._guard:
-            stopping = self.stopping.is_set()
+            stopping = self.ending()
             if not stopping:
                 thread.start()
                 self._running.add(thread)
@@ -178,7 +202,7 @@ class Calls:
                 thread.join(GRACE_SECONDS)
             if "value" in result:
                 return result["value"]
-            if self.stopping.is_set():
+            if self.ending():
                 self.park()
             if thread.is_alive():
                 raise TimeLimitExceeded(

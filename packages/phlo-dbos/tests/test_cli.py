@@ -88,6 +88,20 @@ asset("daily", body_with_context=wait_on_the_second_day, partitions=PartitionSpe
 """
 
 
+# As a SQL engine does, the tool dies of the signal and leaves its caller without an answer.
+RUNS_A_TOOL = """
+import subprocess
+
+
+def run_a_tool():
+    if subprocess.run(["sleep", "60"]).returncode:
+        raise RuntimeError("the tool gave no answer")
+
+
+asset("tool", body=run_a_tool)
+"""
+
+
 @pytest.fixture
 def project(tmp_path):
     (tmp_path / "phlo.yaml").write_text("name: shop\n", encoding="utf-8")
@@ -104,7 +118,9 @@ def _environment(project, *, every_plugin: bool = False) -> dict[str, str]:
     return environment
 
 
-def _start(project, *arguments: str, every_plugin: bool = False) -> subprocess.Popen:
+def _start(
+    project, *arguments: str, every_plugin: bool = False, own_group: bool = False
+) -> subprocess.Popen:
     return subprocess.Popen(
         [sys.executable, "-c", "from phlo.cli.main import main; main()", *arguments],
         cwd=project,
@@ -112,6 +128,7 @@ def _start(project, *arguments: str, every_plugin: bool = False) -> subprocess.P
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
+        start_new_session=own_group,
     )
 
 
@@ -153,9 +170,13 @@ def _built(project) -> list[str]:
 
 
 def _until_second_is_running(project) -> None:
+    _until_running(project, "second")
+
+
+def _until_running(project, asset: str) -> None:
     deadline = time.monotonic() + 90
-    while not any(line.startswith("second") for line in _built(project)):
-        assert time.monotonic() < deadline, "the second asset never started"
+    while not any(line.startswith(asset) for line in _built(project)):
+        assert time.monotonic() < deadline, f"{asset} never started"
         time.sleep(0.02)
 
 
@@ -279,6 +300,28 @@ def test_ctrl_c_cancels_and_leaves_nothing_to_resume(project):
     for asset, status in (("first", "ok"), ("second", "cancelled")):
         _code, out, _err = _phlo(project, "why", asset, "--json")
         assert json.loads(out)["data"]["status"] == status
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no process groups to signal")
+@pytest.mark.parametrize(
+    ("number", "code", "status"),
+    [("SIGINT", 130, "cancelled"), ("SIGHUP", 143, "interrupted")],
+)
+def test_a_tool_that_dies_of_the_same_signal_is_no_failure(project, number, code, status):
+    """A terminal sends Ctrl-C, or its closing, to phlo and to the tools that it runs."""
+    (project / "domains" / "shop.py").write_text(PIPELINE + RUNS_A_TOOL, encoding="utf-8")
+    process = _start(project, "run", "tool", own_group=True)
+    _until_running(project, "tool")
+    time.sleep(0.2)  # reason: the tool starts just after its asset says so
+    os.killpg(process.pid, getattr(signal, number))
+    out, err = process.communicate(timeout=60)
+    assert process.returncode == code, out + err
+    assert "the tool gave no answer" not in out + err
+    _code, out, _err = _phlo(project, "status", "--json")
+    states = {row["asset"]: row["state"] for row in json.loads(out)["data"]["assets"]}
+    assert states["tool"] == status
+    _code, out, _err = _phlo(project, "why", "tool")
+    assert "the tool gave no answer" not in out
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows cannot send another process Ctrl-C")
