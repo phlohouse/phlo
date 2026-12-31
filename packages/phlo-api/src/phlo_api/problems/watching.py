@@ -16,7 +16,7 @@ from phlo_api.activity import LOADS_HOURS, Scene, read_scene
 from phlo_api.api.v1 import _target, _targets, request_of_phlo
 from phlo_api.database import transaction
 from phlo_api.errors import BackendUnavailableError, BadGatewayError
-from phlo_api.problems import pauses, store
+from phlo_api.problems import by_itself, pauses, store
 from phlo_api.problems.checks import CheckStates, check_states
 from phlo_api.problems.finding import ended_at, is_over, problems_now
 from phlo_api.v1_contract import Environment
@@ -74,11 +74,12 @@ def _looked(env: Environment) -> datetime | None:
         return store.last_look(cur, env)
 
 
-async def _look_everywhere() -> None:
+async def _look_everywhere(app: Any) -> None:
     for env in _targets():
         try:
             await look(env, at_least=timedelta(seconds=_EVERY_SECONDS / 2))
             await pauses.settle(env)
+            await by_itself.act(app, env)
         except (BackendUnavailableError, BadGatewayError):
             # The orchestrator is starting or away. What is kept stays as it was.
             logger.debug("problems_not_looked_at", env=env, exc_info=True)
@@ -86,17 +87,17 @@ async def _look_everywhere() -> None:
             logger.warning("problems_not_looked_at", env=env, exc_info=True)
 
 
-async def _keep_looking() -> None:
+async def _keep_looking(app: Any) -> None:
     while True:
         await asyncio.sleep(_EVERY_SECONDS)
-        await _look_everywhere()
+        await _look_everywhere(app)
 
 
 @asynccontextmanager
-async def lifespan(_application: Any) -> AsyncGenerator[None]:
+async def lifespan(application: Any) -> AsyncGenerator[None]:
     """Look by itself, so that people hear of it and paused schedules start without a page."""
     task = (
-        asyncio.create_task(_keep_looking(), name="problems")
+        asyncio.create_task(_keep_looking(application), name="problems")
         if get_process_settings().api_database_url
         else None
     )

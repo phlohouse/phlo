@@ -35,6 +35,22 @@ def test_an_issue_goes_to_the_project_that_was_chosen(
     assert issue["description"] == "* one"
 
 
+def test_closing_takes_the_step_that_jira_counts_as_done(jira, tmp_path: Path) -> None:
+    made = Jira().create(tmp_path, "DATA", "Orders are wrong", "Text")
+
+    assert Jira().close(tmp_path, "DATA", made.label, "`orders` loads again.")
+    assert jira.states == {"DATA-17": "Shipped"}
+    assert jira.comments == [("DATA-17", "{{orders}} loads again.")]
+    assert not Jira().close(tmp_path, "DATA", made.label, "Again")
+    assert len(jira.comments) == 1
+
+    jira.states["DATA-17"], jira.steps = "To do", {"Doing": "indeterminate"}
+    with pytest.raises(IssueTrackerError, match="no way to finish DATA-17 from To do"):
+        Jira().close(tmp_path, "DATA", made.label, "Text")
+    with pytest.raises(IssueTrackerError, match="isn't an issue of WEB"):
+        Jira().close(tmp_path, "WEB", made.label, "Text")
+
+
 def test_places_are_the_projects_that_the_account_sees(jira, tmp_path: Path, monkeypatch) -> None:
     assert [(place.id, place.label) for place in Jira().places(tmp_path)] == [
         ("DATA", "Shop data (DATA)"),

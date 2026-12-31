@@ -35,6 +35,7 @@ from collections.abc import Collection
 from contextvars import ContextVar
 from dataclasses import replace
 from hmac import compare_digest
+from secrets import token_urlsafe
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -145,6 +146,11 @@ _GROUP_OF_SCOPE = {
 # How a tool of the lakehouse signs in that reads tables through the API, such as Superset.
 READER_TOKEN = "phlo-reader-token"
 
+# Who Flo is when it looks into a problem that nobody asked it about. Only this process knows
+# the token, and it is gone with it.
+FLO = "phlo:flo"
+_FLO_TOKEN = token_urlsafe(32)
+
 _AUTH_PRINCIPAL_CACHE_KEY = "_phlo_auth_principal"
 _AUTH_RESULT_CACHE_KEY = "_phlo_auth_result"
 
@@ -254,7 +260,8 @@ def get_request_principal(request: Request) -> AuthPrincipal | None:
 def authenticate_own_token(request: Request) -> AuthResult | None:
     """Authenticate a token that phlo itself knows, whatever the sign-in service is."""
     return (
-        _authenticate_api_token(request)
+        _authenticate_flo(request)
+        or _authenticate_api_token(request)
         or _authenticate_reader(request)
         or _authenticate_managed_service_account(request)
     )
@@ -263,6 +270,19 @@ def authenticate_own_token(request: Request) -> AuthResult | None:
 def bearer(request: Request) -> str:
     """The token that the request carries, or an empty text."""
     return bearer_token(request.headers.get("authorization", "")) or ""
+
+
+def headers_of_flo() -> dict[str, str]:
+    """What Flo sends along when it reads the lakehouse by itself."""
+    return {"authorization": f"Bearer {_FLO_TOKEN}"}
+
+
+def _authenticate_flo(request: Request) -> AuthResult | None:
+    """Authenticate Flo's own look-ups. It may read, and ask for what a person then approves."""
+    if is_regulated() or not compare_digest(_FLO_TOKEN.encode(), bearer(request).encode()):
+        return None
+    scopes = ("lakehouse:read", "lakehouse:operate", "project:write")
+    return _of_token(FLO, scopes, "phlo-itself")
 
 
 def reader_named(token: str) -> str | None:

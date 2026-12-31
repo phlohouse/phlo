@@ -1,14 +1,22 @@
 /** Says in words when phlo does a job of its own, and how it went. */
 import { plain } from './upgrades'
 import type { MarkTone } from '@/components/ui/marks'
-import type { Upkeep, UpkeepJob } from './data/api/upkeep'
+import type { Upkeep, UpkeepJob, UpkeepWatch } from './data/api/upkeep'
+
+/** Who asked when nobody did, because Flo looks into new problems. */
+export const flo = 'phlo:flo'
 
 /** Those that did not work the last time and still have a time. */
-export const troubled = ({ jobs }: Pick<Upkeep, 'jobs'>) =>
-  jobs.filter(
+export const troubled = ({
+  jobs,
+  watches,
+}: Pick<Upkeep, 'jobs' | 'watches'>): Array<UpkeepJob | UpkeepWatch> => [
+  ...jobs.filter(
     ({ cron, last, elsewhere }) =>
       cron && !elsewhere && last && ['failed', 'refused'].includes(last.state),
-  )
+  ),
+  ...watches.filter(({ when, last }) => when && last && !last.worked),
+]
 
 /** "phlo 0.21.0 is out", or what to call a newer commit of the same version. */
 export const updateWords = ({ now, newest }: NonNullable<Upkeep['update']>) =>
@@ -20,6 +28,13 @@ export const updateWords = ({ now, newest }: NonNullable<Upkeep['update']>) =>
 export function markOf(job: UpkeepJob): MarkTone {
   if (job.going) return 'now'
   return job.cron && !job.elsewhere ? lastTime(job).tone : 'none'
+}
+
+/** The mark of what it does about problems. */
+export function markOfWatch({ when, lacks, last }: UpkeepWatch): MarkTone {
+  if (!when) return 'none'
+  if (lacks) return 'warn'
+  return last ? (last.worked ? 'ok' : 'bad') : 'none'
 }
 
 export function lastTime({ last }: Pick<UpkeepJob, 'last'>): {
@@ -39,6 +54,10 @@ export function lastTime({ last }: Pick<UpkeepJob, 'last'>): {
       return { tone: 'bad', says: 'It did not work' }
   }
 }
+
+/** Whether a number is whole and within its limits. A field that is empty is not. */
+export const whole = (value: number, least: number, most: number) =>
+  Number.isInteger(value) && value >= least && value <= most
 
 export type Often = 'day' | 'week' | 'own'
 export type Timing = { often: Often; at: string; weekday: string; own: string }

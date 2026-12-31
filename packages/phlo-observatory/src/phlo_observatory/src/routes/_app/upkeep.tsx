@@ -6,6 +6,8 @@ import { CommandLine } from '@/components/activity/command-line'
 import { HelperGone } from '@/components/host/not-seen'
 import { StartChange } from '@/components/host/start-change'
 import { UpkeepOff, UpkeepTime } from '@/components/host/upkeep-time'
+import { WatchOff, WatchSettings } from '@/components/host/upkeep-watch'
+import { problemPlace } from '@/components/problems/line'
 import { PageBody, PageHeader } from '@/components/phlo/page'
 import { EmptyState, PageSkeleton } from '@/components/phlo/states'
 import { Button } from '@/components/ui/button'
@@ -15,6 +17,7 @@ import { Notice, Said } from '@/components/ui/notice'
 import {
   Block,
   ListPad,
+  ListStrip,
   PickHeader,
   PickLine,
   PickLines,
@@ -23,13 +26,13 @@ import {
 } from '@/components/ui/split'
 import { getUpkeep } from '@/lib/data/api/upkeep'
 import { moment } from '@/lib/time'
-import { lastTime, markOf, updateWords } from '@/lib/upkeep'
+import { lastTime, markOf, markOfWatch, updateWords } from '@/lib/upkeep'
 import { useHostJob } from '@/lib/use-host-job'
 import { usePick } from '@/lib/use-pick'
 import { useRefresh } from '@/lib/use-refresh'
 import { sentence } from '@/lib/words'
 import type { Steps } from '@/components/activity/cause'
-import type { Upkeep, UpkeepJob } from '@/lib/data/api/upkeep'
+import type { Upkeep, UpkeepJob, UpkeepWatch } from '@/lib/data/api/upkeep'
 import type { Env } from '@/lib/data/types'
 
 export const Route = createFileRoute('/_app/upkeep')({
@@ -54,7 +57,10 @@ const warnings: Partial<Record<string, Array<string>>> = {
   'old-data': ['Only a backup from before brings deleted rows back.'],
 }
 
-type Ask = { what: 'time' | 'off' | 'run'; job: UpkeepJob; from?: Element }
+type Ask =
+  | { what: 'time' | 'off' | 'run'; job: UpkeepJob; from?: Element }
+  | { what: 'watch'; watch: UpkeepWatch }
+  | { what: 'watch-off'; watch: UpkeepWatch }
 
 function UpkeepPage() {
   const { upkeep, now } = Route.useLoaderData()
@@ -86,7 +92,11 @@ function UpkeepPage() {
         </PageBody>
       )}
       {ask && upkeep ? (
-        ask.what === 'time' ? (
+        ask.what === 'watch' ? (
+          <WatchSettings watch={ask.watch} {...common} />
+        ) : ask.what === 'watch-off' ? (
+          <WatchOff watch={ask.watch} {...common} />
+        ) : ask.what === 'time' ? (
           <UpkeepTime job={ask.job} zone={upkeep.timezone} {...common} />
         ) : ask.what === 'off' ? (
           <UpkeepOff job={ask.job} {...common} />
@@ -123,8 +133,13 @@ function Jobs({
 }) {
   const { pick } = Route.useSearch()
   const { open, back } = usePick(pick)
-  const { jobs, running, enabled, update } = upkeep
-  const picking = usePicked(jobs, ({ name }) => name, pick, open)
+  const { jobs, watches, running, enabled, update } = upkeep
+  const picking = usePicked<UpkeepJob | UpkeepWatch>(
+    [...jobs, ...watches],
+    ({ name }) => name,
+    pick,
+    open,
+  )
   return (
     <Split
       name="upkeep"
@@ -153,10 +168,37 @@ function Jobs({
               </PickLine>
             ))}
           </PickLines>
+          <ListStrip title="About problems" />
+          <PickLines label="What phlo does about problems">
+            {watches.map((watch) => (
+              <PickLine
+                key={watch.name}
+                mark={<StateMark tone={markOfWatch(watch)} />}
+                title={watch.title}
+                picked={watch.name === picking.id}
+                onPick={() => open(watch.name)}
+              >
+                {watch.when ?? 'Off'}
+              </PickLine>
+            ))}
+          </PickLines>
         </>
       }
       detail={
-        picking.row ? (
+        picking.row && 'lacks' in picking.row ? (
+          <WatchPane
+            key={picking.row.name}
+            env={env}
+            watch={picking.row}
+            running={running}
+            zone={upkeep.timezone}
+            now={now}
+            onAsk={onAsk}
+            previous={picking.previous}
+            next={picking.next}
+            onBack={back}
+          />
+        ) : picking.row ? (
           <JobPane
             key={picking.row.name}
             env={env}
@@ -279,6 +321,117 @@ function JobPane({
       </Block>
     </>
   )
+}
+
+function WatchPane({
+  env,
+  watch,
+  running,
+  zone,
+  now,
+  onAsk,
+  ...steps
+}: Steps & {
+  env: Env
+  watch: UpkeepWatch
+  running: boolean
+  zone: string
+  now: string
+  onAsk: (ask: Ask) => void
+}) {
+  const { name, when, lacks, last, settings } = watch
+  return (
+    <>
+      <PickHeader
+        mark={<StateMark tone={markOfWatch(watch)} />}
+        title={watch.title}
+        {...steps}
+        actions={
+          <>
+            {when && !settings ? null : (
+              <Button
+                variant={when ? 'outline' : undefined}
+                disabled={!running}
+                onClick={() => onAsk({ what: 'watch', watch })}
+              >
+                {when ? 'Change' : 'Turn on'}
+              </Button>
+            )}
+            {when ? (
+              <Button
+                variant="ghost"
+                disabled={!running}
+                onClick={() => onAsk({ what: 'watch-off', watch })}
+              >
+                Turn off
+              </Button>
+            ) : null}
+          </>
+        }
+      >
+        {watch.about}
+      </PickHeader>
+      {lacks ? <Lacks env={env} what={lacks} on={when !== null} /> : null}
+      <FactStrip items={factsOf(watch, zone, now)} />
+      {last ? (
+        <Block
+          title="What came of it"
+          aside={
+            last.problem_id ? (
+              <Link {...problemPlace(last.problem_id, env)}>
+                See the problem
+              </Link>
+            ) : null
+          }
+        >
+          <Said tone={last.worked ? undefined : 'bad'}>{last.said}</Said>
+        </Block>
+      ) : null}
+      <Block title="From a terminal">
+        <CommandLine command={`phlo upkeep set ${name}`} />
+      </Block>
+    </>
+  )
+}
+
+const Lacks = ({
+  env,
+  what,
+  on,
+}: {
+  env: Env
+  what: NonNullable<UpkeepWatch['lacks']>
+  on: boolean
+}) => (
+  <Notice tone={on ? 'warn' : 'info'} strip>
+    {what === 'assistant' ? (
+      <>
+        Flo is off.{' '}
+        <Link to="/settings" search={{ env }}>
+          Set it up
+        </Link>
+      </>
+    ) : (
+      'phlo makes no issues by itself now, so only earlier ones are left to close.'
+    )}
+  </Notice>
+)
+
+function factsOf(
+  { when, settings, last }: UpkeepWatch,
+  zone: string,
+  now: string,
+) {
+  const facts: Array<[string, string]> = [['When', when ?? 'Off']]
+  if (settings?.place) facts.push(['Where', settings.place])
+  if (settings?.most_a_day)
+    facts.push(['At most', `${settings.most_a_day} a day`])
+  const says = last?.worked ? 'It worked' : 'It did not work'
+  facts.push([
+    'Last time',
+    last ? `${says}, ${moment(last.at, zone, now)}` : 'Not yet',
+  ])
+  return facts
 }
 
 function Outcome({ env, job }: { env: Env; job: UpkeepJob }) {

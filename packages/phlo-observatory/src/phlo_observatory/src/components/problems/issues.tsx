@@ -41,10 +41,14 @@ export function useTrackers(env: Env, enabled: boolean) {
   return value?.items ?? []
 }
 
-/** Where it goes: the usual place of the first tracker, until somebody picks another. */
-export function useWhere(env: Env, trackers: Array<Tracker>) {
-  const [name, setName] = React.useState<string>()
-  const [picked, setPicked] = React.useState<string>()
+/** Where it goes: as it was, or the usual place of the first tracker, until somebody picks. */
+export function useWhere(
+  env: Env,
+  trackers: Array<Tracker>,
+  was?: { tracker: string | null; place: string | null } | null,
+) {
+  const [name, setName] = React.useState(was?.tracker ?? undefined)
+  const [picked, setPicked] = React.useState(was?.place ?? undefined)
   const tracker =
     trackers.find((one) => one.name === name) ??
     trackers.find(({ needs }) => !needs) ??

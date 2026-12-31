@@ -30,11 +30,41 @@ const upkeepJobSchema = z.object({
 })
 export type UpkeepJob = z.infer<typeof upkeepJobSchema>
 
+/** What phlo does when a problem gives it reason to, and at no fixed time. */
+const upkeepWatchSchema = z.object({
+  name: z.string(),
+  title: z.string(),
+  about: z.string(),
+  // Null while it is off.
+  when: z.string().nullable(),
+  settings: z
+    .object({
+      after_minutes: z.number().nullable(),
+      after_hours: z.number().nullable(),
+      most_a_day: z.number().nullable(),
+      tracker: z.string().nullable(),
+      place: z.string().nullable(),
+    })
+    .nullable(),
+  // What has to be on too before it does anything.
+  lacks: z.enum(['assistant', 'make-issues']).nullable(),
+  last: z
+    .object({
+      at: z.string(),
+      worked: z.boolean(),
+      said: z.string(),
+      problem_id: z.string().nullable(),
+    })
+    .nullable(),
+})
+export type UpkeepWatch = z.infer<typeof upkeepWatchSchema>
+
 const upkeepSchema = z.object({
   running: z.boolean(),
   enabled: z.boolean(),
   timezone: z.string(),
   jobs: z.array(upkeepJobSchema),
+  watches: z.array(upkeepWatchSchema),
   update: z.object({ now: z.string(), newest: z.string() }).nullable(),
 })
 export type Upkeep = z.infer<typeof upkeepSchema>

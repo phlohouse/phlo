@@ -24,7 +24,7 @@ from phlo import cron
 from phlo.config.project import project_model_now
 from phlo.config_schema import NEVER, ProjectConfig
 from phlo.hosting.machine import on_host
-from phlo.hostjobs import store
+from phlo.hostjobs import store, watches
 from phlo.logging import get_logger
 
 logger = get_logger(__name__)
@@ -304,7 +304,7 @@ def is_wanted(root: Path) -> bool:
 
 
 def overview(root: Path, now: datetime | None = None) -> dict[str, Any]:
-    """Every job: when it runs, how it went, and a newer phlo if one was found."""
+    """Every job and what phlo does about problems: when, how it went, and a newer phlo if any."""
     now = now or datetime.now(UTC)
     config, kept = project_model_now(root), _read(root)
     zone = ZoneInfo(config.timezone)
@@ -339,6 +339,7 @@ def overview(root: Path, now: datetime | None = None) -> dict[str, Any]:
         "enabled": config.helper,
         "timezone": zone.key,
         "jobs": jobs,
+        "watches": watches.overview(root, config),
         "update": _update(kept, state) if config.upkeep.updates != NEVER else None,
     }
 

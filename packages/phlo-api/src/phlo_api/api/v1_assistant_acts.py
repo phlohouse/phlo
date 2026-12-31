@@ -19,7 +19,7 @@ from phlo.hostjobs import store
 from pydantic import Field
 
 from phlo_api.api.operation_controls import project_root
-from phlo_api.api.v1_assistant import AskView, _person, _store, view_of
+from phlo_api.api.v1_assistant import AskView, _store, own_ask, view_of
 from phlo_api.api.v1_changes import NewChange, NewText, keep_change, put_live, review_required
 from phlo_api.api.v1_descriptions import NewDescriptions, Words, keep_descriptions
 from phlo_api.errors import (
@@ -55,7 +55,7 @@ class Doing(WireModel):
 async def _offer(
     request: Request, ask_id: str, number: int, kinds: frozenset[str] = _WRITTEN
 ) -> tuple[Ask, dict[str, Any]]:
-    ask = await asyncio.to_thread(_store().find, ask_id, _person(request))
+    ask = await own_ask(request, ask_id)
     offers = (ask.result or {}).get("offers", []) if ask else []
     if ask is None or number >= len(offers):
         raise NotFoundError("There is no such offer.")
@@ -243,7 +243,7 @@ async def _go_live(request: Request, env: Environment, ask: Ask, number: int, ch
 
 
 async def _seen(request: Request, ask_id: str) -> dict[str, Any]:
-    ask = await asyncio.to_thread(_store().find, ask_id, _person(request))
+    ask = await own_ask(request, ask_id)
     if ask is None:
         raise NotFoundError("There is no such question.")
     return view_of(ask)

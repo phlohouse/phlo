@@ -4,11 +4,12 @@ import {
   cronOf,
   lastTime,
   markOf,
+  markOfWatch,
   timingOf,
   troubled,
   updateWords,
 } from './upkeep'
-import type { UpkeepJob } from './data/api/upkeep'
+import type { UpkeepJob, UpkeepWatch } from './data/api/upkeep'
 
 const job = (more: Partial<UpkeepJob> = {}): UpkeepJob => ({
   name: 'backups',
@@ -22,6 +23,22 @@ const job = (more: Partial<UpkeepJob> = {}): UpkeepJob => ({
   elsewhere: null,
   going: null,
   last: null,
+  ...more,
+})
+const looked = {
+  at: '2027-01-01T02:00:00Z',
+  worked: true,
+  said: 'The server moved',
+  problem_id: 'p1',
+}
+const watch = (more: Partial<UpkeepWatch> = {}): UpkeepWatch => ({
+  name: 'look-into',
+  title: 'Look into new problems',
+  about: 'Flo finds out what each new problem is.',
+  when: '10 minutes after a problem starts, at most 5 a day',
+  settings: null,
+  lacks: null,
+  last: looked,
   ...more,
 })
 const ended = (state: NonNullable<UpkeepJob['last']>['state']) => ({
@@ -58,7 +75,24 @@ it('brings up only what fails and is still wanted here', () => {
     job({ ...ended('failed'), cron: null }),
     job({ ...ended('failed'), elsewhere: 'The machine shed makes them.' }),
   ]
-  expect(troubled({ jobs })).toEqual([failed])
+  const broken = watch({ last: { ...looked, worked: false } })
+  const watches = [
+    broken,
+    watch(),
+    watch({ when: null, last: { ...looked, worked: false } }),
+  ]
+  expect(troubled({ jobs, watches })).toEqual([failed, broken])
+})
+
+it('marks what it does about problems by how the last one went', () => {
+  const marks = [
+    watch(),
+    watch({ last: { ...looked, worked: false } }),
+    watch({ last: null }),
+    watch({ lacks: 'assistant' }),
+    watch({ when: null }),
+  ].map(markOfWatch)
+  expect(marks).toEqual(['ok', 'bad', 'none', 'warn', 'none'])
 })
 
 it('names a newer phlo by its version when that is another', () => {
