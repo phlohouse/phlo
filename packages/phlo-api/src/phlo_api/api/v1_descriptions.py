@@ -136,7 +136,7 @@ async def v1_descriptions_save(
     if body.freshness_hours is not None:
         hours = f"after {body.freshness_hours} hours" if body.freshness_hours else "no limit"
         notes.append(f"When {table.id} is late: {hours}")
-    return await _save(
+    return await save_files(
         request, env, table.id, ". ".join(notes), lambda root: plan_words(root, [words])
     )
 
@@ -159,7 +159,7 @@ async def v1_job_describe(
         note = f"Take the name off a job: {job.name}"
     else:
         note = f"Say what a job does: {job.name}"
-    return await _save(
+    return await save_files(
         request,
         env,
         "jobs",
@@ -200,7 +200,7 @@ async def v1_turned_off_save(
         for table in left
     ]
     names = ", ".join(table.id for table in left)
-    return await _save(
+    return await save_files(
         request,
         env,
         about,
@@ -219,7 +219,7 @@ async def v1_semantic_descriptions_save(
         for item in body.items
     ]
     subject = words[0].name if len(words) == 1 else f"{len(words)} metrics and their parts"
-    return await _save(
+    return await save_files(
         request,
         env,
         "semantic",
@@ -372,7 +372,7 @@ def _changed(plan: Callable[[Path], list[PlannedFile]]) -> list[ChangedFile]:
     return files
 
 
-async def _save(
+async def save_files(
     request: Request,
     env: Environment,
     about: str,

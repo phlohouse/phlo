@@ -131,6 +131,45 @@ After that, everything can use the metric. The draft is not removed, so delete i
 
 People see only the data they are allowed to see, whichever way they ask.
 
+## Choose the graphs on Home
+
+Observatory's Home shows graphs of your metrics. Until you choose your own, phlo picks for you. It shows the first four metrics that have a date, by day, and up to two graphs that are split up. To choose your own:
+
+1. On **Home**, open **The last 24 hours** and choose **Choose graphs**.
+2. Drag a metric from the list onto Home, or press its plus button. **Each day** gives a graph with one bar for each day. The other choices split the metric up, for example **By region**.
+3. Drag the graphs into the order you want. To remove a graph, press its cross.
+4. To change a graph, choose its title. You can then change the title, the number of days, the order and the number of bars. You can also choose **As a percentage of the whole** for metrics that add up, such as revenue. You cannot use it for an average, because the parts of an average do not add up.
+5. Choose **Save**.
+
+Everyone in the project then sees these graphs. To go back to phlo's graphs, choose **Let phlo pick**.
+
+phlo keeps your choice in `observatory/home.yml`. You can also write this file yourself:
+
+```yaml
+graphs:
+  - metric: revenue
+  - metric: revenue
+    by: region
+    title: Where we sell
+    days: 28
+    most: 10
+  - metric: orders_placed
+    by: status
+    share: true
+```
+
+| Setting | What it does |
+| --- | --- |
+| `metric` | The metric to show. This is the only setting that you must give. |
+| `by` | The dimension to split the metric by. Without it, the graph has one bar for each day. |
+| `title` | What the graph is called |
+| `days` | How many days it covers. If you leave it out, this is usually 28 by day and 7 when split. |
+| `order` | `largest`, `smallest` or `name`. If you leave it out, a short run of numbers, such as the hours of a day, stays in number order. Other values show the largest first. |
+| `most` | The largest number of bars to show in a split graph |
+| `share` | `true` shows each part as a percentage of the whole |
+
+You can only use `order`, `most` and `share` with `by`. To show no graphs on Home, write `graphs: []`. `phlo semantic validate` tells you when a graph names a metric or a dimension that does not exist.
+
 ## 3. Publish to BI tools
 
 ```bash

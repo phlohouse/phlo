@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import signal
+import sys
 import threading
 import time
 from types import SimpleNamespace
@@ -17,6 +20,7 @@ from phlo.capabilities.specs import (
     RunGroupSpec,
     RunSpec,
 )
+from phlo.capabilities.write_turn import await_write_turn
 from phlo.exceptions import RetryableError
 
 from phlo_dbos import engine, reporting
@@ -445,3 +449,161 @@ def test_an_asset_turned_off_after_the_launch_is_not_written(shop, asset, turn_o
         "b": "skipped",
     }
     assert "sales is turned off, so nothing runs it" in shop.errors(launch)["sales"]
+
+
+DAILY = PartitionSpec(kind="daily")
+DAYS = tuple(f"2026-01-0{number}" for number in range(1, 8))
+
+
+class _Loads:
+    """Loads of days, and what they did.
+
+    With ``ahead``, that many days after the first are fetched together and end in reverse:
+    each waits until the next one has its data.
+    """
+
+    def __init__(self, failing: str | None = None, ahead: int = 0) -> None:
+        self.failing = failing
+        self.waits_for = dict(zip(DAYS[1:ahead], DAYS[2 : ahead + 1], strict=True))
+        self.fetched = {day: threading.Event() for day in DAYS}
+        self.done: list[tuple[str, str]] = []
+        self.fetching = self.most = 0
+        self._guard = threading.Lock()
+
+    def load(self, runtime) -> None:
+        day = runtime.partition_key
+        with self._guard:
+            self.fetching += 1
+            self.most = max(self.most, self.fetching)
+        if day in self.waits_for:
+            assert self.fetched[self.waits_for[day]].wait(20), "the next day was not fetched"
+        with self._guard:
+            self.fetching -= 1
+            self.done.append(("fetch", day))
+        self.fetched[day].set()
+        if day == self.failing:
+            raise ValueError("the source has no such day")
+        await_write_turn()
+        self.done.append(("write", day))
+
+    def model(self, runtime) -> None:
+        self.done.append(("model", runtime.partition_key))
+
+    def changes(self) -> list[tuple[str, str]]:
+        return [entry for entry in self.done if entry[0] != "fetch"]
+
+
+def _daily(shop, asset, loads: _Loads, **run) -> None:
+    shop.add(
+        asset("load", body=loads.load, partitions=DAILY, fetches_first=True, **run),
+        asset("model", ("load",), body=loads.model, partitions=DAILY),
+    )
+
+
+def test_days_are_fetched_at_once_and_written_in_their_order(shop, asset):
+    loads = _Loads(ahead=3)
+    _daily(shop, asset, loads)
+    launch = shop.plan("load", "model", partitions=DAYS, keep_going=True, parallel=3)
+    assert shop.run(launch) == "success"
+    assert loads.changes() == [(what, day) for day in DAYS for what in ("write", "model")]
+    fetched = [day for what, day in loads.done if what == "fetch"]
+    assert fetched[:4] == [DAYS[0], DAYS[3], DAYS[2], DAYS[1]]
+    # A fourth day waits until the first of the three is done with.
+    assert loads.done.index(("model", DAYS[1])) < loads.done.index(("fetch", DAYS[4]))
+    # The first day is alone, since it makes the table.
+    assert loads.done.index(("model", DAYS[0])) < loads.done.index(("fetch", DAYS[1]))
+
+
+def test_one_day_is_fetched_at_a_time_unless_asked(shop, asset):
+    loads = _Loads()
+    _daily(shop, asset, loads)
+    assert shop.run(shop.plan("load", "model", partitions=DAYS, keep_going=True)) == "success"
+    assert loads.done == [(what, day) for day in DAYS for what in ("fetch", "write", "model")]
+
+
+def test_a_day_that_fails_ahead_of_its_turn_holds_up_no_other(shop, asset):
+    loads = _Loads(failing=DAYS[3], ahead=3)
+    _daily(shop, asset, loads)
+    launch = shop.plan("load", "model", partitions=DAYS, keep_going=True, parallel=4)
+    assert shop.run(launch) == "failed"
+    built = [day for day in DAYS if day != DAYS[3]]
+    assert loads.changes() == [(what, day) for day in built for what in ("write", "model")]
+    failed = [r["partition_key"] for r in shop.store.runs_of(launch) if r["state"] == "failed"]
+    assert failed == [DAYS[3]]
+
+
+def test_days_that_wait_leave_the_places_to_the_day_that_writes(shop, asset):
+    shop.settings.phlo_dbos_max_concurrency = 1
+    loads = _Loads()
+    _daily(shop, asset, loads)
+    launch = shop.plan("load", "model", partitions=DAYS, keep_going=True, parallel=5)
+    assert shop.run(launch) == "success"
+    assert loads.changes() == [(what, day) for day in DAYS for what in ("write", "model")]
+    assert loads.most == 1
+
+
+def test_the_wait_for_a_turn_is_not_part_of_the_time_limit(shop, asset):
+    def load(runtime):
+        await_write_turn()
+        time.sleep(0.6)  # reason: the limit under test runs on the real clock
+
+    shop.add(asset("load", body=load, partitions=DAILY, fetches_first=True, max_runtime_seconds=2))
+    launch = shop.plan("load", partitions=DAYS, keep_going=True, parallel=6)
+    assert shop.run(launch) == "success", shop.errors(launch)
+
+
+def test_a_load_that_reads_another_table_waits_for_its_day(shop, asset):
+    loads = _Loads()
+    shop.add(
+        asset("other"),
+        asset("load", ("other",), body=loads.load, partitions=DAILY, fetches_first=True),
+    )
+    launch = shop.plan("load", partitions=DAYS, keep_going=True, parallel=4)
+    assert shop.run(launch) == "success"
+    assert loads.done == [(what, day) for day in DAYS for what in ("fetch", "write")]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows ends a process without asking it")
+def test_a_launch_stopped_with_days_fetched_ahead_goes_on_without_missing_one(shop, asset, leaving):
+    loads = _Loads(ahead=3)
+    stop_at = [DAYS[2]]
+
+    def model(runtime):
+        if runtime.partition_key in stop_at:
+            stop_at.clear()
+            signal.raise_signal(signal.SIGTERM)
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                time.sleep(0.005)  # reason: the interrupt lands between two bytecodes
+        loads.model(runtime)
+
+    shop.add(
+        asset("load", body=loads.load, partitions=DAILY, fetches_first=True),
+        asset("model", ("load",), body=model, partitions=DAILY),
+    )
+    launch = shop.plan("load", "model", partitions=DAYS, keep_going=True, parallel=3)
+    with pytest.raises(leaving):
+        shop.run(launch)
+    before = loads.changes()
+    assert before[-1] == ("write", DAYS[2])
+    loads.done.clear()
+
+    assert shop.run(launch) == "success"
+    assert before + loads.changes() == [(what, day) for day in DAYS for what in ("write", "model")]
+
+
+def test_a_launch_recorded_before_days_could_be_read_at_once_still_runs(shop, asset):
+    import sqlalchemy as sa
+
+    loads = _Loads()
+    _daily(shop, asset, loads)
+    launch = shop.plan("load", "model", partitions=DAYS[:2], keep_going=True)
+    plan = shop.store.launch(launch)["plan"]
+    del plan["parallel"]
+    for run in plan["runs"]:
+        for unit in run["units"]:
+            del unit["fetches_first"]
+    with shop.store.engine.begin() as db:
+        db.execute(sa.text("UPDATE launches SET plan = :plan"), {"plan": json.dumps(plan)})
+    assert shop.run(launch) == "success"
+    assert loads.changes() == [(what, day) for day in DAYS[:2] for what in ("write", "model")]

@@ -38,7 +38,6 @@ CHANGES: dict[str, About] = {
     ),
     "v1_admin_settings_put": About("Change the governance settings", always_asks=True),
     "v1_agent_levels_put": About("Change what agents may do", always_asks=True),
-    "v1_package_install": About("Install a package", always_asks=True),
     "v1_personal_data_look": About("Look for personal data"),
     # Tables and runs
     "v1_asset_audit_proposal": About("Propose a quality check"),
@@ -134,6 +133,7 @@ CHANGES: dict[str, About] = {
     "v1_metric_model_update": About("Change a metric"),
     "v1_semantic_descriptions_save": About("Describe metrics and semantic models"),
     "v1_semantic_metrics_add": About("Add metrics to a table"),
+    "v1_home_graphs_save": About("Choose the graphs on Home"),
     "v1_catalog_patch_asset": About("Change an asset in the catalogue"),
     "v1_catalog_proxy_post": About("Add something to the catalogue"),
     "v1_catalog_proxy_patch": About("Change something in the catalogue"),
@@ -192,10 +192,10 @@ ONLY_LOOKS: frozenset[str] = frozenset(
         "v1_asset_audit_proposal_test",
         "v1_asset_exact_row_count",
         "v1_branch_trial_merge",
+        "v1_home_graph_try",
         "v1_lint_project",
         "v1_metric_model_preview",
         "v1_notebook_kernel_complete",
-        "v1_package_install_plan",
         "v1_post_continuity_plan",
         "v1_query_explain",
         "v1_query_rows",
@@ -292,6 +292,7 @@ _ENDLESS = "It never ends. `run_logs` and `runs` say the same when they are aske
 _CHAT = "The chat is an agent itself, and its offers are for the person who asked it."
 _PASSWORD = "It shows a password, which stays between phlo and the person."
 
+_INSTALLS = "`tools.add` and `packages.add` do it, and restart what has to read the new package."
 _PAGE = "It is a page for a person. `report_words` says what is in it."
 
 #: What an agent cannot have, and why.
@@ -301,6 +302,8 @@ NOT_OFFERED: dict[str, str] = {
     "v1_trino_query_completed": "Only Trino calls this.",
     "v1_host_job_ask": _ITS_JOBS,
     "v1_host_look": _ITS_JOBS,
+    "v1_package_install": _INSTALLS,
+    "v1_package_install_plan": _INSTALLS,
     "v1_events": _ENDLESS,
     "v1_report_page": _PAGE,
     "v1_report_pdf": _PAGE,
@@ -394,6 +397,7 @@ KIND_AREAS: dict[str, str] = {
     "exports": "Files and sources",
     "models": "Models",
     "moves": "Storage",
+    "packages": "Services",
     "runs": "Runs",
     "secrets": "Access",
     "services": "Services",

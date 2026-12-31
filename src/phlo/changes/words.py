@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from phlo import home_graphs
 from phlo.changes.copy_of_project import with_change
 from phlo.changes.records import Change, ChangedFile
 from phlo.descriptions import FOLDER, read_descriptions
@@ -37,7 +38,11 @@ def models_to_build(change: Change) -> list[str]:
 
 def only_for_phlo(file: ChangedFile) -> bool:
     """Whether only phlo reads the file, and reads it anew each time."""
-    return PurePosixPath(file.path).parts[0] == FOLDER or is_part(file.path, METRICS)
+    return (
+        file.path == home_graphs.FILE
+        or PurePosixPath(file.path).parts[0] == FOLDER
+        or is_part(file.path, METRICS)
+    )
 
 
 def turns_on_or_off(file: ChangedFile) -> bool:
@@ -57,7 +62,7 @@ def _turned_off(text: str | None) -> bool:
 
 
 def check(root: Path, change: Change) -> None:
-    """Refuse a change that would leave descriptions or metrics that cannot be read."""
+    """Refuse a change that would leave descriptions, metrics or graphs that cannot be read."""
     if not any(only_for_phlo(file) for file in change.files):
         return
     with with_change(root, change) as copy:
@@ -65,6 +70,9 @@ def check(root: Path, change: Change) -> None:
         try:
             if (layer := load_semantic_layer(copy)) is not None:
                 check_metrics(layer)
+            # A metric can go although Home shows it. Home then says so.
+            if any(file.path == home_graphs.FILE for file in change.files):
+                home_graphs.check_graphs(copy, layer)
         except SemanticError as exc:
             raise PhloConfigError(
                 message=f"{change.id} cannot go live", suggestions=[str(exc)]

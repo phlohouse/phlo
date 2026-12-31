@@ -51,6 +51,8 @@ const changeSchema = z.object({
   restarts: partsSchema,
   packages: z.array(z.string()),
   removes_packages: z.array(z.string()),
+  // Packages that the project has in another version, as "name 1.0 to 2.0".
+  moves_packages: z.array(z.string()),
   passwords: z.array(z.string()),
   needs: z.array(
     z.object({
@@ -92,6 +94,23 @@ export const getToolChange = createServerFn({ method: 'GET' })
     forAdmins(
       phloApi(
         `api/v1/host-looks/tools.${way}.look?name=${encodeURIComponent(name)}`,
+        changeLookSchema,
+        { env },
+      ),
+    ),
+  )
+
+/** What installing Python packages would change, tools of phlo or not. */
+export const getPackagesChange = createServerFn({ method: 'GET' })
+  .validator(
+    inEnv.extend({ packages: z.array(z.string().max(256)).min(1).max(20) }),
+  )
+  .handler(({ data: { env, packages } }) =>
+    forAdmins(
+      phloApi(
+        `api/v1/host-looks/packages.add.look?${packages
+          .map((name) => `packages=${encodeURIComponent(name)}`)
+          .join('&')}`,
         changeLookSchema,
         { env },
       ),

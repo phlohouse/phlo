@@ -13,12 +13,14 @@ from fastapi.testclient import TestClient
 from phlo.asks import AskStore
 from phlo.changes import live, records
 from phlo.descriptions import project_jobs, read_descriptions
+from phlo.home_graphs import chosen_graphs
 from phlo.hostjobs import store
 from phlo.semantic.definitions import load_semantic_layer
 from security_test_support import authenticated_client
 from test_v1_changes import FILE, MODEL, _helper, root  # noqa: F401  # reason: a fixture
 
 from phlo_api.api import v1_assets, v1_descriptions, v1_jobs
+from phlo_api.api.v1_home import _revision as home_graphs_revision
 
 _ASSET_NODES = v1_assets._asset_nodes
 
@@ -260,6 +262,31 @@ def test_metrics_get_words_and_new_ones_wait(host: Path) -> None:
     assert "cities" not in (host / "domains/shop/metrics/shop.yml").read_text()
     wrong = client.post(url, json={**new, "metrics": [{"name": "Not a name"}]})
     assert wrong.status_code == 422
+
+
+def test_the_graphs_on_home_are_chosen_for_everyone(host: Path) -> None:
+    (host / "domains/shop/metrics").mkdir(parents=True, exist_ok=True)
+    (host / "domains/shop/metrics/shop.yml").write_text(SHOP)
+    client = authenticated_client("admin")
+    url = "/api/v1/home/graphs?env=dev"
+    nothing = home_graphs_revision("")
+    refused = client.post(url, json={"graphs": [{"metric": "gone"}], "revision": nothing})
+    assert refused.status_code == 422 and "no metric called gone" in refused.text
+
+    saved = client.post(url, json={"graphs": [{"metric": "people"}], "revision": nothing})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["state"] == "live"
+    text = (host / "observatory/home.yml").read_text()
+    assert text == "graphs:\n- metric: people\n"
+    change = client.get(f"/api/v1/changes/{saved.json()['change']}?env=dev").json()
+    assert (change["builds"], change["note"]) == (False, "Choose the graphs on Home")
+
+    # Someone who still sees the page from before does not undo it.
+    late = client.post(url, json={"graphs": [], "revision": nothing})
+    assert late.status_code == 409
+    back = client.post(url, json={"graphs": None, "revision": home_graphs_revision(text)})
+    assert back.status_code == 200, back.text
+    assert chosen_graphs(host) is None
 
 
 def test_a_change_can_have_several_models(host: Path) -> None:

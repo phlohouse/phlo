@@ -29,9 +29,11 @@ import {
   getChat,
   getChats,
 } from '@/lib/data/api/assistant'
+import { isRestarting } from '@/lib/data/api/client'
+import { keepChat, keptChat } from '@/lib/kept-chat'
 import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
-import { useAsk } from '@/lib/use-ask'
+import { newAskId, useAsk } from '@/lib/use-ask'
 import { useFollowEnd } from '@/lib/use-follow-end'
 import { useNarrow } from '@/lib/use-narrow'
 import { readAgain, useRead } from '@/lib/use-read'
@@ -39,7 +41,7 @@ import { sized } from '@/lib/sizes'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, tableName } from '@/lib/words'
 import { useAssistant } from '@/components/ask/assistant'
-import { OfferCard } from '@/components/ask/offers'
+import { OfferCard, Restarting } from '@/components/ask/offers'
 import { PageButtons, usePageOpener } from '@/components/ask/pages'
 import { useOpenPaths } from '@/lib/panes/context'
 import { SetupDialog, useAssistantChoices } from '@/components/ask/setup'
@@ -133,10 +135,9 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
 /** Lines of text get hard to read when they are as wide as the whole page. */
 const column = (full: boolean) => full && 'mx-auto w-full max-w-3xl'
 
-/** The chat beside a page, or as the page itself. It is the same one, so it goes on in both. */
-export function ChatPanel() {
-  const { env, state, shows, open, setOpen, full, leave } = useAssistant()
-  const close = () => (full ? leave(false) : setOpen(false))
+/** Opens and closes the chat with ⌘J or Ctrl+J. */
+function useChatKey() {
+  const { shows, open, setOpen, full, leave } = useAssistant()
   React.useEffect(() => {
     if (!shows) return
     const onKey = (event: KeyboardEvent) => {
@@ -153,8 +154,15 @@ export function ChatPanel() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [shows, open, setOpen, full, leave])
+}
+
+/** The chat beside a page, or as the page itself. It is the same one, so it goes on in both. */
+export function ChatPanel() {
+  const { env, state, shows, open, setOpen, full, leave } = useAssistant()
+  const close = () => (full ? leave(false) : setOpen(false))
+  useChatKey()
   // It stays in place while it is closed, so that the chat goes on where it was.
-  return shows ? (
+  return shows || open ? (
     <section
       aria-label="Ask Flo"
       {...(full ? { role: 'main', id: 'main-content', tabIndex: -1 } : {})}
@@ -179,9 +187,7 @@ export function ChatPanel() {
       ) : (
         <>
           <Top onClose={close} />
-          <div className={cn(column(full))}>
-            <NobodyAnswers env={env} why={state?.chat?.why ?? null} />
-          </div>
+          <NoChatYet env={env} />
         </>
       )}
       {full ? <WorkBar env={env} /> : null}
@@ -200,6 +206,23 @@ function Edge({ env, full }: { env: Env; full: boolean }) {
       sizes="from-left-edge"
       className="lg:block min-[87.5rem]:-left-[9px]"
     />
+  )
+}
+
+/** What is there in place of a chat. */
+function NoChatYet({ env }: { env: Env }) {
+  const { state, error, full } = useAssistant()
+  return (
+    <div className={cn(column(full))}>
+      {state ? (
+        <NobodyAnswers env={env} why={state.chat?.why ?? null} />
+      ) : (
+        // It was open when the page was loaded again, so it keeps its place until phlo answers.
+        <Said className="p-3" tone={error ? 'bad' : undefined}>
+          {error ?? 'Opening the chat…'}
+        </Said>
+      )}
+    </div>
   )
 }
 
@@ -298,14 +321,16 @@ function Top({
 
 /**
  * Keeps the chat that is open in the address of its own page, so that loading the page again,
- * a bookmark or the Back button brings it back. Gives why a chat from there did not open.
+ * a bookmark or the Back button brings it back. Beside another page this browser tab keeps it.
+ * Gives why a chat from there did not open.
  */
-function useChatInAddress(
+function useChatKept(
   env: Env,
+  open: boolean,
   chat: string | undefined,
   show: (id: string) => Promise<void>,
 ) {
-  const { full } = useAssistant()
+  const { full, owner } = useAssistant()
   const navigate = useNavigate()
   const address = useRouterState({
     select: (state) => {
@@ -315,28 +340,43 @@ function useChatInAddress(
     },
   })
   const seen = React.useRef<string | undefined>(undefined)
+  const first = React.useRef(true)
   const [opening, setOpening] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const shows = React.useRef(show)
   shows.current = show
   React.useEffect(() => {
+    // Nobody sees a closed chat, so what this tab had is read once it opens.
+    if (!open) return
+    const kept = first.current ? keptChat(owner).chat : undefined
+    first.current = false
     const moved = seen.current !== address
     seen.current = address
-    if (!full) return
-    if (moved && address && address !== chat) {
+    const wanted = moved && address ? address : kept
+    if (wanted && wanted !== chat) {
       setError(null)
-      setOpening(address)
+      setOpening(wanted)
       void shows
-        .current(address)
+        .current(wanted)
         .catch((reason: unknown) => setError(errorWords(reason)))
-        .finally(() => setOpening((now) => (now === address ? null : now)))
-    } else if (!opening && address !== chat)
+        .finally(() => setOpening((now) => (now === wanted ? null : now)))
+    } else if (full && !opening && address !== chat)
       void navigate({ to: '/ask', search: { env, chat }, replace: true })
-  }, [full, address, chat, opening, env, navigate])
+  }, [open, full, address, chat, opening, env, owner, navigate])
   React.useEffect(() => {
-    if (chat) setError(null)
-  }, [chat])
-  return { opening: opening !== null, error }
+    if (!chat) return
+    setError(null)
+    keepChat(owner, { chat })
+  }, [chat, owner])
+  return {
+    opening: opening !== null,
+    error,
+    /** A new chat begins, so the page goes on with none when it is loaded again. */
+    letGo: () => {
+      setError(null)
+      keepChat(owner, { chat: undefined })
+    },
+  }
 }
 
 function Chat({
@@ -369,6 +409,7 @@ function Chat({
 
   const start = () => {
     wanted.current = null
+    letGo()
     asking.stop()
     setBefore([])
     setSent(null)
@@ -395,11 +436,13 @@ function Chat({
     setText('')
     setListing(false)
     let went = false
+    const id = newAskId()
     await answer(async () => {
       const first = await askAssistant({
         data: {
           env,
           ask: {
+            id,
             kind: 'chat',
             text: words,
             chat,
@@ -421,20 +464,31 @@ function Chat({
   const goOn = async (after: Done) => {
     setBefore(all)
     setRefused(null)
+    const id = newAskId()
     await answer(async () => {
       try {
         return await askAssistant({
           data: {
             env,
-            ask: { kind: 'chat', chat, after, approve_all: approveAll },
+            ask: { id, kind: 'chat', chat, after, approve_all: approveAll },
           },
         })
       } catch (reason) {
-        setRefused(after)
+        if (!isRestarting(reason)) setRefused(after)
         throw reason
       }
     })
   }
+  /** Goes on from an answer that a restart of phlo cut off. */
+  const pickUp = ({ id }: Ask) => {
+    setBefore(all)
+    void answer(() =>
+      askAssistant({
+        data: { env, ask: { kind: 'chat', chat, after_restart: id } },
+      }),
+    )
+  }
+  usePickUp(asking, all, pickUp)
   const next = asking.busy ? undefined : done.at(0)
   const goesOn = React.useRef(goOn)
   goesOn.current = goOn
@@ -465,7 +519,7 @@ function Chat({
     setBefore(found.items.slice(0, -1))
     void answer(() => Promise.resolve(last))
   }
-  const { opening, error } = useChatInAddress(env, chat, show)
+  const { opening, error, letGo } = useChatKept(env, open, chat, show)
   const { full } = useAssistant()
   // A page has room for them beside the chat, and a small screen opens them instead of it.
   const beside = !useNarrow() && full
@@ -518,7 +572,7 @@ function Chat({
         <div className="flex min-w-0 flex-1 flex-col">
           {error ? (
             <Notice tone="warn" strip>
-              The chat in this address did not open: {error}
+              The chat from before did not open: {error}
             </Notice>
           ) : null}
           {listing ? (
@@ -535,6 +589,7 @@ function Chat({
               refused={refused}
               onAsk={(words, about) => void ask(words, about)}
               onDone={(one) => setDone((now) => [...now, one])}
+              onPickUp={pickUp}
             />
           )}
           <Composer
@@ -561,6 +616,38 @@ function Chat({
 /** An offer that was done, by its question and its place there. */
 type Done = { ask: string; number: number }
 
+const minutes = 60_000
+/** Whoever opens a chat of last week does not expect it to go on by itself. */
+const isRecent = ({ finished_at: end, asked_at: asked }: Ask) =>
+  Date.now() - Date.parse(end ?? asked) < 15 * minutes
+
+/** It starts phlo again each time that it goes on. */
+const loops = (all: Array<Ask>) =>
+  all.length >= 4 && all.slice(-4).every(({ state }) => state === 'cut_off')
+
+/** Goes on by itself from the last answer, when a restart of phlo cut it off just now. */
+function usePickUp(
+  { asked, busy, trouble }: Asking,
+  all: Array<Ask>,
+  pickUp: (cut: Ask) => void,
+) {
+  const last = busy || trouble ? undefined : all.at(-1)
+  const picksUp = React.useRef(pickUp)
+  picksUp.current = pickUp
+  const pickedUp = React.useRef<string | null>(null)
+  const goesOnFrom =
+    last?.state === 'cut_off' &&
+    (last === asked || isRecent(last)) &&
+    !loops(all)
+      ? last
+      : null
+  React.useEffect(() => {
+    if (!goesOnFrom || pickedUp.current === goesOnFrom.id) return
+    pickedUp.current = goesOnFrom.id
+    picksUp.current(goesOnFrom)
+  }, [goesOnFrom])
+}
+
 function Talk({
   env,
   all,
@@ -570,6 +657,7 @@ function Talk({
   refused,
   onAsk,
   onDone,
+  onPickUp,
 }: {
   env: Env
   all: Array<Ask>
@@ -579,6 +667,7 @@ function Talk({
   refused: Done | null
   onAsk: (words: string, about: AskAbout) => void
   onDone: (done: Done) => void
+  onPickUp: (cut: Ask) => void
 }) {
   const zone = useTimeZone()
   const { full } = useAssistant()
@@ -602,10 +691,15 @@ function Talk({
             ask={one}
             kept={one.id === kept?.id ? kept.why : null}
             refused={one.id === refused?.ask ? refused.number : null}
+            away={one === asking.asked && asking.away}
             onDone={onDone}
+            onPickUp={
+              one === last && !asking.busy ? () => onPickUp(one) : undefined
+            }
           />
         ))}
         {sent ? <Asked>{sent}</Asked> : null}
+        {asking.away && !asking.asked ? <Restarting /> : null}
         {asking.trouble && last?.state !== 'failed' ? (
           <Notice tone="bad">{asking.trouble}</Notice>
         ) : null}
@@ -624,20 +718,33 @@ function Asked({ children }: { children: string }) {
   )
 }
 
+const isDone = (offer: ChatParts['offers'][number]) =>
+  offer.kind === 'request'
+    ? offer.request !== null
+    : offer.kind === 'web'
+      ? offer.done
+      : offer.change !== null || offer.job !== null
+
 /** A question with its answer, or as much of the answer as there is. */
 function Exchange({
   env,
   ask,
   kept,
   refused,
+  away,
   onDone,
+  onPickUp,
 }: {
   env: Env
   ask: Ask
   kept: Kept | null
   /** The number of an offer that phlo would not go on from. */
   refused: number | null
+  /** phlo starts again while it answers this. */
+  away: boolean
   onDone: (done: Done) => void
+  /** Goes on from it, when a restart cut it off and nothing came after it. */
+  onPickUp?: () => void
 }) {
   const parts = chatPartsSchema.safeParse(ask.result ?? {})
   const { steps, queries, offers, pages, sources, tables } = parts.success
@@ -705,37 +812,92 @@ function Exchange({
             <QueryBlock key={index} env={env} {...query} />
           ))}
           {/* Not before it is all there, because an answer can still change its offer. */}
-          {working
-            ? null
-            : offers.map((offer, number) => (
-                <OfferCard
-                  key={number}
-                  env={env}
-                  ask={ask.id}
-                  number={number}
-                  offer={offer}
-                  refused={number === refused}
-                  onOver={() => {
-                    // Whoever stopped it does not want it to go on by itself.
-                    if (ask.state !== 'stopped') onDone({ ask: ask.id, number })
-                  }}
-                />
-              ))}
+          {working ? null : (
+            <Offers
+              env={env}
+              ask={ask}
+              offers={offers}
+              refused={refused}
+              onDone={onDone}
+            />
+          )}
           {working ? null : <PageButtons env={env} pages={pages} kept={kept} />}
-          {working ? (
-            <Said className="flex items-center gap-2">
-              <span className="size-1.5 animate-pulse rounded-full bg-link" />
-              {ask.doing ?? 'Thinking'}…
-            </Said>
-          ) : ask.state === 'stopped' ? (
-            <Said>You stopped it.</Said>
-          ) : ask.state === 'failed' ? (
-            <Notice tone="bad">{ask.why}</Notice>
-          ) : null}
+          <HowItIs ask={ask} away={away} onPickUp={onPickUp} />
         </MessageContent>
       </Message>
     </>
   )
+}
+
+/** What an answer offers to do, each with its button. */
+function Offers({
+  env,
+  ask,
+  offers,
+  refused,
+  onDone,
+}: {
+  env: Env
+  ask: Ask
+  offers: ChatParts['offers']
+  refused: number | null
+  onDone: (done: Done) => void
+}) {
+  const cut = ask.state === 'cut_off'
+  return offers.map((offer, number) =>
+    // The next answer offers again what nobody could press yet.
+    cut && !isDone(offer) ? null : (
+      <OfferCard
+        key={number}
+        env={env}
+        ask={ask.id}
+        number={number}
+        offer={offer}
+        refused={number === refused}
+        onOver={(request) => {
+          // Whoever stopped it does not want it to go on by itself.
+          if (ask.state === 'stopped') return
+          // The answer after a restart waits for what this one did by itself.
+          const alone = request?.ahead || request?.by_itself
+          if (cut && (!request || alone)) return
+          onDone({ ask: ask.id, number })
+        }}
+      />
+    ),
+  )
+}
+
+/** What an answer is doing, or how it ended when that was not with an answer. */
+function HowItIs({
+  ask,
+  away,
+  onPickUp,
+}: {
+  ask: Ask
+  away: boolean
+  onPickUp?: () => void
+}) {
+  if (ask.state === 'working')
+    return away ? (
+      <Restarting />
+    ) : (
+      <Said className="flex items-center gap-2">
+        <span className="size-1.5 animate-pulse rounded-full bg-link" />
+        {ask.doing ?? 'Thinking'}…
+      </Said>
+    )
+  if (ask.state === 'stopped') return <Said>You stopped it.</Said>
+  if (ask.state === 'failed') return <Notice tone="bad">{ask.why}</Notice>
+  if (ask.state === 'cut_off' && onPickUp)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <Said>phlo started again before this was finished.</Said>
+        <Button size="sm" variant="outline" onClick={onPickUp}>
+          Go on
+        </Button>
+      </div>
+    )
+  return null
 }
 
 /** The pages on the web that an answer is from, for whoever wants to check it. */
@@ -920,11 +1082,12 @@ function Composer({
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)
-  const wasFull = React.useRef(full)
+  const was = React.useRef<{ full: boolean } | null>(null)
   React.useEffect(() => {
-    // Whoever goes on from its page to another one is busy there.
-    const goesOn = wasFull.current && !full
-    wasFull.current = full
+    // Whoever goes on from its page to another one is busy there, and so is whoever loads a
+    // page again with the chat beside it.
+    const goesOn = !full && (was.current ? was.current.full : open)
+    was.current = { full }
     if (open && !goesOn) field.current?.focus()
   }, [open, full])
   const send = () => {
@@ -1106,25 +1269,58 @@ function Earlier({
   )
 }
 
-/** Opens the chat from the menu. It shows once Flo is on. */
-export function AskButton() {
+const inMenu =
+  'aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-[current=page]:bg-primary-soft aria-[current=page]:text-primary-ink'
+
+/** Opens the chat from the menu, beside the page or as a page. It shows once Flo is on. */
+export function AskButton({ env }: { env: Env }) {
   const { shows, open, setOpen, full, leave } = useAssistant()
   return shows ? (
-    <Button
-      variant="outline"
-      size="lg"
-      aria-pressed={open || full}
-      onClick={() => (full ? leave(false) : setOpen(!open))}
-      className="w-full justify-start gap-2.5 px-2.5 aria-pressed:border-primary-line aria-pressed:bg-primary-soft aria-pressed:text-primary-ink"
+    <div
+      role="group"
+      aria-label="Flo"
+      className={cn(
+        'flex rounded-lg border border-border bg-raised',
+        (open || full) && 'border-primary-line',
+      )}
     >
-      <SparklesIcon className="size-4 text-link" />
-      <span>Ask Flo</span>
-      <Kbd className="ml-auto">⌘J</Kbd>
-    </Button>
+      <Button
+        variant="ghost"
+        size="lg"
+        aria-pressed={open && !full}
+        title="Ask Flo beside the page (⌘ / Ctrl J)"
+        onClick={() => (full ? leave(true) : setOpen(!open))}
+        className={cn(
+          'h-[34px] min-w-0 flex-1 justify-start gap-2.5 rounded-r-none rounded-l-[7px] px-2.5 text-text-2',
+          inMenu,
+        )}
+      >
+        <SparklesIcon className="size-4 text-link" />
+        <span>Ask Flo</span>
+        <Kbd className="ml-auto">⌘J</Kbd>
+      </Button>
+      <Link
+        to="/ask"
+        search={{ env }}
+        aria-label="Flo as a whole page"
+        title="Flo as a whole page (G, then A)"
+        aria-current={full ? 'page' : undefined}
+        className={buttonVariants({
+          variant: 'ghost',
+          size: 'icon',
+          className: cn(
+            'h-[34px] w-9 rounded-l-none rounded-r-[7px] border-l border-border lg:h-[34px] lg:w-9',
+            inMenu,
+          ),
+        })}
+      >
+        <Maximize2Icon />
+      </Link>
+    </div>
   ) : null
 }
 
-/** The same on a phone, where the menu is at the bottom. */
+/** Opens the chat on a phone, where the menu is at the bottom. */
 export function AskIconButton() {
   const { shows, setOpen } = useAssistant()
   return shows ? (

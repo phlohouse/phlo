@@ -49,10 +49,39 @@ it('waits while phlo starts again', async () => {
   expect(result.current.busy).toBe(false)
 })
 
+it('says that phlo is away, and asks the same question again', async () => {
+  api.askAssistant.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const result = await asking()
+  expect(result.current.away).toBe(true)
+  expect(result.current.busy).toBe(true)
+
+  api.getAsk.mockResolvedValue({ ...working, state: 'done' })
+  await wait(5000)
+  expect(result.current.away).toBe(false)
+  expect(result.current.asked?.state).toBe('done')
+  const [first, second] = api.askAssistant.mock.calls.map(
+    ([{ data }]) => data.ask.id,
+  )
+  expect(first).toMatch(/^[0-9a-f]{32}$/)
+  expect(second).toBe(first)
+})
+
+it('stops an answer once phlo is back to hear it', async () => {
+  api.getAsk.mockRejectedValue(away)
+  api.stopAsk.mockRejectedValueOnce(away)
+  const result = await asking()
+  await act(async () => {
+    void result.current.stop()
+    await vi.advanceTimersByTimeAsync(5000)
+  })
+  expect(result.current.busy).toBe(false)
+  expect(api.stopAsk).toHaveBeenCalledTimes(2)
+})
+
 it('lets people ask again when phlo stays away', async () => {
   api.getAsk.mockRejectedValue(away)
   const result = await asking()
-  await wait(130_000)
+  await wait(610_000)
   expect(result.current.trouble).toBe('phlo API is unreachable.')
   expect(result.current.busy).toBe(false)
   expect(result.current.asked?.state).toBe('failed')

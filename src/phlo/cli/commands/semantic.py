@@ -57,13 +57,18 @@ def _fail(message: str, output_json: bool, reason: str) -> None:
 @semantic_group.command("validate", cls=PhloCommand)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 def validate_cmd(output_json: bool = False) -> None:
-    """Check every definition and that each metric compiles."""
+    """Check every definition, that each metric compiles, and the graphs chosen for Home."""
+    from phlo.exceptions import PhloConfigError
+    from phlo.home_graphs import check_graphs
     from phlo.semantic.compiler import check_metrics
     from phlo.semantic.errors import SemanticError
 
     layer = _layer(output_json)
     try:
         check_metrics(layer)
+        check_graphs(Path.cwd(), layer)
+    except PhloConfigError as exc:
+        _fail(" ".join([f"{exc.message}.", *exc.suggestions]), output_json, "invalid_definition")
     except SemanticError as exc:
         _fail(str(exc), output_json, "invalid_definition")
     summary = {

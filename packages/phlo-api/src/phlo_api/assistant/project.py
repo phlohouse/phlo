@@ -31,6 +31,7 @@ from phlo_api.assistant.acting import (
 )
 from phlo_api.assistant.asking import CODE, FILE_DATA, TEXT, Asking, answer_shape
 from phlo_api.assistant.descriptions import columns_of_people, drafting
+from phlo_api.assistant.installs import OFFER_INSTALL, installs_something, offer_install
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.outcomes import in_words, outcome_of
 from phlo_api.assistant.web import why_no_web
@@ -132,7 +133,7 @@ def tools_for(asking: Asking) -> list[ModelTool]:
     offers = [
         *((_EDIT,) if files else ()),
         *((_WORDS,) if may.code else ()),
-        *((_LOAD,) if may.loads else ()),
+        *((_LOAD, OFFER_INSTALL) if may.loads else ()),
         *((_COMMAND,) if may.here else ()),
     ]
     return [*(_READS if files else ()), *offers, *action_tools(asking), _TAKE_BACK]
@@ -183,6 +184,7 @@ class Project:
             "offer_load": self._load,
             "offer_descriptions": self._describe,
             "offer_command": self._command,
+            "offer_install": self._install,
             "take_back_offers": self._take_back,
             **self.acting.does,
         }
@@ -431,7 +433,15 @@ class Project:
             return str(exc)
         return None
 
+    async def _install(self, given: Mapping[str, str]) -> str:
+        return await offer_install(self.acting, given)
+
     async def _command(self, given: Mapping[str, str]) -> str:
+        if installs_something(given["command"]):
+            raise LookupRefused(
+                "Use offer_install for that. It shows the person what changes, and restarts what "
+                "has to read the new package."
+            )
         steps = [{"action": RUNS_A_COMMAND, "arguments": {"command": given["command"].strip()}}]
         return await self.acting.offer(steps, given["why"])
 
@@ -457,6 +467,7 @@ class Project:
     async def _do(self, number: int, offer: dict[str, Any]) -> str:
         """Press the button of an offer, and wait for how it went."""
         asking, did = self.asking, in_words(offer)
+        self.acting.just_did.clear()
         await self._so_far()
         await asking.doing(did)
         why = None

@@ -74,7 +74,9 @@ uv run phlo backfill dlt_events --start-date 2025-01-01 --end-date 2025-01-31
 
 - `--resume` carries on where an interrupted backfill stopped.
 - `--select "group:orders"` loads several assets for each day.
-- With Dagster, `--parallel 4` loads four days at once. Make sure the source can take it. `--delay` waits between days.
+- `--parallel 4` loads four days at once, with DBOS and with Dagster. It is one day at a time unless you ask, since only you know what the source can take. With Dagster, `--delay` waits between days.
+
+With DBOS only the reading overlaps. The days are still written one at a time, oldest first, so a row that two days both have ends up as the later day has it. A load that depends on another table waits for its day, and so do models. A source that answers slowly gains the most.
 
 You do not need it after a short outage: a [scheduled run](#schedules) also loads the days that were missed.
 

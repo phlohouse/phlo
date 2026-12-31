@@ -29,6 +29,7 @@ import { BackfillPane } from '@/components/activity/backfill'
 import { RunPane } from '@/components/activity/run'
 import { runName } from '@/components/activity/run-list'
 import { Start } from '@/components/file-tables/start'
+import { ChooseGraphs } from '@/components/home/choose-graphs'
 import { Day, DayInFull, DaySide, useDay } from '@/components/home/day'
 import { Later } from '@/components/home/later'
 import { AlertsDialog } from '@/components/host/alerts'
@@ -84,6 +85,8 @@ export const Route = createFileRoute('/_app/')({
     pick: z.string().optional().catch(undefined),
     /** Opens what turns alerts on, for a link that sends someone here to do it. */
     ask: z.literal('alerts').optional().catch(undefined),
+    /** Chooses what Home shows, in place of it. */
+    graphs: z.literal('choose').optional().catch(undefined),
   }),
   loaderDeps: ({ search }) => ({ env: search.env }),
   // Everything else on this page is what the menu's numbers are made of too.
@@ -116,7 +119,7 @@ function HomePage() {
   const { env, activity, services, health, problems } =
     getRouteApi('/_app').useLoaderData()
   const { host } = Route.useLoaderData()
-  const { ask } = Route.useSearch()
+  const { ask, graphs } = Route.useSearch()
   // Beside every form of this page, as a link can lead here before anything was loaded.
   const [asking, setAsking] = React.useState(ask === 'alerts')
   const alerts = asking ? (
@@ -127,6 +130,7 @@ function HomePage() {
       onClose={() => setAsking(false)}
     />
   ) : null
+  if (graphs) return <ChooseGraphs env={env} />
   if (!activity)
     return (
       <>

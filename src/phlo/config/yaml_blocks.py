@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from difflib import SequenceMatcher
 from itertools import takewhile
 from typing import Any
 
@@ -241,22 +240,43 @@ def _edit_list(lines: list[str], old: list[Any], new: list[Any]) -> list[str]:
             start -= 1
         starts[at] = start
     spans = [lines[a:b] for a, b in zip(starts, [*starts[1:], len(lines)], strict=True)]
+    kept = _kept_items(old, new)
     result = lines[: starts[0]]
-    for what, was, was_to, to, to_end in SequenceMatcher(
-        None, [repr(item) for item in old], [repr(item) for item in new], autojunk=False
-    ).get_opcodes():
-        if what == "equal":
-            result += [line for span in spans[was:was_to] for line in span]
+    for at, item in enumerate(new):
+        was = kept.get(at)
+        if was is not None and repr(old[was]) == repr(item):
+            result += spans[was]
             continue
-        above = {
-            _identity(old[at]): takewhile(lambda line: line.lstrip().startswith("#"), spans[at])
-            for at in range(was, was_to)
-        }
-        for item in new[to:to_end]:
-            result += above.get(_identity(item), ())
-            rendered = dump_yaml([item]).rstrip("\n").splitlines()
-            result += [" " * indent + line for line in rendered]
+        if was is not None:
+            result += takewhile(lambda line: line.lstrip().startswith("#"), spans[was])
+        rendered = dump_yaml([item]).rstrip("\n").splitlines()
+        result += [" " * indent + line for line in rendered]
     return result
+
+
+def _kept_items(old: list[Any], new: list[Any]) -> dict[int, int]:
+    """Which old item each new one is: the same one, or else the one most like it."""
+    kept: dict[int, int] = {}
+    left = dict(enumerate(old))
+    for at, item in enumerate(new):
+        same = next((was for was, one in left.items() if repr(one) == repr(item)), None)
+        if same is not None:
+            kept[at] = same
+            del left[same]
+    for at, item in enumerate(new):
+        if at in kept:
+            continue
+        alike = [was for was, one in left.items() if _identity(one) == _identity(item)]
+        if alike:
+            kept[at] = max(alike, key=lambda was: _in_common(left[was], item))
+            del left[kept[at]]
+    return kept
+
+
+def _in_common(one: Any, other: Any) -> int:
+    if not isinstance(one, Mapping) or not isinstance(other, Mapping):
+        return 0
+    return sum(key in other and other[key] == value for key, value in one.items())
 
 
 def _identity(item: Any) -> str:

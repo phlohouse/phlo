@@ -107,7 +107,8 @@ class ChatCompletions:
                 tuple(
                     ToolCall(call["id"] or f"call_{index}", call["name"], wire.given(call["given"]))
                     for index, call in sorted(calls.items())
-                    if call["name"]
+                    # A call that was cut off may lack half of what it asks for.
+                    if call["name"] and stopped != "length"
                 ),
             ),
             read=usage.get("prompt_tokens"),

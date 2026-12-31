@@ -120,6 +120,54 @@ def _works_on(card: ToolCard) -> list[str]:
     ]
 
 
+@dataclass(frozen=True, slots=True)
+class Offered:
+    """One tool as the project's files know it, without a look at what runs."""
+
+    # What to type after ``phlo services add``, and every other name it goes by.
+    name: str
+    names: frozenset[str]
+    title: str
+    does: str
+    first: str | None
+    added: bool
+    # Why it is no use in this lakehouse, or None when it works here.
+    no_use: str | None
+
+
+def offered(root: Path) -> list[Offered]:
+    """Every tool, from the project's files and the registry alone, so this is quick."""
+    config = read_project_document(root)
+    services = ServiceDiscovery().discover()
+    published = {plugin.name: plugin for plugin in list_registry_plugins()}
+    only_packages = package_tools.package_tools()
+    containers = not runs_without_containers(root)
+    enabled = (config.get("services") or {}).get("enabled") or []
+    added = chosen(services, config) if containers else set(enabled)
+    cards = {name: plugin.tool for name, plugin in published.items() if plugin.tool}
+    cards |= {name: service.tool for name, service in services.items() if service.tool}
+    found = []
+    for service, card in sorted(cards.items(), key=lambda item: item[1].title.lower()):
+        plugin = published.get(service)
+        names = {service, card.add_as or service, card.title}
+        if plugin:
+            names |= {plugin.package, plugin.package.removeprefix("phlo-")}
+        found.append(
+            Offered(
+                name=card.add_as or service,
+                names=frozenset(name.casefold() for name in names),
+                title=card.title,
+                does=card.does,
+                first=card.first,
+                added=package_tools.is_installed(only_packages[service])
+                if service in only_packages
+                else service in added,
+                no_use=why_no_use(card, config, containers=containers, added=enabled),
+            )
+        )
+    return found
+
+
 def tools_of(root: Path) -> list[Tool]:
     """Every tool, whether this project has it or not."""
     phlo_dir = root / ".phlo"

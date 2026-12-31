@@ -1,19 +1,12 @@
 /** What the last day was like: the metrics, what was loaded and what ran. */
 import { Link } from '@tanstack/react-router'
 import { getActivityRuns } from '@/lib/data/api/activity'
-import { getSemanticByDay } from '@/lib/data/api/semantic'
+import { getHomeGraphs } from '@/lib/data/api/home-graphs'
 import { getTables } from '@/lib/data/api/tables'
 import { partsWords } from '@/lib/backfills'
 import { homeRest, homeTitle } from '@/lib/home'
-import {
-  changeWords,
-  dayWords,
-  dimensionName,
-  loadedLately,
-  metricWords,
-  rowsLoaded,
-  usualWords,
-} from '@/lib/home-day'
+import { loadedLately, rowsLoaded, usualWords } from '@/lib/home-day'
+import { graphTitle, isDaily } from '@/lib/home-graphs'
 import { runBars, stepTicks } from '@/lib/marks'
 import { NO_DOMAIN } from '@/lib/domains'
 import { updatedWords } from '@/lib/table-words'
@@ -24,9 +17,15 @@ import { listed, number, tableName } from '@/lib/words'
 import { RunName, stateLabel, stateMark } from '@/components/activity/run-list'
 import { RunLink } from '@/components/activity/run-link'
 import { Computer } from '@/components/home/computer'
+import {
+  DailyGraph,
+  DailyGrid,
+  SplitGraph,
+  splitAside,
+} from '@/components/home/graphs'
+import { useActionPermission } from '@/components/phlo/action-availability'
 import { LoadMarks } from '@/components/assets/parts'
 import { KindMark } from '@/components/phlo/status'
-import { Bars } from '@/components/ui/bars'
 import { Facts } from '@/components/ui/facts'
 import { ColumnBars, StateMark } from '@/components/ui/marks'
 import { Said } from '@/components/ui/notice'
@@ -44,7 +43,6 @@ import type { Steps } from '@/components/activity/cause'
 import type { Column } from '@/components/ui/table'
 import type { Activity } from '@/lib/data/api/activity'
 import type { HostHealth } from '@/lib/data/api/host'
-import type { SemanticByDay } from '@/lib/data/api/semantic'
 import type { ListedTable } from '@/lib/data/api/tables'
 import type { Env } from '@/lib/data/types'
 import type { HomeView } from '@/lib/home'
@@ -62,8 +60,8 @@ export function useDay(env: Env, domains: Array<string> | null) {
   // Enough to find a few of some domains' tables among everyone's.
   const limit = domains ? 1000 : 200
   return {
-    metrics: useRead(['home-metrics', env], () =>
-      getSemanticByDay({ data: { env } }),
+    metrics: useRead(['home-graphs', env], () =>
+      getHomeGraphs({ data: { env } }),
     ),
     tables: useRead(['home-tables', env, limit], () =>
       getTables({ data: { env, state: 'ready', sort: 'updated', limit } }),
@@ -114,17 +112,32 @@ function ReadBlock<T>({
   )
 }
 
+/** The way to choose what Home shows, for someone who may. */
+function ChooseLink({ env }: { env: Env }) {
+  return useActionPermission('v1_home_graphs_save').allowed ? (
+    <Link to="/" search={{ env, graphs: 'choose' }}>
+      Choose graphs
+    </Link>
+  ) : null
+}
+
 function Metrics({ env, read }: DayProps) {
   const found = read.metrics.value?.found
   // Someone who may not query hears nothing about numbers that they cannot have.
   if (found === null) return null
-  if (found && !found.metrics.length)
+  const daily = found?.graphs.filter(({ graph }) => isDaily(graph)) ?? []
+  if (found && !daily.length)
     return (
-      <Block title="Your metrics">
+      <Block
+        title="Your metrics"
+        aside={found.total ? <ChooseLink env={env} /> : undefined}
+      >
         <Said>
-          {found.total
-            ? 'None of your metrics has a date to count it by. '
-            : 'Say once what a number such as revenue means, and it shows here each day. '}
+          {found.chosen
+            ? 'Nobody chose a graph by day. '
+            : found.total
+              ? 'None of your metrics has a date to count it by. '
+              : 'Say once what a number such as revenue means, and it shows here each day. '}
           <Link to="/metrics" search={{ env }}>
             {found.total ? 'Open metrics' : 'Add a metric'}
           </Link>
@@ -137,96 +150,26 @@ function Metrics({ env, read }: DayProps) {
       read={read.metrics}
       lines={6}
       aside={
-        <Link to="/metrics" search={{ env }}>
-          {found && found.total > found.metrics.length
-            ? `All ${number(found.total)}`
-            : 'Open metrics'}
-        </Link>
+        <>
+          <ChooseLink env={env} />
+          <Link to="/metrics" search={{ env }}>
+            {found && found.total > daily.length
+              ? `All ${number(found.total)}`
+              : 'Open metrics'}
+          </Link>
+        </>
       }
     >
-      {(answer) =>
-        answer.found ? (
-          <div
-            className={cn(
-              'grid border-t border-line-soft',
-              answer.found.metrics.length > 1 && 'grid-cols-2',
-              answer.found.metrics.length === 3 && '@min-[900px]:grid-cols-3',
-              answer.found.metrics.length > 3 && '@min-[900px]:grid-cols-4',
-            )}
-          >
-            {answer.found.metrics.map((metric, index) => (
-              <div
-                key={metric.name}
-                title={metric.description ?? undefined}
-                className={cn(
-                  'min-w-0 px-3 py-2',
-                  index % 2 && 'border-l border-line-soft',
-                  index > 1 &&
-                    '@max-[900px]:border-t @max-[900px]:border-line-soft @min-[900px]:border-l @min-[900px]:border-line-soft',
-                )}
-              >
-                <Metric metric={metric} today={answer.found?.today ?? ''} />
-              </div>
-            ))}
-          </div>
-        ) : null
-      }
+      {(answer) => (
+        <DailyGrid count={daily.length}>
+          {daily.map((view, index) => (
+            <div key={index} title={view.description ?? undefined}>
+              <DailyGraph view={view} today={answer.found?.today ?? ''} />
+            </div>
+          ))}
+        </DailyGrid>
+      )}
     </ReadBlock>
-  )
-}
-
-function Metric({
-  metric: { name, label, days, said },
-  today,
-}: {
-  metric: SemanticByDay['metrics'][number]
-  today: string
-}) {
-  const title = label ?? name
-  const [first, last] = [days.at(0), days.at(-1)]
-  const nameClass = 'truncate text-[12.5px] text-muted-foreground'
-  if (!first || !last)
-    return (
-      <>
-        <div className={nameClass}>{title}</div>
-        <Said tone={said ? 'warn' : undefined}>
-          {said ? `It could not be counted. ${said}` : 'No numbers yet.'}
-        </Said>
-      </>
-    )
-  const words = metricWords({ days })
-  const on = (at: string) => dayWords(at, today)
-  return (
-    <>
-      <div className={nameClass}>
-        {title}, {on(last.day)}
-      </div>
-      <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-lg font-semibold tabular-nums">
-          {words(last.value ?? 0)}
-        </span>
-        <span className="text-[12.5px] text-muted-foreground">
-          {changeWords(days, today)}
-        </span>
-      </div>
-      <ColumnBars
-        label={`${title} by day`}
-        className="mt-1.5 h-10 @min-[900px]:h-16"
-        tone="quiet"
-        bars={days.map(({ day: at, value }) => ({
-          value: Math.max(0, value ?? 0),
-          says: `${on(at)}: ${value === null ? 'no rows' : words(value)}`,
-        }))}
-        ticks={
-          days.length > 1
-            ? [
-                { at: 0, label: dayWords(first.day, first.day) },
-                { at: 1, label: dayWords(last.day, last.day) },
-              ]
-            : []
-        }
-      />
-    </>
   )
 }
 
@@ -349,31 +292,20 @@ function Loaded({ env, read, view, domains, zone, activity }: DayProps) {
   )
 }
 
-/** The first metric of the last seven days, split the ways it can be. */
+/** The metrics that are split by something. */
 function Splits({ read }: DayProps) {
   const found = read.metrics.value?.found
-  if (!found?.splits.length) return null
+  const splits = found?.graphs.filter(({ graph }) => !isDaily(graph)) ?? []
+  if (!splits.length) return null
   return (
     // A phone has room for the numbers themselves, not for what they are made of.
     <div className="@max-two/page:hidden">
       <BlockPair>
-        {found.splits.map(({ metric, label, dimension, ...split }) => {
-          const by = dimensionName(dimension, split.dimension_label)
-          const title = `${label ?? metric} by ${by.toLowerCase()}`
-          const days =
-            found.metrics.find(({ name }) => name === metric)?.days ?? []
-          return (
-            <Block key={dimension} title={`${title}, 7 days`}>
-              <Bars
-                label={title}
-                rows={split.parts}
-                name="name"
-                value="value"
-                says={metricWords({ days })}
-              />
-            </Block>
-          )
-        })}
+        {splits.map((view, index) => (
+          <Block key={index} title={graphTitle(view)} aside={splitAside(view)}>
+            <SplitGraph view={view} />
+          </Block>
+        ))}
       </BlockPair>
     </div>
   )

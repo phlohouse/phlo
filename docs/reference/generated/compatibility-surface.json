@@ -7551,8 +7551,8 @@
           "default": "Sentinel.UNSET",
           "envvar": null,
           "kind": "argument",
-          "name": "plugin_name",
-          "nargs": 1,
+          "name": "plugin_names",
+          "nargs": -1,
           "options": [],
           "required": true,
           "type": "text"
@@ -7582,6 +7582,36 @@
           "nargs": 1,
           "options": [
             "--allow-unreleased"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "restart",
+          "nargs": 1,
+          "options": [
+            "--restart"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "check_only",
+          "nargs": 1,
+          "options": [
+            "--check"
           ],
           "required": false,
           "secondary_options": [],
@@ -15631,7 +15661,7 @@
     "entry_point_groups": 14,
     "entry_points": 66,
     "hook_event_types": 12,
-    "http_routes": 374,
+    "http_routes": 376,
     "python_api_names": 59
   },
   "entry_points": {
@@ -15896,6 +15926,9 @@
     "POST /api/v1/file-tables/{table}/practice",
     "PUT /api/v1/file-tables/{table}/schedule",
     "POST /api/v1/file-tables/{table}/set-aside",
+    "GET /api/v1/home/graphs",
+    "POST /api/v1/home/graphs",
+    "POST /api/v1/home/graphs/try",
     "GET /api/v1/host-health",
     "POST /api/v1/host-helper",
     "GET /api/v1/host-jobs",
@@ -16058,7 +16091,6 @@
     "POST /api/v1/schedules/{schedule_id}/{action}",
     "GET /api/v1/search",
     "GET /api/v1/semantic",
-    "GET /api/v1/semantic/by-day",
     "POST /api/v1/semantic/compile",
     "POST /api/v1/semantic/descriptions",
     "POST /api/v1/semantic/metrics",

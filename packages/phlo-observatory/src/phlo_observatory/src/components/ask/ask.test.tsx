@@ -6,12 +6,13 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from 'vitest-axe'
 import { WithInstalled } from '@/lib/installed-pages.fixture'
+import { keepChat } from '@/lib/kept-chat'
 import { onePane } from '@/lib/panes/arrangement'
 import { PanesContext } from '@/lib/panes/context'
 import { forgetReads } from '@/lib/use-read'
 import { AskLine, FixButton, useSqlWriter } from './ask-line'
 import { AskedDetail } from './asked-detail'
-import { ChatPanel } from './chat'
+import { AskButton, ChatPanel } from './chat'
 import { SuggestedMetrics } from './suggested-metrics'
 import { SuggestedModels, useModelIdeas } from './suggested-models'
 import type { Panes } from '@/lib/panes/context'
@@ -46,10 +47,13 @@ const { api, navigate, assistant } = vi.hoisted(() => ({
     getAgentRequest: vi.fn(),
     decideAgentRequest: vi.fn(),
     undoAgentRequest: vi.fn(),
+    getToolChange: vi.fn(),
+    getPackagesChange: vi.fn(),
   },
   navigate: vi.fn(),
   assistant: {
     env: 'prod',
+    owner: 'ada',
     ready: true,
     shows: true,
     open: true,
@@ -85,13 +89,16 @@ vi.mock('@tanstack/react-router', async (original) => ({
     to,
     params,
     search,
+    'aria-label': label,
   }: {
     children: React.ReactNode
     to: string
     params?: Record<string, string>
     search?: Record<string, string>
+    'aria-label'?: string
   }) => (
     <a
+      aria-label={label}
       href={`${to.replace(/\$(\w+)/g, (_, key: string) => params?.[key] ?? '')}?${new URLSearchParams(search)}`}
     >
       {children}
@@ -107,6 +114,10 @@ vi.mock('@/lib/data/api/host', async (original) => ({
   getHostJob: api.getHostJob,
 }))
 vi.mock('@/lib/data/api/requests', async (original) => ({
+  ...(await original()),
+  ...api,
+}))
+vi.mock('@/lib/data/api/tools', async (original) => ({
   ...(await original()),
   ...api,
 }))
@@ -174,6 +185,7 @@ beforeEach(() => {
   wide = true
   page = '/'
   address = {}
+  window.sessionStorage.clear()
   assistant.full = false
   assistant.ready = true
   api.stopAsk.mockResolvedValue(undefined)
@@ -210,6 +222,8 @@ const written = (more = {}) =>
     },
   })
 
+const someId = expect.stringMatching(/^[0-9a-f]{32}$/)
+
 describe('SQL from plain words', () => {
   it('writes it in the editor, says from what, and undoes it', async () => {
     api.askAssistant.mockResolvedValue(written())
@@ -224,7 +238,7 @@ describe('SQL from plain words', () => {
     expect(api.askAssistant).toHaveBeenCalledWith({
       data: {
         env: 'prod',
-        ask: { kind: 'sql', text: 'cities', sql: 'select 1' },
+        ask: { id: someId, kind: 'sql', text: 'cities', sql: 'select 1' },
       },
     })
     expect(sql()).toBe('select city from sales')
@@ -239,6 +253,7 @@ describe('SQL from plain words', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
     expect(await screen.findByText(/no table sales/)).toBeTruthy()
     expect(api.askAssistant.mock.calls[0][0].data.ask).toEqual({
+      id: someId,
       kind: 'fix',
       sql: 'select cty',
       error: 'no column cty',
@@ -605,6 +620,7 @@ describe('the chat', () => {
       screen.getByRole('link', { name: 'Open in Query' }).getAttribute('href'),
     ).toBe('/query?env=prod&sql=select+1')
     expect(api.askAssistant.mock.calls[0][0].data.ask).toEqual({
+      id: someId,
       kind: 'chat',
       text: 'Who uses it?',
       chat: undefined,
@@ -700,6 +716,54 @@ describe('the chat', () => {
     expect(await screen.findByText('Ask about your lakehouse')).toBeTruthy()
   })
 
+  it('is still there after the page is loaded again, until a new one begins', async () => {
+    api.askAssistant.mockResolvedValue(answer)
+    api.getChat.mockResolvedValue({ items: [answer] })
+    const first = render(<ChatPanel />)
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Ask Flo' }),
+      'Who?{Enter}',
+    )
+    await screen.findByText(/is made from it/)
+    first.unmount()
+
+    const second = render(<ChatPanel />)
+    expect(await screen.findByText(/is made from it/)).toBeTruthy()
+    expect(api.getChat).toHaveBeenCalledWith({
+      data: { env: 'prod', id: answer.chat },
+    })
+    // Whoever loads a page again goes on there, and not in the chat.
+    expect(document.activeElement).toBe(document.body)
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    second.unmount()
+
+    render(<ChatPanel />)
+    expect(await screen.findByText('Ask about your lakehouse')).toBeTruthy()
+    expect(api.getChat).toHaveBeenCalledTimes(1)
+  })
+
+  it('opens from the menu beside the page, or as a page', async () => {
+    const { rerender } = render(<AskButton env="prod" />)
+    const beside = () => screen.getByRole('button', { name: /Ask Flo/ })
+    const whole = () => screen.getByRole('link', { name: /whole page/ })
+    expect(beside().getAttribute('aria-pressed')).toBe('true')
+    expect(whole().getAttribute('href')).toBe('/ask?env=prod')
+    assistant.full = true
+    rerender(<AskButton env="prod" />)
+    expect(beside().getAttribute('aria-pressed')).toBe('false')
+    await userEvent.click(beside())
+    expect(assistant.leave).toHaveBeenCalledWith(true)
+  })
+
+  it('says why the chat from before did not open', async () => {
+    keepChat('ada', { chat: 'c9' })
+    api.getChat.mockRejectedValue(new Error('It is gone.'))
+    render(<ChatPanel />)
+    expect(await screen.findByText(/did not open: It is gone/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByText(/did not open/)).toBeNull()
+  })
+
   describe('what it offers', () => {
     const notDone = {
       why: 'It helps.',
@@ -747,6 +811,7 @@ describe('the chat', () => {
       reason: null,
       undoes: null,
       undone_by: null,
+      interrupted: false,
       way_back: null,
       shown_once: {},
       steps: [step()],
@@ -824,6 +889,142 @@ describe('the chat', () => {
         after: { ask: 'q1', number: 0 },
       })
       expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull()
+    })
+
+    const away = new Error('phlo API is unreachable.')
+    const isStarting = /phlo is starting again/
+
+    it('shows what installing something changes', async () => {
+      api.askAssistant.mockResolvedValue(offering(offered))
+      const install = {
+        action: 'tools.add',
+        target: 'reports',
+        arguments: { name: 'reports' },
+      }
+      api.getAgentRequest.mockResolvedValue(request({ steps: [step(install)] }))
+      api.getToolChange.mockResolvedValue({
+        looking: false,
+        said: null,
+        result: {
+          starts: [],
+          stops: [],
+          restarts: [{ name: 'phlo-api', description: '' }],
+          packages: ['phlo-reports'],
+          removes_packages: [],
+          moves_packages: ['pandas 2.1 to 2.3'],
+          passwords: [],
+          needs: [],
+          taken_ports: [],
+          no_containers: null,
+          settings: [],
+          complete: true,
+        },
+      })
+      const { container } = render(<ChatPanel />)
+      await say('A report{Enter}')
+      expect(
+        await screen.findByText('The project gets the package phlo-reports'),
+      ).toBeTruthy()
+      expect(screen.getByText('pandas 2.1 to 2.3.')).toBeTruthy()
+      expect(screen.getByText(/These pages come back/)).toBeTruthy()
+      expect(api.getToolChange.mock.calls[0][0].data).toEqual({
+        env: 'prod',
+        name: 'reports',
+        way: 'add',
+      })
+      expect((await axe(container)).violations).toEqual([])
+    })
+
+    it('waits while what was approved starts phlo again', async () => {
+      api.askAssistant.mockResolvedValueOnce(offering(offered))
+      api.askAssistant.mockResolvedValueOnce(goingOn('Added', 'It is in.'))
+      const left = step({ number: 2, title: 'Load it', target: 'orders' })
+      const steps = [step({ state: 'done' }), left]
+      api.getAgentRequest
+        .mockResolvedValueOnce(request({ ...decided, state: 'running' }))
+        .mockRejectedValueOnce(away)
+        .mockResolvedValueOnce(
+          request({ ...decided, state: 'paused', interrupted: true, steps }),
+        )
+      // What is left was approved already, so nobody is asked about it.
+      api.decideAgentRequest.mockResolvedValue(
+        request({ ...decided, state: 'done', steps }),
+      )
+      render(<ChatPanel />)
+      await say('Add it{Enter}')
+      expect(
+        await screen.findByText(isStarting, {}, { timeout: 3000 }),
+      ).toBeTruthy()
+      expect(
+        await screen.findByText('It is in.', {}, { timeout: 4000 }),
+      ).toBeTruthy()
+      expect(screen.queryByText(isStarting)).toBeNull()
+      expect(screen.queryByText('phlo API is unreachable.')).toBeNull()
+      expect(api.decideAgentRequest.mock.calls[0][0].data).toEqual({
+        env: 'prod',
+        id: offered.request,
+        decision: 'go_on',
+      })
+    }, 10_000)
+
+    it('goes on once after a restart that cut the answer off', async () => {
+      const working = ask({ ...offering(), state: 'working', result: null })
+      const last = { ...decided, state: 'done' as const, ahead: true }
+      api.askAssistant.mockResolvedValueOnce(working)
+      api.getAsk.mockRejectedValueOnce(away).mockResolvedValue({
+        ...offering(offered, { ...models, kind: 'models' }),
+        said: '',
+        state: 'cut_off',
+      })
+      api.askAssistant.mockResolvedValueOnce(
+        goingOn('phlo started again, and Flo goes on', 'All is well.'),
+      )
+      api.getAgentRequest
+        .mockResolvedValueOnce(request({ ...last, state: 'running' }))
+        .mockResolvedValue(request(last))
+      render(<ChatPanel />)
+      await say('Restart it{Enter}')
+      expect(await screen.findByText(isStarting)).toBeTruthy()
+      expect(
+        await screen.findByText('All is well.', {}, { timeout: 4000 }),
+      ).toBeTruthy()
+      expect(
+        await screen.findByText(
+          'Approved ahead by ada, and done.',
+          {},
+          {
+            timeout: 3000,
+          },
+        ),
+      ).toBeTruthy()
+      expect(api.askAssistant.mock.calls[1][0].data.ask).toEqual({
+        kind: 'chat',
+        chat: 'c1',
+        after_restart: 'q1',
+      })
+      // The end of what it did by itself is no second reason to go on.
+      expect(api.askAssistant).toHaveBeenCalledTimes(2)
+      // The next answer has what nobody could press yet.
+      expect(screen.queryByRole('button', { name: 'Put it live' })).toBeNull()
+    }, 10_000)
+
+    it('asks before it goes on with something old', async () => {
+      const old = { ...offering(), state: 'cut_off' as const }
+      api.getChats.mockResolvedValue({
+        items: [{ id: 'c1', title: 'Fix it', last_at: old.asked_at }],
+      })
+      api.getChat.mockResolvedValue({ items: [old] })
+      api.askAssistant.mockResolvedValue(goingOn('Back', 'All is well.'))
+      render(<ChatPanel />)
+      await press('Earlier chats')
+      await userEvent.click(
+        await screen.findByRole('button', { name: /^Fix it/ }),
+      )
+      expect(await screen.findByText(/before this was finished/)).toBeTruthy()
+      expect(api.askAssistant).not.toHaveBeenCalled()
+      await press('Go on')
+      expect(await screen.findByText('All is well.')).toBeTruthy()
+      expect(screen.queryByText(/before this was finished/)).toBeNull()
     })
 
     it.each([
@@ -1378,6 +1579,7 @@ describe('the chat', () => {
           data: {
             env: 'prod',
             ask: {
+              id: someId,
               kind: 'chat',
               chat: 'c1',
               after: { ask: 'q1', number: 0 },

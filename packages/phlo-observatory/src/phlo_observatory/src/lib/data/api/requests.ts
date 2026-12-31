@@ -84,6 +84,8 @@ const requestSchema = z.object({
   steps: z.array(stepSchema),
   undoes: z.string().nullable(),
   undone_by: z.string().nullable(),
+  /** phlo started again between two steps, and what was approved covers the next one. */
+  interrupted: z.boolean(),
   /** What undoing it would do. Null when phlo has no way back. */
   way_back: z.array(z.string()).nullable(),
   /** Answers that only the person who approved it can read, and only now, by step. */
@@ -135,7 +137,7 @@ export const getAgentRequest = createServerFn({ method: 'GET' })
 export const decideAgentRequest = createServerFn({ method: 'POST' })
   .validator(
     ofOne.extend({
-      decision: z.enum(['approve', 'reject']),
+      decision: z.enum(['approve', 'reject', 'go_on']),
       reason: z.string().max(2000).optional(),
       words: z.string().min(1).max(4000).optional(),
       secrets: z.record(z.string(), z.string()).optional(),

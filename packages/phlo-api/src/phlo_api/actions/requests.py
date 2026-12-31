@@ -72,6 +72,7 @@ _WHAT_IT_IS_DONE_TO = (
     "to",
     "backup",
     "changes",
+    "packages",
 )
 
 _working: set[asyncio.Task[None]] = set()
@@ -369,20 +370,14 @@ async def approve(
         _has_all(request, coming, given)
     elif given.words or given.secrets:
         raise UnprocessableInputError("What was approved ahead takes no signature or password.")
-    for step in now.steps:
-        if step.state == "waiting":
-            action = the_action(request.app, step.action)
-            if ahead:
-                _can_be_ahead(request, action, step)
-            call = (
-                _roughly(action, step.arguments)
-                if _refers(step.arguments)
-                else call_of(action, step.arguments, key="agent")
-            )
-            await _allowed(request, action, call)
+    if ahead:
+        for step in now.steps:
+            if step.state == "waiting":
+                _can_be_ahead(request, the_action(request.app, step.action), step)
+    await _may_do_the_rest(request, now)
 
     def start(one: kept.Request) -> None:
-        one.state = "running"
+        one.state, one.interrupted = "running", False
         one.decided_by, one.decided_name = who.subject, who.name
         one.decided_at = datetime.now(UTC)
         one.run_all = one.run_all or run_all
@@ -393,6 +388,42 @@ async def approve(
     if started is None:
         raise ConflictError("Someone decided about this just now, in another window.")
     _start(request, request_id, given)
+    return started
+
+
+async def _may_do_the_rest(request: Request, now: kept.Request) -> None:
+    for step in now.steps:
+        if step.state == "waiting":
+            action = the_action(request.app, step.action)
+            call = (
+                _roughly(action, step.arguments)
+                if _refers(step.arguments)
+                else call_of(action, step.arguments, key="agent")
+            )
+            await _allowed(request, action, call)
+
+
+async def go_on(request: Request, request_id: str) -> kept.Request:
+    """Do the steps that are left, once the API is back from the restart that cut them off.
+
+    Whoever approved them does not have to do so again, and nobody else can say it for them.
+    """
+    who = require_person(request)
+    now = await _open(request, request_id)
+    if now.state != "paused" or not now.interrupted:
+        raise _over(now)
+    if who.subject != (now.asked_by if now.by_itself else now.decided_by):
+        raise ForbiddenError("Only whoever approved this can have it go on.")
+    await _may_do_the_rest(request, now)
+
+    def start(one: kept.Request) -> None:
+        one.state, one.interrupted = "running", False
+
+    _write_down(request, "went_on", now)
+    started = await asyncio.to_thread(store().change, request_id, start, only={"paused"})
+    if started is None:
+        raise ConflictError("It goes on already.")
+    _start(request, request_id, Given())
     return started
 
 
@@ -539,10 +570,14 @@ def settled(request: kept.Request) -> kept.Request:
             kept.end(one, "failed", None)
             return
         _wait_again(one)
-        if one.next_step is None:
+        coming = one.next_step
+        if coming is None:
             one.state = "done"
+        elif one.ends_early:
+            kept.end(one, "stopped", None)
         else:
             one.state, one.finished_at = "paused", None
+            one.interrupted = not _stops_before(one, coming)
 
     return store().change(request.id, correct) or request
 

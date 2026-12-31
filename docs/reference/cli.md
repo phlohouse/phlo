@@ -4266,19 +4266,28 @@ Supports `--json`.
 
 ## `phlo packages install`
 
-Install a package into this project.
+```text
+Install packages into this project: phlo's own, or any other Python package.
+
+Examples:
+    phlo packages install lineage
+    phlo packages install beautifulsoup4 lxml --restart
+    phlo packages install beautifulsoup4 --check
+```
 
 ```console
-phlo packages install [OPTIONS] PLUGIN_NAME
+phlo packages install [OPTIONS] PLUGIN_NAMES...
 ```
 
 Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `PLUGIN_NAME` | Required. |  |
+| `PLUGIN_NAMES` | Required. |  |
 | `--json` | Emit machine-readable JSON. |  |
 | `--allow-unreleased` | Install first-party packages at the requested version even when it is not the one released with this phlo (warns; phlo itself may change). |  |
+| `--restart` | Then restart the running services that read the project's packages. |  |
+| `--check` | Say what would change, and change nothing. |  |
 
 ## `phlo packages list`
 
@@ -5287,7 +5296,7 @@ Supports `--json`.
 
 ## `phlo semantic validate`
 
-Check every definition and that each metric compiles.
+Check every definition, that each metric compiles, and the graphs chosen for Home.
 
 ```console
 phlo semantic validate [OPTIONS]

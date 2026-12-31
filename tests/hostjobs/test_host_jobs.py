@@ -189,6 +189,22 @@ def test_a_tool_is_named_and_only_looked_at_with_a_check(kind: str, words: list[
         entry.details(name="--yes")
 
 
+@pytest.mark.parametrize(
+    ("kind", "option"), [("packages.add", "--restart"), ("packages.add.look", "--check")]
+)
+def test_packages_are_named_and_never_an_option_or_an_address(kind: str, option: str) -> None:
+    entry = kinds.KINDS[kind]
+    names = ["lxml", "pandas[excel]>=2,<3", "phlo-reports==0.21.0"]
+    command = entry.command(entry.details(packages=names))
+    assert command.arguments == ["packages", "install", *names, option, "--json"]
+    refused = ["--index-url", "-r", "x @ https://a.b/c.whl", "git+https://a.b/c", "../mine", "a b"]
+    for name in [*refused, "a;b", ""]:
+        with pytest.raises(ValueError):
+            entry.details(packages=[name])
+    with pytest.raises(ValueError):
+        entry.details(packages=[])
+
+
 def test_one_table_of_a_backup_is_named_and_never_an_option() -> None:
     entry = kinds.KINDS["backups.table"]
     details = entry.details(backup="b1", table="raw.orders", as_name="raw.old", keep_current=False)

@@ -32,6 +32,7 @@ const request = (id, title, minutes, steps, more = {}) => ({
   state: 'pending',
   by_itself: false,
   ahead: false,
+  interrupted: false,
   decided_name: null,
   decided_at: null,
   finished_at: null,

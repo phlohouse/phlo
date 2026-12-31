@@ -2,6 +2,7 @@
 import * as React from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { getAssistant } from '@/lib/data/api/assistant'
+import { keepChat, keptChat } from '@/lib/kept-chat'
 import { useMainRouter } from '@/lib/panes/context'
 import { useNarrow } from '@/lib/use-narrow'
 import { useRead } from '@/lib/use-read'
@@ -11,6 +12,8 @@ import type { Env } from '@/lib/data/types'
 
 type Shown = {
   env: Env
+  /** Whose chat it is, and in which environment. */
+  owner: string
   state: AssistantState | null
   /** Why nobody knows whether there is a model. */
   error: string | null
@@ -20,6 +23,7 @@ type Shown = {
   ready: boolean
   /** It is on, and you may ask. The way to the chat shows also when nobody answers there yet. */
   shows: boolean
+  /** It is open beside the page, also while nobody knows yet who answers there. */
   open: boolean
   setOpen: (open: boolean) => void
   /** The chat is the whole page now, instead of beside one. */
@@ -39,10 +43,12 @@ const AssistantContext = React.createContext<Shown | null>(null)
 
 export function AssistantProvider({
   env,
+  owner,
   away,
   children,
 }: {
   env: Env
+  owner: string
   /** Nothing answers, and every page says so instead of what it shows. */
   away: boolean
   children: React.ReactNode
@@ -52,8 +58,19 @@ export function AssistantProvider({
     ['assistant', env],
     () => getAssistant({ data: { env } }),
     allowed,
+    // The API can be starting again. Flo then comes back by itself.
+    { every: (value) => (value ? undefined : 5000) },
   )
-  const [open, setOpen] = React.useState(false)
+  const [open, show] = React.useState(false)
+  const setOpen = React.useCallback(
+    (now: boolean) => {
+      show(now)
+      keepChat(owner, { open: now })
+    },
+    [owner],
+  )
+  // The server cannot know what this tab had open.
+  React.useEffect(() => show(keptChat(owner).open), [owner])
   const [chosen, setChosen] = React.useState<AskAbout | null>(null)
   const sql = React.useRef('')
   // A button's choice holds for the page it was on.
@@ -78,22 +95,25 @@ export function AssistantProvider({
     if (!onItsPage) before.current = href
   }, [href, onItsPage])
   const state = read.value
+  // Its own page says so itself until then.
+  const unknown = allowed && !state && !away && !onItsPage
   const on = allowed && state?.enabled === true
   const full = on && onItsPage && !away
   const narrow = useNarrow()
   React.useEffect(() => {
     // Whoever goes on to another page finds the chat beside it. A small screen has no room.
     if (full) setOpen(!narrow)
-  }, [full, narrow])
+  }, [full, narrow, setOpen])
   const value = React.useMemo(
     () => ({
       env,
+      owner,
       state,
       error: read.error,
       allowed,
       shows: on,
       ready: on && state.ready,
-      open: open && on,
+      open: open && (on || unknown),
       setOpen,
       full,
       fill: (about: AskAbout | null) => {
@@ -112,13 +132,28 @@ export function AssistantProvider({
       },
       sql,
     }),
-    [env, state, read.error, allowed, on, open, full, chosen, navigate, router],
+    [
+      env,
+      owner,
+      state,
+      read.error,
+      allowed,
+      on,
+      unknown,
+      open,
+      setOpen,
+      full,
+      chosen,
+      navigate,
+      router,
+    ],
   )
   return <AssistantContext value={value}>{children}</AssistantContext>
 }
 
 const without: Shown = {
   env: '',
+  owner: '',
   state: null,
   error: null,
   allowed: false,

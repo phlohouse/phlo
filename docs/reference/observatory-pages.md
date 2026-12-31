@@ -12,7 +12,7 @@ What [needs someone](../guides/keep-track-of-a-problem.md) now: loads that faile
 
 **The last 24 hours**, at the top of the list, opens the rest:
 
-- **Your metrics**: the first four [metrics](../guides/define-metrics.md) that have a date, for each of the last 28 days. The first of them is also split up over 7 days. phlo counts them once after a load and keeps the answer until the next one.
+- **Your metrics**: graphs of your [metrics](../guides/define-metrics.md), by day and split up. phlo picks some for you. With **Choose graphs**, you can [choose your own](../guides/define-metrics.md#choose-the-graphs-on-home) for everyone. phlo counts them once after a load and keeps the answer until the next one.
 - **What was loaded**: the newest loads, with their rows and checks. A load with less than half the rows of the smallest earlier one, or one and a half times the largest, comes first.
 - **Latest runs**, and how full the lakehouse's computer is. A wide screen shows these beside a problem too.
 
@@ -133,7 +133,7 @@ Start something that takes a while, and a bar at the bottom of every page says h
 
 ## On every page
 
-- **Ask Flo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-flo.md). It can also [have the whole page](../guides/ask-flo.md#give-the-chat-the-whole-page).
+- **Ask Flo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-flo.md). It stays open when you refresh the page. The arrows beside the button give it [the whole page](../guides/ask-flo.md#give-the-chat-the-whole-page).
 - `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
 - **Drag the line** beside the menu, Flo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys or all the way with `Home` and `End`, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.

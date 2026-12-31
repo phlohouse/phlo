@@ -8,7 +8,7 @@ requires = [
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "phlo-querymd>=0.3.0,<0.4",
+    "phlo-querymd>=0.4.0,<0.5",
 ]
 description = "Reports for phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load"
 name = "phlo-reports"
@@ -47,7 +47,7 @@ target-version = "py312"
 "" = "src"
 
 [tool.setuptools.package-data]
-phlo_reports = ["guide.md"]
+phlo_reports = ["guide.md", "fonts/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

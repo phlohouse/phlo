@@ -155,10 +155,13 @@ async def _by_looking(
     await asking.doing("Thinking")
     for round_ in range(_MOST_ROUNDS):
         last = round_ == _MOST_ROUNDS - 1
-        answered = (
-            await asking.ask(task, turns, chat=True, tools=[says] if last else [*tools, says])
-        ).turn
-        turns.append(answered)
+        said_now = await asking.ask_in_pieces(task, turns, tools=[says] if last else [*tools, says])
+        answered = said_now.turn
+        if answered.text.strip() or answered.calls:
+            turns.append(answered)
+        if said_now.cut_off:
+            # It was asked for smaller pieces already, and each try can cost a lot.
+            break
         answer: dict[str, Any] | None = None
         for call in answered.calls:
             if call.name == says.name:
