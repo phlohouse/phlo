@@ -52,6 +52,7 @@ from phlo_ducklake import catalogue_move, copies, files_move
 from phlo_ducklake.connection import (
     lake_attachment,
     lake_connection,
+    new_connection,
     quote_identifier,
     retry_transient,
 )
@@ -239,7 +240,7 @@ class DuckLakeResource:
                 if partitions:
                     self._warn_other_partitions(conn, name, partitions)
                 return existing
-            stored_schema(schema)
+            stored_schema(schema, self.settings.extension_directory())
             with _labelled_transaction(conn, self.catalog_name, name, "create"):
                 self._create(conn, name, schema, partitions)
             logger.info("ducklake_table_created", table_name=str(name))
@@ -298,7 +299,11 @@ class DuckLakeResource:
         incoming = pq.read_table(str(data_path))
         if mode == "merge":
             incoming = _deduplicate(
-                incoming, unique_key or "", deduplication_method, deduplication_order_by
+                incoming,
+                unique_key or "",
+                deduplication_method,
+                deduplication_order_by,
+                self.settings.extension_directory(),
             )
         with self.connect() as conn:
             target = self._table_schema(conn, name)
@@ -445,7 +450,11 @@ class DuckLakeResource:
         check_ref(override_ref)
         name = self._name(table_name)
         incoming = _deduplicate(
-            pq.read_table(str(data_path)), unique_key, deduplication_method, deduplication_order_by
+            pq.read_table(str(data_path)),
+            unique_key,
+            deduplication_method,
+            deduplication_order_by,
+            self.settings.extension_directory(),
         )
         incoming = incoming.drop_columns(
             [column for column in incoming.column_names if column in STORE_COLUMNS]
@@ -1051,7 +1060,7 @@ class DuckLakeResource:
         check_ref(override_ref)
         name = self._name(export.table_name)
         partitions = _partition_sql(list(export.partition_spec) or None)
-        stored = stored_schema(export.schema)
+        stored = stored_schema(export.schema, self.settings.extension_directory())
         return retry_transient(
             lambda: self._import_once(name, export, stored, partitions, replace=replace)
         )
@@ -1565,7 +1574,13 @@ def _require_key(unique_key: str | None, target: pa.Schema) -> str:
     return unique_key
 
 
-def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | None) -> pa.Table:
+def _deduplicate(
+    table: pa.Table,
+    key: str,
+    method: str | None,
+    order_by: str | None,
+    extension_directory: str,
+) -> pa.Table:
     """Keep one row per key: the first or last in ``order_by`` (or file) order.
 
     Without an explicit method, duplicate keys in one batch are an error, so a
@@ -1583,8 +1598,7 @@ def _deduplicate(table: pa.Table, key: str, method: str | None, order_by: str | 
             "matched with rows of the table",
             suggestions=["Fill in the key, leave those rows out, or load with append"],
         )
-    # UTC, so timestamptz columns keep their zone whatever the host's is.
-    conn = duckdb.connect(config={"TimeZone": "UTC", "allow_persistent_secrets": False})
+    conn = new_connection(extension_directory)
     try:
         conn.register("staged", table)
         row = _first_row(
