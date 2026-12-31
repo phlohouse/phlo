@@ -87,6 +87,7 @@ class _HeaderAuthenticationProvider:
         return AuthPrincipal(
             subject=request.headers.get("x-test-subject") or f"test:{name}",
             principal_type="user",
+            email=request.headers.get("x-test-email"),
             groups=(f"{name}s" if name != "admin" else "admin",),
             claims={"scopes": list(_SCOPES_BY_PRINCIPAL[name])},
             attributes={"test_principal": name},

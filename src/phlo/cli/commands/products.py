@@ -230,7 +230,8 @@ def _show_publishing(name: str, title: str, done: Publishing) -> None:
     ]
     says = f"{title} is {_SAYS[done.state]}"
     if done.state == "blocked":
-        show.failed(says, facts, note="nothing was published")
+        note = "only a part was published" if done.published_now else "nothing was published"
+        show.failed(says, facts, note=note)
     elif done.state == "ready":
         show.answer("✓", says, facts)
         show.then(f'phlo products publish "{name}"', "to publish it")

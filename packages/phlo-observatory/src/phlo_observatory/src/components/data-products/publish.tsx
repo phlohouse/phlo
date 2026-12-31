@@ -31,7 +31,7 @@ const marks: Record<State, { says: string; tone: MarkTone }> = {
 function says({ state, tables, review_required: review }: Publishing) {
   const lacking = tables.filter((table) => table.state === 'blocked').length
   if (state === 'blocked')
-    return `${counted(lacking, 'table')} ${lacking === 1 ? 'lacks' : 'lack'} something, so nothing is published yet.`
+    return `${counted(lacking, 'table')} ${lacking === 1 ? 'lacks' : 'lack'} something, so ${tables.some((table) => table.state === 'published') ? 'only a part is published' : 'nothing is published yet'}.`
   if (state === 'review')
     return 'It is up for review. Somebody else has to approve it, and does that here.'
   if (state === 'published') return 'All of it is published.'

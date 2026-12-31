@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from phlo.data_product.evidence import EvidenceRecord
-from phlo.data_product.models import candidate_product_id
+from phlo.data_product.models import TransitionOutcome, TransitionRequest, candidate_product_id
 from phlo.data_product_projection import (
     CompositeEvidenceSource,
     DataProductAuthority,
@@ -116,6 +116,24 @@ def test_it_goes_on_where_it_stopped(tmp_path: Path, checks: Checks) -> None:
     assert _publish(authority, action="two").state == "published"
 
 
+def test_it_says_when_only_a_part_was_published(
+    tmp_path: Path, checks: Checks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    authority = _authority(tmp_path, checks)
+    transition = authority.transition
+
+    def fails_meanwhile(request: TransitionRequest) -> TransitionOutcome:
+        if request.action == "publish":
+            checks.failed.add(TABLES[1])
+        return transition(request)
+
+    monkeypatch.setattr(authority, "transition", fails_meanwhile)
+    done = _publish(authority)
+
+    assert [table.state for table in done.tables] == ["published", "blocked"]
+    assert done.published_now == (TABLES[0],)
+
+
 def test_a_required_review_takes_somebody_else(tmp_path: Path, checks: Checks) -> None:
     authority = _authority(tmp_path, checks, review="required")
 
@@ -152,8 +170,6 @@ def test_without_sign_in_there_is_nobody_to_wait_for(tmp_path: Path, checks: Che
 
 
 def test_one_step_at_a_time_takes_somebody_else_too(tmp_path: Path, checks: Checks) -> None:
-    from phlo.data_product.models import TransitionRequest
-
     authority = _authority(tmp_path, checks, review="required")
     _publish(authority)
 
@@ -168,8 +184,6 @@ def test_one_step_at_a_time_takes_somebody_else_too(tmp_path: Path, checks: Chec
 
 
 def test_a_table_that_was_taken_out_of_use_stops_the_whole(tmp_path: Path, checks: Checks) -> None:
-    from phlo.data_product.models import TransitionRequest
-
     authority = _authority(tmp_path, checks)
     _publish(authority)
     authority.transition(

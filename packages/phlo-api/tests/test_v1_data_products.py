@@ -9,13 +9,15 @@ import pytest
 import security_test_support
 from fastapi.testclient import TestClient
 from phlo.capabilities import AssetSpec, clear_capabilities, register_capability
+from phlo.cli.commands import products as command_line
+from phlo.config.project import load_project_model
 from phlo.data_product.evidence import EvidenceRecord
 from phlo.data_product_projection import (
     CompositeEvidenceSource,
     GovernanceSurfaceEvidenceSource,
     build_data_product_authority,
 )
-from phlo.data_product_publish import groups
+from phlo.data_product_publish import groups, publish
 from phlo.data_product_state import new_memory_store
 from phlo.governance.surface import GovernanceSurface, GovernedTable
 from phlo.plugins.observatory_settings import get_settings_service
@@ -724,6 +726,31 @@ def test_a_data_product_is_published_in_one_step(ready_products):
     assert [table["state"] for table in done.json()["tables"]] == ["published", "published"]
     members = client.get(f"{ready_products}?env=sandbox").json()["members"]
     assert {one["canonical"]["publication_state"] for one in members} == {"published"}
+
+
+def test_one_person_is_the_same_on_the_page_and_on_the_command_line(
+    ready_products, setup_products, monkeypatch, tmp_path
+):
+    (tmp_path / "phlo.yaml").write_text("name: shop\nchanges:\n  review: required\n")
+    load_project_model.cache_clear()
+    monkeypatch.setenv("PHLO_AUTH_SUBJECT", "ann")
+    monkeypatch.setenv("PHLO_AUTH_TYPE", "user")
+    tables = setup_products["member_table_ids"]
+    asked = publish(
+        products._authority(), tables, actor=command_line._actor(), owner=None, action_id="one"
+    )
+    assert asked.state == "review"
+
+    client = authenticated_client("admin")
+    states = [
+        client.post(
+            f"{ready_products}/publish?env=sandbox",
+            json={"expected_version": 1},
+            headers={"x-test-subject": who, "x-test-email": f"{who}@example.org"},
+        ).json()["state"]
+        for who in ("ann", "bob")
+    ]
+    assert states == ["review", "published"]
 
 
 def test_a_declared_table_is_published_by_itself(ready_products):

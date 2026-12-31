@@ -612,11 +612,14 @@ async def v1_data_product_export(
 
 
 def _publisher(request: Request) -> str:
-    """Whoever asks, by the name that others know them by."""
+    """Whoever asks, under the name that the command line gives them too.
+
+    A review compares it, so one person must not have two.
+    """
     principal = get_request_principal(request)
     if principal is None:
         raise HTTPException(401, "Authentication is required.")
-    return principal.email or principal.subject
+    return principal.subject
 
 
 async def _to_publish(
@@ -661,14 +664,15 @@ def _publishing(
     return {"env": env, "product_id": product_id, **shown.to_read_model()}
 
 
-def _refuse(found: dict[str, Any]) -> NoReturn:
+def _refuse(found: dict[str, Any], *, partly: bool = False) -> NoReturn:
     """An answer that nothing changed as asked, so that nobody takes it for published."""
     missing = [
         f"{table['table_id']}: {' '.join(table['lacks'])}"
         for table in found["tables"]
         if table["state"] == "blocked"
     ]
-    raise ConflictError(f"It could not be published. {' '.join(missing)}")
+    says = "Only a part of it was published." if partly else "It could not be published."
+    raise ConflictError(f"{says} {' '.join(missing)}")
 
 
 @router.get("/data-products/{product_id}/publishing", response_model=PublishingView)
@@ -733,5 +737,5 @@ async def v1_data_product_publish(
     )
     published = _publishing(env, product_id, done, [])
     if done.state == "blocked":
-        _refuse(published)
+        _refuse(published, partly=bool(done.published_now))
     return published

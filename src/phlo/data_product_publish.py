@@ -79,6 +79,8 @@ class Publishing:
     tables: tuple[TableToPublish, ...]
     # Somebody else than this person has to approve it before it is published.
     review_required: bool = False
+    # What this very step published, also where it stopped at a later table.
+    published_now: tuple[str, ...] = ()
 
     @property
     def state(self) -> State:
@@ -138,6 +140,7 @@ def publish(
             # Somebody else is at it, or a check failed meanwhile. The rest waits for a new look.
             break
     after = look(authority, tables, actor)
+    ready = {table.table_id for table in before.tables if table.state == "ready"}
     return Publishing(
         tables=tuple(
             TableToPublish(table.table_id, "blocked", table.has, (refused[table.table_id],))
@@ -146,6 +149,11 @@ def publish(
             for table in after.tables
         ),
         review_required=after.review_required,
+        published_now=tuple(
+            table.table_id
+            for table in after.tables
+            if table.state == "published" and table.table_id in ready
+        ),
     )
 
 
