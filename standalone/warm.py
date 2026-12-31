@@ -20,7 +20,9 @@ def compile_all(files: list[str]) -> int:
 
 
 def main(store: Path) -> None:
-    files = [str(path) for folder in ("python/lib", "site") for path in (store / folder).rglob("*.py")]
+    files = [
+        str(path) for folder in ("python/lib", "site") for path in (store / folder).rglob("*.py")
+    ]
     parts = [files[start : start + 50] for start in range(0, len(files), 50)]
     done = shown = 0
     with ProcessPoolExecutor(os.cpu_count()) as pool:
