@@ -280,7 +280,7 @@ alerts: [observatory, "${SLACK_WEBHOOK_URL}"]
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `to` | required | Where alerts go: one place or a list. `observatory` shows them [behind the bell](../guides/send-alerts.md#in-observatory) in Observatory. Anything else is a URL. |
-| `events` | all | Which events to send: `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `backup_failed`, `upkeep_failed`, `service_unhealthy` and `computer_low`. The last two also tell you when all is well again. |
+| `events` | all | Which events to send: `run_failed`, `check_failed`, `load_unusual`, `approval_waiting`, `problem_reported`, `backup_failed`, `upkeep_failed`, `service_unhealthy` and `computer_low`. The last two also tell you when all is well again. |
 | `ignore_unusual_loads` | none | Assets whose loads may have [any size](../guides/send-alerts.md#loads-of-an-unusual-size). `*` stands for any text. |
 
 `${NAME}` is read from the project's secrets. Set it with `uv run phlo secrets set NAME`.

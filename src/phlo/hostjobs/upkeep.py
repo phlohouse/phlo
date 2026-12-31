@@ -84,7 +84,8 @@ def _tidied(result: dict[str, Any]) -> str | None:
     if not tables:
         return "There are no tables yet."
     files = sum(one["files_before"] - (one["files_after"] or 0) for one in tables)
-    return f"{_count(len(tables), 'table')} looked at, {_count(max(files, 0), 'file')} fewer."
+    looked = f"{_count(len(tables), 'table')} looked at"
+    return f"{looked}, {_count(files, 'file')} fewer." if files > 0 else f"{looked}."
 
 
 def _deleted(result: dict[str, Any]) -> str | None:

@@ -139,6 +139,7 @@ def test_that_machine_tidies_as_soon_as_it_is_awake(
             {"tables": [{"files_before": 24, "files_after": 1}]},
             "1 table looked at, 23 files fewer.",
         ),
+        ("tidy", {"tables": [{"files_before": 1, "files_after": 1}]}, "1 table looked at."),
         (
             "old-data",
             {"tables": [], "rows": 0},
