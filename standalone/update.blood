@@ -27,15 +27,24 @@ pub fn run(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
     let same = if now.small { phlo.store.checksum(got)? == phlo.store.checksum(program)? } else { now.id == newest.id }
     if same {
         std.sys.Stdio.write_out("phlo is already the newest, ${now.id}\n")?
+        tidy(now.id)?
         return 0
     }
     runnable(got, next)?
     // Gets its pack ready while the old program is still in place. Outside a project, which would
     // answer with its own phlo.
-    if phlo.run([next.clone(), "--version"], "/", [], true)? != 0 { fail phlo.Stop { why: "the new phlo does not run here, so nothing has changed" } }
+    if phlo.run([next.clone(), "--version"], "/", [], true)? != 0 { fail phlo.Stop { why: "the new phlo could not be set up, so nothing has changed" } }
     std.sys.Fs.rename(next, program)?
-    std.sys.Stdio.write_out("Updated phlo from ${now.id} to ${newest.id}\n\nNew projects start with it. To upgrade a project you have, run in its folder:\n\n  phlo upgrade plan\n")?
+    std.sys.Stdio.write_out("Updated phlo from ${now.id} to ${newest.id}\n")?
+    tidy(newest.id)?
+    std.sys.Stdio.write_out("\nNew projects start with it. To upgrade a project you have, run in its folder:\n\n  phlo upgrade plan\n")?
     0
+}
+
+priv fn tidy(keep: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { phlo.Stop, std.sys.IoError } {
+    let removed = phlo.store.tidy(keep)?
+    let versions = if removed == 1 { "1 older version" } else { "$removed older versions" }
+    if removed > 0 { std.sys.Stdio.write_out("Removed $versions that no project uses\n")? }
 }
 
 /// Where the newest program is. `PHLO_INSTALL_ADDRESS` names another place, as for the installer.

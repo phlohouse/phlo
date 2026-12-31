@@ -98,12 +98,13 @@ pub fn read(text: str, base: u64) -> Pack fails { std.Malformed, std.Overflow } 
     p
 }
 
-fn unpack_chunk(from: str, c: Chunk, to: str, bar: phlo.progress.Bar) needs { std.sys.Fs, std.sys.Stdio } fails { phlo.Stop } {
+fn unpack_chunk(from: str, c: Chunk, to: str, old: str, bar: phlo.progress.Bar) needs { std.sys.Fs, std.sys.Stdio } fails { phlo.Stop } {
     try {
         let data = phlo.lzma.unpack(part(from, c.at, c.packed)?, c.size) { n => phlo.progress.add(bar, n) }?
         if c.x86 { phlo.lzma.unfilter_x86(mut data) }
         if std.enc.hex_str(std.crypto.sha256(data)) != c.sha { fail phlo.Stop { why: "a part of the packed files is damaged" } }
         for f in c.files {
+            if old != "" && shared("$old/${f.path}", "$to/${f.path}", f.mode, data[f.at..f.at + f.size]) { continue }
             let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$to/${f.path}"), std.sys.OpenHow.CreateNew, f.mode)?
             defer std.sys.Fs.close_quiet(move fd)
             std.sys.Fs.write_all(fd, data[f.at..f.at + f.size])?
@@ -115,8 +116,22 @@ fn unpack_chunk(from: str, c: Chunk, to: str, bar: phlo.progress.Bar) needs { st
     }
 }
 
-/// Unpacks everything into the empty folder `to`, several chunks at a time.
-pub fn unpack(from: str, p: Pack, to: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
+/// Makes a hard link to a file of an older version if it has the same bytes, and says whether it did.
+priv fn shared(from: str, to: str, mode: u32, bytes: [u8]) -> bool needs { std.sys.Fs } {
+    try {
+        let info = std.sys.Fs.stat(from)?
+        if info.kind != .File || info.len != bytes.len() || info.mode.to_u32() & 511 != mode { return false }
+        if std.sys.Fs.read(from)?[..] != bytes { return false }
+        std.sys.Fs.link_os(std.path.OsPath.from_str(from), std.path.OsPath.from_str(to))?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+/// Unpacks everything into the empty folder `to`, several chunks at a time. What the older version
+/// in the folder `old` has too takes no more space; `old` is empty if there is none.
+pub fn unpack(from: str, p: Pack, to: str, old: str) needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let made: Set<str> = Set.new()
     for c in p.chunks {
         for f in c.files { folder(to, f.path, mut made)? }
@@ -126,7 +141,7 @@ pub fn unpack(from: str, p: Pack, to: str) needs { std.sys.Fs, std.sys.Stdio, st
     for c in p.chunks { size += c.size }
     let bar = phlo.progress.start("Unpacking", size)
     let done: Result<Vec<u64>, phlo.Stop> = std.tasks.all_n(p.chunks.len(), 4) { i => try {
-        unpack_chunk(from, p.chunks[i], to, bar)?
+        unpack_chunk(from, p.chunks[i], to, old, bar)?
         i
     } }
     phlo.progress.finish(bar)

@@ -2,13 +2,16 @@
 
 Python keeps a compiled copy of each file it runs. A Mac also checks each library and program the
 first time that it is loaded, which adds up to half a minute one by one, and to a few seconds
-side by side. Writes one dot for each percent done.
+side by side. What is the same file as in the version before is done already. Writes one dot for
+each percent done.
 """
 
+import contextlib
 import os
 import subprocess
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from importlib.util import cache_from_source
 from pathlib import Path
 from py_compile import PycInvalidationMode, compile
 
@@ -42,17 +45,42 @@ def parts(items: list[str], size: int) -> list[list[str]]:
     return [items[start : start + size] for start in range(0, len(items), size)]
 
 
-def main(store: Path) -> None:
-    files = [str(p) for folder in ("python/lib", "site") for p in (store / folder).rglob("*.py")]
+def is_shared(path: Path, store: Path, old: Path | None) -> bool:
+    """Whether this is a hard link to the same file of the version before."""
+    if old is None:
+        return False
+    before = old / path.relative_to(store)
+    return before.exists() and before.samefile(path)
+
+
+def share_compiled(path: Path, store: Path, old: Path) -> bool:
+    before = Path(cache_from_source(old / path.relative_to(store)))
+    here = Path(cache_from_source(path))
+    here.parent.mkdir(exist_ok=True)
+    with contextlib.suppress(OSError):
+        here.hardlink_to(before)
+    return here.exists()
+
+
+def main(store: Path, old: Path | None) -> None:
+    files = [
+        str(p)
+        for folder in ("python/lib", "site")
+        for p in (store / folder).rglob("*.py")
+        if not (old and is_shared(p, store, old) and share_compiled(p, store, old))
+    ]
     libraries: list[str] = []
     programs: list[str] = []
     if sys.platform == "darwin":
         libraries = [
-            str(p) for p in store.rglob("*") if p.suffix in (".so", ".dylib") and p.is_file()
+            str(p)
+            for p in store.rglob("*")
+            if p.suffix in (".so", ".dylib") and p.is_file() and not is_shared(p, store, old)
         ]
         folders = ("bin", "programs", "project/bin", "site/nodejs_wheel/bin")
         postgres = "site/pixeltable_pgserver/pginstall18/bin"
-        programs = [str(p) for name in (*folders, postgres) for p in (store / name).glob("*")]
+        found = [p for name in (*folders, postgres) for p in (store / name).glob("*")]
+        programs = [str(p) for p in found if not is_shared(p, store, old)]
     total = len(files) + LIBRARY * (len(libraries) + len(programs))
     done = shown = 0
     with ProcessPoolExecutor(os.cpu_count()) as compiling, ThreadPoolExecutor(8) as loading:
@@ -67,7 +95,8 @@ def main(store: Path) -> None:
             now = done * 100 // total
             os.write(1, b"." * (now - shown))
             shown = now
+    os.write(1, b"." * (100 - shown))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]) if sys.argv[2] else None)

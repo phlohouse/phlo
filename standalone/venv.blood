@@ -2,6 +2,9 @@
 /// no space and no time, and uv can add to it or take away from it like any other.
 namespace phlo.venv
 
+/// No console script comes near this size.
+const LARGEST_SCRIPT: u64 = 65_536
+
 /// How many links are made at once.
 const TASKS: u64 = 4
 
@@ -56,6 +59,7 @@ pub fn make(store: str, root: str) needs { std.sys.Fs, std.tasks.Tasks } fails {
         }
     }
     for line in phlo.store.words("$store/scripts.txt")? { script(env, line.split(" "))? }
+    phlo.store.note(store, root)?
     // Last: a project with a python in it is finished.
     for name in ["python3", "python$minor", "python"] {
         symlink(python, "$env/bin/$name")?
@@ -80,6 +84,41 @@ priv fn executable(path: str, text: str) needs { std.sys.Fs } fails { std.sys.Io
     let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), std.sys.OpenHow.Truncate, 493)?
     defer std.sys.Fs.close_quiet(move fd)
     std.sys.Fs.write_all(fd, text)?
+}
+
+/// Programs in a `.venv` name its Python by the whole path, so they break when the project's folder
+/// moves, and a copy of the folder would run the first one's. This gives them the path of now.
+pub fn settle(root: str) needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let bin = "$root/.venv/bin"
+    let was = place_in(read("$bin/phlo")?)
+    if was == "" || was == root { return }
+    for e in std.sys.Fs.list(bin)? {
+        let path = "$bin/${e.name}"
+        if e.kind != .File || std.sys.Fs.stat(path)?.len > LARGEST_SCRIPT { continue }
+        let text = std.sys.Fs.read_text(path) catch {
+            std.sys.IoError { kind, path } => fail std.sys.IoError { kind, path },
+            std.Malformed { .. } => continue,
+        }
+        if text.contains("$was/.venv/bin/") {
+            // In one step, so that a half written program is never run.
+            executable("$path.new", text.replace("$was/.venv/bin/", "$bin/"))?
+            std.sys.Fs.rename("$path.new", path)?
+        }
+    }
+    // Whoever tidies up old versions looks for the project where it is.
+    let python = std.sys.Fs.read_link("$bin/python") catch { _ => return }
+    let end = python.find("/python/bin/") ?? 0
+    if end > 0 && std.sys.Fs.exists("${python[..end]}/files.txt")? { phlo.store.note(python[..end], root)? }
+}
+
+/// The folder of the project whose Python this script names, or nothing.
+fn place_in(script: str) -> str {
+    let end = script.find("/.venv/bin/python") ?? 0
+    if end == 0 { return "" }
+    let before = script[..end]
+    let quote = before.rfind("'") ?? 0
+    let bang = before.rfind("!") ?? 0
+    before[std.num.max(quote, bang) + 1..].clone()
 }
 
 /// Hard links, or copies when the project is on another disk.

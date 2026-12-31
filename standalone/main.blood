@@ -40,6 +40,7 @@ fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
     }
     if !has_python(root) { prepare(root)? }
     if !std.sys.Fs.exists("$root/.venv/bin/phlo")? { fail Stop { why: "this project's .venv has no phlo in it. Delete the folder .venv and run this again." } }
+    phlo.venv.settle(root)?
     become(joined(["$root/.venv/bin/phlo"], args), environment(root)?)?
 }
 

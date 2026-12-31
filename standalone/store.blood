@@ -2,6 +2,8 @@
 namespace phlo.store
 
 const REMOTE: str = "PHLOGETS"
+/// In each version, the projects whose environment was made from it, one on a line.
+const PROJECTS: str = "projects.txt"
 
 /// Where the packed files are: at the end of this program, or at an address.
 priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str, size: u64, newest: str } }
@@ -80,14 +82,74 @@ pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Pr
     }
 }
 
+/// The folders of all unpacked versions.
+priv fn versions() -> Vec<str> needs { std.sys.Env, std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let all = home()?
+    let found: Vec<str> = []
+    if !std.sys.Fs.exists(all)? { return found }
+    for e in std.sys.Fs.list(all)? {
+        // One without the list is still being unpacked, or was left half done.
+        if std.sys.Fs.exists("$all/${e.name}/files.txt")? { found.push("$all/${e.name}") }
+    }
+    found
+}
+
+/// The version that was unpacked last, or nothing.
+priv fn latest() -> str needs { std.sys.Env, std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let best = ""
+    let when: i64 = 0
+    for dir in versions()? {
+        let at = std.sys.Fs.stat("$dir/files.txt")?.modified.ns
+        if at > when {
+            best = dir.clone()
+            when = at
+        }
+    }
+    best
+}
+
+/// Notes that the project in `root` uses the version in `store`.
+pub fn note(store: str, root: str) needs { std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let list = "$store/$PROJECTS"
+    if std.sys.Fs.exists(list)? && words(list)?.contains(root) { return }
+    let fd = std.sys.Fs.open(list, std.sys.OpenHow.Append)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, "$root\n")?
+}
+
+/// Removes the versions that no project uses, except the one called `keep`, and returns how many.
+/// If a project was moved or not found, it gets a new environment at its next command.
+pub fn tidy(keep: str) -> u64 needs { std.sys.Env, std.sys.Fs } fails { phlo.Stop, std.sys.IoError } {
+    let gone: u64 = 0
+    for dir in versions()? {
+        // The first builds kept no list, so nobody knows who uses those.
+        if dir == "${home()?}/$keep" || !std.sys.Fs.exists("$dir/$PROJECTS")? { continue }
+        let used = false
+        for root in words("$dir/$PROJECTS")? {
+            if root != "" && uses(root, dir) { used = true }
+        }
+        if used { continue }
+        std.sys.Fs.remove_tree(dir)?
+        gone += 1
+    }
+    gone
+}
+
+priv fn uses(root: str, dir: str) -> bool needs { std.sys.Fs } {
+    let python = std.sys.Fs.read_link("$root/.venv/bin/python") catch { _ => return false }
+    python.starts_with("$dir/")
+}
+
 /// Unpacks next to `dir` and renames, so that a half unpacked folder is never used.
-priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
+priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.tasks.Tasks } fails { phlo.Stop, std.sys.IoError } {
     let fresh = "$dir.${std.sys.Process.pid()}"
     std.sys.Fs.make_dir_all(fresh)?
     errdefer (std.sys.Fs.remove_tree(fresh) catch { _ => {} })
-    phlo.pack.unpack(from, p, fresh)?
+    let old = latest()?
+    phlo.pack.unpack(from, p, fresh, old)?
     std.sys.write_text("$fresh/files.txt", p.text)?
-    warm(fresh)?
+    std.sys.write_text("$fresh/$PROJECTS", "")?
+    warm(fresh, old)?
     std.sys.Fs.rename(fresh, dir) catch {
         // Another phlo was quicker.
         e => if std.sys.Fs.exists("$dir/files.txt")? { std.sys.Fs.remove_tree(fresh)? } else { fail e },
@@ -95,9 +157,9 @@ priv fn unpack(from: str, p: phlo.pack.Pack, dir: str) needs { std.sys.Fs, std.s
 }
 
 /// Gets the unpacked files ready to run. Without this phlo works too, but the first one is slow.
-priv fn warm(dir: str) needs { std.sys.Stdio, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
+priv fn warm(dir: str, old: str) needs { std.sys.Stdio, std.sys.Process } fails { phlo.Stop, std.sys.IoError } {
     let c = std.sys.command("$dir/python/bin/python3")
-    c.args = ["-I", "$dir/warm.py", dir.clone()]
+    c.args = ["-I", "$dir/warm.py", dir.clone(), old.clone()]
     let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Capture, stderr: .Inherit, own_group: false, reset_sigpipe: true }
     let child = std.sys.spawn_io(c, how)?
     let bar = phlo.progress.start("Getting it ready", 100)
