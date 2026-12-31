@@ -9,6 +9,7 @@ linux-x86_64 or macos-arm64. OUT gets:
     site/         the project's packages, without what a puddle never runs
     project/      what phlo downloads into a project's .phlo folder
     bin/          uv, for a machine that has none
+    activate/     what a shell reads to use a project's .venv, with @VENV@ for its path
     programs/     programs that go into a project's .venv/bin, such as ruff
     licenses/     licenses of what is not in site/ or python/
     warm.py       runs once after unpacking
@@ -208,6 +209,17 @@ def packages(project: Path, target: Target, out: Path) -> None:
         shutil.copytree(licenses, out / "licenses/uv")
 
 
+def activation(project: Path, out: Path) -> None:
+    """The scripts that uv puts into an environment, for bash, zsh, fish and other shells."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = Path(folder).resolve() / ".venv"
+        uv("venv", "--quiet", "--no-project", "--python", project / ".venv/bin/python", env)
+        out.mkdir()
+        for path in (env / "bin").glob("activate*"):
+            if path.suffix != ".bat":
+                (out / path.name).write_text(path.read_text().replace(str(env), "@VENV@"))
+
+
 ENGINE = """
 import sys
 from pathlib import Path
@@ -253,6 +265,7 @@ def main(project: Path, target: Target, out: Path) -> None:
         if not re.fullmatch(r"python3?(\.\d+)?", path.name):
             path.unlink()
     packages(project, target, out)
+    activation(project, out / "activate")
     scripts = console_scripts(out / "site")
     drop(out / "site", UNUSED)
     engines(project, target, out / "project")
