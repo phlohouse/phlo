@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Any
@@ -12,6 +13,8 @@ import httpx
 from phlo.capabilities.model_providers import ModelEndpoint, ModelUnavailable
 
 _SAID = 300
+# How Claude and OpenAI say that the account may not spend more. The status differs.
+_SPENT = re.compile(r"usage limits|credit balance|exceeded your current quota", re.IGNORECASE)
 
 
 class RefusedByServerError(ModelUnavailable):
@@ -47,7 +50,9 @@ def _reason(body: bytes, endpoint: ModelEndpoint) -> str:
 def refusal(status: int, body: bytes, endpoint: ModelEndpoint) -> RefusedByServerError:
     """An answer other than 200, in words."""
     said = _reason(body, endpoint)
-    if status in (401, 403):
+    if _SPENT.search(said):
+        plain = "The account that pays for the model has reached its limit, or has no credit left."
+    elif status in (401, 403):
         plain = "The model's server did not accept the key."
     elif status == 404:
         plain = "The model's server does not have that model, or its address is not right."

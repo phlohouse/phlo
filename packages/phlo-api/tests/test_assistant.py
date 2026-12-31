@@ -8,7 +8,7 @@ import sys
 import time
 from collections import OrderedDict
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -72,7 +72,7 @@ SALES = KnownTable(
 )
 ORDERS = KnownTable("silver.orders", {"id": "BIGINT", "city": "VARCHAR"})
 # What a model says, what it looks up, or both.
-Reply = str | tuple[ToolCall, ...] | ModelTurn | Exception
+Reply = str | tuple[ToolCall, ...] | ModelTurn | ModelAnswer | Exception
 
 
 @dataclass
@@ -94,13 +94,17 @@ class Model:
     async def ask(
         self, endpoint: ModelEndpoint, question: ModelQuestion, on_text: OnWords
     ) -> ModelAnswer:
-        self.asked.append(question)
+        # The caller goes on writing in its list of turns.
+        self.asked.append(replace(question, turns=list(question.turns)))
         self.went.append((endpoint.address, endpoint.key))
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
         if isinstance(reply, tuple):
             return ModelAnswer(ModelTurn("model", "", reply), read=10, wrote=1)
+        if isinstance(reply, ModelAnswer):
+            await on_text(reply.turn.text)
+            return reply
         if isinstance(reply, ModelTurn):
             # Models often start with an empty line or two.
             for piece in ("\n", reply.text):
@@ -1077,6 +1081,56 @@ def test_the_chat_stops_looking_in_the_end(ask: Callable[..., Any]) -> None:
     found = ask(chat.answer, model, _lakehouse(), text="What is it?")
     assert found["said"] == "I could not find it."
     assert [item.no_more_calls for item in model.asked] == [False] * 15 + [True]
+
+
+def _cut_off(text: str = "") -> ModelAnswer:
+    """An answer that ran out of room, with the half call that the provider keeps of it."""
+    kept = [{"type": "tool_use", "id": "c9", "name": "offer_edit", "input": {}}]
+    return ModelAnswer(ModelTurn("model", text, kept=kept), read=10, wrote=8000, cut_off=True)
+
+
+def test_an_answer_that_gets_too_long_comes_in_smaller_pieces(
+    ask: Callable[..., Any], shop: Looks
+) -> None:
+    model = Model(
+        [
+            _cut_off("Now I write all three."),
+            _edit("reports/daily.md", "", "# Daily"),
+            _edit("reports/weekly.md", "", "# Weekly"),
+            "Two new reports.",
+        ]
+    )
+    found = ask(chat.answer, model, shop, text="Be bold.", may=Abilities(code=True, here=True))
+    assert (found["said"], len(found["offers"])) == ("Two new reports.", 2)
+    # What broke off is no remark among the look-ups, and half a call never goes back.
+    assert [step["kind"] for step in found["steps"]] == ["offer", "offer"]
+    [_, words, again] = model.asked[1].turns
+    assert (words.text, words.kept) == ("Now I write all three.", None)
+    assert "smaller pieces" in again.text
+    # The model hears the same conversation each time, or its thoughts do not count any more.
+    assert list(model.asked[-1].turns[:3]) == list(model.asked[1].turns)
+    # Its thoughts count too, so there is room for them beside a few files.
+    assert {question.longest for question in model.asked} == {64_000}
+
+
+def test_an_answer_that_stays_too_long_says_so(ask: Callable[..., Any]) -> None:
+    with pytest.raises(ModelUnavailable, match="too long.*Ask for less at once"):
+        ask(chat.answer, Model([_cut_off()] * 3), _lakehouse(), text="Be bold.")
+    found = ask(chat.answer, Model([_cut_off("One, two")] * 3), _lakehouse(), text="Count.")
+    assert found["said"].startswith("One, two\n\nThe answer breaks off here")
+
+
+def test_a_model_that_stops_without_an_answer_is_asked_once_more(ask: Callable[..., Any]) -> None:
+    look = (ToolCall("c1", "look_at_table", {"table": "daily_sales"}),)
+    model = Model([look, "", "It has one row for each city."])
+    found = ask(chat.answer, model, _lakehouse(), text="What is it?")
+    assert found["said"] == "It has one row for each city."
+    # An empty turn is refused by some servers.
+    assert [turn.who for turn in model.asked[-1].turns] == ["person", "model", "tool", "person"]
+    with pytest.raises(ModelUnavailable, match="stopped without an answer"):
+        ask(chat.answer, Model([look, "", ""]), _lakehouse(), text="What is it?")
+    with pytest.raises(ModelUnavailable, match="as much as it may"):
+        ask(chat.answer, Model([*[look] * 15, ""]), _lakehouse(), text="What is it?")
 
 
 def test_a_table_is_known_by_the_name_that_runs_use(ask: Callable[..., Any]) -> None:

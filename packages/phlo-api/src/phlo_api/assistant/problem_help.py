@@ -156,9 +156,10 @@ async def _by_looking(
     for round_ in range(_MOST_ROUNDS):
         last = round_ == _MOST_ROUNDS - 1
         answered = (
-            await asking.ask(task, turns, chat=True, tools=[says] if last else [*tools, says])
+            await asking.ask_in_pieces(task, turns, tools=[says] if last else [*tools, says])
         ).turn
-        turns.append(answered)
+        if answered.text.strip() or answered.calls:
+            turns.append(answered)
         answer: dict[str, Any] | None = None
         for call in answered.calls:
             if call.name == says.name:
