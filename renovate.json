@@ -117,6 +117,12 @@
       "description": "requires-python says which Python versions phlo supports. An update would replace the whole range with the newest version.",
       "matchDepTypes": ["requires-python"],
       "enabled": false
+    },
+    {
+      "description": "s3fs brings aiobotocore, which takes one narrow range of botocore. A newer range does not install beside it; raise it by hand when aiobotocore does.",
+      "matchPackageNames": ["botocore"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
     }
   ]
 }
