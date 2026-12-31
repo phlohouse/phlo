@@ -216,7 +216,7 @@ const written = (more = {}) =>
     },
   })
 
-const anId = expect.stringMatching(/^[0-9a-f]{32}$/)
+const someId = expect.stringMatching(/^[0-9a-f]{32}$/)
 
 describe('SQL from plain words', () => {
   it('writes it in the editor, says from what, and undoes it', async () => {
@@ -232,7 +232,7 @@ describe('SQL from plain words', () => {
     expect(api.askAssistant).toHaveBeenCalledWith({
       data: {
         env: 'prod',
-        ask: { id: anId, kind: 'sql', text: 'cities', sql: 'select 1' },
+        ask: { id: someId, kind: 'sql', text: 'cities', sql: 'select 1' },
       },
     })
     expect(sql()).toBe('select city from sales')
@@ -247,7 +247,7 @@ describe('SQL from plain words', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fix it' }))
     expect(await screen.findByText(/no table sales/)).toBeTruthy()
     expect(api.askAssistant.mock.calls[0][0].data.ask).toEqual({
-      id: anId,
+      id: someId,
       kind: 'fix',
       sql: 'select cty',
       error: 'no column cty',
@@ -614,7 +614,7 @@ describe('the chat', () => {
       screen.getByRole('link', { name: 'Open in Query' }).getAttribute('href'),
     ).toBe('/query?env=prod&sql=select+1')
     expect(api.askAssistant.mock.calls[0][0].data.ask).toEqual({
-      id: anId,
+      id: someId,
       kind: 'chat',
       text: 'Who uses it?',
       chat: undefined,
@@ -1525,7 +1525,7 @@ describe('the chat', () => {
           data: {
             env: 'prod',
             ask: {
-              id: anId,
+              id: someId,
               kind: 'chat',
               chat: 'c1',
               after: { ask: 'q1', number: 0 },
