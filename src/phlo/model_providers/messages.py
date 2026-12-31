@@ -145,6 +145,12 @@ class Messages:
                 wrote = usage.get("output_tokens", wrote)
                 # Pages from the web are read after it started, so they only count here.
                 read = max(read or 0, _read(usage))
+        if stopped is None:
+            raise ModelUnavailable("The connection to the model broke off.")
+        if stopped == "model_context_window_exceeded":
+            raise ModelUnavailable(
+                "This is more than the model can read at once. Start a new chat, or ask for less."
+            )
         if stopped == "refusal":
             raise ModelUnavailable("The model does not want to answer this.")
         if stopped == "schema_enforcement_failed":

@@ -95,6 +95,12 @@ _GO_ON = (
     "When they said no, offer what they want instead."
 )
 
+_NOTHING_YET = (
+    "(You stopped without an answer, and the person sees nothing yet. Go on: offer what you "
+    "planned, or say what you found.)"
+)
+_BROKE_OFF = "The answer breaks off here, because it got too long. Ask for the rest of it."
+
 _NAME = answer_shape(table={"type": "string", "description": "schema.table"})
 _TOOLS = (
     ModelTool(
@@ -458,12 +464,12 @@ async def answer(asking: Asking) -> dict[str, Any]:
     # How much was looked up when the model last said something.
     looked = 0
     rounds = _MOST_ROUNDS_ALONE if asking.approved_ahead else _MOST_ROUNDS
+    reminded = False
     for round_ in range(rounds):
         before = asking.said
-        answered = await asking.ask(
+        answered = await asking.ask_in_pieces(
             task,
             turns,
-            chat=True,
             tools=talk.tools,
             no_more_calls=round_ == rounds - 1,
             aloud=True,
@@ -476,9 +482,18 @@ async def answer(asking: Asking) -> dict[str, Any]:
             looked = len(talk.steps)
         if not answered.turn.calls:
             went = await talk.project.do_written()
-            if went is None or round_ == rounds - 1:
+            if round_ == rounds - 1:
                 break
-            turns += [answered.turn, ModelTurn("person", f"({went})\n\n{_GO_ON}")]
+            if went is not None:
+                hears = f"({went})\n\n{_GO_ON}"
+            elif not (reminded or answered.cut_off or _has_something(talk)):
+                # Models sometimes stop after a look-up as if they had answered.
+                hears, reminded = _NOTHING_YET, True
+            else:
+                break
+            if answered.turn.text.strip():
+                turns.append(answered.turn)
+            turns.append(ModelTurn("person", hears))
             await asking.doing("Thinking")
             continue
         turns.append(answered.turn)
@@ -487,11 +502,31 @@ async def answer(asking: Asking) -> dict[str, Any]:
         await asking.doing("Thinking")
     asking.said = await _without_sql(talk, asking.said)
     await talk.project.acting.hand_over()
-    if not (asking.said or talk.queries or talk.project.offers or talk.pages.found):
-        raise ModelUnavailable(
-            "The model had no answer. Ask it in other words, or try a larger one."
-        )
+    if not _has_something(talk):
+        raise ModelUnavailable(_why_nothing(answered.cut_off, last=round_ == rounds - 1))
+    if answered.cut_off:
+        asking.said = f"{asking.said}\n\n{_BROKE_OFF}".strip()
     return talk.result()
+
+
+def _has_something(talk: Talk) -> bool:
+    """Whether the page has anything to show for the question."""
+    return bool(talk.asking.said.strip() or talk.queries or talk.project.offers or talk.pages.found)
+
+
+def _why_nothing(cut_off: bool, *, last: bool) -> str:
+    """Why there is no answer, and what helps."""
+    if cut_off:
+        return (
+            "The answer got too long for the model to write, also in smaller pieces. "
+            "Ask for less at once, such as one file."
+        )
+    if last:
+        return (
+            "The model looked up as much as it may for one answer, and had none by then. "
+            "Ask for a smaller part of it."
+        )
+    return "The model stopped without an answer, also when it was asked again. Try it once more."
 
 
 async def _without_sql(talk: Talk, said: str) -> str:
