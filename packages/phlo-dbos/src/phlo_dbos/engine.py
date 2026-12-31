@@ -825,7 +825,7 @@ def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tupl
             result["state"] = handle.get_result(polling_interval_sec=RESULT_POLL_SECONDS)
         except BaseException as error:  # reason: reported as the launch's error
             result["error"] = error
-        ended.set()
+        session.calls.end(ended)
 
     DBOS(config=config)
     try:
@@ -838,8 +838,7 @@ def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tupl
         else:
             handle = DBOS.retrieve_workflow(session.launch_id)
         threading.Thread(target=follow, args=(handle,), daemon=True).start()
-        while not ended.wait(0.2):
-            _stop_if_asked(session, requested)
+        session.calls.watch(ended, lambda: _stop_if_asked(session, requested), every=0.2)
     finally:
         DBOS.destroy()
     if "error" in result:

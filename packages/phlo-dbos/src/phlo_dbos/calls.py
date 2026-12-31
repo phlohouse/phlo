@@ -19,6 +19,8 @@ from typing import Any
 from phlo.exceptions import redact_sensitive_text
 
 GRACE_SECONDS = 10.0
+# How long a failure waits for the launch to say whether a stop signal came.
+VERDICT_SECONDS = 2.0
 
 
 # Colour codes in the output of a tool, such as dbt's, that became an error message.
@@ -78,8 +80,12 @@ class _CallThread(threading.Thread):
     """A thread running project code, and why it was stopped, if it was."""
 
     stopped_because: StepFailed | None = None
-    # Whether the launch around the call is ending.
-    ending: Callable[[], bool] = staticmethod(lambda: False)
+    # Whether the call failed by itself, which leaves nothing to interrupt.
+    failed = False
+
+    def __init__(self, calls: Calls | None = None, **options: Any) -> None:
+        super().__init__(**options)
+        self.calls = calls
 
 
 def stoppable(work: Callable[[], Any]) -> Any:
@@ -94,8 +100,10 @@ def stoppable(work: Callable[[], Any]) -> Any:
     except Interrupted:
         raise _why_stopped(thread) from None
     except Exception:
-        if isinstance(thread, _CallThread) and thread.ending():
-            raise _why_stopped(thread) from None
+        if isinstance(thread, _CallThread) and thread.calls is not None:
+            thread.failed = True
+            if thread.calls.ended_by_signal():
+                raise _why_stopped(thread) from None
         raise
 
 
@@ -105,7 +113,7 @@ def _why_stopped(thread: threading.Thread) -> StepFailed:
 
 def _interrupt(thread: _CallThread, reason: StepFailed) -> None:
     thread.stopped_because = reason
-    if thread.ident is None or not thread.is_alive():
+    if thread.ident is None or not thread.is_alive() or thread.failed:
         return
     ident = ctypes.c_ulong(thread.ident)
     hit = ctypes.pythonapi.PyThreadState_SetAsyncExc(ident, ctypes.py_object(Interrupted))
@@ -149,6 +157,9 @@ class Calls:
         self._signals = signals
         self._running: set[_CallThread] = set()
         self._guard = threading.Lock()
+        self._asking: list[threading.Event] = []
+        self._watched = False
+        self._news = threading.Event()
         self.stopping = threading.Event()
 
     def ending(self) -> bool:
@@ -158,6 +169,54 @@ class Calls:
         that dies of it fails its call before the launch gets round to stopping.
         """
         return self.stopping.is_set() or bool(self._signals)
+
+    def ended_by_signal(self) -> bool:
+        """Whether a call that just failed did so while the launch was ending.
+
+        Python handles signals in the main thread only, and on a busy machine a tool
+        can die and its call fail before that thread gets to run. So the call waits
+        until the main thread has looked, see :meth:`watch`.
+        """
+        if self.ending():
+            return True
+        looked = threading.Event()
+        with self._guard:
+            if not self._watched:
+                return self.ending()
+            self._asking.append(looked)
+        self._news.set()
+        looked.wait(VERDICT_SECONDS)
+        return self.ending()
+
+    def watch(self, ended: threading.Event, look: Callable[[], None], *, every: float) -> None:
+        """Until ``ended``, call ``look`` every so often and tell failed calls to go on.
+
+        Runs in the thread that handles signals: once it is here, a signal that came
+        before a call failed has been noted. Set ``ended`` through :meth:`end`.
+        """
+        with self._guard:
+            self._watched = True
+        try:
+            while not ended.is_set():
+                self._news.wait(every)
+                self._news.clear()
+                self._answer()
+                look()
+        finally:
+            with self._guard:
+                self._watched = False
+            self._answer()
+
+    def end(self, ended: threading.Event) -> None:
+        """Set ``ended`` and let :meth:`watch` see it at once."""
+        ended.set()
+        self._news.set()
+
+    def _answer(self) -> None:
+        with self._guard:
+            asking, self._asking = self._asking, []
+        for looked in asking:
+            looked.set()
 
     def park(self) -> None:
         """Wait for the process to exit, once the launch is stopping.
@@ -182,8 +241,7 @@ class Calls:
             except Interrupted:  # the interrupt landed just after the call ended
                 pass
 
-        thread = _CallThread(target=target, name=name, daemon=True)
-        thread.ending = self.ending
+        thread = _CallThread(self, target=target, name=name, daemon=True)
         with self._guard:
             stopping = self.ending()
             if not stopping:
@@ -224,6 +282,7 @@ class Calls:
         with self._guard:
             self.stopping.set()
             running = list(self._running)
+        self._answer()
         for thread in running:
             _interrupt(thread, LaunchStopped("its launch was stopped"))
         deadline = time.monotonic() + GRACE_SECONDS
