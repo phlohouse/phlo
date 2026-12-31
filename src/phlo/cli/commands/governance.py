@@ -18,6 +18,7 @@ from typing import Any
 
 import click
 
+from phlo.application.discovery import discover_capabilities
 from phlo.governance.surface import build_governance_surface
 
 
@@ -116,6 +117,8 @@ def _load_modules(modules: tuple[str, ...]) -> None:
         from phlo.orchestrators.pipelines import import_project_pipelines
 
         import_project_pipelines()
+        # Which asset writes a table, and who owns it, comes from the installed packages.
+        discover_capabilities()
         return
     from phlo.flow import clear_flow_declarations
 

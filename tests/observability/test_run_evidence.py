@@ -258,12 +258,14 @@ def test_report_round_trips_canonical_resource_identities_without_display_infere
                 target_resource_ref=resource_ref,
             ),
         ),
-        quality_result=RunQualityResult(
-            project_id="project",
-            run_id="run",
-            quality_result_id="quality",
-            check_id="display-only-check",
-            resource_ref=quality_ref,
+        quality_results=(
+            RunQualityResult(
+                project_id="project",
+                run_id="run",
+                quality_result_id="quality",
+                check_id="display-only-check",
+                resource_ref=quality_ref,
+            ),
         ),
         catalog_change=RunCatalogChange(
             project_id="project",
@@ -685,8 +687,9 @@ def test_append_event_rejects_cross_boundary_optional_objects_before_mutation(
         if boundary == "project"
         else replace(value, run_id=replacement)
     )
+    several = {"lineage_edge": "lineage_edges", "quality_result": "quality_results"}
     kwargs = (
-        {"lineage_edges": (invalid,)} if object_name == "lineage_edge" else {object_name: invalid}
+        {several[object_name]: (invalid,)} if object_name in several else {object_name: invalid}
     )
 
     with pytest.raises(ValueError, match="project/run boundaries"):
@@ -716,7 +719,10 @@ def test_append_event_rejects_cross_attempt_optional_objects_before_mutation(
     invalid = replace(objects[object_name], attempt=2)
 
     with pytest.raises(ValueError, match="attempt boundaries"):
-        store.append_event(event, **{object_name: invalid})
+        if object_name == "quality_result":
+            store.append_event(event, quality_results=(invalid,))
+        else:
+            store.append_event(event, **{object_name: invalid})
 
     assert store.get_run("project", "run") is None
     assert store.count_events("project", "run") == 0
@@ -740,7 +746,7 @@ def test_append_event_preflights_the_entire_bundle_before_valid_prefix_mutation(
             event,
             run=run,
             stage=stage,
-            quality_result=quality,
+            quality_results=(quality,),
             lineage_edges=(valid_edge, invalid_edge),
         )
 
@@ -778,7 +784,7 @@ def test_append_event_rejects_conflicting_stage_identities_before_mutation(
         event = replace(event, stage_id=None)
 
     with pytest.raises(ValueError, match="conflicting stage identities"):
-        store.append_event(event, stage=stage, quality_result=quality)
+        store.append_event(event, stage=stage, quality_results=(quality,))
 
     assert store.get_run("project", "run") is None
     assert store.count_events("project", "run") == 0
@@ -801,7 +807,7 @@ def test_append_event_rejects_existing_stage_from_another_attempt_before_mutatio
         store.append_event(
             event,
             run=PipelineRun(project_id="project", run_id="run", attempt=2),
-            quality_result=quality,
+            quality_results=(quality,),
         )
 
     assert store.count_events("project", "run") == 0
@@ -1600,6 +1606,44 @@ def test_core_sink_records_all_correlated_lifecycle_families() -> None:
 
     assert store.count_events("project", "run") == 5
     assert store.get_run("project", "run")["evidence_completeness"] == "incomplete"
+
+
+def test_the_tests_of_a_build_are_recorded_for_the_model_they_look_at() -> None:
+    """One event covers every model that dbt or phlo-transform built."""
+    store = SQLiteRunEvidenceStore(":memory:")
+    provider = CoreRunEvidenceHookProvider(store)
+    event = TransformEvent(
+        event_type="transform.end",
+        event_id="end",
+        tool="dbt",
+        status="failure",
+        metrics={
+            "quality_checks": {
+                "orders": [
+                    {"check_name": "unique_id", "passed": True, "severity": None},
+                    {"check_name": "total", "passed": False, "severity": "warn"},
+                    {"check_name": "total", "passed": False, "severity": "error"},
+                    {"check_name": "total", "passed": True, "severity": None},
+                ],
+                "customers": [{"check_name": "city", "passed": False, "severity": "warn"}],
+            }
+        },
+        correlation=HookCorrelation(project_id="project", run_id="run"),
+    )
+
+    provider._handle_event(event)
+    provider._handle_event(event)
+
+    (stage,) = store.list_stages("project", "run")
+    found = store.list_quality_results("project", "run", attempt=1)
+    assert {row["stage_id"] for row in found} == {stage["stage_id"]}
+    assert sorted(
+        (row["asset"], row["check_id"], row["passed"], row["blocking"]) for row in found
+    ) == [
+        ("customers", "city", False, False),
+        ("orders", "total", False, True),
+        ("orders", "unique_id", True, False),
+    ]
 
 
 def test_standard_emitter_reconstructs_same_event_identity_for_retry() -> None:

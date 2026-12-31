@@ -19,8 +19,10 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Collection, Mapping
+from dataclasses import replace
 from typing import Any
 
+from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.runtime import configured_project_id
 from phlo.config.env import resolve_project_root
 from phlo.data_product.evidence import EvidenceRecord
@@ -30,6 +32,7 @@ from phlo.data_product.models import (
     TransitionOutcome,
     TransitionRequest,
     TransitionStatus,
+    candidate_product_id,
     data_product_table_id,
     is_candidate_product_id,
 )
@@ -149,8 +152,8 @@ class GovernanceSurfaceEvidenceSource:
         self._surface = surface
 
     def table(self, table_id: str) -> GovernedTable | None:
-        """Return the governed surface row for one table key, or None."""
-        return self._surface.tables.get(table_id)
+        """Return the governed row of one table, by its name or its asset's, or None."""
+        return self._surface.find(table_id)
 
     def evidence(self, subject: str, kinds: Collection[str]) -> tuple[EvidenceRecord, ...]:
         if EVIDENCE_KIND_QUALITY in kinds:
@@ -272,34 +275,45 @@ def latest_quality_evidence(
 ) -> tuple[EvidenceRecord, ...]:
     """Say whether the checks of a table's latest run passed.
 
-    ``store`` is a run evidence store. A check that only warns does not count
-    against the table. A latest run without checks gives no evidence, so a
-    load that failed before its checks cannot lean on an older run's result.
+    ``store`` is a run evidence store, and ``subject`` a table or the key of the
+    asset that writes it. A check that only warns does not count against the
+    table. A latest run without checks gives no evidence, so a load that failed
+    before its checks cannot lean on an older run's result. A table that several
+    assets write needs checks from the latest run of each.
     """
-    latest = store.latest_run_of_asset(project_id, subject)
+    records = [
+        _latest_quality(store, project_id, subject, names, source=source)
+        for names in get_capability_registry().table_writers().filed_under(subject)
+    ]
+    found = tuple(record for record in records if record is not None)
+    return found if len(found) == len(records) else ()
+
+
+def _latest_quality(
+    store: Any, project_id: str, subject: str, names: tuple[str, ...], *, source: str
+) -> EvidenceRecord | None:
+    latest = store.latest_run_of_table(project_id, names)
     if latest is None:
-        return ()
+        return None
     run_id, attempt = latest
     results = [
         item
         for item in store.list_quality_results(project_id, run_id, attempt=attempt)
-        if item["asset"] == subject
+        if item["asset"] in names
     ]
     if not results:
-        return ()
-    return (
-        EvidenceRecord(
-            kind=EVIDENCE_KIND_QUALITY,
-            subject=subject,
-            payload={
-                "passed": all(item["passed"] or not _can_stop_a_load(item) for item in results),
-                "checks": len(results),
-                "project_id": project_id,
-                "run_id": run_id,
-                "attempt": attempt,
-            },
-            source=source,
-        ),
+        return None
+    return EvidenceRecord(
+        kind=EVIDENCE_KIND_QUALITY,
+        subject=subject,
+        payload={
+            "passed": all(item["passed"] or not _can_stop_a_load(item) for item in results),
+            "checks": len(results),
+            "project_id": project_id,
+            "run_id": run_id,
+            "attempt": attempt,
+        },
+        source=source,
     )
 
 
@@ -370,23 +384,39 @@ class DataProductAuthority:
         return self._surface
 
     def governed_table(self, table_id: str) -> GovernedTable | None:
-        """Return the governed surface row for one table key, or None."""
-        return self._surface.tables.get(table_id)
+        """Return the governed row of one table, by its name or its asset's, or None."""
+        return self._surface.find(table_id)
+
+    def canonical_id(self, product_id: str) -> str:
+        """Return the ID under the name that the project's code declares the table with.
+
+        The code may name the table or the asset that writes it, and so may whoever
+        asks. Both have to reach the same record.
+        """
+        table = self.governed_table(data_product_table_id(product_id))
+        if table is None:
+            return product_id
+        return (
+            candidate_product_id(table.table)
+            if is_candidate_product_id(product_id)
+            else table.table
+        )
 
     def record(self, product_id: str) -> DataProductStateRecord | None:
         """Return the durable record for one canonical product ID."""
-        return self._service.record(product_id)
+        return self._service.record(self.canonical_id(product_id))
 
     def readiness(self, product_id: str, action: str | None = None) -> PolicyVerdict:
         """Evaluate the project policy for one data product's transition."""
-        return self._service.readiness(product_id, action)
+        return self._service.readiness(self.canonical_id(product_id), action)
 
     def allowed_transitions(self, product_id: str) -> tuple[str, ...]:
         """Return the state-machine actions available from the current state."""
-        return self._service.allowed_transitions(product_id)
+        return self._service.allowed_transitions(self.canonical_id(product_id))
 
     def transition(self, request: TransitionRequest) -> TransitionOutcome:
         """Apply one authorized compare-and-set transition through core."""
+        request = replace(request, resource_id=self.canonical_id(request.resource_id))
         outcome = self._service.transition(request)
         if request.action in {"publish", "retire"} and outcome.status is TransitionStatus.COMMITTED:
             correlation = get_bound_correlation_context()
@@ -442,6 +472,7 @@ class DataProductAuthority:
         render its controls and readiness. Field order is stable and the
         readiness reasons keep the evaluator's deterministic order.
         """
+        product_id = self.canonical_id(product_id)
         is_candidate = is_candidate_product_id(product_id)
         table_id = data_product_table_id(product_id)
         record = self._service.record(product_id)

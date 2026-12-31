@@ -205,7 +205,7 @@ def _view(
                     "This table is not in this environment, or you may not see it."
                     if member not in visible
                     else None
-                    if member in authority.surface.tables
+                    if authority.governed_table(member) is not None
                     else "It does not say yet what it promises and who may read it."
                 ),
             )

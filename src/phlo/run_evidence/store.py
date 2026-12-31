@@ -17,7 +17,7 @@ import sqlite3
 import threading
 import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Collection, Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
@@ -405,7 +405,7 @@ class _SqlRunEvidenceStore:
         *,
         run: PipelineRun | None = None,
         stage: RunStage | None = None,
-        quality_result: RunQualityResult | None = None,
+        quality_results: tuple[RunQualityResult, ...] = (),
         lineage_edges: tuple[RunLineageEdge, ...] = (),
         resources: tuple[RunResource, ...] = (),
         catalog_change: RunCatalogChange | None = None,
@@ -416,7 +416,7 @@ class _SqlRunEvidenceStore:
             event,
             run=run,
             stage=stage,
-            quality_result=quality_result,
+            quality_results=quality_results,
             lineage_edges=lineage_edges,
             resources=resources,
             catalog_change=catalog_change,
@@ -432,14 +432,14 @@ class _SqlRunEvidenceStore:
             # Check references before creating a placeholder parent, then
             # repeat after locking so a concurrent stage write cannot slip
             # between the read and the event insert.
-            self._validate_event_stage_references(cursor, event, stage, quality_result)
+            self._validate_event_stage_references(cursor, event, stage, quality_results)
 
             # Establish a lockable parent without applying provider-derived
             # replay metadata. A concurrent delivery may otherwise both see
             # no event and update the parent before one loses the event race.
             self._ensure_event_parent(cursor, event, run)
             self._lock_run(cursor, event.project_id, event.run_id)
-            self._validate_event_stage_references(cursor, event, stage, quality_result)
+            self._validate_event_stage_references(cursor, event, stage, quality_results)
             # The parent lock makes this re-check linearizable with every
             # writer that follows the same parent-locking protocol.
             existing = self._event_identity(cursor, event)
@@ -453,7 +453,7 @@ class _SqlRunEvidenceStore:
                     self._upsert_run(cursor, run)
                 if stage is not None:
                     self._insert_stage(cursor, stage)
-                if quality_result is not None:
+                for quality_result in quality_results:
                     self._insert_quality(cursor, quality_result)
                 for edge in lineage_edges:
                     self._insert_lineage(cursor, edge)
@@ -471,7 +471,7 @@ class _SqlRunEvidenceStore:
         *,
         run: PipelineRun | None,
         stage: RunStage | None,
-        quality_result: RunQualityResult | None,
+        quality_results: tuple[RunQualityResult, ...],
         lineage_edges: tuple[RunLineageEdge, ...],
         resources: tuple[RunResource, ...],
         catalog_change: RunCatalogChange | None,
@@ -509,18 +509,19 @@ class _SqlRunEvidenceStore:
             object_id=stage.stage_id if stage is not None else None,
             attempt=stage.attempt if stage is not None else None,
         )
-        validate_object(
-            "quality_result",
-            quality_result,
-            object_id=quality_result.quality_result_id if quality_result is not None else None,
-            attempt=quality_result.attempt if quality_result is not None else None,
-        )
+        for quality_result in quality_results:
+            validate_object(
+                "quality_result",
+                quality_result,
+                object_id=quality_result.quality_result_id,
+                attempt=quality_result.attempt,
+            )
         stage_ids = {
             stage_id
             for stage_id in (
                 event.stage_id,
                 stage.stage_id if stage is not None else None,
-                quality_result.stage_id if quality_result is not None else None,
+                *(quality_result.stage_id for quality_result in quality_results),
             )
             if stage_id is not None
         }
@@ -1034,21 +1035,34 @@ class _SqlRunEvidenceStore:
         """
         return self._list_attempt_records("run_quality_result", project_id, run_id, attempt=attempt)
 
-    def latest_run_of_asset(self, project_id: str, asset: str) -> tuple[str, int] | None:
-        """Return the run and attempt that last loaded, built or checked an asset."""
+    def latest_run_of_table(
+        self, project_id: str, names: Collection[str]
+    ) -> tuple[str, int] | None:
+        """Return the run and attempt that last loaded, built or checked a table.
+
+        ``names`` are all the names that runs may have filed it under: the key of
+        the asset that writes it, and the table itself.
+        """
         mark = self.placeholder
+        listed = ", ".join([mark] * len(names))
+        work = " UNION ".join(
+            f"SELECT run_id, attempt FROM {self._table(table)} "
+            f"WHERE project_id = {mark} AND {column} IN ({listed})"
+            for table, column in (
+                ("run_stage", "asset"),
+                ("run_quality_result", "asset"),
+                # A run that builds several models has one stage, which names none of them.
+                ("run_resource", "role = 'output' AND table_name"),
+            )
+        )
         with self._read_transaction() as (_, cursor):
             cursor.execute(
-                "SELECT work.run_id, work.attempt FROM ("
-                f"SELECT run_id, attempt FROM {self._table('run_stage')} "
-                f"WHERE project_id = {mark} AND asset = {mark} UNION "
-                f"SELECT run_id, attempt FROM {self._table('run_quality_result')} "
-                f"WHERE project_id = {mark} AND asset = {mark}) AS work "
+                f"SELECT work.run_id, work.attempt FROM ({work}) AS work "
                 f"JOIN {self._table('pipeline_run')} AS run "
                 f"ON run.run_id = work.run_id AND run.project_id = {mark} "
                 "ORDER BY COALESCE(run.started_at, run.created_at) DESC, work.attempt DESC, "
                 "work.run_id DESC LIMIT 1",
-                (project_id, asset, project_id, asset, project_id),
+                (*(value for _ in range(3) for value in (project_id, *names)), project_id),
             )
             row = cursor.fetchone()
         return (str(row[0]), int(row[1])) if row else None
@@ -1390,13 +1404,13 @@ class _SqlRunEvidenceStore:
         cursor: Any,
         event: RunEvent,
         stage: RunStage | None,
-        quality_result: RunQualityResult | None,
+        quality_results: tuple[RunQualityResult, ...],
     ) -> None:
         for stage_id in {
             stage_id
             for stage_id in (
                 event.stage_id,
-                quality_result.stage_id if quality_result is not None else None,
+                *(quality_result.stage_id for quality_result in quality_results),
             )
             if stage_id is not None
         }:

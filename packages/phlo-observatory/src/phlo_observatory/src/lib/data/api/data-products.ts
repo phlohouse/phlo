@@ -52,6 +52,21 @@ const productSchema = z.object({
   sharing_reason: z.string(),
 })
 export type DataProduct = z.infer<typeof productSchema>
+
+/** How many of its tables are published. phlo publishes tables, one at a time. */
+export const publishedTables = ({ members }: Pick<DataProduct, 'members'>) =>
+  members.filter(
+    ({ canonical }) => canonical?.publication_state === 'published',
+  ).length
+
+/** A data product is published once every one of its tables is. */
+export const groupState = (product: Pick<DataProduct, 'members' | 'status'>) =>
+  product.status === 'archived'
+    ? 'Archived'
+    : product.members.length &&
+        publishedTables(product) === product.members.length
+      ? 'Published'
+      : 'Draft'
 export const productInputSchema = z
   .object({
     env: environmentSchema,

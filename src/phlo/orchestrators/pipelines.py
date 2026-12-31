@@ -69,7 +69,7 @@ def warn_unwatched_freshness(registry: CapabilityRegistry) -> None:
     """
     writers = registry.table_writers()
     for limit in registry.list("freshness_limit"):
-        if not writers.of(limit.table):
+        if not writers.named(limit.table):
             logger.warning(
                 "freshness_hours is not watched: no asset writes the table", table=limit.table
             )

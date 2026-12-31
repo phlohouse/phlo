@@ -192,10 +192,11 @@ def _authority(store_mode: str | None) -> DataProductAuthority:
     """Build the canonical authority, failing closed with guidance."""
     from phlo.orchestrators.pipelines import import_project_pipelines
 
-    # The state store and evidence sources come from installed packages, the
-    # governed tables from the project's pipelines.
-    discover_capabilities()
+    # The governed tables come from the project's pipelines, and the state store and
+    # evidence sources from installed packages. Those also list the assets that the
+    # pipelines declared with them, so they are asked last.
     import_project_pipelines(_project_root())
+    discover_capabilities()
     try:
         return build_data_product_authority(_project_root(), store_mode=store_mode)
     except Exception as exc:

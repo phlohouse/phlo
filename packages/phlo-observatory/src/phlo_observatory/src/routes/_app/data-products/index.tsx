@@ -3,7 +3,7 @@ import * as React from 'react'
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { PlusIcon } from 'lucide-react'
 import { z } from 'zod'
-import { getDataProducts } from '@/lib/data/api/data-products'
+import { getDataProducts, groupState } from '@/lib/data/api/data-products'
 import { NO_DOMAIN } from '@/lib/domains'
 import { day, useTimeZone } from '@/lib/time'
 import { counted, number, ownerName, tableName } from '@/lib/words'
@@ -59,7 +59,7 @@ const ofGroup = (group: DataProduct): Row => ({
   id: group.product_id,
   name: group.name,
   domain: group.domain ?? NO_DOMAIN,
-  state: group.status === 'archived' ? 'Archived' : 'Draft',
+  state: groupState(group),
   tables: group.member_table_ids,
   owner: group.owner,
   changed: group.updated_at,

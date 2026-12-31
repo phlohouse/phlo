@@ -285,8 +285,14 @@ def restore_capabilities():
         module._GLOBAL_REGISTRY._live = specs
 
 
+def _release_run_evidence_store(store: object) -> None:
+    """Close the store, and forget it where the process keeps it for its next reader."""
+    store.close()
+    sys.modules["phlo.run_evidence.store"]._open_shared_store.cache_clear()
+
+
 _SQLITE_TARGETS = {
-    "phlo.run_evidence.store": ("SQLiteRunEvidenceStore", lambda store: store.close()),
+    "phlo.run_evidence.store": ("SQLiteRunEvidenceStore", _release_run_evidence_store),
     "pyiceberg.catalog.sql": ("SqlCatalog", lambda catalog: catalog.engine.dispose()),
 }
 _ACTIVE_SQLITE_RESOURCES: list[tuple[object, object]] | None = None

@@ -2,7 +2,11 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { WhatItIs } from '@/components/assets/said'
-import { productQuery } from '@/lib/data/api/data-products'
+import {
+  groupState,
+  productQuery,
+  publishedTables,
+} from '@/lib/data/api/data-products'
 import { day, useTimeZone } from '@/lib/time'
 import { counted, number, sentence, tableName } from '@/lib/words'
 import { ActionButton } from '@/components/phlo/action-button'
@@ -109,9 +113,13 @@ export function ProductView({
       </PickHeader>
       <FactStrip
         items={[
-          ['State', archived ? 'Archived' : 'Draft'],
+          ['State', groupState(product)],
           ['Tables', number(members.length)],
           ['Ready to publish', `${number(ready)} of ${number(members.length)}`],
+          [
+            'Published',
+            `${number(publishedTables(product))} of ${number(members.length)}`,
+          ],
           ['Owner', product.owner],
         ]}
       />
@@ -129,6 +137,12 @@ export function ProductView({
           ))}
         </ul>
       </Block>
+      {groupState(product) === 'Draft' ? (
+        <Said className="px-3 py-2">
+          It is published once each of its tables is. Publish a table with{' '}
+          <code>phlo products transition</code>.
+        </Said>
+      ) : null}
       <Block title="About it">
         <Facts
           keyWidth={96}

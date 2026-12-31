@@ -25,7 +25,11 @@ from urllib.parse import quote
 
 from phlo.capabilities.interfaces import RefQueryCatalogManager, TabularQueryEngine
 from phlo.capabilities.refs import is_owned_ref, is_try_ref, is_wap_ref
-from phlo.capabilities.registry import assets_read_through, check_asset_key
+from phlo.capabilities.registry import (
+    assets_read_through,
+    check_asset_key,
+    get_capability_registry,
+)
 from phlo.capabilities.resolver import resolve_capability
 from phlo.capabilities.runtime import RuntimeContext, routing_from_context
 from phlo.capabilities.specs import AssetCheckSpec, CheckResult
@@ -64,7 +68,9 @@ def row_count_check(table: str, limits: Mapping[str, float]) -> AssetCheckSpec:
     unbound_key = table
 
     def check(runtime: RuntimeContext) -> CheckResult:
-        return _check(runtime, check_asset_key(unbound_key, table), table, limits)
+        # The name may be the asset's, and only its table can be counted.
+        counted = get_capability_registry().table_writers().table(table)
+        return _check(runtime, check_asset_key(unbound_key, table), counted, limits)
 
     said = " and ".join(
         f"{'warns' if level == 'warn' else 'fails'} above {limits[level]:.0%}"
