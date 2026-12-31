@@ -120,9 +120,11 @@ def test_json_has_nothing_else_on_standard_output() -> None:
         with show.working("Adding"):
             steps.step("Install its package")
             show.detail("$ uv sync")
+            show.done("Added.", {"Port": 1})
             echo_json({"added": 1})
 
-    assert json.loads(_run(body, "--json").stdout)["data"] == {"added": 1}
+    answer = json.loads(_run(body, "--json").stdout)
+    assert (answer["data"], answer["warnings"]) == ({"added": 1}, [])
 
 
 def test_a_table_leaves_out_an_empty_column_and_puts_numbers_at_the_right() -> None:

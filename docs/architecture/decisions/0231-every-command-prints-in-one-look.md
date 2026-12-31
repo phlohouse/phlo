@@ -17,7 +17,7 @@ Every command wrote its own lines, with its own symbols, colours and tables. `ph
 2. **Without a terminal nothing is redrawn.** In a log, a pipe or CI each step is one line, written when it ends.
 3. **How a command did its work is a detail.** Process ids, file modes and the output of other tools are shown with `--verbose`, or when the step fails.
 4. **One module writes all of it.** `phlo.cli.show` alone chooses symbols, colours and columns. A command says what is a result, a fact, a step or a table.
-5. **A rule of the linter makes sure of this.** `click.echo`, `click.secho` and rich's console are not allowed in commands. New commands get the look because there is no other way to print.
+5. **A rule of the linter makes sure of this.** `click.echo`, `click.secho`, `click.style` and rich's console are not allowed in commands. New commands get the look because there is no other way to print.
 6. **The look goes through a container.** On a lake, a command may do its work in a container. The one that the person typed passes the size and kind of its terminal on, so the output is the same.
 
 ## Consequences

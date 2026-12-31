@@ -18,7 +18,6 @@ tailing, time windows, and formatting options map directly to compose flags.
 
 import json
 import re
-import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -304,7 +303,7 @@ def _show_now(since: str | None, *, follow: bool, output_json: bool, color: bool
     if output_json:
         show.raw(json.dumps(view.to_dict(), default=str))
         return
-    style = click.style if color and sys.stdout.isatty() else plain
+    style = show.styled if color and show.at_a_terminal() else plain
     for line in render_view(view, style=style):
         show.raw(line)
     if not follow:
@@ -348,7 +347,7 @@ def _show_runs(
             "this directory is not a phlo project",
             details=["Run the command from the project folder (the one holding .phlo)."],
         )
-    style = click.style if color and sys.stdout.isatty() else plain
+    style = show.styled if color and show.at_a_terminal() else plain
     if show_diff and run_ref is None:
         raise click.UsageError("--diff compares one run; name it with --run.")
     if run_ref is None:

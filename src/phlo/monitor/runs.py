@@ -12,8 +12,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import click
-
+from phlo.cli import show
 from phlo.runs import journal
 from phlo.runs.interrupted import note_interrupted
 from phlo.runs.journal import RunSummary
@@ -76,7 +75,7 @@ class RunsSource:
 
         tree = build_run_tree(run_id, run_services.run_events(self.root, run_id))
         note_interrupted([tree])
-        return render_tree(tree, style=click.style, verbose=verbose)
+        return render_tree(tree, style=show.styled, verbose=verbose)
 
     def reason(self, run_id: str) -> str:
         """Why a failed run failed, in one line: its first cause, as ``phlo why`` finds it."""
@@ -101,4 +100,4 @@ class RunsSource:
         summary = journal.resolve_run(self.root, run_id)
         if summary is None:
             return [f"No run {run_id} in the journal."]
-        return render_answer(explain(self.root, summary, None), style=click.style)
+        return render_answer(explain(self.root, summary, None), style=show.styled)

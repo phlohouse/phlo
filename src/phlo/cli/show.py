@@ -149,6 +149,12 @@ def _json() -> bool:
     return bool(ctx is not None and ctx.meta.get("phlo_json"))
 
 
+def _has_a_document() -> bool:
+    """Whether the command writes a JSON document itself, which holds the result already."""
+    ctx = click.get_current_context(silent=True)
+    return bool(ctx is not None and ctx.meta.get("phlo_json_native"))
+
+
 def _can_write(text: str, stream: IO[str]) -> bool:
     try:
         text.encode(getattr(stream, "encoding", None) or "utf-8")
@@ -162,6 +168,11 @@ def mark(symbol: str, *, err: bool = False) -> str:
     stream = sys.stderr if err else sys.stdout
     text = symbol if _can_write(symbol, stream) else _PLAIN.get(symbol, symbol)
     return click.style(text, fg=_COLOURS.get(symbol))
+
+
+def styled(text: str, **look: Any) -> str:
+    """Text in the look that a tree of a run gives it, which is drawn outside the commands."""
+    return click.style(text, **look)
 
 
 def dim(text: str) -> str:
@@ -360,6 +371,8 @@ def _result(
     note: str | None,
     err: bool,
 ) -> None:
+    if symbol in {"✓", "!"} and not err and _has_a_document():
+        return
     aside = "  ".join(
         item for item in (note, seconds(took) if took is not None and took >= 0.5 else None) if item
     )

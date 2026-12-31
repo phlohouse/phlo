@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import click
 import pytest
 
+from phlo.cli import show
 from phlo.cli.commands.services import common, containerless, logs, processes, reset, restart, stop
 from phlo.cli.commands.services.logs import logs_cmd
 from phlo.cli.commands.services.reset import reset_cmd
@@ -735,7 +735,7 @@ Watching. Press Ctrl+C to stop.
 
 @pytest.mark.parametrize(
     ("terminal", "options", "style"),
-    [(True, (), click.style), (True, ("--no-color",), render.plain), (False, (), render.plain)],
+    [(True, (), show.styled), (True, ("--no-color",), render.plain), (False, (), render.plain)],
 )
 def test_colour_is_for_a_terminal(
     shown: Shown,

@@ -385,6 +385,7 @@ def _prepare_command(ctx: click.Context, command: click.Command) -> None:
         run = _JSON_RUN.get()
         if run is not None and run.get("generic") is None:
             run["generic"] = option is None or isinstance(option, GlobalOption)
+            ctx.meta["phlo_json_native"] = not run["generic"]
     if (
         requested
         and not isinstance(command, click.Group)

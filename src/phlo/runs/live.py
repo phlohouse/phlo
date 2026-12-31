@@ -16,8 +16,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import click
-
 from phlo.cli import show
 from phlo.runs import journal
 from phlo.runs.index import RunRecord, record_of
@@ -39,7 +37,7 @@ _LIVE_EVENTS = {STEP_EVENT, STAGE_EVENT, LOG_EVENT, "iceberg.commit", "table.com
 
 
 def _style() -> Style:
-    return click.style if show.at_a_terminal() else plain
+    return show.styled if show.at_a_terminal() else plain
 
 
 def _live_line(event: dict[str, Any], style: Style) -> str | None:

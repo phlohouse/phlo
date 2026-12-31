@@ -713,6 +713,7 @@ select = [
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "click.echo".msg = "Print with phlo.cli.show: done, answer, facts, table, line, or raw for a document."
 "click.secho".msg = "Print with phlo.cli.show, which has the colours."
+"click.style".msg = "Print with phlo.cli.show, which has the colours."
 "rich.console.Console".msg = "Print with phlo.cli.show, which draws tables and steps."
 "rich.table.Table".msg = "Print with phlo.cli.show.table."
 
