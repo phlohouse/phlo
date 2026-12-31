@@ -234,7 +234,10 @@ function layoutWords({ files, tables }) {
 	].filter(Boolean).join(", ");
 }
 // node_modules/lucide-react/dist/esm/shared/src/utils/toKebabCase.mjs
-var toKebabCase = (value) => (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
+var toKebabCase = (value) => {
+	if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) return value;
+	return (value.match(/\d+[xX]\d+|[A-Z]?[a-z]+|[A-Z]|\d+/g) ?? []).join("-").toLowerCase();
+};
 // node_modules/lucide-react/dist/esm/shared/src/utils/toLucideIconData.mjs
 function toLucideIconData(iconName, iconNode, aliases = []) {
 	if (iconNode == null) throw new Error("[lucide]: iconNode is required when icon name is used");
@@ -363,7 +366,7 @@ var LucideContext = (0, import__given_react.createContext)({});
 var useLucideContext = () => (0, import__given_react.useContext)(LucideContext);
 // node_modules/lucide-react/dist/esm/Icon.mjs
 /**
-* @license lucide-react v1.94.0 - ISC
+* @license lucide-react v1.98.0 - ISC
 *
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
