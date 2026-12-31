@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -142,6 +142,7 @@ def _work(helper: Helper, until: Any) -> None:
         helper._say()
         if until():
             return
+        # reason: the job is a real process, and the helper has nothing that tells of its end.
         time.sleep(0.02)
     raise AssertionError("The helper did not get there.")
 
@@ -205,7 +206,7 @@ def test_it_waits_for_what_must_run_alone_and_can_be_stopped_first(
 
 def test_one_that_still_waited_when_phlo_went_is_due_again(fake: Path) -> None:
     helper = Helper(fake)
-    helper._running.append(_Busy())  # type: ignore[arg-type]
+    helper._running.append(cast(Any, _Busy()))
     helper._keep_up()
     waiting = store.recent(fake, 5)[0]
     helper._drop_own()
