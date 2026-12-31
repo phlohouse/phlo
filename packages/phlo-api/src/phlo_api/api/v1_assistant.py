@@ -403,8 +403,20 @@ async def v1_assistant_ask(
     auth = require_scope(request, "lakehouse:read")
     # Two windows can both see that phlo is back, and get the same answer.
     ask = restarts.id_after(body.after_restart) if body.after_restart else body.id
-    if ask and (known := await asyncio.to_thread(_store().find, ask, _person(request))):
-        return view_of(known)
+    try:
+        if ask and (known := await asyncio.to_thread(_store().find, ask, _person(request))):
+            return view_of(known)
+        return await _new_ask(request, body, env, auth, ask)
+    except ConflictError:
+        # The other one can have been first by a moment.
+        if ask and (known := await asyncio.to_thread(_store().find, ask, _person(request))):
+            return view_of(known)
+        raise
+
+
+async def _new_ask(
+    request: Request, body: NewAsk, env: Environment, auth: dict[str, Any], ask: str | None
+) -> dict[str, Any]:
     if body.approve_all:
         require_person(request)
     assistant = await asyncio.to_thread(_ready)

@@ -15,6 +15,7 @@ from uuid import NAMESPACE_OID, uuid5
 
 from phlo.asks import Ask
 
+from phlo_api.assistant.asking import may_be_repeated
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.outcomes import in_words, outcome_of
 
@@ -37,7 +38,7 @@ def id_after(cut: str) -> str:
 def question_after(cut: Ask) -> dict[str, Any]:
     """The same question again, with what its answer had come to."""
     result = cut.result or {}
-    before = cut.given.get(GIVEN) or {"looked": [], "did": []}
+    before = cut.given.get(GIVEN) or {"shown": [], "looked": [], "did": []}
     offers = result.get("offers") or []
     looked = [step["text"] for step in result.get("steps") or [] if step["kind"] != "offer"]
     return {
@@ -45,6 +46,7 @@ def question_after(cut: Ask) -> dict[str, Any]:
         GIVEN: {
             "ask": cut.id,
             "said": cut.said[-_LONGEST_SAID:],
+            "shown": list(dict.fromkeys(before["shown"] + cut.shown)),
             "looked": before["looked"] + looked,
             "did": before["did"] + [offer for offer in offers if _is_decided(offer)],
             # Nobody could press these yet, because the answer was not there.
@@ -65,7 +67,10 @@ def all_offers(ask: Ask) -> list[dict[str, Any]]:
 
 async def how_far_it_got(acting: Acting, restarted: Mapping[str, Any]) -> str:
     """What the model hears about the answer that was cut off, once what it began is over."""
-    await acting.asking.doing("phlo is back. Looking at how far it got")
+    asking = acting.asking
+    # What it saw of the web and of data still decides what it may do without a person.
+    asking.show(*restarted["shown"])
+    await asking.doing("phlo is back. Looking at how far it got")
     did = [f"- {in_words(offer)}: {await _went(acting, offer)}" for offer in restarted["did"]]
     left = []
     for offer in restarted["left"]:
@@ -74,7 +79,9 @@ async def how_far_it_got(acting: Acting, restarted: Mapping[str, Any]) -> str:
         except LookupRefused as exc:
             went = str(exc)
         left.append(f"- {in_words(offer)}" + (f": {went}" if went else ""))
-    looked, said = restarted["looked"], restarted["said"]
+    # The restart can be there because someone turned one of the settings off.
+    known = may_be_repeated(restarted["shown"], asking.assistant.settings) is not None
+    looked, said = restarted["looked"], restarted["said"] if known else ""
     parts = [
         "(phlo started again while you were answering this, probably because of something that "
         "you did, and is back now. The page told the person, so do not explain it.",

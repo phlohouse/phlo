@@ -5,14 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
 from phlo.asks import AskStore, month_start
-from phlo.assistant import Assistant, read_object
+from phlo.assistant import Assistant, AssistantConfig, read_object
 from phlo.capabilities.model_providers import (
     ModelAnswer,
     ModelQuestion,
@@ -36,6 +36,24 @@ OUTPUT = "what a command printed"
 CODE = "the project's code"
 FILE_DATA = "what is in the project's data files"
 WEB = "pages on the web"
+
+
+def may_be_repeated(shown: Iterable[str], settings: AssistantConfig) -> list[str] | None:
+    """What an earlier answer saw that settings are about, or None when one is off by now."""
+    allowed = {
+        ROWS: settings.show_rows,
+        ERROR_TEXT: settings.show_errors,
+        LOG_LINES: settings.show_logs,
+        OUTPUT: settings.show_logs,
+        CODE: settings.show_files,
+        FILE_DATA: settings.show_rows,
+        # It is no secret, and the chat stays careful with what it read there.
+        WEB: True,
+    }
+    seen = [what for what in shown if what in allowed]
+    return seen if all(allowed[what] for what in seen) else None
+
+
 _LETTERS_IN_A_TOKEN = 4
 # A hosted model may write whole files into one offer, and its thoughts count too. Every
 # model that the chat can use writes this much at once, and nobody pays for what it leaves.

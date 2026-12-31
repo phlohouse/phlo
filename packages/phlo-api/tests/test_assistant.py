@@ -53,6 +53,7 @@ from phlo_api.assistant import (
     model_ideas,
     pages,
     phlo_itself,
+    restarts,
     sql,
     tidying,
     work,
@@ -60,7 +61,16 @@ from phlo_api.assistant import (
 from phlo_api.assistant import descriptions as drafts
 from phlo_api.assistant import project as project_tools
 from phlo_api.assistant.abilities import Abilities
-from phlo_api.assistant.asking import CODE, FILE_DATA, ROWS, Asking, Stopped, read_object, read_sql
+from phlo_api.assistant.asking import (
+    CODE,
+    FILE_DATA,
+    ROWS,
+    WEB,
+    Asking,
+    Stopped,
+    read_object,
+    read_sql,
+)
 from phlo_api.assistant.failures import explain_failure
 from phlo_api.assistant.lookups import LookupRefused
 from phlo_api.assistant.schema_text import KnownTable, metrics_text, pick_tables
@@ -2539,6 +2549,51 @@ def test_the_chat_goes_on_after_a_restart_that_it_caused(
     said = [turn.text for turn in model.asked[-1].turns]
     assert said[0] == "Sort it out" and said[1].startswith("All is well.")
     assert "You offered: Get ready: phlo services restart" in said[1] and len(said) == 3
+
+
+def test_an_answer_after_a_restart_stays_as_careful_as_the_one_before(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It forgot that it had read a web page and seen rows, and what depends on that."""
+    model.replies = [_plan(COMMAND)]
+    cut = _cut_off(admin, project, "done")
+    with AskStore(project)._open() as db:
+        db.execute(
+            "UPDATE asks SET shown = ?, said = 'Ann bought 3.' WHERE id = ?",
+            (json.dumps([ROWS, WEB]), cut["id"]),
+        )
+    seen: list[list[str]] = []
+    really = restarts.how_far_it_got
+
+    async def look(acting: Any, restarted: Any) -> str:
+        told = await really(acting, restarted)
+        seen.append(acting.asking.shown)
+        return told
+
+    monkeypatch.setattr(restarts, "how_far_it_got", look)
+    model.replies = ["All is well."]
+    _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    assert {ROWS, WEB} <= set(seen[0])
+    # Nobody turned show_rows on here, so what it had written about them is not repeated.
+    assert "Ann bought 3." not in model.asked[-1].turns[-1].text
+
+
+def test_two_pages_that_go_on_at_the_same_moment_get_one_answer(
+    admin: TestClient, project: Path, model: Model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    model.replies = [_plan(COMMAND)]
+    cut = _cut_off(admin, project, "done")
+    model.replies = ["All is well."]
+    first = _finished(admin, admin.post(ASKS, json=_after_restart(cut)))
+    find, looks = AskStore.find, []
+
+    def too_early(store: AskStore, ask: str, person: str | None) -> Any:
+        looks.append(ask)
+        return None if len(looks) == 1 else find(store, ask, person)
+
+    monkeypatch.setattr(AskStore, "find", too_early)
+    second = admin.post(ASKS, json=_after_restart(cut))
+    assert (second.status_code, second.json()["id"]) == (202, first["id"])
 
 
 def test_what_was_approved_is_not_done_a_second_time_after_a_restart(

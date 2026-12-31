@@ -16,15 +16,9 @@ from phlo.config.project import project_timezone
 from phlo_api.assistant import restarts
 from phlo_api.assistant.abilities import Abilities
 from phlo_api.assistant.asking import (
-    CODE,
-    ERROR_TEXT,
-    FILE_DATA,
-    LOG_LINES,
-    OUTPUT,
-    ROWS,
-    WEB,
     Asking,
     Stopped,
+    may_be_repeated,
 )
 from phlo_api.assistant.chat import answer
 from phlo_api.assistant.descriptions import describe_metrics, describe_table
@@ -190,16 +184,6 @@ def _remembered(
     earlier: list[Ask], settings: AssistantConfig, given: Mapping[str, Any]
 ) -> tuple[list[ModelTurn], list[str]]:
     """The last turns of a chat, and which rows, errors and logs their answers may repeat."""
-    allowed = {
-        ROWS: settings.show_rows,
-        ERROR_TEXT: settings.show_errors,
-        LOG_LINES: settings.show_logs,
-        OUTPUT: settings.show_logs,
-        CODE: settings.show_files,
-        FILE_DATA: settings.show_rows,
-        # It is no secret, and the chat stays careful with what it read there.
-        WEB: True,
-    }
     turns: list[ModelTurn] = []
     again: list[str] = []
     # What a restart cut off is part of the answer that went on from it.
@@ -207,8 +191,8 @@ def _remembered(
     whole = [item for item in earlier if item.state in _KNOWN and item.id not in parts]
     for ask in whole[-_REMEMBERED:]:
         queries = (ask.result or {}).get("queries") or []
-        seen = [what for what in ask.shown if what in allowed]
-        if all(allowed[what] for what in seen):
+        seen = may_be_repeated(ask.shown, settings)
+        if seen is not None:
             again += seen
             said = "\n\n".join(
                 [
