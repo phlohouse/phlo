@@ -1532,6 +1532,26 @@ def test_no_scheduled_run_starts_between_the_backup_and_the_new_release(
     assert "dagster-daemon" in journal.running_services
 
 
+def test_an_upgrade_that_ends_right_after_its_backup_starts_what_that_stopped(
+    ctx, stack, backups, monkeypatch
+) -> None:
+    plan = plan_upgrade(ctx)
+    make = backups.create
+
+    def leaves_them_stopped(root: Path, reason: str) -> str:
+        stack.running.clear()
+        return make(root, reason)
+
+    def ended() -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(backups, "create", leaves_them_stopped)
+    monkeypatch.setattr(engine.steps, "no_way_back", ended)
+    with pytest.raises(UpgradeError, match="nothing was changed"):
+        apply_upgrade(ctx, plan.token)
+    assert stack.events == ["start dagster,postgres,trino"]
+
+
 def test_rows_loaded_while_the_services_start_do_not_undo_the_upgrade(ctx, stack, backups) -> None:
     plan = plan_upgrade(ctx)
     stack.counts_after = [{"raw.events": 2}, {"raw.events": 5}]

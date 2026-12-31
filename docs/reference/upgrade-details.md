@@ -5,8 +5,8 @@ This page describes each step of `phlo upgrade`, how to run the steps by hand, a
 ## What apply does
 
 1. Refuses if the plan has blockers or `pyproject.toml`, `uv.lock`, `phlo.yaml` or the generated files changed since it was made.
-2. Counts the rows of every Iceberg table through Trino and takes a whole-lakehouse backup with [`phlo backup create`](../guides/back-up-and-restore.md). A failure here changes nothing.
-3. Stops the stack with the old release's `phlo services stop`.
+2. Counts the rows of every Iceberg table through Trino and takes a whole-lakehouse backup with [`phlo backup create`](../guides/back-up-and-restore.md). The backup leaves the services stopped, so nothing can write after it. A failure here changes nothing, and starts them again.
+3. Takes the stack down with the old release's `phlo services stop`.
 4. Writes the planned `uv.lock` and installs it with `uv sync --frozen`.
 5. Rewrites `phlo.yaml` to the new release's format, as shown in the plan (`phlo migrate config --write`).
 6. Applies the reviewed generated-file plan (the same `phlo services upgrade` described below).

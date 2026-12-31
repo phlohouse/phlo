@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from phlo.cache_folders import is_cache
 from phlo.exceptions import PhloCapabilitySetupError
 
 from phlo_transform import binary as binary_module
@@ -32,6 +33,7 @@ def test_find_binary_precedence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     (installed.parent / binary_name()).write_bytes(ELF)
 
     assert find_binary(tmp_path, TransformSettings(_project_root=tmp_path)) == installed
+    assert is_cache(installed.parent)  # So that no backup copies it.
 
     configured = tmp_path / "custom-bin"
     configured.write_text("#!/bin/sh\n")

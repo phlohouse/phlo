@@ -243,7 +243,7 @@ def test_backups_are_made_and_restored_through_the_backup_package(
     backups.restore(tmp_path, "b-2")
     always = {"restart": False, "progress": backups.progress}
     assert calls == [
-        (tmp_path, {"reason": "before 2.0", "progress": backups.progress}),
+        (tmp_path, {"reason": "before 2.0", **always}),
         (tmp_path, "b-1", {"confirm": "b-1", "skip": ["trino"], **always}),
         (tmp_path, "b-2", {"confirm": "b-2", **always}),
     ]

@@ -187,6 +187,12 @@ def backup_group() -> None:
     is_flag=True,
     help="Start even when the target disk has less free space than the lakehouse holds.",
 )
+@click.option(
+    "--leave-stopped",
+    is_flag=True,
+    help="Do not start the services again once the backup is made, for a change that needs "
+    "them stopped.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured result.")
 @require_mutation_authorization("backup.create")
 @show.while_working(lambda **_: "Making a backup")
@@ -196,6 +202,7 @@ def backup_create(
     no_upload: bool,
     online: bool | None,
     skip_space_check: bool,
+    leave_stopped: bool,
     output_json: bool,
 ) -> None:
     """Back up the lakehouse of the project in the current directory.
@@ -223,6 +230,7 @@ def backup_create(
             space_check=not skip_space_check,
             services=_services(),
             tables=tables_now,
+            restart=not leave_stopped,
         )
     except (BackupError, StackError, PitrError, OSError) as exc:
         _alert_backup_failed(str(exc))
