@@ -244,7 +244,8 @@ async def _look(request: Request, action: Action, given: Mapping[str, Any]) -> O
         answer = await send(request, call)
         if not answer.ok:
             return Outcome(False, answer.why_not)
-        if not answer.body["looking"]:
+        # With the helper gone it is not looking either, and there may be no answer at all.
+        if not answer.body["looking"] and answer.body["seen_at"] is not None:
             if answer.body["said"]:
                 return Outcome(False, answer.body["said"])
             return Outcome(True, None, kept(answer.body["result"]))

@@ -30,6 +30,7 @@ from phlo_api.actions.before import differences, file_now
 from phlo_api.actions.catalogue import SIGNED, Action, call_of, the_action
 from phlo_api.actions.doing import Outcome, do, job_outcome
 from phlo_api.actions.doing import kept as small
+from phlo_api.actions.giving import as_arguments, what_is_missing, what_it_needs
 from phlo_api.actions.levels import level_of, project_levels
 from phlo_api.actions.sending import require_right, send
 from phlo_api.actions.signing import signed, words_to_sign
@@ -211,7 +212,7 @@ async def _step(
     ``filled`` says that the results of earlier steps are in the arguments already.
     """
     given = dict(arguments)
-    if theirs := sorted(given.keys() & {SIGNED, *action.secrets}):
+    if theirs := sorted(given.keys() & {SIGNED, *action.secret_names}):
         raise UnprocessableInputError(
             f"Leave out {', '.join(theirs)}: the person gives that when they approve."
         )
@@ -236,11 +237,13 @@ async def _step(
         call = _roughly(action, given)
     await _allowed(request, action, call)
     was, changes, foretold, words = None, [], None, None
+    gives = list(action.secrets)
     if not refers:
+        gives, to = await what_it_needs(request, action, given)
         if action.runs == "file":
             was, changes = await file_now(given)
         else:
-            changes = await differences(request, action, given)
+            changes = to or await differences(request, action, given)
         if action.can_try:
             foretold = await _tried(request, action, given)
         words = await words_to_sign(request, action, given)
@@ -253,8 +256,7 @@ async def _step(
         arguments=given,
         ends=action.ends or (action.runs == "file" and given["content"] is None),
         sign_with=words,
-        secrets=list(action.secrets),
-        optional=list(action.optional),
+        secrets=gives,
         changes=changes,
         foretold=foretold,
         filled=not refers,
@@ -431,7 +433,7 @@ def _can_be_ahead(request: Request, action: Action, step: kept.Step) -> None:
     if step.sign_with is not None:
         why = "it takes their signature"
     elif step.secrets:
-        why = f"it takes {', '.join(step.secrets)}, which only they can give"
+        why = f"it takes something only they can give ({', '.join(one.label for one in step.secrets)})"
     elif action.reviews:
         why = "it is a review"
     elif takes_factor(action.name, step.arguments) and lacks_factor(request):
@@ -613,16 +615,17 @@ def _has_all(request: Request, step: kept.Step, given: Given) -> None:
     if step.sign_with is not None and not (given.words or step.sign_with).strip():
         raise UnprocessableInputError("Say in a few words why you sign this.")
     action = the_action(request.app, step.action)
-    fits = {name: value for name, value in given.secrets.items() if value}
-    if strangers := sorted(fits.keys() - set(step.secrets)):
+    if strangers := sorted(given.secrets.keys() - {one.name for one in step.secrets}):
         raise UnprocessableInputError(f"This step takes no {', '.join(strangers)}.")
+    if step.filled and (missing := what_is_missing(step.secrets, given.secrets)):
+        raise UnprocessableInputError(f"Fill this in first: {', '.join(missing)}.")
     if action.secrets and step.filled:
         # The same check as the job itself makes, with what was typed.
         from phlo.hostjobs.kinds import UnknownHostJob, checked
 
         assert action.kind is not None
         try:
-            checked(action.kind, {**step.arguments, **fits})
+            checked(action.kind, {**step.arguments, **as_arguments(step.secrets, given.secrets)})
         except UnknownHostJob as exc:
             raise UnprocessableInputError(str(exc)) from exc
 
@@ -778,7 +781,7 @@ async def _one(request: Request, now: kept.Request, step: kept.Step, given: Give
             arguments = await signed(request, action, arguments, words)
     except PhloApiError as exc:
         return Outcome(False, exc.message)
-    secrets = {name: value for name, value in given.secrets.items() if value}
+    secrets = as_arguments(step.secrets, given.secrets)
     outcome = await do(request, action, {**arguments, **secrets}, was=step.was, tell=tell)
     if action.gives_secret and outcome.done:
         _show_once(now, step, outcome.result)

@@ -234,6 +234,7 @@ def test_a_query_that_did_not_complete_did_not_work(lakehouse, end, why) -> None
 # -- looking at the lakehouse's computer ---------------------------------------------------
 
 HELPER = {"running": True}
+SEEN = "2026-12-31T12:00:00Z"
 
 
 def _look(lakehouse: Lakehouse, answers: Callable[[Call, float], Answer]):
@@ -246,7 +247,8 @@ def test_a_look_waits_for_the_computer_to_answer(lakehouse) -> None:
     def answers(_call: Call, now: float) -> Answer:
         looking = now < 3
         result = None if looking else {"free": 7}
-        return Answer(200, {"looking": looking, "said": None, "result": result, "helper": HELPER})
+        seen = {"seen_at": None if looking else SEEN, "said": None, "result": result}
+        return Answer(200, {"looking": looking, "helper": HELPER, **seen})
 
     said = _look(lakehouse, answers)
     assert said.done and said.result == {"free": 7}
@@ -258,8 +260,21 @@ def test_a_look_waits_for_the_computer_to_answer(lakehouse) -> None:
     [
         (NO_ANSWER, "The store is away."),
         (
-            Answer(200, {"looking": False, "said": "No Docker.", "result": None, "helper": HELPER}),
+            Answer(
+                200,
+                {
+                    "looking": False,
+                    "seen_at": SEEN,
+                    "said": "No Docker.",
+                    "result": None,
+                    "helper": HELPER,
+                },
+            ),
             "No Docker.",
+        ),
+        (
+            Answer(200, {"looking": False, "seen_at": None, "helper": {"running": False}}),
+            "phlo helper start",
         ),
         (Answer(200, {"looking": True, "helper": {"running": False}}), "phlo helper start"),
         (Answer(200, {"looking": True, "helper": HELPER}), "did not answer in time"),

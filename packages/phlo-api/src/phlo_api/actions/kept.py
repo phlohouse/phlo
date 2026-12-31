@@ -7,6 +7,7 @@ for a while was cut off, which is not the same as done.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Callable, Collection, Generator, Iterable
 from contextlib import contextmanager
@@ -62,6 +63,21 @@ class Difference(WireModel):
     after: str | None
 
 
+class Gives(WireModel):
+    """One thing that only the person can give when they approve, such as a password."""
+
+    # An argument of the action, or ``argument.part`` for one of several things in it.
+    name: str
+    label: str
+    kind: Literal["text", "link", "emails", "port", "password"]
+    required: bool
+    # What it starts with.
+    default: str = ""
+    placeholder: str = ""
+    help: str | None = None
+    help_url: str | None = None
+
+
 class Step(WireModel):
     # Its number from 1, for a later step that uses its result.
     number: int = Field(ge=1)
@@ -74,10 +90,7 @@ class Step(WireModel):
     ends: bool
     # The words to sign it with. Whoever approves it can write their own.
     sign_with: str | None
-    # What only the person can give, such as a password.
-    secrets: list[str]
-    # Those of them that it can do without.
-    optional: list[str] = Field(default_factory=list)
+    secrets: list[Gives]
     changes: list[Difference]
     # What the action itself said that it would do.
     foretold: Any = None
@@ -262,9 +275,28 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _as_now(record: str) -> str:
+    """The record in today's shape: an earlier phlo kept only the names of the secrets."""
+    whole = json.loads(record)
+    for step in whole["steps"]:
+        optional = step.pop("optional", ())
+        step["secrets"] = [
+            {
+                "name": one,
+                "label": one.replace("_", " ").capitalize(),
+                "kind": "password",
+                "required": one not in optional,
+            }
+            if isinstance(one, str)
+            else one
+            for one in step["secrets"]
+        ]
+    return json.dumps(whole)
+
+
 def _read(row: sqlite3.Row) -> Request:
     """A request as it is now: time alone ends some of them."""
-    request = Request.model_validate_json(row["record"])
+    request = Request.model_validate_json(_as_now(row["record"]))
     touched = datetime.fromisoformat(row["touched_at"])
     if request.state == "pending" and _now() - request.asked_at > WAITS:
         request.state = "expired"

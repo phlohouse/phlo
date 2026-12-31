@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 /** Exercises notebook cells: Markdown rendering, outputs, staleness and the kernels-off state. */
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotebookCellView } from './cell'
-import { markdownBlocks } from './markdown'
+import { Markdown } from './markdown'
 import type { CellActions } from './cell'
 import type { NotebookCell } from '@/lib/notebook'
 
@@ -34,14 +34,14 @@ const share: NotebookCell = {
 
 describe('notebook cells', () => {
   it('renders Markdown as elements, never as HTML', () => {
-    const blocks = markdownBlocks(
-      '# Title\n\n<img src=x onerror=alert(1)>\n- a\n- b',
+    const { container } = render(
+      <Markdown
+        source={'# Title\n\n<img src=x onerror=alert(1)>\n\n- a\n- b'}
+      />,
     )
-    expect(blocks).toEqual([
-      { kind: 'heading', level: 1, text: 'Title' },
-      { kind: 'paragraph', text: '<img src=x onerror=alert(1)>' },
-      { kind: 'list', numbered: false, items: ['a', 'b'] },
-    ])
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(container.querySelectorAll('li')).toHaveLength(2)
     render(
       <NotebookCellView
         cell={{
@@ -60,6 +60,10 @@ describe('notebook cells', () => {
     )
     expect(screen.getByText('trials').tagName).toBe('CODE')
     expect(screen.getByText('now').tagName).toBe('STRONG')
+    // What a text holds can take the keyboard, so no button may be around it.
+    expect(screen.getByText('now').closest('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit text cell 1' }))
+    expect(screen.getByRole('button', { name: 'Done' })).toBeDefined()
   })
 
   it('shows the answer of a Trino cell and that it was cut', () => {
