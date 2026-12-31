@@ -11,8 +11,10 @@ it('gives the router only what a link takes', () => {
     <PageHeader
       title="May"
       crumbs={[{ label: 'Harvest', to: '/harvest', year: 2026 }]}
-      renderLink={({ to, ...link }, crumb) => (
-        <a href={`${to}?year=${crumb.year}`} {...link} />
+      renderLink={({ to, children, ...link }, crumb) => (
+        <a href={`${to}?year=${crumb.year}`} {...link}>
+          {children}
+        </a>
       )}
     />,
   )
