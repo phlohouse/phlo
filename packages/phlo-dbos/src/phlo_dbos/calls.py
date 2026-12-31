@@ -188,20 +188,25 @@ class Calls:
         looked.wait(VERDICT_SECONDS)
         return self.ending()
 
+    def will_watch(self) -> None:
+        """Say that :meth:`watch` is about to run, so that calls failing before then wait for it."""
+        with self._guard:
+            self._watched = True
+
     def watch(self, ended: threading.Event, look: Callable[[], None], *, every: float) -> None:
         """Until ``ended``, call ``look`` every so often and tell failed calls to go on.
 
         Runs in the thread that handles signals: once it is here, a signal that came
         before a call failed has been noted. Set ``ended`` through :meth:`end`.
         """
-        with self._guard:
-            self._watched = True
+        self.will_watch()
         try:
             while not ended.is_set():
                 self._news.wait(every)
                 self._news.clear()
                 self._answer()
-                look()
+                if not ended.is_set():
+                    look()
         finally:
             with self._guard:
                 self._watched = False

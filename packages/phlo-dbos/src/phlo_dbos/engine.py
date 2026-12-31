@@ -829,6 +829,7 @@ def _execute(session: Session, config: DBOSConfig, requested: list[int]) -> tupl
 
     DBOS(config=config)
     try:
+        session.calls.will_watch()
         # Recovers this launch when an earlier process started it.
         DBOS.launch()
         session.begun = True

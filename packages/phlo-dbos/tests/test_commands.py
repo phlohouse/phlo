@@ -393,15 +393,16 @@ def test_a_failed_call_waits_until_the_main_thread_has_looked_for_signals(monkey
     group = calls.Calls(signals)
     monkeypatch.setattr(group, "park", lambda: None)
     previous = signal.signal(signal.SIGINT, lambda number, _frame: signals.append(number))
-    ended, watched, failures = threading.Event(), threading.Event(), []
+    ended, failing, failures = threading.Event(), threading.Event(), []
+    looks: list[bool] = []
 
     def tool_dies() -> None:
         if signalled:
             signal.raise_signal(signal.SIGINT)
+        failing.set()
         raise ValueError("no answer")
 
     def call() -> None:
-        watched.wait(5)
         try:
             group.run(lambda: calls.stoppable(tool_dies), name="tool")
         except Exception as error:
@@ -409,10 +410,15 @@ def test_a_failed_call_waits_until_the_main_thread_has_looked_for_signals(monkey
         group.end(ended)
 
     try:
+        # A call can fail before the main thread starts to watch.
+        group.will_watch()
         threading.Thread(target=call, daemon=True).start()
-        group.watch(ended, watched.set, every=0.05)
+        failing.wait(5)
+        group.watch(ended, lambda: looks.append(ended.is_set()), every=5)
     finally:
         signal.signal(signal.SIGINT, previous)
+    # A launch that is over is not looked at again: a late signal can't cancel it.
+    assert True not in looks
     assert [type(error) for error in failures] == [calls.LaunchStopped if signalled else ValueError]
 
 
