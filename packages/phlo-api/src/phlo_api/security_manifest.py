@@ -1341,11 +1341,25 @@ def _served_routes(app: Any) -> list[tuple[str, str, Any, str]]:
 
 
 def _route_for_request(app: Any, request: Request) -> tuple[OperationSpec, dict[str, str]] | None:
+    """The operation that will answer ``request``, with its path parameters.
+
+    FastAPI answers HEAD with a path's GET handler when nothing there takes HEAD itself,
+    and that route's ``methods`` does not say so. Such a request is held to the rules of that GET.
+    """
+    resolved = _route_for_method(app, request, request.method)
+    if resolved is None and request.method == "HEAD":
+        return _route_for_method(app, request, "GET")
+    return resolved
+
+
+def _route_for_method(
+    app: Any, request: Request, method: str
+) -> tuple[OperationSpec, dict[str, str]] | None:
     for _name, path, route, prefix in _served_routes(app):
         methods = getattr(route, "methods", None)
-        if not methods or request.method not in methods:
+        if not methods or method not in methods:
             continue
-        scope = request.scope
+        scope = {**request.scope, "method": method}
         # Routes match against their unprefixed path; strip the accumulated
         # include prefix so FastAPI's matcher sees the registered form while
         # the manifest lookup below still uses the fully prefixed path.
@@ -1356,7 +1370,7 @@ def _route_for_request(app: Any, request: Request) -> tuple[OperationSpec, dict[
             scope = {**scope, "path": request_path[len(prefix) :] or "/"}
         match, child_scope = route.matches(scope)
         if match is Match.FULL:
-            spec = HTTP_ROUTE_KEY_MANIFEST.get((request.method, path))
+            spec = HTTP_ROUTE_KEY_MANIFEST.get((method, path))
             if spec is None:
                 return None
             return spec, child_scope.get("path_params", {})

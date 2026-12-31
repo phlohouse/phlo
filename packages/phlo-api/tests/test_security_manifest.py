@@ -561,6 +561,35 @@ def test_production_anonymous_non_public_request_is_401_before_handler(
     assert called is False
 
 
+@pytest.mark.parametrize(("allowed", "status"), [(None, 401), (False, 403)])
+def test_head_is_held_to_the_rules_of_the_get_that_answers_it(
+    monkeypatch, tmp_path, allowed: bool | None, status: int
+) -> None:
+    from phlo_api import main
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    called = False
+
+    def load_config() -> dict[str, str]:
+        nonlocal called
+        called = True
+        return {"name": "should-not-run"}
+
+    monkeypatch.setattr(main, "load_phlo_config", load_config)
+    auth, canonical = _principal()
+    _production_enforcement(
+        monkeypatch,
+        principal=None if allowed is None else auth,
+        canonical=canonical,
+        backend=_Backend(allowed=False),
+    )
+
+    response = TestClient(app).head("/api/v1/config")
+
+    assert response.status_code == status
+    assert called is False
+
+
 def test_production_authenticated_without_backend_is_503(monkeypatch, tmp_path) -> None:
     from phlo_api import main
 
