@@ -4,7 +4,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotebookCellView } from './cell'
-import { markdownBlocks } from './markdown'
+import { Markdown } from './markdown'
 import type { CellActions } from './cell'
 import type { NotebookCell } from '@/lib/notebook'
 
@@ -34,14 +34,14 @@ const share: NotebookCell = {
 
 describe('notebook cells', () => {
   it('renders Markdown as elements, never as HTML', () => {
-    const blocks = markdownBlocks(
-      '# Title\n\n<img src=x onerror=alert(1)>\n- a\n- b',
+    const { container } = render(
+      <Markdown
+        source={'# Title\n\n<img src=x onerror=alert(1)>\n\n- a\n- b'}
+      />,
     )
-    expect(blocks).toEqual([
-      { kind: 'heading', level: 1, text: 'Title' },
-      { kind: 'paragraph', text: '<img src=x onerror=alert(1)>' },
-      { kind: 'list', numbered: false, items: ['a', 'b'] },
-    ])
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.textContent).toContain('<img src=x onerror=alert(1)>')
+    expect(container.querySelectorAll('li')).toHaveLength(2)
     render(
       <NotebookCellView
         cell={{

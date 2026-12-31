@@ -17,6 +17,7 @@ describe('names of tables in an answer', () => {
       'See `orders` here.',
       '```sql\nselect * from orders\n```',
       '```sql\nselect * from orders',
+      'See [this](https://shop.test/orders) or https://shop.test/orders',
       'orders.id and reorders and raw.orders',
     ])
       expect(markNames(text, names)).toBe(text)
