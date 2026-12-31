@@ -1,0 +1,18 @@
+namespace puddle.pack
+
+test "reads the list of packed files" {
+    let p = read("id\ttrial\nchunk\t0\t7\t9\tx86\tab\nfile\t493\t0\t4\tbin/a\nfile\t420\t4\t5\tsite/b c\nlink\ta\tbin/z", 100)?
+    assert p.id == "trial"
+    assert p.chunks.len() == 1
+    assert p.chunks[0].at == 100 && p.chunks[0].x86
+    assert p.chunks[0].files[1].path == "site/b c" && p.chunks[0].files[1].at == 4
+    assert p.links[0].target == "a" && p.links[0].path == "bin/z"
+}
+
+test "tells a pack by its last bytes" {
+    let tail: Vec<u8> = Vec.filled(56, 0)
+    for b in std.bytes.of_str(MAGIC) { tail.push(b) }
+    assert is_pack(tail)
+    tail[60] = 0
+    assert !is_pack(tail)
+}

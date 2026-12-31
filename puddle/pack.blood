@@ -1,0 +1,129 @@
+/// The packed files: chunks that unpack on their own, then a list of what is in them.
+///
+///     chunk chunk .. list | list size, list packed size, whole size (8 bytes each) | SHA-256 of the list | PUDDLE02
+///
+/// They sit at the end of the program itself, or in a file that the small program downloads.
+namespace puddle.pack
+
+pub const MAGIC: str = "PUDDLE02"
+pub const TAIL: u64 = 64
+
+pub struct Chunk { at: u64, packed: u64, size: u64, x86: bool, sha: str, files: Vec<File> }
+pub struct File { path: str, mode: u32, at: u64, size: u64 }
+pub struct Link { path: str, target: str }
+
+pub struct Pack {
+    id: str
+    text: str
+    chunks: Vec<Chunk>
+    links: Vec<Link>
+}
+
+pub fn le64(b: [u8], at: u64) -> u64 {
+    let v: u64 = 0
+    for i in 0..8 { v |= b[at + i].to_u64() << (8 * i) }
+    v
+}
+
+/// The last `n` bytes of a file, or fewer when it is smaller.
+pub fn ending(path: str, n: u64) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let size = std.sys.Fs.size(fd)?
+    let k = std.num.min(n, size)
+    std.sys.Fs.read_exact_at(fd, size - k, k)?
+}
+
+pub fn is_pack(tail: [u8]) -> bool { tail.len() == TAIL && tail[56..64] == std.bytes.of_str(MAGIC).view_of() }
+
+fn part(path: str, at: u64, len: u64) -> Vec<u8> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.read_exact_at(fd, at, len)?
+}
+
+/// Reads the list of a pack that ends the file at `path`.
+pub fn open(path: str) -> Pack needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } {
+    let tail = ending(path, TAIL)?
+    if !is_pack(tail) { fail puddle.Stop { why: "$path has no packed files at its end" } }
+    let size = le64(tail, 0)
+    let packed = le64(tail, 8)
+    let whole = le64(tail, 16)
+    let end = std.sys.Fs.stat(path)?.len - TAIL
+    if packed > whole || whole > end { fail puddle.Stop { why: "the list of packed files is damaged" } }
+    let raw = puddle.lzma.unpack(part(path, end - packed, packed)?, size) catch { _ => fail puddle.Stop { why: "the list of packed files is damaged" } }
+    if std.crypto.sha256(raw)[..] != tail[24..56] { fail puddle.Stop { why: "the list of packed files is damaged" } }
+    try { read(std.text.from_utf8(raw)?, end - whole)? } catch {
+        std.Malformed { .. } | std.Overflow { .. } => fail puddle.Stop { why: "the list of packed files is damaged" },
+    }
+}
+
+/// Parses the list; the chunks start at `base`.
+pub fn read(text: str, base: u64) -> Pack fails { std.Malformed, std.Overflow } {
+    let p = Pack { id: "", text: text.clone(), chunks: [], links: [] }
+    for line in text.lines() {
+        if line.is_empty() { continue }
+        let f = line.split("\t")
+        match f[0] {
+            "id" => p.id = f[1].clone(),
+            "chunk" => p.chunks.push(Chunk {
+                at: base + std.num.parse_u64(f[1])?,
+                packed: std.num.parse_u64(f[2])?,
+                size: std.num.parse_u64(f[3])?,
+                x86: f[4] == "x86",
+                sha: f[5].clone(),
+                files: [],
+            }),
+            "file" => {
+                let last = p.chunks.len() - 1
+                p.chunks[last].files.push(File {
+                    mode: std.num.parse_u64(f[1])?.to_u32(),
+                    at: std.num.parse_u64(f[2])?,
+                    size: std.num.parse_u64(f[3])?,
+                    path: f[4].clone(),
+                })
+            }
+            "link" => p.links.push(Link { target: f[1].clone(), path: f[2].clone() }),
+            _ => {}
+        }
+    }
+    p
+}
+
+fn unpack_chunk(from: str, c: Chunk, to: str) needs { std.sys.Fs } fails { puddle.Stop } {
+    try {
+        let data = puddle.lzma.unpack(part(from, c.at, c.packed)?, c.size)?
+        if c.x86 { puddle.lzma.unfilter_x86(mut data) }
+        if std.enc.hex_str(std.crypto.sha256(data)) != c.sha { fail puddle.Stop { why: "a part of the packed files is damaged" } }
+        for f in c.files {
+            let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str("$to/${f.path}"), std.sys.OpenHow.CreateNew, f.mode)?
+            defer std.sys.Fs.close_quiet(move fd)
+            std.sys.Fs.write_all(fd, data[f.at..f.at + f.size])?
+        }
+    } catch {
+        puddle.lzma.Corrupt { at } => fail puddle.Stop { why: "a part of the packed files is damaged near byte $at" },
+        std.sys.IoError { kind, path } => fail puddle.Stop { why: "$path: $kind" },
+        puddle.Stop { why } => fail puddle.Stop { why },
+    }
+}
+
+/// Unpacks everything into the empty folder `to`, several chunks at a time.
+pub fn unpack(from: str, p: Pack, to: str) needs { std.sys.Fs, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
+    let made: Set<str> = Set.new()
+    for c in p.chunks {
+        for f in c.files { folder(to, f.path, mut made)? }
+    }
+    for l in p.links { folder(to, l.path, mut made)? }
+    let done: Result<Vec<u64>, puddle.Stop> = std.tasks.all_n(p.chunks.len(), 4) { i => try {
+        unpack_chunk(from, p.chunks[i], to)?
+        i
+    } }
+    let _ = done?
+    for l in p.links { std.sys.Fs.symlink(l.target, "$to/${l.path}")? }
+}
+
+/// Makes the folder that holds `path`, once.
+pub fn folder(to: str, path: str, mut made: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.path.parent(path) catch { std.NotFound {} => return }
+    if made.insert(dir.clone()) { std.sys.Fs.make_dir_all("$to/$dir")? }
+}

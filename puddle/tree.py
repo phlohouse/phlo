@@ -1,0 +1,192 @@
+"""Lay out what `puddle` packs, from a project that uv made and that ran once.
+
+    tree.py PROJECT OUT PROGRAM
+
+PROJECT has a puddle with Observatory. OUT gets:
+
+    python/       the interpreter
+    site/         the project's packages, without what a puddle never runs
+    project/      what phlo downloads into a project's .phlo folder
+    bin/puddle    the program, for `uv` inside a project
+    *.txt, uv.lock
+"""
+
+import configparser
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tomllib
+import urllib.request
+from importlib.metadata import distributions
+from pathlib import Path
+
+# Never run on a puddle: tests, headers, a second build of the same thing.
+UNUSED = [
+    "**/__pycache__",
+    "pandas/tests",
+    "numpy/**/tests",
+    "pyarrow/tests",
+    "numpy/tests",
+    "**/*.a",
+    "**/*.pyi",
+    "**/*.pxd",
+    "**/*.pxi",
+    "**/*.pyx",
+    "pip",
+    "uv",
+    "nodejs_wheel/include",
+    "nodejs_wheel/share",
+    "nodejs_wheel/lib/node_modules",
+    "nodejs_wheel/bin/npm",
+    "nodejs_wheel/bin/npx",
+    "nodejs_wheel/bin/corepack",
+    "pixeltable_pgserver/pginstall",
+    "pixeltable_pgserver/pginstall1[0-7]",
+    "pixeltable_pgserver/pginstall18/include",
+    *(
+        f"pixeltable_pgserver/pginstall18/bin/{name}"
+        for name in ("ecpg", "pgbench", "pg_amcheck", "pg_combinebackup", "pg_createsubscriber")
+    ),
+    *(
+        f"pixeltable_pgserver/pginstall18/bin/{name}"
+        for name in ("pg_receivewal", "pg_recvlogical", "pg_rewind", "pg_upgrade", "pg_waldump")
+    ),
+    "pixeltable_pgserver/pginstall18/bin/pg_verifybackup",
+    "pyarrow/include",
+    "pyarrow/src",
+    "pyarrow/libarrow_flight*",
+    "pyarrow/_flight*",
+    "pyarrow/libarrow_python_flight*",
+    "zstandard/_cffi*",
+    "numpy/_core/include",
+    "numpy/_core/lib",
+]
+PYTHON_UNUSED = [
+    "include",
+    "share",
+    "lib/*.so*",
+    "lib/*.a",
+    "lib/pkgconfig",
+    "lib/tcl*",
+    "lib/tk*",
+    "lib/itcl*",
+    "lib/thread*",
+    "lib/python3.*/site-packages",
+    "lib/python3.*/test",
+    "lib/python3.*/idlelib",
+    "lib/python3.*/tkinter",
+    "lib/python3.*/turtledemo",
+    "lib/python3.*/ensurepip",
+    "lib/python3.*/config-*",
+    "lib/python3.*/lib-dynload/_tkinter*",
+    "lib/python3.*/**/__pycache__",
+]
+
+
+def drop(folder: Path, patterns: list[str]) -> None:
+    for pattern in patterns:
+        for path in list(folder.glob(pattern)):
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+
+
+def strip(folder: Path) -> None:
+    """Take debug symbols out of the libraries. Python's own program breaks when stripped."""
+    for path in folder.rglob("*"):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as file:
+            if file.read(4) != b"\x7fELF":
+                continue
+        # An extension of DuckDB has its signature at its end.
+        if path.suffix != ".duckdb_extension" and not path.name.startswith("python3"):
+            subprocess.run(["strip", "--strip-unneeded", path], stderr=subprocess.DEVNULL)
+
+
+def share(folder: Path) -> None:
+    """Make links of libraries that a wheel carries several times under other names."""
+    for parent in {path.parent for path in folder.rglob("*.so*")}:
+        seen: dict[bytes, Path] = {}
+        for path in sorted(parent.glob("*.so*"), key=lambda p: (-len(p.name), p.name)):
+            if path.is_file() and not path.is_symlink():
+                first = seen.setdefault(hashlib.sha256(path.read_bytes()).digest(), path)
+                if first is not path:
+                    path.unlink()
+                    path.symlink_to(first.name)
+
+
+def console_scripts(site: Path) -> list[str]:
+    lines = []
+    for item in distributions(path=[str(site)]):
+        parser = configparser.ConfigParser(delimiters=("=",))
+        parser.optionxform = lambda optionstr: optionstr
+        parser.read_string(item.read_text("entry_points.txt") or "")
+        if parser.has_section("console_scripts"):
+            for name, target in parser["console_scripts"].items():
+                module, function = re.sub(r"\s|\[.*\]", "", target).split(":")
+                lines.append(f"{name} {module} {function}")
+    return sorted(line for line in lines if not line.startswith("uv "))
+
+
+def uv_wheel(version: str) -> str:
+    """The address and SHA-256 of uv's wheel for this machine."""
+    with urllib.request.urlopen(f"https://pypi.org/pypi/uv/{version}/json") as answer:
+        files = json.load(answer)["urls"]
+    machine = os.uname().machine
+    for file in files:
+        if re.search(rf"manylinux.*{machine}", file["filename"]):
+            return f"{file['url']}\n{file['digests']['sha256']}"
+    raise SystemExit(f"uv {version} has no wheel for {machine}")
+
+
+def main(project: Path, out: Path, program: Path) -> None:
+    python = (project / ".venv/bin/python").resolve().parents[1]
+    site = next((project / ".venv/lib").glob("python3.*/site-packages"))
+    shutil.copytree(python, out / "python", symlinks=True)
+    drop(out / "python", PYTHON_UNUSED)
+    for path in (out / "python/bin").iterdir():
+        if not re.fullmatch(r"python3?(\.\d+)?", path.name):
+            path.unlink()
+    shutil.copytree(site, out / "site", symlinks=True)
+    scripts = console_scripts(out / "site")
+    drop(out / "site", UNUSED)
+    for name in ("_virtualenv.py", "_virtualenv.pth"):
+        (out / "site" / name).unlink(missing_ok=True)
+
+    engine = next((project / ".phlo/bin").glob("phlo-transform-*"))
+    (out / "project/bin").mkdir(parents=True)
+    shutil.copy(engine, out / "project/bin")
+    source = project / ".phlo/duckdb/extensions"
+    shutil.copytree(source, out / "project/duckdb/extensions")
+    # DuckDB downloads this one when the first file is loaded.
+    install = "import duckdb, sys\nduckdb.connect(config={'extension_directory': sys.argv[1]}).execute('INSTALL parquet')"
+    extensions = out / "project/duckdb/extensions"
+    subprocess.run([project / ".venv/bin/python", "-c", install, extensions], check=True)
+    strip(out / "python")
+    share(out / "site")
+    strip(out / "site")
+    strip(out / "project")
+
+    (out / "bin").mkdir()
+    shutil.copy(program, out / "bin/puddle")
+    settings = tomllib.loads((project / "pyproject.toml").read_text())
+    asked = [spec for spec in settings["project"]["dependencies"] if not spec.startswith("phlo[")]
+    (out / "requires.txt").write_text("\n".join(asked))
+    text = (project / "pyproject.toml").read_text()
+    sources = text.partition("[tool.uv.sources]")
+    (out / "sources.txt").write_text(sources[1] + sources[2].partition("\n[")[0].rstrip())
+    shutil.copy(project / "uv.lock", out / "uv.lock")
+    (out / "scripts.txt").write_text("\n".join(scripts))
+    version = subprocess.check_output([python / "bin/python3", "-V"], text=True).split()[1]
+    (out / "python.txt").write_text(version)
+    (out / "uv.txt").write_text(uv_wheel("0.13.4"))
+
+
+if __name__ == "__main__":
+    main(*map(Path, sys.argv[1:]))

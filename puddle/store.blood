@@ -1,0 +1,120 @@
+/// The folder that all projects share, one inside it for each version of the pack.
+namespace puddle.store
+
+const REMOTE: str = "PUDDLEGO"
+
+/// Where the packed files are: at the end of this program, or at an address.
+priv enum Source { Here { program: str }, Remote { url: str, sha: str, id: str }, Unpacked { dir: str } }
+
+pub fn home() -> str needs { std.sys.Env } fails { puddle.Stop } {
+    if std.sys.Env.var_non_empty("PUDDLE_HOME") is .Some(own) { return own }
+    if std.sys.Env.var_non_empty("XDG_DATA_HOME") is .Some(data) { return "$data/puddle" }
+    let .Some(user) = std.sys.Env.var_non_empty("HOME") else { fail puddle.Stop { why: "HOME is not set" } }
+    "$user/.local/share/puddle"
+}
+
+priv fn source() -> Source needs { std.sys.Fs, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+    let program = std.sys.Process.self_path()?
+    let tail = puddle.pack.ending(program, puddle.pack.TAIL)?
+    if puddle.pack.is_pack(tail) { return .Here { program } }
+    let n = tail.len()
+    if n >= 16 && tail[n - 8..n] == std.bytes.of_str(REMOTE).view_of() {
+        let len = puddle.pack.le64(tail, n - 16)
+        let all = puddle.pack.ending(program, len + 16)?
+        let f = split(all[0..len])?
+        return .Remote { url: f[0].clone(), sha: f[1].clone(), id: f[2].clone() }
+    }
+    // The copy that the pack puts next to the engine, for `uv` inside a project.
+    let dir = std.path.normalize("$program/../..")
+    if std.sys.Fs.exists("$dir/files.txt")? { return .Unpacked { dir } }
+    fail puddle.Stop { why: "this program was built without its packed files" }
+}
+
+priv fn split(raw: [u8]) -> Vec<str> fails { puddle.Stop } {
+    let text = std.text.from_utf8_slice(raw) catch { _ => fail puddle.Stop { why: "this program is damaged" } }
+    [w.clone() for w in text.trim().split("\n")]
+}
+
+/// The lines of a small file in the store.
+pub fn words(path: str) -> Vec<str> needs { std.sys.Fs } fails { puddle.Stop, std.sys.IoError } { split(std.sys.Fs.read(path)?)? }
+
+pub fn name() -> str needs { std.sys.Fs, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+    match source()? {
+        .Here { program } => puddle.pack.open(program)?.id,
+        .Remote { id, .. } => id,
+        .Unpacked { dir } => {
+            let parts = dir.split("/")
+            parts[parts.len() - 1].clone()
+        },
+    }
+}
+
+/// The unpacked files, downloading and unpacking them the first time.
+pub fn ready() -> str needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
+    match source()? {
+        .Unpacked { dir } => dir,
+        .Here { program } => {
+            let p = puddle.pack.open(program)?
+            let dir = "${home()?}/${p.id}"
+            if !std.sys.Fs.exists(dir)? { unpack(program, p, dir)? }
+            dir
+        }
+        .Remote { url, sha, id } => {
+            let dir = "${home()?}/$id"
+            if !std.sys.Fs.exists(dir)? {
+                std.sys.Fs.make_dir_all(home()?)?
+                let file = "$dir.pack"
+                download(url, sha, file, "phlo")?
+                unpack(file, puddle.pack.open(file)?, dir)?
+                std.sys.Fs.remove(file)?
+            }
+            dir
+        }
+    }
+}
+
+/// Unpacks next to `dir` and renames, so that a half unpacked folder is never used.
+priv fn unpack(from: str, p: puddle.pack.Pack, dir: str) needs { std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks } fails { puddle.Stop, std.sys.IoError } {
+    let begun = std.sys.Clock.now()
+    let fresh = "$dir.${std.sys.Process.pid()}"
+    std.sys.Stdio.eprintln("Unpacking phlo, once for all projects")
+    std.sys.Fs.make_dir_all(fresh)?
+    errdefer (std.sys.Fs.remove_tree(fresh) catch { _ => {} })
+    puddle.pack.unpack(from, p, fresh)?
+    std.sys.write_text("$fresh/files.txt", p.text)?
+    std.sys.Fs.rename(fresh, dir) catch {
+        // Another puddle was quicker.
+        e => if std.sys.Fs.exists("$dir/files.txt")? { std.sys.Fs.remove_tree(fresh)? } else { fail e },
+    }
+    std.sys.Stdio.eprintln("Unpacked in ${(std.sys.Clock.now() - begun) / 1_000_000} ms")
+}
+
+/// Downloads with the system's curl, and keeps the file only when its SHA-256 is right.
+pub fn download(url: str, sha: str, to: str, what: str) needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process } fails { puddle.Stop, std.sys.IoError } {
+    std.sys.Stdio.eprintln("Downloading $what")
+    let part = "$to.part"
+    let status = puddle.run(["curl", "--fail", "--location", "--show-error", "--progress-bar", "--retry", "3", "--continue-at", "-", "--output", part.clone(), url.clone()], "/", [], false) catch {
+        std.sys.IoError { .. } => fail puddle.Stop { why: "curl is needed to download $what" },
+        puddle.Stop { why } => fail puddle.Stop { why },
+    }
+    if status != 0 { fail puddle.Stop { why: "cannot download $what from $url" } }
+    if checksum(part)? != sha {
+        std.sys.Fs.remove(part)?
+        fail puddle.Stop { why: "the download of $what is not the file that was expected, so it was deleted" }
+    }
+    std.sys.Fs.rename(part, to)?
+}
+
+priv fn checksum(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let size = std.sys.Fs.size(fd)?
+    let h = std.crypto.Sha256.new()
+    let at: u64 = 0
+    while at < size {
+        let n = std.num.min(size - at, 4_194_304)
+        h.update(std.sys.Fs.read_exact_at(fd, at, n)?)
+        at += n
+    }
+    std.enc.hex_32(h.finish())
+}
