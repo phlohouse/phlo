@@ -12,6 +12,7 @@ stack run one engine.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -136,6 +137,11 @@ def find_binary(project_root: Path, settings: TransformSettings) -> Path | None:
         if not runs_here(candidate):
             logger.debug("phlo_transform_binary_skipped_other_platform", path=str(candidate))
             continue
+        if candidate == downloaded_binary(project_root):
+            # One that came along with phlo's own program has no mark yet, and backups
+            # would copy it each time. A container can have the folder read-only.
+            with contextlib.suppress(OSError):
+                mark_cache(candidate.parent)
         return candidate
     return None
 

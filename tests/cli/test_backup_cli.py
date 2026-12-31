@@ -59,9 +59,16 @@ def engine(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> SimpleNamespace:
         space_check=True,
         services=None,
         tables=None,
+        restart=True,
     ):
         calls.create.append(
-            {"reason": reason, "target": target, "online": online, "space_check": space_check}
+            {
+                "reason": reason,
+                "target": target,
+                "online": online,
+                "space_check": space_check,
+                "restart": restart,
+            }
         )
         return SimpleNamespace(
             backup_id=BACKUP_ID,
@@ -131,7 +138,7 @@ def test_backup_create_reports_how_to_restore(engine) -> None:
 
     assert result.exit_code == 0, result.output
     assert engine.create == [
-        {"reason": "nightly", "target": None, "online": False, "space_check": True}
+        {"reason": "nightly", "target": None, "online": False, "space_check": True, "restart": True}
     ]
     assert f"phlo restore {BACKUP_ID}" in result.output
 
@@ -184,6 +191,12 @@ def test_backup_create_online_flag_and_config(engine, tmp_path: Path) -> None:
     assert CliRunner().invoke(backup_group, ["create"]).exit_code == 0
     assert CliRunner().invoke(backup_group, ["create", "--offline"]).exit_code == 0
     assert [call["online"] for call in engine.create] == [True, False]
+
+
+def test_backup_create_can_leave_the_services_stopped(engine) -> None:
+    assert CliRunner().invoke(backup_group, ["create"]).exit_code == 0
+    assert CliRunner().invoke(backup_group, ["create", "--leave-stopped"]).exit_code == 0
+    assert [call["restart"] for call in engine.create] == [True, False]
 
 
 def test_prune_needs_a_policy_and_previews_by_default(engine, tmp_path: Path) -> None:
