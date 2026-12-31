@@ -1,15 +1,15 @@
 /** Checks that what someone fills in for a place is right before a test is sent there. */
 import { describe, expect, it } from 'vitest'
 import { alertPlaces } from './alert-places.fixture'
-import { isPlaceFilledIn, valuesFor } from './alert-places'
+import { areFilledIn, valuesFor } from './asked-fields'
 
 const place = (name: string) => {
   const found = alertPlaces.find((one) => one.name === name)
   if (!found) throw new Error(`No place ${name}`)
-  return found
+  return found.fields
 }
 const ready = (name: string, typed: Record<string, string>) =>
-  isPlaceFilledIn(place(name), valuesFor(place(name), typed))
+  areFilledIn(place(name), valuesFor(place(name), typed))
 const mail = { to: 'sam@example.com, jo@example.com', server: 'mail.a.com' }
 
 describe('a place for alerts', () => {

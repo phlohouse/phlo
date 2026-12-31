@@ -5,16 +5,17 @@ import { SigningNote, useSigning } from '@/components/phlo/signing'
 import { Step } from '@/components/requests/step'
 import { Button } from '@/components/ui/button'
 import { CheckLine } from '@/components/ui/checkbox'
+import { AskedFields } from '@/components/host/asked-fields'
 import { Bullets } from '@/components/host/change-dialog'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input, Textarea } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/input'
 import { StateMark } from '@/components/ui/marks'
 import { Notice, Said } from '@/components/ui/notice'
 import { Block, PickHeader } from '@/components/ui/split'
 import { decideAgentRequest, undoAgentRequest } from '@/lib/data/api/requests'
+import { areFilledIn, valuesFor } from '@/lib/asked-fields'
 import {
   approveWords,
-  argumentWords,
   refuseWords,
   requestTone,
   stateWords,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/requests'
 import { useTimeZone, whenWords } from '@/lib/time'
 import type { Acts } from '@/components/changes/use-change'
+import type { FieldValues } from '@/lib/asked-fields'
 import type { AgentRequest } from '@/lib/data/api/requests'
 import type { Env } from '@/lib/data/types'
 
@@ -165,16 +167,17 @@ function Decide({ env, request, acts, onDecided }: Deciding) {
   const signing = useSigning()
   const next = request.steps.find(({ state }) => state === 'waiting')
   const [words, setWords] = React.useState(next?.sign_with ?? '')
-  const [secrets, setSecrets] = React.useState<Record<string, string>>({})
+  const [typed, setTyped] = React.useState<FieldValues>({})
   const [runAll, setRunAll] = React.useState(false)
   if (!next) return null
   const signs = next.sign_with !== null
+  const secrets = valuesFor(next.secrets, typed)
   const later = request.steps.filter(
     ({ state, number }) => state === 'waiting' && number > next.number,
   )
   const missing =
     (signs && (!words.trim() || !signing.allowed)) ||
-    next.secrets.some((name) => !secrets[name] && !next.optional.includes(name))
+    !areFilledIn(next.secrets, secrets)
   const decide = (
     decision: 'approve' | 'reject',
     more: {
@@ -205,24 +208,19 @@ function Decide({ env, request, acts, onDecided }: Deciding) {
       }
     >
       <div className="flex max-w-[640px] flex-col gap-3">
-        {next.secrets.map((name) => (
-          <Field key={name}>
-            <FieldLabel optional={next.optional.includes(name)}>
-              {argumentWords(name)}
-            </FieldLabel>
-            <Input
-              type="password"
-              autoComplete="new-password"
-              value={secrets[name] ?? ''}
-              onChange={({ target }) =>
-                setSecrets({ ...secrets, [name]: target.value })
-              }
+        {next.secrets.length ? (
+          <>
+            <AskedFields
+              fields={next.secrets}
+              values={secrets}
+              onType={(name, value) => setTyped({ ...typed, [name]: value })}
             />
-            <FieldDescription>
-              Only you give this. Whoever asked never sees it.
-            </FieldDescription>
-          </Field>
-        ))}
+            <Said>
+              {request.through === 'chat' ? 'Flo' : 'Whoever asked'} never sees
+              what you type here.
+            </Said>
+          </>
+        ) : null}
         {signs ? (
           <>
             <Field>

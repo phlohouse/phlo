@@ -17,6 +17,7 @@ from urllib.parse import quote
 from fastapi import FastAPI
 from phlo.hostjobs.kinds import KINDS, HostJobKind, UnknownHostJob, checked
 
+from phlo_api.actions.kept import Gives
 from phlo_api.actions.words import (
     AREAS,
     CHANGES,
@@ -81,7 +82,7 @@ class Action:
     # What it takes, as JSON Schema.
     schema: dict[str, Any]
     # Arguments that a person gives when they approve, because they are secrets.
-    secrets: tuple[str, ...]
+    secrets: tuple[Gives, ...]
     runs: Runs
     # The right that it takes. An address of the API, or for a job the one that asks for it.
     spec: OperationSpec
@@ -89,13 +90,15 @@ class Action:
     path: str = ""
     # The job of the lakehouse's computer.
     kind: str | None = None
-    # The secrets that it can do without.
-    optional: tuple[str, ...] = ()
     route: Any = field(default=None, repr=False, compare=False)
 
     @cached_property
     def takes(self) -> frozenset[str]:
-        return frozenset(self.schema.get("properties", ())) | set(self.secrets)
+        return frozenset(self.schema.get("properties", ())) | self.secret_names
+
+    @cached_property
+    def secret_names(self) -> frozenset[str]:
+        return frozenset(one.name for one in self.secrets)
 
     @cached_property
     def body_fields(self) -> frozenset[str]:
@@ -273,16 +276,25 @@ def _whole(schema: dict[str, Any], shapes: Mapping[str, Any]) -> dict[str, Any]:
 def _of_kind(kind: HostJobKind, asks: OperationSpec) -> Action:
     shape = kind.details.model_json_schema()
     secrets = tuple(
-        name for name, one in shape.get("properties", {}).items() if '"password"' in json.dumps(one)
+        Gives(
+            name=name,
+            label=one["title"],
+            kind="password",
+            required=name in shape.get("required", ()),
+            help=one.get("description"),
+        )
+        for name, one in shape.get("properties", {}).items()
+        if '"password"' in json.dumps(one)
     )
+    secret = {one.name for one in secrets}
     schema = {
         **shape,
         "properties": {
             name: {key: value for key, value in one.items() if key != "title"}
             for name, one in shape.get("properties", {}).items()
-            if name not in secrets
+            if name not in secret
         },
-        "required": [name for name in shape.get("required", ()) if name not in secrets],
+        "required": [name for name in shape.get("required", ()) if name not in secret],
     }
     does = f"{kind.title}, on the lakehouse's computer."
     if kind.details.model_fields and (about := " ".join((kind.details.__doc__ or "").split())):
@@ -299,7 +311,6 @@ def _of_kind(kind: HostJobKind, asks: OperationSpec) -> Action:
         reviews=False,
         schema={key: value for key, value in schema.items() if key not in {"title", "description"}},
         secrets=secrets,
-        optional=tuple(name for name in secrets if name not in shape.get("required", ())),
         runs="look" if kind.looks else "job",
         spec=asks,
         method="POST",
@@ -485,7 +496,11 @@ def _job_call(action: Action, given: Mapping[str, Any]) -> Call:
             raise UnprocessableInputError(f"{action.name}: {', '.join(missing)} is needed")
     else:
         # A secret comes later. Something stands in for it, so that the rest can be looked at.
-        stand_ins = {name: "given later" for name in action.secrets if name not in given}
+        stand_ins = {
+            one.name: "given later"
+            for one in action.secrets
+            if one.required and one.name not in given
+        }
         try:
             checked(action.kind, {**stand_ins, **given})
         except UnknownHostJob as exc:
