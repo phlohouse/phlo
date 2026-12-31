@@ -2051,22 +2051,22 @@ wheels = [
 
 [[package]]
 name = "deltalake"
-version = "1.7.0"
+version = "1.8.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arro3-core" },
     { name = "deprecated" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a6/b9/7570895c46280c5b1f37398189a0668626111c37277816441c03e0efb611/deltalake-1.7.0.tar.gz", hash = "sha256:d599ed3b835ccd79a56a30eac7bdef6a2308724ed7ef3457ccafe328512fb29a", size = 5932876, upload-time = "2026-11-22T23:26:44.542Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/06/5f/3064e9c139fe932bff1538b7f3b9bbdb8c33a3c64116f976f4e78b4a78eb/deltalake-1.8.0.tar.gz", hash = "sha256:d3a645952b0d2235680dc3fe5260efa670159f7b474aa1610a9ebb4a5c99f061", size = 6057027, upload-time = "2026-12-31T17:19:35.7Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a3/80/8c7de9700b6fe9b05ff63a6aa9c961d888aebdef89dfd719fc1523ad5af8/deltalake-1.7.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:ec006fbb55edf45a681752e10d8d1879cfa5638fcd8882ebc7bda496689862f5", size = 53224375, upload-time = "2026-11-23T01:55:23.294Z" },
-    { url = "https://files.pythonhosted.org/packages/86/dd/469412004ce19a0d04545b86880f82d198179f8a50846cfd28efa126ed5c/deltalake-1.7.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:369bfd2eb0e0d55ea744964cb3c14a61c68eb8bad5455c570794e00d49512247", size = 48767904, upload-time = "2026-11-23T02:20:41.875Z" },
-    { url = "https://files.pythonhosted.org/packages/7d/a3/81ad65adfd9a33cdd486fc986366907b6aa2688fdc3bfd493e727be45247/deltalake-1.7.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:ff5ec14c420286ec46e3c55081fb3f2acb0fb37e77edf1c1cc00abe4795223e7", size = 54429708, upload-time = "2026-11-23T00:06:19.991Z" },
-    { url = "https://files.pythonhosted.org/packages/82/30/8e2fd84645c2ebdd3a99fac094a56aeb076a5d6422df4fbdb73abc96a46e/deltalake-1.7.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:b84968a144e1cdf779a6584fec2e2936ccb21b531dc65db60ad25be7271bcfcf", size = 53701994, upload-time = "2026-11-22T23:49:40.933Z" },
-    { url = "https://files.pythonhosted.org/packages/16/55/a5631c7e8e72353d5a6b2a650ace8afbefb4545683015c0c7c887d3ebdf3/deltalake-1.7.0-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:459ddd4e9e333eaa8dce9e277ad6d19d0686343e6956d4d28c0d95eb9b13cba7", size = 53711766, upload-time = "2026-11-22T23:49:59.895Z" },
-    { url = "https://files.pythonhosted.org/packages/1e/4e/a4a2515fa3126d9e682a9e55f2b35969a42d0e31067aa92528e342fea676/deltalake-1.7.0-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:40837f085f51fe328d64ea547c5691883d5d97bc5088bcbfb5b50587f3b053cb", size = 54432474, upload-time = "2026-11-22T23:59:20.789Z" },
-    { url = "https://files.pythonhosted.org/packages/11/3a/2111fa6481642c7ad4b354746f0cb39dd6f5d6de8153e91934cf3cf77857/deltalake-1.7.0-cp311-abi3-win_amd64.whl", hash = "sha256:cdef29e7e9936745f0ed14322864223f797b1e3f9184c4188239d93250c5f671", size = 57781385, upload-time = "2026-11-23T00:29:30.048Z" },
-    { url = "https://files.pythonhosted.org/packages/1f/4b/edebbe3b56312cfe360b3ef3e5d1d98107a9cd61f9156ae641b70500162b/deltalake-1.7.0-cp311-abi3-win_arm64.whl", hash = "sha256:c4f0a83c7be4067b001526ee536f4736a5fb780c89a7eaf659207a4934825b24", size = 54365507, upload-time = "2026-11-23T00:02:44.068Z" },
+    { url = "https://files.pythonhosted.org/packages/19/9e/e95df79f2a9c2ead5e1c306186cdc08e06bccc07beba2c364f439a099b2c/deltalake-1.8.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:765aa73596a1ea0881b30cbbd9ca4ae6be9314a682380ee28c22118e0f299c70", size = 57836434, upload-time = "2026-12-31T19:27:41.649Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/18/f72924cba41db6943773762986cf78656e8da0beda8897e9ef55553a3300/deltalake-1.8.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:03b2cb5146fe898d030d969e433e3f150c8377b36abd837d204492aa58cd4a53", size = 52823614, upload-time = "2026-12-31T19:52:02.83Z" },
+    { url = "https://files.pythonhosted.org/packages/89/fc/7400634a1bde3ec7b5982642408489b007e539eb5730018c834cf4b9cb23/deltalake-1.8.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:4e52f338813ef7c9fb83d5a7f27599235e8e6960752d69253faa471bb977dc00", size = 59007430, upload-time = "2026-12-31T17:42:58.933Z" },
+    { url = "https://files.pythonhosted.org/packages/fe/ce/7a83b9d0368804c2febecedb09e56075abb5db786307e1d396341d55ca60/deltalake-1.8.0-cp311-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:bf7141439315199c31514b6cf8623e499e987b37cf500d2e3faae0c682d616a2", size = 58096889, upload-time = "2026-12-31T17:37:10.567Z" },
+    { url = "https://files.pythonhosted.org/packages/e7/aa/1a59062b36a677d172d21817e4c2ad889b38279ebd3126cc0e8d38d55223/deltalake-1.8.0-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:f0c9daa37b560f575fdd783f1215322b9d684798b978dbd668e7eedc17a33837", size = 58085899, upload-time = "2026-12-31T17:37:04.174Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/b9/a3d6ec27d0db295c5746891f988542ecbde89599ce35dddda9c5dc0ddb50/deltalake-1.8.0-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:f6fcef54b94f32f8d164101a22cf381f426b8f525895131d2e974e513fd8e99a", size = 58984184, upload-time = "2026-12-31T17:54:35.424Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/a0/812ec05f3ea4f6b0cea438f2f16a0c8ce5a1e09753d04be7d8021200d098/deltalake-1.8.0-cp311-abi3-win_amd64.whl", hash = "sha256:59dff4ee9a876f7eb1dcd30b8bc1208bcf3b9d6cebeae6ddfe0880f87f49882b", size = 61098676, upload-time = "2026-12-31T18:12:27.415Z" },
+    { url = "https://files.pythonhosted.org/packages/84/4f/685b715e711ec832c9087ea59717249900798049c260a0149a473e6150a2/deltalake-1.8.0-cp311-abi3-win_arm64.whl", hash = "sha256:2cef30808b3cba7f71feb71ed6d2a1e33b0ed51b967401d35eb832ac1b172768", size = 58863190, upload-time = "2026-12-31T17:49:04.854Z" },
 ]
 
 [[package]]
