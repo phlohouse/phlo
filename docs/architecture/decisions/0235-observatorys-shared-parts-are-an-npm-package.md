@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-31). Builds on [ADR 0182](0182-observatory-pages-share-their-parts.md).
+Accepted (2026-12-31). Builds on [ADR 0182](0182-observatory-pages-share-their-parts.md), and adds an exception to [ADR 0171](0171-agpl-with-a-contributor-agreement.md) (point 1).
 
 - Decision owner: phlo project maintainers
 
@@ -16,7 +16,7 @@ Other apps should be able to look and work like Observatory. Its pages are alrea
 2. **They stay in Observatory's folder, and Observatory uses the same files.** `shared-ui/` holds only what the package adds: its list of exports, its manifest and a demo.
 3. **A shared part does not import phlo's API or the router.** An app passes in its own pages and says how to draw a link. CI builds the package, installs it in the demo outside Observatory, and builds the demo.
 4. **The package has its own version,** and its own workflow publishes it. A phlo release does not.
-5. **The package is MIT.** The rest of phlo stays AGPL-3.0.
+5. **The npm package is MIT,** so that closed apps can use it. Its sources in this repository stay AGPL-3.0-or-later. phlo holds the rights to them, so it can offer the package under another licence.
 
 ## Consequences
 

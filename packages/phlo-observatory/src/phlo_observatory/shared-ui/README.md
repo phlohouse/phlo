@@ -112,5 +112,5 @@ To publish, raise `version` in `shared-ui/package.json`, merge it, and run the w
 
 ## Licence
 
-MIT. This covers the published package, and the files of Observatory that it is built from. The rest
-of phlo is AGPL-3.0.
+The npm package is MIT, with everything in it. The sources in phlo's repository, which it is built
+from, are AGPL-3.0-or-later like the rest of phlo.
