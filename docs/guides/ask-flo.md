@@ -334,6 +334,9 @@ phlo counts tokens and not money, because prices differ and change. Your provide
 | Nothing answers at that address | Run `uv run phlo assistant use here` again, or `uv run phlo services start`. If you use your own server, see [A server that you run yourself](#a-server-that-you-run-yourself) |
 | The model's server does not have that model | In **Settings**, choose **Change the model** or **Change the chat**, and pick a model again |
 | The model's server did not accept the key | In **Settings**, choose **Change the model** or **Change the chat**, and give a different key |
+| The account that pays for the model has reached its limit | Raise the limit or add credit on your provider's own page. This is not phlo's `monthly_limit` |
+| The answer got too long for the model to write | Ask for less at once, such as one report instead of all of them |
+| The model stopped without an answer | Ask again. Flo has already asked the model twice |
 | The question is longer than the context size | Run `uv run phlo assistant use here` again. If you use your own server, set it to read more at a time |
 | The model's answer could not be read | Use a larger model |
 | There is no **Ask Flo** button | Flo is off. Ask an admin to set it up in **Settings** |
