@@ -117,7 +117,8 @@ const cities = newGraph('revenue', 'customers__city')
 async function drag(from: Element, to: Element, side: 'left' | 'right') {
   const dataTransfer = { setData: vi.fn(), effectAllowed: '' }
   fireEvent.dragStart(from, { dataTransfer })
-  await new Promise((done) => setTimeout(done, 5))
+  // The page takes it up a moment later, and then shows where it can go.
+  await screen.findByText('Drop it here to put it last')
   to.getBoundingClientRect = () => new DOMRect(0, 0, 100, 50)
   const over = createEvent.dragOver(to, { dataTransfer })
   Object.defineProperty(over, 'clientX', { value: side === 'left' ? 10 : 90 })
