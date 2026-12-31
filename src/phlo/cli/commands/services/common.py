@@ -9,7 +9,7 @@ ClickException error handling.
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from subprocess import TimeoutExpired
 from typing import TYPE_CHECKING, Any
@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.infrastructure.command import run_command
 from phlo.config.project import get_enabled_disabled_service_names
 from phlo.config.project_file import read_project_document
@@ -108,6 +109,16 @@ def run_compose(
         raise click.ClickException(f"container compose timed out: {' '.join(cmd)}") from exc
     except OSError as exc:
         raise click.ClickException(f"container compose failed unexpectedly: {exc}") from exc
+
+
+def compose_failure(doing: str, cmd: Sequence[str], code: int) -> str:
+    """What a person reads when the container engine failed; its own words are above it."""
+    if show.verbose():
+        show.detail(f"$ {' '.join(cmd)}")
+    return (
+        f"{Path(cmd[0]).name} could not {doing} (exit code {code})\n"
+        "Add --verbose to see its command and all that it prints."
+    )
 
 
 def load_compose_services(compose_file: Path) -> dict[str, Any]:

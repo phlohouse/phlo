@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import confirm_action, json_envelope, only_looks, user_error
@@ -78,19 +79,6 @@ def _count(value: int | None) -> str:
     return "-" if value is None else f"{value:,}"
 
 
-def _table(rows: list[list[str]], *, text_columns: int = 1) -> list[str]:
-    """Align ``rows``: text to the left, and the numbers after it to the right."""
-    widths = [max(len(row[index]) for row in rows) for index in range(len(rows[0]))]
-    return [
-        "  "
-        + "   ".join(
-            cell.ljust(width) if index < text_columns else cell.rjust(width)
-            for index, (cell, width) in enumerate(zip(row, widths, strict=True))
-        ).rstrip()
-        for row in rows
-    ]
-
-
 def _value(value: Any) -> str:
     if value is None:
         text = "null"
@@ -102,38 +90,50 @@ def _value(value: Any) -> str:
     return text if len(text) <= _VALUE_WIDTH else text[: _VALUE_WIDTH - 3] + "..."
 
 
-def _runs(record: TryRecord) -> list[str]:
-    lines = []
+def _runs(record: TryRecord) -> None:
+    states = {
+        "success": ("✓", ""),
+        "failed": ("✗", "failed"),
+        "skipped": ("·", "not run"),
+    }
     width = max((len(asset["key"]) for asset in record.assets), default=0)
-    words = {"success": "ok", "failed": "failed", "skipped": "not run"}
     for asset in record.assets:
+        symbol, word = states[asset["status"]]
         took = asset["duration_seconds"]
-        line = f"  {asset['key'].ljust(width)}   {words[asset['status']]}"
         if took is not None and asset["status"] == "success":
-            line += f"   {took:.1f}s"
-        lines.append(line)
-        if asset["error"]:
-            lines.extend(f"      {part}" for part in asset["error"].strip().splitlines())
+            word = show.seconds(took)
+        name = f"{asset['key']:<{width}}" if word else asset["key"]
+        show.line(name, symbol=symbol, aside=word)
+        why = asset["error"].strip().splitlines() if asset["error"] else []
         if named := asset.get("instead"):
-            lines.append(f"      Did you mean {named['use']} instead of {named['column']}?")
+            why.append(f"Did you mean {named['use']} instead of {named['column']}?")
         unsaid = [name for name in asset["failed_checks"] if name not in (asset["error"] or "")]
-        lines.extend(f"      test failed: {check}" for check in unsaid)
-    if record.partition:
-        lines.append(f"  Built for {record.partition}")
-    if record.error:
-        lines.extend(["", record.error])
-    if record.not_run:
-        lines.append(f"  Left out, because a try only builds models: {', '.join(record.not_run)}")
-    return lines
+        why.extend(f"test failed: {check}" for check in unsaid)
+        for part in why:
+            show.line(f"      {part}")
 
 
-def _counts(comparisons: list[TableComparison]) -> list[str]:
-    head = ["Table", "Rows before", "Rows after", "Added", "Removed", "Changed"]
-    rows = [head]
-    for item in comparisons:
-        counts = [item.rows_before, item.rows_after, item.added, item.removed, item.changed]
-        rows.append([item.table, *(_count(value) for value in counts)])
-    lines = _table(rows)
+def _counts(comparisons: list[TableComparison]) -> None:
+    show.table(
+        ("Table", "Rows before", "Rows after", "Added", "Removed", "Changed"),
+        [
+            (
+                item.table,
+                *(
+                    _count(value)
+                    for value in (
+                        item.rows_before,
+                        item.rows_after,
+                        item.added,
+                        item.removed,
+                        item.changed,
+                    )
+                ),
+            )
+            for item in comparisons
+        ],
+    )
+    lines: list[str] = []
     for item in comparisons:
         notes = [f"new column {name}" for name in item.columns_added]
         notes += [f"column {name} is gone" for name in item.columns_removed]
@@ -149,7 +149,8 @@ def _counts(comparisons: list[TableComparison]) -> list[str]:
             tables_by_note.setdefault(item.note, []).append(item.table)
     for note, tables in tables_by_note.items():
         lines.extend(["", f"  {', '.join(tables)}: {note}"])
-    return lines
+    for line in lines:
+        show.line(line)
 
 
 def _samples(
@@ -184,19 +185,44 @@ def _samples(
     return lines
 
 
-def _report(record: TryRecord, samples: dict[str, Any], *, every_row: bool = False) -> str:
-    lines = [*_runs(record), ""]
+def _report(record: TryRecord, samples: dict[str, Any], *, every_row: bool = False) -> None:
+    show.line()
+    _runs(record)
     if record.comparisons:
-        lines += ["Compared with live", "", *_counts(record.comparisons)]
-        if all(item.same for item in record.comparisons):
-            lines += ["", "  Nothing differs from the live tables."]
-        lines += _samples(record.comparisons, samples, every_row=every_row)
-        lines.append("")
+        show.line()
+        _counts(record.comparisons)
+        for line in _samples(record.comparisons, samples, every_row=every_row):
+            show.line(line)
+    show.line()
     for warning in record.warnings:
-        lines += [f"Note: {warning}", ""]
+        show.warning(warning)
+    if record.warnings:
+        show.line()
     days = max(0, (record.expires_at - datetime.now(UTC)).days + 1)
-    lines.append(f"Try {record.name} is kept for {days} more day{'' if days == 1 else 's'}.")
-    return "\n".join(lines)
+    facts = [
+        ("Built for", record.partition),
+        (
+            "Left out",
+            f"{show.names(record.not_run)}, because a try only builds models"
+            if record.not_run
+            else None,
+        ),
+        ("Kept for", show.count(days, "more day")),
+    ]
+    commands = [
+        (f"phlo try inspect {record.name}", "see it again"),
+        (f"phlo try discard {record.name}", "delete it"),
+    ]
+    if record.status != "success":
+        show.failed(
+            "\n".join(["The try did not build every model", *(record.error or "").splitlines()]),
+            facts,
+            next=commands,
+        )
+    elif record.comparisons and all(item.same for item in record.comparisons):
+        show.done("Nothing differs from the live tables", facts, next=commands)
+    else:
+        show.done(f"Built {record.model} on a copy", facts, next=commands)
 
 
 def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **options: Any) -> int:
@@ -211,7 +237,7 @@ def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **optio
             for check in asset["failed_checks"]
         ]
         errors += [record.error] if record.error else []
-        click.echo(
+        show.raw(
             json_envelope(
                 data={"try": record.to_dict(), "samples": json_safe(samples)},
                 warnings=record.warnings,
@@ -221,7 +247,7 @@ def _emit(record: TryRecord, samples: dict[str, Any], output_json: bool, **optio
             )
         )
     else:
-        click.echo(_report(record, samples, **options))
+        _report(record, samples, **options)
     return 1 if failed else 0
 
 
@@ -266,10 +292,6 @@ def _run_local(
     from phlo.tries.plan import plan_try
     from phlo.tries.session import run_try, sample_try
 
-    def say(text: str) -> None:
-        if not output_json:
-            click.echo(text, err=True)
-
     _discover()
     get_active_orchestrator().load_user_pipelines()
     assets = get_capability_registry().list("asset")
@@ -277,32 +299,25 @@ def _run_local(
     if dry_run:
         return _say_plan(plan, output_json)
     downstream = len(plan.assets) - len(plan.models)
-    others = f" and {downstream} model{'' if downstream == 1 else 's'} downstream"
-    say(
-        f"Trying {', '.join(plan.models)}{others if downstream else ''}"
-        + (f", for {partition}" if partition else "")
-    )
-    say("Live tables are not changed by this run.")
-    say("")
+    others = f" and {show.count(downstream, 'model')} downstream" if downstream else ""
     change, _, digest = (held or "").partition("@")
-    record = run_try(
-        plan,
-        assets,
-        partition=partition,
-        key=key,
-        change=(change, digest) if held else None,
-        say=say,
-    )
-    say("")
-    status = _emit(record, sample_try(record), output_json)
-    if not output_json:
-        click.echo(f"\nRun: phlo try inspect {record.name}")
-    return status
+    with show.working(f"Trying {', '.join(plan.models)}{others} on a copy"):
+        show.meanwhile("Building", partition or "")
+        record = run_try(
+            plan,
+            assets,
+            partition=partition,
+            key=key,
+            change=(change, digest) if held else None,
+            say=show.meanwhile,
+        )
+        samples = sample_try(record)
+    return _emit(record, samples, output_json)
 
 
 def _say_plan(plan: TryPlan, output_json: bool) -> int:
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "models": list(plan.models),
@@ -312,9 +327,11 @@ def _say_plan(plan: TryPlan, output_json: bool) -> int:
             )
         )
         return 0
-    click.echo("A try would build:\n" + "\n".join(f"  {key}" for key in plan.keys))
+    show.heading("A try would build")
+    for key in plan.keys:
+        show.line(f"  {key}")
     if plan.not_run:
-        click.echo("It would leave out: " + ", ".join(plan.not_run))
+        show.note(f"It would leave out {show.names(plan.not_run)}.")
     return 0
 
 
@@ -386,25 +403,27 @@ def _list_local(output_json: bool) -> int:
 
     records = list_records()
     if output_json:
-        click.echo(json_envelope(data={"tries": [record.to_dict() for record in records]}))
+        show.raw(json_envelope(data={"tries": [record.to_dict() for record in records]}))
         return 0
     if not records:
-        click.echo("There are no tries. Start one with: phlo try run MODEL")
+        show.line("There are no tries.")
+        show.what_next([("phlo try run MODEL", "start one")])
         return 0
-    rows = [["Try", "Result", "Partition", "Tables that differ", "Made", "Kept until"]]
-    for record in records:
-        differ = sum(1 for item in record.comparisons if not item.same)
-        rows.append(
-            [
+    show.table(
+        ("Try", "Result", "Partition", "Tables that differ", "Made", "Kept until"),
+        [
+            (
                 record.name,
                 {"success": "ok"}.get(record.status, record.status),
-                record.partition or "-",
-                f"{differ} of {len(record.comparisons)}",
-                f"{record.created_at:%Y-%m-%d %H:%M}",
+                record.partition,
+                f"{sum(1 for item in record.comparisons if not item.same)}"
+                f" of {len(record.comparisons)}",
+                show.minute(record.created_at),
                 f"{record.expires_at:%Y-%m-%d}",
-            ]
-        )
-    click.echo("\n".join(_table(rows, text_columns=len(rows[0]))))
+            )
+            for record in records
+        ],
+    )
     return 0
 
 
@@ -476,13 +495,13 @@ def _discard_local(name: str | None, output_json: bool) -> int:
     records = [read_record(name)] if name else list_records()
     for record in records:
         discard_try(record)
-        if not output_json:
-            click.echo(f"Discarded {record.name}.")
     if output_json:
         discarded = name or [record.name for record in records]
-        click.echo(json_envelope(data={"discarded": discarded}))
-    elif not records:
-        click.echo("There are no tries.")
+        show.raw(json_envelope(data={"discarded": discarded}))
+    elif records:
+        show.done(f"Discarded {show.names(record.name for record in records)}")
+    else:
+        show.line("There are no tries.")
     return 0
 
 
@@ -507,7 +526,7 @@ def discard_cmd(
         raise click.UsageError("Give the name of one try, or --all.")
     what = name or "every try"
     if not yes and not output_json:
-        click.echo(
+        show.line(
             f"This deletes {what}: its copy of the lakehouse and what it built there.", err=True
         )
     confirm_action(f"Discard {what}?", yes=yes, abort=True)

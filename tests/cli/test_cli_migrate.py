@@ -58,7 +58,7 @@ def test_migrate_validate_passes_for_dry_run_csv(tmp_path: Path) -> None:
         result = runner.invoke(cli, ["migrate", "validate", "migrations/customers.yaml"])
 
         assert result.exit_code == 0
-        assert "Migration spec is valid" in result.output
+        assert "is valid" in result.output
 
 
 def test_migrate_validate_bad_yaml_is_clean_error(tmp_path: Path) -> None:
@@ -201,7 +201,7 @@ def test_migrate_decorators_2026_05_check_reports_needed_changes(tmp_path: Path)
         result = runner.invoke(cli, ["migrate", "decorators-2026-05", "domains", "--check"])
 
         assert result.exit_code == 1
-        assert "Decorators 2026-05 migration needed" in result.output
+        assert "1 file to rewrite for the 2026-05 decorators" in result.output
         assert "domains/events.py" in result.output
         assert "from phlo_dlt import phlo_ingestion" in pipeline_path.read_text(encoding="utf-8")
 
@@ -229,7 +229,7 @@ def test_migrate_decorators_2026_05_write_updates_files(tmp_path: Path) -> None:
         result = runner.invoke(cli, ["migrate", "decorators-2026-05", "events.py", "--write"])
 
         assert result.exit_code == 0
-        assert "Updated 1 file" in result.output
+        assert "Rewrote the decorators of 1 file" in result.output
         assert "@phlo.ingest.dlt" in pipeline_path.read_text(encoding="utf-8")
 
 
@@ -256,7 +256,7 @@ def test_migrate_decorators_2026_05_check_passes_when_no_changes_needed(tmp_path
         result = runner.invoke(cli, ["migrate", "decorators-2026-05", "events.py", "--check"])
 
         assert result.exit_code == 0
-        assert "No decorators 2026-05 migrations needed" in result.output
+        assert "No file needs the 2026-05 decorator migration" in result.output
 
 
 def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
@@ -274,14 +274,14 @@ def test_migrate_decorators_missing_codemod_dependency_is_clean_error(
             migrate_commands,
             "migrate_decorators_2026_05_source",
             lambda source: (_ for _ in ()).throw(
-                RuntimeError("Decorator codemods require the codemods extra.")
+                RuntimeError("Decorator codemods require the codemods extra")
             ),
         )
 
         result = runner.invoke(cli, ["migrate", "decorators-2026-05", str(pipeline_path)])
 
         assert result.exit_code == 1
-        assert "Decorator codemods require the codemods extra." in result.output
+        assert "Decorator codemods require the codemods extra" in result.output
         assert "Traceback" not in result.output
 
 
@@ -309,15 +309,15 @@ def test_migrate_database_status_exits_one_only_when_a_migration_is_required(
     result = CliRunner().invoke(cli, ["migrate", "database", "status"])
 
     assert result.exit_code == 1
-    assert "phlo.run-evidence: 5/5  current" in result.output
-    assert "phlo-api: 4/5  pending 5 (writers stopped)" in result.output
+    assert "phlo.run-evidence        5       5  nothing" in result.output
+    assert "phlo-api                 4       5  5 (writers stopped)" in result.output
 
     status["state"] = "pending"
     status["components"][1]["offline_pending"] = []
     result = CliRunner().invoke(cli, ["migrate", "database", "status"])
 
     assert result.exit_code == 0
-    assert "each store applies its own when it first starts" in result.output
+    assert "Each store applies its additive steps when it first starts" in result.output
 
 
 def test_migrate_database_status_reports_an_unreachable_docker_without_a_traceback(
@@ -334,7 +334,7 @@ def test_migrate_database_status_reports_an_unreachable_docker_without_a_traceba
     result = CliRunner().invoke(cli, ["migrate", "database", "status"])
 
     assert result.exit_code == 1
-    assert "Error: Docker isn't reachable" in result.output
+    assert "✗ Docker isn't reachable" in result.output
     assert not isinstance(result.exception, ContainerRuntimeUnavailable)
 
 

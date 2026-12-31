@@ -188,11 +188,29 @@ def test_no_second_repair_while_one_waits_for_review(monkeypatch) -> None:
     assert main_checks.needs_repair(5)
 
 
-def test_the_evidence_shows_each_log_up_to_its_first_error(monkeypatch, tmp_path) -> None:
+def test_every_failed_rebuild_of_the_release_pull_request_asks_for_a_repair(monkeypatch) -> None:
+    monkeypatch.setattr(main_checks.github, "pages", lambda *_: [])
+    monkeypatch.setattr(main_checks, "_jobs", lambda _: _broken("release-pr"))
+    assert main_checks.needs_repair(5, "release.yml")
+    asked = []
+
+    def api(path: str) -> dict:
+        asked.append(path)
+        return {"workflow_runs": [_run(2, "success")]}
+
+    monkeypatch.setattr(main_checks.github, "api", api)
+    assert main_checks.last_green(5, "release.yml") == (2, "sha2")
+    # The schedule starts it, or a person: never a push.
+    assert "/release.yml/runs?branch=main&status=success" in asked[0]
+
+
+@pytest.mark.parametrize("workflow", ["optional-checks.yml", "release.yml"])
+def test_the_evidence_shows_each_log_up_to_its_first_error(monkeypatch, tmp_path, workflow) -> None:
+    path = f".github/workflows/{workflow}"
     log = ["setting up", "the cause", "##[error]exit code 1", "tidying up", "##[error]later"]
-    monkeypatch.setattr(main_checks.github, "api", lambda _: {"head_sha": "abc"})
-    monkeypatch.setattr(main_checks, "last_green", lambda _: (1, "base"))
-    monkeypatch.setattr(main_checks, "red_run_details", lambda *_: "Failed jobs: one")
+    monkeypatch.setattr(main_checks.github, "api", lambda _: {"head_sha": "abc", "path": path})
+    monkeypatch.setattr(main_checks, "last_green", lambda *asked: (1, asked[1]))
+    monkeypatch.setattr(main_checks, "red_run_details", lambda _run, base, _head: base)
     monkeypatch.setattr(
         main_checks, "_jobs", lambda _: [{"id": 7, "name": "course / all", "conclusion": "failure"}]
     )
@@ -204,7 +222,10 @@ def test_the_evidence_shows_each_log_up_to_its_first_error(monkeypatch, tmp_path
     )
     main_checks.write_evidence(5, tmp_path)
     assert (tmp_path / "logs/7.log").read_text().splitlines() == log
-    shown = (tmp_path / "context.md").read_text().split("~~~~~~~~")[1]
+    context = (tmp_path / "context.md").read_text()
+    # Its merges are counted from the last green run of the same workflow.
+    assert f"\n{workflow}\n" in context
+    shown = context.split("~~~~~~~~")[1]
     assert shown.strip().splitlines() == log[:3]
 
 
@@ -221,16 +242,17 @@ def test_a_job_log_is_read_with_its_colours_and_shown_without(monkeypatch) -> No
     assert "--allow-escape-sequences" in asked
 
 
-def test_a_red_run_asks_for_a_repair_only_after_the_issue_is_open() -> None:
-    steps = OPTIONAL["jobs"]["report"]["steps"]
-    issue, check, start = steps[2:]
+@pytest.mark.parametrize("name", ["optional-checks.yml", "release.yml"])
+def test_a_red_run_asks_for_a_repair_only_after_the_issue_is_open(name: str) -> None:
+    workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+    issue, check, start = workflow["jobs"]["report"]["steps"][-3:]
     assert issue["uses"].endswith("report-red-run")
     assert check["continue-on-error"] is start["continue-on-error"] is True
     assert start["if"] == "steps.repair.outputs.repair == 'true'"
     assert "agent-maintenance.yml" in start["run"]
     maintenance = yaml.safe_load((ROOT / ".github/workflows/agent-maintenance.yml").read_text())
     inputs = maintenance[True]["workflow_dispatch"]["inputs"]
-    permissions = OPTIONAL["jobs"]["report"]["permissions"]
+    permissions = workflow["jobs"]["report"]["permissions"]
     assert permissions["actions"] == "write" and permissions["pull-requests"] == "read"
     assert "--field scope=repair" in start["run"] and "repair" in inputs["scope"]["options"]
     assert "--field run=" in start["run"] and "run" in inputs

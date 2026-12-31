@@ -194,13 +194,14 @@ uv run phlo run --select "group:gold"
 ```
 
 ```text
-Run 3b2b72fd: 3 assets
-  dim_customers, dim_products: started
-  dim_customers, dim_products: done (4 checks)
-  fct_sales: started
-  fct_sales: done (4 checks)
+Running group:gold
+  ✓ dim_customers, dim_products    1.5 s   4 checks
+  ✓ fct_sales                      1.4 s   4 checks
 
-Successfully ran group:gold
+✓ group:gold ran  5.0 s
+
+  Assets   3
+  Checks   8 passed
 ```
 
 phlo built the dimensions first, because `fct_sales` reads one of them. You never told it the order.

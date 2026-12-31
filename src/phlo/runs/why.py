@@ -121,8 +121,7 @@ def _commits(node: Node, found: list[Node]) -> list[Node]:
 
 
 def _cause_lines(cause: Cause) -> list[str]:
-    kind = f"{cause.error_type}: " if cause.error_type else ""
-    lines = [f"{kind}{cause.message}"]
+    lines = cause.words()
     where = []
     if cause.file:
         location = f"{cause.file}:{cause.line}" if cause.line else cause.file
@@ -199,6 +198,12 @@ def _service_guesses(
     return guesses, ruled_out
 
 
+def _clip(message: str) -> str:
+    """The start of a log line, which can hold a whole report."""
+    first = message.strip().splitlines()[0]
+    return first if len(first) <= 160 and first == message.strip() else f"{first[:160].rstrip()}…"
+
+
 def _guesses(diff: RunDiff | None, cause: Cause, about_services: list[str]) -> list[str]:
     if diff is None:
         return about_services
@@ -213,7 +218,8 @@ def _guesses(diff: RunDiff | None, cause: Cause, about_services: list[str]) -> l
         *(f"{c.title}: {c.measure} {c.now}, {c.was}" for c in measured[:MAX_GUESSES]),
     ]
     guesses.extend(
-        f'warned for the first time: "{message}"' for message in diff.new_warnings[:MAX_GUESSES]
+        f'warned for the first time: "{_clip(message)}"'
+        for message in diff.new_warnings[:MAX_GUESSES]
     )
     if not guesses:
         guesses.append(

@@ -96,11 +96,12 @@ def unsupported_policies(root: Path) -> list[str]:
     from phlo.exceptions import PhloCapabilitySetupError
     from phlo.orchestrators.pipelines import import_project_pipelines
 
+    # First, so that discovery finds the loads that the pipelines declare.
+    import_project_pipelines(root)
     with suppress(PhloCapabilitySetupError):
         # Models may need an engine that is in the stack's images and not on
         # this machine. Table stores are registered before the models are read.
         discover_capabilities()
-    import_project_pipelines(root)
     store = resolve_capability("table_store")
     if store is None:
         return ["No table store is selected"]

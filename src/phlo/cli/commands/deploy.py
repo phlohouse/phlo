@@ -5,12 +5,12 @@ from __future__ import annotations
 import subprocess
 import sys
 from collections.abc import Iterable, Mapping
-from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, NoReturn
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import confirm_action, json_envelope, user_error
@@ -238,37 +238,37 @@ def _deployment(root: Path, *, wait_minutes: float) -> Deployment:
         services=services,
         orchestrator=orchestrator,
         # Not part of a --json answer, which has standard output to itself.
-        report=lambda message: click.echo(message, err=True),
+        report=show.meanwhile,
         by=person_here(),
         wait_seconds=wait_minutes * 60,
     )
 
 
-def _when(moment: str) -> str:
-    return datetime.fromisoformat(moment).astimezone().strftime("%Y-%m-%d %H:%M")
-
-
-def _assets(count: int) -> str:
-    return f"{count} asset{'' if count == 1 else 's'}"
-
-
 def _show_plan(plan: Plan) -> None:
     count = len(plan.changed)
-    click.echo(f"\n{plan.target.label} loads, with {_assets(plan.assets)}. It replaces ", nl=False)
-    click.echo(f"{plan.current.label} and changes {count} file{'' if count == 1 else 's'}:")
-    for kind, path in plan.changed[:_FILES_SHOWN]:
-        click.echo(f"  {kind:<8} {path}")
-    if count > _FILES_SHOWN:
-        click.echo(
-            f"  and {count - _FILES_SHOWN} more: "
-            f"git diff --stat {plan.current.commit[:10]} {plan.target.commit[:10]}"
-        )
-    if plan.release:
-        name, old, new = plan.release
-        click.echo(f"It changes {name} from {old} to {new}, after a backup.")
-    if plan.packages:
-        click.echo("It installs other Python packages, which can take a few minutes.")
-    click.echo("Running jobs finish first. New ones wait until the version is live.\n")
+    show.heading(f"{plan.target.label} replaces {plan.current.label}")
+    show.line()
+    more = (
+        f"and {count - _FILES_SHOWN} more: "
+        f"git diff --stat {plan.current.commit[:10]} {plan.target.commit[:10]}"
+    )
+    files = [f"{kind:<8} {path}" for kind, path in plan.changed[:_FILES_SHOWN]]
+    release = plan.release
+    show.facts(
+        {
+            "Loads": f"yes, with {show.count(plan.assets, 'asset')}",
+            "Files": "\n".join([*files, *([more] if count > _FILES_SHOWN else [])])
+            or "none change",
+            release[0] if release else "Release": f"{release[1]} to {release[2]}, after a backup"
+            if release
+            else None,
+            "Packages": "others get installed, which can take a few minutes"
+            if plan.packages
+            else None,
+            "Running jobs": "finish first; new ones wait until the version is live",
+        }
+    )
+    show.line()
 
 
 def _written(root: Path, live: LiveVersion | None) -> list[dict[str, Any]]:
@@ -283,14 +283,14 @@ def _written(root: Path, live: LiveVersion | None) -> list[dict[str, Any]]:
 
 def _show_written(tables: list[dict[str, Any]], live: LiveVersion) -> None:
     if not tables:
-        click.echo(f"No table was written since {live.label} went live.")
+        show.line(f"No table was written since {live.label} went live.\n")
         return
-    click.echo(f"Written since {live.label} went live. Going back changes no data:")
-    for table in tables:
-        runs = table["runs"]
-        click.echo(
-            f"  {table['asset']}  {runs} run{'' if runs == 1 else 's'}, last {_when(table['last_at'])}"
-        )
+    show.heading(f"Written since {live.label} went live", "going back changes no data")
+    show.table(
+        ["Table", "Runs", "Last"],
+        [[table["asset"], table["runs"], show.minute(table["last_at"])] for table in tables],
+    )
+    show.line()
 
 
 def _status(root: Path, output_json: bool) -> None:
@@ -305,43 +305,55 @@ def _status(root: Path, output_json: bool) -> None:
     left = None if at_work else unfinished(root)
     written = _written(root, versions.live)
     if output_json:
-        click.echo(json_envelope(data=_status_data(versions, folder, hold, at_work, left, written)))
+        show.raw(json_envelope(data=_status_data(versions, folder, hold, at_work, left, written)))
         return
     if at_work and hold is not None:
-        click.echo(f"{hold.version} is being put live, since {_when(hold.since)}.")
+        show.line(
+            f"{hold.version} is being put live, since {show.minute(hold.since)}.\n", symbol="●"
+        )
     elif left is not None:
-        click.echo(
-            f"The deploy of {left.target.label} stopped half-way, and no run starts.\n"
-            f"Return to {left.current.label} with: phlo deploy --back"
+        show.attention(
+            f"The deploy of {left.target.label} stopped half-way, and no run starts",
+            next=[("phlo deploy --back", f"return to {left.current.label}")],
         )
+        show.line()
     elif hold is not None and not hold.version:
-        click.echo("The machine is going to sleep.")
+        show.line("The machine is going to sleep.\n")
     elif hold is not None:
-        click.echo(
-            f"The deploy of {hold.version} stopped before it changed anything, and no run starts.\n"
-            "Let runs start again with: phlo deploy --back"
+        show.attention(
+            f"The deploy of {hold.version} stopped before it changed anything, and no run starts",
+            next=[("phlo deploy --back", "let runs start again")],
         )
+        show.line()
     live = versions.live
-    if live is None:
-        what = f"The folder has {folder.label}." if folder else "The project has no git commit."
-        click.echo(f"No version was put live with phlo deploy yet. {what}")
+    if live is None and (left is not None or hold is not None):
         return
-    click.echo(
-        f"{live.label} is live since {_when(live.at)}"
-        + (f", put live by {live.by}" if live.by else "")
+    if live is None:
+        show.line("No version was put live with phlo deploy yet.")
+        show.facts({"Folder": folder.label if folder else "the project has no git commit"})
+        show.what_next([("phlo deploy <version>", "put a git tag or commit live")])
+        return
+    changed = folder is not None and (folder.commit != live.commit or folder.modified)
+    tables = ", ".join(table["asset"] for table in written[:5])
+    back = version_before(root, versions)
+    show.answer(
+        "✓",
+        f"{live.label} is live",
+        {
+            "Since": show.minute(live.at),
+            "By": live.by or None,
+            "Folder": f"changed since: it has {folder.label}" if changed and folder else None,
+            "Written since": tables + (f" and {len(written) - 5} more" if len(written) > 5 else "")
+            if written
+            else None,
+            "Before it": "\n".join(
+                item.label + (f", live since {show.minute(item.at)}" if item.at else "")
+                for item in reversed(versions.before[-5:])
+            )
+            or None,
+        },
+        next=[("phlo deploy --back", f"return to {back.label}")] if back else [],
     )
-    if folder is not None and (folder.commit != live.commit or folder.modified):
-        click.echo(f"The folder was changed since: it has {folder.label}.")
-    if written:
-        tables = ", ".join(table["asset"] for table in written[:5])
-        more = f" and {len(written) - 5} more" if len(written) > 5 else ""
-        click.echo(f"Written since: {tables}{more}")
-    if versions.before:
-        click.echo("Before it:")
-        for item in reversed(versions.before[-5:]):
-            click.echo(f"  {item.label}" + (f"  live since {_when(item.at)}" if item.at else ""))
-    if back := version_before(root, versions):
-        click.echo(f"Return to {back.label} with: phlo deploy --back")
 
 
 def _status_data(
@@ -363,6 +375,14 @@ def _status_data(
         "written_since": written,
         "history": versions.log,
     }
+
+
+def _doing(version: str | None, status: bool, dry_run: bool, **_: Any) -> str | None:
+    if status:
+        return None
+    if dry_run:
+        return f"Checking {version or 'the version before'}"
+    return f"Putting {version} live" if version else "Going back"
 
 
 @click.command("deploy", cls=PhloCommand)
@@ -387,6 +407,7 @@ def _status_data(
 @require_mutation_authorization(
     "deploy", when=lambda given: not (given.get("status") or given.get("dry_run"))
 )
+@show.while_working(_doing)
 def deploy_cmd(
     version: str | None,
     back: bool,
@@ -470,31 +491,29 @@ def _deploy(
         # The version before this one is not what a deploy that changed nothing asks for.
         here = read_code_version(root)
         if output_json:
-            click.echo(
-                json_envelope(data={"live": here.commit if here else None}, status="restored")
-            )
+            show.raw(json_envelope(data={"live": here.commit if here else None}, status="restored"))
         else:
             what = here.label if here else "The project"
-            click.echo(
-                f"The last deploy stopped before it changed anything. {what} is still live, "
-                "and jobs start again."
+            show.done(
+                "Jobs start again",
+                {"Live": what, "Last deploy": "stopped before it changed anything"},
             )
         return
     if version is None and engine.unfinished(root) is not None and not dry_run:
         restored = engine.finish_back(deployment)
         if output_json:
-            click.echo(json_envelope(data={"live": restored.commit}, status="restored"))
+            show.raw(json_envelope(data={"live": restored.commit}, status="restored"))
         else:
-            click.echo(f"{restored.label} is live again.")
+            show.done(f"{restored.label} is live again")
         return
     plan = (
         engine.plan_back(deployment) if version is None else engine.plan_deploy(deployment, version)
     )
     if plan is None:
         if output_json:
-            click.echo(json_envelope(data={"version": version}, status="unchanged"))
+            show.raw(json_envelope(data={"version": version}, status="unchanged"))
         else:
-            click.echo(f"{version} is live already.")
+            show.done(f"Nothing changed: {version} is live already")
         return
     replaced = engine.read_versions(root).live
     written = _written(root, replaced) if plan.back else []
@@ -505,7 +524,9 @@ def _deploy(
     result = {**plan.to_dict(), **({"written_since": written} if plan.back else {})}
     if dry_run:
         if output_json:
-            click.echo(json_envelope(data=result, status="planned"))
+            show.raw(json_envelope(data=result, status="planned"))
+        else:
+            show.note("Nothing changed: this only looked.")
         return
     confirm_action(f"Put {plan.target.label} live?", yes=yes, abort=True)
     if plan.release:
@@ -513,8 +534,15 @@ def _deploy(
         _quiet(["backup", "create", "--reason", f"before {plan.target.label}"], root, "The backup")
     live = engine.put_live(deployment, plan)
     if output_json:
-        click.echo(json_envelope(data={**result, "live_since": live.at}, status="deployed"))
+        show.raw(json_envelope(data={**result, "live_since": live.at}, status="deployed"))
         return
-    click.echo(f"\n{live.label} is live. Every run from now on is marked with it.")
-    if not plan.back:
-        click.echo("Return to the version before it with: phlo deploy --back")
+    show.done(
+        f"{live.label} is live",
+        note="every run from now on is marked with it",
+        next=[]
+        if plan.back
+        else [
+            ("phlo deploy --status", "see what is live"),
+            ("phlo deploy --back", "return to the version before it"),
+        ],
+    )

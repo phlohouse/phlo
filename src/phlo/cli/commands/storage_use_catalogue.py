@@ -25,6 +25,7 @@ from phlo.capabilities.interfaces import (
     HostedCatalogue,
     MovableCatalogueStore,
 )
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.storage_use import (
     refuse_set_elsewhere,
@@ -208,21 +209,21 @@ def _move(
         try:
             move = movable_catalogue(service).plan_catalogue_move(to)
             refuse_set_elsewhere(root, move)
-            click.echo(f"Trying {move.target}")
+            show.meanwhile(f"Trying {move.target}")
             move.check()
+            shown: list[tuple[str, str]] = []
             facts: dict[str, Any] = {"from": move.source, "to": move.target}
             if check:
-                said = f"{move.target} works. Nothing was moved."
+                said = f"{move.target} works, and nothing was moved"
             else:
-                click.echo(f"{_what_goes(service, to, move)} What writes tables stops meanwhile.")
+                show.line(f"{_what_goes(service, to, move)} What writes tables stops meanwhile.")
                 confirm_action("Go on?", yes=yes, abort=True)
                 facts["tables"] = _carry_out(service, root, move)
                 there = "is still" if move.source == move.target else "is now"
-                said = f"The catalogue {there} in {move.target}: {facts['tables']} tables read."
+                said = f"The catalogue {there} in {move.target}"
+                shown.append(("Checked", f"Read {show.count(facts['tables'], 'table')} there"))
                 if move.source != move.target:
-                    said += (
-                        f" What was in {move.source} is still there, and nothing uses it any more."
-                    )
+                    shown.append(("Old one", f"Still in {move.source}. Nothing uses it any more"))
         except (CatalogueMoveError, BackupError, StackError, TimeoutError) as exc:
             raise user_error(
                 f"{exc}.\nNothing changed: the tables use the catalogue where it was.",
@@ -230,7 +231,7 @@ def _move(
             ) from exc
         except PhloConfigError as exc:
             raise user_error(exc.message, details=exc.suggestions) from exc
-    report(_sentence(said), output_json=output_json, moved=not check, **facts)
+    report(_sentence(said), output_json=output_json, facts=shown, moved=not check, **facts)
 
 
 def _sentence(text: str) -> str:
@@ -242,9 +243,9 @@ def _carry_out(service: CatalogueService, root: Path, move: CatalogueMove) -> in
 
     with project_lock(root), writers_stopped(root, move) as change_settings:
         try:
-            click.echo("Copying the catalogue")
+            show.meanwhile("Copying the catalogue")
             move.copy()
-            click.echo("Reading every table through it")
+            show.meanwhile("Reading every table through it")
             tables = move.try_tables()
             change_settings()
         except BaseException:
@@ -254,7 +255,7 @@ def _carry_out(service: CatalogueService, root: Path, move: CatalogueMove) -> in
             move.finish()
         except Exception as exc:  # reason: the move itself is done and works
             logger.warning("catalogue_move_clean_up_failed", error=str(exc))
-            click.echo(
+            show.warning(
                 f"{service.title} may still have the bucket's keys: take them out in its settings."
             )
     return tables
@@ -265,4 +266,4 @@ def _abandon(move: CatalogueMove) -> None:
         move.abandon()
     except Exception as exc:  # reason: what stopped the move is what to report
         logger.warning("catalogue_move_not_undone", error=str(exc))
-        click.echo(f"What was copied to {move.target} could not be removed again.")
+        show.warning(f"What was copied to {move.target} could not be removed again.")

@@ -20,7 +20,8 @@ import click
 import httpx
 import yaml
 
-from phlo.cli.commands.services.common import load_compose_service_names
+from phlo.cli import show
+from phlo.cli.commands.services.common import load_compose_service_names, load_compose_services
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.command import run_command
@@ -35,9 +36,11 @@ from phlo.config.project import (
     get_enabled_disabled_service_names,
     get_environment_targets,
     load_project_model,
+    runs_without_containers,
 )
 from phlo.config.project_file import settings_or_empty
 from phlo.config.project_secrets import project_env_layers
+from phlo.hostjobs import steps
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_SERVICES,
     NO_AUTH_AUTHENTICATION,
@@ -82,18 +85,28 @@ _MARKERS = {
 
 def _render_report(report) -> None:
     """Render a concise human table for the readiness report."""
-    click.echo(f"Production readiness: {'PASS' if report.passed else 'FAIL'}")
-    click.echo(f"Environment: {report.environment}")
-    click.echo(f"Stage: {report.stage.replace('_', ' ')}")
-    click.echo(f"Services: {', '.join(report.services) or '(none)'}")
+    show.heading("Production readiness", "passed" if report.passed else "failed")
+    show.facts(
+        {
+            "Environment": report.environment,
+            "Stage": report.stage.replace("_", " "),
+            "Services": ", ".join(report.services) or "none",
+        }
+    )
+    show.line()
+    symbols = {"ok": "✓", "off": "·", "n/a": "·"}
     for check in report.checks:
         marker = _MARKERS.get(check.state, check.state.value)
-        if check.message.startswith("WARNING:"):
-            marker = "warning"
-        click.echo(f"  [{marker:>12}] {check.id.value}: {check.message}")
+        said = check.message.removeprefix("WARNING:").strip()
+        symbol = "!" if check.message.startswith("WARNING:") else symbols.get(marker, "✗")
+        show.line(
+            f"{check.id.value}: {said}",
+            symbol=symbol,
+            aside="" if symbol in "✓!" else marker,
+        )
     if any(check.state is ProductionReadinessState.NOT_ENABLED for check in report.checks):
-        click.echo(
-            "Checks marked off are hardening this project has not turned on; "
+        show.note(
+            "\nChecks marked off are hardening this project has not turned on; "
             "each is checked once it is on."
         )
 
@@ -187,11 +200,11 @@ def preflight_cmd(
     if output_path is not None:
         write_sensitive_file(output_path, report.to_json())
         if not as_json:
-            click.echo(f"Wrote: {output_path}")
+            show.detail(f"Wrote: {output_path}")
 
     if as_json:
         failed_ids = [check.id.value for check in report.checks if check.state in _FALSE_STATES]
-        click.echo(
+        show.raw(
             json_envelope(
                 data=json.loads(report.to_json()),
                 status="success" if report.passed else "error",
@@ -303,14 +316,24 @@ def _observatory_dev_preflight(
     }
     if output:
         write_sensitive_file(output, json.dumps(report))
+    if show.current() is not None:
+        # A start says only what stops it.
+        if not passed:
+            raise user_error(
+                "The project is not set up to start Observatory",
+                details=[str(check["message"]) for check in checks if not check["passed"]],
+                run="phlo services init",
+            )
+        return
     if as_json:
-        click.echo(json.dumps(report))
+        show.raw(json.dumps(report))
     else:
         for check in checks:
-            click.echo(
-                f"[{'ok' if check['passed'] else 'failed'}] {check['reason_code']}: {check['message']}"
+            show.line(
+                f"{check['reason_code']}: {check['message']}",
+                symbol="✓" if check["passed"] else "✗",
             )
-        click.echo("This validates setup only, not live service readiness.")
+        show.note("\nThis looks at the setup only, and not at whether the services answer.")
     if not passed:
         raise click.exceptions.Exit(1)
 
@@ -502,7 +525,7 @@ def _loopback_observatory_urls(backend_name: str | None) -> tuple[str, str]:
             "host on the network is signed in as the local dev user."
         )
         logger.warning("observatory_dev_exposed_beyond_loopback", services=exposed)
-        click.echo(f"Warning: {message}", err=True)
+        show.warning(f"{message}")
     (phlo_dir / "observatory-ready.json").unlink(missing_ok=True)
     return urls[0], urls[1]
 
@@ -596,8 +619,11 @@ def report_observatory_start(
                 }
             ),
         )
-        click.echo(
-            "Observatory's services started; authenticated usability is NOT verified. Sign in through your configured ingress and check mandatory /api/v1/readiness capabilities. Local authenticated deployments can supply PHLO_AUTHZ_TOKEN for read-only verification on the next services start. No development identity was activated."
+        show.fact(
+            "Not checked",
+            "whether people can sign in to Observatory: do so at your own address, and look at "
+            "/api/v1/readiness\n"
+            "with PHLO_AUTHZ_TOKEN set, the next start checks it by itself",
         )
 
 
@@ -688,7 +714,7 @@ def wait_for_dashboard(
 ) -> None:
     """Publish the Observatory's URL once its dashboard loads for the configured identity."""
     deadline = monotonic() + timeout
-    click.echo("Waiting for authenticated Observatory dashboard capabilities...")
+    steps.step("First page")
     authentication = load_project_model(phlo_dir.parent).authentication
     auth_config = authentication.model_dump() if authentication else {}
     development = (
@@ -732,25 +758,7 @@ def wait_for_dashboard(
                         "capabilities": checks,
                     }
                     write_sensitive_file(phlo_dir / "observatory-ready.json", json.dumps(report))
-                    click.echo(f"Open Observatory: {report['url']}")
-                    if local:
-                        details = sign_in_details(env_values)
-                        click.echo(
-                            f"Sign in as {details['email']}; the password is "
-                            "PHLO_SIGN_IN_PASSWORD in .phlo/secrets/.env."
-                        )
-                    else:
-                        click.echo(
-                            "Authenticated dashboard access is verified."
-                            if not development
-                            else "Signed in as the local dev user."
-                        )
-                    click.echo("Grant other people access with phlo authz.")
-                    if _has_generated_preview(phlo_dir):
-                        click.echo(
-                            "The Query page and notebook SQL cells read through the read-only trino-preview service."
-                        )
-                    return
+                    break
             except click.ClickException as exc:
                 if not access_files_to_move(phlo_dir.parent):
                     raise
@@ -764,15 +772,58 @@ def wait_for_dashboard(
             except (httpx.HTTPError, ValueError, KeyError, TypeError, RuntimeError):
                 pass
             sleep(2)
-    raise user_error(
-        "Observatory is not ready. Services and data have been preserved.",
-        details=[
-            "Check the target mapping and /api/v1/readiness, and `phlo services logs`.",
-            "A metadata schema step that needs writers stopped is applied by "
-            "`phlo migrate database apply`; startup never applies one.",
-        ],
-        run="phlo services preflight --observatory-dev",
-        reason_code="observatory_not_ready",
+        else:
+            raise user_error(
+                "Observatory is not ready. Services and data have been preserved.",
+                details=[
+                    "Check the target mapping and /api/v1/readiness, and `phlo services logs`.",
+                    "A metadata schema step that needs writers stopped is applied by "
+                    "`phlo migrate database apply`; startup never applies one.",
+                ],
+                run="phlo services preflight --observatory-dev",
+                reason_code="observatory_not_ready",
+            )
+    _say_ready(phlo_dir, ui_url, report["url"], env_values, local=local, development=development)
+
+
+def _say_ready(
+    phlo_dir: Path,
+    ui_url: str,
+    url: str,
+    env_values: dict[str, str],
+    *,
+    local: bool,
+    development: bool,
+) -> None:
+    """Where the Observatory is, and who can open it."""
+    # The address with its environment, which only matters where there are several.
+    several = len(_project_document(phlo_dir.parent).get("environments") or {}) > 1
+    show.fact("Open", url if several else ui_url, first=True)
+    if local:
+        details = sign_in_details(env_values)
+        show.fact("Sign in", f"as {details['email']}")
+        show.then("phlo secrets get PHLO_SIGN_IN_PASSWORD", "see the password")
+    elif development:
+        where = "this machine only" if _only_here(phlo_dir) else "anyone who can reach it"
+        show.fact("Access", f"{where}, no sign-in")
+    if runs_without_containers(phlo_dir.parent):
+        show.then("phlo share on", "let other people in")
+    else:
+        show.then("phlo authz --help", "let other people in")
+    if _has_generated_preview(phlo_dir):
+        show.detail(
+            "The Query page and notebook SQL cells read through the read-only "
+            "trino-preview service."
+        )
+
+
+def _only_here(phlo_dir: Path) -> bool:
+    """Whether only this machine can open the web app. As a process it listens nowhere else."""
+    if runs_without_containers(phlo_dir.parent):
+        return True
+    web_app = load_compose_services(phlo_dir / "docker-compose.yml").get("observatory") or {}
+    return all(
+        str(port).startswith(("127.0.0.1:", "localhost:")) for port in web_app.get("ports") or []
     )
 
 

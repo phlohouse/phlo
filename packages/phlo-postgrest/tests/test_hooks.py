@@ -286,7 +286,7 @@ def test_the_commands_say_what_happened_or_what_to_run(monkeypatch, tmp_path):
     def run(*arguments):
         return CliRunner().invoke(cli.postgrest, list(arguments))
 
-    assert "reload requested" in run("reload-schema").output
+    assert "Asked PostgREST to read the schema again" in run("reload-schema").output
     assert json.loads(run("reload-schema", "--json").stdout)["data"] == {"reload_requested": True}
     assert run("generate-views").output == "SELECT 1\n"
     assert run("generate-views", "--apply", "--models", "mrt_*").output == ""

@@ -22,6 +22,7 @@ from typing import Any
 import click
 
 from phlo.audit.operations import operations_log, read_operations
+from phlo.cli import show
 from phlo.cli.output import json_envelope, user_error
 from phlo.config.env import resolve_project_root
 
@@ -43,9 +44,9 @@ def _read_records(limit: int | None = None, since: str | None = None) -> list[di
 
 def _echo_records(records: list[dict[str, Any]]) -> None:
     if not records:
-        click.echo("No records found.", err=True)
+        show.line("No records found.", err=True)
     for record in records:
-        click.echo(json.dumps(record, sort_keys=True))
+        show.raw(json.dumps(record, sort_keys=True))
 
 
 def _record_timestamp(record: dict[str, Any]) -> datetime:
@@ -91,7 +92,7 @@ def tail_cmd(limit: int, since: str | None, output_json: bool) -> None:
         raise click.BadParameter("must be greater than 0", param_hint="--limit")
     records = _read_records(limit=limit, since=since)
     if output_json:
-        click.echo(json_envelope(data={"items": records, "since": since}))
+        show.raw(json_envelope(data={"items": records, "since": since}))
         return
     _echo_records(records)
 
@@ -106,7 +107,7 @@ def query_cmd(operation: str | None, since: str | None, output_json: bool) -> No
     if operation:
         records = [record for record in records if record.get("operation") == operation]
     if output_json:
-        click.echo(json_envelope(data={"items": records}))
+        show.raw(json_envelope(data={"items": records}))
         return
     _echo_records(records)
 
@@ -186,23 +187,31 @@ def queries_cmd(
         records = [record for record in records if record.get("status") == status]
     records = sorted(records, key=_record_timestamp)[-limit:]
     if output_json:
-        click.echo(json_envelope(data={"items": records, "since": since}))
+        show.raw(json_envelope(data={"items": records, "since": since}))
         return
     if not records:
-        click.echo("No queries recorded for these filters.")
+        show.line("No queries recorded for these filters.")
         return
-    for record in records:
-        click.echo(
-            f"{str(record.get('timestamp', '-'))[:19]}Z  "
-            f"{_one_line(record.get('user') or '-', 26):<26}  "
-            f"{record.get('status', '-'):<5}  {_format_duration(record):>8}  "
-            f"{_format_rows(record):>8} rows  {_one_line(record.get('sql'), 100)}"
-        )
-        if record.get("status") == "error":
-            click.echo(
-                f"    {record.get('error_name') or 'FAILED'}: "
-                f"{_one_line(record.get('error_message'), 140)}"
-            )
+    show.table(
+        ["When", "Who", "State", "Took", "Rows", "Query"],
+        [
+            [
+                f"{str(record.get('timestamp', '-'))[:19]}Z",
+                _one_line(record.get("user") or "-", 26),
+                record.get("status", "-"),
+                _format_duration(record),
+                _format_rows(record),
+                _one_line(record.get("sql"), 100)
+                + (
+                    f"  {record.get('error_name') or 'FAILED'}: "
+                    f"{_one_line(record.get('error_message'), 140)}"
+                    if record.get("status") == "error"
+                    else ""
+                ),
+            ]
+            for record in records
+        ],
+    )
 
 
 __all__ = ["audit_group"]

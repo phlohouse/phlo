@@ -67,7 +67,7 @@ def test_allow_default_credentials_downgrades_the_refusal_to_a_warning(capsys) -
 
     assert accepted is True
     err = capsys.readouterr().err
-    assert "Warning:" in err
+    assert "! Production credentials" in err
     assert "MINIO_ROOT_PASSWORD, POSTGRES_PASSWORD" in err
 
 
@@ -89,7 +89,7 @@ def test_services_init_production_refuses_default_passwords_unless_allowed(
         init_cmd, ["--production", "--no-dev", "--allow-insecure", "--allow-default-credentials"]
     )
     assert allowed.exit_code == 0, allowed.output
-    assert "Warning: Production credentials" in allowed.output
+    assert "! Production credentials" in allowed.output
     secrets = env_secrets_path(tmp_path / ".phlo").read_text()
     assert "POSTGRES_PASSWORD=phlo" in secrets.splitlines()
     # The choice is recorded where the production readiness check reads it.
@@ -2023,8 +2023,8 @@ def test_the_local_stack_has_no_sign_in_unless_asked(tmp_path, monkeypatch, flag
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(init_cmd, ["--no-dev", *flags])
     assert result.exit_code == 0, result.output
-    assert "without sign-in as dev_user" in result.output
-    assert "Use --auth to require sign-in" in result.output
+    assert "acts as dev_user with admin rights" in result.output
+    assert "  phlo services init --auth   ask people to sign in" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert is_no_auth(config)
     assert config["authentication"] == {
@@ -2165,7 +2165,7 @@ def test_observatory_dev_in_a_non_development_environment_warns_and_proceeds(tmp
     _staging_project(tmp_path)
     result = CliRunner().invoke(init_cmd, ["--observatory-dev", "--no-dev"])
     assert result.exit_code == 0, result.output
-    assert "Warning: --observatory-dev in environment 'staging'" in result.output
+    assert "! --observatory-dev in environment 'staging'" in result.output
     config = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
     assert config["authentication"]["static"] == {"enabled": True, "dev_mode": True}
     # The configured environment is never rewritten to development.
@@ -2191,7 +2191,7 @@ def test_services_init_rejects_invalid_dev_modes_without_generating_files(
     (tmp_path / "missing-source").mkdir()
     result = CliRunner().invoke(init_cmd, flags)
 
-    assert result.exit_code == 1
+    assert result.exit_code == 2
     assert message in result.output
     assert not (tmp_path / ".phlo" / "docker-compose.yml").exists()
 

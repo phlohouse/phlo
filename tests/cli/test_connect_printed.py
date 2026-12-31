@@ -89,27 +89,25 @@ def test_what_there_is(shown: Shown, plan: dict[str, Any]) -> None:
         shown(connect_cmd)
         == """\
 [0]
-Endpoints
-  Trino SQL: https://localhost:10005
-    Sign-in: user and password as phlo-reader, read access
-    Trust: /p/ca.crt
-    Warning: Only this computer reaches it.
-    Turn on the reader.
-  Lake files: postgres://me:<LAKE_KEY>@db/lake
-    Sign-in: file access, write access
-Problem: nessie: no port
+Trino SQL
+  Address   https://localhost:10005
+  Sign-in   user and password as phlo-reader, read access
+  Trust     /p/ca.crt
+  Note      Only this computer reaches it.
+            Turn on the reader.
 
-BI tools
-  bi  Power BI (not available: it needs Trino)
-  xl  Excel (not available: it needs Trino)
+Lake files
+  Address   postgres://me:<LAKE_KEY>@db/lake
+  Sign-in   file access, write access
 
-SQL clients
-  dbeaver  DBeaver (through trino)
+  ! nessie: no port
+Tool     Name      Kind        Through
+bi       Power BI  BI tool     not available: it needs Trino
+xl       Excel     BI tool     not available: it needs Trino
+dbeaver  DBeaver   SQL client  trino
+duckdb   DuckDB    engine      gone
 
-Engines
-  duckdb  DuckDB (through gone)
-
-Run `phlo connect <tool>` for the values and steps.
+  phlo connect TOOL   see its values and steps
 """
     )
     assert (
@@ -131,13 +129,13 @@ data.reader = true
         shown(connect_cmd)
         == """\
 [0]
-This project publishes no endpoint for tools outside the stack.
-Run `phlo services init` and `phlo services start` first.
+Tool    Name    Kind    Through
+duckdb  DuckDB  engine  gone
 
-Engines
-  duckdb  DuckDB (through gone)
+✗ This project publishes no address for tools outside the stack
 
-Run `phlo connect <tool>` for the values and steps.
+  phlo services init    set its services up
+  phlo services start   start them
 """
     )
 
@@ -149,22 +147,25 @@ def test_how_a_tool_connects(
         shown(connect_cmd, "DBeaver")
         == """\
 [0]
-DBeaver, through Trino SQL
+DBeaver  through Trino SQL
 A SQL client.
 
-  Host      localhost
-  Password  <LAKE_KEY>
+  Host       localhost
+  Password   <LAKE_KEY>
 
 1. Open it.
 2. Type <READER_PASSWORD>.
 
 connect <READER_PASSWORD>
 
-- Needs version 24.
-- Warning: Only this computer reaches it.
-- Turn on the reader.
-- <LAKE_KEY> is a project secret: add --show-secrets, or run phlo secrets get LAKE_KEY.
-- <READER_PASSWORD> is a project secret: add --show-secrets, or run phlo secrets get READER_PASSWORD.
+Needs version 24.
+Turn on the reader.
+
+  ! Only this computer reaches it.
+
+  phlo connect dbeaver --show-secrets   see this with the secrets filled in
+  phlo secrets get LAKE_KEY             see <LAKE_KEY>
+  phlo secrets get READER_PASSWORD      see <READER_PASSWORD>
 
 Docs: https://db.example
 """
@@ -173,7 +174,7 @@ Docs: https://db.example
         shown(connect_cmd, "duckdb")
         == """\
 [0]
-DuckDB, through gone
+DuckDB  through gone
 
 1. Attach.
 """
@@ -197,20 +198,21 @@ data.endpoint = null
         shown(connect_cmd, "dbeaver", "--show-secrets")
         == """\
 [0]
-DBeaver, through Trino SQL
+DBeaver  through Trino SQL
 A SQL client.
 
-  Host      localhost
-  Password  opensesame
+  Host       localhost
+  Password   opensesame
 
 1. Open it.
 2. Type hunter2.
 
 connect hunter2
 
-- Needs version 24.
-- Warning: Only this computer reaches it.
-- Turn on the reader.
+Needs version 24.
+Turn on the reader.
+
+  ! Only this computer reaches it.
 
 Docs: https://db.example
 """
@@ -234,14 +236,14 @@ def test_a_tool_that_cannot(shown: Shown, plan: dict[str, Any]) -> None:
         shown(connect_cmd, "bi")
         == """\
 [1]
-! Error: Power BI cannot connect to this stack: it needs Trino. Export the data instead.
+! ✗ Power BI cannot connect to this stack: it needs Trino. Export the data instead.
 """
     )
     assert (
         shown(connect_cmd, "xl")
         == """\
 [1]
-! Error: Excel cannot connect to this stack: it needs Trino.
+! ✗ Excel cannot connect to this stack: it needs Trino
 """
     )
     assert (
@@ -255,7 +257,7 @@ def test_a_tool_that_cannot(shown: Shown, plan: dict[str, Any]) -> None:
         shown(connect_cmd, "tableau")
         == """\
 [1]
-! Error: Unknown tool 'tableau'. Known tools: dbeaver, duckdb, bi, xl.
+! ✗ Unknown tool 'tableau'. Known tools: dbeaver, duckdb, bi, xl.
 """
     )
     assert "unknown_tool" in shown(connect_cmd, "tableau", "--json")
@@ -303,14 +305,25 @@ def test_the_catalogue_switch(shown: Shown, stack: SimpleNamespace, tmp_path: Pa
         shown(connect_cmd, "--catalog", "on")
         == """\
 [0]
-Updated phlo.yaml: connect.catalog: true
-Engines can now read tables through the read-only catalogue: run phlo connect <tool> for the steps.
+Turning the read-only catalogue on
+✓ Engines can now read tables through the read-only catalogue
+
+  Setting   connect.catalog: true in phlo.yaml
+
+  phlo connect TOOL   see its steps
 """
     )
     assert "connect" in (tmp_path / "phlo.yaml").read_text()
     assert stack.started == [(["reader"], True)]
     stack.running.add("reader")
-    assert shown(connect_cmd, "--catalog", "on") == "[0]\nconnect.catalog is already on.\n"
+    assert (
+        shown(connect_cmd, "--catalog", "on")
+        == """\
+[0]
+Turning the read-only catalogue on
+✓ connect.catalog is on already
+"""
+    )
     assert (
         shown(connect_cmd, "--catalog", "on", "--no-restart", "--json")
         == """\
@@ -326,9 +339,12 @@ data.catalog = true
         shown(connect_cmd, "--catalog", "off", "--no-restart")
         == """\
 [0]
-Updated phlo.yaml: connect.catalog: false
-Run phlo services start to apply.
-The read-only catalogue is gone; engines using it can no longer connect.
+Turning the read-only catalogue off
+✓ The read-only catalogue is gone, with what read through it
+
+  Setting   connect.catalog: false in phlo.yaml
+
+  phlo services start   apply it
 """
     )
     assert "connect" not in (tmp_path / "phlo.yaml").read_text()
@@ -357,7 +373,7 @@ def test_the_catalogue_of_a_stack_that_is_not_there(
         "stack",
         lambda: SimpleNamespace(running_services=lambda: ["b", "a"], remove_orphans=refuse),
     )
-    assert "! Error: it does not stop\n" in shown(connect_cmd, "--catalog", "off")
+    assert "! ✗ it does not stop\n" in shown(connect_cmd, "--catalog", "off")
 
 
 def test_the_reader_switch(shown: Shown, stack: SimpleNamespace, tmp_path: Path) -> None:
@@ -371,8 +387,12 @@ def test_the_reader_switch(shown: Shown, stack: SimpleNamespace, tmp_path: Path)
         shown(connect_cmd, "--reader", "on")
         == """\
 [0]
-Updated phlo.yaml: connect.reader: true
-Tools can now sign in as phlo-reader: run phlo connect <tool> for the steps.
+Turning phlo-reader on
+✓ Tools can now sign in as phlo-reader
+
+  Setting   connect.reader: true in phlo.yaml
+
+  phlo connect TOOL   see its steps
 """
     )
     assert stack.started == [(["trino"], False)]
@@ -380,9 +400,12 @@ Tools can now sign in as phlo-reader: run phlo connect <tool> for the steps.
         shown(connect_cmd, "--reader", "off", "--no-restart")
         == """\
 [0]
-Updated phlo.yaml: connect.reader: false
-Recreate trino to apply: phlo services restart
-The phlo-reader identity is gone; tools using it can no longer sign in.
+Turning phlo-reader off
+✓ phlo-reader is gone, and tools can no longer sign in with it
+
+  Setting   connect.reader: false in phlo.yaml
+
+  phlo services restart   apply it to trino
 """
     )
     assert "catalog: true" in (tmp_path / "phlo.yaml").read_text()
@@ -420,7 +443,7 @@ def test_the_reader_of_a_stack_that_is_not_there(shown: Shown, stack: SimpleName
     shown(connect_cmd, "--reader", "on")
     stack.generated, stack.running = True, {"nessie"}
     said = shown(connect_cmd, "--reader", "off", "--no-restart")
-    assert "Recreate" not in said and "The phlo-reader identity is gone" in said
+    assert "phlo services restart" not in said and "✓ phlo-reader is gone" in said
     assert stack.started == []
 
 
@@ -435,17 +458,27 @@ def test_switches_that_are_refused(
         shown(connect_cmd, "--reader", "on")
         == """\
 [1]
-! Error: The read-only identity needs query sign-in: without it Trino checks no password.
-! Fix: run phlo services init --query-auth, then phlo connect --reader on
+Turning phlo-reader on
+! ✗ The read-only identity needs query sign-in: without it Trino checks no password
+!
+!   phlo services init --query-auth
 """
     )
-    assert shown(connect_cmd, "--reader", "off") == "[0]\nconnect.reader is already off.\n"
+    assert (
+        shown(connect_cmd, "--reader", "off")
+        == """\
+[0]
+Turning phlo-reader off
+✓ connect.reader is off already
+"""
+    )
     monkeypatch.setattr(connect, "_catalog_services", list)
     assert (
         shown(connect_cmd, "--catalog", "on")
         == """\
 [1]
-! Error: No installed package provides a read-only catalogue: install phlo-nessie.
+Turning the read-only catalogue on
+! ✗ No installed package provides a read-only catalogue: install phlo-nessie
 """
     )
     before = (tmp_path / "phlo.yaml").read_text()
@@ -455,6 +488,7 @@ def test_switches_that_are_refused(
         shown(connect_cmd, "--catalog", "on")
         == """\
 [1]
-! Error: No phlo.yaml here: run phlo connect in a phlo project.
+Turning the read-only catalogue on
+! ✗ No phlo.yaml here: run phlo connect in a phlo project
 """
     )

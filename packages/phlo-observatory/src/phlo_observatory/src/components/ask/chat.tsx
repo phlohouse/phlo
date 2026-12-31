@@ -803,6 +803,7 @@ function Exchange({
                 ask.said,
                 tables.map(({ name }) => name),
               )}
+              growing={working}
               linkOf={linkOf}
               className="text-[13px] leading-normal text-foreground"
             />

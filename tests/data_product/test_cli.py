@@ -81,7 +81,7 @@ def test_transition_replay_conflict_and_blocked_promotion_persist(project, outpu
         ],
     )
     assert conflict.exit_code == 1
-    assert "conflict" in conflict.stdout
+    assert "conflict" in (conflict.stdout if output_json else conflict.stderr)
     assert store().load("candidate:gold.customer_health") == claimed
 
     review = invoke(
@@ -108,8 +108,8 @@ def test_transition_replay_conflict_and_blocked_promotion_persist(project, outpu
         ],
     )
     assert blocked.exit_code == 1
-    assert "blocked" in blocked.stdout
-    assert "quality checks" in blocked.stdout.lower()
+    assert "blocked" in (blocked.stdout if output_json else blocked.stderr)
+    assert "quality checks" in blocked.output.lower()
     assert store().load("candidate:gold.customer_health").current_state == "review"
     assert store().load("gold.customer_health") is None
     events = store().audit_events()

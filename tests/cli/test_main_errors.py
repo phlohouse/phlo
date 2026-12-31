@@ -31,7 +31,7 @@ def test_a_phlo_error_is_shown_without_a_traceback(monkeypatch, capsys):
 
     assert exited.value.code == 1
     err = capsys.readouterr().err
-    assert err.startswith("Error: PhloConfigError")
+    assert err.startswith("✗ PhloConfigError")
     assert "Set wap.enabled: false" in err
     assert "Traceback" not in err
 
@@ -46,7 +46,7 @@ def test_settings_that_cannot_be_read_are_shown_without_a_traceback(monkeypatch,
         cli_main.main()
 
     assert exited.value.code == 1
-    assert capsys.readouterr().err.startswith("Error: name is set in both phlo.yaml and more.yaml")
+    assert capsys.readouterr().err.startswith("✗ Name is set in both phlo.yaml and more.yaml")
 
 
 def test_a_reader_that_stops_early_gets_no_traceback():

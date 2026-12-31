@@ -18,19 +18,19 @@ tailing, time windows, and formatting options map directly to compose flags.
 
 import json
 import re
-import sys
 from datetime import timedelta
 from pathlib import Path
 
 import click
 from click.core import ParameterSource
 
-from phlo.cli.commands.services.common import parse_service_args, run_compose
+from phlo.cli import show
+from phlo.cli.commands.services.common import compose_failure, parse_service_args, run_compose
 from phlo.cli.commands.services.running import require_rendered
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
-from phlo.cli.contract import color_disabled
 from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.utils import get_project_name
+from phlo.cli.show import color_disabled
 from phlo.config.project import runs_without_containers
 from phlo.logging import get_logger
 
@@ -236,9 +236,7 @@ def logs_cmd(
             failure = type(
                 "ComposeLogsFailed", (click.ClickException,), {"exit_code": result.returncode}
             )
-            raise failure(
-                f"container compose failed with code {result.returncode}: {' '.join(cmd)}"
-            )
+            raise failure(compose_failure("read the logs", cmd, result.returncode))
         logger.info(
             "services_logs_completed",
             project_name=project_name,
@@ -303,18 +301,21 @@ def _show_now(since: str | None, *, follow: bool, output_json: bool, color: bool
         raise click.UsageError("--follow prints as things happen; it does not go with --json.")
     view = build_view(root, window=window)
     if output_json:
-        click.echo(json.dumps(view.to_dict(), default=str))
+        show.raw(json.dumps(view.to_dict(), default=str))
         return
-    style = click.style if color and sys.stdout.isatty() else plain
+    style = show.styled if color and show.at_a_terminal() else plain
     for line in render_view(view, style=style):
-        click.echo(line)
+        show.raw(line)
     if not follow:
-        click.echo(
-            "\nphlo logs --follow  keep watching    phlo logs --runs  recent runs"
-            "    phlo logs --all  raw output"
+        show.what_next(
+            [
+                ("phlo logs --follow", "keep watching"),
+                ("phlo logs --runs", "see the recent runs"),
+                ("phlo logs --all", "see what the services wrote"),
+            ]
         )
         return
-    click.echo(f"\n{style('FOLLOWING', bold=True)}  ctrl-c to stop")
+    show.note("\nWatching. Press Ctrl+C to stop.")
     try:
         follow_everything(
             root, window=window, shown={item.key for item in view.unusual}, style=style
@@ -346,21 +347,21 @@ def _show_runs(
             "this directory is not a phlo project",
             details=["Run the command from the project folder (the one holding .phlo)."],
         )
-    style = click.style if color and sys.stdout.isatty() else plain
+    style = show.styled if color and show.at_a_terminal() else plain
     if show_diff and run_ref is None:
         raise click.UsageError("--diff compares one run; name it with --run.")
     if run_ref is None:
         runs = journal.list_runs(root, private=True)[:30]
         note_interrupted(runs)
         if output_json:
-            click.echo(json.dumps([run.to_dict() for run in runs]))
+            show.raw(json.dumps([run.to_dict() for run in runs]))
             return
         if not runs:
-            click.echo("No runs recorded yet. Runs appear here once something has run.")
+            show.line("No runs yet. They appear here once something has run.")
             return
         for line in render_runs(runs, style=style):
-            click.echo(line)
-        click.echo("\nOpen one with: phlo logs --run <id>")
+            show.raw(line)
+        show.what_next([("phlo logs --run <id>", "see one of them")])
         return
     summary = journal.resolve_run(root, run_ref)
     if summary is None:
@@ -375,15 +376,17 @@ def _show_runs(
     note_interrupted([tree])
     tries = max((len(step.attempts) for step in tree.steps), default=0)
     if attempt is not None and attempt > tries:
-        raise user_error(f"run {journal.short_run_id(tree.run_id)} has {tries} attempt(s)")
+        raise user_error(
+            f"run {journal.short_run_id(tree.run_id)} has {show.count(tries, 'attempt')}"
+        )
     if show_diff:
         _show_diff(root, tree, output_json=output_json, style=style)
         return
     if output_json:
-        click.echo(json.dumps(tree.to_dict(), default=str))
+        show.raw(json.dumps(tree.to_dict(), default=str))
         return
     for line in render_tree(tree, style=style, attempt=attempt, verbose=verbose, level=level):
-        click.echo(line)
+        show.raw(line)
 
 
 def _show_diff(root, tree, *, output_json: bool, style) -> None:
@@ -403,7 +406,7 @@ def _show_diff(root, tree, *, output_json: bool, style) -> None:
         )
     diff = compare(tree, good)
     if output_json:
-        click.echo(json.dumps(diff.to_dict(), default=str))
+        show.raw(json.dumps(diff.to_dict(), default=str))
         return
     for line in render_diff(diff, style=style):
-        click.echo(line)
+        show.raw(line)

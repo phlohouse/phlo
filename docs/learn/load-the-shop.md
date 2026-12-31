@@ -87,11 +87,14 @@ uv run phlo run dlt_payments --partition 2025-03-03
 ```
 
 ```text
-Run 06224b03 for 2025-03-03: 1 asset
-  dlt_payments: started
-  dlt_payments: done (17 rows, 1 check)
+✓ dlt_payments loaded  12 s
 
-Successfully ran dlt_payments
+  Partition   2025-03-03
+  Rows        17
+  Checks      1 passed
+
+  phlo query --tables        look at the data
+  phlo logs --run d1ede107   see each step
 ```
 
 And ask the table a question:
@@ -166,8 +169,13 @@ uv run phlo run dlt_payments --partition 2025-03-04
 ```
 
 ```text
-Did not finish dlt_payments
-  dlt_payments: PanderaContractValidationError: Pandera contract validation failed: 1 of 22 rows failed: amount is not more than 0 (1) (not retried: the same input fails the same way on every attempt)
+✗ dlt_payments failed
+
+  Cause   PanderaContractValidationError: 1 of 22 rows failed: amount is not more than 0 (1)
+          not retried: the same input fails the same way on every attempt
+
+  phlo why dlt_payments      see what changed since it last worked
+  phlo logs --run 239b5fdc   see each step
 ```
 
 This time the load fails and tells you why. It does so *before* it saves anything, so a file with one bad row changes nothing in your table. Someone has to look at it, and that is what you want.
@@ -384,13 +392,16 @@ uv run phlo run --select group:shop --partition-range 2025-03-03..2025-03-09 --d
 ```
 
 ```text
-Dry run - would build:
+This would build
 
-  dlt_products, dlt_customers
-  dlt_order_items, dlt_orders, dlt_payments [2025-03-03]
-  dlt_order_items, dlt_orders, dlt_payments [2025-03-04]
-  ...
-  dlt_order_items, dlt_orders, dlt_payments [2025-03-09]
+Partition   Assets
+all         dlt_customers, dlt_products
+2025-03-03  dlt_order_items, dlt_orders, dlt_payments
+2025-03-04  dlt_order_items, dlt_orders, dlt_payments
+...
+2025-03-09  dlt_order_items, dlt_orders, dlt_payments
+
+Nothing ran: this only looked.
 ```
 
 Customers and products have no days, so they are loaded once. The rest is loaded once for each day. Run it:

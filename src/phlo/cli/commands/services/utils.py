@@ -23,6 +23,7 @@ import click
 import yaml
 
 from phlo.application.access_policies import check_access_policies
+from phlo.cli import show
 from phlo.cli.infrastructure.command import run_command
 from phlo.cli.infrastructure.container_backend import (
     ContainerRuntimeUnavailable,
@@ -375,12 +376,10 @@ def _warn_secret_env_overrides(env_overrides: dict[str, object], services: list)
     }
     overlapping = sorted(set(env_overrides).intersection(secret_keys))
     if overlapping:
-        click.echo(
-            "Warning: phlo.yaml env overrides include secret keys. "
-            "Set these with `phlo secrets set NAME` instead:",
-            err=True,
+        show.warning(
+            "The env: overrides in phlo.yaml include secret keys. Set these with "
+            f"`phlo secrets set NAME` instead:\n{', '.join(overlapping)}"
         )
-        click.echo(f"  {', '.join(overlapping)}", err=True)
 
 
 def warn_unlisted_query_readers(
@@ -394,11 +393,10 @@ def warn_unlisted_query_readers(
     unlisted = unlisted_query_readers(project_config, policies)
     if not unlisted:
         return
-    click.echo(
-        "Warning: these query_auth read users are in no access_policies allow-list, so they "
+    show.warning(
+        "These query_auth read users are in no access_policies allow-list, so they "
         f"can read every table no policy restricts: {', '.join(unlisted)}. To revoke a "
-        "user's tables, keep their entry with `tables: []`.",
-        err=True,
+        "user's tables, keep their entry with `tables: []`."
     )
 
 
@@ -539,10 +537,7 @@ def _run_service_hooks(
                 )
             except Exception as exc:
                 failed_count += 1
-                click.echo(
-                    f"Warning: hook '{hook_name}' for {service.name} failed: {exc}",
-                    err=True,
-                )
+                show.warning(f"Hook '{hook_name}' for {service.name} failed: {exc}")
                 logger.warning(
                     "service_hook_command_failed",
                     hook_name=hook_name,
@@ -563,10 +558,9 @@ def _run_service_hooks(
             )
             if result.returncode != 0:
                 failed_count += 1
-                click.echo(
-                    f"Warning: hook '{hook_name}' for {service.name} failed: "
-                    f"{(result.stderr or result.stdout or '').strip() or 'it did not say why'}",
-                    err=True,
+                show.warning(
+                    f"Hook '{hook_name}' for {service.name} failed: "
+                    f"{(result.stderr or result.stdout or '').strip() or 'it did not say why'}"
                 )
                 logger.warning(
                     "service_hook_command_nonzero_exit",
@@ -624,7 +618,7 @@ def _load_native_state(project_root: Path) -> dict[str, dict]:
         return read_native_state(project_root)
     except (json.JSONDecodeError, OSError) as e:
         path = native_state_path(project_root)
-        click.echo(f"Warning: Failed to read native state file {path}: {e}", err=True)
+        show.warning(f"Failed to read native state file {path}: {e}")
         return {}
 
 
@@ -877,10 +871,8 @@ def issue_certificates(
         raise user_error(
             "could not generate TLS certificates", details={"Error": str(exc)}
         ) from exc
-    if result.ca_created:
-        click.echo("Created: .phlo/certs/ca.crt (trust it on this host to use the stack's TLS)")
     if result.issued:
-        click.echo(f"Issued TLS certificates: {', '.join(result.issued)}")
+        show.detail(f"Issued TLS certificates: {', '.join(result.issued)}")
 
 
 def container_limits(project_config: dict, *, backend_name: str | None = None) -> ContainerLimits:
@@ -1157,11 +1149,9 @@ def _apply_notebook_git_dir(result: dict) -> None:
     if (resolve_project_root(None) / GIT_DIR).is_dir():
         result[NOTEBOOK_GIT_ENV] = GIT_DIR
         return
-    click.secho(
-        "Warning: PHLO_NOTEBOOK_GIT_COMMIT=1 but the project has no .git directory of its "
-        "own, so Observatory cannot commit notebooks.",
-        fg="yellow",
-        err=True,
+    show.warning(
+        "PHLO_NOTEBOOK_GIT_COMMIT=1 but the project has no .git directory of its "
+        "own, so Observatory cannot commit notebooks."
     )
 
 
@@ -1186,12 +1176,10 @@ def apply_notebook_defaults(
         result.setdefault(name, "1")
     result[KERNEL_NETWORK_ENV] = kernel_network
     if kernel_network == "open":
-        click.secho(
-            "Warning: notebooks.kernel_network is 'open'. Notebook kernel code can reach the "
+        show.warning(
+            "The notebooks setting kernel_network is 'open'. Notebook kernel code can reach the "
             "internet and every service on the stack's network. Use 'lakehouse' or 'sealed' "
-            "when notebooks are not fully trusted.",
-            fg="yellow",
-            err=True,
+            "when notebooks are not fully trusted."
         )
     configured = result.get("PHLO_API_EXTRAS")
     if configured is None:
@@ -1489,12 +1477,12 @@ def dev_access_policies(
         if new:
             added.extend(new)
             if announce:
-                click.echo(f"Granted dev_user {label} in the configured environments.")
+                show.detail(f"Granted dev_user {label} in the configured environments.")
     if "phlo-api" in names:
         others = starting_rules(environments, policies, _defined_roles(root))
         added.extend(others)
         if others and announce:
-            click.echo(
+            show.detail(
                 "Wrote what viewers, analysts, developers and operators may do. "
                 "Nobody has one of these roles until you give it to them."
             )
@@ -1724,7 +1712,7 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
     copied_files = stack.files.write()
     for path, content in before.items():
         if _content(path) != content:
-            click.echo(f"Updated: .phlo/{path.relative_to(phlo_dir).as_posix()}")
+            show.detail(f"Updated: .phlo/{path.relative_to(phlo_dir).as_posix()}")
     report_replaced_local_edits(*replaced)
     _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
 
@@ -1769,8 +1757,8 @@ def report_replaced_local_edits(edits: list[Any], kept: Path | None) -> None:
     """Warn about hand edits a regeneration replaced (#1538)."""
     from phlo.plugins.compose.local_edits import describe
 
-    for line in describe(edits, kept, Path.cwd()):
-        click.echo(line, err=True)
+    if said := describe(edits, kept, Path.cwd()):
+        show.warning("\n".join(said))
 
 
 def _load_native_env_overrides(project_root: Path) -> dict[str, str]:

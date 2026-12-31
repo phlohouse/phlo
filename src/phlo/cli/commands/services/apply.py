@@ -14,6 +14,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.config.project import runs_without_containers
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
@@ -42,7 +43,7 @@ def bring_up(services: list[str], *, output_json: bool, new: bool = False) -> No
 
     compose = stack()
     if not output_json:
-        click.echo(f"{'Starting' if new else 'Recreating'} {', '.join(services)}...")
+        show.detail(f"{'Starting' if new else 'Recreating'} {', '.join(services)}")
     try:
         if new:
             compose.start(services)

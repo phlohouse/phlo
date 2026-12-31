@@ -2,6 +2,7 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip'
+import { CheckIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type * as React from 'react'
 
@@ -38,18 +39,35 @@ function DropdownMenuContent({
   )
 }
 
+const itemLooks =
+  'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] text-foreground outline-none select-none data-[highlighted]:bg-soft data-[disabled]:cursor-default data-[disabled]:opacity-45'
+
 function DropdownMenuItem({
   className,
   ...props
 }: React.ComponentProps<typeof MenuPrimitive.Item>) {
+  return <MenuPrimitive.Item className={cn(itemLooks, className)} {...props} />
+}
+
+const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup
+
+/** One of several choices, with a tick on the one that holds. Picking one closes the menu. */
+function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof MenuPrimitive.RadioItem>) {
   return (
-    <MenuPrimitive.Item
-      className={cn(
-        'flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13.5px] text-foreground outline-none select-none data-[highlighted]:bg-soft data-[disabled]:cursor-default data-[disabled]:opacity-45',
-        className,
-      )}
+    <MenuPrimitive.RadioItem
+      closeOnClick
+      className={cn(itemLooks, className)}
       {...props}
-    />
+    >
+      {children}
+      <MenuPrimitive.RadioItemIndicator className="ml-auto">
+        <CheckIcon className="size-3.5 text-link" />
+      </MenuPrimitive.RadioItemIndicator>
+    </MenuPrimitive.RadioItem>
   )
 }
 
@@ -140,6 +158,8 @@ export {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   Popover,

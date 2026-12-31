@@ -71,7 +71,7 @@ def test_schema_migrate_history_renders_timestamp_ms(monkeypatch) -> None:
     )
 
     assert result.exit_code == 0
-    assert "1709251200000" in result.output
+    assert "2024-03-01 00:00" in result.output
     assert "123" in result.output
 
 
@@ -89,10 +89,7 @@ def test_schema_migrate_history_backend_failure_is_clean_error(monkeypatch) -> N
     result = CliRunner().invoke(cli, ["migrate", "schema", "history", "warehouse.customers"])
 
     assert result.exit_code == 1
-    assert (
-        "Could not load schema history for warehouse.customers: backend unavailable"
-        in result.output
-    )
+    assert "The schema history of warehouse.customers could not be read" in result.output
     assert "Traceback" not in result.output
 
 
@@ -760,7 +757,7 @@ def test_schema_migrate_scaffold_yaml_recent_reads_recent_contracts(
             ["migrate", "schema", "scaffold-yaml-recent", "--since-hours", "24"],
         )
         assert result.exit_code == 0
-        assert "Generated 1 migration scaffolds." in result.output
+        assert "1 migration" in result.output
 
         assert Path(".phlo/migrations/warehouse__customers.yaml").exists()
         assert not Path(".phlo/migrations/warehouse__orders.yaml").exists()
@@ -809,8 +806,8 @@ def test_schema_migrate_scaffold_yaml_recent_continues_after_error(
             ["migrate", "schema", "scaffold-yaml-recent", "--since-hours", "24"],
         )
         assert result.exit_code == 1
-        assert "Generated 1 migration scaffolds." in result.output
-        assert "Encountered 1 errors while scaffolding recent contracts." in result.output
+        assert "1 migration" in result.output
+        assert "✗ 1 contract could not be used" in result.output
         assert Path(".phlo/migrations/warehouse__customers.yaml").exists()
 
 

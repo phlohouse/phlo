@@ -7,9 +7,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import click
-
 from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
+from phlo.cli import show
 from phlo.cli.output import user_error
 from phlo.config.project_file import read_project_document
 from phlo.plugins.discovery.services import ServiceDiscovery
@@ -50,20 +49,45 @@ def with_brought(names: Iterable[str]) -> list[str]:
     return found
 
 
-def say_use(names: Iterable[str], *, added: bool) -> None:
-    """Say what someone gets from the tools, and what they do before each is of use."""
+def titles_of(names: Iterable[str]) -> list[str]:
+    """What people call these services and tools."""
+    names = list(names)
+    cards, known = cards_of(names), ServiceDiscovery().discover()
+    return [
+        cards[name].title if name in cards else known[name].known_as if name in known else name
+        for name in names
+    ]
+
+
+def describe_tools(names: Iterable[str]) -> None:
+    """Say what each tool is for, to someone who has not added it."""
     for card in cards_of(names).values():
-        click.echo(f"\n{card.title}" if added else f"{card.title}: {card.does}")
-        if card.shows:
-            click.echo(f"What you {'see' if added else 'will see'}: {card.shows}")
-        if card.first:
-            click.echo(f"What to do {'first' if added else 'once it is in'}: {card.first}")
+        show.heading(card.title, card.does)
+        show.facts([*_use(card), ("First", _first(card))])
+        show.line()
+
+
+def say_use(names: Iterable[str]) -> None:
+    """Add to the result what someone gets from the tools, and what makes each of use."""
+    cards = cards_of(names)
+    for card in cards.values():
+        # The one tool that someone asked for is named above; of several, each says which it is.
+        of = f"{card.title}: " if len(cards) > 1 else ""
+        for label, value in _use(card):
+            if value:
+                show.fact(label, f"{of}{value}")
+        if card.first and not card.first_command:
+            show.fact("First", f"{of}{card.first}")
         if card.first_command:
-            click.echo(f"  {card.first_command}")
-        if card.guide:
-            click.echo(f"How to use {card.title}: {card.guide}")
-        if not added:
-            click.echo("")
+            show.then(card.first_command, (card.first or card.title).rstrip(":"))
+
+
+def _use(card: ToolCard) -> list[tuple[str, str | None]]:
+    return [("Shows", card.shows), ("Guide", card.guide)]
+
+
+def _first(card: ToolCard) -> str | None:
+    return "\n".join(text for text in (card.first, card.first_command) if text) or None
 
 
 def why_no_use(

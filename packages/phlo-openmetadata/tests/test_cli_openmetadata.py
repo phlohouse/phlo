@@ -172,7 +172,7 @@ def test_health_signs_in_with_the_generated_admin_password():
         result = CliRunner().invoke(openmetadata, ["health"])
 
     assert result.exit_code == 0
-    assert "OpenMetadata is reachable" in result.output
+    assert "OpenMetadata answers" in result.output
     assert cls.call_args.kwargs["password"] == "Phlo1!generated"
 
 
@@ -185,4 +185,4 @@ def test_health_exits_1_when_the_server_is_unreachable():
         result = CliRunner().invoke(openmetadata, ["health"])
 
     assert result.exit_code == 1
-    assert "not reachable" in result.output
+    assert "OpenMetadata does not answer" in result.output

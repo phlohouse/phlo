@@ -194,7 +194,7 @@ def test_one_command_adds_and_starts_a_service_and_one_removes_it(project: Path)
 
     removed = _phlo("services", "remove", "screen", "--yes")
     assert removed.exit_code == 0, removed.output
-    assert "This removes store, screen, runner" in removed.output
+    assert "Removed screen, store and runner" in removed.output
     assert _running() == set()
     assert "services" not in yaml.safe_load((project / "phlo.yaml").read_text())
 
@@ -222,7 +222,7 @@ def test_the_api_alone_may_be_called(project: Path, services) -> None:
     # Without this the API answers every request with 401.
     assert config["authentication"] and config["environments"]
     assert config["services"]["enabled"] == ["phlo-api"]
-    assert "No sign-in" in added.output
+    assert "no sign-in" in added.output
 
 
 def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
@@ -231,7 +231,7 @@ def test_stopped_services_are_listed_and_start_again(project: Path) -> None:
     # A service gets to finish its writes: it is asked before it is made to.
     for name in ("store", "screen", "runner"):
         assert "asked to stop" in (project / ".phlo" / "native-logs" / f"{name}.log").read_text()
-    assert _phlo("services", "status").output.count("Stopped") == 3
+    assert _phlo("services", "status").output.count("· stopped") == 3
     assert _phlo("services", "start").exit_code == 0
     assert _running() == {"store", "screen", "runner"}
     listed = {item["name"]: item["state"] for item in _json("services", "list")}
@@ -282,7 +282,7 @@ def test_a_start_after_an_update_puts_roles_where_phlo_now_reads_them(project: P
     started = _phlo("services", "start")
 
     assert started.exit_code == 0, started.output
-    assert "Moved who may do what from .phlo/authorization/ to access/" in started.output
+    assert "who may do what went from .phlo/authorization/ to access/" in started.output
     assert (project / "access" / "roles.yaml").read_text() == "roles: {admin: {}}\n"
     assert (project / "access" / "policies.yaml").read_text() == "policies: []\n"
     assert not list(old.iterdir())
@@ -320,7 +320,7 @@ def test_a_start_after_an_update_moves_the_code_to_where_phlo_now_reads_it(
     started = _phlo("services", command)
 
     assert started.exit_code == 0, started.output
-    assert "The project's code is in domains/ now" in started.output
+    assert "the project's code is in domains/ now" in started.output
     assert not any((project / name).exists() for name in old if name != "phlo.toml")
     assert "from domains." in (project / "domains/shop/ingest/orders.py").read_text()
     assert "table.read" in (project / "access/policies.yaml").read_text()
@@ -421,8 +421,8 @@ def test_a_port_another_program_uses_is_named_and_nothing_that_needs_it_starts(
     with socket.create_server(("127.0.0.1", int(port))):
         started = _phlo("services", "start")
     assert started.exit_code != 0
-    assert f"{port} is in use by another program" in started.output
-    assert "Not starting screen: it needs store" in started.output
+    assert f"another program uses port {port}" in started.output
+    assert "✗ screen         needs store" in started.output
     assert _running() == {"runner"}
 
 
@@ -678,7 +678,7 @@ def test_a_process_knows_a_tool_before_the_last_steps_of_its_setup(
     engine.last_steps = fails
     failed = _phlo("services", "add", "notes")
 
-    assert failed.exit_code == 1 and "The project is as it was before." in failed.output
+    assert failed.exit_code == 1 and "Nothing in the project was changed." in failed.output
     assert seen[0]["screen"] != before["screen"] and seen[0]["store"] == before["store"]
     # It got its old settings back.
     after = _pids(project)
@@ -787,7 +787,8 @@ def test_build_makes_the_images_of_tools(project: Path, engine: _Engine, service
 
     engine.fails = True
     failed = _phlo("services", "start", "--build")
-    assert failed.exit_code == 1 and "Could not build notes." in failed.output
+    assert failed.exit_code == 1 and "✗ Could not build notes" in failed.output
+    assert "✗ Build the images" in failed.output
 
 
 @pytest.mark.parametrize("clears", [True, False])
@@ -804,7 +805,7 @@ def test_a_tool_that_does_not_start_leaves_the_project_as_it_was(
     failed = _phlo("services", "add", "notes")
 
     assert failed.exit_code == 1
-    assert "no disk" in failed.output and "The project is as it was before." in failed.output
+    assert "no disk" in failed.output and "Nothing in the project was changed." in failed.output
     assert ("Could not stop notes" in failed.output) is not clears
     assert (project / "phlo.yaml").read_bytes() == before
     assert not (project / ".phlo" / "docker-compose.yml").exists()

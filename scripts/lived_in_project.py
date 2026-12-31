@@ -321,7 +321,7 @@ def regenerate(lane: Lane, edited: Path | None, policies: Path | None) -> None:
         result = phlo(lane, *step, check=False, capture=True, timeout=900, env=env)
         lock.unlink(missing_ok=True)
         # On the latest phlo already, `upgrade plan` reports there is nothing to do.
-        if result.returncode != 0 and "nothing to upgrade" not in result.stdout + result.stderr:
+        if result.returncode != 0 and "is the newest already" not in result.stdout + result.stderr:
             lane.problem(f"`phlo {' '.join(step)}` failed:\n{_tail(result)}")
         _check_phlo_yaml(lane, config, after=" ".join(step))
         if policies is not None and POLICY_NOTE not in policies.read_text(encoding="utf-8"):

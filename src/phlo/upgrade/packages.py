@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,7 @@ from typing import Any
 from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.operations.stack_move import StackMoveError, require_uv_project
-from phlo.upgrade.engine import UPGRADES_DIR, UpgradeError
+from phlo.upgrade.engine import NEWEST_COMMIT_FROM_GIT, UPGRADES_DIR, UpgradeError
 from phlo.upgrade.whats_new import whats_new
 
 logger = get_logger(__name__)
@@ -251,7 +252,12 @@ def _finished(command: list[str], root: Path) -> tuple[int, str, str]:
     """
     stopped = False
     with subprocess.Popen(
-        command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        command,
+        cwd=root,
+        env=os.environ | NEWEST_COMMIT_FROM_GIT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     ) as process:
         while True:
             try:

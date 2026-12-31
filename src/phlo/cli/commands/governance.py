@@ -18,6 +18,8 @@ from typing import Any
 
 import click
 
+from phlo.application.discovery import discover_capabilities
+from phlo.cli import show
 from phlo.governance.surface import build_governance_surface
 
 
@@ -62,7 +64,7 @@ def check_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     payload["tables_checked"] = len(surface.tables)
     payload["data_products"] = _data_products_section()
     if output_json:
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        show.raw(json.dumps(payload, indent=2, sort_keys=True))
     else:
         _echo_check_result(payload)
     if not payload["ok"]:
@@ -84,31 +86,31 @@ def export_cmd(output_json: bool, modules: tuple[str, ...]) -> None:
     payload = surface.to_read_model()
     payload["data_products"] = _data_products_section()
     if output_json:
-        click.echo(json.dumps(payload, indent=2, sort_keys=True))
+        show.raw(json.dumps(payload, indent=2, sort_keys=True))
         return
-    for table in payload["tables"]:
-        click.echo(
-            f"{table['table']}: owner={table['owner'] or '-'} published={table['published']}"
-        )
+    show.table(
+        ["Table", "Owner", "Published"],
+        [[table["table"], table["owner"], table["published"]] for table in payload["tables"]],
+        empty="No pipeline declares anything about its tables yet.",
+    )
 
 
 def _echo_check_result(payload: dict[str, Any]) -> None:
     if payload["ok"]:
         count = payload["tables_checked"]
-        click.echo(
-            f"Governance check passed ({count} table{'' if count == 1 else 's'})"
-            if count
-            else "Nothing to check: no pipeline declares @phlo.contract, @phlo.publish, "
-            "@phlo.access or @phlo.observe."
-        )
+        if count:
+            show.done(f"{show.count(count, 'table')} checked, nothing is missing")
+        else:
+            show.line(
+                "Nothing to check: no pipeline declares @phlo.contract, @phlo.publish, "
+                "@phlo.access or @phlo.observe."
+            )
         return
-    click.echo("Governance check failed")
     warnings = payload.get("warnings", [])
-    if not isinstance(warnings, list):
-        return
-    for warning in warnings:
-        if isinstance(warning, dict):
-            click.echo(f"- {warning['table']}: {warning['message']}")
+    found = (
+        [item for item in warnings if isinstance(item, dict)] if isinstance(warnings, list) else []
+    )
+    show.failed("The governance check failed", [(item["table"], item["message"]) for item in found])
 
 
 def _load_modules(modules: tuple[str, ...]) -> None:
@@ -116,6 +118,8 @@ def _load_modules(modules: tuple[str, ...]) -> None:
         from phlo.orchestrators.pipelines import import_project_pipelines
 
         import_project_pipelines()
+        # Which asset writes a table, and who owns it, comes from the installed packages.
+        discover_capabilities()
         return
     from phlo.flow import clear_flow_declarations
 

@@ -1302,7 +1302,7 @@ def test_plugin_install(monkeypatch):
 
     assert result.exit_code == 0, result.output
     assert calls == [(["phlo-plugin-registry==9.9.9"], True)]
-    assert result.output.count("--allow-unreleased: installing the requested version") == 1
+    assert result.output.count("This version may not be the one released") == 1
 
 
 def test_plugin_update(monkeypatch):
@@ -1430,7 +1430,7 @@ def test_updates_are_measured_against_the_versions_released_with_this_phlo(monke
 
     result = CliRunner().invoke(packages_group, ["update", "--dry-run"])
 
-    assert "sling: 1.0.0 → 9.0.0" in result.output
+    assert "sling                  1.0.0      9.0.0" in result.output
 
 
 @pytest.mark.parametrize("name", ["", "-a", "1st", "a--b", "a-", "über", "a b"])

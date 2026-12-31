@@ -92,7 +92,7 @@ def test_a_slow_start_says_once_what_the_command_waits_for(monkeypatch, clock, c
     wait_for_dagster_runtime("shop-dagster-1", backend=Backend(restarts=4))
 
     said = capsys.readouterr()
-    assert said.err == "Waiting for Dagster to finish starting...\n"
+    assert said.err == "Dagster: finishes starting\n"
     # The result of --json stays alone on stdout.
     assert said.out == ""
 

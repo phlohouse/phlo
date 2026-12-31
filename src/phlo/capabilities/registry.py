@@ -492,9 +492,14 @@ class _TableWriters:
 
     def __init__(self, assets: builtins.list[AssetSpec]) -> None:
         self.keys = {asset.key for asset in assets}
+        self._written = {asset.key: written_tables(asset) for asset in assets}
         self._by_table: dict[str, builtins.list[tuple[builtins.list[str], str]]] = {}
+        # Where an asset puts the rows it refused, which its checks do not vouch for.
+        self._refused: set[tuple[str, str]] = set()
         for asset in assets:
-            for table in written_tables(asset):
+            if refused := asset.metadata.get("rejected_rows_table"):
+                self._refused.add((asset.key, str(refused).lower()))
+            for table in self._written[asset.key]:
                 parts = _relation_parts(table)
                 self._by_table.setdefault(parts[-1], []).append((parts, asset.key))
 
@@ -514,6 +519,42 @@ class _TableWriters:
     def named(self, table_or_key: str) -> builtins.list[str]:
         """Return the asset with this key, else the assets that write this table."""
         return [table_or_key] if table_or_key in self.keys else self.of(table_or_key)
+
+    def table(self, table_or_key: str) -> str:
+        """Return the table a name stands for: what the asset with this key writes, else the name.
+
+        An asset that writes several tables stands for none of them, so its key stays.
+        """
+        written = [
+            table
+            for table in self._written.get(table_or_key, ())
+            if (table_or_key, table.lower()) not in self._refused
+        ]
+        return written[0] if len(written) == 1 else table_or_key
+
+    def same(self, one: str, other: str) -> bool:
+        """Return whether two names, each an asset's key or a table, mean one table."""
+        first, second = (_relation_parts(self.table(name)) for name in (one, other))
+        depth = min(len(first), len(second), 2)
+        return first[-depth:] == second[-depth:]
+
+    def filed_under(self, table_or_key: str) -> builtins.list[tuple[str, ...]]:
+        """Return the names that runs may have filed work on a table under, for each writer.
+
+        A run names the asset, and most people name the table. A table that no
+        asset writes has one entry with the name itself. Where several assets write
+        it, its own name does not tell whose work it was, so each has only its key.
+        """
+        table = self.table(table_or_key)
+        names = (table_or_key, table, ".".join(_relation_parts(table)[-2:]))
+        keys = [
+            key for key in self.named(table_or_key) if (key, table.lower()) not in self._refused
+        ]
+        if len(keys) > 1:
+            return [(key,) for key in keys]
+        return [tuple(dict.fromkeys((key, *names))) for key in keys] or [
+            tuple(dict.fromkeys(names))
+        ]
 
     def check_key(self, asset_key: str, table: str, reader: str | None = None) -> str:
         """Return the key of the asset that writes ``table``, else ``asset_key``.
@@ -576,7 +617,7 @@ def _bind_freshness_limits(
     from phlo.orchestrators.asset_schedules import bind_freshness_limits
 
     return bind_freshness_limits(
-        assets, [(key, limit.hours) for limit in limits for key in writers.of(limit.table)]
+        assets, [(key, limit.hours) for limit in limits for key in writers.named(limit.table)]
     )
 
 

@@ -109,10 +109,13 @@ def test_create(shown: Shown, engine: SimpleNamespace) -> None:
         shown(backup_group, "create")
         == """\
 [0]
-Backup 20261203T080000Z-aa11bb created at PROJECT/.phlo/backups/20261203T080000Z-aa11bb
-Restore it with: phlo restore 20261203T080000Z-aa11bb
-! Copying
-! Checking the backup
+Making a backup
+✓ Backup 20261203T080000Z-aa11bb is made
+
+  Folder   PROJECT/.phlo/backups/20261203T080000Z-aa11bb
+
+  phlo restore 20261203T080000Z-aa11bb   bring it back
+  phlo backup list                       see every backup
 """
     )
 
@@ -140,7 +143,7 @@ def test_create_elsewhere_names_the_path_to_restore(
     said = shown(
         backup_group, "create", "--target", f"{tmp_path}/my sets/one", "--skip-space-check"
     )
-    assert "Restore it with: phlo restore 'PROJECT/my sets/one'\n" in said
+    assert "  phlo restore 'PROJECT/my sets/one' " in said
     assert engine.created == [
         {
             "reason": "manual",
@@ -163,11 +166,14 @@ def test_create_and_upload(
         shown(backup_group, "create")
         == """\
 [0]
-Backup 20261203T080000Z-aa11bb created at PROJECT/.phlo/backups/20261203T080000Z-aa11bb
-Uploaded to https://s3.example/safe/shop/20261203T080000Z-aa11bb
-Restore it with: phlo restore 20261203T080000Z-aa11bb
-! Copying
-! Checking the backup
+Making a backup
+✓ Backup 20261203T080000Z-aa11bb is made
+
+  Folder   PROJECT/.phlo/backups/20261203T080000Z-aa11bb
+  Copy     https://s3.example/safe/shop/20261203T080000Z-aa11bb
+
+  phlo restore 20261203T080000Z-aa11bb   bring it back
+  phlo backup list                       see every backup
 """
     )
     said = shown(backup_group, "create", "--json")
@@ -175,7 +181,7 @@ Restore it with: phlo restore 20261203T080000Z-aa11bb
     assert '"not locked"' in said
     assert uploaded == [NEW_ID, NEW_ID]
     said = shown(backup_group, "create", "--no-upload")
-    assert "Restore it with" in said and "Uploaded" not in said
+    assert "  phlo restore " in said and "  Copy " not in said
     assert len(uploaded) == 2
 
 
@@ -193,10 +199,11 @@ def test_create_whose_upload_fails(
         shown(backup_group, "create")
         == """\
 [1]
-! Copying
-! Checking the backup
-! Error: the backup was created at PROJECT/.phlo/backups/20261203T080000Z-aa11bb but the upload failed: no such bucket
-! Fix the cause, then upload it with: phlo backup push 20261203T080000Z-aa11bb
+Making a backup
+  ✗ Checking the backup
+!
+! ✗ The backup was created at PROJECT/.phlo/backups/20261203T080000Z-aa11bb but the upload failed: no such bucket
+!   Fix the cause, then upload it with: phlo backup push 20261203T080000Z-aa11bb
 """
     )
     assert len(engine.alerts) == 1 and "no such bucket" in engine.alerts[0][0]
@@ -208,11 +215,12 @@ def test_create_that_wrote_a_damaged_set(shown: Shown, engine: SimpleNamespace) 
         shown(backup_group, "create")
         == """\
 [1]
-! Copying
-! Checking the backup
-! Error: the backup was written but is damaged:
-!   a.sql: digest differs
-!   b.sql: missing
+Making a backup
+  ✗ Checking the backup
+!
+! ✗ The backup was written but is damaged:
+!     a.sql: digest differs
+!     b.sql: missing
 """
     )
     assert engine.alerts == [("a.sql: digest differs\n  b.sql: missing", {})]
@@ -231,7 +239,8 @@ def test_create_that_fails(
         shown(backup_group, "create")
         == """\
 [1]
-! Error: the disk is full
+Making a backup
+! ✗ The disk is full
 """
     )
     assert engine.alerts == [("the disk is full", {})]
@@ -245,7 +254,10 @@ def test_push(shown: Shown, engine: SimpleNamespace, monkeypatch: pytest.MonkeyP
         shown(backup_group, "push", ID)
         == """\
 [0]
-Uploaded backup 20261202T215903Z-5216c0 to safe/shop
+Uploading 20261202T215903Z-5216c0
+✓ Backup 20261202T215903Z-5216c0 is uploaded
+
+  Bucket   safe/shop
 """
     )
     assert (
@@ -264,9 +276,10 @@ data.warnings = ["not locked"]
         shown(backup_group, "push", ID)
         == """\
 [1]
-! Error: the backup failed verification:
-!   a.sql: digest differs
-!   b.sql: missing
+Uploading 20261202T215903Z-5216c0
+! ✗ The backup failed verification:
+!     a.sql: digest differs
+!     b.sql: missing
 """
     )
     assert uploaded == [engine.set_dir, engine.set_dir]
@@ -296,17 +309,23 @@ def test_list(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
         shown(backup_group, "list")
         == """\
 [0]
-20261203T080000Z-aa11bb  2026-12-03T08:00:00+00:00  phlo 0.21.0  1.5 KB  nightly
-torn  (manifest unreadable)
-20261202T215903Z-5216c0    phlo ?  1023 B    (of the project till)
-nameless    phlo ?  0 B    (of the project ?)
+Backup                   Made              phlo    Size    Project  Why
+20261203T080000Z-aa11bb  2026-12-03 08:00  0.21.0  1.5 KB  -        nightly
+torn                     -                 -       -       -        its manifest cannot be read
+20261202T215903Z-5216c0  -                 ?       1023 B  till     -
+nameless                 -                 ?       0 B     ?        -
+
+  phlo restore <backup>   bring one back
 """
     )
     assert (
         shown(backup_group, "list", "--remote")
         == """\
 [0]
-20261203T080000Z-aa11bb  2026-12-03T08:00:00+00:00  phlo 0.21.0  1.5 KB  nightly
+Backup                   Made              phlo    Size    Why
+20261203T080000Z-aa11bb  2026-12-03 08:00  0.21.0  1.5 KB  nightly
+
+  phlo restore <backup>   bring one back
 """
     )
     assert (
@@ -332,7 +351,7 @@ def test_list_of_a_bucket_that_does_not_answer(
         shown(backup_group, "list", "--remote")
         == """\
 [1]
-! Error: connection refused
+! ✗ connection refused
 """
     )
 
@@ -369,9 +388,15 @@ def test_status_of_a_project_with_nothing(shown: Shown, monkeypatch: pytest.Monk
         shown(backup_group, "status")
         == """\
 [0]
-No backups yet. Create one with: phlo backup create
-Schedule: none. Turn one on with: phlo backup schedule enable
-Copies: none away from this machine. Add a bucket with: phlo backup remote on
+Backups
+
+  Newest     none yet
+  Schedule   none
+  Copies     none away from this machine
+
+  phlo backup create            make one now
+  phlo backup schedule enable   make them on a schedule
+  phlo backup remote on         keep copies in a bucket
 """
     )
     assert (
@@ -405,8 +430,9 @@ def test_status(
     )
     monkeypatch.setattr("phlo.backup.overview.overview", lambda _root: report)
     assert shown(backup_group, "status") == (
-        f"[0]\nNewest backup: Thursday ({NEW_ID}), {said}\nOldest backup: Wednesday, 2 in all\n"
-        "Schedule: 0 2 * * *, on\nCopies: safe at https://s3.example\n"
+        f"[0]\nBackups\n\n  Newest     Thursday ({NEW_ID}), {said}\n"
+        "  Oldest     Wednesday, 2 in all\n"
+        "  Schedule   0 2 * * *, on\n  Copies     safe at https://s3.example\n"
     )
 
 
@@ -415,7 +441,8 @@ def test_verify(shown: Shown, engine: SimpleNamespace) -> None:
         shown(backup_group, "verify", ID)
         == """\
 [0]
-Backup 20261202T215903Z-5216c0 is complete and intact.
+Checking 20261202T215903Z-5216c0
+✓ Backup 20261202T215903Z-5216c0 is complete and intact
 """
     )
     assert (
@@ -435,9 +462,11 @@ data.path = "PROJECT/.phlo/backups/20261202T215903Z-5216c0"
         shown(backup_group, "verify", ID)
         == """\
 [1]
-! Backup 20261202T215903Z-5216c0 failed verification:
-!   a.sql: digest differs
-!   b.sql: missing
+Checking 20261202T215903Z-5216c0
+! ✗ Backup 20261202T215903Z-5216c0 is not whole
+!
+!   Problems   a.sql: digest differs
+!              b.sql: missing
 """
     )
     assert (
@@ -469,11 +498,16 @@ def test_verify_takes_a_remote_set(
     [
         (
             {"status": "skipped", "error": "another one is running"},
-            "Skipped: another one is running\n",
+            """\
+Making the scheduled backup
+! The backup was left out
+
+  Why   another one is running
+""",
         ),
         (
             {"status": "success", "backup_id": ID, "mode": "online"},
-            f"Scheduled backup {ID} finished (online).\n",
+            f"Making the scheduled backup\n✓ Scheduled backup {ID} is made\n\n  Kind   online\n",
         ),
         (
             {
@@ -482,7 +516,8 @@ def test_verify_takes_a_remote_set(
                 "mode": "offline",
                 "prune": {"local": {"deleted": ["a", "b"]}},
             },
-            f"Scheduled backup {ID} finished (offline).\nPruned 2 old set(s): a, b\n",
+            f"Making the scheduled backup\n✓ Scheduled backup {ID} is made\n\n"
+            "  Kind               offline\n  Deleted old ones   a, b\n",
         ),
     ],
 )
@@ -525,7 +560,14 @@ def test_run_that_fails_sends_an_alert(
         raise RuntimeError("the disk is full")
 
     monkeypatch.setattr("phlo.backup.schedule.run_job", refuse)
-    assert shown(backup_group, "run") == "[1]\n! Error: the disk is full\n"
+    assert (
+        shown(backup_group, "run")
+        == """\
+[1]
+Making the scheduled backup
+! ✗ The disk is full
+"""
+    )
     command = "Scheduled backup (phlo backup run)"
     assert engine.alerts == [("the disk is full", {"command": command})]
 
@@ -554,21 +596,30 @@ def test_prune(shown: Shown, pruning: list[dict[str, Any]]) -> None:
         shown(backup_group, "prune", "--keep-last", "7")
         == """\
 [0]
-keep    local  c  (newest; 7 days)
-delete  local  a
-WAL archive of postgres: 3 segments
-Nothing was deleted. Run again with --apply to delete.
+Backup  Where  What      Why
+c       local  stays     newest; 7 days
+a       local  would go  -
+
+  WAL archive of postgres   3 segments
+
+Nothing was deleted: this only looked.
+
+  phlo backup prune --apply   delete them
 """
     )
     assert (
         shown(backup_group, "prune", "--keep-days", "1", "--remote", "--apply")
         == """\
 [0]
-keep    local  c  (newest; 7 days)
-deleted local  a
-deleted remote a
-locked  remote b
-WAL archive of postgres: 3 segments
+Backup  Where   What     Why
+c       local   stays    newest; 7 days
+a       local   deleted  -
+a       remote  deleted  -
+b       remote  locked   -
+
+  WAL archive of postgres   3 segments
+
+✓ 2 backups deleted
 """
     )
     assert (
@@ -597,7 +648,7 @@ def test_prune_without_a_policy(shown: Shown, pruning: list[dict[str, Any]]) -> 
         shown(backup_group, "prune")
         == """\
 [1]
-! Error: no retention policy: set backup.retention in phlo.yaml (for example {keep_last: 7, keep_days: 30}) or pass --keep-last/--keep-days
+! ✗ No retention policy: set backup.retention in phlo.yaml (for example {keep_last: 7, keep_days: 30}) or pass --keep-last/--keep-days
 """
     )
     assert pruning == []
@@ -621,12 +672,14 @@ def test_restore_previews(shown: Shown, engine: SimpleNamespace) -> None:
         shown(restore_cmd, ID)
         == """\
 [0]
-Backup 20261202T215903Z-5216c0 from 2026-12-02T21:59:51+00:00 is intact.
-Restoring it stops every service and replaces, in this project:
-  databases: app, phlo
-  volumes: minio-data, nessie
-  files: phlo.yaml, .phlo/secrets
-To go ahead, run: phlo restore 20261202T215903Z-5216c0 --confirm 20261202T215903Z-5216c0
+Backup 20261202T215903Z-5216c0  from 2026-12-02 21:59, intact
+Bringing it back stops every service and replaces, in this project:
+
+  Databases   app, phlo
+  Volumes     minio-data, nessie
+  Files       phlo.yaml, .phlo/secrets
+
+  phlo restore 20261202T215903Z-5216c0 --confirm 20261202T215903Z-5216c0   go ahead
 """
     )
     assert (
@@ -655,17 +708,19 @@ def test_restore_previews_a_project_without_containers(
         shown(restore_cmd, ID)
         == """\
 [0]
-Backup 20261202T215903Z-5216c0 from 2026-12-02T21:59:51+00:00 is intact.
-Restoring it stops every service and replaces, in this project:
-  files: phlo.yaml, .phlo/secrets
-To go ahead, run: phlo restore 20261202T215903Z-5216c0 --confirm 20261202T215903Z-5216c0
+Backup 20261202T215903Z-5216c0  from 2026-12-02 21:59, intact
+Bringing it back stops every service and replaces, in this project:
+
+  Files   phlo.yaml, .phlo/secrets
+
+  phlo restore 20261202T215903Z-5216c0 --confirm 20261202T215903Z-5216c0   go ahead
 """
     )
 
 
 def test_restore_previews_a_set_without_volumes(shown: Shown, engine: SimpleNamespace) -> None:
     engine.manifest["parts"]["volumes"] = None
-    assert "  volumes: none\n" in shown(restore_cmd, ID)
+    assert "  Volumes     none\n" in shown(restore_cmd, ID)
 
 
 def test_restore_refuses_a_damaged_set(shown: Shown, engine: SimpleNamespace) -> None:
@@ -674,9 +729,9 @@ def test_restore_refuses_a_damaged_set(shown: Shown, engine: SimpleNamespace) ->
         shown(restore_cmd, ID)
         == """\
 [1]
-! Error: the backup failed verification:
-!   a.sql: digest differs
-!   b.sql: missing
+! ✗ The backup failed verification:
+!     a.sql: digest differs
+!     b.sql: missing
 """
     )
 
@@ -686,9 +741,13 @@ def test_restore(shown: Shown, engine: SimpleNamespace) -> None:
         shown(restore_cmd, ID, "--confirm", ID)
         == """\
 [0]
-Restored backup 20261202T215903Z-5216c0; row counts and content digests match.
-Services are stopped. Start them with: phlo services start
-! Putting it back
+Restoring 20261202T215903Z-5216c0
+✓ Backup 20261202T215903Z-5216c0 is back
+
+  Checked    row counts and content digests match
+  Services   stopped
+
+  phlo services start   start them
 """
     )
     engine.restarted = ("postgres",)
@@ -697,11 +756,11 @@ Services are stopped. Start them with: phlo services start
         shown(restore_cmd, ID, "--confirm", ID, "--keep-current")
         == """\
 [0]
-What was there before is in backup 20261203T080000Z-aa11bb.
-Restored backup 20261202T215903Z-5216c0; row counts and content digests match.
-! Backing up what is there now
-! Copying
-! Putting it back
+Restoring 20261202T215903Z-5216c0
+✓ Backup 20261202T215903Z-5216c0 is back
+
+  Checked          row counts and content digests match
+  What was there   in backup 20261203T080000Z-aa11bb
 """
     )
     assert (
@@ -726,7 +785,7 @@ def test_restore_without_containers(
     shown: Shown, engine: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(commands, "_services", object)
-    assert "; every file is back.\n" in shown(restore_cmd, ID, "--confirm", ID)
+    assert "  Checked    every file is back\n" in shown(restore_cmd, ID, "--confirm", ID)
 
 
 def test_restore_replaces_nothing_unless_what_is_there_could_be_kept(
@@ -736,7 +795,8 @@ def test_restore_replaces_nothing_unless_what_is_there_could_be_kept(
         shown(restore_cmd, ID, "--confirm", "other", "--keep-current")
         == """\
 [1]
-! Error: confirm with the backup id 20261202T215903Z-5216c0
+Restoring 20261202T215903Z-5216c0
+! ✗ Confirm with the backup id 20261202T215903Z-5216c0
 """
     )
     assert engine.created == []
@@ -745,9 +805,10 @@ def test_restore_replaces_nothing_unless_what_is_there_could_be_kept(
         shown(restore_cmd, ID, "--confirm", ID, "--keep-current")
         == """\
 [1]
-! Error: the backup is damaged and was not restored:
-!   a.sql: digest differs
-!   b.sql: missing
+Restoring 20261202T215903Z-5216c0
+! ✗ The backup is damaged and was not restored:
+!     a.sql: digest differs
+!     b.sql: missing
 """
     )
     assert engine.created == []
@@ -756,11 +817,12 @@ def test_restore_replaces_nothing_unless_what_is_there_could_be_kept(
         shown(restore_cmd, ID, "--confirm", ID, "--keep-current")
         == """\
 [1]
-! Backing up what is there now
-! Copying
-! Error: the backup of what is there now is damaged, so nothing was restored:
-!   a.sql: digest differs
-!   b.sql: missing
+Restoring 20261202T215903Z-5216c0
+  ✗ Copying
+!
+! ✗ The backup of what is there now is damaged, so nothing was restored:
+!     a.sql: digest differs
+!     b.sql: missing
 """
     )
     assert engine.restored == []
@@ -769,7 +831,7 @@ def test_restore_replaces_nothing_unless_what_is_there_could_be_kept(
 @pytest.mark.parametrize(
     ("options", "said"),
     [
-        ((), "name the BACKUP to restore, or pass --to TIME"),
+        ((), "Name the BACKUP to restore, or pass --to TIME"),
         ((ID, "--to", "2026-12-02"), "--to picks its own base backup"),
         (("--remote", "--to", "2026-12-02"), "--to picks its own base backup"),
         (("--keep-current", "--to", "2026-12-02"), "--to picks its own base backup"),
@@ -818,12 +880,14 @@ def test_restore_of_tables_previews(shown: Shown, one_table: SimpleNamespace) ->
         shown(restore_cmd, ID, *three)
         == """\
 [0]
-Backup 20261202T215903Z-5216c0 from 2026-12-02 21:59 is intact.
+Backup 20261202T215903Z-5216c0  from 2026-12-02 21:59, intact
 Everything keeps running. Of this project, only this changes:
-  raw.a is replaced; it has 1 row now
-  raw.b is replaced; it has 0 rows now
-  raw.c comes back; it is not there now
-To go ahead, run: phlo restore 20261202T215903Z-5216c0 --table raw.a --table raw.b --table raw.c --confirm 20261202T215903Z-5216c0
+
+  raw.a   is replaced; it has 1 row now
+  raw.b   is replaced; it has 0 rows now
+  raw.c   comes back; it is not there now
+
+  phlo restore 20261202T215903Z-5216c0 --table raw.a --table raw.b --table raw.c --confirm 20261202T215903Z-5216c0   go ahead
 """
     )
     one_table.rows = {"raw.z": None}
@@ -832,10 +896,12 @@ To go ahead, run: phlo restore 20261202T215903Z-5216c0 --table raw.a --table raw
         shown(restore_cmd, ID, *renamed)
         == """\
 [0]
-Backup 20261202T215903Z-5216c0 from 2026-12-02 21:59 is intact.
+Backup 20261202T215903Z-5216c0  from 2026-12-02 21:59, intact
 Everything keeps running. Of this project, only this changes:
-  raw.z is made, with the rows raw.a had then
-To go ahead, run: phlo restore 20261202T215903Z-5216c0 --table raw.a --as raw.z --confirm 20261202T215903Z-5216c0 --keep-current
+
+  raw.z   is made, with the rows raw.a had then
+
+  phlo restore 20261202T215903Z-5216c0 --table raw.a --as raw.z --confirm 20261202T215903Z-5216c0 --keep-current   go ahead
 """
     )
     assert (
@@ -863,14 +929,19 @@ def test_restore_of_tables(shown: Shown, one_table: SimpleNamespace) -> None:
         shown(restore_cmd, ID, *names, "--keep-current")
         == """\
 [1]
-What was there before is in backup 20261203T080000Z-aa11bb.
-raw.a is back as it was at 2026-12-02 21:59, with 1 row; every column matches the backup.
-raw.b is back as it was at 2026-12-02 21:59, with 2 rows; every column matches the backup.
-What was loaded into it after the backup is gone, but those loads still count as done. To load them again, run: phlo backfill, or phlo run with --full-refresh.
-! Backing up what is there now
-! Copying
-! Not restored:
-!   raw.c: no such column
+Restoring 20261202T215903Z-5216c0
+✓ 2 tables back from the backup
+
+  raw.a            as it was at 2026-12-02 21:59, with 1 row
+  raw.b            as it was at 2026-12-02 21:59, with 2 rows
+  Checked          every column matches the backup
+  What was there   in backup 20261203T080000Z-aa11bb
+  Loaded since     gone, though those loads still count as done: phlo backfill, or phlo run --full-refresh, loads them again
+
+  phlo backfill   load again what came after it
+! ✗ Not every table is back
+!
+!   Not restored   raw.c: no such column
 """
     )
     assert (
@@ -892,8 +963,10 @@ data.tables = [{"state": "copied", "table_name": "raw.a", "target_rows": 1}, {"s
         shown(restore_cmd, ID, "--table", "raw.c", "--confirm", ID)
         == """\
 [1]
-! Not restored:
-!   raw.c: no such column
+Restoring 20261202T215903Z-5216c0
+! ✗ Not every table is back
+!
+!   Not restored   raw.c: no such column
 """
     )
     one_table.tables = [{**COPIED, "table_name": "raw.z"}]
@@ -901,18 +974,22 @@ data.tables = [{"state": "copied", "table_name": "raw.a", "target_rows": 1}, {"s
         shown(restore_cmd, ID, "--table", "raw.a", "--as", "raw.z", "--confirm", ID)
         == """\
 [0]
-raw.z is what raw.a was at 2026-12-02 21:59, with 1 row; every column matches the backup.
+Restoring 20261202T215903Z-5216c0
+✓ 1 table back from the backup
+
+  raw.z     what raw.a was at 2026-12-02 21:59, with 1 row
+  Checked   every column matches the backup
 """
     )
     assert one_table.asked[-1] == (["raw.a"], "raw.z")
 
 
 def test_restore_of_tables_refuses(shown: Shown, one_table: SimpleNamespace) -> None:
-    assert f"! Error: confirm with the backup id {ID}\n" in shown(
+    assert f"! ✗ Confirm with the backup id {ID}\n" in shown(
         restore_cmd, ID, "--table", "raw.a", "--confirm", "other"
     )
     two = ("--table", "raw.a", "--table", "raw.b", "--as", "raw.c")
-    assert "so pass one --table with it." in shown(restore_cmd, ID, *two)
+    assert "so pass one --table with it\n" in shown(restore_cmd, ID, *two)
     assert one_table.asked == []
 
 
@@ -921,7 +998,13 @@ def test_tables_of_a_backup(
     shown: Shown, engine: SimpleNamespace, monkeypatch: pytest.MonkeyPatch, names: list[str]
 ) -> None:
     monkeypatch.setattr("phlo.backup.tables.list_tables", lambda *_args, **_options: names)
-    listed = "raw.a\nraw.b\n\nBring one back: phlo restore latest --table NAME\n"
+    listed = """\
+Table
+raw.a
+raw.b
+
+  phlo restore latest --table <table>   bring one back
+"""
     assert shown(backup_group, "tables", "latest") == "[0]\n" + (
         listed if names else "It has no tables.\n"
     )
@@ -962,11 +1045,13 @@ def test_schedule_enable(shown: Shown, scheduler: SimpleNamespace) -> None:
         shown(backup_group, "schedule", "enable")
         == """\
 [0]
-Backups scheduled (0 2 * * *, host local time) with cron.
-No backup.retention is set, so every set is kept. Add one to prune, for example:
-  backup:
-    retention: {keep_last: 7, keep_days: 30}
-Check on it with: phlo backup schedule status
+✓ Backups are made on a schedule
+
+  When   0 2 * * *, host local time
+  By     cron
+  Kept   every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}
+
+  phlo backup schedule status   see how the last one went
 """
     )
     daily = ("--cron", "30 4 * * *", "--keep-days", "9")
@@ -974,8 +1059,12 @@ Check on it with: phlo backup schedule status
         shown(backup_group, "schedule", "enable", *daily)
         == """\
 [0]
-Backups scheduled (30 4 * * *, host local time) with cron.
-Check on it with: phlo backup schedule status
+✓ Backups are made on a schedule
+
+  When   30 4 * * *, host local time
+  By     cron
+
+  phlo backup schedule status   see how the last one went
 """
     )
     assert (
@@ -1018,12 +1107,14 @@ def test_schedule_on_a_machine(shown: Shown, scheduler: SimpleNamespace, tmp_pat
         shown(backup_group, "schedule", "enable")
         == """\
 [0]
-Backups scheduled (5 5 * * *, Europe/Paris time) with the machine shed.
-It does them once it has this setting: commit phlo.yaml and run phlo deploy HEAD
-No backup.retention is set, so every set is kept. Add one to prune, for example:
-  backup:
-    retention: {keep_last: 7, keep_days: 30}
-Check on it with: phlo backup schedule status
+✓ Backups are made on a schedule
+
+  When   5 5 * * *, Europe/Paris time
+  By     the machine shed
+  Kept   every one: no backup.retention is set, such as {keep_last: 7, keep_days: 30}
+
+  phlo deploy HEAD              tell the machine, once phlo.yaml is committed
+  phlo backup schedule status   see how the last one went
 """
     )
     assert (scheduler.installed, scheduler.removals) == ([], 1)
@@ -1032,17 +1123,29 @@ Check on it with: phlo backup schedule status
         shown(backup_group, "schedule", "disable")
         == """\
 [0]
-Backup schedule removed.
-The machine shed makes them until it has this setting: commit phlo.yaml and run phlo deploy HEAD
+✓ The backup schedule is off
+
+  Still   shed makes them until it has this setting
+
+  phlo deploy HEAD   tell the machine, once phlo.yaml is committed
 """
     )
 
 
 def test_schedule_disable(shown: Shown, scheduler: SimpleNamespace) -> None:
-    assert shown(backup_group, "schedule", "disable") == "[0]\nBackup schedule removed.\n"
+    assert (
+        shown(backup_group, "schedule", "disable")
+        == """\
+[0]
+✓ The backup schedule is off
+"""
+    )
     assert scheduler.set == [("schedule", None)]
     scheduler.removed = False
-    nothing = "[0]\nNo backup schedule was installed.\n"
+    nothing = """\
+[0]
+✓ Nothing changed: there was no schedule
+"""
     assert shown(backup_group, "schedule", "disable") == nothing
     assert "data.removed = false" in shown(backup_group, "schedule", "disable", "--json")
 
@@ -1066,27 +1169,29 @@ def test_schedule_status(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-Schedule: 0 2 * * * (cron, host local time)
-Next run: tomorrow
-State: ok
+✓ Backups are ok
+
+  When   0 2 * * *, host local time
+  By     cron
+  Next   tomorrow
 """
     )
     report["last_run"] = {"status": "success", "finished_at": "today", "backup_id": ID}
-    assert f"Last run: success at today ({ID})\nState: ok\n" in shown(
-        backup_group, "schedule", "status"
-    )
+    assert f"  Last   success at today ({ID})\n" in shown(backup_group, "schedule", "status")
     report["last_run"] = {"status": "error", "finished_at": "today", "error": "disk full"}
     report.update(state="failing", problem="fix the disk")
     assert (
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-Schedule: 0 2 * * * (cron, host local time)
-Next run: tomorrow
-Last run: error at today
-  error: disk full
-State: failing
-Problem: fix the disk
+! Backups are failing
+
+  When      0 2 * * *, host local time
+  By        cron
+  Next      tomorrow
+  Last      error at today
+  Error     disk full
+  Problem   fix the disk
 """
     )
     assert (
@@ -1108,14 +1213,22 @@ data.why_not = null
     )
     # Taken out of phlo.yaml, but the computer still has it.
     report.update(state="off")
-    assert "State: off\n" in shown(backup_group, "schedule", "status")
+    assert "! Backups are off\n" in shown(backup_group, "schedule", "status")
     report.update(installed=False)
     assert shown(backup_group, "schedule", "status") == (
-        "[0]\nNo backup schedule. Turn one on with: phlo backup schedule enable\n"
+        """\
+[0]
+There is no backup schedule.
+
+  phlo backup schedule enable   turn one on
+"""
     )
     report.update(why_not="cron is missing")
     assert shown(backup_group, "schedule", "status") == (
-        "[0]\nNo backup schedule: cron is missing\n"
+        """\
+[0]
+There is no backup schedule: cron is missing.
+"""
     )
 
 
@@ -1129,13 +1242,17 @@ def test_schedule_status_of_a_machine(
         shown(backup_group, "schedule", "status")
         == """\
 [0]
-Schedule: 0 2 * * * (the machine shed, Europe/Paris time)
-Next run: tomorrow
-See how the last one went: phlo host run -- phlo backup schedule status
+✓ Backups are on
+
+  When   0 2 * * *, Europe/Paris time
+  By     the machine shed
+  Next   tomorrow
+
+  phlo host run -- phlo backup schedule status   see how the last one went
 """
     )
     monkeypatch.setattr(commands, "on_host", lambda _root: True)
-    assert "Last run: success" in shown(backup_group, "schedule", "status")
+    assert "  Last   success" in shown(backup_group, "schedule", "status")
 
 
 def test_pitr_switches(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1146,9 +1263,12 @@ def test_pitr_switches(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
         shown(backup_group, "pitr", "enable")
         == """\
 [0]
-WAL archiving is on for postgres, till.
-It starts with the next `phlo services start`.
-Take a base backup now so recovery has a starting point: phlo backup create
+✓ PostgreSQL can go back to any moment from the next backup on
+
+  Archives   postgres, till
+  Starts     with the next phlo services start
+
+  phlo backup create   make the backup that it starts from, now
 """
     )
     data["recreated"] = ["postgres"]
@@ -1169,7 +1289,7 @@ data.services = ["postgres", "till"]
         shown(backup_group, "pitr", "disable")
         == """\
 [0]
-WAL archiving is off. Existing archives and backup sets were not removed.
+✓ WAL archiving is off  the archives and backups that exist stay
 """
     )
     assert "data.enabled = true" in shown(backup_group, "pitr", "disable", "--json")
@@ -1206,15 +1326,19 @@ def test_pitr_status(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> None:
         shown(backup_group, "pitr", "status")
         == """\
 [0]
-postgres: archive /wal
-  3 segments (48 KB), last archived 0A at noon
-  2 archive failures, last 0B
-  recoverable from Monday (2 base backups)
-quiet: archive /quiet
-  not running
-till: archive /till
-  0 segments (0 KB), last archived none at -
-  no base backup yet: run phlo backup create
+postgres  archive /wal
+  Segments        3 (48 KB)
+  Last archived   0A at noon
+  Failures        2, last 0B
+  Goes back to    Monday (2 base backups)
+quiet  archive /quiet
+  It is not running.
+till  archive /till
+  Segments        0 (0 KB)
+  Last archived   none at -
+  Goes back to    nothing yet: it needs a backup to start from
+
+  phlo backup create   make that backup
 """
     )
     assert (
@@ -1230,7 +1354,12 @@ data.services = [{"archive": "/wal", "base_backups": 2, "failed_count": 2, "last
     )
     services.clear()
     assert shown(backup_group, "pitr", "status") == (
-        "[0]\nPoint-in-time recovery is off. Turn it on with: phlo backup pitr enable\n"
+        """\
+[0]
+Point-in-time recovery is off.
+
+  phlo backup pitr enable   turn it on
+"""
     )
 
 
@@ -1265,9 +1394,14 @@ def test_restore_to_a_time(shown: Shown, monkeypatch: pytest.MonkeyPatch) -> Non
         shown(restore_cmd, *to)
         == """\
 [0]
-Recover postgres to 2026-12-02T12:00:00+00:00 from base backup 20261202T215903Z-5216c0 (taken at noon) plus archived WAL.
-This stops every service and replaces postgres's databases; the current data volume is kept as a copy. Other volumes are not changed.
-To go ahead, run: phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261202T215903Z-5216c0
+Bring postgres back to 2026-12-02 12:00
+
+  From            backup 20261202T215903Z-5216c0 (taken at noon) and the archived WAL
+  Stops           every service
+  Replaces        postgres's databases; a copy of the data volume is kept
+  Other volumes   stay as they are
+
+  phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261202T215903Z-5216c0   go ahead
 """
     )
     assert (
@@ -1285,7 +1419,8 @@ data.confirm_with = "phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261
         shown(restore_cmd, *to, "--confirm", "other")
         == """\
 [1]
-! Error: confirm with the base backup id 20261202T215903Z-5216c0: phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261202T215903Z-5216c0
+Restoring the database
+! ✗ Confirm with the base backup id 20261202T215903Z-5216c0: phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261202T215903Z-5216c0
 """
     )
     assert asked == [(("noon",), {"service": "postgres"})] * 3
@@ -1293,9 +1428,13 @@ data.confirm_with = "phlo restore --to 2026-12-02T12:00:00+00:00 --confirm 20261
         shown(restore_cmd, *to, "--confirm", ID, "--no-restart")
         == """\
 [0]
-Recovered postgres to noon.
-The previous data is kept in volume old-a, old-b.
-Services are stopped. Start them with: phlo services start
+Restoring the database
+✓ postgres is back at noon
+
+  What was there   in volume old-a, old-b
+  Services         stopped
+
+  phlo services start   start them
 """
     )
     assert asked[-1] is False
@@ -1305,8 +1444,11 @@ Services are stopped. Start them with: phlo services start
         shown(restore_cmd, *to, "--confirm", ID)
         == """\
 [0]
-Recovered postgres to noon; last replayed transaction at 11:59.
-The previous data is kept in volume old-a, old-b.
+Restoring the database
+✓ postgres is back at noon
+
+  Last change in it   11:59
+  What was there      in volume old-a, old-b
 """
     )
     assert asked[-1] is True
@@ -1345,12 +1487,15 @@ def test_a_backup_that_is_not_there(
         (backup_group, "verify", "x"),
         (backup_group, "tables", "x"),
     ):
-        assert shown(command, *args) == "[1]\n! Error: no backup x\n"
+        assert "[1]\n" in (said := shown(command, *args)) and "! ✗ No backup x\n" in said
 
 
 def test_a_table_that_is_not_in_the_backup(shown: Shown, one_table: SimpleNamespace) -> None:
     one_table.known = refusing(BackupError("it has no table raw.a"))
-    said = "[1]\n! Error: it has no table raw.a\n"
+    said = """\
+[1]
+! ✗ it has no table raw.a
+"""
     assert shown(restore_cmd, ID, "--table", "raw.a") == said
 
 
@@ -1361,9 +1506,21 @@ def test_a_scheduler_that_refuses(
 
     refuse = refusing(schedule.ScheduleError("cron says no"))
     monkeypatch.setattr(schedule, "check_environment", refuse)
-    assert shown(backup_group, "schedule", "enable") == "[1]\n! Error: cron says no\n"
+    assert (
+        shown(backup_group, "schedule", "enable")
+        == """\
+[1]
+! ✗ cron says no
+"""
+    )
     monkeypatch.setattr(schedule, "remove", refuse)
-    assert shown(backup_group, "schedule", "disable") == "[1]\n! Error: cron says no\n"
+    assert (
+        shown(backup_group, "schedule", "disable")
+        == """\
+[1]
+! ✗ cron says no
+"""
+    )
     assert scheduler.set == []
 
 
@@ -1385,7 +1542,7 @@ def test_the_alert_about_a_failed_backup(
     assert capsys.readouterr().err == ""
     commands._alert_backup_failed("disk full", command="the nightly one")
     assert capsys.readouterr().err == (
-        "Warning: could not send the backup alert, phlo tries again: mail: timed out; chat: gone\n"
+        "! Could not send the backup alert, phlo tries again: mail: timed out; chat: gone\n"
     )
     assert [event.message for event in sent] == [
         "phlo backup create failed: disk full",
@@ -1398,5 +1555,5 @@ def test_the_alert_about_a_failed_backup(
     )
     monkeypatch.setattr(core, "alerts_enabled", refusing(RuntimeError("bad settings")))
     commands._alert_backup_failed("disk full")
-    said = "Warning: could not send the backup alert: bad settings\n"
+    said = "! Could not send the backup alert: bad settings\n"
     assert capsys.readouterr().err == said

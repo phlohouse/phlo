@@ -255,7 +255,7 @@ def test_destinations_and_test_see_every_destination(project: LiveProject) -> No
         "acme_clickhouse": "clickhouse_table",
     }
     for name in kinds:
-        assert "reachable" in project.phlo("exports", "test", name).stdout
+        assert "can be reached" in project.phlo("exports", "test", name).stdout
 
 
 def test_bucket_has_the_complete_run(delivered: LiveProject) -> None:

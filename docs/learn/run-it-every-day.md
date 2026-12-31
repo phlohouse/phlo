@@ -39,8 +39,8 @@ uv run phlo worker
 ```
 
 ```text
-15:15:22 Worker ready
-         schedule 0 6 * * * (UTC), next 2026-12-24 06:00: dlt_products, dlt_customers, dlt_orders,
+2026-12-31 14:52:03 Worker ready
+         schedule 0 6 * * * (UTC), next 2027-01-01 06:00: dlt_products, dlt_customers, dlt_orders,
          dlt_order_items, dlt_payments, dim_customers, dim_products, fct_sales, order_items, orders
 ```
 

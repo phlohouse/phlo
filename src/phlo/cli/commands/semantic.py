@@ -15,13 +15,14 @@ from __future__ import annotations
 import asyncio
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope, only_looks
+from phlo.cli.output import json_envelope, only_looks, user_error
 
 
 @click.group("semantic", cls=PhloGroup)
@@ -46,11 +47,10 @@ def _layer(output_json: bool) -> Any:
     return layer
 
 
-def _fail(message: str, output_json: bool, reason: str) -> None:
-    if output_json:
-        click.echo(json_envelope(errors=[message], status="error", reason_code=reason))
-    else:
-        click.echo(f"Error: {message}", err=True)
+def _fail(message: str, output_json: bool, reason: str) -> NoReturn:
+    if not output_json:
+        raise user_error(message, reason_code=reason)
+    show.raw(json_envelope(errors=[message], status="error", reason_code=reason))
     sys.exit(1)
 
 
@@ -77,11 +77,15 @@ def validate_cmd(output_json: bool = False) -> None:
         "metrics": len(layer.metrics),
     }
     if output_json:
-        click.echo(json_envelope(data=summary))
+        show.raw(json_envelope(data=summary))
     else:
-        click.echo(
-            f"Semantic layer is valid: {summary['models']} model(s), "
-            f"{summary['metrics']} metric(s) in {len(layer.sources)} file(s)."
+        show.done(
+            "The semantic layer is valid",
+            [
+                ("Models", summary["models"]),
+                ("Metrics", summary["metrics"]),
+                ("Files", len(layer.sources)),
+            ],
         )
 
 
@@ -94,15 +98,16 @@ def list_cmd(output_json: bool = False) -> None:
     layer = _layer(output_json)
     dimensions = available_dimensions(layer)
     if output_json:
-        click.echo(json_envelope(data={**layer.to_dict(), "dimensions": dimensions}))
+        show.raw(json_envelope(data={**layer.to_dict(), "dimensions": dimensions}))
         return
-    click.echo("Metrics:")
-    for metric in layer.metrics:
-        description = f"  {metric.description}" if metric.description else ""
-        click.echo(f"  {metric.name} ({metric.type}){description}")
-    click.echo("Dimensions:")
-    for name in dimensions:
-        click.echo(f"  {name}")
+    show.table(
+        ("Metric", "Type", "About"),
+        [(metric.name, metric.type, metric.description) for metric in layer.metrics],
+        empty="There are no metrics yet.",
+    )
+    if dimensions:
+        show.line()
+        show.facts([("Split by", ", ".join(dimensions))])
 
 
 def _query_options(function: Any) -> Any:
@@ -179,7 +184,7 @@ def compile_cmd(dialect: str | None, **kwargs: Any) -> None:
     except SemanticError as exc:
         _fail(str(exc), output_json, "invalid_query")
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "sql": compiled.sql,
@@ -189,7 +194,7 @@ def compile_cmd(dialect: str | None, **kwargs: Any) -> None:
             )
         )
     else:
-        click.echo(compiled.sql)
+        show.raw(compiled.sql)
 
 
 @semantic_group.command("query", cls=PhloCommand)
@@ -223,7 +228,7 @@ def query_cmd(local: bool, **kwargs: Any) -> None:
     except ReadOnlyQueryUnavailable as exc:
         _fail(str(exc), output_json, "engine_unavailable")
     if output_json:
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "engine": engine.name,
@@ -237,11 +242,17 @@ def query_cmd(local: bool, **kwargs: Any) -> None:
         )
         return
     names = [column["name"] for column in result["columns"]]
-    click.echo("\t".join(names))
-    for row in result["rows"]:
-        click.echo("\t".join("" if row.get(name) is None else str(row.get(name)) for name in names))
+    rows = [
+        ["" if row.get(name) is None else str(row.get(name)) for name in names]
+        for row in result["rows"]
+    ]
+    if show.at_a_terminal():
+        show.table(names, rows)
+    else:
+        # For another program: a tab between values, whatever is in them.
+        show.raw("\n".join("\t".join(row) for row in [names, *rows]))
     if result.get("has_more"):
-        click.echo("(more rows; raise --limit to see them)", err=True)
+        show.note("There are more rows: --limit shows them.", err=True)
 
 
 def _forwarded_args(kwargs: dict[str, Any]) -> list[str]:
@@ -302,20 +313,30 @@ def publish_cmd(sink: str | None, dry_run: bool, output_json: bool = False) -> N
         except SemanticSinkUnavailable as exc:
             errors.append(f"{name}: {exc}")
     if output_json:
-        click.echo(json_envelope(data={"reports": reports}, errors=errors))
+        show.raw(json_envelope(data={"reports": reports}, errors=errors))
     else:
         for report in reports:
-            verb = "would publish" if report["dry_run"] else "published"
-            click.echo(
-                f"{report['sink']} ({report.get('target') or 'default'}): {verb} "
-                f"{len(report['created'])} new, {len(report['updated'])} updated, "
-                f"{len(report['removed'])} removed dataset(s)"
+            tried = report["dry_run"]
+            facts = [
+                ("New", show.count(len(report["created"]), "dataset")),
+                ("Updated", show.count(len(report["updated"]), "dataset")),
+                ("Removed", show.count(len(report["removed"]), "dataset")),
+                (
+                    "Skipped",
+                    "\n".join(
+                        f"{item['metric']} on {item['model']}: {item['reason']}"
+                        for item in report["skipped_metrics"]
+                    )
+                    or None,
+                ),
+            ]
+            where = f"{report['sink']} ({report.get('target') or 'default'})"
+            show.answer(
+                "✓",
+                f"{'This would publish' if tried else 'Published'} the metrics to {where}",
+                facts,
             )
-            for item in report["skipped_metrics"]:
-                click.echo(
-                    f"  skipped metric {item['metric']} on {item['model']}: {item['reason']}"
-                )
-        for error in errors:
-            click.echo(f"Error: {error}", err=True)
+        if errors:
+            raise user_error("the metrics were not published everywhere", details=errors)
     if errors:
         sys.exit(1)

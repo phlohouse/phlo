@@ -9,6 +9,7 @@ from pathlib import Path
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.output import echo_json, json_option, missing_compose_file_error, no_containers_error
@@ -134,7 +135,10 @@ def migrate_cmd(dry_run: bool, includes: tuple[str, ...], output_json: bool = Fa
         return
     _apply_migration(moves, writes, project / "phlo-runtime")
     if not output_json:
-        click.echo("Migrated. Review and commit shared .phlo files and .gitignore.")
+        show.done(
+            "The files moved",
+            next=[("git status", "look at the shared .phlo files and .gitignore, and commit them")],
+        )
 
 
 def _migration_moves(state: Path, project: Path) -> list[tuple[Path, Path]]:
@@ -288,15 +292,24 @@ def _report_migration(
     shared: set[str],
     writes: dict[Path, bytes],
 ) -> None:
-    for source, target in moves:
-        click.echo(f"Move {source.relative_to(project)} -> {target.relative_to(project)}")
-    for relative in sorted(shared):
-        click.echo(f"Share .phlo/{relative}")
-    for path in sorted(writes):
-        if path.parent == state / "overrides":
-            click.echo(f"Write {path.relative_to(project)}")
-    click.echo(
-        "Update .gitignore and .phlo/.gitignore; ignore secrets, overrides, and runtime state."
+    show.heading("What changes")
+    show.facts(
+        [
+            *(
+                ("Move", f"{source.relative_to(project)} to {target.relative_to(project)}")
+                for source, target in moves
+            ),
+            *(("Share", f".phlo/{relative}") for relative in sorted(shared)),
+            *(
+                ("Write", path.relative_to(project))
+                for path in sorted(writes)
+                if path.parent == state / "overrides"
+            ),
+            (
+                "Update",
+                ".gitignore and .phlo/.gitignore: ignore secrets, overrides, and runtime state",
+            ),
+        ]
     )
 
 

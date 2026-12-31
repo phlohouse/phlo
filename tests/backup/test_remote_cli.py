@@ -70,7 +70,7 @@ def test_create_with_remote_uploads_and_no_upload_skips(project: Path, monkeypat
     result = CliRunner().invoke(backup_group, ["create"])
     assert result.exit_code == 0, result.output
     assert store.uploaded == [project]
-    assert "Uploaded to https://s3.x/b/p/" in result.output
+    assert "  Copy     https://s3.x/b/p/" in result.output
     skipped = CliRunner().invoke(backup_group, ["create", "--no-upload"])
     assert skipped.exit_code == 0 and len(store.uploaded) == 1
 
@@ -94,11 +94,11 @@ def test_remote_commands_need_configuration(project: Path, monkeypatch) -> None:
     import phlo.backup.remote as remote
 
     def refuse(*_a, **_k):
-        raise RemoteError("no remote destination is configured")
+        raise RemoteError("No remote destination is configured")
 
     monkeypatch.setattr(remote, "require_store", refuse)
     result = CliRunner().invoke(backup_group, ["list", "--remote"])
-    assert result.exit_code != 0 and "no remote destination" in result.output
+    assert result.exit_code != 0 and "No remote destination" in result.output
 
 
 KEYS = "the-access-key\nthe-secret-key\n"

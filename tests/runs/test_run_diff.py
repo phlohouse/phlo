@@ -359,7 +359,7 @@ def test_why_and_diff_from_the_command_line(
     why = runner.invoke(why_cmd, [ASSET])
     assert why.exit_code == 0, why.output
     assert "dlt_events has failed since" in why.output
-    assert "Probably  dlt_events > extract: rows 1,200, was 100" in why.output
+    assert "  Probably   dlt_events > extract: rows 1,200, was 100" in why.output
 
     as_json = json.loads(runner.invoke(why_cmd, ["bad-run", "--json"]).output)
     assert as_json["status"] == "failed" and as_json["diff"]["missing"] == ["dlt_events > write"]

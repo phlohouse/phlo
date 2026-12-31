@@ -145,7 +145,7 @@ def test_no_address_changes_nothing(root, applied, monkeypatch):
     monkeypatch.setattr(switch, "send_test", lambda *_: pytest.fail("sent a test to nowhere"))
     result = CliRunner().invoke(switch.alerts_on, ["--stdin"], input="\n")
     assert result.exit_code == 1
-    assert "there is no address, so nothing changed" in result.output
+    assert "There is no address, so nothing changed" in result.output
     assert (_state(root), applied) == (before, [])
 
 
@@ -261,7 +261,7 @@ def test_a_place_that_another_package_adds_is_listed_and_can_be_picked(root, app
     ]
     assert (listed["name"], listed["label"]) == ("pigeon", "A carrier pigeon")
     assert [field["name"] for field in listed["fields"]] == ["ring", "name"]
-    assert "A carrier pigeon: Ring number, Its name" in (
+    assert "A carrier pigeon  Ring number, Its name" in (
         CliRunner().invoke(switch.alerts_places, []).output
     )
 
@@ -274,7 +274,7 @@ def test_a_place_that_another_package_adds_is_listed_and_can_be_picked(root, app
 @pytest.mark.parametrize(
     ("place", "values", "said"),
     [
-        ("owl", {}, "no installed package can send alerts to 'owl'"),
+        ("owl", {}, "No installed package can send alerts to 'owl'"),
         ("pigeon", {"ring": "4711"}, "pigeon needs: Its name"),
         ("pigeon", {"ring": "x-secret", "name": "G"}, "only digits"),
         ("pigeon", {"ring": "1", "name": "G", "perch": "2"}, "pigeon has no perch"),

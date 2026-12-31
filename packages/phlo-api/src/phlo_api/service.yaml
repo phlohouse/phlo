@@ -1,4 +1,5 @@
 name: phlo-api
+title: API
 description: Answers Observatory and other programs that ask about the lakehouse
 category: api
 default: false

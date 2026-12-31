@@ -75,6 +75,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -116,6 +132,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -560,6 +592,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -837,6 +885,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -1369,7 +1433,7 @@
         "json": false
       },
       "command": "phlo authz",
-      "description": "Manage RBAC authorization policies and backend synchronization.",
+      "description": "Say who may do what, and pass it on to the engines that keep to it.",
       "kind": "group",
       "package": "phlo",
       "parameters": []
@@ -2067,6 +2131,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2264,6 +2344,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -2532,6 +2628,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -2740,6 +2852,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -3591,6 +3719,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4340,6 +4484,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -4611,6 +4771,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -5884,6 +6060,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -6871,6 +7063,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -7038,6 +7246,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -9502,6 +9726,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10761,6 +11001,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -10802,6 +11058,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -11117,6 +11389,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -11798,6 +12086,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -12210,6 +12514,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -12790,6 +13110,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -13547,6 +13883,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -13827,6 +14179,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -14292,6 +14660,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -14955,6 +15339,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -17110,6 +17510,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -17235,6 +17651,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -17781,6 +18213,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -18189,6 +18637,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -18711,6 +19175,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],
@@ -20010,6 +20490,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -20410,6 +20906,22 @@
           "required": false,
           "secondary_options": [],
           "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
         }
       ]
     },
@@ -20690,6 +21202,22 @@
           "nargs": 1,
           "options": [
             "--non-interactive"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Say how a command goes about its work, and not only the result.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "verbose",
+          "nargs": 1,
+          "options": [
+            "--verbose"
           ],
           "required": false,
           "secondary_options": [],

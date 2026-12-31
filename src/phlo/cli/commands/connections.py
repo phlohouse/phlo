@@ -16,6 +16,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
 
@@ -27,9 +28,9 @@ def connections_group() -> None:
 
 def _emit_error(message: str, output_json: bool, reason: str = "configuration_error") -> int:
     if output_json:
-        click.echo(json_envelope(errors=[message], status="error", reason_code=reason))
+        show.raw(json_envelope(errors=[message], status="error", reason_code=reason))
     else:
-        click.echo(f"Error: {message}", err=True)
+        show.failed(message)
     return 1
 
 
@@ -51,17 +52,24 @@ def list_cmd(output_json: bool = False) -> None:
         rows.append(row)
     failed = any(row["status"] == "error" for row in rows)
     if output_json:
-        click.echo(
-            json_envelope(data={"connections": rows}, status="error" if failed else "success")
-        )
+        show.raw(json_envelope(data={"connections": rows}, status="error" if failed else "success"))
     elif not rows:
-        click.echo("No connections are configured (connections: in phlo.yaml).")
+        show.line("No connections are configured (connections: in phlo.yaml).")
     else:
-        for row in rows:
-            if row["status"] == "ok":
-                click.echo(f"{row['name']}: {row['type']}")
-            else:
-                click.echo(f"{row['name']}: {row['error']}", err=True)
+        show.table(
+            ["Connection", "Type", "State"],
+            [
+                [
+                    row["name"],
+                    row.get("type"),
+                    f"{show.mark('✓')} settings are complete"
+                    if row["status"] == "ok"
+                    else f"{show.mark('✗')} {row['error']}",
+                ]
+                for row in rows
+            ],
+        )
+        show.what_next([("phlo connections test <name>", "try to reach one")])
     if failed:
         sys.exit(1)
 
@@ -77,9 +85,9 @@ def _test_local(name: str, output_json: bool) -> int:
     except ConnectionUnavailable as exc:
         return _emit_error(str(exc), output_json, "unreachable")
     if output_json:
-        click.echo(json_envelope(data={"name": name, "detail": detail}))
+        show.raw(json_envelope(data={"name": name, "detail": detail}))
     else:
-        click.echo(f"{name}: reachable: {detail}")
+        show.done(f"{name} can be reached", note=detail)
     return 0
 
 

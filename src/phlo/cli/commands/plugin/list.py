@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import click
 
+from phlo.cli import show
 from phlo.cli.commands.plugin.utils import (
     PLUGIN_TYPE_CHOICES,
     collect_installed_plugins,
@@ -68,7 +69,7 @@ def list_cmd(plugin_type: str, include_registry: bool, output_json: bool):
             output = {"installed": installed}
             if include_registry:
                 output["available"] = available
-            click.echo(json_envelope(data=output))
+            show.raw(json_envelope(data=output))
             logger.info(
                 "plugin_list_succeeded",
                 installed_count=len(installed),
@@ -79,6 +80,7 @@ def list_cmd(plugin_type: str, include_registry: bool, output_json: bool):
 
         render_plugin_table("Installed", installed)
         if include_registry:
+            show.line()
             render_plugin_table("Available", available)
         logger.info(
             "plugin_list_succeeded",

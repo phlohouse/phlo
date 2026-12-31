@@ -43,15 +43,12 @@ uv run phlo migrate schema plan raw.events
 ```
 
 ```text
-Migration Plan: raw.events
-Classification: safe
-Requires approval: No
+raw.events  safe
 
-┏━━━━━━━━┳━━━━━━━━┳━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━━━┓
-┃ Field  ┃ Change ┃ Old ┃ New    ┃ Classification ┃
-┡━━━━━━━━╇━━━━━━━━╇━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━━━┩
-│ source │ add    │     │ string │ safe           │
-└────────┴────────┴─────┴────────┴────────────────┘
+Column  Change  After   Effect
+source  add     string  safe
+
+  phlo migrate schema apply raw.events   change the table
 ```
 
 Nothing has changed yet.
@@ -70,8 +67,9 @@ The first command changes the table. The run uses the edited schema, and proves 
 Rename the field in the schema, for example from `source` to `origin`. On its own, that looks to phlo like one column dropped and another added, and the plan says so:
 
 ```text
-│ origin │ add    │        │ string │ safe           │
-│ source │ drop   │ string │        │ warning        │
+Column  Change  Now     After   Effect
+origin  add     -       string  safe
+source  drop    string  -       warning
 ```
 
 Applied like that, the old values would be lost. Tell phlo that it is a rename:
@@ -81,7 +79,8 @@ uv run phlo migrate schema plan raw.events --rename source=origin
 ```
 
 ```text
-│ source │ rename │ source │ origin │ safe           │
+Column  Change  Now     After   Effect
+source  rename  source  origin  safe
 ```
 
 Check that the plan says `rename`, then apply it with the same option:

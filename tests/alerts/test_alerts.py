@@ -338,7 +338,7 @@ def test_backup_alert_delivery_problem_does_not_hide_the_backup_error(
     result = CliRunner().invoke(backup_group, ["create"])
     assert result.exit_code != 0
     assert "disk full" in result.stderr
-    assert "could not send the backup alert" in result.stderr
+    assert "Could not send the backup alert" in result.stderr
 
 
 def test_redact_keeps_only_scheme_and_host() -> None:

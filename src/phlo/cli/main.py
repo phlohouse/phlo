@@ -21,11 +21,13 @@ import click
 
 import phlo.cli._interrupts  # reason: imported for its side effect
 import phlo.cli._warning_filters  # noqa: F401
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.commands import commands_cmd
 from phlo.cli.commands.doctor import doctor_cmd
 from phlo.cli.commands.support import support_group
 from phlo.cli.contract import HELP_OPTION_NAMES, disable_color
+from phlo.cli.launcher_link import take_the_launchers_terminal
 from phlo.cli.lazy import COMMAND_LINE, LazyPhloGroup
 from phlo.cli.output import echo_json, is_interactive, json_envelope, json_option, user_error
 from phlo.cli.python_support import NEWEST_SUPPORTED
@@ -35,7 +37,9 @@ from phlo.cli.templates.registry import get_template, missing_required_packages
 from phlo.cli.templates.registry import list_templates as get_project_templates
 from phlo.cli.templates.stacks import DEFAULT_STACK, ORCHESTRATORS, STACKS, TRANSFORMS, ProjectStack
 from phlo.logging import get_logger, setup_logging
+from phlo.logging_context import leave_printing_to_the_command
 from phlo.plugins.discovery._plugin_loading import discover_plugins
+from phlo.wap_offer import WAP_COMMAND
 
 logger = get_logger(__name__, service="phlo-cli")
 
@@ -52,8 +56,11 @@ def cli(ctx: click.Context, no_color: bool) -> None:
 
     Documentation: https://phlohouse.com/docs
     """
+    passed_on = take_the_launchers_terminal()
     if no_color or os.environ.get("NO_COLOR"):
         disable_color(ctx)
+    elif passed_on:
+        ctx.color = True
     _refuse_below_the_project(ctx)
     setup_logging()
 
@@ -108,7 +115,7 @@ def help_cmd(ctx: click.Context, path: tuple[str, ...]) -> None:
             )
         context = click.Context(found, info_name=name, parent=context)
         command = found
-    click.echo(context.get_help())
+    show.raw(context.get_help())
 
 
 cli.add_command(help_cmd)
@@ -132,7 +139,7 @@ _BUILTIN_COMMANDS = {
     "audit": ("phlo.cli.commands.audit:audit_group", "Inspect local phlo audit records."),
     "authz": (
         "phlo.cli.commands.authz:authz_group",
-        "Manage RBAC authorization policies and backend synchronization.",
+        "Say who may do what, and pass it on to the engines that keep to it.",
     ),
     "backup": (
         "phlo.cli.commands.backup:backup_group",
@@ -348,20 +355,14 @@ cli.load_plugins_for = _load_cli_plugin_commands_for
 cli.plugin_help = _plugin_help
 
 
-def _missing_test_file(test_file: str, output_json: bool) -> NoReturn:
+def _missing_test_file(test_file: str) -> NoReturn:
     logger.warning("test_file_not_found", test_file=test_file)
     available = sorted(f.name for f in Path("tests").glob("test_*.py"))
-    if output_json:
-        raise user_error(
-            f"Test file not found: {test_file}",
-            details=[f"Available: {', '.join(available)}"],
-            reason_code="test_file_not_found",
-        )
-    click.echo(f"Error: Test file not found: {test_file}", err=True)
-    click.echo("\nAvailable test files:", err=True)
-    for name in available:
-        click.echo(f"  - {name}", err=True)
-    sys.exit(1)
+    raise user_error(
+        f"Test file not found: {test_file}",
+        details=[f"Available: {', '.join(available)}"] if available else [],
+        reason_code="test_file_not_found",
+    )
 
 
 def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
@@ -379,7 +380,7 @@ def _run_tests_json(command: list[str], *, allow_empty: bool) -> None:
     )
     if not ok:
         detail = (completed.stderr.strip().splitlines() or [""])[-1]
-        click.echo(
+        show.raw(
             detail or f"Tests failed (pytest exit code {completed.returncode})",
             err=True,
         )
@@ -411,9 +412,6 @@ def test(
         phlo test --coverage               # Generate coverage report
         phlo test -m integration           # Run integration tests only
     """
-    say = (lambda *args, **kwargs: None) if output_json else click.echo
-    say("Running phlo tests...\n")
-
     # Build pytest command
     pytest_args = ["pytest"]
 
@@ -423,7 +421,7 @@ def test(
         if Path(test_file).exists():
             pytest_args = ["pytest", test_file]
         else:
-            _missing_test_file(test_file, output_json)
+            _missing_test_file(test_file)
 
     if marker and local:
         pytest_args.extend(["-m", f"({marker}) and not integration"])
@@ -434,7 +432,7 @@ def test(
 
     if local:
         os.environ["PHLO_TEST_LOCAL"] = "1"
-        say("Local test mode enabled (PHLO_TEST_LOCAL=1)\n")
+        show.detail("Without Docker (PHLO_TEST_LOCAL=1)")
 
     if verbose:
         pytest_args.append("-v")
@@ -454,43 +452,30 @@ def test(
             _run_tests_json(command, allow_empty=asset_name is None)
         result = subprocess.run(command, check=False)
         if result.returncode == 5 and asset_name is None:
-            click.echo("\nNo tests were collected. Add tests under tests/ to enable this gate.")
+            show.note("\nThis project has no tests yet. They go in tests/.")
             sys.exit(0)
         sys.exit(result.returncode)
     except FileNotFoundError:
         logger.error("pytest_binary_not_found")
-        click.echo("Error: pytest not found. Install with: uv add --dev pytest", err=True)
-        sys.exit(1)
+        raise user_error("pytest is not installed", run="uv add --dev pytest") from None
 
 
-def _display_created_structure(project_dir: Path, selected_template, notes: list[str]) -> None:
-    click.echo("Created structure:")
-    click.echo(f"  {project_dir}/")
-    click.echo("  ├── phlo.yaml            # Project configuration")
-    click.echo("  ├── pyproject.toml       # Project dependencies")
-    click.echo("  ├── .env.example         # Local secrets template")
-    click.echo("  ├── .gitignore")
-    click.echo("  ├── README.md")
-    click.echo("  ├── domains/             # One folder for each topic")
-    click.echo("  └── tests/               # Pipeline tests")
-    common_paths = {
-        "phlo.yaml",
-        "pyproject.toml",
-        ".env.example",
-        ".gitignore",
-        "README.md",
-        "domains/__init__.py",
-        "tests/__init__.py",
-    }
-    extra_paths = tuple(
-        path for path in selected_template.metadata.generated_paths if path not in common_paths
-    )
-    if extra_paths:
-        click.echo("  Template additions:")
-        for path in extra_paths:
-            click.echo(f"    - {path}")
-    for note in notes:
-        click.echo(f"  {note}")
+_WHY = {
+    "uv sync": "install what it needs",
+    "phlo doctor": "check that it can run",
+    "phlo services init": "write the stack's files",
+    "phlo services start": "start the stack",
+    "phlo test": "run its tests",
+    "phlo run": "load the first data",
+    "phlo pipeline create": "make the first pipeline",
+    "phlo secrets set": "give it the bucket's credentials",
+    "phlo dbt compile": "check the SQL models",
+    "phlo sling": "see how to copy tables with Sling",
+}
+
+
+def _why(command: str) -> str:
+    return next((why for start, why in _WHY.items() if start in command), "")
 
 
 def _render_next_steps(selected_template, orchestrator: str, stack: str) -> list[str]:
@@ -654,30 +639,32 @@ def init(
             for item in get_project_templates()
         ]
         if output_json:
-            click.echo(json_envelope(data={"items": items}))
+            show.raw(json_envelope(data={"items": items}))
             return
-        for item in get_project_templates():
-            packages = ", ".join(item.metadata.required_packages)
-            click.echo(f"{item.metadata.name:<20} {item.metadata.description:<36} {packages}")
+        show.table(
+            ["Template", "What it is", "Packages"],
+            [
+                [
+                    item.metadata.name,
+                    item.metadata.description,
+                    ", ".join(item.metadata.required_packages),
+                ]
+                for item in get_project_templates()
+            ],
+        )
+        show.what_next([("phlo init <name> --template <template>", "start from one")])
         return
-
-    if not output_json:
-        click.echo("New phlo project\n")
 
     # Determine project directory and metadata-safe project name
     if project_name is None or project_name == ".":
         project_dir = Path.cwd()
         project_metadata_name = project_dir.name
-        if not output_json:
-            click.echo(f"Initializing in current directory: {project_dir}")
     else:
         requested_path = Path(project_name).expanduser()
         project_dir = (
             requested_path if requested_path.is_absolute() else (Path.cwd() / requested_path)
         )
         project_metadata_name = project_dir.name
-        if not output_json:
-            click.echo(f"Creating new project: {project_dir}")
 
     own = _template_choices(template)
     stack = stack or own.stack or DEFAULT_STACK
@@ -718,7 +705,7 @@ def init(
         )
 
         if output_json:
-            click.echo(
+            show.raw(
                 json_envelope(
                     data={
                         "project_dir": str(project_dir),
@@ -741,21 +728,30 @@ def init(
             )
             return
 
-        click.echo(f"\nSuccessfully initialized phlo project: {project_dir}\n")
-        click.echo(f"Stack: {stack}. {STACKS[stack].description}\n")
-        _display_created_structure(project_dir, selected_template, notes)
-
-        click.echo("\nNext steps:")
-        step_number = 1
-        if project_dir != Path.cwd():
-            click.echo(f"  {step_number}. cd {project_dir}")
-            step_number += 1
-        for next_step in next_steps:
-            click.echo(f"  {step_number}. {next_step}")
-            step_number += 1
-
-        click.echo(
-            f"{_wap_note(wap) if can_wap else ''}\nDocumentation: https://phlohouse.com/docs"
+        for path in selected_template.metadata.generated_paths:
+            show.detail(f"Made {path}")
+        enter = [(f"cd {_near(project_dir)}", "")] if project_dir != Path.cwd() else []
+        show.done(
+            f"{project_metadata_name} is ready",
+            {
+                "Folder": project_dir,
+                "Stack": f"{stack}: {STACKS[stack].description}",
+                "Template": None if template == "minimal" else selected_template.metadata.name,
+                "Pipeline": _first_pipeline(selected_template.metadata.generated_paths),
+                "Bucket": object_store,
+                "New data": "goes live when its checks pass" if wap else None,
+                "Kept": "\n".join(notes) or None,
+            },
+            next=[
+                *enter,
+                *((step, _why(step)) for step in next_steps),
+                *(
+                    [(f"uv run {WAP_COMMAND}", "keep new data back until its checks pass")]
+                    if can_wap and not wap
+                    else []
+                ),
+                ("https://phlohouse.com/docs", "read how it works"),
+            ],
         )
 
     except click.ClickException:
@@ -801,26 +797,28 @@ def _has_branches(stack: ProjectStack, *, needed: bool) -> bool:
     return found
 
 
-def _wap_note(wap: bool | None) -> str:
-    """What init's last lines say about write-audit-publish."""
-    from phlo.wap_offer import WAP_OFFER
-
-    if wap:
-        return (
-            "\nWrite-audit-publish is on: new data goes live when its checks pass.\n"
-            "Start runs with `phlo run`, a schedule or Observatory.\n"
-        )
-    return f"\n{WAP_OFFER}\n"
+def _near(folder: Path) -> str:
+    """The folder as someone types it from here."""
+    here = Path.cwd()
+    return str(folder.relative_to(here)) if folder.is_relative_to(here) else str(folder)
 
 
 def _ask_for_wap() -> bool:
     """Offer write-audit-publish, with what it costs. Enter leaves it off."""
-    click.echo(
-        "\nWrite-audit-publish keeps new data in a private copy until its checks pass.\n"
+    show.line(
+        "Write-audit-publish keeps new data in a private copy until its checks pass.\n"
         "Data then appears up to a minute later, and someone has to look at a failed check.\n"
-        "You can change this later."
+        "You can change this later.\n"
     )
     return click.confirm("Turn it on?", default=False)
+
+
+def _first_pipeline(paths: Iterable[str]) -> str | None:
+    """The file to read first in a project made from a template."""
+    found = [path for path in paths if "/ingest/" in path and not path.endswith("__init__.py")]
+    if len(found) < 2:
+        return found[0] if found else None
+    return f"{found[0]}, and {len(found) - 1} more beside it"
 
 
 def _with_object_store_steps(next_steps: list[str], object_store: str | None) -> list[str]:
@@ -947,6 +945,7 @@ def main():
     from phlo.exceptions import PhloError
 
     use_project_env_in_commands()
+    leave_printing_to_the_command()
     # Forwarded into the stack by another phlo command: stop when it does.
     stop_with_launcher()
     try:
@@ -960,19 +959,19 @@ def main():
         # Raised below a command (for example while Compose is prepared) when
         # phlo.yaml or the project's secrets cannot be read; say why instead of
         # a traceback.
-        click.echo(f"Error: {exc}", err=True)
+        show.failure(click.ClickException(str(exc)))
         sys.exit(1)
     except PhloError as exc:
         # A phlo error already says what is wrong and what to do (for example
         # WAP enabled on a catalogue without branches): show that, not a traceback.
-        click.echo(f"Error: {exc}", err=True)
+        show.failure(click.ClickException(str(exc)))
         sys.exit(1)
     except Exception as exc:
         if not _is_settings_store_unavailable(exc):
             raise
         # Settings live in the project's PostgreSQL; a command that needs them
         # while it does not run stops here (fail closed) and says why.
-        click.echo(f"Error: {_no_settings_store()}", err=True)
+        show.failure(click.ClickException(str(_no_settings_store())))
         sys.exit(1)
     finally:
         fall_back_on(None)

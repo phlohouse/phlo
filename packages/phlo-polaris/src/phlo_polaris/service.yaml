@@ -1,4 +1,5 @@
 name: polaris
+title: Catalogue
 description: Keeps track of the tables (Apache Polaris)
 category: catalog
 default: false

@@ -2,25 +2,25 @@
 
 A command that starts runs (``phlo run``) names itself with a session
 id; the processes doing the work write their events to journal files carrying
-that name. This view tails those files: each finished stage, warning and line
-of the project's own output is printed as it lands, and at the end the events
-are folded into run trees for the summary.
+that name. This view tails those files: each asset is a step of the command,
+what the project's own code prints is a detail, and at the end the events are
+folded into runs for the result.
 """
 
 from __future__ import annotations
 
-import sys
+import re
 import threading
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import click
-
-from phlo.runs import journal, services
+from phlo.cli import show
+from phlo.runs import journal
+from phlo.runs.index import RunRecord, record_of
 from phlo.runs.journal import short_run_id
-from phlo.runs.render import Style, clock, duration, plain, render_tree
+from phlo.runs.render import Style, clock, duration, plain
 from phlo.runs.tree import (
     LOG_EVENT,
     STAGE_EVENT,
@@ -37,7 +37,7 @@ _LIVE_EVENTS = {STEP_EVENT, STAGE_EVENT, LOG_EVENT, "iceberg.commit", "table.com
 
 
 def _style() -> Style:
-    return click.style if sys.stdout.isatty() else plain
+    return show.styled if show.at_a_terminal() else plain
 
 
 def _live_line(event: dict[str, Any], style: Style) -> str | None:
@@ -73,8 +73,12 @@ def _live_line(event: dict[str, Any], style: Style) -> str | None:
     return f"{when}    {label}  {verdict}  {took}"
 
 
+# What phlo calls something for a program that reads its log, and no sentence.
+_EVENT_NAME = re.compile(r"[a-z0-9]+(_[a-z0-9]+)+( |$)")
+
+
 class LiveRunView:
-    """Print a session's events as they happen and keep them for the summary."""
+    """Show a session's runs as the steps of the command at work, and keep them for the result."""
 
     def __init__(self, session: str, *, quiet: bool = False) -> None:
         self._session = session
@@ -92,58 +96,64 @@ class LiveRunView:
         self._thread.start()
 
     def _run(self) -> None:
-        style = _style()
         assert self._root is not None
         try:
             for event in journal.follow(self._root, session=self._session, stop=self._done.is_set):
                 self._events.append(event)
-                if self._quiet:
-                    continue
-                line = _live_line(event, style)
-                if line is not None:
-                    click.echo(line)
+                if not self._quiet:
+                    self._show(event)
         except Exception:  # reason: the view must never fail the command it watches
             return
+
+    def _show(self, event: dict[str, Any]) -> None:
+        name = event.get("event")
+        if name == STEP_EVENT or (
+            name == STARTED_EVENT and (event.get("attributes") or {}).get("kind") == "step"
+        ):
+            self._show_step(event, ended=name == STEP_EVENT)
+        elif (said := _live_line(event, plain)) is None:
+            return
+        elif (
+            name == LOG_EVENT
+            and event_node(event).label in {"warn", "warning"}
+            and not _EVENT_NAME.match(event_node(event).summary)
+        ):
+            show.warning(event_node(event).summary)
+        else:
+            show.detail(said)
+
+    def _show_step(self, event: dict[str, Any], *, ended: bool) -> None:
+        correlation = event.get("correlation") or {}
+        # Several days of a table are several steps of the command.
+        day = correlation.get("partition_key")
+        name = f"{step_key(event)} {day}" if day else step_key(event)
+        if not ended:
+            retry = retry_number(event)
+            show.item(name, "starting", title=name, why=f"attempt {retry + 1}" if retry else "")
+        else:
+            show.item(name, "failed" if event_node(event).failed else "ready", title=name)
+            if (said := _live_line(event, plain)) is not None:
+                show.detail(said)
 
     def finish(self) -> list[RunTree]:
         """Stop following and return the trees of the runs that were seen."""
         self._done.set()
         if self._thread is not None:
             self._thread.join(timeout=10)
+        return [build_run_tree(run_id, events) for run_id, events in self._by_run().items()]
+
+    def records(self) -> list[RunRecord]:
+        """The runs that were seen, with what they wrote and checked."""
+        now = datetime.now(UTC)
+        return [record_of(run_id, events, now) for run_id, events in self._by_run().items()]
+
+    def _by_run(self) -> dict[str, list[dict[str, Any]]]:
         by_run: dict[str, list[dict[str, Any]]] = {}
         for event in list(self._events):
             run_id = journal.event_run_id(event)
             if run_id:
                 by_run.setdefault(run_id, []).append(event)
-        return [build_run_tree(run_id, events) for run_id, events in by_run.items()]
-
-
-def with_service_activity(trees: list[RunTree]) -> list[RunTree]:
-    """The same runs, read again with what the services did while they ran."""
-    root = journal.journal_root()
-    if root is None:
-        return trees
-    return [
-        build_run_tree(tree.run_id, services.run_events(root, tree.run_id, finished=True))
-        for tree in trees
-    ]
-
-
-def run_result_lines(trees: list[RunTree]) -> list[str]:
-    """One line per finished run: how it went and how to open it."""
-    lines = []
-    for tree in trees:
-        took = duration(tree.duration_ms)
-        lines.append(
-            f"\nrun {short_run_id(tree.run_id)}  {tree.status}{'  in ' + took if took else ''}"
-            f"   (phlo logs --run {short_run_id(tree.run_id)})"
-        )
-    return lines
-
-
-def run_failure_lines(tree: RunTree) -> list[str]:
-    """The failed run in full, ending on why it failed."""
-    return render_tree(tree, style=_style())
+        return by_run
 
 
 def follow_everything(
@@ -175,17 +185,17 @@ def follow_everything(
             ]
             shown.update(item.key for item in fresh)
             for line in unusual_lines(list(reversed(fresh)), style):
-                click.echo(line)
+                show.raw(line)
             continue
         if event.get("event") == STARTED_EVENT:
             attributes = event.get("attributes") or {}
             if attributes.get("kind") == "step":
                 when = style(clock(str(event.get("observed_at") or "")) or "        ", dim=True)
                 run = style(f"run {short_run_id(str(journal.event_run_id(event) or ''))}", dim=True)
-                click.echo(
+                show.raw(
                     f"{when}  {style('▶', fg='cyan')} {style(step_key(event), bold=True)}  {run}"
                 )
             continue
         line = _live_line(event, style)
         if line is not None:
-            click.echo(line)
+            show.raw(line)

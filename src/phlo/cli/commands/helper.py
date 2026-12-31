@@ -16,6 +16,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option, report, user_error
@@ -43,10 +44,9 @@ def start_with_services(root: Path, services: Collection[str]) -> None:
         ensure_running(root)
     except OSError as exc:
         logger.warning("host_helper_not_started", exc_info=True)
-        click.echo(
-            f"Warning: Observatory cannot restart or change services here: {exc}. "
-            "Try again with `phlo helper start`.",
-            err=True,
+        show.warning(
+            f"Observatory cannot restart or change services here: {exc}. "
+            "Try again with `phlo helper start`."
         )
 
 
@@ -88,17 +88,27 @@ def status_cmd(output_json: bool) -> None:
         )
         return
     if there:
-        click.echo("The helper is running.")
+        show.line("The helper is running.", symbol="✓")
     elif not _wanted(root):
-        click.echo("The helper is turned off: helper: false in phlo.yaml.")
+        show.line("The helper is turned off: helper: false in phlo.yaml.", symbol="·")
     else:
-        click.echo("The helper is not running. Start it with `phlo helper start`.")
-    for job in jobs:
-        kind = KINDS.get(job.kind)
-        what = ", ".join(str(part) for part in job.details.get("services", []))
-        asked = job.asked_at.astimezone().strftime("%d %b %H:%M")
-        title = kind.title if kind else job.kind
-        click.echo(f"  {asked}  {job.state:<11}  {title}{f': {what}' if what else ''}")
+        show.line("The helper is not running.", symbol="✗")
+    if jobs:
+        show.line()
+        show.table(
+            ["Asked", "Job", "State", "Services"],
+            [
+                [
+                    job.asked_at.astimezone().strftime("%d %b %H:%M"),
+                    KINDS[job.kind].title if job.kind in KINDS else job.kind,
+                    job.state,
+                    ", ".join(str(part) for part in job.details.get("services", [])),
+                ]
+                for job in jobs
+            ],
+        )
+    if not there and _wanted(root):
+        show.what_next([("phlo helper start", "start it")])
 
 
 @helper_group.command("start", cls=PhloCommand)
@@ -175,10 +185,10 @@ def show_cmd(job_id: str, output_json: bool) -> None:
     if output_json:
         echo_json({**job.model_dump(mode="json"), "lines": lines})
         return
-    click.echo(f"{job.kind}: {job.state}, asked for by {job.asked_by}")
+    show.heading(f"{job.kind}: {job.state}", f"asked for by {job.asked_by}")
     for line in lines:
-        click.echo(f"  {line}")
+        show.raw(f"  {line}")
     if job.said:
-        click.echo(job.said, err=True)
+        show.raw(job.said, err=True)
     if job.state in ("failed", "refused", "stopped", "interrupted"):
         sys.exit(1)

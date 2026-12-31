@@ -37,6 +37,7 @@
     "cmdk": "^1.1.1",
     "ghostty-web": "0.4.0",
     "lucide-react": "^1.48.0",
+    "marked": "^18.4.5",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "recharts": "^3.10.1",

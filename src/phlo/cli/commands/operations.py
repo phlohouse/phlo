@@ -15,6 +15,7 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import json_envelope
@@ -45,10 +46,17 @@ def _durable_journal():
     return FileOperationJournalStore(directory)
 
 
+def _because(failure: Any) -> str | None:
+    """Why the table store turned a step down, in what it says about it."""
+    if isinstance(failure, dict):
+        return ", ".join(str(value).replace("_", " ") for value in failure.values()) or None
+    return str(failure) if failure else None
+
+
 def _emit(data: Any, *, status: str | None = None, reason_code: str | None = None) -> None:
     ctx = click.get_current_context()
     if ctx.params.get("output_json"):
-        click.echo(
+        show.raw(
             json_envelope(
                 data=data,
                 status=status or ("planned" if ctx.info_name == "plan" else None),
@@ -56,7 +64,7 @@ def _emit(data: Any, *, status: str | None = None, reason_code: str | None = Non
             )
         )
     else:
-        click.echo(json.dumps(data, indent=2, sort_keys=False))
+        show.raw(json.dumps(data, indent=2, sort_keys=False))
 
 
 @click.group("operations", cls=PhloGroup)
@@ -109,9 +117,12 @@ def maintenance_inventory(refs: tuple[str, ...], output_json: bool = False) -> N
     if output_json:
         _emit({"store": resolution.name, "tables": inventory})
     else:
-        click.echo(f"Store: {resolution.name}")
-        for entry in inventory:
-            click.echo(f"  {entry}")
+        show.heading(f"Tables in {resolution.name}", str(len(inventory)))
+        columns = list(dict.fromkeys(key for entry in inventory for key in entry))
+        show.table(
+            [column.replace("_", " ") for column in columns],
+            [[entry.get(column) for column in columns] for entry in inventory],
+        )
 
 
 @maintenance_group.command("plan", cls=PhloCommand)
@@ -180,9 +191,11 @@ def maintenance_plan(
             reason_code=None if valid else "maintenance_plan_rejected",
         )
     elif not valid:
-        click.echo(f"Maintenance plan for {table}: {plan.get('status', 'invalid')}")
-        if plan.get("failure"):
-            click.echo(f"  {plan['failure']}")
+        show.failed(
+            f"{operation} on {table} is not possible",
+            [("Because", plan.get("failure"))],
+            note=str(plan.get("status", "invalid")),
+        )
     else:
         from phlo.capabilities.maintenance import SAFE_MIN_RETENTION_HOURS
 
@@ -191,15 +204,29 @@ def maintenance_plan(
             and retention_hours is not None
             and retention_hours < SAFE_MIN_RETENTION_HOURS
         ):
-            click.echo(
-                f"Warning: retention of {retention_hours}h is shorter than the recommended "
-                f"{SAFE_MIN_RETENTION_HOURS}h; history and time travel are lost sooner.",
-                err=True,
+            show.warning(
+                f"Retention of {retention_hours}h is shorter than the recommended "
+                f"{SAFE_MIN_RETENTION_HOURS}h; history and time travel are lost sooner."
             )
-        click.echo(f"Maintenance plan: {operation} on {table} (ref {ref})")
-        click.echo(f"Confirmation token: {plan.get('plan_token', '(unavailable)')}")
-        click.echo(f"Expires at: {plan.get('expires_at', '(unavailable)')}")
-        click.echo("No changes applied. Save the plan with --json before applying it.")
+        show.answer(
+            "✓",
+            f"Planned {operation} on {table}. Nothing has changed yet.",
+            [
+                ("Branch", ref),
+                ("Token", plan.get("plan_token")),
+                ("Expires", plan.get("expires_at")),
+            ],
+            next=[
+                (
+                    "phlo maintenance plan ... --json > plan.json",
+                    "make the plan again, in a file",
+                ),
+                (
+                    "phlo maintenance apply --plan plan.json --confirmation-token TOKEN",
+                    "carry it out",
+                ),
+            ],
+        )
     if not valid:
         raise click.exceptions.Exit(1)
 
@@ -249,8 +276,10 @@ def maintenance_apply(plan_path: str, confirmation_token: str, output_json: bool
                 reason_code="maintenance_rejected" if rejected else None,
             )
         else:
-            click.echo(
-                f"Maintenance {plan.operation} on {plan.table}: {result_dict.get('status', 'unknown')}"
+            say = show.failed if rejected else show.done
+            say(
+                f"{plan.operation} on {plan.table}: {result_dict.get('status', 'unknown')}",
+                [("Because", _because(result_dict.get("failure")))],
             )
         if rejected:
             raise click.exceptions.Exit(1)

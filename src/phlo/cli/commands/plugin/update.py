@@ -14,8 +14,9 @@ import sys
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
-from phlo.cli.commands.plugin.utils import console, find_available_updates
+from phlo.cli.commands.plugin.utils import find_available_updates
 from phlo.cli.contract import PhloCommand
 from phlo.cli.output import json_envelope, user_error
 from phlo.logging import get_logger
@@ -44,6 +45,9 @@ logger = get_logger(__name__)
     "packages.update",
     when=lambda params: not params.get("output_json") and not params.get("dry_run"),
 )
+@show.while_working(
+    lambda output_json, dry_run: None if output_json or dry_run else "Updating the packages"
+)
 def update_cmd(output_json: bool, dry_run: bool):
     """Update the installed packages to newer versions."""
     try:
@@ -53,7 +57,7 @@ def update_cmd(output_json: bool, dry_run: bool):
         updates = find_available_updates(registry_plugins)
 
         if output_json:
-            click.echo(json_envelope(data=updates))
+            show.raw(json_envelope(data=updates))
             logger.info(
                 "plugin_update_succeeded",
                 output_json=True,
@@ -62,22 +66,22 @@ def update_cmd(output_json: bool, dry_run: bool):
             )
             return
 
-        if dry_run:
-            if not updates:
-                console.print("No updates available.")
-                logger.info(
-                    "plugin_update_succeeded",
-                    output_json=False,
-                    dry_run=True,
-                    update_count=0,
-                )
-                return
+        if not updates:
+            show.done("Every package is up to date")
+            logger.info(
+                "plugin_update_succeeded", output_json=False, dry_run=dry_run, update_count=0
+            )
+            return
 
-            console.print("Updates available:")
-            for update in updates:
-                console.print(
-                    f"  {update['name']}: {update['installed_version']} → {update['available_version']}"
-                )
+        if dry_run:
+            show.table(
+                ["Package", "Installed", "Available"],
+                [
+                    [update["name"], update["installed_version"], update["available_version"]]
+                    for update in updates
+                ],
+            )
+            show.what_next([("phlo packages update", "install them")])
             logger.info(
                 "plugin_update_succeeded",
                 output_json=False,
@@ -86,19 +90,11 @@ def update_cmd(output_json: bool, dry_run: bool):
             )
             return
 
-        if not updates:
-            console.print("No updates available.")
-            logger.info("plugin_update_succeeded", output_json=False, dry_run=False, update_count=0)
-            return
-
-        console.print("Updates available:")
-        for update in updates:
-            console.print(
-                f"  {update['name']}: {update['installed_version']} → {update['available_version']}"
-            )
-
         failures: list[dict[str, str]] = []
         for update in updates:
+            show.item(update["package"], "to come", title=update["package"])
+        for update in updates:
+            show.item(update["package"], "starting", title=update["package"])
             try:
                 install_packages([f"{update['package']}=={update['available_version']}"])
             except Exception as exc:
@@ -108,9 +104,8 @@ def update_cmd(output_json: bool, dry_run: bool):
                     target_version=update["available_version"],
                     exc_info=True,
                 )
-                console.print(
-                    "[red]Failed to update "
-                    f"{update['package']}=={update['available_version']}: {exc}[/red]"
+                show.item(
+                    update["package"], "failed", title=update["package"], why=str(exc).strip()
                 )
                 failures.append(
                     {
@@ -119,19 +114,26 @@ def update_cmd(output_json: bool, dry_run: bool):
                     }
                 )
                 continue
+            show.item(update["package"], "ready", title=update["package"], about=_change(update))
 
         if failures:
             logger.error(
                 "plugin_update_failed", failure_count=len(failures), update_count=len(updates)
             )
-            failed_list = ", ".join(f"{item['package']}=={item['version']}" for item in failures)
-            console.print(f"[red]Failed updates: {failed_list}[/red]")
+            show.failed(
+                f"{show.count(len(failures), 'package')} of {len(updates)} not updated",
+                {"Still old": show.names(item["package"] for item in failures)},
+                next=[("phlo packages update", "try them again")],
+            )
             sys.exit(1)
 
         logger.info(
             "plugin_update_succeeded", output_json=False, dry_run=False, update_count=len(updates)
         )
-        console.print("[green]✓ Packages updated[/green]")
+        show.done(
+            f"{show.count(len(updates), 'package')} updated",
+            [(update["name"], _change(update)) for update in updates],
+        )
     except click.ClickException:
         raise
     except Exception as e:
@@ -141,3 +143,7 @@ def update_cmd(output_json: bool, dry_run: bool):
             reason_code="plugin_update_failed",
             run="phlo packages update --help",
         ) from e
+
+
+def _change(update: dict) -> str:
+    return f"{update['installed_version']} to {update['available_version']}"

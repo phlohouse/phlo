@@ -479,26 +479,27 @@ def test_now_and_unusual_are_printed_whole() -> None:
     assert (
         shown(render.render_view(view, style=marked))
         == """\
-<bold|NOW>
+<bold|Running now>
   <cyan|▶> <bold|orders> · partition 2026 · writing · <yellow|1m 01s so far (usually 5s)>  <dim|run 01234567>
   <cyan|▶> <bold|sales> · reading · 500ms so far  <dim|run ffffffff>
 
-<bold|UNUSUAL · last hour>
-  <dim|03:04:01>  <red|failed     >  orders                        disk full  <dim|phlo why orders>
+<bold|Unusual><dim|  last hour>
+  <dim|03:04:01>  <red|failed     >  orders                        disk full
+                         <dim|phlo why orders>
   <dim|        >  <yellow|interrupted>  ssssssssssssssssssssssssssssss  gone
   <dim|03:04:02>  odd          x                             y
 
-<bold|QUIET>  trino · minio: nothing unusual in 12,000 lines
-<bold|LEARNING>  loki: watched for under an hour, so nothing they write is called new yet
+<bold|Quiet>  trino · minio: nothing unusual in 12,000 lines
+<bold|Learning>  loki: watched for under an hour, so nothing they write is called new yet
 <dim|Nobody watched.>"""
     )
 
 
 def test_nothing_going_on_is_said_in_a_few_lines() -> None:
     assert render.render_view(View(at(0), 172_800)) == [
-        "NOW",
+        "Running now",
         "  nothing is running",
         "",
-        "UNUSUAL · last 2 days",
+        "Unusual  last 2 days",
         "  nothing",
     ]

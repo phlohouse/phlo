@@ -99,9 +99,11 @@ def test_what_removing_would_change(told: Shown) -> None:
         told(remove_cmd, "screen", "--check")
         == """\
 [0]
-Stops: screen
-Changes: phlo.yaml
-Nothing was changed.
+What would change
+  Stops     screen
+  Changes   phlo.yaml
+
+Nothing was changed: this only looked.
 """
     )
     assert (
@@ -123,6 +125,7 @@ def test_remove(told: Shown) -> None:
         told(remove_cmd, "screen")
         == """\
 [2]
+Removing screen
 ! This removes screen. Its data is kept.
 ! Error: Confirmation required
 !
@@ -133,8 +136,12 @@ def test_remove(told: Shown) -> None:
         told(remove_cmd, "screen", "--yes")
         == """\
 [0]
-Removed screen.
-! This removes screen. Its data is kept.
+Removing screen
+✓ Removed screen
+
+  Data   kept
+
+  phlo services add screen   put it back
 > stop screen
 > forget screen
 name: shop  # mine
@@ -150,9 +157,8 @@ services:
 [0]
 reason_code = null
 status = "success"
-data.message = "Removed store, observatory."
+data.message = "Removed observatory and store"
 data.removed = ["store", "observatory"]
-! This removes store, observatory. Its data is kept.
 > forget observatory store
 name: shop  # mine
 infrastructure: {container_backend: none}
@@ -166,6 +172,7 @@ def test_remove_what_cannot_go(told: Shown) -> None:
         told(remove_cmd, "store", "--yes")
         == """\
 [1]
+Removing store
 ! Error: Another enabled service needs store; remove that one first.
 """
     )
@@ -173,6 +180,7 @@ def test_remove_what_cannot_go(told: Shown) -> None:
         told(remove_cmd, "spare", "--yes")
         == """\
 [1]
+Removing spare
 ! Error: spare is not enabled in phlo.yaml
 !
 ! Enabled: observatory, screen, store
@@ -185,6 +193,7 @@ def test_remove_what_cannot_go(told: Shown) -> None:
         told(remove_cmd, "spare", "--yes")
         == """\
 [1]
+Removing spare
 ! Error: spare is not enabled in phlo.yaml
 !
 ! Enabled: none
@@ -203,6 +212,7 @@ def test_remove_a_tool_in_a_container(
         told(remove_cmd, "screen", "--yes", "--keep-running")
         == """\
 [2]
+Removing screen
 ! Usage: remove [OPTIONS] SERVICE_NAME
 ! Try 'remove --help' for help.
 !
@@ -213,6 +223,7 @@ def test_remove_a_tool_in_a_container(
         told(remove_cmd, "screen", "--yes")
         == """\
 [1]
+Removing screen
 ! Error: screen runs in a container, so removing it needs Docker or Podman
 !
 ! Docker is not running.
@@ -333,13 +344,7 @@ def test_start_that_fails(told: Shown, started: SimpleNamespace) -> None:
 
 def test_start_nothing(told: Shown, started: SimpleNamespace) -> None:
     Path("phlo.yaml").write_text("infrastructure: {container_backend: none}\n")
-    assert (
-        told(start_cmd)
-        == """\
-[0]
-No services are enabled. Add one with: phlo services add observatory
-"""
-    )
+    assert told(start_cmd) == "[0]\n"
     assert containerless.has_services(Path.cwd()) is False
 
 
@@ -374,7 +379,8 @@ def test_where_observatory_is(
         told(show_cmd)
         == """\
 [0]
-Observatory: https://shop.example
+  Open   https://shop.example
+  Access   the people you share it with
 """
     )
     monkeypatch.setattr(sharing, "shared", lambda _root: None)
@@ -382,7 +388,9 @@ Observatory: https://shop.example
         told(show_cmd)
         == """\
 [0]
-Observatory: http://127.0.0.1:3000
+  Open   http://127.0.0.1:3000
+
+  phlo pipeline create   load your first table
 """
     )
     monkeypatch.setattr(host_names, "are_on", lambda _root: True)
@@ -394,7 +402,9 @@ Observatory: http://127.0.0.1:3000
         told(show_cmd)
         == """\
 [0]
-Or by name: http://shop.localhost
+  By name   http://shop.localhost
+
+  phlo pipeline create   load your first table
 > ('sandbox', 'http://127.0.0.1:4000', 'http://127.0.0.1:3000') {'timeout': 7}
 """
     )
@@ -403,7 +413,8 @@ Or by name: http://shop.localhost
         told(show_cmd)
         == """\
 [0]
-It has no name now: `phlo services ports` shows the names once they answer.
+
+  phlo pipeline create   load your first table
 > ('sandbox', 'http://127.0.0.1:4000', 'http://127.0.0.1:3000') {'timeout': 7}
 """
     )

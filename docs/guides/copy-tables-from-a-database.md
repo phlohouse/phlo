@@ -40,7 +40,7 @@ uv run phlo sling discover crm --schema public
 ```
 
 ```text
-Streams from crm:
+Streams of crm
 | # | DATABASE | SCHEMA | NAME      | TYPE  |
 | 1 | crm      | public | customers | table |
 ```

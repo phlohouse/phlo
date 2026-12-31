@@ -17,8 +17,8 @@ class _Settings:
 
 
 class _Store:
-    def latest_run_of_asset(self, project_id: str, asset: str) -> tuple[str, int]:
-        assert (project_id, asset) == ("shop", "dlt_events")
+    def latest_run_of_table(self, project_id: str, names: tuple[str, ...]) -> tuple[str, int]:
+        assert (project_id, names) == ("shop", ("dlt_events",))
         return "run-1", 1
 
     def list_quality_results(self, project_id: str, run_id: str, *, attempt: int) -> list[dict]:

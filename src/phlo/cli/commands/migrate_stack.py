@@ -5,8 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import click
-
+from phlo.cli import show
 from phlo.cli.output import confirm_action, echo_json
 from phlo.cli.templates.stacks import (
     STACKS,
@@ -93,13 +92,13 @@ def _exec_service() -> str | None:
     return get_active_orchestrator().exec_service_name()
 
 
-def _mover(root: Path, uv: str, *, quiet: bool) -> tuple[StackMove, ProjectCommands]:
+def _mover(root: Path, uv: str) -> tuple[StackMove, ProjectCommands]:
     commands = ProjectCommands(root, uv)
     mover = StackMove(
         root,
         commands,
         exec_service=_exec_service(),
-        progress=lambda message: click.echo(f"{message}...", err=quiet),
+        progress=lambda message: show.progress(f"{message}...", step=False),
     )
     return mover, commands
 
@@ -128,7 +127,7 @@ def run_move(
         return
     if problems and not ignore_sql:
         raise StackMoveError(
-            message=f"{len(problems)} SQL problem(s) to fix before moving to {target.name}",
+            message=f"{show.count(len(problems), 'SQL problem')} to fix before moving to {target.name}",
             suggestions=[
                 *(problems if output_json else []),
                 "Fix them, or pass --ignore-sql when they do not matter",
@@ -136,7 +135,7 @@ def run_move(
         )
     _require_replace(root, target, replace=replace)
     uv = require_uv_project(root)
-    mover, commands = _mover(root, uv, quiet=output_json)
+    mover, commands = _mover(root, uv)
     service = mover.exec_service
     # An orchestrator with a service can also run on this machine (`phlo dev`).
     local = service is not None and not commands.has_containers(service)
@@ -166,18 +165,20 @@ def _require_replace(root: Path, target: ProjectStack, *, replace: bool) -> None
 
 
 def _confirm(source: ProjectStack, target: ProjectStack, *, here: bool) -> None:
-    click.echo(f"This moves the project from {source.name} to {target.name}.")
-    click.echo("Its services stop while the tables are copied. The old tables are not changed.")
+    show.line(
+        f"This moves the project from {source.name} to {target.name}. Its services stop while the "
+        "tables are copied. The old tables are not changed."
+    )
     if here:
-        click.echo("Stop `phlo dev` or `phlo worker` first, so that nothing loads meanwhile.")
+        show.line("Stop `phlo dev` or `phlo worker` first, so that nothing loads meanwhile.")
     confirm_action("Move now?", abort=True)
 
 
 def _echo_list(title: str, items: list[str]) -> None:
     if items:
-        click.echo(title)
+        show.heading(title)
     for item in items:
-        click.echo(f"  {item}")
+        show.line(item, symbol="!")
 
 
 def _report_check(
@@ -192,8 +193,12 @@ def _report_check(
         found = {"problems": problems, "to_look_at": doubts}
         echo_json({"source": source.name, "target": target.name, **found})
     elif not problems:
-        click.echo(f"Nothing in the project's SQL stops a move to {target.name}. Nothing changed.")
-        click.echo("What the assets ask of the table store is checked first when you move.")
+        show.answer(
+            "✓",
+            f"Nothing in the project's SQL stops a move to {target.name}",
+            note="nothing changed",
+            next=[(f"phlo migrate stack {target.name}", "move, after a check of the table store")],
+        )
     if problems:
         raise SystemExit(1)
 
@@ -205,19 +210,33 @@ def _report_move(record: MoveRecord, *, output_json: bool) -> None:
         return
     tables, views = result.get("tables", []), result.get("views", [])
     rows = sum(table["target_rows"] or 0 for table in tables)
-    click.echo(f"\nThe project now runs on {record.target}.")
-    click.echo(f"  Tables copied and read back: {len(tables)}, with {rows} rows")
-    # Two stacks in Docker share the record, so there is nothing new to hand over.
-    if result.get("history", {}).get("new_loads"):
-        click.echo(f"  Loads marked as done: {result['history']['new_loads']}")
     built = [view["name"] for view in views if not view["error"]]
-    if built:
-        click.echo(f"  Views created: {', '.join(built)}")
     for view in views:
         if view["error"]:
-            click.echo(f"  View {view['name']} was not created: {view['error']}", err=True)
-    click.echo(f"The {record.source} tables are still there. `phlo migrate stack --undo` returns")
-    click.echo("to them until the new stack has loaded something.")
+            show.warning(f"View {view['name']} was not created: {view['error']}")
+    show.done(
+        f"The project now runs on {record.target}",
+        [
+            (
+                "Tables",
+                f"{show.count(len(tables), 'table')} with {rows:,} rows, copied and checked",
+            ),
+            # Two stacks in Docker share the record, so there is nothing new to hand over.
+            ("Loads", _loads(result)),
+            ("Views", show.names(built) if built else None),
+            (
+                "Kept",
+                f"The {record.source} tables are still there, to return to until the new stack "
+                "has loaded something",
+            ),
+        ],
+        next=[("phlo status", "see its assets"), ("phlo migrate stack --undo", "go back")],
+    )
+
+
+def _loads(result: dict[str, Any]) -> str | None:
+    new = result.get("history", {}).get("new_loads")
+    return f"{new} marked as done" if new else None
 
 
 def move_to_undo(done: list[MoveRecord]) -> MoveRecord | None:
@@ -232,10 +251,10 @@ def run_undo(*, yes: bool, output_json: bool) -> None:
     record = move_to_undo(moves(root))
     if record is None:
         raise StackMoveError(message="There is no move to undo")
-    mover, _commands = _mover(root, require_uv_project(root), quiet=output_json)
+    mover, _commands = _mover(root, require_uv_project(root))
     confirm_action(f"Return from {record.target} to {record.source}?", yes=yes, abort=True)
     mover.undo(record)
     if output_json:
         echo_json(record.to_dict())
     else:
-        click.echo(f"The project is back on {record.source}.")
+        show.done(f"The project is back on {record.source}")

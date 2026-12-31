@@ -16,10 +16,11 @@ from typing import Any
 
 import click
 
+from phlo.cli import show
 from phlo.cli._local_user import local_user
 from phlo.cli.commands._query_client import run_in_query_client
 from phlo.cli.contract import PhloCommand
-from phlo.cli.output import json_envelope, only_looks
+from phlo.cli.output import json_envelope, only_looks, user_error
 from phlo.decimals import plain_decimal
 
 _MAX_ROWS = 10_000  # phlo.semantic.run.MAX_ROW_LIMIT, without importing sqlglot for --help
@@ -96,7 +97,7 @@ def query_cmd(
                     root=Path.cwd(),
                     person=f"local:{local_user()}",
                     row_limit=limit or _DEFAULT_QUERY_ROWS,
-                    on_progress=lambda words: click.echo(words, err=True),
+                    on_progress=lambda words: show.note(words, err=True),
                 )
             )
     except (ReadOnlyQueryInvalid, ReadOnlyQueryRejected) as exc:
@@ -110,7 +111,7 @@ def query_cmd(
     except ReadOnlyQueryUnavailable as exc:
         _fail(str(exc), output_json, "engine_unavailable")
     if warning is not None:
-        click.echo(f"Warning: {warning}", err=True)
+        show.warning(f"{warning}")
     _print(selected, statement, result, output_json)
 
 
@@ -118,7 +119,7 @@ def _print(selected: Any, statement: str | None, result: dict[str, Any], output_
     if output_json:
         from phlo.orchestrators.results import json_safe
 
-        click.echo(
+        show.raw(
             json_envelope(
                 data={
                     "engine": selected.name,
@@ -133,20 +134,25 @@ def _print(selected: Any, statement: str | None, result: dict[str, Any], output_
         )
         return
     names = [column["name"] for column in result["columns"]]
-    click.echo("\t".join(names))
-    for row in result["rows"]:
-        click.echo(
-            "\t".join(
-                "" if row.get(name) is None else str(plain_decimal(row.get(name))) for name in names
-            )
-        )
+    rows = [
+        ["" if row.get(name) is None else str(plain_decimal(row.get(name))) for name in names]
+        for row in result["rows"]
+    ]
+    if show.at_a_terminal():
+        if statement is None:
+            # What each engine keeps there about itself is no table of the project.
+            rows = [row for row in rows if row[0] != "information_schema"]
+            names = ["Schema", "Table"]
+        show.table(names, rows)
+    else:
+        # For another program: a tab between values, whatever is in them.
+        show.raw("\n".join("\t".join(row) for row in [names, *rows]))
     if result["has_more"]:
-        click.echo("(more rows; raise --limit to see them)", err=True)
+        show.note("There are more rows: --limit shows them.", err=True)
 
 
 def _fail(message: str, output_json: bool, reason: str) -> None:
-    if output_json:
-        click.echo(json_envelope(errors=[message], status="error", reason_code=reason))
-    else:
-        click.echo(f"Error: {message}", err=True)
+    if not output_json:
+        raise user_error(message, reason_code=reason)
+    show.raw(json_envelope(errors=[message], status="error", reason_code=reason))
     sys.exit(1)

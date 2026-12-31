@@ -287,7 +287,7 @@ class TestStatusCLI:
         assert result.exit_code == 0
         # With no Dagster running, assets section shows "No assets found"
         # and services section shows service health table
-        assert "Service Health" in result.output
+        assert "Service  Status" in result.output
 
     def test_status_assets_only(self):
         """Test filtering to assets only."""
@@ -295,7 +295,7 @@ class TestStatusCLI:
         result = runner.invoke(status, ["--assets"])
 
         assert result.exit_code == 0
-        assert "Service Health" not in result.output
+        assert "Service  Status" not in result.output
 
     def test_status_services_only(self):
         """Test filtering to services only."""
@@ -303,7 +303,7 @@ class TestStatusCLI:
         result = runner.invoke(status, ["--services"])
 
         assert result.exit_code == 0
-        assert "Service Health" in result.output
+        assert "Service  Status" in result.output
 
     def test_status_json_output(self):
         """JSON output must parse and carry the required top-level keys."""
@@ -353,7 +353,7 @@ class TestStatusOutput:
         assert result.exit_code == 0
         assert "Service" in result.output
         assert "Status" in result.output
-        assert "Latency" in result.output
+        assert "Answered in" in result.output
 
     def test_status_includes_timestamp_in_json(self):
         """JSON output timestamp must be ISO-8601 parseable."""

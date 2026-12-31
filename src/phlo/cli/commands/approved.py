@@ -20,6 +20,7 @@ from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import echo_json, json_option
@@ -178,7 +179,7 @@ def run_cmd() -> None:
     try:
         sys.exit(process.wait(timeout=LONGEST_SECONDS))
     except subprocess.TimeoutExpired:
-        click.echo(f"Stopped after {LONGEST_SECONDS // 60} minutes.", err=True)
+        show.failed(f"Stopped after {LONGEST_SECONDS // 60} minutes")
         sys.exit(1)
     finally:
         # Also what it left running behind it.

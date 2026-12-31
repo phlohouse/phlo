@@ -18,10 +18,12 @@ from typing import TYPE_CHECKING
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
 from phlo.cli.output import (
     confirm_action,
+    echo_json,
     has_terminal,
     json_option,
     progress_on_stderr,
@@ -183,14 +185,19 @@ def _share(
                     reason_code="private_network_unavailable",
                 ) from exc
             raise
-    if not output_json:
-        click.echo("")
+    grant = """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'"""
     report(
-        f"Observatory: {sharing.url}\n"
-        "Give someone else a role on the People and access page, or with: "
-        + ("phlo host run -- " if on_host(root) else "")
-        + """phlo authz sql 'GRANT ROLE viewer TO USER "name@example.com"'""",
+        "Observatory is shared",
         output_json=output_json,
+        facts={
+            "Address": sharing.url,
+            "Access": f"{show.names(admins)} as administrator" if admins else None,
+            "Others": "get a role on the People and access page, or with the first command",
+        },
+        next=[
+            (f"phlo host run -- {grant}" if on_host(root) else grant, "let someone else in"),
+            ("phlo share off", "close the address again"),
+        ],
         url=sharing.url,
         network=name,
         administrators=admins,
@@ -225,7 +232,7 @@ def share_off(output_json: bool) -> None:
         try:
             if sharing is not None or damaged:
                 for machine in machines:
-                    machine.bring(click.echo)
+                    machine.bring(show.meanwhile)
             if sharing is not None:
                 _close(root, sharing)
             found = left_open(root)
@@ -285,12 +292,12 @@ def share_status(output_json: bool) -> None:
                 details=["phlo share on shares it again."],
                 run="phlo share off",
             )
-        report(
-            "Observatory is not shared. Only this computer can open it.\nShare it with: "
-            "phlo share on",
-            output_json=output_json,
-            shared=False,
-        )
+        said = "Observatory is not shared. Only this computer can open it."
+        if output_json:
+            echo_json({"message": said, "shared": False})
+        else:
+            show.line(said)
+            show.what_next([("phlo share on", "let other people in")])
         return
     problem = None
     try:
@@ -311,20 +318,31 @@ def share_status(output_json: bool) -> None:
         problem = "Observatory is not running. Start it with: phlo services start"
     people = _people(root)
     visit = last_visit(root)
-    lines = [f"Observatory: {sharing.url}"]
-    lines += [f"Problem: {problem}"] if problem else []
-    lines += [f"Last used: {_ago(visit)}"]
-    lines += ["", "Who has access:"]
-    lines += [f"  {who}: {', '.join(roles)}" for who, roles in people.items()] or ["  nobody"]
-    report(
-        "\n".join(lines),
-        output_json=output_json,
-        shared=True,
-        url=sharing.url,
-        network=sharing.network,
-        problem=problem,
-        people=people,
-        last_used=visit.isoformat() if visit else None,
+    if output_json:
+        echo_json(
+            {
+                "message": f"Observatory: {sharing.url}",
+                "shared": True,
+                "url": sharing.url,
+                "network": sharing.network,
+                "problem": problem,
+                "people": people,
+                "last_used": visit.isoformat() if visit else None,
+            }
+        )
+        return
+    show.answer(
+        "✗" if problem else "✓",
+        "Observatory is shared, and its address does not work"
+        if problem
+        else "Observatory is shared",
+        {"Address": sharing.url, "Problem": problem, "Last used": _ago(visit)},
+    )
+    show.line()
+    show.table(
+        ("Who has access", "Roles"),
+        [(who, ", ".join(roles)) for who, roles in people.items()],
+        empty="Nobody has access yet.",
     )
 
 
@@ -342,10 +360,9 @@ def _on_the_machine(root: Path, *command: str) -> None:
     if not _hosted(root):
         return
     if (root / RECORD).exists():
-        click.echo(
+        show.warning(
             "This folder also shares its own Observatory. phlo share off closes that one before "
-            "the machine's.",
-            err=True,
+            "the machine's."
         )
     asks = has_terminal() and not {"--yes", "--json"} & set(command)
     raise SystemExit(awake().run(["phlo", "share", *command], terminal=asks))
@@ -363,8 +380,8 @@ def _running_here(root: Path, name: str, network: PrivateNetwork) -> Generator[N
         yield
         return
 
-    def show(link: str) -> None:
-        click.echo(
+    def ask(link: str) -> None:
+        show.line(
             f"Open this link to add the machine to your {network.title} network:\n\n  {link}\n\n"
             "Waiting for you to do that.",
             err=True,
@@ -372,8 +389,8 @@ def _running_here(root: Path, name: str, network: PrivateNetwork) -> Generator[N
 
     host = load_project_model(root).host
     try:
-        machine.bring(lambda step: click.echo(step, err=True))
-        machine.network.join(host.name if host else root.name, show)
+        machine.bring(show.meanwhile)
+        machine.network.join(host.name if host else root.name, ask)
         yield
     finally:
         if not (root / RECORD).exists():
@@ -541,29 +558,24 @@ def _say_plan(
     *,
     away: bool,
 ) -> None:
-    lines = [
-        f"This gives Observatory the address {sharing.url}",
-        "",
-        f"- Only people in your {network.title} network can open it, and {network.title} says "
-        "who they are.",
-        f"- Administrator: {', '.join(admins)}"
-        + (" (written to access/roles.yaml)." if access is not None else "."),
-        "- Anyone without a role in access/roles.yaml gets no access.",
-        "- You use the same address too, even while phlo host open keeps the machine awake."
-        if away
-        else "- On this computer you use the same address, since localhost asks you to sign in "
-        "too.",
-        *(
-            ["- Nobody can open it while the machine sleeps, and trying does not wake it."]
+    show.heading(f"This gives Observatory the address {sharing.url}")
+    show.line()
+    show.facts(
+        {
+            "Who can open it": f"people in your {network.title} network, which says who they are",
+            "Administrator": ", ".join(admins)
+            + (" (written to access/roles.yaml)" if access is not None else ""),
+            "Without a role": "no access: access/roles.yaml has the roles",
+            "You": "use the same address, even while phlo host open keeps the machine awake"
             if away
-            else []
-        ),
-        "- Terminals and passwords in Observatory are off while it is shared.",
-        f"- The name {sharing.address.partition(':')[0]} appears in the public list of HTTPS "
-        "certificates.",
-        "",
-    ]
-    click.echo("\n".join(lines))
+            else "use the same address, since localhost asks you to sign in too",
+            "While it sleeps": "nobody can open it, and trying does not wake it" if away else None,
+            "Off while shared": "terminals and passwords in Observatory",
+            "Public": f"the name {sharing.address.partition(':')[0]}, "
+            "in the list of HTTPS certificates",
+        }
+    )
+    show.line()
 
 
 def _write_access(root: Path, plan: AccessPlan | None, undo: list[Callable[[], object]]) -> None:

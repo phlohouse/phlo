@@ -174,7 +174,7 @@ def test_services_start_brings_up_profile_services_the_project_enabled(
     # The profile is active, so the command names its targets: the rest of a
     # profile (here none, in general hasura next to phlo-api) stays off.
     assert sorted(commands[0][commands[0].index("-d") + 1 :]) == ["database", "kernels"]
-    assert "Services running: database, kernels" in result.output
+    assert "  Services   database, kernels" in result.output
     assert "metrics" not in result.output
 
 
@@ -232,7 +232,7 @@ def test_services_start_leaves_deployment_port_ranges_to_compose(
         args=["--service", "app"],
     )
     assert result.exit_code == 0, result.output
-    assert "Services running: app" in result.output
+    assert "✓ app is running" in result.output
 
 
 def test_services_start_waits_for_declared_healthcheck(
@@ -255,7 +255,7 @@ def test_services_start_waits_for_declared_healthcheck(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Services running: database" in result.output
+    assert "  Services   database" in result.output
     assert sleeps == [start_module.READINESS_POLL_SECONDS]
 
 
@@ -282,7 +282,7 @@ def test_services_start_default_waits_for_active_default_services_only(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Services running: app, database" in result.output
+    assert "  Services   app, database" in result.output
     assert "metrics" not in result.output
 
 
@@ -332,7 +332,7 @@ def test_services_start_default_accepts_successful_minio_setup_service(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Services running: minio, minio-setup" in result.output
+    assert "minio, minio-setup\n" in result.output
     assert sleeps == [start_module.READINESS_POLL_SECONDS]
 
 
@@ -432,7 +432,7 @@ def test_services_start_says_running_only_when_every_check_passed(
     )
 
     assert (result.exit_code == 0) is ready, result.output
-    assert ("Services running: database" in result.output) is ready
+    assert ("  Services   database" in result.output) is ready
 
 
 def test_services_start_readiness_clock_isolated_from_background_thread(
@@ -568,13 +568,14 @@ def test_services_start_timeout_preserves_last_observed_unhealthy_state(
     assert result.exit_code == 1
     assert backend.inspections == 1
     assert result.output == (
-        "Starting the services of demo...\n"
-        "Error: services did not become ready within 60s: "
-        "database (state=running, health=unhealthy). Containers were left running for "
-        "inspection; `phlo services logs <service>` shows why a service is not ready. "
-        "On a slow machine, allow longer with `phlo services start --ready-timeout 600`.\n"
-        "\n"
-        "Run: phlo services list\n"
+        """\
+Starting the project's services
+  ✗ Wait until they answer   Waiting for database
+
+Error: services did not become ready within 60s: database (state=running, health=unhealthy). Containers were left running for inspection; `phlo services logs <service>` shows why a service is not ready. On a slow machine, allow longer with `phlo services start --ready-timeout 600`.
+
+Run: phlo services list
+"""
     )
 
 
@@ -1474,7 +1475,7 @@ def test_services_start_ignores_unrendered_discovered_companions(
     )
 
     assert result.exit_code == 0, result.output
-    assert "Services running: postgres" in result.output
+    assert ("✓ Database is running" if explicit else "  Services   postgres\n") in result.output
     assert "unrendered-db-setup" not in result.output
 
 
@@ -1612,13 +1613,16 @@ def test_launch_native_services_passes_service_environment(
         async def start_service(self, svc, env_overrides):
             seen[svc.name] = env_overrides
 
+        def why_not_started(self, _name: str) -> str | None:
+            return None
+
     services = [
         ServiceDefinition(name=name, description=name, image="example:latest")
         for name in ("api", "other")
     ]
     asyncio.run(
         processes_module._launch_native_services(
-            services, tmp_path, "demo", "req", _Manager(), set()
+            services, tmp_path, "demo", "req", _Manager(), set(), {}
         )
     )
 
@@ -1715,7 +1719,7 @@ def test_native_start_uses_rendered_dependency_overrides(
         assert running == ({"store", "extra"} if add_dependency else {"store"})
         state = json.loads((phlo_dir / "native-processes.json").read_text())
         assert set(state) == {"client"}
-        assert "Services running: " + ", ".join(sorted(running)) in result.output
+        assert all(f"  ✓ {name}\n" in result.output for name in {*running, "client"})
     finally:
         for process in processes:
             process.process.terminate()
@@ -1941,6 +1945,9 @@ def test_native_start_reports_failures_without_losing_successful_services(
                 return SimpleNamespace(pid=101, is_running=True)
             return failed_process
 
+        def why_not_started(self, _name: str) -> str | None:
+            return None
+
     saved_state: dict[str, dict] = {}
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(start_module, "ensure_phlo_dir", lambda: phlo_dir)
@@ -1969,8 +1976,8 @@ def test_native_start_reports_failures_without_losing_successful_services(
     )
 
     assert result.exit_code == 1, result.output
-    assert "Native services started: healthy" in result.output
-    assert f"Native services failed: {failed_name}" in result.output
+    assert "  ✓ healthy\n" in result.output
+    assert f"Error: {failed_name} did not start" in result.output
     assert set(saved_state) == {"healthy"}
     assert saved_state["healthy"]["pid"] == 101
     assert saved_state["healthy"]["started_at"] > 0
@@ -2627,8 +2634,8 @@ def test_production_start_refuses_failed_readiness_unless_explicitly_allowed(
         return
     start_module._run_production_preflight(plan, allow_unready=opt_out == "flag")
     err = capsys.readouterr().err
-    assert "WARNING: starting production although the readiness checks failed" in err
-    assert "WARNING: audit.key_backend: audit HMAC keys are not configured" in err
+    assert "! Starting production although the readiness checks failed" in err
+    assert "  audit.key_backend: audit HMAC keys are not configured" in err
 
 
 def test_services_start_passes_changed_settings_on_to_compose(
@@ -2653,7 +2660,6 @@ def test_services_start_passes_changed_settings_on_to_compose(
     start_module._update_generated_settings(phlo_dir, tmp_path, compose, discovery)
     written = "# Ports\nPOSTGRES_PORT=10100\nKEPT=1\nDB_PASSWORD=\nAPI_PORT=4100\n"
     assert defaults.read_text() == written
-    assert "Updated API_PORT, POSTGRES_PORT in" in capsys.readouterr().out
 
     start_module._update_generated_settings(phlo_dir, tmp_path, compose, discovery)
     assert defaults.read_text() == written

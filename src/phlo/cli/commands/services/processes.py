@@ -18,6 +18,7 @@ from uuid import uuid4
 import click
 import yaml
 
+from phlo.cli import show
 from phlo.cli.commands.services import tool_containers
 from phlo.cli.commands.services.common import (
     load_enabled_service_names,
@@ -171,7 +172,6 @@ def stop(names: Iterable[str] = (), *, asked: bool = False) -> list[str]:
     targets = [name for name in started if not names or name in names]
     if targets:
         steps.step("Stop the services")
-        click.echo(f"Stopping {', '.join(targets)}...")
         for name in targets:
             steps.service(name, "stopping")
         _stop_native_services(Path.cwd(), tuple(targets), uuid4().hex)
@@ -287,6 +287,7 @@ def _report_native_start(
     native_to_start: list[ServiceDefinition],
     started: dict[str, dict],
     failed: list[str],
+    reasons: Mapping[str, list[str]],
 ) -> None:
     logger.info(
         "services_start_native_completed",
@@ -296,14 +297,16 @@ def _report_native_start(
         failed_count=len(failed),
         service_names=[svc.name for svc in native_to_start],
     )
-    click.echo("")
-    if started:
-        click.echo(f"Native services started: {', '.join(started)}")
-    else:
-        click.echo("No native services started.")
     if failed:
-        click.echo(f"Native services failed: {', '.join(failed)}", err=True)
-        raise click.ClickException(f"native services failed to start: {', '.join(failed)}")
+        first = next(name for name in failed if name in reasons)
+        raise user_error(
+            f"{', '.join(failed)} did not start",
+            details=reasons[first],
+            run="phlo services ports"
+            if len(reasons[first]) == 1 and "port" in reasons[first][0]
+            else f"phlo services logs {first}",
+            reason_code="service_not_started",
+        )
 
 
 def _watch_native_services(
@@ -314,7 +317,7 @@ def _watch_native_services(
 ) -> None:
     def _stop_and_exit(_signum=None, _frame=None) -> None:
         """Stop native services for this invocation and exit cleanly."""
-        click.echo("\nStopping native services...")
+        show.line("\nStopping the services...")
         stop_others()
         if native_to_start:  # No names would mean all of them.
             _stop_native_processes(project_root, [svc.name for svc in native_to_start])
@@ -322,7 +325,7 @@ def _watch_native_services(
 
     old_sigterm = signal.signal(signal.SIGTERM, _stop_and_exit)
     try:
-        click.echo("Press Ctrl+C to stop native services...")
+        show.note("\nPress Ctrl+C to stop them.")
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
@@ -408,12 +411,10 @@ def _start_native_processes(
     # target services (do not stop unrelated native services).
     _stop_native_processes(project_root, [svc.name for svc in native_to_start])
 
-    click.echo("")
     if native_to_start:
         steps.step("Start the services")
-        click.echo(f"Starting native services: {', '.join(s.name for s in native_to_start)}...")
-    else:
-        click.echo("No native services to start.")
+        if work := show.current():
+            work.expect(service.name for service in native_to_start)
 
     async def start_native_services():
         return await _launch_native_services(
@@ -423,8 +424,10 @@ def _start_native_processes(
             lifecycle_request_id,
             dev_manager,
             invocation_started_names,
+            reasons,
         )
 
+    reasons: dict[str, list[str]] = {}
     started: dict[str, dict] = {}
     invocation_started_names: set[str] = set()
 
@@ -444,7 +447,7 @@ def _start_native_processes(
         project_name,
         dev_manager,
     )
-    _report_native_start(project_name, native_to_start, started, failed)
+    _report_native_start(project_name, native_to_start, started, failed, reasons)
     _run_service_hooks(
         "post_start", list(started), project_name=project_name, project_root=project_root
     )
@@ -453,7 +456,7 @@ def _start_native_processes(
         if detach or not native_to_start:
             return True
 
-        _watch_native_services(native_to_start, project_root)
+        show.afterwards(lambda: _watch_native_services(native_to_start, project_root))
         return True
     return False
 
@@ -478,8 +481,12 @@ async def _launch_native_services(
     lifecycle_request_id: str,
     dev_manager: NativeProcessManager,
     invocation_started_names: set[str],
+    reasons: dict[str, list[str]],
 ) -> tuple[dict[str, dict], list[str]]:
-    """Start selected native services, returning their successful and failed names."""
+    """Start selected native services, returning their successful and failed names.
+
+    Why one failed goes into ``reasons``; one that only lacks another has none of its own.
+    """
 
     started: dict[str, dict] = {}
     failed: list[str] = []
@@ -488,9 +495,7 @@ async def _launch_native_services(
     for svc in native_to_start:
         if missing := set(_needs(svc)) & set(failed):
             failed.append(svc.name)
-            click.echo(
-                f"  Not starting {svc.name}: it needs {', '.join(sorted(missing))}", err=True
-            )
+            steps.service(svc.name, "failed", f"needs {', '.join(sorted(missing))}")
             continue
         _emit_service_lifecycle_events(
             "pre_start",
@@ -500,7 +505,6 @@ async def _launch_native_services(
             request_id=lifecycle_request_id,
             metadata={"native": True},
         )
-        click.echo(f"  Starting {svc.name}...")
         steps.service(svc.name, "starting")
         steps.part(f"Starting {svc.name}")
         log = project_root / ".phlo" / "native-logs" / f"{svc.name}.log"
@@ -508,7 +512,7 @@ async def _launch_native_services(
         process = await dev_manager.start_service(svc, env_overrides=values_of(svc.name))
         if process and process.is_running:
             steps.service(svc.name, "ready")
-            click.echo(f"    ✓ {svc.name} started (pid {process.pid})")
+            show.detail(f"{svc.name} started (pid {process.pid})")
             started[svc.name] = {
                 "pid": process.pid,
                 "started_at": time.time(),
@@ -529,9 +533,9 @@ async def _launch_native_services(
             )
         else:
             failed.append(svc.name)
-            steps.service(svc.name, "failed")
-            click.echo(f"    ✗ {svc.name} failed to start", err=True)
-            _echo_log_end(log, written_before)
+            why = dev_manager.why_not_started(svc.name)
+            steps.service(svc.name, "failed", why)
+            reasons[svc.name] = [why] if why else _log_end(log, written_before)
             _emit_service_lifecycle_events(
                 "post_start",
                 [svc.name],
@@ -544,17 +548,17 @@ async def _launch_native_services(
     return started, failed
 
 
-def _echo_log_end(log: Path, written_before: int, lines: int = 10) -> None:
-    """Show the last thing a process that did not start wrote, not what earlier ones did."""
+def _log_end(log: Path, written_before: int, lines: int = 10) -> list[str]:
+    """The last thing a process that did not start wrote, not what earlier ones did."""
     try:
         written = log.read_bytes()[written_before:].decode("utf-8", "replace").splitlines()
     except OSError:
-        return
-    if not written:
-        return
-    for line in written[-lines:]:
-        click.echo(f"      {line}", err=True)
-    click.echo(f"      ({log})", err=True)
+        return []
+    return (
+        ["The last lines of its log:", *(f"  {line}" for line in written[-lines:])]
+        if written
+        else []
+    )
 
 
 def _snapshot_native_processes(
@@ -649,7 +653,7 @@ def install_service_packages(names: list[str], packages: list[str] | None = None
         return False
     packages = list(dict.fromkeys(packages))
     steps.step("Install its package")
-    click.echo(f"Installing {', '.join(packages)}...")
+    show.detail(f"Installing {', '.join(packages)}")
     try:
         target = install_packages(packages)
     except PluginInstallError as exc:

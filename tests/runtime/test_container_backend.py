@@ -606,7 +606,7 @@ def test_container_host_identity_warns_when_the_engine_cannot_be_queried(
     identity = container_backend.container_host_identity("podman")
 
     assert identity == (1234, 2345)
-    assert "could not tell whether podman runs rootless" in capsys.readouterr().err
+    assert "Could not tell whether podman runs rootless" in capsys.readouterr().err
     container_backend.container_host_identity.cache_clear()
 
 

@@ -139,7 +139,7 @@ def describe(edits: Iterable[LocalEdit], kept: Path | None, project_root: Path) 
     if not edits:
         return []
     lines = [
-        f"Warning: regenerating replaced {len(edits)} hand-edited file(s) with phlo's version:"
+        f"Regenerating replaced {len(edits)} hand-edited file{'' if len(edits) == 1 else 's'} with phlo's version:"
     ]
     for edit in edits:
         lines.append(f"  .phlo/{edit.path}")

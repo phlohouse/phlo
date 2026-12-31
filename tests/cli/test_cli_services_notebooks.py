@@ -277,7 +277,7 @@ def test_open_kernel_network_warns(capsys: pytest.CaptureFixture[str]) -> None:
     apply_notebook_defaults([KERNELS], {}, {"notebooks": {"kernel_network": "lakehouse"}})
     assert capsys.readouterr().err == ""
     apply_notebook_defaults([KERNELS], {}, {"notebooks": {"kernel_network": "open"}})
-    assert "notebooks.kernel_network is 'open'" in capsys.readouterr().err
+    assert "The notebooks setting kernel_network is 'open'" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("value", ["wide", "", None, True, ["open"]])

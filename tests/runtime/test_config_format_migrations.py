@@ -164,7 +164,7 @@ def test_migrate_config_shows_then_writes_with_a_backup(
     shown = runner.invoke(cli, ["migrate", "config"])
     assert shown.exit_code == 1, shown.output
     assert "+regulated: true" in shown.output
-    assert "Nothing was changed" in shown.output
+    assert "Nothing has changed yet" in shown.output
     assert (tmp_path / "phlo.yaml").read_text() == original
 
     refused = runner.invoke(cli, ["migrate", "config", "--write", "--expect-sha256", "0" * 64])
@@ -184,7 +184,7 @@ def test_migrate_config_shows_then_writes_with_a_backup(
 
     again = runner.invoke(cli, ["migrate", "config"])
     assert again.exit_code == 0
-    assert "already format 2" in again.output
+    assert "has format 2 already" in again.output
 
 
 def test_migrate_config_lists_blockers_and_writes_nothing(

@@ -14,6 +14,7 @@ import click
 
 from phlo import secret_rotation as rotation
 from phlo.capabilities.secrets import SECRET_BACKEND_ENTRY_POINT_GROUP
+from phlo.cli import show
 from phlo.config import age_keys
 from phlo.config import project_secrets as store
 from phlo.config.project import runs_without_containers
@@ -180,13 +181,18 @@ def _unfinished(root: Path) -> list[str]:
 def describe(found: dict[str, Any]) -> None:
     """Print the overview for someone who reads it in a terminal."""
     if found["kept"]["problem"]:
-        click.echo(f"This machine cannot read the secrets: {found['kept']['problem']}")
+        show.warning(f"This machine cannot read the secrets: {found['kept']['problem']}")
     for secret in found["secrets"]:
-        click.echo(secret["name"])
-        if secret["description"]:
-            click.echo(f"  {secret['description']}")
-        click.echo(f"  Changed: {secret['changed_at'] or 'not recorded'}")
-        if secret["used_by"]:
-            click.echo(f"  Used by: {', '.join(secret['used_by'])}")
-        if secret["why_not"]:
-            click.echo(f"  phlo cannot change it: {secret['why_not']}")
+        show.heading(secret["name"], secret["description"] or None)
+        show.facts(
+            {
+                "Changed": show.minute(secret["changed_at"])
+                if secret["changed_at"]
+                else "not recorded",
+                "Used by": ", ".join(secret["used_by"]) or None,
+                "Fixed": f"phlo cannot change it: {secret['why_not']}"
+                if secret["why_not"]
+                else None,
+            }
+        )
+        show.line()

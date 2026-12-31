@@ -1,12 +1,12 @@
-/** Checks what someone fills in for a place alerts can go. The installed packages say which. */
-import type { AlertField, AlertPlace } from '@/lib/data/api/host'
+/** Checks what someone fills in, such as for a place alerts can go. */
+import type { AskedField } from '@/lib/data/api/host'
 
-export type AlertValues = Record<string, string>
+export type FieldValues = Record<string, string>
 
 const isLink = (text: string) =>
   URL.canParse(text) && ['https:', 'http:'].includes(new URL(text).protocol)
 
-const fits: Record<AlertField['kind'], (value: string) => boolean> = {
+const fits: Record<AskedField['kind'], (value: string) => boolean> = {
   text: (value) => !/\s/.test(value),
   password: () => true,
   link: isLink,
@@ -21,7 +21,7 @@ const fits: Record<AlertField['kind'], (value: string) => boolean> = {
 }
 
 /** What is filled in, with what a field starts with where nobody changed it. */
-export const valuesFor = ({ fields }: AlertPlace, typed: AlertValues) =>
+export const valuesFor = (fields: Array<AskedField>, typed: FieldValues) =>
   Object.fromEntries(
     fields.map(({ name, kind, default: start }) => {
       const value = typed[name] ?? start
@@ -29,8 +29,8 @@ export const valuesFor = ({ fields }: AlertPlace, typed: AlertValues) =>
     }),
   )
 
-/** Whether enough is filled in to try it. The package itself has the last word. */
-export const isPlaceFilledIn = ({ fields }: AlertPlace, values: AlertValues) =>
+/** Whether enough is filled in to try it. phlo itself has the last word. */
+export const areFilledIn = (fields: Array<AskedField>, values: FieldValues) =>
   fields.every(({ name, kind, required }) => {
     const value = values[name] ?? ''
     return value ? fits[kind](value) : !required

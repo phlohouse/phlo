@@ -8,6 +8,7 @@ from subprocess import TimeoutExpired
 from typing import Any
 
 import click
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.commands.services.utils import ensure_compose_project, require_container_backend
 from phlo.cli.infrastructure.command import CommandError, run_command
@@ -123,11 +124,16 @@ def migrate_image(apply: bool) -> None:
         directory = _prepare(document, effective, image)
         volume, _ = _storage(effective["services"]["minio"])
         volume_name = effective["volumes"][volume]["name"]
-        click.echo(
-            f"Use {image} for minio and minio-setup; retain volume {volume_name} at {directory}."
-        )
         if not apply:
-            click.echo("Preview only. Back up storage, pause writers, then rerun with --apply.")
+            show.answer(
+                "✓",
+                f"MinIO can move to {image}. Nothing has changed yet.",
+                [
+                    ("Volume", f"{volume_name} stays, at {directory}"),
+                    ("First", "Back up the storage, and stop what writes to it"),
+                ],
+                next=[("phlo minio migrate-image --apply", "move it")],
+            )
             return
         require_container_backend()
         enforce_surface_mutation_authorization("minio", get_minio_cli_adapter)
@@ -203,6 +209,7 @@ def migrate_image(apply: bool) -> None:
             "Storage was not removed; the original Compose backup is "
             f"{path.with_name('docker-compose.pre-minio-image.yml')}."
         ) from exc
-    click.echo(
-        "MinIO is ready and bucket setup succeeded. Verify existing objects before resuming writers."
+    show.done(
+        f"MinIO runs {image}",
+        [("Volume", volume_name), ("Next", "Look at a few objects before anything writes again")],
     )

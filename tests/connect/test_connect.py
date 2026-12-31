@@ -454,7 +454,7 @@ def test_a_secret_in_an_address_is_shown_by_name(capsys: pytest.CaptureFixture[s
         credential=ConnectCredential(sign_in="file", access="read"),
     )
     shown = "postgresql://me:<POSTGRES_PASSWORD>@localhost/phlo"
-    connect_cli._print_endpoint(lake)
+    connect_cli._print_plan(ConnectPlan(endpoints=(lake,), clients=()))
     assert shown in capsys.readouterr().out
     assert connect_cli.endpoint_dict(lake)["url"].endswith(shown)
 
@@ -462,7 +462,7 @@ def test_a_secret_in_an_address_is_shown_by_name(capsys: pytest.CaptureFixture[s
 def test_cli_lists_endpoints_and_tools(project: Path) -> None:
     result = _run()
     assert result.exit_code == 0, result.output
-    assert "Trino SQL: https://localhost:10005" in result.output
+    assert "Trino SQL\n  Address   https://localhost:10005" in result.output
     assert "user and password as phlo-reader, read access" in result.output
     assert "powerbi" in result.output
     assert "not available: this stack has no" in result.output
@@ -509,7 +509,7 @@ def test_reader_on_and_off_edit_only_the_connect_block(
     text = (project / "phlo.yaml").read_text()
     assert text.startswith("# my project\n")
     assert yaml.safe_load(text)["connect"] == {"reader": True}
-    assert _run("--reader", "on").output.strip() == "connect.reader is already on."
+    assert "connect.reader is on already" in _run("--reader", "on").output
     assert _run("--reader", "off").exit_code == 0
     assert "connect" not in yaml.safe_load((project / "phlo.yaml").read_text())
     assert applied == [{"reader": True}, {}]
@@ -540,7 +540,7 @@ def test_catalog_on_and_off_record_the_setting_and_apply_it(
     assert "read-only catalogue" in result.output
     assert yaml.safe_load((project / "phlo.yaml").read_text())["connect"] == {"catalog": True}
     # Already on: phlo.yaml stays, but a stack that lacks the catalogue gets it.
-    assert "connect.catalog is already on." in _run("--catalog", "on").output
+    assert "connect.catalog is on already" in _run("--catalog", "on").output
     assert _run("--catalog", "off").exit_code == 0
     assert "connect" not in yaml.safe_load((project / "phlo.yaml").read_text())
     assert applied == [({"catalog": True}, True), ({"catalog": True}, True), ({}, False)]

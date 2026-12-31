@@ -1,11 +1,11 @@
 /** Places for alerts as the API lists them, one of them from a package that does not exist. */
-import type { AlertField, AlertPlace } from '@/lib/data/api/host'
+import type { AlertPlace, AskedField } from '@/lib/data/api/host'
 
 const field = (
   name: string,
   label: string,
-  more: Partial<AlertField> = {},
-): AlertField => ({
+  more: Partial<AskedField> = {},
+): AskedField => ({
   name,
   label,
   kind: 'text',

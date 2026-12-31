@@ -98,7 +98,7 @@ def test_init_describes_every_stack(tmp_path: Path) -> None:
     for stack in STACKS.values():
         assert f"{stack.name}: {stack.description}" in listed
     _, _, output = _init(tmp_path / "proj", "--stack", "pond")
-    assert f"Stack: pond. {STACKS['pond'].description}" in output
+    assert f"pond: {STACKS['pond'].description}" in output
 
 
 def test_each_stack_has_an_extra_and_defaults_is_a_lake_on_dagster() -> None:
@@ -168,7 +168,7 @@ def test_write_audit_publish_can_be_chosen(tmp_path: Path, orchestrator: str) ->
     options = ("--wap", "--orchestrator", orchestrator, "--template", "csv-batch")
     _, config, output = _init(tmp_path / "proj", "--stack", "lake", *options)
     assert ProjectConfig.model_validate(config).wap.enabled
-    assert "Write-audit-publish is on" in output
+    assert "goes live when its checks pass" in output
 
 
 @pytest.mark.parametrize(("answer", "chosen"), [("y\n", True), ("n\n", False), ("\n", False)])

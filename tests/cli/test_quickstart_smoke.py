@@ -146,8 +146,8 @@ def test_documented_quickstart_bootstrap_path_reaches_services_start(
     start_result = runner.invoke(start_module.start_cmd, [])
     assert start_result.exit_code == 0, start_result.output
     assert docker_calls == [["docker", "compose", "up", "-d"]]
-    assert "The project's services started." in start_result.output
-    assert "Services running: postgres" in start_result.output
+    assert "✓ The project's services are running" in start_result.output
+    assert "  Services   postgres" in start_result.output
 
     artifact_dir = os.environ.get("PHLO_QUICKSTART_SMOKE_ARTIFACT_DIR")
     if artifact_dir:

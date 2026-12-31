@@ -66,7 +66,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      # Starts the repair.
+      actions: write
       issues: write
+      # Sees whether a repair is open already.
+      pull-requests: read
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -76,3 +80,19 @@ jobs:
           title: "ci: the release pull request cannot be updated"
           outcome: ${{ needs.release-pr.result == 'success' && 'green' || 'red' }}
           github-token: ${{ github.token }}
+      # An issue alone was closed or overlooked while the rebuild stayed broken.
+      - name: See whether a repair is open already
+        id: repair
+        if: needs.release-pr.result == 'failure'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/main_checks.py repair --workflow release.yml >> "$GITHUB_OUTPUT"
+      - name: Ask the agent for a repair
+        if: steps.repair.outputs.repair == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh workflow run agent-maintenance.yml --repo "$GITHUB_REPOSITORY" --ref main
+          --field scope=repair --field run="$GITHUB_RUN_ID"

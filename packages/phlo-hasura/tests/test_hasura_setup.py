@@ -99,7 +99,7 @@ def test_track_names_every_table_of_the_published_schema(server: Hasura) -> None
     result = run("track")
 
     assert result.exit_code == 0, result.output
-    assert "Tracked 2/2 tables" in result.output
+    assert "Tracked 2 tables of marts" in result.output
     assert [(call["schema"], call["name"]) for call in server.sent("pg_track_table")] == [
         ("marts", "customers"),
         ("marts", "orders"),
@@ -159,10 +159,10 @@ def test_every_reader_role_may_read_and_only_read(server: Hasura) -> None:
 @pytest.mark.parametrize(
     ("command", "refused", "said"),
     [
-        ("track", "pg_track_table", "2 of 2 tables could not be configured"),
-        ("relationships", "pg_create_object_relationship", "1 of 1 relationships could not"),
-        ("permissions", "pg_create_select_permission", "4 of 4 permissions could not"),
-        ("auto-setup", "pg_create_object_relationship", "1 of 1 relationships could not"),
+        ("track", "pg_track_table", "Hasura refused 2 of 2 tables"),
+        ("relationships", "pg_create_object_relationship", "Hasura refused 1 of 1 relationship"),
+        ("permissions", "pg_create_select_permission", "Hasura refused 4 of 4 permissions"),
+        ("auto-setup", "pg_create_object_relationship", "Hasura refused 1 of 7 items"),
     ],
 )
 @pytest.mark.parametrize("options", [(), ("--verbose",)])
@@ -189,9 +189,7 @@ def test_auto_setup_does_all_three_steps(server: Hasura) -> None:
     result = run("auto-setup")
 
     assert result.exit_code == 0, result.output
-    assert "Tables: 2/2 configured in marts" in result.output
-    assert "Relationships: 1/1 configured in marts" in result.output
-    assert "Permissions: 4/4 configured in marts" in result.output
+    assert "Set up 7 items of marts" in result.output
 
 
 def test_auto_setup_names_what_failed(server: Hasura) -> None:
@@ -233,7 +231,7 @@ def test_status_lists_tables_by_schema(server: Hasura) -> None:
     assert data(run("status", "--json")) == {
         "tracked": {"marts": ["customers", "orders"], "public": ["people"]}
     }
-    assert "marts: 2 tables\n    - customers\n    - orders" in run("status").output
+    assert "customers  marts\norders     marts\n" in run("status").output
 
 
 def test_the_file_replaces_a_permission_that_is_there(server: Hasura, tmp_path: Path) -> None:
@@ -257,7 +255,7 @@ tables:
     first = run("sync-permissions", "--config", str(config))
     second = run("sync-permissions", "--config", str(config), "--json")
 
-    assert "Set 4/4 permissions" in first.output
+    assert "Set 4 permissions" in first.output
     assert data(second)["failed"] == []
     assert server.sent("pg_drop_select_permission") == [
         {"table": {"schema": "marts", "name": "orders"}, "role": "analyst"}

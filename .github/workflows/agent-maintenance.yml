@@ -2,7 +2,8 @@ name: Agent maintenance
 
 # Weekly repository maintenance: dependency advisories first, then upstream
 # compatibility and repository health. When the slow checks break on main,
-# optional-checks.yml starts it too, to repair what broke. The agent (opencode with
+# optional-checks.yml starts it too, to repair what broke, and so does release.yml when
+# the release pull request cannot be rebuilt. The agent (opencode with
 # .github/agent/maintenance.json) works in a checkout without credentials and
 # writes .artifacts/agent/result.json. Its job holds no write permission; a
 # separate publish job turns the result and the patch of its changes into at
@@ -23,7 +24,7 @@ on:
         options: [all, security, repair]
         default: all
       run:
-        description: For a repair, the ID of the red run of Optional checks on main
+        description: For a repair, the ID of the red run on main of Optional checks or Release PR
         type: string
 
 permissions:
@@ -110,7 +111,7 @@ jobs:
         run: |
           mkdir -p .artifacts/agent
           if [ "$SCOPE" = repair ]; then
-            prompt="The slow checks failed on main. Load the phlo-repair-main skill and follow it. The evidence is in .artifacts/agent/context.md."
+            prompt="Something that runs on main after merging failed. Load the phlo-repair-main skill and follow it. The evidence is in .artifacts/agent/context.md."
           else
             prompt="This is the scheduled phlo maintenance run, scope: ${SCOPE}. Load the phlo-upstream-sync skill and follow it. If the scope is all and that pass delivers nothing, load phlo-repo-health and follow it. Finish by writing .artifacts/agent/result.json as phlo-upstream-sync describes."
           fi

@@ -5,12 +5,14 @@ mutation-gated, stops the containers unless --keep-running is given, regenerates
 compose, and rewrites phlo.yaml service config.
 """
 
+import contextlib
 import copy
 from collections.abc import Mapping
 from pathlib import Path
 
 import click
 
+from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.services import package_tools, processes
 from phlo.cli.commands.services.change_plan import (
@@ -27,6 +29,7 @@ from phlo.cli.commands.services.running import (
     restart_services,
     running_services,
 )
+from phlo.cli.commands.services.tool_use import titles_of
 from phlo.cli.commands.services.utils import (
     PHLO_CONFIG_FILE,
     _regenerate_compose,
@@ -87,9 +90,9 @@ def remove_cmd(
         if check_only:
             _say(package_tools.check_remove(tools[0]), output_json)
             return
-        with progress_on_stderr(output_json):
+        with progress_on_stderr(output_json), _removing(service_name):
             removed = package_tools.remove(tools[0], yes=yes, restart=not keep_running)
-        report(f"Removed {', '.join(removed)}.", output_json=output_json, removed=removed)
+        _report_removed(service_name, removed, output_json=output_json, removed=removed)
         return
     if runs_without_containers(Path.cwd()):
         from phlo.cli.commands.services import containerless
@@ -97,9 +100,9 @@ def remove_cmd(
         if check_only:
             _say(containerless.check_remove(service_name), output_json)
             return
-        with progress_on_stderr(output_json):
+        with progress_on_stderr(output_json), _removing(service_name):
             removed = containerless.remove(service_name, keep_running=keep_running, yes=yes)
-        report(f"Removed {', '.join(removed)}.", output_json=output_json, removed=removed)
+        _report_removed(service_name, removed, output_json=output_json, removed=removed)
         return
     phlo_dir = get_phlo_dir()
     logger.info("services_remove_requested", service_name=service_name, keep_running=keep_running)
@@ -159,10 +162,11 @@ def remove_cmd(
         return
     stops = [part.name for part in change.stops]
     stopping = "" if keep_running or not stops else f" and stops {', '.join(stops)}"
-    click.echo(
-        f"This removes {', '.join(leaving)} from phlo.yaml{stopping}. Data volumes are kept.",
-        err=True,
-    )
+    if not yes:
+        show.line(
+            f"This removes {show.names(leaving)} from phlo.yaml{stopping}. Data volumes are kept.",
+            err=True,
+        )
     confirm_action(
         "Remove these services?" if len(leaving) > 1 else f"Remove {service_name}?",
         yes=yes,
@@ -171,7 +175,7 @@ def remove_cmd(
 
     stop_if_edited(Path.cwd(), change.settings)
     stopped = False
-    with progress_on_stderr(output_json):
+    with progress_on_stderr(output_json), _removing(service_name):
         if not keep_running:
             steps.step("Stop the services")
             # While the Compose file still knows them. Also those that have stopped already,
@@ -187,11 +191,24 @@ def remove_cmd(
             steps.step("Give the others their new settings")
             restart_services(phlo_dir, project_name, [part.name for part in change.restarts])
     logger.info("services_remove_completed", service_name=service_name)
+    _report_removed(
+        service_name, leaving, output_json=output_json, removed=leaving, stopped=stopped
+    )
+
+
+def _removing(name: str) -> contextlib.AbstractContextManager[show.Work]:
+    return show.working(f"Removing {show.names(titles_of([name]))}")
+
+
+def _report_removed(asked: str, names: list[str], *, output_json: bool, **data: object) -> None:
+    tool = package_tools.named(names)
+    asked_first = sorted(names, key=lambda name: name != asked)
     report(
-        f"Removed {', '.join(leaving)} from phlo.yaml.",
+        f"Removed {show.names(titles_of(asked_first))}",
         output_json=output_json,
-        removed=leaving,
-        stopped=stopped,
+        facts={"Data": None if tool else "kept"},
+        next=[(f"phlo services add {asked}", "put it back")],
+        **data,
     )
 
 
@@ -211,8 +228,6 @@ def _named(name: str, services: Mapping[str, ServiceDefinition]) -> list[str]:
 
 def _stop(phlo_dir: Path, project_name: str, services: list[str], leaving: list[str]) -> bool:
     """Stop the running ``services`` and take the containers of all that leave away."""
-    if services:
-        click.echo(f"Stopping {', '.join(services)}...", err=True)
     try:
         with Asked("stop", services):
             stopped = remove_containers(phlo_dir, project_name, leaving)
@@ -220,7 +235,7 @@ def _stop(phlo_dir: Path, project_name: str, services: list[str], leaving: list[
         logger.warning("services_remove_stop_exception", services=services, exc_info=True)
         stopped = False
     if not stopped:
-        click.echo(f"Warning: Could not stop {', '.join(services or leaving)}.", err=True)
+        show.warning(f"Could not stop {', '.join(services or leaving)}.")
     return stopped
 
 
@@ -228,7 +243,6 @@ def _stop_processes(leaving: set[str]) -> None:
     """Stop those of them that run beside the containers."""
     root = Path.cwd()
     if up := sorted(leaving.intersection(processes.running(root))):
-        click.echo(f"Stopping {', '.join(up)}...", err=True)
         processes.stop(up)
     forget_stopped(root, leaving)
 
@@ -259,17 +273,19 @@ def _forget(
     output_json: bool,
 ) -> None:
     """Take a service that no package provides out of the project, after asking."""
-    click.echo(
-        f"This removes {service_name} from phlo.yaml; no installed package provides it any more.",
-        err=True,
-    )
+    if not yes:
+        show.line(
+            f"This removes {service_name} from phlo.yaml; no installed package provides it "
+            "any more.",
+            err=True,
+        )
     confirm_action(f"Remove {service_name}?", yes=yes, abort=True)
     with progress_on_stderr(output_json):
         write_project_document(Path.cwd(), changed)
         _regenerate_compose(discovery, changed, phlo_dir)
     logger.info("services_remove_uninstalled_service", service_name=service_name)
     report(
-        f"Removed {service_name} from phlo.yaml.",
+        f"Removed {service_name} from phlo.yaml",
         output_json=output_json,
         removed=[service_name],
         uninstalled=True,

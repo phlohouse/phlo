@@ -236,7 +236,7 @@ def test_preflight_passes_a_production_stack_with_hardening_off(
     monkeypatch.chdir(tmp_path)
     result = CliRunner().invoke(preflight_module.preflight_cmd, ["--production"])
     assert result.exit_code == 0, result.output
-    assert "Production readiness: PASS" in result.output
-    assert "[         off] audit.key_backend" in result.output
-    assert "[     warning] tls.external_endpoint" in result.output
+    assert "Production readiness  passed" in result.output
+    assert "  · audit.key_backend" in result.output
+    assert "  ! tls.external_endpoint" in result.output
     assert "hardening this project has not turned on" in result.output
