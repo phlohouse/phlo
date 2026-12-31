@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# Installs phlo: curl -fsSL ADDRESS/install | bash
+#
+# Puts one small program into ~/.phlo/bin, which downloads Python, phlo and all it needs into
+# ~/.local/share/phlo, and adds ~/.phlo/bin to the PATH of your shell.
+set -euo pipefail
+
+# Has a folder for each version and one called latest, with phlo-linux-x86_64 and phlo-macos-arm64.
+address=${PHLO_INSTALL_ADDRESS:-@ADDRESS@}
+
+dim='\033[0;2m' red='\033[0;31m' orange='\033[38;5;214m' plain='\033[0m'
+[ -t 1 ] || dim='' red='' orange='' plain=''
+
+say() { printf '%b\n' "$*"; }
+stop() {
+    say "${red}$*${plain}" >&2
+    exit 1
+}
+
+usage() {
+    cat <<EOF
+Install phlo
+
+Usage: install [options]
+
+Options:
+    -v, --version VERSION  Install this version, such as 0.21.0, and not the latest
+    -b, --binary PATH      Install this program instead of downloading one
+        --no-modify-path   Leave the settings of your shell alone
+    -h, --help             Show this
+EOF
+}
+
+# Which program this machine needs.
+target() {
+    local system machine libc
+    system=$(uname -s) machine=$(uname -m)
+    # A shell that runs under Rosetta says x86_64 on a Mac with Apple silicon.
+    if [ "$system" = Darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
+        machine=arm64
+    fi
+    libc=$(ldd --version 2>&1 || true)
+    if [ "$system" = Linux ] && [[ $libc == *musl* ]]; then
+        stop "phlo needs a Linux with glibc, and this one has musl."
+    fi
+    case "$system-$machine" in
+        Linux-x86_64) echo linux-x86_64 ;;
+        Darwin-arm64) echo macos-arm64 ;;
+        *) stop "There is no phlo for $system on $machine yet, only for Linux on x86_64 and for Macs with Apple silicon." ;;
+    esac
+}
+
+# Adds the folder to the PATH of new shells, in the file that this person's shell reads.
+add_to_path() {
+    local folder=$1 file line
+    # What is written has $HOME in it, so that it is still right in a copy for another machine.
+    # shellcheck disable=SC2016
+    line='export PATH="$HOME/.phlo/bin:$PATH"'
+    case "$(basename "${SHELL:-sh}")" in
+        zsh) file=${ZDOTDIR:-$HOME}/.zshrc ;;
+        bash)
+            file=$HOME/.bashrc
+            # Terminals on a Mac start bash as a login shell, which does not read .bashrc.
+            if [ "$(uname -s)" = Darwin ]; then file=$HOME/.bash_profile; fi
+            ;;
+        fish)
+            file=${XDG_CONFIG_HOME:-$HOME/.config}/fish/config.fish
+            # shellcheck disable=SC2016
+            line='fish_add_path --move "$HOME/.phlo/bin"'
+            ;;
+        *) file=$HOME/.profile ;;
+    esac
+    if [ -f "$file" ] && grep -Fxq "$line" "$file"; then return; fi
+    if ! { mkdir -p "$(dirname "$file")" && printf '\n# phlo\n%s\n' "$line" >>"$file"; } 2>/dev/null; then
+        say "Could not write to $file. Add this line to it yourself:\n\n  $line\n"
+        return
+    fi
+    say "${dim}Added ${plain}$folder${dim} to your PATH in ${plain}$file"
+}
+
+main() {
+    local binary='' version=latest modify_path=true
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -h | --help)
+                usage
+                exit 0
+                ;;
+            -v | --version)
+                version=${2:-}
+                [[ $version =~ ^[0-9][0-9A-Za-z.-]*$ ]] || stop "--version needs a version such as 0.21.0"
+                shift
+                ;;
+            -b | --binary)
+                binary=${2:-}
+                [ -f "$binary" ] || stop "--binary needs the path of a phlo program"
+                shift
+                ;;
+            --no-modify-path) modify_path=false ;;
+            *) stop "Unknown option $1. See --help." ;;
+        esac
+        shift
+    done
+
+    local folder=$HOME/.phlo/bin before target
+    before=$(command -v phlo || true)
+    target=$(target)
+    mkdir -p "$folder"
+    # Next to where it goes, so that a phlo that is running now is replaced in one step.
+    fresh=$folder/.phlo.$$
+    trap 'rm -f "$fresh"' EXIT
+    say "\n${dim}Installing ${plain}phlo\n"
+    if [ -n "$binary" ]; then
+        cp "$binary" "$fresh"
+    else
+        curl -fsSL --retry 3 "$address/$version/phlo-$target" -o "$fresh" || stop "Could not download $address/$version/phlo-$target"
+    fi
+    chmod 755 "$fresh"
+    # Downloads and unpacks the rest. In a project this would run the project's own phlo, so not
+    # here, and this script may be coming in on standard input.
+    (cd / && "$fresh" --version </dev/null >/dev/null) || stop "phlo could not be set up."
+    mv -f "$fresh" "$folder/phlo"
+
+    say ""
+    local reload=''
+    if [ "$before" != "$folder/phlo" ]; then
+        if [ "$modify_path" = false ]; then
+            say "phlo is in ${folder}. Put that folder first on your PATH to use it."
+        else
+            add_to_path "$folder"
+            if [ -n "$before" ]; then
+                say "${dim}You also have a phlo in ${plain}$before${dim}. It is still there, and terminals that are open now keep using it until you run ${plain}exec \$SHELL${dim} in them.${plain}"
+            fi
+            reload="  exec \$SHELL                              ${dim}# or open a new terminal${plain}\n"
+        fi
+    fi
+    say "
+${orange}       _     _
+ _ __ | |__ | | ___
+| '_ \\\\| '_ \\\\| |/ _ \\\\
+| |_) | | | | | (_) |
+| .__/|_| |_|_|\\\\___/
+|_|${plain}
+
+${dim}phlo is ready. To start with an example shop:${plain}
+
+$reload  phlo init shop --template online-shop
+  cd shop
+  phlo services add observatory          ${dim}# prints the address to open${plain}
+"
+}
+
+# On the last line, so that nothing runs when only half of this script arrived.
+main "$@"
