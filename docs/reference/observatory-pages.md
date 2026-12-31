@@ -133,7 +133,7 @@ Start something that takes a while, and a bar at the bottom of every page says h
 
 ## On every page
 
-- **Ask Flo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-flo.md). It can also [have the whole page](../guides/ask-flo.md#give-the-chat-the-whole-page).
+- **Ask Flo**, or `Ctrl+J` (`⌘J` on a Mac), opens a chat that can look things up in your lakehouse. It shows once you [choose a model](../guides/ask-flo.md). It stays open when you refresh the page. **Flo** in the menu gives it [the whole page](../guides/ask-flo.md#give-the-chat-the-whole-page).
 - `Ctrl+K` (`⌘K` on a Mac) goes to a table, a page or an action.
 - Your name, at the bottom of the menu, has your role. If you have several, [work in one of them](auth-and-access.md#work-in-one-role) there.
 - **Drag the line** beside the menu, Flo, a list or a side panel to give it more or less room, or the line above the terminal. Double-click it for the usual size. With the keyboard, go to the line with `Tab`, move it with the arrow keys or all the way with `Home` and `End`, and press `Enter` for the usual size. Each page keeps its own sizes, in your browser.

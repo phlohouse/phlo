@@ -29,6 +29,7 @@ import {
   getChat,
   getChats,
 } from '@/lib/data/api/assistant'
+import { keepChat, keptChat } from '@/lib/kept-chat'
 import { markNames } from '@/lib/table-links'
 import { dayAndClock, moment, useTimeZone } from '@/lib/time'
 import { useAsk } from '@/lib/use-ask'
@@ -133,10 +134,9 @@ function usePageAbout(): { about: AskAbout; name: string } | null {
 /** Lines of text get hard to read when they are as wide as the whole page. */
 const column = (full: boolean) => full && 'mx-auto w-full max-w-3xl'
 
-/** The chat beside a page, or as the page itself. It is the same one, so it goes on in both. */
-export function ChatPanel() {
-  const { env, state, shows, open, setOpen, full, leave } = useAssistant()
-  const close = () => (full ? leave(false) : setOpen(false))
+/** Opens and closes the chat with ⌘J or Ctrl+J. */
+function useChatKey() {
+  const { shows, open, setOpen, full, leave } = useAssistant()
   React.useEffect(() => {
     if (!shows) return
     const onKey = (event: KeyboardEvent) => {
@@ -153,8 +153,15 @@ export function ChatPanel() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [shows, open, setOpen, full, leave])
+}
+
+/** The chat beside a page, or as the page itself. It is the same one, so it goes on in both. */
+export function ChatPanel() {
+  const { env, state, shows, open, setOpen, full, leave } = useAssistant()
+  const close = () => (full ? leave(false) : setOpen(false))
+  useChatKey()
   // It stays in place while it is closed, so that the chat goes on where it was.
-  return shows ? (
+  return shows || open ? (
     <section
       aria-label="Ask Flo"
       {...(full ? { role: 'main', id: 'main-content', tabIndex: -1 } : {})}
@@ -179,9 +186,7 @@ export function ChatPanel() {
       ) : (
         <>
           <Top onClose={close} />
-          <div className={cn(column(full))}>
-            <NobodyAnswers env={env} why={state?.chat?.why ?? null} />
-          </div>
+          <NoChatYet env={env} />
         </>
       )}
       {full ? <WorkBar env={env} /> : null}
@@ -200,6 +205,23 @@ function Edge({ env, full }: { env: Env; full: boolean }) {
       sizes="from-left-edge"
       className="lg:block min-[87.5rem]:-left-[9px]"
     />
+  )
+}
+
+/** What is there in place of a chat. */
+function NoChatYet({ env }: { env: Env }) {
+  const { state, error, full } = useAssistant()
+  return (
+    <div className={cn(column(full))}>
+      {state ? (
+        <NobodyAnswers env={env} why={state.chat?.why ?? null} />
+      ) : (
+        // It was open when the page was loaded again, so it keeps its place until phlo answers.
+        <Said className="p-3" tone={error ? 'bad' : undefined}>
+          {error ?? 'Opening the chat…'}
+        </Said>
+      )}
+    </div>
   )
 }
 
@@ -298,14 +320,16 @@ function Top({
 
 /**
  * Keeps the chat that is open in the address of its own page, so that loading the page again,
- * a bookmark or the Back button brings it back. Gives why a chat from there did not open.
+ * a bookmark or the Back button brings it back. Beside another page this browser tab keeps it.
+ * Gives why a chat from there did not open.
  */
-function useChatInAddress(
+function useChatKept(
   env: Env,
+  open: boolean,
   chat: string | undefined,
   show: (id: string) => Promise<void>,
 ) {
-  const { full } = useAssistant()
+  const { full, owner } = useAssistant()
   const navigate = useNavigate()
   const address = useRouterState({
     select: (state) => {
@@ -315,28 +339,43 @@ function useChatInAddress(
     },
   })
   const seen = React.useRef<string | undefined>(undefined)
+  const first = React.useRef(true)
   const [opening, setOpening] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const shows = React.useRef(show)
   shows.current = show
   React.useEffect(() => {
+    // Nobody sees a closed chat, so what this tab had is read once it opens.
+    if (!open) return
+    const kept = first.current ? keptChat(owner).chat : undefined
+    first.current = false
     const moved = seen.current !== address
     seen.current = address
-    if (!full) return
-    if (moved && address && address !== chat) {
+    const wanted = moved && address ? address : kept
+    if (wanted && wanted !== chat) {
       setError(null)
-      setOpening(address)
+      setOpening(wanted)
       void shows
-        .current(address)
+        .current(wanted)
         .catch((reason: unknown) => setError(errorWords(reason)))
-        .finally(() => setOpening((now) => (now === address ? null : now)))
-    } else if (!opening && address !== chat)
+        .finally(() => setOpening((now) => (now === wanted ? null : now)))
+    } else if (full && !opening && address !== chat)
       void navigate({ to: '/ask', search: { env, chat }, replace: true })
-  }, [full, address, chat, opening, env, navigate])
+  }, [open, full, address, chat, opening, env, owner, navigate])
   React.useEffect(() => {
-    if (chat) setError(null)
-  }, [chat])
-  return { opening: opening !== null, error }
+    if (!chat) return
+    setError(null)
+    keepChat(owner, { chat })
+  }, [chat, owner])
+  return {
+    opening: opening !== null,
+    error,
+    /** A new chat begins, so the page goes on with none when it is loaded again. */
+    letGo: () => {
+      setError(null)
+      keepChat(owner, { chat: undefined })
+    },
+  }
 }
 
 function Chat({
@@ -369,6 +408,7 @@ function Chat({
 
   const start = () => {
     wanted.current = null
+    letGo()
     asking.stop()
     setBefore([])
     setSent(null)
@@ -465,7 +505,7 @@ function Chat({
     setBefore(found.items.slice(0, -1))
     void answer(() => Promise.resolve(last))
   }
-  const { opening, error } = useChatInAddress(env, chat, show)
+  const { opening, error, letGo } = useChatKept(env, open, chat, show)
   const { full } = useAssistant()
   // A page has room for them beside the chat, and a small screen opens them instead of it.
   const beside = !useNarrow() && full
@@ -518,7 +558,7 @@ function Chat({
         <div className="flex min-w-0 flex-1 flex-col">
           {error ? (
             <Notice tone="warn" strip>
-              The chat in this address did not open: {error}
+              The chat from before did not open: {error}
             </Notice>
           ) : null}
           {listing ? (
@@ -920,11 +960,12 @@ function Composer({
   const [left, setLeft] = React.useState<string | null>(null)
   const taken = page && left !== page.name ? page : null
   const field = React.useRef<HTMLTextAreaElement>(null)
-  const wasFull = React.useRef(full)
+  const was = React.useRef<{ full: boolean } | null>(null)
   React.useEffect(() => {
-    // Whoever goes on from its page to another one is busy there.
-    const goesOn = wasFull.current && !full
-    wasFull.current = full
+    // Whoever goes on from its page to another one is busy there, and so is whoever loads a
+    // page again with the chat beside it.
+    const goesOn = !full && (was.current ? was.current.full : open)
+    was.current = { full }
     if (open && !goesOn) field.current?.focus()
   }, [open, full])
   const send = () => {
@@ -1124,7 +1165,31 @@ export function AskButton() {
   ) : null
 }
 
-/** The same on a phone, where the menu is at the bottom. */
+/** The way to Flo as a whole page, for the menu. It shows once Flo is on. */
+export function FloLink({
+  env,
+  className,
+}: {
+  env: Env
+  className: (here: boolean) => string
+}) {
+  const { shows, full } = useAssistant()
+  return shows ? (
+    <li>
+      <Link
+        to="/ask"
+        search={{ env }}
+        aria-current={full ? 'page' : undefined}
+        className={className(full)}
+      >
+        <SparklesIcon className="size-4 shrink-0" strokeWidth={1.7} />
+        Flo
+      </Link>
+    </li>
+  ) : null
+}
+
+/** Opens the chat on a phone, where the menu is at the bottom. */
 export function AskIconButton() {
   const { shows, setOpen } = useAssistant()
   return shows ? (

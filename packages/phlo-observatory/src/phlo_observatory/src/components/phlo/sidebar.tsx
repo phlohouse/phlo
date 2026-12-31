@@ -1,4 +1,5 @@
 /** The menu: five areas, with the pages of the one you are in. */
+import * as React from 'react'
 import { Link, getRouteApi, useRouterState } from '@tanstack/react-router'
 import {
   CheckIcon,
@@ -11,7 +12,7 @@ import {
   WorkflowIcon,
 } from 'lucide-react'
 import { JobName } from '@/components/jobs/job-name'
-import { AskButton } from '@/components/ask/chat'
+import { AskButton, FloLink } from '@/components/ask/chat'
 import { NotificationsButton } from '@/components/notifications/inbox'
 import {
   DropdownMenu,
@@ -35,7 +36,6 @@ import { ObservatoryRole } from './role-picker'
 import { Dot } from './status'
 import { ThemeSwitch } from './theme-switch'
 import { ToolLinks } from './tool-links'
-import type * as React from 'react'
 import type { NavArea, NavAreaId, NavPage } from './nav-items'
 import type { RolesOfSomeone } from './role-picker'
 import type { Recent } from '@/lib/recent'
@@ -404,13 +404,20 @@ export function Sidebar({
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
           {menu.map((area) => (
-            <Area
-              key={area.id}
-              area={area}
-              env={env}
-              current={current}
-              badges={badges[area.id]}
-            />
+            <React.Fragment key={area.id}>
+              <Area
+                area={area}
+                env={env}
+                current={current}
+                badges={badges[area.id]}
+              />
+              {area.id === 'home' ? (
+                <FloLink
+                  env={env}
+                  className={(here) => cn(rowCls, here && onCls)}
+                />
+              ) : null}
+            </React.Fragment>
           ))}
         </ul>
         <ToolLinks env={env} tools={tools} className={subCls} />
