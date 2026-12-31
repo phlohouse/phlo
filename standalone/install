@@ -123,7 +123,7 @@ main() {
         else
             add_to_path "$folder"
             if [ -n "$before" ]; then
-                say "${dim}You also have a phlo in ${plain}$before${dim}. It is still there, but ${plain}phlo${dim} now means the new one.${plain}"
+                say "${dim}You also have a phlo in ${plain}$before${dim}. It is still there, and terminals that are open now keep using it until you run ${plain}exec \$SHELL${dim} in them.${plain}"
             fi
             reload="  exec \$SHELL                              ${dim}# or open a new terminal${plain}\n"
         fi
