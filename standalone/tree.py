@@ -245,6 +245,9 @@ def main(project: Path, target: Target, out: Path) -> None:
         name = f"cpython-{version}-{target.python}"
         uv("python", "install", "--quiet", "--no-bin", "--install-dir", folder, name)
         shutil.copytree(Path(folder) / name, out / "python", symlinks=True)
+        # uv writes the folder that it installed into in here, which is another one each time.
+        for path in (out / "python").glob("lib/python3.*/_sysconfigdata_*.py"):
+            path.write_text(path.read_text().replace(str(Path(folder) / name), "/install"))
     drop(out / "python", PYTHON_UNUSED)
     for path in (out / "python/bin").iterdir():
         if not re.fullmatch(r"python3?(\.\d+)?", path.name):

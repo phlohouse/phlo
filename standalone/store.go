@@ -22,6 +22,8 @@ const (
 	projects = "projects.txt"
 )
 
+var errIncomplete = errors.New("this program is not complete, so download it again")
+
 // source says where the packed files are: at the end of this program, or at an address.
 type source struct {
 	program      string
@@ -46,11 +48,11 @@ func sourceOf(program string) (*source, error) {
 	}
 	n := len(tail)
 	if n < 16 || string(tail[n-8:]) != remoteMagic {
-		return nil, errors.New("this program was built without its packed files")
+		return nil, errIncomplete
 	}
 	size := binary.LittleEndian.Uint64(tail[n-16:])
 	if size > largestList {
-		return nil, errors.New("this program is damaged")
+		return nil, errIncomplete
 	}
 	all, _, err := ending(program, int(size)+16)
 	if err != nil {
@@ -58,11 +60,11 @@ func sourceOf(program string) (*source, error) {
 	}
 	f := strings.Split(strings.TrimSpace(string(all[:len(all)-16])), "\n")
 	if len(f) != 5 {
-		return nil, errors.New("this program is damaged")
+		return nil, errIncomplete
 	}
 	length, err := strconv.Atoi(f[3])
 	if err != nil {
-		return nil, errors.New("this program is damaged")
+		return nil, errIncomplete
 	}
 	return &source{program: program, small: true, url: f[0], sha: f[1], id: f[2], size: length, newest: f[4]}, nil
 }
