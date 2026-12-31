@@ -4,7 +4,8 @@ import { isStanding } from '@/lib/reasons'
 import { runningShort } from '@/lib/system-health'
 import { troubled, updateWords } from '@/lib/upkeep'
 import { counted, listed, number } from '@/lib/words'
-import type { NavBadge, NavBadges } from './sidebar'
+import type { MenuBadge, MenuBadges } from '@/lib/navigation'
+import type { NavAreaId } from './nav-items'
 import type { Activity } from '@/lib/data/api/activity'
 import type { ObservatoryServiceList } from '@/lib/data/api/client'
 import type { HostHealth } from '@/lib/data/api/host'
@@ -26,13 +27,13 @@ export function navBadges(
   /** How many things that agents asked for wait for a person. */
   asked: number,
   upkeep: Upkeep | null = null,
-): NavBadges {
+): MenuBadges<NavAreaId> {
   const failing = activity ? standingReasons(activity).length : 0
   const running = activity?.runs.running ?? 0
   const down = services ? servicesDown(services).length : 0
   const short = health ? runningShort(health) : []
   const failed = upkeep ? troubled(upkeep) : []
-  const badges: Record<'home' | 'runs' | 'lakehouse', Array<NavBadge>> = {
+  const badges: Record<'home' | 'runs' | 'lakehouse', Array<MenuBadge>> = {
     home: [
       {
         count: asked,
@@ -82,7 +83,7 @@ export function navBadges(
       },
     ],
   }
-  const needed = (all: Array<NavBadge>) => all.filter(({ count }) => count > 0)
+  const needed = (all: Array<MenuBadge>) => all.filter(({ count }) => count > 0)
   return {
     home: needed(badges.home),
     runs: needed(badges.runs),

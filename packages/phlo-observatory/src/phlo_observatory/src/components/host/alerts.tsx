@@ -16,7 +16,7 @@ import type { HostChange } from '@/components/host/change-dialog'
 import type { FieldValues } from '@/lib/asked-fields'
 import type { AlertPlace, AlertPlacesLook, Alerts } from '@/lib/data/api/host'
 import type { Env } from '@/lib/data/types'
-import type { Read } from '@/lib/use-read'
+import type { Read } from '@/components/ui/ready'
 
 /** The list behind the bell, which is Observatory's own. */
 const HERE = 'observatory'

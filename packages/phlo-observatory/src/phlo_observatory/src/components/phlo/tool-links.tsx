@@ -2,8 +2,8 @@
 import { Link } from '@tanstack/react-router'
 import { Columns2Icon, ExternalLinkIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Heading } from '@/components/ui/heading'
 import { StateMark } from '@/components/ui/marks'
+import { SidebarSection } from '@/components/ui/sidebar'
 import { usePanes } from '@/lib/panes/context'
 import { shutWords } from '@/lib/web-pages'
 import { cn } from '@/lib/utils'
@@ -26,15 +26,7 @@ export function ToolLinks({
 }) {
   if (!tools.length) return null
   return (
-    <section aria-labelledby="tools-heading">
-      <Heading
-        level={2}
-        size="label"
-        id="tools-heading"
-        className="px-2.5 pb-1"
-      >
-        Open a tool
-      </Heading>
+    <SidebarSection title="Open a tool" data-check="tools">
       <ul className="m-0 list-none p-0">
         {tools.map((tool) => (
           <li key={tool.service} className="group/tool relative">
@@ -51,7 +43,7 @@ export function ToolLinks({
           </li>
         ))}
       </ul>
-    </section>
+    </SidebarSection>
   )
 }
 

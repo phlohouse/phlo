@@ -1,5 +1,5 @@
 /** The answer to a question as bars, the longest first or in the order of time. */
-import { dateWords } from '@/lib/file-tables'
+import { dateWords } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
 export function Bars({

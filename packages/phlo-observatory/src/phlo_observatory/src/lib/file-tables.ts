@@ -1,6 +1,6 @@
 /** Puts what phlo knows about a table made from files into words, and into questions. */
 import { inSql } from './table-facts'
-import { clock } from './time'
+import { clock, dateWords, dayFormat } from './time'
 import { counted, listed, number, sentence, tableName } from './words'
 import type {
   ColumnType,
@@ -49,17 +49,6 @@ export const nameProblem = (name: string) =>
   /^[a-z][a-z0-9_]{0,62}$/.test(name)
     ? null
     : 'Start with a letter. Use small letters, numbers and _ only.'
-
-const dayFormat = (iso: string, options: Intl.DateTimeFormatOptions) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(
-    new Date(`${iso.slice(0, 10)}T00:00:00Z`),
-  )
-
-/** 2 Dec 2026, or the text itself when it is no date. */
-export const dateWords = (value: string) =>
-  /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value))
-    ? dayFormat(value, { day: 'numeric', month: 'short', year: 'numeric' })
-    : value
 
 /** 3 December */
 export const dayAndMonth = (iso: string) =>

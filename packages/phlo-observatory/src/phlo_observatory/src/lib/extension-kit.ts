@@ -5,7 +5,7 @@
  * the same as every other page, and works on the same router. Taking something out of here
  * breaks the pages of installed packages: raise `observatory_min` in theirs then.
  */
-export { PageTitle } from '@/components/activity/panel'
+export { PageTitle } from '@/components/ui/panel'
 export { InOrder, Quiet } from '@/components/file-tables/path'
 export { PickFile, fileProblem } from '@/components/file-tables/pick-file'
 export { useActionPermission } from '@/components/phlo/action-availability'

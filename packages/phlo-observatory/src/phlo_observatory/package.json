@@ -10,8 +10,9 @@
     "postinstall": "node scripts/patch-eslint-minimatch.mjs",
     "test": "node --test scripts/eslint-compat.test.mjs scripts/request-body-limit.test.mjs && node scripts/test.mjs",
     "test:cache": "node --test scripts/cache-headers.test.mjs",
-    "lint": "bun lint --no-script --max-warnings=0 src",
+    "lint": "bun lint --no-script --max-warnings=0 src shared-ui",
     "extensions": "node scripts/extensions.mjs",
+    "shared-ui": "node scripts/shared-ui.mjs",
     "knip": "knip --no-progress",
     "format": "bun fmt --no-script ."
   },

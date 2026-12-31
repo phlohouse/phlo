@@ -1,6 +1,6 @@
 /** Says in words why loads failed. */
 import { missingWords, standingJobs } from '@/lib/reasons'
-import { formatJobLabel } from '@/lib/utils'
+import { formatJobLabel } from '@/lib/job-label'
 import { quotedName } from '@/components/jobs/job-name'
 import { are, counted, listed, tableName, tablesAndFiles } from '@/lib/words'
 import type { FailureReason } from '@/lib/data/api/activity'

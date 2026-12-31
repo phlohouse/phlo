@@ -8,7 +8,9 @@ import {
 } from '@tanstack/react-router'
 import { AssistantProvider, useAssistant } from '@/components/ask/assistant'
 import { ChatPanel } from '@/components/ask/chat'
+import { AppFrame } from '@/components/ui/app-frame'
 import { Fold } from '@/components/ui/fold'
+import { MobileAreaPages, MobileTabBar } from '@/components/ui/mobile-bars'
 import { getEnvironments, getShell, nothingKnown } from '@/lib/data/api/core'
 import { environmentSearchSchema, isAway, query } from '@/lib/data/api/client'
 import { AwayPage, AwayStrip } from '@/components/phlo/away'
@@ -18,12 +20,8 @@ import { InstalledExtensions } from '@/lib/added-pages'
 import { CapabilityPages } from '@/lib/capability-pages'
 import { navAreas } from '@/components/phlo/nav-items'
 import { navBadges } from '@/components/phlo/nav-badges'
-import { Sidebar } from '@/components/phlo/sidebar'
-import {
-  MobileAreaPages,
-  MobileTabBar,
-  MobileTopBar,
-} from '@/components/phlo/mobile-nav'
+import { Sidebar, linkIn, useCurrentPage } from '@/components/phlo/sidebar'
+import { MobileTopBar } from '@/components/phlo/mobile-nav'
 import { CommandPaletteProvider } from '@/components/phlo/command-palette'
 import { WorkBar } from '@/components/work/bar'
 import { TerminalDock } from '@/components/terminal/dock'
@@ -41,7 +39,6 @@ import {
 import { PanesProvider } from '@/components/panes/panes'
 import { PaneStage } from '@/components/panes/stage'
 import { usePane } from '@/lib/panes/context'
-import { cn } from '@/lib/utils'
 import { useWebPages } from '@/lib/web-pages'
 import type { NavArea } from '@/components/phlo/nav-items'
 import type { Known } from '@/lib/data/api/core'
@@ -211,15 +208,14 @@ function Frame({
   const badges = apiUnavailable
     ? {}
     : navBadges(activity, services, health, asked, upkeep)
+  const current = useCurrentPage(menu)
+  const link = linkIn(env)
+  // The chat is then the page.
+  const { full } = useAssistant()
   return (
-    <div className="flex h-dvh overflow-hidden bg-background">
-      <a
-        href="#main-content"
-        className="fixed top-2 left-2 z-[100] -translate-y-16 rounded-md bg-card px-4 py-2 font-medium text-foreground focus:translate-y-0 focus:shadow-dialog focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-      >
-        Skip to main content
-      </a>
-      <div className="hidden lg:flex">
+    <AppFrame
+      covered={full}
+      sidebar={
         <Sidebar
           env={env}
           menu={menu}
@@ -227,44 +223,49 @@ function Frame({
           tools={tools}
           identity={me}
         />
-      </div>
-      <PagePart
-        top={
-          <>
-            <MobileTopBar env={env} identity={me} />
-            <MobileAreaPages env={env} menu={menu} />
-          </>
-        }
-        foot={<WorkBar env={env} />}
-        bottom={<MobileTabBar env={env} menu={menu} badges={badges} />}
-      >
-        {panelErrors.length ? (
-          <Fold
-            title={
-              <>
-                {panelErrors
-                  .map(({ panel }) => `${panel} unavailable`)
-                  .join(' · ')}
-                . Details and retry
-              </>
-            }
-            className="shrink-0 border-b"
-          >
-            <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
-              {panelErrors.map(({ panel, message }) => (
-                <PanelUnavailable key={panel} title={panel} message={message} />
-              ))}
-            </div>
-          </Fold>
-        ) : null}
-        {away ? null : <AwayStrip env={env} />}
-        <PaneStage>
-          <OpenPage />
-        </PaneStage>
-        <TerminalDock env={env} />
-      </PagePart>
-      <ChatPanel />
-    </div>
+      }
+      top={
+        <>
+          <MobileTopBar env={env} identity={me} />
+          <MobileAreaPages menu={menu} current={current} renderLink={link} />
+        </>
+      }
+      foot={<WorkBar env={env} />}
+      bottom={
+        <MobileTabBar
+          menu={menu}
+          current={current}
+          badges={badges}
+          renderLink={link}
+        />
+      }
+      beside={<ChatPanel />}
+    >
+      {panelErrors.length ? (
+        <Fold
+          title={
+            <>
+              {panelErrors
+                .map(({ panel }) => `${panel} unavailable`)
+                .join(' · ')}
+              . Details and retry
+            </>
+          }
+          className="shrink-0 border-b"
+        >
+          <div className="mt-2 grid max-h-[40vh] gap-2 overflow-auto lg:grid-cols-3">
+            {panelErrors.map(({ panel, message }) => (
+              <PanelUnavailable key={panel} title={panel} message={message} />
+            ))}
+          </div>
+        </Fold>
+      ) : null}
+      {away ? null : <AwayStrip env={env} />}
+      <PaneStage>
+        <OpenPage />
+      </PaneStage>
+      <TerminalDock env={env} />
+    </AppFrame>
   )
 }
 
@@ -283,36 +284,5 @@ function OpenPage() {
   const someone = [me.principal_type, me.subject]
   return (
     <Outlet key={JSON.stringify(keepsWork ? someone : [...someone, me.role])} />
-  )
-}
-
-/** The main panel, with the bars that a phone has above and below it. */
-function PagePart({
-  top,
-  foot,
-  bottom,
-  children,
-}: {
-  top: React.ReactNode
-  /** Below whatever page is open. */
-  foot: React.ReactNode
-  bottom: React.ReactNode
-  children: React.ReactNode
-}) {
-  // The chat is then the page. This one stays, so that what runs in its terminals goes on.
-  const { full } = useAssistant()
-  return (
-    <div className={cn('flex min-w-0 flex-1 flex-col', full && 'hidden')}>
-      {top}
-      <main
-        id={full ? undefined : 'main-content'}
-        tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card outline-none lg:my-2 lg:mr-2 lg:rounded-xl lg:border lg:border-border-card"
-      >
-        {children}
-        {full ? null : foot}
-      </main>
-      {bottom}
-    </div>
   )
 }

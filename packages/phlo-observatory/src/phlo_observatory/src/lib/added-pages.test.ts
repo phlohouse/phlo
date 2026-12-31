@@ -1,6 +1,7 @@
 /** Which pages the project's capabilities and the installed packages bring, and where they are. */
 import { describe, expect, it } from 'vitest'
-import { currentPage, navAreas } from '@/components/phlo/nav-items'
+import { navAreas } from '@/components/phlo/nav-items'
+import { currentPage } from '@/lib/navigation'
 import { addedPage, below } from './added-pages'
 import { branchesPage } from './branches-page.fixture'
 import { requirePage } from './capability-pages'

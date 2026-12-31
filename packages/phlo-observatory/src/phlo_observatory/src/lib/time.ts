@@ -108,3 +108,15 @@ export function lasting(since: string, now: string) {
   const hours = Math.round(seconds / 3600)
   return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`
 }
+
+/** A day that has no time, so no time zone changes which one it is. */
+export const dayFormat = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...options }).format(
+    new Date(`${iso.slice(0, 10)}T00:00:00Z`),
+  )
+
+/** 2 Dec 2026, or the text itself when it is no date. */
+export const dateWords = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}/.test(value) && !Number.isNaN(Date.parse(value))
+    ? dayFormat(value, { day: 'numeric', month: 'short', year: 'numeric' })
+    : value

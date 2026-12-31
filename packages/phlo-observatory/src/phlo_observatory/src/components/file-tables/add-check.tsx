@@ -1,7 +1,7 @@
 /** A check someone writes themselves: a column, what must be true of it, and a value. */
 import * as React from 'react'
 import { checkWords } from '@/lib/file-tables'
-import { Panel } from '@/components/activity/panel'
+import { Panel } from '@/components/ui/panel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'

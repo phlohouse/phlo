@@ -48,7 +48,7 @@ import type { Env } from '@/lib/data/types'
 import type { HomeView } from '@/lib/home'
 import type { ServiceNow } from '@/lib/services'
 import type { Short } from '@/lib/system-health'
-import type { Read } from '@/lib/use-read'
+import type { Read } from '@/components/ui/ready'
 
 const shownLoads = 12
 const shownRuns = 12

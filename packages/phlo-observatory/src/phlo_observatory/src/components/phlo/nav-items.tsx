@@ -7,7 +7,7 @@ import {
   WorkflowIcon,
 } from 'lucide-react'
 import { addedPage } from '@/lib/added-pages'
-import type { LucideIcon } from 'lucide-react'
+import type { MenuArea, MenuPage } from '@/lib/navigation'
 import type { CapabilityPage, CapabilityPageName } from '@/lib/capability-pages'
 import type { InstalledExtension } from '@/lib/data/api/extensions'
 import type { WorkspaceFeatures } from '@/lib/data/api/settings'
@@ -45,25 +45,14 @@ type OwnAddress =
   | '/settings/audit-log'
   | '/settings'
 
-export type NavPage<TAddress extends string = string> = {
-  label: string
-  to: TAddress
-  /** Pages that are not in the menu themselves but belong under this one. */
-  covers?: Array<string>
+export type NavPage<TAddress extends string = string> = MenuPage<TAddress> & {
   feature?: keyof WorkspaceFeatures
   /** Only where something installed can fill it. */
   capability?: CapabilityPageName
 }
 
 export type NavAreaId = 'home' | 'data' | 'build' | 'runs' | 'lakehouse'
-export type NavArea = {
-  id: NavAreaId
-  label: string
-  Icon: LucideIcon
-  pages: Array<NavPage>
-  /** Pages that belong to the area, and to none of its pages in the menu. */
-  covers?: string
-}
+export type NavArea = MenuArea<NavAreaId, NavPage>
 type OwnArea = NavArea & { pages: Array<NavPage<OwnAddress>> }
 
 const areas: Array<OwnArea> = [
@@ -183,27 +172,4 @@ export function navAreas(
         .map(({ title, to }): NavPage => ({ label: title, to })),
     ].map(covering),
   }))
-}
-
-const under = (pathname: string, path: string) =>
-  path === '/'
-    ? pathname === '/'
-    : pathname === path || pathname.startsWith(`${path}/`)
-
-/** Where someone is in the menu: the page whose address fits best, and its area. */
-export function currentPage(
-  menu: Array<NavArea>,
-  pathname: string,
-): { area: NavAreaId; page: string } | null {
-  let best: { area: NavAreaId; page: string; fit: number } | null = null
-  for (const area of menu)
-    for (const page of area.pages) {
-      for (const path of [page.to, ...(page.covers ?? [])]) {
-        if (under(pathname, path) && path.length > (best?.fit ?? 0))
-          best = { area: area.id, page: page.to, fit: path.length }
-      }
-    }
-  if (best) return { area: best.area, page: best.page }
-  const around = menu.find(({ covers }) => covers && under(pathname, covers))
-  return around ? { area: around.id, page: '' } : null
 }

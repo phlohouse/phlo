@@ -2,7 +2,7 @@
 import * as React from 'react'
 import { getJobNames } from '@/lib/data/api/jobs'
 import { readAgain, useRead } from '@/lib/use-read'
-import { formatJobLabel } from '@/lib/utils'
+import { formatJobLabel } from '@/lib/job-label'
 import type { Env } from '@/lib/data/types'
 
 export type NameOfJob = (id: string) => string

@@ -12,7 +12,12 @@
     // Bun reads these: the formatter's settings, and what its tests load first (bunfig.toml).
     "prettier.config.js",
     "scripts/package-pages.preload.mjs",
+    // What the npm package `@phlohouse/ui` gives, built by `npm run shared-ui`.
+    "shared-ui/index.ts",
+    "shared-ui/chart.ts",
   ],
+  // Styles that the package comes with, and an app of its own, which gets its packages when `npm run shared-ui -- --check` tries it.
+  "ignore": ["shared-ui/demo/**", "shared-ui/styles.css"],
   "ignoreBinaries": [
     // Optional local browser driver the manual smoke check shells out to.
     "agent-browser",

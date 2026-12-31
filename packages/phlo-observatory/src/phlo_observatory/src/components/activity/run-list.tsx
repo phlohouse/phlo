@@ -1,7 +1,7 @@
 /** What runs are called and how they are doing, and reading more of them as someone asks. */
 import * as React from 'react'
 import { getActivityRuns } from '@/lib/data/api/activity'
-import { formatJobLabel } from '@/lib/utils'
+import { formatJobLabel } from '@/lib/job-label'
 import { useJobName } from '@/components/jobs/job-name'
 import { errorWords, listed, tableName } from '@/lib/words'
 import { Badge } from '@/components/ui/badge'

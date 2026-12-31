@@ -1,0 +1,70 @@
+name: Publish UI package
+run-name: publish @phlohouse/ui from ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-ui
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'phlohouse/phlo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: packages/phlo-observatory/src/phlo_observatory
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm ci --no-audit
+      - name: Build the package, and an app that uses it
+        run: npm run shared-ui -- --check
+      - name: Pack it
+        run: npm pack ./shared-ui/dist --pack-destination "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ui-package
+          path: ${{ runner.temp }}/phlohouse-ui-*.tgz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ui-package
+      # npm trusts this workflow by itself once it knows the package. Only the first version
+      # needs a token, since a package that does not exist has no settings yet.
+      - name: Publish it with a record of where it was built
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$NPM_TOKEN" ]; then
+            # npm fills in the variable itself, so the token is not written down.
+            # shellcheck disable=SC2016
+            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' > "$HOME/.npmrc"
+          fi
+          npm publish ./phlohouse-ui-*.tgz --access public --provenance

@@ -2,7 +2,7 @@
 import { diffLines, hunks } from '@/lib/line-diff'
 import { lineWords } from '@/lib/changes'
 import { cn } from '@/lib/utils'
-import { Panel } from '@/components/activity/panel'
+import { Panel } from '@/components/ui/panel'
 import { Heading } from '@/components/ui/heading'
 import type { DiffLine } from '@/lib/line-diff'
 import type * as React from 'react'

@@ -21,7 +21,7 @@ import { useRefresh } from '@/lib/use-refresh'
 import { atHour, clock, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { counted, errorWords, sentence } from '@/lib/words'
-import { PageTitle, Panel } from '@/components/activity/panel'
+import { PageTitle, Panel } from '@/components/ui/panel'
 import {
   Beside,
   InOrder,

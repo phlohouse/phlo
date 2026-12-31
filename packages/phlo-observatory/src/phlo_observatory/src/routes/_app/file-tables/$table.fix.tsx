@@ -12,16 +12,15 @@ import { getTableMap } from '@/lib/data/api/tables'
 import {
   badRows,
   checkWords,
-  dateWords,
   problemMessage,
   problemSummary,
   readDate,
   things,
 } from '@/lib/file-tables'
-import { moment, useTimeZone } from '@/lib/time'
+import { dateWords, moment, useTimeZone } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { are, counted, number, sentence } from '@/lib/words'
-import { PageTitle, Panel } from '@/components/activity/panel'
+import { PageTitle, Panel } from '@/components/ui/panel'
 import { Beside, InOrder, Quiet, WithNext } from '@/components/file-tables/path'
 import { PickFile } from '@/components/file-tables/pick-file'
 import { useLoad } from '@/components/file-tables/use-load'

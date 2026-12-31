@@ -2,7 +2,16 @@
 import { Said } from '@/components/ui/notice'
 import { Skeleton } from '@/components/ui/separator'
 import type * as React from 'react'
-import type { Read } from '@/lib/use-read'
+
+/** What was asked for: the answer, or why there is none. */
+export type Read<T> = {
+  value: T | null
+  error: string | null
+  /** There is no answer yet. */
+  pending: boolean
+  /** The last look got no answer. What an earlier one brought is still there. */
+  failing: boolean
+}
 
 /**
  * An answer once it is there, and until then a few grey lines, or why there is none.

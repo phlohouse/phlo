@@ -1,7 +1,7 @@
 /** What the dialog that starts a job says about the day, or other partition, to run it for. */
 import { are, counted, listed } from '@/lib/words'
 import type { JobPartitions } from '@/lib/data/api/jobs'
-import type { Read } from '@/lib/use-read'
+import type { Read } from '@/components/ui/ready'
 
 const mostNames = 12
 

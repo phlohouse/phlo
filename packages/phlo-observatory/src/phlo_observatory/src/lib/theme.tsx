@@ -33,6 +33,16 @@ function storedChoice() {
   }
 }
 
+const systemTheme = () =>
+  window.matchMedia(systemIsDark).matches ? 'dark' : 'light'
+
+/** What the inlined script does, for an app that only starts in the browser. */
+export function showKeptTheme() {
+  const choice = storedChoice()
+  const shown = choice === 'system' ? systemTheme() : choice
+  document.documentElement.classList.toggle('dark', shown === 'dark')
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [choice, setChoice] = React.useState<ThemeChoice>('system')
   const [theme, setShown] = React.useState<Theme>('light')
@@ -40,8 +50,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const chosen = React.useRef<ThemeChoice>('system')
 
   const apply = React.useCallback((next: ThemeChoice) => {
-    const system = window.matchMedia(systemIsDark).matches ? 'dark' : 'light'
-    const shown = next === 'system' ? system : next
+    const shown = next === 'system' ? systemTheme() : next
     chosen.current = next
     document.documentElement.classList.toggle('dark', shown === 'dark')
     setChoice(next)

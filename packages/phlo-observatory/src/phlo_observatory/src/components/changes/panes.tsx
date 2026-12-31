@@ -12,7 +12,7 @@ import {
 import { diffLines } from '@/lib/line-diff'
 import { isOpen } from '@/lib/models'
 import { counted, sentence } from '@/lib/words'
-import { Panel } from '@/components/activity/panel'
+import { Panel } from '@/components/ui/panel'
 import { SqlText } from '@/components/ask/sql-text'
 import { BeforeAfter } from '@/components/changes/before-after'
 import { useStartWith } from '@/components/changes/change-list'
