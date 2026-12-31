@@ -57,14 +57,14 @@ jobs:
         id: projects
         env:
           SHA: ${{ inputs.sha }}
-          PROJECTS: ${{ inputs.new-projects }}
+          REQUESTED: ${{ inputs.new-projects }}
         run: |
           set -euo pipefail
           if [ -n "$SHA" ]; then
             echo "Give a release SHA or new projects, not both" >&2
             exit 1
           fi
-          read -ra projects <<< "$PROJECTS"
+          read -ra projects <<< "$REQUESTED"
           python3 scripts/release_publish.py own-environments "${projects[@]}" >> "$GITHUB_OUTPUT"
 
   create-project:
