@@ -2,7 +2,7 @@ name: polaris-bootstrap
 description: Initialize the persistent Polaris realm without rotating existing credentials
 category: catalog
 default: false
-image: apache/polaris-admin-tool:1.7.0@sha256:3d8a24cea57aef3b71a0d7b09e5d2278d01e7e1b30071bf6648f2a6953322cca
+image: apache/polaris-admin-tool:1.10.0@sha256:b56c48d12b462833e15753cadf0ce2bf63be1aa2f52cce0970224cea3b5134cc
 depends_on:
   - postgres
 compose:

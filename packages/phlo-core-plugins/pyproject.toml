@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
@@ -9,11 +9,11 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "minio>=7.2.20",
-    "paramiko>=3.5.0",
-    "requests>=2.28.0",
-    "httpx>=0.28.1",
+    "paramiko>=5.1.0",
+    "requests>=2.34.2",
+    "httpx>=0.29.0",
     # Ollama's releases for Linux are packed with it.
-    "zstandard>=0.23; sys_platform == 'linux'",
+    "zstandard>=0.26.0; sys_platform == 'linux'",
 ]
 description = "The parts of phlo that every project uses"
 name = "phlo-core-plugins"
@@ -46,9 +46,9 @@ rest_api = "phlo_core.sources.rest_api:RestAPIPlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "pytest-cov>=4.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
 ]
 quality = ["phlo-pandera>=0.1.0"]
 

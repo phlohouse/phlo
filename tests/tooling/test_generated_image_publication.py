@@ -147,8 +147,8 @@ def test_generated_prometheus_and_trino_use_upstream_images_and_are_not_publishe
     )
 
     assert compose["services"]["prometheus"]["image"] == (
-        "${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.1@"
-        "sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893}"
+        "${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0@"
+        "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c}"
     )
     assert compose["services"]["trino"]["image"] == (
         "trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1"
@@ -256,12 +256,12 @@ def test_hasura_and_clickhouse_accept_safe_full_image_overrides() -> None:
     )
 
     assert hasura["image"] == (
-        "${HASURA_IMAGE:-hasura/graphql-engine:v2.49.5@"
-        "sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086}"
+        "${HASURA_IMAGE:-hasura/graphql-engine:v2.51.11@"
+        "sha256:488f3c873b24080cd1c07fae4161bad2329462149f9309cdbdc9724a28b976ee}"
     )
     clickhouse_image = (
-        "${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.5.6.64-alpine@"
-        "sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2}"
+        "${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.12.13.5-alpine@"
+        "sha256:5e74454feeb88bf23ebd76963e929d8fbd062d8b86a859ebb0b7c9761a4eeca2}"
     )
     assert clickhouse["image"] == clickhouse_image
     assert clickhouse_setup["image"] == clickhouse_image

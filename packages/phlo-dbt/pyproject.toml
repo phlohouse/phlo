@@ -1,16 +1,16 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "dbt-core>=1.10.8,<1.13",
-    "dbt-trino>=1.9.3",
-    "dbt-postgres>=1.9.1",
+    "dbt-core>=1.12.8,<1.13",
+    "dbt-trino>=1.12.0",
+    "dbt-postgres>=1.11.0",
 ]
 description = "dbt for phlo"
 name = "phlo-dbt"
@@ -38,8 +38,8 @@ dbt = "phlo_dbt.templates:templates"
 [project.optional-dependencies]
 dagster = ["phlo-dagster>=0.1.0"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 quality = ["phlo-pandera>=0.1.0"]
 

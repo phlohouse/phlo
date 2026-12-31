@@ -1,22 +1,22 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
 [project]
 dependencies = [
     "phlo>=0.20.0,<0.21",
-    "httpx>=0.28.1",
-    "dagster>=1.13,<1.14",
-    "dagster-graphql>=1.13,<1.14",
-    "dagster-webserver>=1.13,<1.14",
-    "psycopg2-binary>=2.9.11",
-    "pyyaml>=6.0.1",
-    "requests>=2.32.5",
-    "PyJWT[crypto]>=2.15.0",
-    "cryptography>=48.0.1",
+    "httpx>=0.29.0",
+    "dagster>=1.13.35,<1.14",
+    "dagster-graphql>=1.13.35,<1.14",
+    "dagster-webserver>=1.13.35,<1.14",
+    "psycopg2-binary>=2.9.13",
+    "pyyaml>=6.0.5",
+    "requests>=2.34.2",
+    "PyJWT[crypto]>=2.15.1",
+    "cryptography>=51.0.1",
 ]
 description = "Dagster for phlo"
 name = "phlo-dagster"
@@ -53,11 +53,11 @@ dagster = "phlo_dagster.upgrade_migrations:UPGRADE_MIGRATIONS"
 [project.optional-dependencies]
 alerting = ["phlo-alerting>=0.1.0"]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 iceberg = ["phlo-iceberg>=0.1.0"]
-postgres = ["dagster-postgres>=0.29.30,<0.30"]
+postgres = ["dagster-postgres>=0.29.35,<0.30"]
 nessie = ["phlo-nessie>=0.1.0"]
 
 [project.readme]

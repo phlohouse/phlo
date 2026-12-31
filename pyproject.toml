@@ -74,7 +74,7 @@ dev = [
     "dagster-postgres>=0.29.30,<0.30",
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
-    "fastapi>=0.142.0,<0.169",
+    "fastapi>=0.170.8,<0.171",
     # SQLAlchemy 2.1 maps postgresql:// to psycopg 3; dagster-postgres 0.29.30+
     # pins its URLs to psycopg2, so older releases break here (see the Dagster Dockerfile).
     "sqlalchemy>=2.1,<2.2",
@@ -246,7 +246,7 @@ runtime = [
     "dagster>=1.13,<1.14",
     "dagster-webserver>=1.13,<1.14",
     "duckdb>=0.9.0",
-    "fastapi>=0.142.0,<0.169",
+    "fastapi>=0.170.8,<0.171",
     "pandas>=2.3.3",
     "pandera>=0.26.1",
     "psycopg2-binary>=2.9.11",

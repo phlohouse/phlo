@@ -21,7 +21,7 @@ def test_service_definition_is_declared_and_not_default() -> None:
 def test_service_image_is_digest_pinned() -> None:
     plugin = PolarisServicePlugin()
     image = plugin.service_definition["image"]
-    assert image.startswith("apache/polaris:1.7.0@sha256:")
+    assert image.startswith("apache/polaris:1.10.0@sha256:")
 
 
 def test_provider_registers_snapshot_promotion_catalog() -> None:

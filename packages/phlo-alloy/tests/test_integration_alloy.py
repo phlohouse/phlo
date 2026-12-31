@@ -27,7 +27,7 @@ def test_alloy_service_definition():
 
     assert service_def["name"] == "alloy"
     assert service_def["image"] == (
-        "grafana/alloy:v1.18.0@"
-        "sha256:491b0578c04983fd54fe99b587b6fab4404dc46d0dc16677bd6b00cc1140b308"
+        "grafana/alloy:v1.23.0@"
+        "sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74"
     )
     assert "build" not in service_def

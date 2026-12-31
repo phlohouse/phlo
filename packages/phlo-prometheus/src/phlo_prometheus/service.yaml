@@ -23,7 +23,7 @@ web_page:
   public_url: PROMETHEUS_PUBLIC_URL
   inside: true
 
-image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893}
+image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c}
 
 depends_on:
   - prometheus-setup
@@ -79,7 +79,7 @@ client_settings:
 
 env_vars:
   PROMETHEUS_IMAGE:
-    default: prom/prometheus:v3.13.1@sha256:3c42b892cf723fa54d2f262c37a0e1f80aa8c8ddb1da7b9b0df9455a35a7f893
+    default: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     description: Pinned Prometheus image to run
   PROMETHEUS_PORT:
     default: 9090

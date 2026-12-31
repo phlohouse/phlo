@@ -1,8 +1,8 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
-    "wheel",
+    "setuptools>=84.2.1",
+    "wheel>=0.48.0",
 ]
 
 [project]
@@ -26,8 +26,8 @@ loki = "phlo_loki.plugin:LokiServicePlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

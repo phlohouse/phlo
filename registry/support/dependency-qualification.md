@@ -149,3 +149,16 @@ Local verification does not replace required CI or establish production
 readiness, native platform support, or unrelated pending PR compatibility.
 The demonstrated FastAPI, PyIceberg and TypeScript 7 deferrals remain explicit
 support decisions, not untested upgrades or claims that the latest versions work.
+
+## Arrow 27 and FastAPI 0.170, 31 December 2026
+
+| Dependency | Before (lock) | After (lock) | Decision |
+| --- | --- | --- | --- |
+| pyarrow | 26.0.1 | 27.0.0 | Require `>=27.0.0` in provider packages; shared paths keep `<28` |
+| FastAPI | 0.168.3 | 0.170.8 | Require `>=0.170.8,<0.171` |
+| botocore | 1.43.117 | 1.44.23 | Cap `<1.45`: s3fs 2026.9.0 needs an aiobotocore that excludes 1.45 |
+
+The non-integration suite ran on macOS arm64 against this lock, including the
+Iceberg, dlt, test harness and phlo-api route and security tests. The only
+failures left in the affected files also fail on the unchanged base. Live provider
+lanes and the release golden path were not run locally; CI covers what it runs.

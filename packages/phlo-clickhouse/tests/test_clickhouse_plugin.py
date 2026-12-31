@@ -29,12 +29,12 @@ def test_clickhouse_service_pins_generated_image_digest() -> None:
     service_definition = ClickHouseServicePlugin().service_definition
 
     assert service_definition["image"] == (
-        "${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.5.6.64-alpine@"
-        "sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2}"
+        "${CLICKHOUSE_IMAGE:-clickhouse/clickhouse-server:26.12.13.5-alpine@"
+        "sha256:5e74454feeb88bf23ebd76963e929d8fbd062d8b86a859ebb0b7c9761a4eeca2}"
     )
     assert service_definition["env_vars"]["CLICKHOUSE_IMAGE"]["default"] == (
-        "clickhouse/clickhouse-server:26.5.6.64-alpine@"
-        "sha256:446c9d82443b926a5aacb952448dd632672606acc691ce1b3c2292b68a1197c2"
+        "clickhouse/clickhouse-server:26.12.13.5-alpine@"
+        "sha256:5e74454feeb88bf23ebd76963e929d8fbd062d8b86a859ebb0b7c9761a4eeca2"
     )
 
 

@@ -381,7 +381,7 @@ def _verify_bind_mount_parent(path: Path, *, attempts: int = 5, delay_seconds: f
                     "--rm",
                     "-v",
                     f"{target_path}:/mnt:ro",
-                    "alpine:3.20",
+                    "alpine:3.25.1",
                     "sh",
                     "-lc",
                     f"test -f /mnt/{marker}",

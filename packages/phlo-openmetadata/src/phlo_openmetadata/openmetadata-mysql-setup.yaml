@@ -4,7 +4,7 @@ category: catalog
 default: false
 profile: openmetadata
 
-image: docker.io/openmetadata/db:1.13.1@sha256:6659446dba183f1e9364602839dd999c06a83f7d2e905d1c3fb22a74f3e27288
+image: docker.io/openmetadata/db:2.1.2@sha256:8f71d0e918034993de994627badceb98237acf392c5c898dafe4b89d6c4e8f83
 
 compose:
   mem_limit: 1g

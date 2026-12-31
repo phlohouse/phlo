@@ -115,7 +115,7 @@ class TestPostgresServicePlugin:
         plugin = PostgresServicePlugin()
         service_def = plugin.service_definition
 
-        assert service_def["image"].startswith("postgres:18.4-alpine3.24@sha256:")
+        assert service_def["image"].startswith("postgres:18.7-alpine3.25@sha256:")
         assert "build" not in service_def
 
 

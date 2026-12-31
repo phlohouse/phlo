@@ -1,7 +1,7 @@
 [build-system]
 build-backend = "setuptools.build_meta"
 requires = [
-    "setuptools>=77",
+    "setuptools>=84.2.1",
     "wheel",
 ]
 
@@ -9,9 +9,9 @@ requires = [
 dependencies = [
     "phlo>=0.20.0,<0.21",
     "phlo-api>=0.1.0",
-    "httpx>=0.28.1",
-    "mcp[cli]>=2.3.0",
-    "python-multipart>=0.0.31",
+    "httpx>=0.29.0",
+    "mcp[cli]>=2.4.1",
+    "python-multipart>=0.0.37",
 ]
 description = "MCP server for phlo observability and lakehouse operations"
 name = "phlo-mcp"
@@ -29,8 +29,8 @@ mcp = "phlo_mcp.cli_plugin:McpCliPlugin"
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=7.0",
-    "ruff>=0.1.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
 ]
 
 [project.readme]

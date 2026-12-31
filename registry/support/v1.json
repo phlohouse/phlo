@@ -76,18 +76,18 @@
       {"name": "dagster", "image_reference": "ghcr.io/phlohouse/phlo-dagster:0.20.0"},
       {"name": "dagster-code", "image_reference": "ghcr.io/phlohouse/phlo-dagster:0.20.0"},
       {"name": "dagster-daemon", "image_reference": "ghcr.io/phlohouse/phlo-dagster:0.20.0"},
-      {"name": "postgres", "image_reference": "postgres:18.4-alpine3.24@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15"},
-      {"name": "postgres-volume-setup", "image_reference": "alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b"},
+      {"name": "postgres", "image_reference": "postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5"},
+      {"name": "postgres-volume-setup", "image_reference": "alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"},
       {"name": "minio", "image_reference": "ghcr.io/phlohouse/phlo-minio:0.17.7"},
-      {"name": "minio-volume-setup", "image_reference": "alpine:3.24.1@sha256:28bd5fe8b56d1bd048e5babf5b10710ebe0bae67db86916198a6eec434943f8b"},
+      {"name": "minio-volume-setup", "image_reference": "alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e"},
       {"name": "minio-setup", "image_reference": "ghcr.io/phlohouse/phlo-minio:0.17.7"},
-      {"name": "nessie", "image_reference": "ghcr.io/projectnessie/nessie:0.108.3@sha256:219709df809fcfac7abe0491b2070c8d56178ed29828fb30968a4365b62bcc8a"},
+      {"name": "nessie", "image_reference": "ghcr.io/projectnessie/nessie:0.110.2@sha256:ddf3938c4f381f8ac90b04b2db13e68136212fafa4575eecdc65f5eba6d557d6"},
       {"name": "trino", "image_reference": "trinodb/trino:484@sha256:0d22d9d4333a49dbb3194118d9a14e6726ed90f7eb76afdfe883df90a8b6ece1"},
       {"name": "phlo-api", "image_reference": "ghcr.io/phlohouse/phlo-api:0.20.0"},
       {"name": "observatory", "image_reference": "ghcr.io/phlohouse/phlo-observatory:0.20.0"},
-      {"name": "oauth2-proxy", "image_reference": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.3@sha256:10a1165743a192e1940b4708fb9647027185ce11a681a1c5519b442ff7f1f561"},
+      {"name": "oauth2-proxy", "image_reference": "quay.io/oauth2-proxy/oauth2-proxy:v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048"},
       {"name": "dex", "image_reference": "ghcr.io/dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab"},
-      {"name": "gateway", "image_reference": "traefik:v3.7.9@sha256:652929a140a32d7cafafb13c6cdfab5376cfeff800f51397b87b524501ed02a8"}
+      {"name": "gateway", "image_reference": "traefik:v3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09"}
     ],
     "schemas": {
       "configuration": {

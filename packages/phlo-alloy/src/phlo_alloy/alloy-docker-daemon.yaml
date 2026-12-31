@@ -3,7 +3,7 @@ description: Shows Alloy the logs of this lakehouse's containers, and lets it ch
 category: observability
 default: false
 profile: observability
-image: haproxy:3.2-alpine@sha256:5d97434a423c2533cfeb42874d45cf6d69a840b60334582dfbfd5008e94c80be
+image: haproxy:3.5-alpine@sha256:18fa3042158162bc4864a6bd2a2f21e39eb3f3bf612ecc0733c9727c05aff3ca
 networks:
   alloy-docker:
     internal: true

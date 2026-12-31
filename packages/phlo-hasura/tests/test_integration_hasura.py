@@ -27,7 +27,7 @@ def test_hasura_service_definition():
 
     assert service_def["name"] == "hasura"
     assert service_def["image"] == (
-        "${HASURA_IMAGE:-hasura/graphql-engine:v2.49.5@"
-        "sha256:a9f427a9078b75c5f43ea40abd4ba4e426f45777f862eff7265f411a5ac96086}"
+        "${HASURA_IMAGE:-hasura/graphql-engine:v2.51.11@"
+        "sha256:488f3c873b24080cd1c07fae4161bad2329462149f9309cdbdc9724a28b976ee}"
     )
     assert "build" not in service_def
