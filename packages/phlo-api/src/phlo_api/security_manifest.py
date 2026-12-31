@@ -620,6 +620,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
             "v1_semantic_descriptions_save",
             "v1_job_describe",
             "v1_semantic_metrics_add",
+            "v1_home_graphs_save",
         ),
         action=CanonicalAction.OBJECT_WRITE.value,
         resource_type="project",
@@ -941,7 +942,7 @@ HTTP_ROUTE_DECLARATIONS: tuple[OperationSpec, ...] = (
         ),
     ),
     *_specs(
-        ("v1_semantic_query", "v1_semantic_by_day"),
+        ("v1_semantic_query", "v1_home_graphs", "v1_home_graph_try"),
         action=CanonicalAction.TABLE_QUERY.value,
         resource_type="project",
         resource_keys=("env",),

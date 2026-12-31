@@ -14780,7 +14780,7 @@
         "json": true
       },
       "command": "phlo semantic validate",
-      "description": "Check every definition and that each metric compiles.",
+      "description": "Check every definition, that each metric compiles, and the graphs chosen for Home.",
       "kind": "command",
       "package": "phlo",
       "parameters": [

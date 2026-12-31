@@ -164,6 +164,8 @@ export function PanesProvider({
     (id: string) => {
       focus(id)
       requestAnimationFrame(() => {
+        // Someone can be at work in another pane by now.
+        if (latest.current.focused !== id) return
         const pane = stage.current?.querySelector<HTMLElement>(
           `[data-pane="${id}"]`,
         )

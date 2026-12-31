@@ -23,7 +23,7 @@ from phlo.security.access_policy import parse_access_policies
 from phlo.security.reader import Reader
 
 from phlo_api.activity import Table
-from phlo_api.api import v1_query, v1_semantic, v1_semantic_days
+from phlo_api.api import v1_home, v1_query, v1_semantic
 from phlo_api.errors import PhloApiError, error_envelope
 
 LAYER = """
@@ -127,7 +127,7 @@ def semantic_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data_access):
     v1_query._QUERY_SESSIONS.clear()
     app = FastAPI()
     app.include_router(v1_semantic.router, prefix="/api/v1")
-    app.include_router(v1_semantic_days.router, prefix="/api/v1")
+    app.include_router(v1_home.router, prefix="/api/v1")
     app.include_router(v1_query.router, prefix="/api/v1")
 
     @app.exception_handler(PhloApiError)
@@ -263,7 +263,7 @@ LOADED = datetime(2026, 2, 6, tzinfo=UTC)
 
 
 @pytest.fixture
-def by_day(semantic_api, monkeypatch: pytest.MonkeyPatch):
+def home(semantic_api, monkeypatch: pytest.MonkeyPatch):
     """The endpoint, and the tables phlo says it loaded."""
     client, engine, project, _ = semantic_api
     tables = {
@@ -281,45 +281,52 @@ def by_day(semantic_api, monkeypatch: pytest.MonkeyPatch):
     async def inventory(*_args: Any) -> dict[str, Table]:
         return tables
 
-    monkeypatch.setattr(v1_semantic_days, "inventory", inventory)
-    v1_semantic_days.forget()
+    monkeypatch.setattr(v1_home, "inventory", inventory)
+    v1_home.forget()
     _define(project)
 
     def read() -> dict[str, Any]:
-        response = client.get("/api/v1/semantic/by-day?env=prod")
+        response = client.get("/api/v1/home/graphs?env=prod")
         assert response.status_code == 200, response.text
         return response.json()
 
     yield read, engine, project, tables
-    v1_semantic_days.forget()
+    v1_home.forget()
 
 
-def test_metrics_by_day_hold_every_day_up_to_the_newest(by_day) -> None:
-    read, _, _, _ = by_day
+def _choose(project: Path, text: str) -> None:
+    (project / "observatory").mkdir(exist_ok=True)
+    (project / "observatory/home.yml").write_text(text)
+
+
+def _parts(view: dict[str, Any]) -> list[tuple[str, float | None]]:
+    return [(part["name"], part["value"]) for part in view["parts"]]
+
+
+def test_home_picks_the_first_metrics_and_holds_every_day_up_to_the_newest(home) -> None:
+    read, _, _, _ = home
     body = read()
-    assert body["total"] == 3
-    revenue, volume, _ = body["metrics"]
-    assert revenue["days"][-3:] == [
+    assert (body["total"], body["chosen"]) == (3, False)
+    revenue, volume, _ = body["graphs"]
+    assert revenue["by_day"][-3:] == [
         {"day": "2026-02-03", "value": None},
         {"day": "2026-02-04", "value": None},
         {"day": "2026-02-05", "value": 30.0},
     ]
-    assert volume["days"][-3]["value"] == 1.0
+    assert volume["by_day"][-3]["value"] == 1.0
     # The order of 3 January is more than four weeks before the newest one.
-    assert len(volume["days"]) == 28 and volume["days"][0]["day"] == "2026-01-09"
-    assert body["splits"] == []
+    assert len(volume["by_day"]) == 28 and volume["by_day"][0]["day"] == "2026-01-09"
 
 
-def test_metrics_by_day_leave_out_days_that_have_not_come(by_day) -> None:
-    read, engine, _, _ = by_day
+def test_home_leaves_out_days_that_have_not_come(home) -> None:
+    read, engine, _, _ = home
     engine.connection.execute(
         "INSERT INTO marts.orders VALUES (9, 10, 'done', 5.0, TIMESTAMP '2999-01-01')"
     )
-    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-05"
+    assert read()["graphs"][0]["by_day"][-1]["day"] == "2026-02-05"
 
 
-def test_the_first_metric_is_split_by_what_says_something(by_day) -> None:
-    read, engine, _, _ = by_day
+def _more_orders(engine: _DuckEngine) -> None:
     engine.connection.execute(
         """
         INSERT INTO marts.customers VALUES (12, 'Asia'), (13, NULL);
@@ -329,39 +336,138 @@ def test_the_first_metric_is_split_by_what_says_something(by_day) -> None:
           (6, 10, 'done', 900.0, TIMESTAMP '2026-01-20');
         """
     )
-    (split,) = read()["splits"]
-    assert (split["metric"], split["dimension"]) == ("revenue", "region")
+
+
+def test_a_metric_that_adds_up_is_split_with_the_largest_part_first(home) -> None:
+    read, engine, _, _ = home
+    _more_orders(engine)
+    (split,) = read()["graphs"][3:]
+    assert split["graph"] == {
+        "metric": "revenue",
+        "by": "region",
+        "title": None,
+        "days": None,
+        "order": None,
+        "most": None,
+        "share": False,
+    }
     assert (split["since"], split["until"]) == ("2026-01-30", "2026-02-05")
+    assert (split["order"], split["steps"], split["adds_up"]) == ("largest", False, True)
     # The 900 is from before those seven days, and `status` has only one value.
-    assert split["parts"] == [
-        {"name": "Asia", "value": 70.0},
-        {"name": "US", "value": 30.0},
-        {"name": "Empty", "value": 5.0},
-    ]
+    assert _parts(split) == [("Asia", 70.0), ("US", 30.0), ("Empty", 5.0)]
 
 
-def test_metrics_are_counted_again_only_after_a_load(by_day) -> None:
-    read, engine, project, tables = by_day
+def _by_the_hour(engine: _DuckEngine, project: Path) -> None:
+    """An average comes first, and orders at 2, 9, 10 and 12 o'clock."""
+    first = "  - {name: aov, type: ratio, numerator: revenue, denominator: order_volume}\n"
+    text = LAYER.replace(first, "").replace("metrics:\n", f"metrics:\n{first}")
+    _define(
+        project,
+        text.replace(
+            "      - {name: status}\n",
+            "      - {name: hour_of_day, expr: extract(hour from ordered_at)}\n"
+            "      - {name: status}\n",
+        ),
+    )
+    engine.connection.execute(
+        """
+        DELETE FROM marts.orders;
+        INSERT INTO marts.orders VALUES
+          (1, 10, 'done', 40.0, TIMESTAMP '2026-02-04 09:00'),
+          (2, 10, 'done', 90.0, TIMESTAMP '2026-02-04 10:00'),
+          (3, 10, 'done', 20.0, TIMESTAMP '2026-02-05 12:00'),
+          (4, 10, 'open', 10.0, TIMESTAMP '2026-02-05 02:00'),
+          (5, 11, 'sent', 10.0, TIMESTAMP '2026-02-05 02:00');
+        """
+    )
+
+
+def test_an_average_is_shown_hour_after_hour_and_rows_are_shared_out(home) -> None:
+    read, engine, project, _ = home
+    _by_the_hour(engine, project)
+    hours, statuses = read()["graphs"][3:]
+    assert (hours["graph"]["metric"], hours["graph"]["by"]) == ("aov", "hour_of_day")
+    assert (hours["order"], hours["steps"]) == ("name", True)
+    # In the order of the clock, with a gap where nobody ordered.
+    assert [name for name, _ in _parts(hours)] == ["9", "10", "11", "12"]
+    assert dict(_parts(hours))["11"] is None
+    # An average order value for each status says little, and how many orders have it says more.
+    assert (statuses["graph"]["metric"], statuses["graph"]["share"]) == ("order_volume", True)
+    assert _parts(statuses) == [("done", 60.0), ("open", 20.0), ("sent", 20.0)]
+
+
+def test_home_shows_what_the_project_chose(home) -> None:
+    read, engine, project, _ = home
+    _more_orders(engine)
+    _choose(
+        project,
+        """
+graphs:
+  - {metric: order_volume, by: region, days: 40, order: name, title: Who orders}
+  - {metric: revenue, days: 3}
+  - {metric: revenue, by: region, order: smallest, most: 2}
+  - {metric: gone}
+  - {metric: aov, by: region, share: true}
+""",
+    )
+    body = read()
+    assert body["chosen"] is True
+    names, daily, smallest, gone, wrong = body["graphs"]
+    assert names["graph"]["title"] == "Who orders"
+    assert [name for name, _ in _parts(names)] == ["Asia", "EU", "US", "Empty"]
+    assert (names["days"], names["since"], names["more"]) == (40, "2025-12-28", False)
+    assert [day["day"] for day in daily["by_day"]] == ["2026-02-04", "2026-02-05"]
+    assert [name for name, _ in _parts(smallest)] == ["Empty", "US"]
+    assert smallest["more"] is True
+    assert gone["said"] == "There is no metric called gone."
+    assert "does not add up" in wrong["said"]
+
+
+def test_a_home_file_that_chooses_none_and_one_that_is_wrong(home, semantic_api) -> None:
+    read, _, project, _ = home
+    _choose(project, "graphs: []\n")
+    assert (read()["chosen"], read()["graphs"]) == (True, [])
+    _choose(project, "# Observatory picks them.\n")
+    assert read()["chosen"] is False
+    _choose(project, "graphs:\n  - {metric: revenue, dayz: 3}\n")
+    refused = semantic_api[0].get("/api/v1/home/graphs?env=prod")
+    assert refused.status_code == 422
+    assert "observatory/home.yml" in refused.text and "dayz" in refused.text
+
+
+def test_a_graph_can_be_tried_before_it_is_on_home(home, semantic_api) -> None:
+    client = semantic_api[0]
+    tried = client.post(
+        "/api/v1/home/graphs/try?env=prod", json={"metric": "revenue", "by": "region", "days": 60}
+    )
+    assert tried.status_code == 200, tried.text
+    assert _parts(tried.json()) == [("EU", 100.0), ("US", 30.0)]
+    wrong = client.post("/api/v1/home/graphs/try?env=prod", json={"metric": "revenue", "most": 2})
+    assert wrong.status_code == 422
+
+
+def test_metrics_are_counted_again_only_after_a_load(home) -> None:
+    read, engine, project, tables = home
     read()
     asked = len(engine.ran)
     engine.connection.execute(
         "INSERT INTO marts.orders VALUES (7, 11, 'done', 1.0, TIMESTAMP '2026-02-06')"
     )
-    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-05"
+    assert read()["graphs"][0]["by_day"][-1]["day"] == "2026-02-05"
     assert len(engine.ran) == asked
     tables["orders"].updated_at = datetime(2026, 2, 7, tzinfo=UTC)
-    assert read()["metrics"][0]["days"][-1]["day"] == "2026-02-06"
+    assert read()["graphs"][0]["by_day"][-1]["day"] == "2026-02-06"
     # Other definitions are other numbers.
     asked = len(engine.ran)
     _define(project, LAYER.replace("status = 'done'", "status = 'open'"))
-    assert read()["metrics"][0]["days"][-1] == {"day": "2026-02-03", "value": 50.0}
+    assert read()["graphs"][0]["by_day"][-1] == {"day": "2026-02-03", "value": 50.0}
     assert len(engine.ran) > asked
 
 
 def test_people_from_whom_something_is_hidden_get_numbers_of_their_own(
-    by_day, monkeypatch: pytest.MonkeyPatch
+    home, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    read, engine, _, _ = by_day
+    read, engine, _, _ = home
     policies = parse_access_policies(
         {
             "access_policies": [
@@ -374,10 +480,8 @@ def test_people_from_whom_something_is_hidden_get_numbers_of_their_own(
     def reader() -> Reader:
         return Reader(frozenset({who["name"]}), frozenset(), frozenset())
 
-    monkeypatch.setattr(v1_semantic_days, "current_reader", reader)
-    monkeypatch.setattr(
-        v1_semantic_days, "policies_for_reader", lambda _root: policies.for_reader(reader())
-    )
+    monkeypatch.setattr(v1_home, "current_reader", reader)
+    monkeypatch.setattr(v1_home, "policies_for_reader", lambda _root: policies.for_reader(reader()))
     asked = []
     for name in ("ana", "ben", "cat", "ana"):
         who["name"] = name
@@ -387,8 +491,8 @@ def test_people_from_whom_something_is_hidden_get_numbers_of_their_own(
     assert asked[0] < asked[1] == asked[2] == asked[3]
 
 
-def test_a_metric_that_cannot_be_counted_does_not_hide_the_others(by_day) -> None:
-    read, engine, project, _ = by_day
+def test_a_metric_that_cannot_be_counted_does_not_hide_the_others(home) -> None:
+    read, engine, project, _ = home
     _define(
         project,
         LAYER.replace(
@@ -404,24 +508,38 @@ def test_a_metric_that_cannot_be_counted_does_not_hide_the_others(by_day) -> Non
         return await run(sql, **more)
 
     engine.run = refuse
-    lost, revenue, _, _ = read()["metrics"]
-    assert lost["days"] == [] and lost["said"] == "Column 'gone' does not exist."
-    assert revenue["days"] and revenue["said"] is None
+    lost, revenue, *_ = read()["graphs"]
+    assert lost["by_day"] == [] and lost["said"] == "Column 'gone' does not exist."
+    assert revenue["by_day"] and revenue["said"] is None
 
 
-def test_metrics_by_day_without_a_semantic_layer(semantic_api) -> None:
+def test_home_without_a_semantic_layer(semantic_api) -> None:
     client, engine, _, _ = semantic_api
-    body = client.get("/api/v1/semantic/by-day?env=prod").json()
-    assert (body["total"], body["metrics"], body["splits"]) == (0, [], [])
+    body = client.get("/api/v1/home/graphs?env=prod").json()
+    assert (body["total"], body["graphs"]) == (0, [])
     assert engine.ran == []
 
 
-def test_metrics_by_day_say_when_the_engine_is_away(by_day, semantic_api) -> None:
+def test_home_says_when_the_engine_is_away(home, semantic_api) -> None:
     client, engine, _, audits = semantic_api
 
     async def away(sql, **_more):
         raise ReadOnlyQueryUnavailable("away")
 
     engine.run = away
-    assert client.get("/api/v1/semantic/by-day?env=prod").status_code == 503
+    assert client.get("/api/v1/home/graphs?env=prod").status_code == 503
     assert [audit["result"]["outcome"] for audit in audits] == ["received", "unavailable"]
+
+
+def test_a_home_without_graphs_needs_no_engine(home, semantic_api, monkeypatch) -> None:
+    read, _, project, _ = home
+    audits = semantic_api[3]
+    _choose(project, "graphs: []\n")
+
+    def away(*_args: Any) -> None:
+        raise AssertionError("Nothing has to be counted.")
+
+    monkeypatch.setattr(v1_home.v1_semantic, "_engine", away)
+    body = read()
+    assert (body["graphs"], body["chosen"], body["total"]) == ([], True, 3)
+    assert audits == []

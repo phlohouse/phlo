@@ -425,10 +425,10 @@ export function Block({
   )
 }
 
-/** Two subjects next to each other, when the pane is wide enough. */
+/** Subjects in twos next to each other, when the pane is wide enough. */
 export function BlockPair({ children }: { children: React.ReactNode }) {
   return (
-    <div className="grid shrink-0 grid-cols-1 border-b border-line @xl:grid-cols-2 [&>section]:border-b-0 @max-xl:[&>section+section]:border-t @xl:[&>section+section]:border-l">
+    <div className="grid shrink-0 grid-cols-1 border-b border-line @xl:grid-cols-2 [&>section]:border-b-0 @max-xl:[&>section+section]:border-t @xl:[&>section:nth-child(even)]:border-l @xl:[&>section:nth-child(n+3)]:border-t">
       {children}
     </div>
   )
