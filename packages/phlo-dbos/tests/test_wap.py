@@ -53,10 +53,14 @@ def writes(lake):
 
 @pytest.fixture
 def lake_writes_on_its_turn(lake):
-    """An asset body whose earlier days take longer to read, and that finds nothing live yet."""
+    """An asset body that has the third day before the second, and finds nothing live yet."""
+    third = threading.Event()
 
     def body(runtime):
-        time.sleep(0.3 / int(runtime.partition_key[-1]))
+        if runtime.partition_key == "2026-01-02":
+            assert third.wait(20), "the third day was not read ahead"
+        elif runtime.partition_key == "2026-01-03":
+            third.set()
         await_write_turn()
         assert lake.contents("main") == []
         lake.write(runtime.tags["phlo/ref"], runtime.partition_key)
