@@ -16,6 +16,8 @@ pub struct Link { path: str, target: str }
 
 pub struct Pack {
     id: str
+    /// Where the newest program is.
+    program: str
     text: str
     chunks: Vec<Chunk>
     links: Vec<Link>
@@ -65,12 +67,13 @@ pub fn open(path: str) -> Pack needs { std.sys.Fs } fails { phlo.Stop, std.sys.I
 
 /// Parses the list; the chunks start at `base`.
 pub fn read(text: str, base: u64) -> Pack fails { std.Malformed, std.Overflow } {
-    let p = Pack { id: "", text: text.clone(), chunks: [], links: [] }
+    let p = Pack { id: "", program: "", text: text.clone(), chunks: [], links: [] }
     for line in text.lines() {
         if line.is_empty() { continue }
         let f = line.split("\t")
         match f[0] {
             "id" => p.id = f[1].clone(),
+            "program" => p.program = f[1].clone(),
             "chunk" => p.chunks.push(Chunk {
                 at: base + std.num.parse_u64(f[1])?,
                 packed: std.num.parse_u64(f[2])?,

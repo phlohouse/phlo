@@ -1,13 +1,16 @@
 """Pack a folder for `phlo`, and join the program with it.
 
-pack.py pack FOLDER VERSION OUT     FOLDER in the format that pack.blood reads
-pack.py whole PROGRAM PACK OUT      the program with everything inside
-pack.py small PROGRAM PACK URL OUT  the program that downloads PACK from URL
+pack.py pack FOLDER VERSION ADDRESS OUT   FOLDER in the format that pack.blood reads
+pack.py whole PROGRAM PACK OUT            the program with everything inside
+pack.py small PROGRAM PACK FOLDER         the program that downloads PACK, in FOLDER
+
+PACK and the small program are to be put at ADDRESS.
 """
 
 import hashlib
 import lzma
 import os
+import platform
 import shutil
 import struct
 import sys
@@ -62,7 +65,12 @@ def chunks_of(folder: Path) -> list[list[Path]]:
     return [chunk for chunk in chunks if chunk]
 
 
-def pack(folder: Path, version: str, out: Path) -> None:
+def program_name() -> str:
+    system = {"Linux": "linux", "Darwin": "macos"}[platform.system()]
+    return f"phlo-{system}-{platform.machine()}"
+
+
+def pack(folder: Path, version: str, address: str, out: Path) -> None:
     chunks = chunks_of(folder)
 
     def packed(chunk: list[Path]) -> tuple[bytes, int, bool, str]:
@@ -75,7 +83,7 @@ def pack(folder: Path, version: str, out: Path) -> None:
         done = list(pool.map(packed, chunks))
     # Other files under the same version are another pack.
     mark = hashlib.sha256("".join(sha for *_, sha in done).encode()).hexdigest()[:8]
-    lines, at = [f"id\t{version}-{mark}"], 0
+    lines, at = [f"id\t{version}-{mark}", f"program\t{address}/{program_name()}"], 0
     with out.open("wb") as file:
         for chunk, (data, size, x86, sha) in zip(chunks, done, strict=True):
             file.write(data)
@@ -104,29 +112,35 @@ def whole(program: Path, packed: Path, out: Path) -> None:
     out.chmod(0o755)
 
 
-def name_of(packed: Path) -> str:
+def about(packed: Path) -> tuple[str, str]:
+    """The id of a pack, and the address of the newest program."""
     data = packed.read_bytes()
     size, length = struct.unpack_from("<QQ", data, len(data) - 64)
     window = {"id": lzma.FILTER_LZMA1, "dict_size": max(4096, size)}
     text = lzma.decompress(data[-64 - length : -64], lzma.FORMAT_RAW, filters=[window])
-    return text.decode().split("\n", 1)[0].removeprefix("id\t")
+    first, second = text.decode().split("\n", 2)[:2]
+    return first.removeprefix("id\t"), second.removeprefix("program\t")
 
 
-def small(program: Path, packed: Path, url: str, out: Path) -> None:
+def small(program: Path, packed: Path, folder: Path) -> None:
     with packed.open("rb") as source:
         sha = hashlib.file_digest(source, "sha256").hexdigest()
-    text = f"{url}\n{sha}\n{name_of(packed)}\n{packed.stat().st_size}".encode()
+    name, newest = about(packed)
+    address, _, own_name = newest.rpartition("/")
+    lines = [f"{address}/{packed.name}", sha, name, str(packed.stat().st_size), newest]
+    text = "\n".join(lines).encode()
+    out = folder / own_name
     out.write_bytes(program.read_bytes() + text + struct.pack("<Q", len(text)) + b"PHLOGETS")
     out.chmod(0o755)
 
 
 if __name__ == "__main__":
     match sys.argv[1:]:
-        case ["pack", folder, version, out]:
-            pack(Path(folder), version, Path(out))
+        case ["pack", folder, version, address, out]:
+            pack(Path(folder), version, address, Path(out))
         case ["whole", program, packed, out]:
             whole(Path(program), Path(packed), Path(out))
-        case ["small", program, packed, url, out]:
-            small(Path(program), Path(packed), url, Path(out))
+        case ["small", program, packed, folder]:
+            small(Path(program), Path(packed), Path(folder))
         case _:
             sys.exit(__doc__)

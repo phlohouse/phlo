@@ -1,8 +1,9 @@
 namespace phlo.pack
 
 test "reads the list of packed files" {
-    let p = read("id\ttrial\nchunk\t0\t7\t9\tx86\tab\nfile\t493\t0\t4\tbin/a\nfile\t420\t4\t5\tsite/b c\nlink\ta\tbin/z", 100)?
+    let p = read("id\ttrial\nprogram\thttps://a/phlo\nchunk\t0\t7\t9\tx86\tab\nfile\t493\t0\t4\tbin/a\nfile\t420\t4\t5\tsite/b c\nlink\ta\tbin/z", 100)?
     assert p.id == "trial"
+    assert p.program == "https://a/phlo"
     assert p.chunks.len() == 1
     assert p.chunks[0].at == 100 && p.chunks[0].x86
     assert p.chunks[0].files[1].path == "site/b c" && p.chunks[0].files[1].at == 4

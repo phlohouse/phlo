@@ -6,7 +6,8 @@
 /// shares, and give each project an environment of its own made of hard links, as uv does.
 ///
 /// Every command goes to the phlo in the project, or outside one to the phlo in the pack. Only
-/// `phlo init` does more: it gives the new project its environment, and puts uv in place.
+/// two do more: `phlo init` gives the new project its environment and puts uv in place, and
+/// `phlo update` replaces this program.
 /// The project is an ordinary uv project, and nothing in it knows about this program.
 namespace phlo
 
@@ -32,6 +33,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Proc
 
 fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock, std.tasks.Tasks, std.sys.ProcSys } fails { Stop, std.sys.IoError } {
     if (args.get_cloned(0) ?? "") == "init" { return init(args)? }
+    if (args.get_cloned(0) ?? "") == "update" { return phlo.update.run(rest(args))? }
     let .Some(root) = project()? else {
         let store = phlo.store.ready()?
         return become(packed(store, args), [("PYTHONPATH", "$store/site")])?
@@ -45,6 +47,8 @@ fn command(args: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio,
 fn packed(store: str, args: Vec<str>) -> Vec<str> {
     joined(["$store/python/bin/python3", "-c", "import sys; sys.argv[0] = 'phlo'; from phlo.cli.main import main; main()"], args)
 }
+
+fn rest(args: Vec<str>) -> Vec<str> { [a.clone() for a in args.slice(1, args.len())] }
 
 fn joined(move first: Vec<str>, rest: Vec<str>) -> Vec<str> {
     for r in rest { first.push(r.clone()) }
