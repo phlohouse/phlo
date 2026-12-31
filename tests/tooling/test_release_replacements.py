@@ -69,6 +69,38 @@ def test_release_refreshes_example_locks_for_unpublished_versions(tmp_path: Path
     assert not failed.stdout
 
 
+def test_release_scripts_run_without_phlo_installed(tmp_path: Path) -> None:
+    """ReleaseX runs them with the runner's own Python, before anything is installed."""
+    transformers = tomllib.loads((ROOT / "relx.toml").read_text())["release"]["transformers"]
+    # Locking the examples needs a package index, and has a test of its own above.
+    offline = [item for item in transformers if item["name"] != "refresh-example-locks"]
+    assert len(offline) == len(transformers) - 1
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split("\0")
+    for item in offline:
+        # Only what relx.toml says the script reads is there, so that list stays complete.
+        clone = tmp_path / item["name"]
+        for name in filter(None, tracked):
+            read = any(fnmatch.fnmatchcase(name, pattern) for pattern in item["inputs"])
+            if read and (ROOT / name).is_file():
+                (clone / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, clone / name)
+        interpreter, *arguments = item["command"]
+        assert interpreter == "python3"
+        # Without site-packages there is nothing but Python itself.
+        result = subprocess.run(
+            [sys.executable, "-S", *arguments],
+            cwd=clone,
+            input='{"schema_version":1}',
+            text=True,
+            capture_output=True,
+            env={"PATH": os.environ["PATH"]},
+        )
+        assert result.returncode == 0, f"{item['name']}: {result.stderr}"
+        assert json.loads(result.stdout)["schema_version"] == 1
+
+
 def test_example_locks_take_phlo_from_this_checkout() -> None:
     """A release locks the examples again before its own versions are published."""
     workspace = _workspace_versions()

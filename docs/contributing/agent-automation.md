@@ -8,7 +8,7 @@ plan (`opencode-go/deepseek-v4.1-flash`).
 | --- | --- | --- |
 | `agent-review.yml` | A pull request is opened, reopened or marked ready; an issue is opened; a maintainer comments `@phlo-agent <request>` | One review comment per pull request; one triage comment and labels per issue; a reply, and a title or description change when asked |
 | `agent-maintenance.yml` | Mondays 07:30 UTC, or a manual run with scope `all` or `security` | At most one draft pull request on an `agent/*` branch, or one issue |
-| `agent-maintenance.yml`, scope `repair` | The slow checks on `main` fail in a job that passed or did not run the time before | At most one pull request on an `agent/repair-*` branch, which runs the slow checks and then merges, or stays a draft |
+| `agent-maintenance.yml`, scope `repair` | The slow checks on `main` fail in a job that passed or did not run the time before, or the daily rebuild of the release pull request fails | At most one pull request on an `agent/repair-*` branch, which runs the slow checks and then merges, or stays a draft |
 
 The agent's instructions are the skills in `.agents/skills/`:
 `phlo-reviewing-github-events`, `phlo-upstream-sync`, `phlo-repo-health` and

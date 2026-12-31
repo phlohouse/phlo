@@ -7,6 +7,7 @@ import argparse
 import ast
 import hashlib
 import importlib
+import importlib.util
 import inspect
 import json
 import os
@@ -898,10 +899,23 @@ PACKAGE_SCOPES = {
 COMES_WITH = {0: "none", 3: "every stack"}
 
 
+def _project_stacks() -> Mapping[str, Any]:
+    """phlo's stacks, read from their file: the release tool runs this without phlo installed."""
+    # The builders are also given roots that hold only the files they document.
+    path = Path(__file__).resolve().parents[1] / "src/phlo/cli/templates/stacks.py"
+    spec = importlib.util.spec_from_file_location("_phlo_project_stacks", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot read the project stacks from {path}")
+    module = importlib.util.module_from_spec(spec)
+    # Dataclasses look their module up while it is being made.
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module.STACKS
+
+
 def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
     """Project the support manifest into a per-package status table for users."""
-    from phlo.cli.templates.stacks import STACKS
-
+    stacks = _project_stacks()
     manifest = json.loads((root / "registry/support/v1.json").read_text(encoding="utf-8"))
     pyproject = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
     extras = pyproject["project"].get("optional-dependencies", {})
@@ -922,7 +936,7 @@ def package_support_docs(root: Path) -> tuple[dict[str, object], str]:
                 )
             )
         )
-        for stack in STACKS.values()
+        for stack in stacks.values()
     }
     versions = {item["name"]: item["version"] for item in manifest["release_set"]["packages"]}
     descriptions: dict[str, str] = {"phlo": "Core CLI, configuration, capabilities, and runtime"}
