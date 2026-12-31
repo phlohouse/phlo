@@ -158,7 +158,7 @@ extend the support promise: each package's scope does that.
 
 A project in `.github/pypi-own-environments.json` uses the environment
 `pypi-<project>` instead, such as `pypi-phlo-dbos`. The release uploads each of
-them from its own job, before the tag and every other upload.
+them from its own job, after the tag and before every other upload.
 
 For a package that is new to PyPI:
 
@@ -168,6 +168,14 @@ For a package that is new to PyPI:
    [pending publisher](https://pypi.org/manage/account/publishing/) for it with
    the values above and the environment `pypi-<project>`. The first release then
    creates the project.
+
+PyPI lets one person hold three pending publishers at a time, also inside a PyPI
+organisation. A place frees up when the project's first upload goes through. So a
+release with more than three new packages goes in rounds: register three, let the
+release upload them, register the next three, then re-run the failed jobs of that
+**Release** run. Packages that aren't registered yet fail in their own job, and
+the other packages wait until every one has uploaded. A pending publisher
+doesn't reserve the project's name.
 
 The separate environments are needed because PyPI keeps one pending publisher
 per owner, repository, workflow and environment. A second one with the same
