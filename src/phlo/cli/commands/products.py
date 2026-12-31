@@ -8,13 +8,16 @@ Canonical data product authority commands:
   evidence, ordered readiness reasons, and allowed transitions. ``--json``
   emits the projection verbatim so CLI JSON and the API Profile agree.
 - ``phlo products list`` projects every governed table on the surface.
+- ``phlo products publish <name>`` publishes a whole data product, or one table, in one
+  step (:mod:`phlo.data_product_publish`). When a table lacks something, it says what and
+  changes nothing.
 - ``phlo products transition <product_id> <action>`` applies one authorized
   compare-and-set transition through the core service: the client
   ``--action-id`` idempotency key drives replay, every attempt is audited in
   the durable store, and blocked attempts print the ordered policy reasons
   without writing.
 
-``transition`` requires CLI mutation authorization; inspect and list are reads. Registered into the phlo CLI by
+``publish`` and ``transition`` require CLI mutation authorization; inspect and list are reads. Registered into the phlo CLI by
 src/phlo/cli/main.py.
 """
 
@@ -31,13 +34,21 @@ from phlo.cli import show
 from phlo.cli.authorization import CliPrincipalResolver
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.contract import PhloCommand, PhloGroup
-from phlo.cli.output import json_envelope, only_looks
+from phlo.cli.output import json_envelope, only_looks, user_error
 from phlo.config.process import get_process_settings
 from phlo.data_product.models import PUBLICATION_ACTIONS, REVIEW_ACTIONS, TransitionRequest
 from phlo.data_product_projection import DataProductAuthority, build_data_product_authority
+from phlo.data_product_publish import (
+    PUBLISH_SCOPE,
+    Group,
+    Publishing,
+    groups,
+    look,
+    publish,
+)
+from phlo.plugins.observatory_settings import StorageUnavailableError, get_settings_service
 
 TRANSITION_COMMAND = "data_product.transition"
-TRANSITION_SCOPE = "lakehouse:operate"
 
 
 _TRANSITION_ACTIONS = sorted(REVIEW_ACTIONS | PUBLICATION_ACTIONS)
@@ -120,6 +131,113 @@ def list_cmd(store_mode: str | None, output_json: bool) -> None:
     )
 
 
+@products_group.command(name="publish", cls=PhloCommand)
+@click.argument("name")
+@click.option("--env", default=None, help="Its environment, when several have one of this name.")
+@click.option("--dry-run", is_flag=True, help="Say what each table has and lacks, no more.")
+@click.option(
+    "--store-mode",
+    "store_mode",
+    type=click.Choice(["durable", "memory"]),
+    default=None,
+    help="Override the store mode (default: durable; memory is the explicit test mode).",
+)
+@click.option("--json", "output_json", is_flag=True, help="Emit machine-readable JSON.")
+@require_mutation_authorization(TRANSITION_COMMAND)
+def publish_cmd(
+    name: str, env: str | None, dry_run: bool, store_mode: str | None, output_json: bool
+) -> None:
+    """Publish a data product with all its tables, or one table.
+
+    NAME is the data product's name or short name, or a table. When a table lacks something,
+    this says what it is and publishes none of them.
+    """
+    authority = _authority(store_mode)
+    title, tables, owner = _what_to_publish(name, env, authority)
+    actor = _actor()
+    done = (
+        look(authority, tables, actor)
+        if dry_run
+        else publish(
+            authority, tables, actor=actor, owner=owner, action_id=f"cli-publish-{uuid.uuid4()}"
+        )
+    )
+    if output_json:
+        show.raw(json_envelope(data={"name": title, **done.to_read_model()}))
+    else:
+        _show_publishing(name, title, done)
+    if done.state == "blocked":
+        raise click.exceptions.Exit(1)
+
+
+def _what_to_publish(
+    name: str, env: str | None, authority: DataProductAuthority
+) -> tuple[str, tuple[str, ...], str | None]:
+    """What to call it, its tables and its owner."""
+    group, unread = _group(name, env)
+    if group is not None:
+        return group.name, group.tables, group.owner
+    table = authority.governed_table(name)
+    if table is not None:
+        return table.table, (table.table,), None
+    if unread:
+        raise click.ClickException(f"phlo cannot read the data products of Observatory: {unread}")
+    raise user_error(
+        f"There is no data product or declared table called {name}.",
+        run="phlo products list",
+    )
+
+
+def _group(name: str, env: str | None) -> tuple[Group | None, str | None]:
+    """The data product that people made in Observatory, or why there is no telling."""
+    try:
+        kept = groups(get_settings_service(), Path(_project_root()))
+    except StorageUnavailableError as exc:
+        return None, str(exc)
+    kept = [group for group in kept if env in {None, group.env}]
+    found = [group for group in kept if group.product_id == name] or [
+        group for group in kept if group.name.casefold() == name.casefold()
+    ]
+    if len(found) > 1:
+        raise click.ClickException(
+            f"Several data products are called {name}. Say which one with its short name and --env: "
+            + ", ".join(f"{group.product_id} in {group.env}" for group in found)
+        )
+    return (found[0] if found else None), None
+
+
+_SAYS = {
+    "published": "published",
+    "ready": "ready to publish",
+    "review": "waiting for a review",
+    "blocked": "not ready to publish",
+}
+
+
+def _show_publishing(name: str, title: str, done: Publishing) -> None:
+    facts = [
+        (
+            table.table_id,
+            "\n".join(
+                [
+                    _SAYS[table.state],
+                    *(f"{show.mark('✗')} {lacks}" for lacks in table.lacks),
+                    *(f"{show.mark('✓')} {has}" for has in table.has),
+                ]
+            ),
+        )
+        for table in done.tables
+    ]
+    says = f"{title} is {_SAYS[done.state]}"
+    if done.state == "blocked":
+        show.failed(says, facts, note="nothing was published")
+    elif done.state == "ready":
+        show.answer("✓", says, facts)
+        show.then(f'phlo products publish "{name}"', "to publish it")
+    else:
+        show.done(says, facts)
+
+
 @products_group.command(name="transition", cls=PhloCommand)
 @click.argument("product_id")
 @click.argument("action", type=click.Choice(_TRANSITION_ACTIONS))
@@ -169,7 +287,7 @@ def transition_cmd(
             action=action,
             action_id=resolved_action_id,
             actor=actor,
-            scope=TRANSITION_SCOPE,
+            scope=PUBLISH_SCOPE,
             expected_state=expected_state,
             owner=owner or actor,
         )

@@ -19,6 +19,7 @@ import { Said } from '@/components/ui/notice'
 import { Block, ListPad, PickHeader } from '@/components/ui/split'
 import { IfPage } from '@/components/phlo/if-page'
 import { NewProduct } from './new-product'
+import { PublishButton } from './publish'
 import type { Steps } from '@/components/activity/cause'
 import type { MarkTone } from '@/components/ui/marks'
 import type { DataProduct } from '@/lib/data/api/data-products'
@@ -97,6 +98,15 @@ export function ProductView({
                 </Link>
               </IfPage>
             ) : null}
+            {archived || groupState(product) === 'Published' ? null : (
+              <PublishButton
+                env={env}
+                id={id}
+                name={product.name}
+                version={version}
+                onChanged={onChanged}
+              />
+            )}
             {archived ? null : (
               <ActionButton
                 operation="v1_data_product_update"
@@ -139,8 +149,8 @@ export function ProductView({
       </Block>
       {groupState(product) === 'Draft' ? (
         <Said className="px-3 py-2">
-          It is published once each of its tables is. Publish a table with{' '}
-          <code>phlo products transition</code>.
+          It is published once each of its tables is. <b>Publish</b> does them
+          all at once, when none of them lacks something.
         </Said>
       ) : null}
       <Block title="About it">

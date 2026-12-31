@@ -32,6 +32,7 @@ from typing import Any
 from phlo.backup import settings_files
 from phlo.backup.capabilities import declared_state_paths
 from phlo.backup.errors import BackupError
+from phlo.backup.fast_gzip import FastGzipFile
 from phlo.backup.stack import ComposeStack
 from phlo.cache_folders import is_cache
 from phlo.changes.records import DONE as CHANGES_DONE
@@ -173,7 +174,7 @@ def backup(project_dir: Path, paths: Iterable[Path], destination: Path) -> dict[
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination / ARCHIVE_NAME
     recorded: list[dict[str, Any]] = []
-    with tarfile.open(archive, "w:gz") as tar:
+    with FastGzipFile(archive) as packed, tarfile.open(fileobj=packed, mode="w|") as tar:
         for relative in paths:
             absolute = project_dir / relative
             if absolute.is_symlink():

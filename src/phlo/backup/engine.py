@@ -232,6 +232,7 @@ def create_backup(
     space_check: bool = True,
     services: ProjectServices | None = None,
     tables: Callable[[], list[str] | None] = lambda: None,
+    restart: bool = True,
 ) -> BackupResult:
     """Back up the project's whole lakehouse and return the finished set.
 
@@ -257,6 +258,10 @@ def create_backup(
 
     ``tables`` lists the project's tables while its services still run, for the
     manifest; None says that nobody could tell, and changes nothing else.
+
+    ``restart=False`` leaves the services stopped once the backup is made, for a caller that
+    changes something next: nothing can then write what the backup does not hold. A backup
+    that fails starts them again all the same.
     """
     project_dir = Path(project_dir).resolve()
     names = tables()
@@ -270,6 +275,7 @@ def create_backup(
             online=online,
             space_check=space_check,
             tables=names,
+            restart=restart,
         )
     stack = stack or ComposeStack(project_dir)
     backup_id = _new_id()
@@ -299,72 +305,75 @@ def create_backup(
         served = _serving(stack, stopped)
         staging.mkdir(mode=0o700)
         paused = False
-        try:
-            if stopped and not online:
-                steps.step("Stop what writes")
-                progress(f"Stopping writers: {', '.join(stopped)}")
-                # First, so that those already down start again when someone stops it here.
-                paused = True
-                stack.stop(stopped)
-            steps.step("Copy the databases")
-            if started_postgres:
-                progress("Starting postgres to dump it")
-                stack.up([POSTGRES_SERVICE])
-            parts: dict[str, Any] = {}
-            parts["postgres"] = postgres.dump(stack, staging / "postgres", progress)
-            pitr_part = pitr.base_backups(stack, staging / "pitr", progress)
-            if pitr_part:
-                parts["pitr"] = pitr_part
-            if started_postgres:
-                stack.stop([POSTGRES_SERVICE])
-            if stopped and online:
-                progress(f"Stopping while their state is copied: {', '.join(stopped)}")
-                paused = True
-                stack.stop(stopped)
-            live = (
-                frozenset(
-                    key
-                    for key in volumes.volumes_to_copy(stack)
-                    if not _volume_writers(stack, key) & set(stopped)
-                )
-                if online
-                else frozenset()
-            )
-            steps.step("Copy the services' data")
-            parts["volumes"] = volumes.backup(stack, staging / "volumes", progress, live=live)
-            steps.step("Copy settings and passwords")
-            progress("Copying secrets and project state")
-            parts["project"] = project_files.backup(
-                project_dir, project_files.state_paths(stack), staging / "project"
-            )
-        except (Exception, KeyboardInterrupt):
-            # Also when someone stops it: half a backup is none.
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
-        finally:
-            _restart_after_backup(stack, stopped if paused else [], started_postgres, progress)
 
-        manifest: dict[str, Any] = {
-            **_manifest(backup_id, reason, stack.project_name, names),
-            "mode": "online" if online else "offline",
-            "paused_services": stopped,
-            "images": {
-                name: spec.image for name, spec in sorted(model.services.items()) if spec.image
-            },
-            "running_services": running,
-            "parts": parts,
-        }
-        outside = _object_store_outside_stack(project_dir)
-        if outside:
-            # The catalogue in this backup refers to table files the backup
-            # does not hold; say where they are, so a restore can be checked.
-            manifest["object_store_outside_stack"] = outside
-        steps.step("Write down what is in it")
-        _finish_set(staging, set_dir, manifest)
+        def start_them() -> None:
+            _restart_after_backup(stack, stopped if paused else [], False, progress)
+
+        with _undone_if_it_fails(staging, start_them if not restart else None):
+            try:
+                if stopped and not online:
+                    steps.step("Stop what writes")
+                    progress(f"Stopping writers: {', '.join(stopped)}")
+                    # First, so that those already down start again when someone stops it here.
+                    paused = True
+                    stack.stop(stopped)
+                steps.step("Copy the databases")
+                if started_postgres:
+                    progress("Starting postgres to dump it")
+                    stack.up([POSTGRES_SERVICE])
+                parts: dict[str, Any] = {}
+                parts["postgres"] = postgres.dump(stack, staging / "postgres", progress)
+                pitr_part = pitr.base_backups(stack, staging / "pitr", progress)
+                if pitr_part:
+                    parts["pitr"] = pitr_part
+                if started_postgres:
+                    stack.stop([POSTGRES_SERVICE])
+                if stopped and online:
+                    progress(f"Stopping while their state is copied: {', '.join(stopped)}")
+                    paused = True
+                    stack.stop(stopped)
+                live = (
+                    frozenset(
+                        key
+                        for key in volumes.volumes_to_copy(stack)
+                        if not _volume_writers(stack, key) & set(stopped)
+                    )
+                    if online
+                    else frozenset()
+                )
+                steps.step("Copy the services' data")
+                parts["volumes"] = volumes.backup(stack, staging / "volumes", progress, live=live)
+                steps.step("Copy settings and passwords")
+                progress("Copying secrets and project state")
+                parts["project"] = project_files.backup(
+                    project_dir, project_files.state_paths(stack), staging / "project"
+                )
+            finally:
+                again = stopped if paused and restart else []
+                _restart_after_backup(stack, again, started_postgres, progress)
+
+            manifest: dict[str, Any] = {
+                **_manifest(backup_id, reason, stack.project_name, names),
+                "mode": "online" if online else "offline",
+                "paused_services": stopped,
+                "images": {
+                    name: spec.image for name, spec in sorted(model.services.items()) if spec.image
+                },
+                "running_services": running,
+                "parts": parts,
+            }
+            outside = _object_store_outside_stack(project_dir)
+            if outside:
+                # The catalogue in this backup refers to table files the backup
+                # does not hold; say where they are, so a restore can be checked.
+                manifest["object_store_outside_stack"] = outside
+            steps.step("Write down what is in it")
+            _finish_set(staging, set_dir, manifest)
         # Still under the lock: another backup or restore would stop the
         # services this one is waiting for.
         silent = [service for service in stopped if service not in served]
-        warnings = _wait_until_serving(stack, served, silent, progress) if paused else ()
+        wait = paused and restart
+        warnings = _wait_until_serving(stack, served, silent, progress) if wait else ()
     for warning in warnings:
         progress(warning)
     _say_what_is_elsewhere(outside, progress)
@@ -446,6 +455,7 @@ def _back_up_folder(
     online: bool,
     space_check: bool,
     tables: list[str] | None,
+    restart: bool,
 ) -> BackupResult:
     """A set of a project without containers: a copy of its files while nothing writes."""
     if online:
@@ -470,40 +480,54 @@ def _back_up_folder(
             )
         staging.mkdir(mode=0o700)
         stopped = services.running_services()
-        try:
-            with folder.quiet(project_dir, services, progress):
-                steps.step("Copy tables, settings and passwords")
-                progress("Copying tables, secrets and project state")
-                parts = {
-                    "project": project_files.backup(
-                        project_dir, folder.state_paths(project_dir), staging / "project"
-                    )
-                }
-                if tools := services.containers():
-                    parts["volumes"] = volumes.backup(tools, staging / "volumes", progress)
-        except (Exception, KeyboardInterrupt):
-            # Also when someone stops it: half a backup is none.
-            shutil.rmtree(staging, ignore_errors=True)
-            raise
-        finally:
-            warnings = _start_again(services, stopped, progress)
-        manifest = {
-            **_manifest(backup_id, reason, project_name(project_dir), tables),
-            "containers": False,
-            "mode": "offline",
-            "paused_services": stopped,
-            "images": {},
-            "running_services": stopped,
-            "parts": parts,
-        }
-        outside = _object_store_outside_stack(project_dir)
-        if outside:
-            manifest["object_store_outside_stack"] = outside
-        steps.step("Write down what is in it")
-        _finish_set(staging, set_dir, manifest)
+        with _undone_if_it_fails(
+            staging, None if restart else lambda: _start_again(services, stopped, progress)
+        ):
+            try:
+                with folder.quiet(project_dir, services, progress):
+                    steps.step("Copy tables, settings and passwords")
+                    progress("Copying tables, secrets and project state")
+                    parts = {
+                        "project": project_files.backup(
+                            project_dir, folder.state_paths(project_dir), staging / "project"
+                        )
+                    }
+                    if tools := services.containers():
+                        parts["volumes"] = volumes.backup(tools, staging / "volumes", progress)
+            finally:
+                warnings = _start_again(services, stopped, progress) if restart else ()
+            manifest = {
+                **_manifest(backup_id, reason, project_name(project_dir), tables),
+                "containers": False,
+                "mode": "offline",
+                "paused_services": stopped,
+                "images": {},
+                "running_services": stopped,
+                "parts": parts,
+            }
+            outside = _object_store_outside_stack(project_dir)
+            if outside:
+                manifest["object_store_outside_stack"] = outside
+            steps.step("Write down what is in it")
+            _finish_set(staging, set_dir, manifest)
     _say_what_is_elsewhere(outside, progress)
     progress(f"Backup {backup_id} written to {set_dir}")
     return BackupResult(backup_id=backup_id, path=set_dir, manifest=manifest, warnings=warnings)
+
+
+@contextmanager
+def _undone_if_it_fails(staging: Path, start: Callable[[], object] | None) -> Generator[None]:
+    """Remove a backup that fails or is stopped half way, for half a backup is none.
+
+    ``start`` starts the services that a finished backup would have left stopped.
+    """
+    try:
+        yield
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        if start:
+            start()
+        raise
 
 
 def _start_again(
@@ -608,14 +632,15 @@ def _volume_writers(stack: ComposeStack, key: str) -> set[str]:
     }
 
 
-def steps_of_backup(*, running: bool) -> list[str]:
+def steps_of_backup(*, running: bool, restart: bool = True) -> list[str]:
     """What a page shows of a backup of the whole stack, for an upgrade that makes one."""
+    restart = restart and running
     return [
         *(["Stop what writes"] if running else []),
         *("Copy the databases", "Copy the services' data", "Copy settings and passwords"),
-        *(["Start the services"] if running else []),
+        *(["Start the services"] if restart else []),
         "Write down what is in it",
-        *(["Wait until they answer"] if running else []),
+        *(["Wait until they answer"] if restart else []),
     ]
 
 

@@ -167,6 +167,58 @@ export const changeProductLifecycle = createServerFn({ method: 'POST' })
     ),
   )
 
+const publishingState = z.enum(['published', 'ready', 'review', 'blocked'])
+const publishingSchema = z.object({
+  env: environmentSchema,
+  product_id: z.string(),
+  state: publishingState,
+  review_required: z.boolean(),
+  tables: z.array(
+    z.object({
+      table_id: z.string(),
+      state: publishingState,
+      has: z.array(z.string()),
+      lacks: z.array(z.string()),
+    }),
+  ),
+})
+export type Publishing = z.infer<typeof publishingSchema>
+const publishedSchema = z.object({
+  env: environmentSchema,
+  id: z.string().min(1),
+  /** The one table that the project's code declares, not a group of tables. */
+  declared: z.boolean(),
+})
+/** What each table has and lacks before the data product can be published. */
+export const getPublishing = createServerFn({ method: 'GET' })
+  .validator(publishedSchema)
+  .handler(({ data }) =>
+    phloApi(
+      `api/v1/data-products/${encodeURIComponent(data.id)}/publishing?env=${encodeURIComponent(data.env)}${data.declared ? '&declared=true' : ''}`,
+      publishingSchema,
+      {
+        env: data.env,
+      },
+    ),
+  )
+export const publishDataProduct = createServerFn({ method: 'POST' })
+  .validator(
+    publishedSchema.extend({
+      expected_version: z.number().int().positive().nullable(),
+    }),
+  )
+  .handler(({ data: { expected_version, ...data } }) =>
+    phloApi(
+      `api/v1/data-products/${encodeURIComponent(data.id)}/publish?env=${encodeURIComponent(data.env)}${data.declared ? '&declared=true' : ''}`,
+      publishingSchema,
+      {
+        env: data.env,
+        method: 'POST',
+        body: { expected_version },
+      },
+    ),
+  )
+
 export const reclaimProductDraft = createServerFn({ method: 'POST' })
   .validator(
     z.object({

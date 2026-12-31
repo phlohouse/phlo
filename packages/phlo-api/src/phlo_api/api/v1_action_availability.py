@@ -144,6 +144,7 @@ _OPERATIONS = (
         "v1_data_product_create",
         "v1_data_product_update",
         "v1_data_product_export",
+        "v1_data_product_publish",
         "v1_data_product_archive",
         "v1_data_product_restore",
         "v1_data_product_reclaim",

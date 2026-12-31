@@ -231,6 +231,7 @@ function ProductsPage() {
               env={env}
               product={picking.row.declared}
               table={tableOf(picking.row.declared, tables)}
+              onChanged={() => void router.invalidate()}
               previous={picking.previous}
               next={picking.next}
               onBack={() => set({ pick: undefined })}

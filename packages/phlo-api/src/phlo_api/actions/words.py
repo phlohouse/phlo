@@ -119,6 +119,7 @@ CHANGES: dict[str, About] = {
     "v1_change_undo": About("Undo a change", ends=True),
     "v1_data_product_archive": About("Put a data product away"),
     "v1_data_product_create": About("Make a data product"),
+    "v1_data_product_publish": About("Publish a data product", always_asks=True, reviews=True),
     "v1_data_product_reclaim": About("Delete a data product", ends=True),
     "v1_data_product_restore": About("Bring back a data product"),
     "v1_data_product_update": About("Change a data product"),

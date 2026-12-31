@@ -152,29 +152,28 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
     if not changed:
         lock.write_bytes(kept)
         return PackageUpgrade(before.get("phlo", ""), after.get("phlo", ""), 0, None)
+    running: list[str] = []
     try:
         running = _running(root)
         steps.coming(
             [
                 "Back up the lakehouse",
-                *(["Stop the services"] if running else []),
                 "Install the new packages",
                 *(["Start the services"] if running else []),
             ]
         )
         steps.step("Back up the lakehouse")
         report("Backing up")
-        backup = _phlo(root, "backup", "create", "--reason", "upgrade", "--json")
+        # It leaves the services stopped. Started in between, a schedule could load what
+        # the backup does not hold.
+        backup = _phlo(root, "backup", "create", "--reason", "upgrade", "--leave-stopped", "--json")
         steps.no_way_back()
     except (UpgradeError, KeyboardInterrupt):
         lock.write_bytes(kept)
+        _start_stopped(root, running, report)
         raise
     backup_id = str(backup["backup_id"])
     try:
-        if running:
-            steps.step("Stop the services")
-            report("Stopping the services")
-            _phlo(root, "services", "stop")
         steps.step("Install the new packages")
         report(f"Installing {changed} newer packages")
         _run([uv, "sync"], root, "uv could not install the newer packages")
@@ -191,6 +190,16 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
             f"`phlo restore {backup_id} --confirm {backup_id}`.",
         ) from exc
     return PackageUpgrade(before.get("phlo", ""), after.get("phlo", ""), changed, backup_id)
+
+
+def _start_stopped(root: Path, wanted: list[str], report: Report) -> None:
+    """Start what ran before a backup that was made and then failed its check or its upload."""
+    if not wanted:
+        return
+    now = _running(root)
+    if stopped := [name for name in wanted if name not in now]:
+        report("Starting the services again")
+        _phlo(root, "services", "start", *_named(stopped))
 
 
 def _go_back(root: Path, uv: str, kept: bytes, running: list[str], report: Report) -> None:

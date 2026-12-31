@@ -77,12 +77,12 @@ _PROJECT = (
     ),
     SettingCard(
         key="changes.review",
-        title="Who can put a change to a model live",
+        title="Who can put a change live, and publish a table",
         group="changes",
         default="optional",
         choices=(
-            SettingChoice("optional", "Whoever wrote it"),
-            SettingChoice("required", "After someone else approved it"),
+            SettingChoice("optional", "Whoever may do it, alone"),
+            SettingChoice("required", "Once someone else approved it"),
         ),
     ),
     SettingCard(

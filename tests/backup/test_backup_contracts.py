@@ -515,8 +515,9 @@ class _OnlineStack:
 
 
 @pytest.mark.parametrize("running", [True, False])
+@pytest.mark.parametrize("restart", [True, False])
 def test_a_backup_does_the_steps_that_an_upgrade_says_it_will(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, running: bool, restart: bool
 ) -> None:
     _write(tmp_path / "phlo.yaml", "name: shop\n")
     stack = _OnlineStack(tmp_path)
@@ -528,8 +529,28 @@ def test_a_backup_does_the_steps_that_an_upgrade_says_it_will(
     monkeypatch.setattr(engine.volumes, "backup", lambda *_a, **_k: {})
     done: list[str] = []
     monkeypatch.setattr(engine.steps, "step", done.append)
-    engine.create_backup(tmp_path, stack=stack, space_check=False)
-    assert done == engine.steps_of_backup(running=running)
+    engine.create_backup(tmp_path, stack=stack, space_check=False, restart=restart)
+    assert done == engine.steps_of_backup(running=running, restart=restart)
+    assert any(event[0] == "start" for event in stack.events) == (running and restart)
+
+
+def test_a_stack_starts_again_when_the_backup_cannot_be_written_down(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_args: object) -> None:
+        raise OSError("disk full")
+
+    _write(tmp_path / "phlo.yaml", "name: shop\n")
+    stack = _OnlineStack(tmp_path)
+    before = set(stack.running)
+    monkeypatch.setattr(engine, "files_home", lambda: None)
+    monkeypatch.setattr(engine.postgres, "dump", lambda *_a, **_k: {})
+    monkeypatch.setattr(engine.pitr, "base_backups", lambda *_a, **_k: {})
+    monkeypatch.setattr(engine.volumes, "backup", lambda *_a, **_k: {})
+    monkeypatch.setattr(engine, "_finish_set", full)
+    with pytest.raises(OSError, match="disk full"):
+        engine.create_backup(tmp_path, stack=stack, space_check=False, restart=False)
+    assert set(stack.running) == before
 
 
 @pytest.mark.parametrize("online", [True, False])

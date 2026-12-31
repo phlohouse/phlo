@@ -16,6 +16,7 @@ from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packa
 
 OLD = '[[package]]\nname = "phlo"\nversion = "1.0"\nsource = {git = "https://x/phlo#aaaaaaaaaa"}\n'
 NEW = OLD.replace("aaaaaaaaaa", "bbbbbbbbbb") + '[[package]]\nname = "more"\nversion = "2"\n'
+BACKUP = "phlo backup create --reason upgrade --leave-stopped --json"
 
 
 class Computer:
@@ -25,10 +26,13 @@ class Computer:
         self.root, self.ran, self.newest = root, [], NEW
         self.fails: tuple[str, ...] = ()
         self.says = "No room.\n"
+        self.stops = True
         self.states = {"postgres": "running", "observatory": "stopped"}
 
     def run(self, command: list[str], _root: Path) -> tuple[int, str, str]:
         words = " ".join(command[1:]).removeprefix("-m ")
+        if words == BACKUP and self.stops:
+            self.states = dict.fromkeys(self.states, "stopped")
         self.ran.append(words)
         if words == "lock --upgrade":
             (self.root / "uv.lock").write_text(self.newest)
@@ -58,8 +62,7 @@ def test_it_backs_up_and_starts_what_ran(computer: Computer) -> None:
     assert computer.ran == [
         "lock --upgrade",
         "phlo services status --json",
-        "phlo backup create --reason upgrade --json",
-        "phlo services stop",
+        BACKUP,
         "sync",
         "phlo services start --service postgres",
     ]
@@ -70,7 +73,6 @@ def test_a_stopped_lakehouse_stays_stopped(computer: Computer) -> None:
     computer.states = {}
     upgrade_packages(computer.root, lambda _line: None)
     assert computer.ran[-1] == "sync"
-    assert "phlo services stop" not in computer.ran
 
 
 def test_nothing_newer_changes_nothing(computer: Computer) -> None:
@@ -81,15 +83,25 @@ def test_nothing_newer_changes_nothing(computer: Computer) -> None:
     assert (computer.root / "uv.lock").read_text() == OLD
 
 
-@pytest.mark.parametrize("step", ["lock --upgrade", "phlo backup create --reason upgrade --json"])
+@pytest.mark.parametrize("step", ["lock --upgrade", BACKUP])
 def test_a_failure_before_anything_stops_leaves_the_project_alone(
     computer: Computer, step: str
 ) -> None:
-    computer.fails = (step,)
+    computer.fails, computer.stops = (step,), False
     with pytest.raises(UpgradeError, match="No room"):
         upgrade_packages(computer.root, lambda _line: None)
     assert (computer.root / "uv.lock").read_text() == OLD
-    assert "phlo services stop" not in computer.ran
+    assert not [words for words in computer.ran if "stop " in words or "start" in words]
+
+
+def test_a_backup_that_fails_its_check_does_not_leave_the_services_stopped(
+    computer: Computer,
+) -> None:
+    computer.fails = (BACKUP,)
+    with pytest.raises(UpgradeError, match="No room"):
+        upgrade_packages(computer.root, lambda _line: None)
+    assert (computer.root / "uv.lock").read_text() == OLD
+    assert computer.ran[-1] == "phlo services start --service postgres"
 
 
 def test_a_failure_puts_the_packages_of_before_back(computer: Computer) -> None:
