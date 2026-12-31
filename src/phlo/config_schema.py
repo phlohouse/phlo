@@ -657,8 +657,51 @@ class TidyConfig(BaseModel):
 NEVER = "never"
 
 
+class LookIntoConfig(BaseModel):
+    """Flo looks into new problems by itself."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    after_minutes: int = Field(
+        default=10,
+        ge=0,
+        le=1440,
+        strict=True,
+        description="How long a problem has to go on first, since many are over by themselves.",
+    )
+    most_a_day: int = Field(
+        default=5, ge=1, le=1000, strict=True, description="How many problems it takes in a day."
+    )
+
+
+class MakeIssuesConfig(BaseModel):
+    """phlo makes an issue about a problem that nobody takes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tracker: str = Field(
+        pattern=r"^[a-z][a-z0-9_-]{0,63}$",
+        description="The issue tracker, such as `github` or `jira`.",
+    )
+    place: str = Field(
+        min_length=1,
+        max_length=512,
+        description="The repository or project there, such as `acme/shop-data` or `DATA`.",
+    )
+    after_hours: int = Field(
+        default=24,
+        ge=0,
+        le=8760,
+        strict=True,
+        description="How long a problem has to go on without anyone taking it.",
+    )
+    most_a_day: int = Field(
+        default=5, ge=1, le=1000, strict=True, description="How many issues it makes in a day."
+    )
+
+
 class UpkeepConfig(BaseModel):
-    """When phlo does its own jobs. Backups and tidying have their times in their own settings."""
+    """What phlo does by itself. Backups and tidying have their times in their own settings."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -679,6 +722,33 @@ class UpkeepConfig(BaseModel):
             "deleting any by itself."
         ),
     )
+
+    look_into: LookIntoConfig | None = Field(
+        default=None,
+        description=(
+            "Has Flo look into each new problem, once. It changes nothing, and it never sees rows "
+            "on such a look. `true` takes the usual numbers. It needs `assistant`."
+        ),
+    )
+    make_issues: MakeIssuesConfig | None = Field(
+        default=None,
+        description=(
+            "Makes an issue in GitHub or Jira about a problem that is still there after a while "
+            "and that nobody took. The issue names the tables and times, and has no error text."
+        ),
+    )
+    close_issues: bool = Field(
+        default=False,
+        description=(
+            "Closes the issues that phlo made by itself when their problem is over, and says so "
+            "there. It leaves the issues that people made alone."
+        ),
+    )
+
+    @field_validator("look_into", mode="before")
+    @classmethod
+    def _or_just_true(cls, value: Any) -> Any:
+        return {} if value is True else None if value is False else value
 
     @field_validator("updates", "old_data")
     @classmethod

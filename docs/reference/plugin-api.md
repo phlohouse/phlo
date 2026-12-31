@@ -226,8 +226,9 @@ The place is then in Observatory's **Settings**, under **Alerts**, and in `phlo 
 | `setup(root)` | What is still missing, as an `IssueSetup` with a sentence and the names of the secrets to set. `None` when it is ready |
 | `places(root)` | The `IssuePlace`s that an issue can go to, such as repositories, with the likeliest first |
 | `create(root, place, title, text)` | Makes the issue and returns a `MadeIssue`, with what people call it and its address. The text is Markdown |
+| `close(root, place, label, why)` | Closes that issue and says `why` in it. If the issue is closed already, it adds nothing to the issue and returns `False` |
 
-When something goes wrong, raise `IssueTrackerError` with a sentence for people. If `create` doesn't know whether the issue was made, say so, so that nobody makes it twice. A project can have several trackers, and people choose between them. `phlo-github` and `phlo-jira` are examples.
+When something goes wrong, raise `IssueTrackerError` with a sentence for people. If `create` doesn't know whether the issue was made, say so and pass `unsure=True`, so that nobody makes it twice. A project can have several trackers, and people choose between them. `phlo-github` and `phlo-jira` are examples.
 
 ### A vault for secrets
 

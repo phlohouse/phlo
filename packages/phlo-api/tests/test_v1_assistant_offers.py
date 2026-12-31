@@ -87,6 +87,19 @@ def _press(client: TestClient, ask: str, what: str = "do", number: int = 0, **bo
     return client.post(f"/api/v1/assistant/asks/{ask}/offers/{number}/{what}?env=dev", json=body)
 
 
+def test_what_flo_asked_by_itself_is_of_those_who_may_change_the_project(root: Path) -> None:
+    analyst, admin = map(authenticated_client, ("analyst", "admin"))
+    offer = {"kind": "models", "files": [FILE]}
+    ask = _offered(root, offer, person="phlo:flo")
+    someones = _offered(root, offer, person="test:ben")
+
+    for one, statuses in ((ask, (404, 200)), (someones, (404, 404))):
+        found = [c.get(f"/api/v1/assistant/asks/{one}?env=dev") for c in (analyst, admin)]
+        assert tuple(answer.status_code for answer in found) == statuses
+    assert _press(analyst, ask, "dismiss").status_code == 403
+    assert _press(admin, ask, "dismiss").json()["result"]["offers"][0]["dismissed"]
+
+
 def _finish(root: Path, job_id: str, state: Any, said: str | None = None) -> None:
     job = store.find(root, job_id)
     assert job is not None

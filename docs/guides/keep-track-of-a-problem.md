@@ -70,7 +70,7 @@ If your project uses [regulated mode](../reference/auth-and-access.md#regulated-
 
 ## Hand it on as an issue
 
-If the work takes longer, make an issue of it in GitHub or Jira with **Create issue**. The problem then links to the issue. A request for a new column or table goes there too. See [Make issues from phlo](make-issues.md).
+If the work takes longer, make an issue of it in GitHub or Jira with **Create issue**. The problem then links to the issue. A request for a new column or table goes there too. See [Make issues from phlo](make-issues.md). phlo can also [make and close issues by itself](upkeep.md#let-phlo-act-on-problems).
 
 ## Find what went wrong before
 

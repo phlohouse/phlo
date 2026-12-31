@@ -24,8 +24,10 @@ from phlo.security import is_regulated
 from pydantic import AwareDatetime, Field
 
 from phlo_api.activity import NO_DOMAIN, Table, inventory
+from phlo_api.api.authentication import FLO
 from phlo_api.api.operation_controls import project_root, require_scope
 from phlo_api.api.v1 import _target
+from phlo_api.assistant.abilities import has_scope
 from phlo_api.database import (
     actor_of,
     decode_cursor,
@@ -326,9 +328,14 @@ class _People:
     def __init__(self, cur: Any, request: Request, ids: Iterable[str | None]) -> None:
         self._names = store.names_of(cur, ids)
         self._you = set(own_names(request))
+        # What Flo looked into by itself belongs to everyone who may change the project.
+        self._may_change = has_scope(request, "project:write")
 
     def __call__(self, subject: str | None) -> Person | None:
         return None if subject is None else self.of(subject)
+
+    def owns(self, subject: str) -> bool:
+        return subject in self._you or (subject == FLO and self._may_change)
 
     def of(self, subject: str) -> Person:
         name = self._names.get(subject, subject)
@@ -340,6 +347,12 @@ Tables = Mapping[str, Table]
 
 def _moment(kept: str | None) -> datetime | None:
     return None if kept is None else datetime.fromisoformat(kept)
+
+
+def _issue(kept: Mapping[str, Any] | None) -> Issue | None:
+    if kept is None:
+        return None
+    return Issue.model_validate({name: kept[name] for name in Issue.model_fields if name in kept})
 
 
 def _problem(
@@ -377,7 +390,7 @@ def _problem(
         ended_at=problem.ended_at,
         ended_by=who(problem.ended_by),
         solved=problem.solved,
-        issue=Issue.model_validate(problem.issue) if problem.issue else None,
+        issue=_issue(problem.issue),
         notes=notes,
         paused=paused,
         watching=watched,
@@ -399,7 +412,8 @@ def _finding(kept: dict[str, Any] | None, who: _People) -> Finding | None:
     if kept is None:
         return None
     by = who.of(kept["by"])
-    if kept["only_me"] and not by.you:
+    yours = who.owns(by.id)
+    if kept["only_me"] and not yours:
         return None
     return Finding(
         by=by,
@@ -410,7 +424,7 @@ def _finding(kept: dict[str, Any] | None, who: _People) -> Finding | None:
         needs=kept["needs"],
         requests=kept["requests"],
         from_assistant=kept["ask"] is not None,
-        ask=kept["ask"] if by.you else None,
+        ask=kept["ask"] if yours else None,
         only_you=kept["only_me"],
     )
 
@@ -590,7 +604,11 @@ def v1_problem_people(request: Request, env: Environment = Query()) -> PeoplePag
     """List the people who can take a problem over: everyone who has done something in phlo."""
     you = set(own_names(request))
     with transaction() as connection, connection.cursor() as cur:
-        cur.execute("SELECT subject,name FROM phlo.person ORDER BY lower(name),subject LIMIT 1000")
+        cur.execute(
+            "SELECT subject,name FROM phlo.person WHERE subject<>%s"
+            " ORDER BY lower(name),subject LIMIT 1000",
+            (FLO,),
+        )
         people = [Person(id=row[0], name=row[1], you=row[0] in you) for row in cur.fetchall()]
     return PeoplePage(env=env, items=people)
 
@@ -938,7 +956,8 @@ async def v1_problem_finding(
         store.set_finding(
             cur, env, problem_id, {**found, "by": actor, "at": datetime.now(UTC).isoformat()}
         )
-        store.note_event(cur, env, problem_id, actor, "looked_into")
+        what = "looked_into_itself" if actor == FLO else "looked_into"
+        store.note_event(cur, env, problem_id, actor, what)
 
     return await _changed(request, env, problem_id, key, "finding", body, keep)
 

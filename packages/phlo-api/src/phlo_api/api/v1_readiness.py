@@ -59,6 +59,8 @@ def _storage_readiness() -> dict[str, list[ReadinessCheck]]:
                 "problem_event",
                 "problem_event_read",
                 "problem_pause",
+                "problem_by_itself",
+                "problem_by_itself_since",
                 "merge_decision",
                 "person",
                 "api_command",

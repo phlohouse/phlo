@@ -29,9 +29,9 @@ class Abilities:
 
 async def abilities_of(request: Request) -> Abilities:
     """What whoever sent ``request`` may do now."""
-    if not _has(request, "project:write"):
+    if not has_scope(request, "project:write"):
         return Abilities(why_not_here="Their role may not change the project.")
-    if not _has(request, "admin"):
+    if not has_scope(request, "admin"):
         return Abilities(code=True, why_not_here="Only an administrator may do that.")
     root = project_root()
     helper = await asyncio.to_thread(store.helper_state, root)
@@ -46,7 +46,8 @@ async def abilities_of(request: Request) -> Abilities:
     return Abilities(code=True, data=True, loads=True, here=why is None, why_not_here=why or "")
 
 
-def _has(request: Request, scope: str) -> bool:
+def has_scope(request: Request, scope: str) -> bool:
+    """Whether whoever sent ``request`` has this right."""
     try:
         require_scope(request, scope)
     except HTTPException as exc:

@@ -38,6 +38,23 @@ def test_an_issue_goes_to_the_repository_that_was_chosen(github, tmp_path: Path)
     ]
 
 
+def test_closing_says_why_and_happens_once(github, tmp_path: Path) -> None:
+    tracker = GitHubIssues()
+    made = tracker.create(tmp_path, "acme/shop-data", "Orders are wrong", "Text")
+
+    assert tracker.close(tmp_path, "acme/shop-data", made.label, "It works again.")
+    assert github.issues[0]["state"] == "closed"
+    assert github.comments == [("/repos/acme/shop-data/issues/482/comments", "It works again.")]
+    # Also when a person closed it: there is nothing left to say.
+    assert not tracker.close(tmp_path, "acme/shop-data", made.label, "It works again.")
+    assert len(github.comments) == 1
+
+    with pytest.raises(IssueTrackerError):
+        tracker.close(tmp_path, "acme/shop-data", "#999", "Gone")
+    with pytest.raises(IssueTrackerError, match="isn't an issue of"):
+        tracker.close(tmp_path, "acme/shop-data", "../482", "Text")
+
+
 def test_places_are_the_repositories_that_take_issues(github, tmp_path: Path) -> None:
     assert _places(tmp_path) == ["acme/website", "acme/shop-data"]
 

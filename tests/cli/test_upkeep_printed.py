@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from click.testing import CliRunner
@@ -75,12 +76,49 @@ def test_a_job_gets_another_time_and_is_turned_off_and_on(project: Path) -> None
     assert _job("updates")["cron"] == "0 7 * * *"
 
 
+def _settings(name: str) -> Any:
+    found = json.loads(_run("status", "--json"))["data"]["watches"]
+    return next(one["settings"] or one["when"] for one in found if one["name"] == name)
+
+
+def test_what_it_does_about_problems_is_turned_on_changed_and_off(project: Path) -> None:
+    assert _settings("look-into") is None
+    said = _run("set", "look-into", "--after", "1h")
+    assert "Look into new problems: 1 hour after a problem starts" in said
+    assert "phlo assistant" in said  # Flo itself is still off.
+    _run("set", "look-into", "--most", "2")
+    assert _settings("look-into") == {"after_minutes": 60, "most_a_day": 2}
+
+    assert "sets it up" not in _run("set", "make-issues", "--in", "github:acme/shop-data")
+    _run("set", "make-issues", "--after", "2d")
+    assert _settings("make-issues") == {
+        "tracker": "github",
+        "place": "acme/shop-data",
+        "after_hours": 48,
+        "most_a_day": 5,
+    }
+    _run("set", "close-issues")
+    assert _settings("close-issues") == "When the problem is over"
+
+    for name in ("look-into", "make-issues", "close-issues"):
+        assert ": off" in _run("set", name, "--off")
+        assert _settings(name) is None
+    assert "Make issues" in _run()
+
+
 @pytest.mark.parametrize(
     ("args", "says"),
     [
         (["set", "dinner", "--off"], "phlo has no job dinner"),
         (["set", "updates", "--at", "at seven"], "at seven"),
-        (["set", "updates", "--at", "0 7 * * *", "--off"], "do not go together"),
+        (["set", "updates", "--at", "0 7 * * *", "--off"], "--off goes with nothing else"),
+        (["set", "look-into", "--at", "0 7 * * *"], "has no time of day"),
+        (["set", "look-into", "--after", "soon"], "--after takes a time"),
+        (["set", "updates", "--after", "10m"], "updates takes --at or --off"),
+        (["set", "make-issues"], "Say where the issues go"),
+        (["set", "make-issues", "--in", "github:a/b", "--after", "90m"], "whole hours"),
+        (["set", "close-issues", "--most", "2"], "close-issues takes only --off"),
+        (["run", "look-into"], "starts by itself"),
         (["run", "dinner"], "phlo has no job dinner"),
     ],
 )

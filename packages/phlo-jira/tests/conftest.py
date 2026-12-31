@@ -1,7 +1,7 @@
 """A stand-in for Jira's REST API over HTTP, for phlo-jira's tests.
 
-It follows version 2 of Jira's reference for the two calls that phlo makes: listing projects,
-and making an issue. Run it on its own to point a real project at it:
+It follows version 2 of Jira's reference for the calls that phlo makes: listing projects, and
+making, reading, moving and commenting on an issue. Run it on its own to point a real project at it:
 ``python conftest.py --port 8766`` (account ``ann@example.com``, token ``fake-token``).
 """
 
@@ -20,6 +20,10 @@ TOKEN = "fake-token"
 CLOUD = f"Basic {base64.b64encode(f'{EMAIL}:{TOKEN}'.encode()).decode()}"
 
 
+def _status(name: str, category: str) -> dict[str, Any]:
+    return {"name": name, "statusCategory": {"key": category}}
+
+
 class FakeJira(ThreadingHTTPServer):
     """Keeps the issues that were made. ``refuse`` is the next answer to give instead."""
 
@@ -28,6 +32,11 @@ class FakeJira(ThreadingHTTPServer):
     def __init__(self, port: int = 0) -> None:
         super().__init__(("127.0.0.1", port), _Handler)
         self.issues: list[dict[str, Any]] = []
+        # The state of each issue by its key, and what was said there.
+        self.states: dict[str, str] = {}
+        self.comments: list[tuple[str, str]] = []
+        # Which states an issue can go to, with the category that Jira counts them as.
+        self.steps = {"Doing": "indeterminate", "Shipped": "done"}
         self.refuse: tuple[int, dict[str, str], Any] | None = None
         self.projects = [
             {"key": "DATA", "name": "Shop data"},
@@ -69,6 +78,20 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self._refused():
             return
+        key, _, what = self.path.removeprefix("/rest/api/2/issue/").partition("/")
+        key = key.removesuffix("?fields=status")
+        if key in self.server.states:
+            if what == "transitions":
+                steps = [
+                    {"id": str(number), "to": _status(name, category)}
+                    for number, (name, category) in enumerate(self.server.steps.items())
+                ]
+                self._answer(200, {"transitions": steps})
+                return
+            now = self.server.states[key]
+            status = _status(now, self.server.steps.get(now, "new"))
+            self._answer(200, {"key": key, "fields": {"status": status}})
+            return
         if self.path != "/rest/api/2/project":
             self._answer(404, {"errorMessages": ["Not found"]})
             return
@@ -78,6 +101,16 @@ class _Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self._refused():
             return
+        key, _, what = self.path.removeprefix("/rest/api/2/issue").strip("/").partition("/")
+        if what == "transitions":
+            self.server.states[key] = list(self.server.steps)[int(body["transition"]["id"])]
+            self.send_response(204)
+            self.end_headers()
+            return
+        if what == "comment":
+            self.server.comments.append((key, body["body"]))
+            self._answer(201, {"id": "1"})
+            return
         fields = body["fields"]
         if fields["issuetype"]["name"] not in {"Task", "Bug"}:
             self._answer(
@@ -86,6 +119,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         key = f"{fields['project']['key']}-{17 + len(self.server.issues)}"
         self.server.issues.append(fields)
+        self.server.states[key] = "To do"
         self._answer(201, {"id": "10000", "key": key, "self": f"{self.server.url}/x"})
 
 

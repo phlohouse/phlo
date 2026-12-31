@@ -66,9 +66,22 @@ Run `uv run phlo services start` after you change a package, a secret or a setti
 3. Read the title and the text, and change anything you want. phlo fills in what it knows: the table, what is failing and since when. It never adds rows of data. If your project uses [Flo, the AI helper](ask-flo.md), it writes the text instead, using the problem, its notes and what it found.
 4. Choose **Create issue**.
 
-The problem now shows a link to the issue, so that nobody makes a second one. phlo does not close the issue when the problem is over, and closing the issue does not end the problem.
+The problem now shows a link to the issue, so that nobody makes a second one. phlo does not close an issue that you made when the problem is over, and closing the issue does not end the problem.
 
 Everyone who can read the repository or the Jira project can read the issue, even people who can't open phlo. In a public repository, table names and error messages can show more than you want.
+
+## Let phlo make the issue
+
+phlo can also make an issue by itself when nobody takes a problem, and close it when the problem is over. Both are off until you turn them on:
+
+```bash
+uv run phlo upkeep set make-issues --in github:acme/shop-data --after 24h
+uv run phlo upkeep set close-issues
+```
+
+For Jira, name the project: `--in jira:DATA`. To close an issue there, phlo moves it to the first finished state that the project in Jira offers. The account needs permission to do that and to add comments.
+
+Such an issue names tables and times, and has no error text. For the limits, see [Let phlo act on problems](upkeep.md#let-phlo-act-on-problems).
 
 ## Ask for something new
 
@@ -94,4 +107,5 @@ A package can connect any other tracker. See [issue trackers](../reference/plugi
 ## Related
 
 - [Keep track of a problem](keep-track-of-a-problem.md)
+- [See what phlo does by itself](upkeep.md)
 - [Manage secrets](manage-secrets.md)

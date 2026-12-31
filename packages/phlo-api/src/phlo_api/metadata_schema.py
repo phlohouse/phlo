@@ -28,6 +28,7 @@ API = SchemaComponent(
         sql_step(__file__, 8, "007_failed_load_read.sql", name="failed_load_read"),
         sql_step(__file__, 9, "008_incident_restart.sql", name="incident_restart"),
         sql_step(__file__, 10, "009_problems.sql", name="problems"),
+        sql_step(__file__, 11, "010_problems_by_itself.sql", name="problems_by_itself"),
     ),
 )
 

@@ -32,7 +32,7 @@ from phlo.config_schema import AssistantConfig
 from pydantic import AwareDatetime, Field, StringConstraints, model_validator
 
 from phlo_api.actions.requests import require_person
-from phlo_api.api.authentication import CURRENT_ROLE, get_request_principal
+from phlo_api.api.authentication import CURRENT_ROLE, FLO, get_request_principal
 from phlo_api.api.operation_controls import (
     audit_operation,
     enforce_rate_limit,
@@ -41,7 +41,7 @@ from phlo_api.api.operation_controls import (
 )
 from phlo_api.api.v1 import _target
 from phlo_api.assistant import restarts, work
-from phlo_api.assistant.abilities import abilities_of
+from phlo_api.assistant.abilities import abilities_of, has_scope
 from phlo_api.assistant.lookups import Lookups
 from phlo_api.assistant.outcomes import KINDS, in_words, outcome_of
 from phlo_api.errors import ConflictError, NotFoundError
@@ -576,11 +576,22 @@ async def _begin(
         earlier=earlier,
         may=await abilities_of(request),
     )
-    return await _found(ask, person)
+    return await _found(request, ask)
 
 
-async def _found(ask: str, person: str) -> dict[str, Any]:
-    found = await asyncio.to_thread(_store().find, ask, person)
+async def own_ask(request: Request, ask: str) -> Ask | None:
+    """A question of whoever sent ``request``.
+
+    What Flo asked by itself, about a problem, is of everyone who may change the project.
+    """
+    found = await asyncio.to_thread(_store().find, ask, _person(request))
+    if found is None and has_scope(request, "project:write"):
+        found = await asyncio.to_thread(_store().find, ask, FLO)
+    return found
+
+
+async def _found(request: Request, ask: str) -> dict[str, Any]:
+    found = await own_ask(request, ask)
     if found is None:
         raise NotFoundError("There is no such question.")
     return view_of(found)
@@ -591,7 +602,7 @@ async def v1_assistant_answer(
     request: Request, ask_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
     """How far one of your questions is, with the answer so far."""
-    return await _found(ask_id, _person(request))
+    return await _found(request, ask_id)
 
 
 @router.delete("/assistant/asks/{ask_id}", response_model=AskView)
@@ -599,10 +610,9 @@ async def v1_assistant_stop(
     request: Request, ask_id: str, env: Environment = Query()
 ) -> dict[str, Any]:
     """Stop answering one of your questions."""
-    person = _person(request)
-    await _found(ask_id, person)
+    await _found(request, ask_id)
     await asyncio.to_thread(_store().stop, ask_id)
-    return await _found(ask_id, person)
+    return await _found(request, ask_id)
 
 
 @router.get("/assistant/suggestions", response_model=SuggestionList)
@@ -649,7 +659,7 @@ async def v1_assistant_settle(
     request: Request, ask_id: str, body: Settling, env: Environment = Query()
 ) -> Response:
     """Say which change some suggestions became, or that you do not want them."""
-    await _found(ask_id, _person(request))
+    await _found(request, ask_id)
     if body.change and not await asyncio.to_thread(records.find, project_root(), body.change):
         raise NotFoundError("There is no such change.")
     await asyncio.to_thread(_store().settle, ask_id, body.items, body.change)
