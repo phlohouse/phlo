@@ -96,7 +96,6 @@ class WapRunPage(WireModel):
     env: Environment
     items: list[WapRun]
     scanned_runs: int
-    scan_limit: int
     scan_limited: bool
     catalog_available: bool
 
@@ -308,7 +307,7 @@ def _approval(report: dict[str, Any] | None) -> WapApproval | None:
 
 def _asked_for(row: dict[str, Any]) -> str:
     """The launch or backfill that a run belongs to, or else the run itself."""
-    tags = {tag["key"]: tag["value"] for tag in row.get("tags") or [] if isinstance(tag, dict)}
+    tags = _launch_tags(row)
     return str(row.get("launchRunId") or tags.get(BACKFILL_TAG) or row.get("runId"))
 
 
@@ -329,7 +328,7 @@ async def _recent_rows() -> tuple[list[Any], bool]:
         rows += page
         asked_for |= {_asked_for(row) for row in page if isinstance(row, dict)}
         if cursor is None:
-            return rows, len(rows) == _RUN_LIMIT
+            return rows, False
         if len(asked_for) >= _RUN_LIMIT or len(rows) >= _MOST_ROWS:
             return rows, True
 
@@ -360,7 +359,6 @@ async def _runs(request: Request, env: Environment) -> WapRunPage:
         env=env,
         items=sorted(items, key=lambda item: (item.created_at, item.run_id), reverse=True),
         scanned_runs=len(rows),
-        scan_limit=_RUN_LIMIT,
         scan_limited=scan_limited,
         catalog_available=catalog_available,
     )

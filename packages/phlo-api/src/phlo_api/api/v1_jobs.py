@@ -486,10 +486,14 @@ async def _jobs_inventory() -> dict[str, Any]:
 async def _recent_runs_result(
     limit: int, cursor: str | None = None
 ) -> tuple[dict[str, Any], str | None]:
-    """The newest runs as a run-list result, and where a read model says that it goes on."""
+    """The newest runs as a run-list result, and the cursor of those that follow."""
     model = active_read_model()
     if model is None:
-        return await _graphql(RUNS_QUERY, {"limit": limit}), None
+        result = await _graphql(RUNS_QUERY, {"limit": limit, "cursor": cursor})
+        rows = _field(result, "runsOrError", "Runs").get("results")
+        full = isinstance(rows, list) and len(rows) >= limit
+        last = rows[-1] if full and isinstance(rows[-1], dict) else {}
+        return result, last.get("runId")
     page = await orchestrator_call(model.list_runs(limit=limit, cursor=cursor))
     rows = [run_row(run) for run in page.runs]
     return {"data": {"runsOrError": {"__typename": "Runs", "results": rows}}}, page.next_cursor

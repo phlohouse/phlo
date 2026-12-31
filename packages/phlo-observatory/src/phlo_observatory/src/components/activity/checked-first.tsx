@@ -322,7 +322,7 @@ export function WapObservations({
             the live tables. A run that worked has not always changed them: look
             at how far it is.
             {data.scan_limited
-              ? ` phlo looked at the last ${number(data.scan_limit)} runs, so older ones are not here.`
+              ? ` phlo looked at the last ${number(data.scanned_runs)} runs, so older ones are not here.`
               : ''}
           </Said>
         </>

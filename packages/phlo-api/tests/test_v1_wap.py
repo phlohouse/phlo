@@ -136,7 +136,7 @@ def test_environment_inventory_excludes_foreign_and_uncorrelated_refs(wap_api):
     assert "stage-one" not in prod.text and "orphan" not in prod.text
     stage = client.get("/api/v1/wap/runs?env=staging").json()
     assert [item["logical_run_id"] for item in stage["items"]] == ["stage-one"]
-    assert calls["graphql"][0][1] == {"limit": 500}
+    assert calls["graphql"][0][1] == {"limit": 500, "cursor": None}
     assert all(method == "GET" for method, _ in calls["requests"])
 
 
@@ -239,16 +239,22 @@ def test_a_load_of_many_days_hides_no_older_staged_run(wap_api, monkeypatch):
     ]
     rows = [*days, runs[0]]
 
-    async def recent(limit, cursor=None):
-        start = int(cursor or 0)
-        page = {"__typename": "Runs", "results": rows[start : start + limit]}
-        following = str(start + limit) if start + limit < len(rows) else None
-        return {"data": {"runsOrError": page}}, following
+    async def dagster(query, variables):
+        ids = [row["runId"] for row in rows]
+        start = ids.index(variables["cursor"]) + 1 if variables.get("cursor") else 0
+        page = rows[start : start + variables["limit"]]
+        return {"data": {"runsOrError": {"__typename": "Runs", "results": page}}}
 
-    monkeypatch.setattr(v1_jobs, "_recent_runs_result", recent)
+    monkeypatch.setattr(v1_jobs, "_graphql", dagster)
     result = client.get("/api/v1/wap/runs?env=prod").json()
     assert "dagster-prod-one" in {item["run_id"] for item in result["items"]}
     assert (result["scanned_runs"], result["scan_limited"]) == (730, False)
+
+
+def test_a_run_with_a_broken_tag_is_a_bad_answer(wap_api):
+    client, runs, _, _, _ = wap_api
+    runs[0]["tags"] = [{"key": "half"}]
+    assert client.get("/api/v1/wap/runs?env=prod").status_code == 502
 
 
 def test_explicit_env_and_read_scope_are_required(wap_api, monkeypatch):
