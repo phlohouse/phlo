@@ -10,6 +10,9 @@ pub const TAIL: u64 = 64
 /// No list comes near this size, so a larger one is damage.
 const LARGEST_LIST: u64 = 67_108_864
 
+/// How many bytes of work it is in the progress bar to make a file, however small.
+priv const EACH_FILE: u64 = 65536
+
 pub struct Chunk { at: u64, packed: u64, size: u64, x86: bool, sha: str, files: Vec<File> }
 pub struct File { path: str, mode: u32, at: u64, size: u64 }
 pub struct Link { path: str, target: str }
@@ -110,7 +113,7 @@ fn unpack_chunk(from: str, c: Chunk, to: str, old: str, bar: phlo.progress.Bar) 
                 defer std.sys.Fs.close_quiet(move fd)
                 std.sys.Fs.write_all(fd, bytes)?
             }
-            phlo.progress.add(bar, f.size)
+            phlo.progress.add(bar, f.size + EACH_FILE)
         }
     } catch {
         phlo.lzma.Corrupt { at } => fail phlo.Stop { why: "a part of the packed files is damaged near byte $at" },
@@ -142,7 +145,7 @@ pub fn unpack(from: str, p: Pack, to: str, old: str) needs { std.sys.Fs, std.sys
     for l in p.links { folder(to, l.path, mut made)? }
     let size: u64 = 0
     // Each byte counts twice: once unpacked, and once in its file.
-    for c in p.chunks { size += 2 * c.size }
+    for c in p.chunks { size += 2 * c.size + EACH_FILE * c.files.len() }
     let bar = phlo.progress.start("Unpacking", size)
     let done: Result<Vec<u64>, phlo.Stop> = std.tasks.all_n(p.chunks.len(), 4) { i => try {
         unpack_chunk(from, p.chunks[i], to, old, bar)?
