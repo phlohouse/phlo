@@ -19,6 +19,8 @@ from typing import Any
 from phlo.exceptions import redact_sensitive_text
 
 GRACE_SECONDS = 10.0
+# How long a failed call waits for a stop signal sent to the process group to arrive.
+SIGNAL_GRACE_SECONDS = 0.25
 
 
 # Colour codes in the output of a tool, such as dbt's, that became an error message.
@@ -94,9 +96,25 @@ def stoppable(work: Callable[[], Any]) -> Any:
     except Interrupted:
         raise _why_stopped(thread) from None
     except Exception:
-        if isinstance(thread, _CallThread) and thread.ending():
+        if isinstance(thread, _CallThread) and _ending(thread):
             raise _why_stopped(thread) from None
         raise
+
+
+def _ending(thread: _CallThread) -> bool:
+    """Whether the launch is ending, giving a group signal time to reach this process.
+
+    A terminal sends Ctrl-C to phlo and to the tools that it runs at once. The
+    tool can die of it, and fail its call, before this process gets the signal.
+    """
+    if thread.ending():
+        return True
+    deadline = time.monotonic() + SIGNAL_GRACE_SECONDS
+    while time.monotonic() < deadline:
+        time.sleep(0.01)
+        if thread.ending():
+            return True
+    return False
 
 
 def _why_stopped(thread: threading.Thread) -> StepFailed:
