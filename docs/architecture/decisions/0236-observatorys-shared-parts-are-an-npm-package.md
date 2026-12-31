@@ -1,4 +1,4 @@
-# ADR 0235: Observatory's shared parts are also an npm package
+# ADR 0236: Observatory's shared parts are also an npm package
 
 ## Status
 
