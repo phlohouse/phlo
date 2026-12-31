@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/readme-header-dark.png">
-  <img src="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/readme-header.png" alt="phlo" width="900">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/readme-header-dark.png">
+  <img src="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/readme-header.png" alt="phlo" width="900">
 </picture>
 
 # phlo
@@ -25,8 +25,8 @@ uv tool install --python 3.14 "phlo[puddle]"
 A lakehouse keeps your tables as plain files and lets you query them with SQL. Usually you'd first choose a loader, a table format, a query engine, a scheduler and something to watch them with, and then make them all talk to each other. phlo arrives with all of that chosen and connected. It runs on your laptop, and when your data outgrows that, one command moves the project and its tables to Iceberg and Trino, in Docker.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/observatory-dark.png">
-  <img src="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/observatory-light.png" alt="Observatory's home page for a small shop: all 11 tables are up to date, with revenue and orders for each day, what was loaded and how many checks passed.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/observatory-dark.png">
+  <img src="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/observatory-light.png" alt="Observatory's home page for a small shop: all 11 tables are up to date, with revenue and orders for each day, what was loaded and how many checks passed.">
 </picture>
 
 ## Your first table
@@ -55,8 +55,8 @@ Tables, SQL, loads, runs, backups and upgrades are in one web app, instead of a 
 Take a change to the SQL behind a table. Edit it in Observatory and choose **Try it**. phlo builds the table, and every table that depends on it, on a private copy. Then it shows you which rows would change, with the old number beside the new one. Here, the line that leaves returned orders out of the sales is gone:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/observatory-change-dark.png">
-  <img src="https://raw.githubusercontent.com/phlohouse/phlo/main/.github/observatory-change-light.png" alt="A change to the table daily_sales in Observatory. One line of SQL is gone, 33 rows change and 11 are new, with each old number beside the new one. The buttons say Ask for a review and Put it live.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/observatory-change-dark.png">
+  <img src="https://raw.githubusercontent.com/phlohouse/phlo/d8c3c2e5c50645c4bb10eb910ebab930c24593c2/.github/observatory-change-light.png" alt="A change to the table daily_sales in Observatory. One line of SQL is gone, 33 rows change and 11 are new, with each old number beside the new one. The buttons say Ask for a review and Put it live.">
 </picture>
 
 Ask someone to review it, put it live, and undo it if you were wrong. Until you put it live, everyone else still sees the old numbers.
