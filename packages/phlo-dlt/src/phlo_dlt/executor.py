@@ -73,6 +73,7 @@ from phlo.capabilities.history import HistoryWriteError
 from phlo.capabilities.interfaces import TableStore
 from phlo.capabilities.runtime import DataInterval, RuntimeRouting, routing_from_context
 from phlo.capabilities.specs import CheckResult
+from phlo.capabilities.write_turn import await_write_turn
 from phlo.config.env import resolve_project_root
 from phlo.config.project import load_project_config
 from phlo.exceptions import NonRetryableError, PhloConfigError
@@ -1144,6 +1145,8 @@ class DltIngester(BaseIngester):
                 staged.load_info, dlt_source, parameters, staged_objects
             )
             dlt_metrics = dlt_observed_metrics(staged.load_info)
+            # Everything so far read the source; from here on the table counts.
+            await_write_turn()
             before_state = table_state(
                 self.table_store, self.table_config.full_table_name, branch_name
             )

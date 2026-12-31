@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import dlt
 import pytest
+from phlo.capabilities.write_turn import write_turn
 from phlo.logging import get_logger
 
 from phlo_dlt import dlt_helpers
@@ -188,3 +189,19 @@ def test_unreadable_state_stops_the_run(tmp_path, monkeypatch) -> None:
     path.write_text("{", encoding="utf-8")
     with pytest.raises(RuntimeError, match="not readable JSON"):
         load_source_state("orders", TABLE)
+
+
+def test_a_load_reads_its_source_and_then_waits_for_its_turn_to_write(load, monkeypatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(
+        "phlo_dlt.executor.merge_to_table_store",
+        lambda **_kwargs: seen.append("write") or {"rows_inserted": 1, "rows_deleted": 0},
+    )
+
+    def turn() -> None:
+        assert load.read
+        seen.append("turn")
+
+    with write_turn(turn):
+        load.run()
+    assert seen == ["turn", "write"]
