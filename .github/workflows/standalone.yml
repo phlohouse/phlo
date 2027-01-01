@@ -171,12 +171,13 @@ jobs:
             echo "::notice::$tag is already published, so nothing was changed"
             exit 0
           fi
+          # Without --target, as GitHub refuses a commit whose workflows differ from those on main.
           if [ -z "$draft" ]; then
             kind=()
             case "$VERSION" in *-*) kind=(--prerelease) ;; esac
-            gh release create "$tag" --draft --latest=false "${kind[@]}" --target "$GITHUB_SHA" \
+            gh release create "$tag" --draft --latest=false "${kind[@]}" \
               --title "phlo program $VERSION" \
-              --notes "phlo as one program, for Linux on x86-64 and Macs with Apple silicon. Install it with \`curl -fsSL https://phlohouse.com/install | bash -s -- --version $VERSION\`. The files that end in \`-offline\` have everything inside and need no internet."
+              --notes "phlo as one program, for Linux on x86-64 and Macs with Apple silicon. Install it with \`curl -fsSL https://phlohouse.com/install | bash -s -- --version $VERSION\`. The files that end in \`-offline\` have everything inside and need no internet. Built from $GITHUB_SHA."
           fi
           gh release upload "$tag" files/* --clobber
           if [ "$PUBLISH" = false ]; then
