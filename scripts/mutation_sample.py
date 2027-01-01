@@ -412,8 +412,11 @@ def plant(args: argparse.Namespace) -> int:
         if not compiles(planted):
             continue
         started = time.monotonic()
+        later = file.stat().st_mtime + 2
         try:
             file.write_text(planted)
+            # Python runs its compiled copy of the source while size and second are the same.
+            os.utime(file, (later, later))
             outcome = run_tests(tests_within(tests, times, TEST_BUDGET_SECONDS))
         finally:
             file.write_text(source)
