@@ -489,11 +489,12 @@ def _render_next_steps(selected_template, orchestrator: str, stack: str) -> list
     its plugins and every later command runs in the project environment.
     """
     from phlo.cli.templates.stacks import runs_here
+    from phlo.orchestrators.selection import DEFAULT_ORCHESTRATOR
 
     template_steps = [
         step
         for step in selected_template.metadata.next_steps
-        if orchestrator == "dagster" or "dagster-code" not in step
+        if orchestrator == DEFAULT_ORCHESTRATOR or "dagster-code" not in step
     ]
     if runs_here(orchestrator, stack):
         own = [step for step in template_steps if not step.startswith("phlo services")]

@@ -1174,6 +1174,7 @@ def _dagster_console_loggers(context: Any) -> list[logging.Logger]:
     streams = {sys.stderr, sys.stdout, sys.__stderr__, sys.__stdout__}
 
     def _collect(candidate: Any) -> None:
+        # ast-grep-ignore: no-tool-name-check, reason: the name of Dagster's logger
         if candidate.name != "dagster":
             return
         if id(candidate) in seen:

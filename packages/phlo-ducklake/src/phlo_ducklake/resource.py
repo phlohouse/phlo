@@ -143,6 +143,7 @@ class DuckLakeResource:
 
         ``ref`` attaches a private copy of the lakehouse instead of the live one.
         """
+        # ast-grep-ignore: no-tool-name-check, reason: DuckLake is an extension of DuckDB, so no other engine attaches it
         if engine != "duckdb":
             return None
         if ref not in (None, "", "main"):

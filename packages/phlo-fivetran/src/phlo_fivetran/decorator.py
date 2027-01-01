@@ -136,6 +136,7 @@ def _validate(
         raise PhloConfigError(
             message=f"fivetran {name}: schedule must be 'phlo' or 'fivetran', not {schedule!r}"
         )
+    # ast-grep-ignore: no-tool-name-check, reason: a value of this package's schedule setting
     if schedule == "fivetran" and cron:
         raise PhloConfigError(
             message=f"fivetran {name}: cron= starts syncs, but schedule='fivetran' leaves "
@@ -173,6 +174,7 @@ def _build_run(
         landed = client.enabled_tables(source.connection_id)
         _check_tables(source, landed)
         record_only = (
+            # ast-grep-ignore: no-tool-name-check, reason: a value of this package's schedule setting
             source.schedule == "fivetran" and (runtime.tags or {}).get(WATCH_TRIGGER_TAG) == "watch"
         )
         evidence: SyncEvidence
@@ -378,6 +380,7 @@ def fivetran(
                 freshness_hours=freshness_hours,
                 watch=(
                     _build_watch(source, factory, watch_interval_seconds)
+                    # ast-grep-ignore: no-tool-name-check, reason: a value of this package's schedule setting
                     if schedule == "fivetran"
                     else None
                 ),

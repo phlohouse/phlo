@@ -22,6 +22,8 @@ from phlo.plugins.discovery._service_definition import ServiceDefinition, Servic
 from phlo.yaml_writer import dump_yaml
 
 GATEWAY_SERVICE = "gateway"
+# A service with this role routes names to the services whose labels ask for it.
+INGRESS_ROLE = "ingress"
 SIGN_IN_SERVICE = "oauth2-proxy"
 LOCAL_IDP_SERVICE = "dex"
 API_SERVICE = "phlo-api"
@@ -163,8 +165,10 @@ def apply_sign_in_gateway(
 ) -> None:
     """Move every declared UI port behind the gateway, in place."""
     rendered = compose["services"]
-    if SIGN_IN_SERVICE in rendered and "traefik" in rendered:
-        _protect_ingress_routes(rendered)
+    if SIGN_IN_SERVICE in rendered:
+        for service in services:
+            if INGRESS_ROLE in service.provides and service.name in rendered:
+                _protect_ingress_routes(rendered, rendered[service.name])
     gateway = rendered.get(GATEWAY_SERVICE)
     if gateway is None:
         return
@@ -241,13 +245,12 @@ def _identity_consumers(rendered: dict[str, Any]) -> list[str]:
     return names
 
 
-def _protect_ingress_routes(rendered: dict[str, Any]) -> None:
-    """Require sign-in on every router the Traefik ingress builds from labels.
+def _protect_ingress_routes(rendered: dict[str, Any], ingress: dict[str, Any]) -> None:
+    """Require sign-in on every router the ingress builds from Traefik's labels.
 
     The ingress also waits for the sign-in service, so a stack with sign-in
     never serves a route before it can be protected.
     """
-    ingress = rendered["traefik"]
     depends_on = ingress.get("depends_on") or {}
     if isinstance(depends_on, list):
         depends_on = {item: {"condition": "service_started"} for item in depends_on}

@@ -1251,6 +1251,15 @@
       "replacement": "/api/v1/problems/{problem_id}/watching",
       "decision": "ADR 0227 (2026-12-30): problems instead of incidents. Pre-1.0 with no users outside the maintainer, so it went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo transform translate --from",
+      "change": "changed",
+      "changed_in": "0.22.0",
+      "replacement": "--from dbt, the only source it ever took",
+      "decision": "The option lists its one value, and click refuses any other, which the command did itself before.",
+      "without_deprecation": true
     }
   ]
 }

@@ -94,7 +94,8 @@ regresses, and passes for refactors that preserve it. The binding rules:
   behaviour. Generated output must be parsed or imported, not grepped.
 - **Every test can fail.** No `assert x or not x`, no `exit_code in [0, 1]`,
   no assertions guarded by `if` on the value under test, no assertion-free
-  calls. Pin the expected outcome per case.
+  calls. Pin the expected outcome per case. `make lint-ast-grep` rejects
+  the first two.
 - **Mocks sit at real seams.** A fake stands in for an external system
   (HTTP, subprocess, database driver) while real code runs around it.
   Asserting on mock call arguments only restates implementation; prefer
@@ -105,9 +106,13 @@ regresses, and passes for refactors that preserve it. The binding rules:
 - **Isolation.** Use `tmp_path` (never `tempfile`), inject clocks instead of
   sleeping, restore patched globals (`sys.modules`, caches, singletons) via
   fixtures, and derive repo-shape counts from the inputs rather than hardcoding.
+  `make lint-ast-grep` rejects new `tempfile` imports in tests and patches of
+  process-wide `time.monotonic`, `time.sleep`, or `time.time`.
   Run `uv run --locked python -m pytest -n 4 --dist loadfile -p scripts.pytest_leaks <test-file>`
   to see what a file leaves behind for the next one. A new real sleep in a test
   needs a `# reason:`.
+  `make lint-ast-grep` also rejects a Dagster test context or an SQLite connection
+  that is opened without being closed.
 - **Properties for many inputs.** Use Hypothesis for round trips, for any order of
   commands, and wherever hand-picked examples cannot cover the inputs. Expected
   results come from the documented rule, not from the code under test. Put a bug in

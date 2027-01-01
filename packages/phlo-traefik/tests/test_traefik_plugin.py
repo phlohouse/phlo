@@ -5,6 +5,7 @@ metadata tags.
 """
 
 import pytest
+from phlo.plugins.compose.gateway import INGRESS_ROLE
 
 from phlo_traefik.plugin import TraefikServicePlugin
 
@@ -16,6 +17,11 @@ def test_traefik_service_definition():
 
     assert defn["name"] == "traefik"
     assert defn["profile"] == "proxy"
+
+
+def test_traefik_declares_the_role_that_sign_in_and_ports_look_for() -> None:
+    """Without the role, sign-in protects no route and no service gets a named address."""
+    assert INGRESS_ROLE in TraefikServicePlugin().service_definition["provides"]
 
 
 def test_traefik_plugin_metadata():

@@ -198,6 +198,7 @@ class FivetranPipelineAuthoringProvider:
             raise ValueError("Connection id must be the id from the connection's Setup tab.")
         if schedule not in SCHEDULES:
             raise ValueError("Who starts syncs must be phlo or fivetran.")
+        # ast-grep-ignore: no-tool-name-check, reason: a value of this package's schedule setting
         if schedule == "fivetran" and cron:
             raise ValueError("A schedule only applies when phlo starts syncs.")
         tables = _tables(str(values.get("tables") or ""))

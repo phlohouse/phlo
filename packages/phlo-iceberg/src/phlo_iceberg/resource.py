@@ -962,6 +962,7 @@ class IcebergResource:
         """
         if ref not in (None, "", self.ref):
             return None
+        # ast-grep-ignore: no-tool-name-check, reason: only DuckDB attaches Iceberg this way, with its own extension
         if engine != "duckdb" or not read_only:
             return None
         from phlo_iceberg.engine_attachment import duckdb_attachment

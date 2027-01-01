@@ -24,6 +24,11 @@ depends_on:
 
 carries_pages: true
 
+# It serves the services whose compose labels give it a route. The role tells phlo which
+# service to protect with sign-in, and whose port the addresses by name have.
+provides:
+  ingress: {}
+
 # Sign-in is the project's choice (`phlo services init --auth`). When the
 # stack has it, the generator makes every route require sign-in and makes the
 # ingress wait for the sign-in service; without it the ingress runs open, like

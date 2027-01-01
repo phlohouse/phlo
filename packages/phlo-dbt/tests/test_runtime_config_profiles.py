@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 import yaml
+from phlo.exceptions import PhloConfigError
 
 from phlo_dbt.runtime_config import (
     GENERATED_PROFILE_MARKER,
@@ -16,14 +17,17 @@ from phlo_dbt.runtime_config import (
 # ---------------------------------------------------------------------------
 
 
-def test_clickhouse_payload_omits_trino_keys() -> None:
-    config = DbtRuntimeConfig(engine_type="clickhouse", password="secret")
-    output = config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]
+def test_an_engine_that_no_package_describes_is_refused() -> None:
+    config = DbtRuntimeConfig(engine_type="sparrow", password="secret")
+    with pytest.raises(PhloConfigError, match="how dbt connects to 'sparrow'"):
+        config.to_profile_payload()
 
-    assert output["type"] == "clickhouse"
-    assert output["password"] == "secret"
-    for trino_key in ("method", "catalog", "http_scheme"):
-        assert trino_key not in output
+
+def test_a_users_own_profile_for_an_engine_that_phlo_does_not_know_is_kept(tmp_path) -> None:
+    own = "phlo:\n  target: dev\n  outputs:\n    dev:\n      type: sparrow\n      nest: tree\n"
+    (tmp_path / "profiles.yml").write_text(own, encoding="utf-8")
+    path = write_dbt_profile(DbtRuntimeConfig(engine_type="sparrow"), tmp_path)
+    assert path.read_text(encoding="utf-8") == own
 
 
 def test_trino_payload_shape_unchanged() -> None:

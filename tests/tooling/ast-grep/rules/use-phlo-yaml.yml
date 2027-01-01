@@ -1,0 +1,25 @@
+id: use-phlo-yaml
+language: Python
+severity: error
+files:
+  - src/**/*.py
+  - packages/*/src/**/*.py
+ignores:
+  - src/phlo/yaml_reader.py
+  - src/phlo/yaml_writer.py
+message: Read and write YAML with phlo.yaml_reader and phlo.yaml_writer, which are much faster.
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: ^yaml\.(safe_|full_|unsafe_)?(load|dump)(_all)?$
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^yaml$
+        - has:
+            stopBy: end
+            kind: dotted_name
+            regex: ^(safe_|full_|unsafe_)?(load|dump)(_all)?$

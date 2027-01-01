@@ -33,6 +33,7 @@ NON_TEST_CHECKS = \
 	"py lint" "$(RUFF_RUN) check ." \
 	"py format" "$(RUFF_RUN) format --check ." \
 	"py complexity" "$(RUFF_RUN) check --config pyproject.toml --select C901,TID251 ." \
+	"ast-grep" "$(MAKE) lint-ast-grep" \
 	"compatibility surface" "$(PY_RUN) scripts/check_compatibility_surface.py" \
 	"docs diagrams" "python3 -m scripts.docs_diagrams --check" \
 	"release notes" "python3 scripts/release_changes_transformer.py --check" \
@@ -50,6 +51,9 @@ PYTEST_DIST ?= worksteal
 PYTEST_TIMEOUT ?= 300
 PYTEST_PARALLEL_ARGS := -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST) --timeout=$(PYTEST_TIMEOUT)
 PREK_VERSION ?= 0.5.3
+AST_GREP_VERSION ?= 0.51.4
+AST_GREP_RUN := uvx --from ast-grep-cli==$(AST_GREP_VERSION) ast-grep
+AST_GREP_CONFIG := tests/tooling/ast-grep/sgconfig.yml
 COVERAGE_DIR ?= test-results/coverage
 COVERAGE_INPUTS_DIR ?= test-results/coverage-inputs
 COVERAGE_SHARD_COUNT ?= 4
@@ -63,7 +67,7 @@ UNIT_TEST_PATHS ?=
 .PHONY: setup setup-js install test mutation-map test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
 	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog \
-	check lint lint-python format-python typecheck-python \
+	check lint lint-python lint-ast-grep format-python typecheck-python \
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
@@ -226,10 +230,14 @@ lint: lint-python
 venv-current:
 	@uv sync --locked --inexact --quiet
 
-lint-python: venv-current
+lint-python: venv-current lint-ast-grep
 	$(RUFF_RUN) check .
 	$(RUFF_RUN) check --config pyproject.toml --select C901,TID251 .
 	$(PY_RUN) scripts/check_imports.py
+
+lint-ast-grep:
+	$(AST_GREP_RUN) scan --config $(AST_GREP_CONFIG) --report-style short --error=unused-suppression
+	$(AST_GREP_RUN) test --config $(AST_GREP_CONFIG) --skip-snapshot-tests
 
 format-python: venv-current
 	$(RUFF_RUN) format --check .

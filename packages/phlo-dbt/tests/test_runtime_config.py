@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import socket
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 import yaml
@@ -52,12 +53,6 @@ def test_dbt_runtime_config_to_profile_payload() -> None:
             },
         }
     }
-
-
-def test_dbt_runtime_config_to_profile_payload_uses_engine_type() -> None:
-    config = DbtRuntimeConfig(target_name="ci", engine_type="duckdb")
-
-    assert config.to_profile_payload()["phlo"]["outputs"]["ci"]["type"] == "duckdb"
 
 
 def test_resolve_dbt_target_name_prefers_explicit_target() -> None:
@@ -170,7 +165,9 @@ def test_resolve_dbt_runtime_config_provisions_wap_catalog_on_query_engine(
     monkeypatch.setattr(
         runtime_config,
         "resolve_capability",
-        lambda capability_type, *, runtime: SimpleNamespace(provider=query_engine),
+        lambda _family, _name=None, *, runtime: SimpleNamespace(
+            name="trino", provider=query_engine
+        ),
     )
 
     profile_path = ensure_dbt_profile(tmp_path / "profiles", runtime=runtime)
@@ -349,18 +346,22 @@ def test_dbt_profile_follows_the_project_query_engine(monkeypatch) -> None:
 
     for name in ("DBT_QUERY_ENGINE_TYPE", "DBT_QUERY_HOST", "DBT_QUERY_PORT"):
         monkeypatch.delenv(name, raising=False)
+
+    class Engine:
+        def dbt_connection_output(self, *, host: str, port: int, **_connection: Any) -> dict:
+            return {"type": "clickhouse", "host": host, "port": port}
+
     engine = SimpleNamespace(
-        name="clickhouse", provider=object(), metadata={"host": "ch", "port": 8123}
+        name="clickhouse", provider=Engine(), metadata={"host": "ch", "port": 8123}
     )
     monkeypatch.setattr(runtime_config, "resolve_capability", lambda *args, **kwargs: engine)
     monkeypatch.setattr(runtime_config, "get_dbt_settings", lambda: DbtSettings())
 
     config = resolve_dbt_runtime_config()
     assert (config.engine_type, config.host, config.port) == ("clickhouse", "ch", 8123)
-    assert (
-        config.to_profile_payload()[config.profile_name]["outputs"][config.target_name]["type"]
-        == "clickhouse"
-    )
+    assert config.to_profile_payload()[config.profile_name]["outputs"] == {
+        config.target_name: {"type": "clickhouse", "host": "ch", "port": 8123}
+    }
 
     monkeypatch.setenv("DBT_QUERY_ENGINE_TYPE", "trino")
     config = resolve_dbt_runtime_config()

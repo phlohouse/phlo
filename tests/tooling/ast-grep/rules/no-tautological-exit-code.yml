@@ -1,0 +1,22 @@
+id: no-tautological-exit-code
+language: Python
+severity: error
+files:
+  - tests/test_*.py
+  - tests/**/test_*.py
+  - packages/*/tests/test_*.py
+  - packages/*/tests/**/test_*.py
+message: Tests must pin the exact exit code instead of asserting exit_code in [0, 1].
+rule:
+  pattern: $LEFT in $CODES
+  # The whole assertion, also in brackets or with a message, and not a part of a longer one.
+  inside:
+    kind: assert_statement
+    stopBy:
+      not:
+        kind: parenthesized_expression
+constraints:
+  LEFT:
+    regex: exit_code
+  CODES:
+    regex: ^[\[({]\s*(0\s*,\s*1|1\s*,\s*0)\s*,?\s*[\])}]$

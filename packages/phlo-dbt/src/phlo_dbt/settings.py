@@ -268,6 +268,7 @@ class DbtSettings(BaseConfig):
         if configured_dirs:
             return _resolve_project_path(configured_dirs[0])
         configured_path = _resolve_project_path(self.dbt_project_dir)
+        # ast-grep-ignore: no-tool-name-check, reason: the setting's default folder
         if self.dbt_project_dir != "dbt" or configured_path.exists():
             return configured_path
         discovered = _discover_dbt_project_paths(_project_root())
@@ -298,6 +299,7 @@ class DbtSettings(BaseConfig):
         differs from the configured default directory, its own profiles/
         subdirectory is used instead of the default location.
         """
+        # ast-grep-ignore: no-tool-name-check, reason: the setting's default folder
         if self.dbt_project_dir == "dbt":
             discovered_project = self.dbt_project_path
             if discovered_project != _resolve_project_path(self.dbt_project_dir):

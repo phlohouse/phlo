@@ -150,6 +150,7 @@ class DagsterEventSourceProvider(ResourceProviderPlugin):
 
         # Only while Dagster runs the project: a workspace with another
         # orchestrator installed beside it must not wait on Dagster.
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if active_orchestrator_name() != "dagster":
             return []
         return [

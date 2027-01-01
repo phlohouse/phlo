@@ -44,6 +44,7 @@ from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
 from phlo_dbt.discovery import read_dbt_project_name
+from phlo_dbt.settings import DbtSettings
 from phlo_dbt.settings import get_settings as get_dbt_settings
 
 logger = get_logger(__name__)
@@ -51,6 +52,8 @@ logger = get_logger(__name__)
 DEFAULT_DBT_TARGET = "dev"
 DBT_QUERY_ENGINE_SUPPORT = CapabilitySupport(supports_refs=True)
 DEFAULT_DBT_PROFILE_NAME = "phlo"
+# The one adapter whose connection phlo-dbt writes itself: it depends on dbt-trino.
+DEFAULT_ENGINE_TYPE: str = DbtSettings.model_fields["dbt_query_engine_type"].default
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,8 +90,13 @@ class DbtRuntimeConfig:
     # CA bundle dbt-trino verifies an https Trino against (internal TLS).
     cert: str = ""
     # A whole output supplied by the query engine itself (an in-process engine
-    # such as DuckDB knows how to attach the table store); used as given.
+    # knows how to attach the table store, and a server which fields its dbt
+    # adapter takes); used as given.
     engine_output: dict[str, Any] = field(default_factory=dict)
+
+    def knows_connection(self) -> bool:
+        """Whether phlo can write the connection of this engine."""
+        return bool(self.engine_output) or self.engine_type.lower() == DEFAULT_ENGINE_TYPE
 
     def to_profile_payload(self) -> dict[str, Any]:
         """Return the config in dbt `profiles.yml` shape.
@@ -98,13 +106,18 @@ class DbtRuntimeConfig:
             >>> payload = config.to_profile_payload()
             >>> "phlo" in payload
             True
+
+        Raises: PhloConfigError when nothing says how dbt connects to the engine.
         """
-        if self.engine_output:
-            output = dict(self.engine_output)
-        elif self.engine_type == "clickhouse":
-            output = self._clickhouse_output()
-        else:
-            output = self._trino_output()
+        if not self.knows_connection():
+            raise PhloConfigError(
+                message=f"No installed package says how dbt connects to {self.engine_type!r}",
+                suggestions=[
+                    f"Install the package of that query engine, such as phlo-{self.engine_type}",
+                    "Or write the dbt profile for it yourself, in the project's profiles.yml",
+                ],
+            )
+        output = dict(self.engine_output) or self._default_output()
         return {
             self.profile_name: {
                 "target": self.target_name,
@@ -112,8 +125,8 @@ class DbtRuntimeConfig:
             }
         }
 
-    def _trino_output(self) -> dict[str, Any]:
-        """Trino connection block (default engine)."""
+    def _default_output(self) -> dict[str, Any]:
+        """Connection block of the default engine, Trino."""
         return {
             "type": self.engine_type,
             "method": self.method,
@@ -127,18 +140,6 @@ class DbtRuntimeConfig:
             "http_scheme": self.http_scheme,
             "threads": self.threads,
             **({"cert": self.cert} if self.cert else {}),
-        }
-
-    def _clickhouse_output(self) -> dict[str, Any]:
-        """ClickHouse connection block (dbt-clickhouse credentials shape)."""
-        return {
-            "type": self.engine_type,
-            "user": self.user,
-            "password": self.password,
-            "host": self.host,
-            "port": self.port,
-            "schema": self.schema,
-            "threads": self.threads,
         }
 
 
@@ -239,11 +240,11 @@ def resolve_dbt_runtime_config(
     )
     if is_try_ref(ref):
         _require_selected_engine(runtime, engine_type)
-    # Internal TLS: the stack's Trino serves HTTPS, verified against the stack CA.
+    # Internal TLS: the stack's engine serves HTTPS, verified against the stack CA.
     # An explicit DBT_QUERY_HTTP_SCHEME other than the default http wins.
     http_scheme = settings.dbt_query_http_scheme
     cert = ""
-    if tls_enabled() and engine_type == "trino" and http_scheme == "http":
+    if tls_enabled() and http_scheme == "http":
         http_scheme, cert = "https", ca_file() or ""
     user, password, method = (
         settings.dbt_query_user,
@@ -254,6 +255,17 @@ def resolve_dbt_runtime_config(
     if signed_in is not None:
         user, password = signed_in
         method = "ldap"
+    if not engine_output:
+        engine_output = _engine_connection_output(
+            runtime,
+            engine_type,
+            user=user,
+            password=password,
+            host=host,
+            port=port,
+            schema=schema,
+            threads=settings.dbt_query_threads,
+        )
     return DbtRuntimeConfig(
         profile_name=resolve_dbt_profile_name(project_dir or settings.dbt_project_path),
         target_name=target_name,
@@ -352,6 +364,30 @@ def _engine_supplied_output(
         **({"ref": ref} if ref else {}),
     )
     return dict(output) if isinstance(output, dict) else {}
+
+
+def _engine_connection_output(
+    runtime: RuntimeContext | None, engine_type: str, **connection: Any
+) -> dict[str, Any]:
+    """Return the dbt output the named engine makes of a connection, if it has its own form.
+
+    A provider with ``dbt_connection_output(user=..., password=..., host=..., port=...,
+    schema=..., threads=...)`` knows which fields its dbt adapter takes. The engine is
+    the one dbt runs on, which ``DBT_QUERY_ENGINE_TYPE`` can set to another than the
+    project's own.
+    """
+    name = engine_type.lower()
+    resolution = resolve_capability("query_engine", name, runtime=runtime)
+    if resolution is None and name != DEFAULT_ENGINE_TYPE:
+        # A command may not have looked for the installed engines yet.
+        from phlo.application.discovery import discover_capabilities
+
+        discover_capabilities()
+        resolution = resolve_capability("query_engine", name, runtime=runtime)
+    if resolution is None or resolution.name.lower() != name:
+        return {}
+    builder = getattr(resolution.provider, "dbt_connection_output", None)
+    return dict(builder(**connection)) if callable(builder) else {}
 
 
 def _query_engine_connection(runtime: RuntimeContext | None, settings: Any) -> tuple[str, str, int]:
@@ -509,7 +545,8 @@ def write_dbt_profile(
     When the file is the user's own (no generated-file line) and names only
     **other engines** than the config, it is preserved untouched - capability
     discovery must never clobber a hand-tuned non-default profile (e.g.
-    dbt-clickhouse). ``force=True`` writes phlo's target regardless.
+    dbt-clickhouse). So is one for an engine whose connection phlo does not
+    know. ``force=True`` writes phlo's target regardless.
 
     Raises: OSError when directory creation or the file write fails;
     ValueError when a user's own profile cannot be parsed.
@@ -527,6 +564,8 @@ def write_dbt_profile(
     if not force and not generated:
         engines = _profile_engines(existing)
         requested = config.engine_type.lower()
+        if requested in engines and not config.knows_connection():
+            return profile_path
         if engines and requested not in engines:
             logger.warning(
                 "dbt_profile_engine_mismatch_preserved",

@@ -196,6 +196,7 @@ def _stack_connection(uri: str) -> tuple[str, dict[str, Any]]:
     parts = urlsplit(uri)
     if parts.scheme == "phlo":
         return _by_api(parts), extra
+    # ast-grep-ignore: no-tool-name-check, reason: the address of the stack's Trino in a database URI
     if parts.scheme != "trino" or parts.hostname != "trino":
         return uri, extra
     env = load_project_env()

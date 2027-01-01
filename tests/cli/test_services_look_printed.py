@@ -127,7 +127,12 @@ def test_ports_behind_a_proxy(
         "traefik.http.routers.dash.service": "api@internal",
     }
     stack.services = [
-        service("traefik", "8000-8001:8000-8001", "443:443", "8080:80", labels=dashboard),
+        service(
+            "traefik",
+            *("8000-8001:8000-8001", "443:443", "8080:80"),
+            labels=dashboard,
+            provides={"ingress": {}},
+        ),
         service("web", "3000:3000", "3001:3001", labels=routed("web", "3001")),
         service("hidden", "3002:3002", labels={**routed("x", "3002"), "traefik.enable": "false"}),
     ]

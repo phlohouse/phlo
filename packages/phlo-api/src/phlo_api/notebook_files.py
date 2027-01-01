@@ -66,6 +66,12 @@ class NotebookCell:
     # The installed query engine a lakehouse SQL cell runs on; None means the selected one.
     query_engine: str | None = None
 
+    @property
+    def on_lakehouse(self) -> bool:
+        """Whether this is an SQL cell for a query engine, not for the DuckDB in its kernel."""
+        # ast-grep-ignore: no-tool-name-check, reason: a kind of cell, kept in the notebook's file
+        return self.kind == "sql" and self.engine != "duckdb"
+
 
 @dataclass(frozen=True)
 class NotebookSummary:
@@ -199,9 +205,11 @@ def _cell_from_json(value: object, index: int) -> NotebookCell:
     if phlo.get("kind") == "sql":
         engine = (
             phlo.get("engine")
+            # ast-grep-ignore: no-tool-name-check, reason: a kind of cell, kept in the notebook's file
             if phlo.get("engine") in ("lakehouse", "trino", "duckdb")
             else "trino"
         )
+        # ast-grep-ignore: no-tool-name-check, reason: a kind of cell, kept in the notebook's file
         query_engine = phlo.get("query_engine") if engine != "duckdb" else None
         if not isinstance(query_engine, str) or not QUERY_ENGINE_NAME.fullmatch(query_engine):
             query_engine = None
@@ -354,7 +362,7 @@ def _cell_to_json(cell: NotebookCell) -> dict[str, Any]:
     phlo: dict[str, Any] = {}
     if cell.kind == "sql":
         phlo = {"kind": "sql", "engine": cell.engine or "lakehouse"}
-        if cell.query_engine and cell.engine != "duckdb":
+        if cell.query_engine and cell.on_lakehouse:
             if not QUERY_ENGINE_NAME.fullmatch(cell.query_engine):
                 raise NotebookInvalid(f"'{cell.query_engine}' is not a query engine name.")
             phlo["query_engine"] = cell.query_engine

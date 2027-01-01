@@ -80,7 +80,6 @@ SLOW_FILES = {
     "tests/tooling/test_package_extra_artifacts.py": 11,
     "tests/tooling/test_settings_have_readers.py": 30,
     "tests/tooling/test_support_manifest.py": 20,
-    "tests/tooling/test_testing_standards.py": 12,
 }
 PLAN_DIGEST = "shard-plan.sha256"
 _TEST = re.compile(r"^\s*(?:async )?def test", re.MULTILINE)

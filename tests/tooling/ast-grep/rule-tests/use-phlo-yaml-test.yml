@@ -1,0 +1,15 @@
+id: use-phlo-yaml
+valid:
+  - load_yaml(text)
+  - dump_yaml(document)
+  - from yaml import YAMLError
+  - yaml.YAMLError
+  - ruamel_yaml.load(text)
+invalid:
+  - yaml.safe_load(text)
+  - yaml.load(text, Loader=yaml.SafeLoader)
+  - yaml.safe_dump(document)
+  - yaml.dump(document)
+  - yaml.safe_load_all(text)
+  - from yaml import safe_load
+  - from yaml import YAMLError, dump as write

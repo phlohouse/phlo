@@ -34,6 +34,7 @@ def validate_pyiceberg_rest_catalog_config(config: Mapping[str, Any]) -> dict[st
     _require(
         config.get("type") == "rest", "Iceberg 1.11 compatibility requires REST catalogue type"
     )
+    # ast-grep-ignore: no-tool-name-check, reason: a part of the path of the catalogue's address
     _require("iceberg" in path_parts, "REST catalogue URI must target Nessie's /iceberg surface")
     _require(
         len(path_parts) > path_parts.index("iceberg") + 1,

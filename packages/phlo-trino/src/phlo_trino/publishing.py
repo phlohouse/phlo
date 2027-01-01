@@ -555,6 +555,7 @@ def _publishing_policies() -> AccessPolicies | None:
     from phlo.application.access_policies import selected_query_engine
 
     engine = selected_query_engine(load_project_config())
+    # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
     if engine not in (None, "trino"):
         raise ValueError(
             "access_policies masks are written for the selected query engine "

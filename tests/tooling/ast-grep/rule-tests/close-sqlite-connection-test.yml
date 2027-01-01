@@ -1,0 +1,16 @@
+id: close-sqlite-connection
+valid:
+  - |
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(sql)
+  - connection = sqlite3.connect(path)
+invalid:
+  - |
+    with sqlite3.connect(path) as connection:
+        connection.execute(sql)
+  - |
+    with sqlite3.connect(path):
+        pass
+  - |
+    with lock, sqlite3.connect(path, timeout=30) as connection:
+        connection.execute(sql)

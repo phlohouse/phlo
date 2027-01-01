@@ -99,6 +99,10 @@ uv run phlo services add --service rustfs
 Trino, Nessie, Polaris and Dagster then use RustFS without edits.
 `object_store` is the first role; others follow the same pattern.
 
+`ingress` is a role that phlo looks for itself, and it has no values. The service with it,
+Traefik, serves the services whose compose labels give them a name. phlo puts those names
+behind sign-in and lists them in `phlo services ports`.
+
 ## Core and API topology
 
 ```text

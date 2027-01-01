@@ -67,7 +67,7 @@ To use another port, set the variable in brackets, for example `DAGSTER_PORT: 10
 | `rustfs-volume-setup` | None | Nothing |  | `name` | [phlo-rustfs](../../packages/phlo-rustfs/src/phlo_rustfs/rustfs-volume-setup.yaml) |
 | `seaweedfs` | 8333 (`SEAWEEDFS_S3_PORT`) | Nothing | *object_store* | `name` | [phlo-seaweedfs](../../packages/phlo-seaweedfs/src/phlo_seaweedfs/service.yaml) |
 | `superset` | 10007 (`SUPERSET_PORT`) | `postgres`, *sql_endpoint* |  | default | [phlo-superset](../../packages/phlo-superset/src/phlo_superset/service.yaml) |
-| `traefik` | 80 (`TRAEFIK_HTTP_PORT`) | `traefik-docker` |  | `proxy` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) |
+| `traefik` | 80 (`TRAEFIK_HTTP_PORT`) | `traefik-docker` | *ingress* | `proxy` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/service.yaml) |
 | `traefik-docker` | None | Nothing |  | `proxy` | [phlo-traefik](../../packages/phlo-traefik/src/phlo_traefik/traefik-docker-daemon.yaml) |
 | `trino` | 10005 (`TRINO_PORT`) | `nessie`, *object_store* | *sql_endpoint* | default | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/service.yaml) |
 | `trino-audit` | None | Nothing |  | `name` | [phlo-trino](../../packages/phlo-trino/src/phlo_trino/audit-service.yaml) |

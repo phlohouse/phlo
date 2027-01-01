@@ -68,6 +68,7 @@ def _prepare(document: dict[str, Any], effective: dict[str, Any], image: str) ->
     # Generated stacks run the image's own entrypoint through the secret_env
     # wrapper, which the new image keeps.
     entrypoint = wrapped_entrypoint_target(entrypoint) or entrypoint
+    # ast-grep-ignore: no-tool-name-check, reason: the command that MinIO's image starts
     if entrypoint not in (None, "minio", ["minio"]):
         raise click.ClickException("Custom MinIO entrypoints require a manual migration.")
     effective_volume, effective_directory = _storage(effective["services"]["minio"])

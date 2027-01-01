@@ -41,6 +41,16 @@ def launcher(monkeypatch, tmp_path):
     return SimpleNamespace(calls=calls, root=tmp_path)
 
 
+def _tick(sensor):
+    with dg.build_sensor_context() as context:
+        return sensor.evaluate_tick(context)
+
+
+def _start_queued_launches() -> None:
+    with dg.build_sensor_context() as context:
+        wap_schedules._start_queued_launches(context)
+
+
 def test_a_trigger_prepares_seals_and_submits_one_wap_launch(launcher):
     trigger = wap_schedules.WapTrigger("cron", "phlo_wap_cron_abc", "2026-12-17T10:30:00+00:00")
 
@@ -173,12 +183,12 @@ def test_a_tick_waits_while_an_earlier_run_of_its_assets_is_unsettled(launcher, 
     # The queued-launch sensor starts it once the earlier run settles.
     monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
     sensor = wap_schedules.build_wap_queued_launch_sensor()
-    result = sensor.evaluate_tick(dg.build_sensor_context())
+    result = _tick(sensor)
     assert launcher.calls == {}
     assert result.skip_message == "No queued WAP launch is ready."
 
     report.write_text(report.read_text().replace('"launched"', '"promoted"'))
-    result = sensor.evaluate_tick(dg.build_sensor_context())
+    result = _tick(sensor)
     assert launcher.calls["prepare"]["logical_run_id"] == trigger.logical_run_id
     assert launcher.calls["submit"]["partition_key"] == "2026-12-17"
     assert "dagster-run-1" in result.skip_message
@@ -249,7 +259,7 @@ def test_the_queued_launch_sensor_leaves_a_person_s_launch_to_their_command(laun
     WapLaunchQueue(launcher.root).enqueue("manual-1", ["events"], joinable=False)
     monkeypatch.setattr(wap_schedules, "_wap_enabled", lambda: True)
 
-    result = wap_schedules.build_wap_queued_launch_sensor().evaluate_tick(dg.build_sensor_context())
+    result = _tick(wap_schedules.build_wap_queued_launch_sensor())
 
     assert result.skip_message == "No queued WAP launch is ready."
     assert launcher.calls == {}
@@ -270,9 +280,8 @@ def test_a_launch_requested_through_the_api_is_started_by_the_queued_launch_sens
         partitioned_keys=["orders"],
         tags={"phlo/actor": "user:ana", "phlo/materialize_mode": "latest"},
     )
-    context = dg.build_sensor_context()
 
-    wap_schedules._start_queued_launches(context)
+    _start_queued_launches()
 
     assert launcher.calls["prepare"] == {
         "logical_run_id": queued.logical_run_id,
@@ -295,7 +304,7 @@ def test_a_requested_launch_waits_behind_an_unsettled_run_of_its_assets(launcher
     queue = WapLaunchQueue(launcher.root)
     queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
 
-    wap_schedules._start_queued_launches(dg.build_sensor_context())
+    _start_queued_launches()
 
     assert launcher.calls == {}
     assert queue.get(queued.logical_run_id) is not None
@@ -313,7 +322,7 @@ def test_a_requested_launch_that_fails_to_prepare_ends_rejected(launcher, monkey
     queue = WapLaunchQueue(launcher.root)
     queued = request_launch(queue, assets=["orders"], requested_by="a", request_id="k")
 
-    wap_schedules._start_queued_launches(dg.build_sensor_context())
+    _start_queued_launches()
 
     report = WapEvidence(launcher.root).read_report(queued.logical_run_id)
     assert report["status"] == "launch_rejected"
@@ -337,7 +346,7 @@ def test_a_tick_is_not_lost_while_the_webserver_is_down(launcher, monkeypatch):
     assert launcher.calls == {}  # No staging branch is left behind.
 
     monkeypatch.setattr("phlo_dagster.operations.dagster_answers", lambda url: True)
-    wap_schedules._start_queued_launches(dg.build_sensor_context())
+    _start_queued_launches()
     assert launcher.calls["prepare"]["logical_run_id"] == trigger.logical_run_id
     assert WapLaunchQueue(launcher.root).queued() == []
 
@@ -369,7 +378,7 @@ def test_a_launch_dagster_refused_is_made_again_a_few_times(launcher, monkeypatc
     with pytest.raises(WapLaunchError):
         wap_schedules.launch_unattended_wap(trigger, ["docs"], None)
     refusing[0] = False
-    result = wap_schedules.build_wap_queued_launch_sensor().evaluate_tick(dg.build_sensor_context())
+    result = _tick(wap_schedules.build_wap_queued_launch_sensor())
     assert "dagster-run-9" in result.skip_message
     assert len(set(prepared)) == 2
     assert prepared[0] == trigger.logical_run_id
@@ -381,7 +390,7 @@ def test_a_launch_dagster_refused_is_made_again_a_few_times(launcher, monkeypatc
     with pytest.raises(WapLaunchError):
         wap_schedules.launch_unattended_wap(other, ["docs"], None)
     for _ in range(10):
-        wap_schedules._start_queued_launches(dg.build_sensor_context())
+        _start_queued_launches()
     assert len(set(prepared)) == len(prepared) == wap_schedules.LAUNCH_ATTEMPTS
     assert WapLaunchQueue(launcher.root).queued() == []
     # The source still shows the same change: it is not launched for ever.

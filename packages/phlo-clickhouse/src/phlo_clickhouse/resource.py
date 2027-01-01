@@ -179,6 +179,20 @@ class ClickHouseResource(TableStore):
             options={"database": self.database or settings.clickhouse_db},
         )
 
+    def dbt_connection_output(
+        self, *, user: str, password: str, host: str, port: int, schema: str, threads: int
+    ) -> dict[str, Any]:
+        """Return the output for dbt-clickhouse, which takes no catalogue or sign-in method."""
+        return {
+            "type": "clickhouse",
+            "user": user,
+            "password": password,
+            "host": host,
+            "port": port,
+            "schema": schema,
+            "threads": threads,
+        }
+
     def query(self, sql: str) -> QueryRows:
         """Run one statement and return its columns, ClickHouse type names and rows."""
         client = self.get_client()

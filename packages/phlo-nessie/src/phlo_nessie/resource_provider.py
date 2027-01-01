@@ -75,6 +75,7 @@ class NessieResourceProvider(ResourceProviderPlugin):
         """Declare Nessie as the ``nessie`` event source, unless another catalogue holds the tables."""
         from phlo.capabilities.resolver import configured_capability_name
 
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if configured_capability_name("catalog") not in {None, "nessie"}:
             return []
         from phlo_nessie.event_source import NessieRefHealthSource

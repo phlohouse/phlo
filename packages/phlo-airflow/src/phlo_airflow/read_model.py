@@ -281,7 +281,10 @@ class AirflowReadModel:
             if not isinstance(dag_id, str):
                 raise OrchestratorInvalid("Airflow returned a DAG without an id.")
             owners = tuple(
-                owner for owner in dag.get("owners") or [] if owner and owner != "airflow"
+                owner
+                for owner in dag.get("owners") or []
+                # ast-grep-ignore: no-tool-name-check, reason: the owner that Airflow gives a DAG without one
+                if owner and owner != "airflow"
             )
             jobs.append(
                 OrchestratorJob(

@@ -1,0 +1,20 @@
+id: close-dagster-context
+language: Python
+severity: error
+message: Open a Dagster test context in a with statement, which closes it.
+note: |
+  An open context keeps its instance's databases open. Python warns about them later, in
+  whichever test runs then, and that fails on Python 3.13.
+rule:
+  kind: call
+  has:
+    field: function
+    regex: ^(\w+\.)*build_(asset|asset_check|hook|init_resource|input|multi_asset_sensor|op|output|run_status_sensor|schedule|sensor)_context$
+  not:
+    any:
+      - inside:
+          kind: with_item
+      - inside:
+          kind: as_pattern
+          inside:
+            kind: with_item

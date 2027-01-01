@@ -34,6 +34,7 @@ from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
 from phlo.hostjobs import names
 from phlo.logging import get_logger
+from phlo.plugins.compose.gateway import INGRESS_ROLE
 from phlo.plugins.discovery._service_definition import ServicePort, ServicePortRangeError
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
@@ -268,14 +269,20 @@ def _get_active_traefik_context(
     service_overrides: dict[str, Any],
 ) -> TraefikContext | None:
     """Return Traefik routing context when the proxy is available and running."""
-    traefik_service = services.get("traefik")
-    if traefik_service is None or "traefik" in disabled_services:
+    traefik_service = next(
+        (
+            service
+            for service in services.values()
+            if INGRESS_ROLE in service.provides
+            and service.name not in disabled_services
+            and service.name in running_containers
+        ),
+        None,
+    )
+    if traefik_service is None:
         return None
 
-    if "traefik" not in running_containers:
-        return None
-
-    traefik_override = service_overrides.get("traefik", {})
+    traefik_override = service_overrides.get(traefik_service.name, {})
     compose_ports = traefik_service.compose.get("ports", [])
     if isinstance(traefik_override, dict) and traefik_override.get("ports"):
         compose_ports = traefik_override["ports"]
@@ -289,7 +296,7 @@ def _get_active_traefik_context(
             continue
         host_port, _, _ = _resolve_host_port(
             port_spec=port_spec,
-            service_name="traefik",
+            service_name=traefik_service.name,
             container_port=80,
             env=env,
             running_containers=running_containers,

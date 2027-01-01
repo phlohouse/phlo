@@ -432,6 +432,7 @@ class _Planner:
     def _place_project(self, tail: list[str]) -> str:
         # The dbt project gets a folder of its own, and so does a workspace of phlo-transform.
         if (self.root / OLD / "transforms" / "dbt" / "dbt_project.yml").is_file() and (
+            # ast-grep-ignore: no-tool-name-check, reason: the name of a folder
             tail[0] == "dbt"
         ):
             return "/".join(tail)

@@ -15104,6 +15104,9 @@
       "package": "phlo-transform",
       "parameters": [
         {
+          "choices": [
+            "dbt"
+          ],
           "default": "dbt",
           "envvar": null,
           "is_flag": false,
@@ -15116,7 +15119,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": null,

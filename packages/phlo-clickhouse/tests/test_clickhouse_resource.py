@@ -222,6 +222,21 @@ def test_observe_table_state_tells_absent_from_unreadable():
         resource.observe_table_state(table_name="raw.events")
 
 
+def test_dbt_connects_to_clickhouse_without_trino_settings() -> None:
+    connection = {
+        "user": "svc",
+        "password": "secret",
+        "host": "ch",
+        "port": 8123,
+        "schema": "marts",
+        "threads": 2,
+    }
+    assert ClickHouseResource().dbt_connection_output(**connection) == {
+        "type": "clickhouse",
+        **connection,
+    }
+
+
 def test_there_is_no_session_on_a_private_copy() -> None:
     from phlo.exceptions import PhloConfigError
 

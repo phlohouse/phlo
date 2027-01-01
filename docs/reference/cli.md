@@ -6740,7 +6740,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--from` `TEXT` | Source format. | `dbt` |
+| `--from` `CHOICE` | Source format. One of `dbt`. | `dbt` |
 | `--source-root` `DIRECTORY` |  |  |
 | `--out` `DIRECTORY` |  |  |
 | `--check` | Analyse without writing. |  |

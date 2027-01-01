@@ -1030,7 +1030,7 @@ async def v1_notebook_run_start(request: Request, env: Environment, path: str) -
     _target(request, env, allowed_query=_PATH_QUERY)
     deployment = _require_kernels()
     document = _read(path)
-    if any(cell.kind == "sql" and cell.engine != "duckdb" for cell in document.cells):
+    if any(cell.on_lakehouse for cell in document.cells):
         _require_query(request, env)
     try:
         access = _in_notebook_role(access_of(request, env), document)
@@ -1195,10 +1195,12 @@ _NO_NAME = "SQL cells need a result name."
 
 def _work(payload: RunStart) -> CellWork:
     # SQL on the lakehouse needs a name only when it is a query, which is checked with its tables.
+    # ast-grep-ignore: no-tool-name-check, reason: a kind of notebook cell, run in its kernel
     if payload.kind == "duckdb" and not payload.name and not is_use_role(payload.source):
         raise UnprocessableInputError(_NO_NAME, code="notebook_invalid")
     if payload.kind != "python" and not payload.source.strip():
         raise UnprocessableInputError("Write some SQL first.", code="notebook_invalid")
+    # ast-grep-ignore: no-tool-name-check, reason: the old name of a kind of notebook cell
     kind = "sql" if payload.kind == "trino" else payload.kind  # "trino" is the old name
     return CellWork(
         kind, payload.source, payload.name, payload.query_engine if kind == "sql" else None

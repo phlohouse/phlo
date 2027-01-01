@@ -988,7 +988,9 @@
         }
       ],
       "profile": "proxy",
-      "provides": [],
+      "provides": [
+        "ingress"
+      ],
       "requires": [],
       "source": "packages/phlo-traefik/src/phlo_traefik/service.yaml"
     },
