@@ -161,6 +161,7 @@ def start_batch(
                 f"{queued.logical_run_id} is already waiting to build the same assets; "
                 "this trigger joins it."
             )
+        launched = logical
         try:
             with holding_place(queue, logical):
                 _wait_for_earlier_runs(queue, queued, RUN_TIMEOUT_SECONDS * len(runs))
@@ -173,14 +174,13 @@ def start_batch(
                 queue.confirm_start(logical)
             break
         except StartOvertaken:
-            queue.dequeue(logical)
-            overtaken = logical
             logical, existing = _latest_attempt(kind, name, occurrence)
-            if existing or logical == overtaken:
+            if existing or logical == launched:
                 raise
-            logger.warning("airflow_wap_batch_overtaken", logical_run_id=overtaken, next=logical)
+            logger.warning("airflow_wap_batch_overtaken", logical_run_id=launched, next=logical)
         finally:
-            queue.dequeue(logical)
+            # Only its own place: another task may be in line with the next attempt.
+            queue.dequeue(launched)
     _remember(watched_asset, occurrence)
     confs: dict[str, Any] = {}
     run_ids: dict[str, str] = {}

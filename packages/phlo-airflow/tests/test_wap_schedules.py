@@ -705,6 +705,30 @@ def test_a_change_whose_launch_is_still_prepared_is_not_remembered(overtaking):
     assert overtaking.remembered == [("orders", "v2")]
 
 
+def test_an_overtaken_batch_leaves_the_place_of_another_task_alone(overtaking, monkeypatch):
+    """A second run of the same trigger is in line with the next attempt already."""
+    from phlo.orchestrators.wap import serial
+
+    queue = serial.project_launch_queue()
+    second = wap_schedules.logical_run_id("watch", "x", "v2#2")
+    latest = wap_schedules._latest_attempt
+
+    def while_another_task_queues(*trigger):
+        found = latest(*trigger)
+        if found[0] == second:
+            queue.enqueue(second, ["orders", "events"], held=True)
+            monkeypatch.setattr(serial.WapLaunchQueue, "enqueue", stop)
+        return found
+
+    def stop(*_args, **_kwargs):
+        raise InterruptedError("the task stops before it is in line again")
+
+    monkeypatch.setattr(wap_schedules, "_latest_attempt", while_another_task_queues)
+    with pytest.raises(InterruptedError):
+        _look()
+    assert [queued.logical_run_id for queued in queue.queued()] == [second]
+
+
 def test_a_batch_that_is_overtaken_every_time_fails_in_the_end(overtaking):
     from phlo.orchestrators.wap.serial import StartOvertaken
 
