@@ -6,8 +6,8 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from phlo.connect.context import ConnectContext, PublishedPort
-from phlo.plugins.compose.gateway import GATEWAY_SERVICE, entrypoint_port
+from phlo.connect.context import ConnectContext
+from phlo.connect.ingress import only_address, published_ingress, through_sign_in
 from phlo.plugins.discovery.services import ServiceDefinition
 
 
@@ -29,6 +29,9 @@ class WebAddress:
     inside: bool
     # Whether it brings Observatory's own pages to people, and so is no other tool.
     own: bool
+    # Whether the project's ingress is the only way to it: the port is the ingress's then, and
+    # public_url holds the name, which that port goes by.
+    by_ingress: bool = False
 
 
 def web_addresses(
@@ -36,7 +39,7 @@ def web_addresses(
     known: Mapping[str, ServiceDefinition],
     processes: Collection[str] = (),
 ) -> dict[str, WebAddress]:
-    """The page of each service of the project whose port is published, by service.
+    """The page of each service of the project that this computer can open, by service.
 
     ``processes`` are the services that run on this computer without a container.
     """
@@ -47,10 +50,16 @@ def web_addresses(
         if service is None or (page := service.web_page) is None:
             continue
         own = context.published_port(name, page.port)
-        published = own or _through_sign_in(context, name, page.port)
+        published = own or through_sign_in(context, name, page.port)
+        public = context.env.get(page.public_url or "", "").strip()
+        named = None
+        if published is None:
+            named = only_address(context, known, name, page.port)
+            published = published_ingress(context, known) if named else None
         if published is None:
             continue
-        public = context.env.get(page.public_url or "", "").strip()
+        if named and not public:
+            public = named + page.path.removesuffix("/")
         certified = own is not None and context.tls and service.tls.get("certificate") is True
         found[name] = WebAddress(
             title=page.title,
@@ -63,6 +72,7 @@ def web_addresses(
             password=page.password,
             inside=page.inside,
             own=service.carries_pages,
+            by_ingress=named is not None,
         )
     return found
 
@@ -76,10 +86,3 @@ def _as_processes(
         for name in processes
         if name in known
     }
-
-
-def _through_sign_in(context: ConnectContext, name: str, port: int) -> PublishedPort | None:
-    """The port at which the sign-in in front of the lakehouse publishes the page."""
-    gateway = context.services.get(GATEWAY_SERVICE)
-    listens = entrypoint_port(gateway, name, port) if gateway else None
-    return context.published_port(GATEWAY_SERVICE, listens) if listens else None

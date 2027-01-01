@@ -584,7 +584,8 @@ def _web_pages(
     named = names.addresses(project_root())
     return {
         service.service: ServicePage.model_validate(
-            service.page.model_dump(exclude={"own"}) | {"named": named.get(service.service)}
+            service.page.model_dump(exclude={"own", "by_ingress"})
+            | {"named": named.get(service.service)}
         )
         for service in seen.services
         if service.page and not service.page.own

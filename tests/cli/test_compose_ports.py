@@ -10,14 +10,19 @@ preflight, containerized ``ports.shared_names``, and Traefik label coverage.
 
 from __future__ import annotations
 
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 from types import SimpleNamespace
 
 import click
+import httpx
 import pytest
 from pydantic import ValidationError
 
+from phlo.cli.commands.services import preflight
 from phlo.cli.commands.services.init import _apply_init_port_defaults
+from phlo.cli.commands.services.ports import PortMapping, _detect_conflicts, behind_proxy
 from phlo.cli.commands.services.start import StartPreflightPlan, _preflight_requested_host_ports
 from phlo.config.project_file import read_project_document
 from phlo.config_schema import ProjectConfig
@@ -536,3 +541,65 @@ def test_http_services_declare_traefik_labels_and_postgrest_proxy_uri() -> None:
         assert (
             env.get("PGRST_OPENAPI_SERVER_PROXY_URI") == "http://localhost:${POSTGREST_PORT:-3002}"
         )
+
+
+def _rendered_by_ingress() -> dict:
+    """Observatory and the ingress as ``docker compose config`` gives them."""
+    definitions = ServiceDiscovery().discover()
+    labels = definitions["observatory"].compose["labels"]
+    bound = {"host_ip": "127.0.0.1", "published": "8081", "target": 80}
+    return {
+        "phlo-api": {"ports": [{"host_ip": "127.0.0.1", "published": "4000", "target": 4000}]},
+        "observatory": {"labels": labels},
+        "traefik": {"ports": [bound]},
+    }
+
+
+def test_start_finds_observatory_at_the_ingress_when_it_has_no_port() -> None:
+    services = _rendered_by_ingress()
+    urls, exposed = preflight.published_observatory_urls(services)
+    assert urls == ["http://127.0.0.1:4000", "http://observatory.phlo.localhost:8081"]
+    assert exposed == []
+    services["traefik"]["ports"][0]["host_ip"] = "0.0.0.0"
+    assert preflight.published_observatory_urls(services)[1] == ["observatory"]
+    del services["traefik"]
+    with pytest.raises(click.ClickException, match="must be published"):
+        preflight.published_observatory_urls(services)
+
+
+def test_start_asks_for_a_name_at_this_computer_only() -> None:
+    """The request can hold a token, and some systems do not know names in .localhost."""
+
+    class Answer(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(self.headers["Host"].encode())
+
+        def log_message(self, *_: object) -> None:
+            """Keep the test's output clean."""
+
+    with HTTPServer(("127.0.0.1", 0), Answer) as server:
+        Thread(target=server.handle_request, daemon=True).start()
+        host = f"observatory.unknown.example:{server.server_port}"
+        with httpx.Client(transport=preflight._ThisComputer(), trust_env=False) as client:
+            assert client.get(f"http://{host}/").text == host
+
+
+def test_ports_gives_a_page_without_a_port_the_port_and_name_of_the_ingress(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".phlo").mkdir()
+    (tmp_path / ".phlo" / "docker-compose.yml").write_text(
+        dump_yaml({"services": _rendered_by_ingress()})
+    )
+    given = [
+        PortMapping("observatory", 3001, 3000, "env", "Running", "OBSERVATORY_PORT"),
+        PortMapping("traefik", 8081, 80, "runtime", "Running"),
+    ]
+    page, ingress = behind_proxy(given, ServiceDiscovery().discover())
+    assert (page.host_port, page.source, page.env_var) == (8081, "proxy", None)
+    assert page.url == "http://observatory.phlo.localhost:8081"
+    assert ingress is given[1]
+    assert _detect_conflicts([page, ingress]) == []

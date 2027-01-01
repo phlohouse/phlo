@@ -1619,6 +1619,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         ),
         config.get("environments"),
     )
+    from phlo.connect.ingress import public_url_settings
     from phlo.plugins.compose.ports import apply_port_defaults, ports_proxy_only
 
     allocated_ports: dict[str, str] = {}
@@ -1648,6 +1649,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
     # A dev-mode stack keeps mounting the same phlo source after regeneration.
     phlo_src_path = _existing_dev_source(phlo_dir)
     dev = {"dev_mode": True, "phlo_src_path": phlo_src_path} if phlo_src_path else {}
+    proxy_only = ports_proxy_only(config, services_to_install)
     compose_content = generate_compose_or_fail(
         composer,
         services_to_install,
@@ -1659,9 +1661,16 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
             **env_overrides,
             **existing_env_local,
         },
-        proxy_only=ports_proxy_only(config, services_to_install),
+        proxy_only=proxy_only,
         container_limits=container_limits(config),
         **dev,
+    )
+    env_overrides |= public_url_settings(
+        compose_content,
+        services_to_install,
+        {**os.environ, **env_overrides, **existing_env_local},
+        phlo_dir,
+        proxy_only=proxy_only,
     )
 
     return PlannedStack(

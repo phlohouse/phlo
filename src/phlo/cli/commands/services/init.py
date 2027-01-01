@@ -89,6 +89,7 @@ from phlo.config.project_secrets import (
 )
 from phlo.config.tls import project_tls_enabled
 from phlo.config_schema import ProjectConfig
+from phlo.connect.ingress import public_url_settings
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_EMAIL,
@@ -688,6 +689,14 @@ def init_cmd(
         production=production,
     )
     _report_compose_file(compose_file, kept_stale=kept_stale)
+
+    env_overrides |= public_url_settings(
+        compose_content,
+        services_to_install,
+        env_values,
+        phlo_dir,
+        proxy_only=effective_proxy_only,
+    )
 
     # Generate .env + .env.local
     env_file = env_defaults_path(phlo_dir)

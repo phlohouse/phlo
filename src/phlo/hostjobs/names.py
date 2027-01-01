@@ -128,8 +128,9 @@ def targets() -> dict[str, Target]:
         seen = usage.last_seen(one.root)
         for service in seen.services if seen else ():
             page = service.page
-            # Such a page needs a certificate for its name.
-            if page is None or page.scheme != "http":
+            # A page with https needs a certificate for its name, and one that only the
+            # project's ingress serves has a name there.
+            if page is None or page.scheme != "http" or page.by_ingress:
                 continue
             target = Target(one.root, service.service, page.title, page.port)
             if place == 0:

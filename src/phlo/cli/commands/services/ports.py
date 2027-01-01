@@ -8,10 +8,9 @@ cross-service host-port conflicts and reports table or JSON output.
 
 import errno
 import os
-import re
 import socket
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +31,9 @@ from phlo.config.project import runs_without_containers
 from phlo.config.project_file import read_project_document
 from phlo.config.project_secrets import project_env_layers
 from phlo.config.tls import tls_enabled
+from phlo.connect import ingress
+from phlo.connect.context import load_context
+from phlo.connect.web_pages import web_addresses
 from phlo.hostjobs import names
 from phlo.logging import get_logger
 from phlo.plugins.compose.gateway import INGRESS_ROLE
@@ -39,6 +41,8 @@ from phlo.plugins.discovery._service_definition import ServicePort, ServicePortR
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 
 logger = get_logger(__name__)
+#: The source of a port that is the ingress's: many pages share it.
+PROXY_SOURCE = "proxy"
 
 
 @dataclass
@@ -311,80 +315,15 @@ def _get_active_traefik_context(
     return None
 
 
-_COMPOSE_PLACEHOLDER = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^${}]*))?\}")
-
-
-def _interpolate(value: str, env: Mapping[str, str]) -> str:
-    """Resolve nested Compose ``${VAR:-default}`` placeholders, innermost first."""
-    while (
-        resolved := _COMPOSE_PLACEHOLDER.sub(
-            lambda match: env.get(match.group(1)) or match.group(2) or "", value
-        )
-    ) != value:
-        value = resolved
-    return value
-
-
 def _get_traefik_routes(
     service: ServiceDefinition,
     traefik: TraefikContext | None,
 ) -> dict[str, str]:
     """Extract Traefik routes from service labels. Returns {container_port: url}."""
-    routes: dict[str, str] = {}
     if traefik is None:
-        return routes
-
-    labels = service.compose.get("labels", {})
-    if not labels:
-        return routes
-
-    if labels.get("traefik.enable") != "true":
-        return routes
-
-    router_rule_pattern = re.compile(r"Host\(`([^`]+)`\)")
-
-    router_hostnames: dict[str, str] = {}
-    router_services: dict[str, str] = {}
-    service_ports: dict[str, str] = {}
-
-    for key, value in labels.items():
-        key_str = str(key)
-
-        if key_str.startswith("traefik.http.routers.") and ".rule" in key_str:
-            router_name = key_str.replace("traefik.http.routers.", "").replace(".rule", "")
-            match = router_rule_pattern.search(str(value))
-            if match:
-                router_hostnames[router_name] = _interpolate(
-                    match.group(1), {**traefik.env, "TRAEFIK_DOMAIN": traefik.domain}
-                )
-
-        if key_str.startswith("traefik.http.routers.") and ".service" in key_str:
-            router_name = key_str.replace("traefik.http.routers.", "").replace(".service", "")
-            router_services[router_name] = str(value)
-
-        if key_str.startswith("traefik.http.services.") and ".loadbalancer.server.port" in key_str:
-            service_name = key_str.replace("traefik.http.services.", "").replace(
-                ".loadbalancer.server.port", ""
-            )
-            service_ports[service_name] = str(value)
-
-    for router_name, hostname in router_hostnames.items():
-        url = (
-            f"http://{hostname}"
-            if traefik.host_port == 80
-            else f"http://{hostname}:{traefik.host_port}"
-        )
-
-        traefik_svc_name = router_services.get(router_name, router_name)
-        port = service_ports.get(traefik_svc_name)
-        if port:
-            routes[port] = url
-            continue
-
-        if router_services.get(router_name) == "api@internal":
-            routes["80"] = url
-
-    return routes
+        return {}
+    env = {**traefik.env, "TRAEFIK_DOMAIN": traefik.domain}
+    return ingress.routes(service.compose.get("labels"), env, traefik.host_port)
 
 
 def _get_service_routes(
@@ -470,11 +409,34 @@ def _get_service_ports(
     return ports
 
 
+def behind_proxy(
+    mappings: list[PortMapping], services: Mapping[str, ServiceDefinition]
+) -> list[PortMapping]:
+    """Give the pages that only the project's ingress serves its port and their name there."""
+    pages = {
+        (name, page.port): address
+        for name, address in web_addresses(load_context(Path.cwd()), services).items()
+        if address.by_ingress and (page := services[name].web_page)
+    }
+    return [
+        replace(
+            mapping,
+            host_port=address.port,
+            source=PROXY_SOURCE,
+            env_var=None,
+            url=address.public_url,
+        )
+        if (address := pages.get((mapping.service, mapping.container_port)))
+        else mapping
+        for mapping in mappings
+    ]
+
+
 def _detect_conflicts(port_mappings: list[PortMapping]) -> list[tuple[str, str, int]]:
     """Detect port conflicts. Returns list of (service1, service2, port) tuples."""
     host_port_to_services: dict[int, list[str]] = {}
     for pm in port_mappings:
-        if pm.status != "Running":
+        if pm.status != "Running" or pm.source == PROXY_SOURCE:
             continue
         if pm.host_port not in host_port_to_services:
             host_port_to_services[pm.host_port] = []
@@ -652,6 +614,7 @@ def ports_cmd(output_json: bool, show_all: bool, backend_name: str | None):
         )
         port_mappings.extend(ports)
 
+    port_mappings = behind_proxy(port_mappings, available_services)
     conflicts = _detect_conflicts(port_mappings)
 
     if output_json:
