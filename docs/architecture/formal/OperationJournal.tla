@@ -2,6 +2,7 @@
 \* Formal model of src/phlo/operations/journal.py (OperationJournal state machine).
 \* Models concurrent workers claiming operations on a shared canonical (action, target),
 \* pre-submission lease expiry, process crashes after submission, and operator reconciliation.
+\* `make check-specs` checks it, as CI does.
 
 EXTENDS Naturals, FiniteSets
 
@@ -33,12 +34,21 @@ Claim(o, t) ==
     /\ targetOf' = [targetOf EXCEPT ![o] = t]
     /\ leaseValid' = [leaseValid EXCEPT ![o] = TRUE]
 
-ExpireLease(o) ==
+\* Time passes the claim's expiry. Nothing is written yet, so the entry still
+\* reads CLAIMED, but its owner can no longer submit.
+LapseLease(o) ==
     /\ state[o] = "CLAIMED"
     /\ leaseValid[o] = TRUE
     /\ leaseValid' = [leaseValid EXCEPT ![o] = FALSE]
+    /\ UNCHANGED <<state, targetOf>>
+
+\* The next claim finds the lapsed entry and records it as failed. The code does
+\* this and the new claim under one lock; two steps here allow every such order.
+ReleaseLapsedClaim(o) ==
+    /\ state[o] = "CLAIMED"
+    /\ leaseValid[o] = FALSE
     /\ state' = [state EXCEPT ![o] = "FAILED"]
-    /\ UNCHANGED targetOf
+    /\ UNCHANGED <<targetOf, leaseValid>>
 
 Reject(o) ==
     /\ state[o] = "CLAIMED"
@@ -68,7 +78,8 @@ Reconcile(o, outcome) ==
 
 Next ==
     \/ \E o \in Ops, t \in Targets : Claim(o, t)
-    \/ \E o \in Ops : ExpireLease(o)
+    \/ \E o \in Ops : LapseLease(o)
+    \/ \E o \in Ops : ReleaseLapsedClaim(o)
     \/ \E o \in Ops : Reject(o)
     \/ \E o \in Ops : Submit(o)
     \/ \E o \in Ops, outcome \in {"SUCCEEDED", "FAILED", "UNKNOWN"} : Complete(o, outcome)
@@ -83,7 +94,9 @@ MutualExclusion ==
 \* Safety invariant 2: Every non-terminal active state has a valid recovery path.
 CrashedOperationIsReconcilable ==
     \A o \in Ops :
-        state[o] \in {"SUBMITTED", "UNKNOWN"} =>
+        /\ state[o] = "CLAIMED" =>
+            ENABLED LapseLease(o) \/ ENABLED ReleaseLapsedClaim(o)
+        /\ state[o] \in {"SUBMITTED", "UNKNOWN"} =>
             \E outcome \in TerminalStates : ENABLED Reconcile(o, outcome)
 
 TypeOK ==
