@@ -134,9 +134,8 @@ def pypi_project_exists(project: str) -> bool:
     # reason: fixed https PyPI URL; only the project name varies.
     request = urllib.request.Request(url, method="HEAD")
     try:
-        # reason: same fixed https PyPI URL as above.
-        with urllib.request.urlopen(request, timeout=30):
-            return True
+        bom_module.read_pypi(request)
+        return True
     except urllib.error.HTTPError as exc:
         exc.close()
         if exc.code == 404:

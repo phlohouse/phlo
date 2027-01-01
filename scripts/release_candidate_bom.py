@@ -56,6 +56,7 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 FIRST_PARTY_IMAGE_PREFIX = "ghcr.io/phlohouse/"
 SUPPORT_MANIFEST_PATH = "registry/support/v1.json"
 PYPI_TIMEOUT_SECONDS = 60
+PYPI_WAITS_SECONDS = (5, 15, 30)
 
 
 class BomError(ValueError):
@@ -186,6 +187,33 @@ def resolve_image_digest(reference: str, *, sleep: Callable[[float], object] = t
     return match.group(1)
 
 
+def read_pypi(request: urllib.request.Request) -> bytes:
+    """What PyPI answers, asked again while it is out of reach or says to come back later.
+
+    Raises URLError, or its HTTPError for an answer that asking again does not change.
+    """
+    for wait in (*PYPI_WAITS_SECONDS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=PYPI_TIMEOUT_SECONDS) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if wait is None or (exc.code != 429 and exc.code < 500):
+                raise
+            exc.close()
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            if wait is None:
+                raise (
+                    exc if isinstance(exc, urllib.error.URLError) else urllib.error.URLError(exc)
+                ) from exc
+        print(f"PyPI did not answer {request.full_url}; asking again in {wait} s", file=sys.stderr)
+        _sleep(wait)
+    raise AssertionError("unreachable")
+
+
+def _sleep(seconds: float) -> None:
+    time.sleep(seconds)
+
+
 def _pypi_release_files(
     project: str, version: str, *, allow_missing: bool = False
 ) -> dict[str, tuple[str, str]]:
@@ -193,8 +221,7 @@ def _pypi_release_files(
     url = f"https://pypi.org/pypi/{project}/{version}/json"
     request = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=PYPI_TIMEOUT_SECONDS) as response:
-            payload = json.load(response)
+        payload = json.loads(read_pypi(request))
     except urllib.error.HTTPError as exc:
         exc.close()
         if allow_missing and exc.code == 404:
