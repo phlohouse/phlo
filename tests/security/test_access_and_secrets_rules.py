@@ -29,7 +29,18 @@ from phlo.security import (
 )
 
 
-def test_proxy_auth_rejects_expired_and_future_timestamps_and_defaults_remote_addr() -> None:
+def test_proxy_auth_rejects_expired_and_future_timestamps_and_defaults_remote_addr(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The limit is five minutes, so the clock may not go on while the edges are tried.
+    moment = datetime(2026, 1, 1, tzinfo=UTC)
+
+    class StoppedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment
+
+    monkeypatch.setattr(authentication, "datetime", StoppedClock)
     secret = "proxy-shared-secret"
     provider = authentication.ProxyAuthenticationProvider(
         shared_secret=secret,
@@ -50,11 +61,13 @@ def test_proxy_auth_rejects_expired_and_future_timestamps_and_defaults_remote_ad
             remote_addr=remote_addr,
         )
 
-    now = datetime.now(UTC).timestamp()
+    now = moment.timestamp()
     ok = provider.authenticate(make_req(now))
     assert ok.authenticated is True
     assert ok.principal is not None
     assert ok.principal.subject == "alice"
+    assert provider.authenticate(make_req(now - 300)).authenticated is True
+    assert provider.authenticate(make_req(now + 300)).authenticated is True
     assert provider.authenticate(make_req(now - 301)).authenticated is False
     assert provider.authenticate(make_req(now + 301)).authenticated is False
 
