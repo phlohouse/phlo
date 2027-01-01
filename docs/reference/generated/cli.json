@@ -15980,7 +15980,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "When Traefik is enabled, omit direct host ports for Traefik-routed HTTP services.",
+          "help": "When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports).",
           "is_flag": true,
           "kind": "option",
           "multiple": false,

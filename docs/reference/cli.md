@@ -5537,7 +5537,7 @@ Supports `--json`.
 | `--profile` `TEXT` | Enable optional profile services (e.g., --profile observability --profile api). Repeatable. |  |
 | `--port-offset` `INTEGER RANGE` | Shift every service's default host port by this offset and record ports.offset in phlo.yaml. |  |
 | `--auto-ports` | Automatically pick free host ports for colliding services and record ports.auto in phlo.yaml. |  |
-| `--proxy-only` | When Traefik is enabled, omit direct host ports for Traefik-routed HTTP services. |  |
+| `--proxy-only` | When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports). |  |
 | `--shared-names` | Serve containerized web pages via the shared host proxy (`<service>.<project>.phlo.localhost`). |  |
 | `--json` | Return a structured result. |  |
 

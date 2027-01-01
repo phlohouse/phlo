@@ -104,7 +104,12 @@ from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compos
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.env import unsupported_env_settings
 from phlo.plugins.compose.generator import ComposeGenerator
-from phlo.plugins.compose.ports import apply_port_defaults, ports_proxy_only
+from phlo.plugins.compose.ports import (
+    apply_port_defaults,
+    collect_effective_host_ports,
+    ports_proxy_only,
+    record_project_ports,
+)
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_writer import dump_yaml
@@ -381,7 +386,7 @@ def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
     "--proxy-only",
     "proxy_only",
     is_flag=True,
-    help="When Traefik is enabled, omit direct host ports for Traefik-routed HTTP services.",
+    help="When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports).",
 )
 @click.option(
     "--shared-names",
@@ -618,6 +623,7 @@ def init_cmd(
         services_to_install,
         env_overrides,
         existing_config,
+        config_file=config_file,
         profiles=profiles,
         project_name=project_name,
         port_offset=port_offset,
@@ -1004,11 +1010,29 @@ def _record_port_choices(
     write_project_document(config_file.parent, config)
 
 
+def _persist_allocated_ports(config_file: Path, allocated_ports: Mapping[str, str]) -> None:
+    if not allocated_ports:
+        return
+    config = project_settings(config_file.parent)
+    existing_env = config.get("env")
+    env_block = dict(existing_env) if isinstance(existing_env, dict) else {}
+    changed = False
+    for key, value in allocated_ports.items():
+        if key not in env_block:
+            env_block[key] = int(value) if value.isdigit() else value
+            changed = True
+    if not changed:
+        return
+    config["env"] = env_block
+    write_project_document(config_file.parent, config)
+
+
 def _apply_init_port_defaults(
     services: Sequence[ServiceDefinition],
     env_overrides: Mapping[str, Any],
     existing_config: Mapping[str, Any],
     *,
+    config_file: Path,
     profiles: tuple[str, ...],
     project_name: str | None,
     port_offset: int | None,
@@ -1018,19 +1042,25 @@ def _apply_init_port_defaults(
     observer_active = "observability" in profiles or any(
         service.name == "phlo-observer" for service in services
     )
+    allocated_ports: dict[str, str] = {}
     try:
-        return apply_port_defaults(
+        resolved = apply_port_defaults(
             services,
             env_overrides,
             existing_config,
             project_name=project_name or str(existing_config.get("name") or get_project_name()),
+            project_root=config_file.parent,
             port_offset=port_offset,
             auto_ports=auto_ports or None,
             shared_names=shared_names or None,
             observer_enabled=observer_active,
+            allocated_ports_out=allocated_ports,
         )
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
+    _persist_allocated_ports(config_file, allocated_ports)
+    record_project_ports(config_file.parent, collect_effective_host_ports(services, resolved))
+    return resolved
 
 
 def _leaf_paths(value: object, path: str) -> list[str]:

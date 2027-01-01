@@ -1,8 +1,10 @@
 """Behavioral tests for multi-lakehouse port allocation, proxy-only routing, and preflight.
 
 Covers ``PortsConfig`` validation, ``apply_port_defaults`` (offset, auto-ports,
-project-scoped Traefik domain, observer endpoint, and API CORS propagation),
-``ComposeGenerator(..., proxy_only=True)``, intra-project duplicate port
+persistence across rebuilds on a running lake, stopped-lake port registry under
+``XDG_STATE_HOME/phlo/ports``, project-scoped ingress domain, observer endpoint,
+and API CORS propagation), ``ComposeGenerator(..., proxy_only=True)`` keeping
+data/API services reachable from host commands, intra-project duplicate port
 preflight, containerized ``ports.shared_names``, and Traefik label coverage.
 """
 
@@ -13,16 +15,30 @@ from types import SimpleNamespace
 
 import click
 import pytest
-import yaml
 from pydantic import ValidationError
 
+from phlo.cli.commands.services.init import _apply_init_port_defaults
 from phlo.cli.commands.services.start import StartPreflightPlan, _preflight_requested_host_ports
+from phlo.config.project_file import read_project_document
 from phlo.config_schema import ProjectConfig
 from phlo.hostjobs import names
+from phlo.plugins.compose.gateway import INGRESS_ROLE
 from phlo.plugins.compose.generator import ComposeGenerator
-from phlo.plugins.compose.ports import apply_port_defaults
+from phlo.plugins.compose.ports import (
+    apply_port_defaults,
+    collect_effective_host_ports,
+    record_project_ports,
+)
 from phlo.plugins.discovery._service_definition import ServiceDefinition
 from phlo.plugins.discovery.services import ServiceDiscovery
+from phlo.plugins.discovery.web_page import WebPage
+from phlo.yaml_reader import load_yaml
+from phlo.yaml_writer import dump_yaml
+
+
+@pytest.fixture(autouse=True)
+def _isolated_port_registry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg-state"))
 
 
 def _service(
@@ -30,13 +46,24 @@ def _service(
     *,
     ports: list[str] | None = None,
     labels: dict[str, str] | None = None,
+    web_page_port: int | None = None,
+    internal: bool = False,
+    provides: dict[str, dict[str, str]] | None = None,
 ) -> ServiceDefinition:
     compose: dict[str, object] = {"image": f"example/{name}:latest"}
     if ports:
         compose["ports"] = ports
     if labels:
         compose["labels"] = labels
-    return ServiceDefinition(name=name, description=name, compose=compose)
+    web_page = WebPage(title=name.title(), port=web_page_port) if web_page_port else None
+    return ServiceDefinition(
+        name=name,
+        description=name,
+        compose=compose,
+        web_page=web_page,
+        internal=internal,
+        provides=provides or {},
+    )
 
 
 def test_ports_config_schema_defaults_and_validation() -> None:
@@ -96,19 +123,113 @@ def test_apply_port_defaults_auto_ports_skips_taken_ports_and_avoids_collisions(
         _service("postgrest", ports=["${POSTGREST_PORT:-3002}:3000"]),
     ]
     taken = {3001, 3002}
+    allocated: dict[str, str] = {}
     result = apply_port_defaults(
         services,
         {},
         auto_ports=True,
         is_port_available=lambda port: port not in taken,
+        allocated_ports_out=allocated,
     )
     assert result["OBSERVATORY_PORT"] == "3003"
     assert result["POSTGREST_PORT"] == "3004"
+    assert allocated == {"OBSERVATORY_PORT": "3003", "POSTGREST_PORT": "3004"}
 
 
-def test_apply_port_defaults_scopes_traefik_domain_and_extends_cors() -> None:
+def test_auto_ports_persists_choices_so_rebuild_on_running_lake_keeps_ports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_root = tmp_path / "lake-running"
+    project_root.mkdir()
+    config_file = project_root / "phlo.yaml"
+    config_file.write_text("name: lake-running\nports:\n  auto: true\n", encoding="utf-8")
+
+    initial_services = [
+        _service("observatory", ports=["${OBSERVATORY_PORT:-3001}:3000"]),
+        _service("phlo-api", ports=["${PHLO_API_PORT:-4000}:4000"]),
+    ]
+    monkeypatch.setattr(
+        "phlo.plugins.compose.ports.is_host_port_available",
+        lambda _port: True,
+    )
+    first = _apply_init_port_defaults(
+        initial_services,
+        {},
+        read_project_document(project_root),
+        config_file=config_file,
+        profiles=(),
+        project_name="lake-running",
+        port_offset=None,
+        auto_ports=True,
+        shared_names=False,
+    )
+    assert first["OBSERVATORY_PORT"] == "3001"
+    assert first["PHLO_API_PORT"] == "4000"
+
+    saved_doc = read_project_document(project_root)
+    assert saved_doc["env"]["OBSERVATORY_PORT"] == 3001
+    assert saved_doc["env"]["PHLO_API_PORT"] == 4000
+
+    # Simulate the lake now running (3001 and 4000 bound on the host) and a new service added.
+    in_use = {3001, 4000}
+    monkeypatch.setattr(
+        "phlo.plugins.compose.ports.is_host_port_available",
+        lambda port: port not in in_use,
+    )
+    rebuilt_services = [
+        *initial_services,
+        _service("grafana", ports=["${GRAFANA_PORT:-3003}:3000"]),
+    ]
+    rebuilt = _apply_init_port_defaults(
+        rebuilt_services,
+        {k: str(v) for k, v in saved_doc["env"].items()},
+        saved_doc,
+        config_file=config_file,
+        profiles=(),
+        project_name="lake-running",
+        port_offset=None,
+        auto_ports=True,
+        shared_names=False,
+    )
+    assert rebuilt["OBSERVATORY_PORT"] == "3001"
+    assert rebuilt["PHLO_API_PORT"] == "4000"
+    assert rebuilt["GRAFANA_PORT"] == "3003"
+
+
+def test_auto_ports_avoids_ports_claimed_by_stopped_lake(tmp_path: Path) -> None:
+    lake_a = tmp_path / "lake-a"
+    lake_b = tmp_path / "lake-b"
+    lake_a.mkdir()
+    lake_b.mkdir()
+
     services = [
-        _service("traefik", ports=["${TRAEFIK_HTTP_PORT:-80}:80"]),
+        _service("observatory", ports=["${OBSERVATORY_PORT:-3001}:3000"]),
+        _service("phlo-api", ports=["${PHLO_API_PORT:-4000}:4000"]),
+    ]
+    # Lake A was initialized earlier and is currently stopped (all host sockets appear free).
+    record_project_ports(lake_a, collect_effective_host_ports(services, {}))
+
+    allocated_b: dict[str, str] = {}
+    result_b = apply_port_defaults(
+        services,
+        {},
+        project_root=lake_b,
+        auto_ports=True,
+        is_port_available=lambda _port: True,
+        allocated_ports_out=allocated_b,
+    )
+    assert result_b["OBSERVATORY_PORT"] == "3002"
+    assert result_b["PHLO_API_PORT"] == "4001"
+    assert allocated_b == {"OBSERVATORY_PORT": "3002", "PHLO_API_PORT": "4001"}
+
+
+def test_apply_port_defaults_scopes_ingress_domain_and_extends_cors() -> None:
+    services = [
+        _service(
+            "ingress-proxy",
+            ports=["${TRAEFIK_HTTP_PORT:-80}:80"],
+            provides={INGRESS_ROLE: {}},
+        ),
         _service("phlo-api", ports=["${PHLO_API_PORT:-4000}:4000"]),
         _service("observatory", ports=["${OBSERVATORY_PORT:-3001}:3000"]),
     ]
@@ -134,11 +255,14 @@ def test_apply_port_defaults_rejects_port_overflow() -> None:
         apply_port_defaults(services, {}, port_offset=50000)
 
 
-def test_compose_generator_proxy_only_strips_traefik_routed_http_ports(tmp_path: Path) -> None:
+def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
+    tmp_path: Path,
+) -> None:
     services = [
         _service(
-            "traefik",
+            "ingress-proxy",
             ports=["${TRAEFIK_HTTP_PORT:-80}:80"],
+            provides={INGRESS_ROLE: {}},
             labels={
                 "traefik.enable": "true",
                 "traefik.http.routers.traefik.rule": "Host(`traefik.phlo.localhost`)",
@@ -146,8 +270,9 @@ def test_compose_generator_proxy_only_strips_traefik_routed_http_ports(tmp_path:
             },
         ),
         _service(
-            "grafana",
+            "dashboard",
             ports=["${GRAFANA_PORT:-3003}:3000"],
+            web_page_port=3000,
             labels={
                 "traefik.enable": "true",
                 "traefik.http.routers.grafana.rule": "Host(`grafana.phlo.localhost`)",
@@ -155,31 +280,67 @@ def test_compose_generator_proxy_only_strips_traefik_routed_http_ports(tmp_path:
             },
         ),
         _service(
-            "clickhouse",
-            ports=[
-                "${CLICKHOUSE_HTTP_PORT:-8123}:8123",
-                "${CLICKHOUSE_NATIVE_PORT:-19000}:9000",
-            ],
+            "query-engine",
+            ports=["${TRINO_PORT:-10005}:8080"],
+            web_page_port=8080,
+            internal=True,
             labels={
                 "traefik.enable": "true",
-                "traefik.http.routers.clickhouse.rule": "Host(`clickhouse.phlo.localhost`)",
-                "traefik.http.services.clickhouse.loadbalancer.server.port": "8123",
+                "traefik.http.routers.trino.rule": "Host(`trino.phlo.localhost`)",
+                "traefik.http.services.trino.loadbalancer.server.port": "8080",
             },
         ),
-        _service("postgres", ports=["${POSTGRES_PORT:-10000}:5432"]),
+        _service(
+            "mixed-ui-and-data",
+            ports=[
+                "${CLICKSTACK_PORT:-18080}:8080",
+                "${CLICKSTACK_HTTP_PORT:-18123}:8123",
+            ],
+            web_page_port=8080,
+            labels={
+                "traefik.enable": "true",
+                "traefik.http.routers.clickstack.rule": "Host(`clickstack.phlo.localhost`)",
+                "traefik.http.services.clickstack.loadbalancer.server.port": "8080",
+            },
+        ),
+        _service("postgres", ports=["${POSTGRES_PORT:-10000}:5432"], internal=True),
     ]
     discovery = ServiceDiscovery()
     generator = ComposeGenerator(discovery)
 
-    rendered = yaml.safe_load(
-        generator.generate_compose(services, tmp_path / ".phlo", proxy_only=True)
-    )
-    assert rendered["services"]["traefik"]["ports"] == ["127.0.0.1:${TRAEFIK_HTTP_PORT:-80}:80"]
-    assert "ports" not in rendered["services"]["grafana"]
-    assert rendered["services"]["clickhouse"]["ports"] == [
-        "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-19000}:9000"
+    rendered = load_yaml(generator.generate_compose(services, tmp_path / ".phlo", proxy_only=True))
+    assert rendered["services"]["ingress-proxy"]["ports"] == [
+        "127.0.0.1:${TRAEFIK_HTTP_PORT:-80}:80"
+    ]
+    assert "ports" not in rendered["services"]["dashboard"]
+    # Internal data/query services keep direct host ports for host commands (dbt, phlo connect).
+    assert rendered["services"]["query-engine"]["ports"] == ["127.0.0.1:${TRINO_PORT:-10005}:8080"]
+    # Services with both a web page and data endpoints only strip the web page port.
+    assert rendered["services"]["mixed-ui-and-data"]["ports"] == [
+        "127.0.0.1:${CLICKSTACK_HTTP_PORT:-18123}:8123"
     ]
     assert rendered["services"]["postgres"]["ports"] == ["127.0.0.1:${POSTGRES_PORT:-10000}:5432"]
+
+
+def test_proxy_only_with_discovered_services_keeps_host_tool_ports(tmp_path: Path) -> None:
+    discovery = ServiceDiscovery()
+    discovered = discovery.discover(refresh=True)
+    needed = ["traefik", "trino", "nessie", "minio", "clickhouse", "observatory", "dagster"]
+    if not all(name in discovered for name in needed):
+        pytest.skip("required services not installed")  # reason: optional workspace packages
+
+    generator = ComposeGenerator(discovery)
+    selected = [discovered[name] for name in needed]
+    rendered = load_yaml(generator.generate_compose(selected, tmp_path / ".phlo", proxy_only=True))
+
+    # Web UIs are routed only through the ingress proxy.
+    assert "ports" not in rendered["services"]["observatory"]
+    assert "ports" not in rendered["services"]["dagster"]
+    # Data/catalog/storage services stay reachable on host ports for dbt and phlo connect.
+    assert rendered["services"]["trino"]["ports"]
+    assert rendered["services"]["nessie"]["ports"]
+    assert rendered["services"]["minio"]["ports"]
+    assert rendered["services"]["clickhouse"]["ports"]
 
 
 def test_preflight_rejects_duplicate_host_ports_within_same_project(
@@ -189,7 +350,7 @@ def test_preflight_rejects_duplicate_host_ports_within_same_project(
     phlo_dir.mkdir()
     compose_file = phlo_dir / "docker-compose.yml"
     compose_file.write_text(
-        yaml.safe_dump(
+        dump_yaml(
             {
                 "services": {
                     "observatory": {"ports": ["127.0.0.1:${OBSERVATORY_PORT:-3001}:3000"]},

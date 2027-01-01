@@ -14,7 +14,7 @@ import sys
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
@@ -1554,6 +1554,7 @@ class PlannedStack:
     env_local: str
     env_overrides: dict[str, Any]
     files: ServiceFilePlan
+    allocated_ports: dict[str, str] = field(default_factory=dict)
 
     def rendered(self) -> dict[str, Any]:
         """Each service as Compose runs it."""
@@ -1620,12 +1621,15 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
     )
     from phlo.plugins.compose.ports import apply_port_defaults, ports_proxy_only
 
+    allocated_ports: dict[str, str] = {}
     env_overrides = apply_port_defaults(
         services_to_install,
         env_overrides,
         config,
         project_name=str(config.get("name") or phlo_dir.parent.name),
+        project_root=phlo_dir.parent,
         observer_enabled="phlo-observer" in enabled_names,
+        allocated_ports_out=allocated_ports,
     )
     existing_env_local = read_project_secrets(phlo_dir, as_written=True)
 
@@ -1670,12 +1674,32 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         ),
         env_overrides=env_overrides,
         files=service_files,
+        allocated_ports=allocated_ports,
     )
 
 
 def _regenerate_compose(discovery, config: dict, phlo_dir: Path) -> None:
     """Regenerate docker-compose.yml based on current config."""
     write_stack(plan_stack(discovery, config, phlo_dir), config, phlo_dir)
+
+
+def _persist_stack_allocated_ports(project_root: Path, allocated_ports: Mapping[str, str]) -> None:
+    if not allocated_ports or not (project_root / "phlo.yaml").is_file():
+        return
+    from phlo.config.project_file import read_project_document, write_project_document
+
+    document = read_project_document(project_root)
+    existing_env = document.get("env")
+    env_block = dict(existing_env) if isinstance(existing_env, dict) else {}
+    changed = False
+    for key, value in allocated_ports.items():
+        if key not in env_block:
+            env_block[key] = int(value) if value.isdigit() else value
+            changed = True
+    if not changed:
+        return
+    document["env"] = env_block
+    write_project_document(project_root, document)
 
 
 def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
@@ -1688,6 +1712,7 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
         write_project_secrets,
     )
     from phlo.plugins.compose.artifacts import write_compose_layers
+    from phlo.plugins.compose.ports import collect_effective_host_ports, record_project_ports
 
     env_file = env_defaults_path(phlo_dir)
     compose_file = phlo_dir / "docker-compose.yml"
@@ -1719,6 +1744,10 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
         if _content(path) != content:
             show.detail(f"Updated: .phlo/{path.relative_to(phlo_dir).as_posix()}")
     report_replaced_local_edits(*replaced)
+    _persist_stack_allocated_ports(phlo_dir.parent, stack.allocated_ports)
+    record_project_ports(
+        phlo_dir.parent, collect_effective_host_ports(stack.services, stack.env_overrides)
+    )
     _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
 
 
