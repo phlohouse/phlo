@@ -7,20 +7,19 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "minio>=7.2.20",
     "paramiko>=5.1.0",
     "requests>=2.34.2",
     "httpx>=0.29.0",
-    # Ollama's releases for Linux are packed with it.
     "zstandard>=0.26.0; sys_platform == 'linux'",
 ]
 description = "The parts of phlo that every project uses"
-name = "phlo-core-plugins"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-core-plugins"
 requires-python = ">=3.12"
-version = "0.17.0"
+version = "0.18.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -60,7 +59,6 @@ text = "The parts of phlo that every project uses."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

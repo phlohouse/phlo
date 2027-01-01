@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "httpx>=0.29.0",
     "dagster>=1.13.35,<1.14",
     "dagster-graphql>=1.13.35,<1.14",
@@ -19,11 +19,11 @@ dependencies = [
     "cryptography>=51.0.1",
 ]
 description = "Dagster for phlo"
-name = "phlo-dagster"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-dagster"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.21.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -56,8 +56,8 @@ dev = [
     "ruff>=0.17.8",
 ]
 iceberg = ["phlo-iceberg>=0.1.0"]
-postgres = ["dagster-postgres>=0.29.35,<0.30"]
 nessie = ["phlo-nessie>=0.1.0"]
+postgres = ["dagster-postgres>=0.29.35,<0.30"]
 
 [project.readme]
 content-type = "text/plain"
@@ -67,7 +67,6 @@ text = "Dagster for phlo."
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

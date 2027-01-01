@@ -7,20 +7,20 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "openpyxl>=3.1.5",
-    "phlo-files>=0.2.0,<0.3",
+    "phlo-files>=0.3.0,<0.4",
     "pyarrow>=27.0.0,<28",
     "pyyaml>=6.0.5",
     "sheetmap>=0.3.0,<0.4",
     "stencilpy[report]>=0.13.1,<0.14",
 ]
 description = "Excel workbooks for phlo: load the cells and tables of a workbook into typed tables, as a stencil says where they are"
-name = "phlo-stencil"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-stencil"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -49,7 +49,6 @@ text = "Excel workbooks for phlo: load the cells and tables of a workbook into t
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools.package-data]
 phlo_stencil = ["observatory_assets/*"]
