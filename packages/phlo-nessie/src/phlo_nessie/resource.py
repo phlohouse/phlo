@@ -68,6 +68,8 @@ _BACKOFF_SCHEDULE = [0.5, 1.0]
 UNDROP_PROPERTY = "phlo.undrop"
 UNDROP_TABLE_PROPERTY = "phlo.undrop-table"
 _CONTENT_READERS = 8
+# How often the references are listed anew when one is deleted while they are read.
+_LISTING_ATTEMPTS = 10
 
 
 def _raise_if_failed(response: requests.Response) -> None:
@@ -1198,39 +1200,55 @@ class NessieResource:
             if isinstance(location, str) and _location_key(location).startswith(prefix):
                 live.add(location)
 
-        references = list(self._paged("/api/v2/trees", "references", {}))
-        for reference in references:
-            name, head = reference.get("name"), reference.get("hash")
-            if not name or not head:
-                raise RuntimeError(f"Nessie reference without a name or hash: {reference!r}")
-            pinned = f"/api/v2/trees/{quote(str(name), safe='')}@{head}"
-            boundary: str | None = None
-            for entry in self._paged(f"{pinned}/history", "logEntries", {"fetch": "ALL"}):
-                meta = entry.get("commitMeta") or {}
-                committed = _parse_time(meta.get("commitTime"))
-                if committed is None:
-                    raise RuntimeError(f"Nessie commit {meta.get('hash')!r} has no commit time")
-                if committed < cutoff:
-                    boundary = meta.get("hash")
-                    break
-                for operation in entry.get("operations") or []:
-                    if operation.get("type") == "PUT":
-                        keep(operation.get("content"))
-            # The window starts in the middle of the state the boundary commit
-            # left, and the head is live however old it is, so both are read
-            # whole. With no boundary every commit was inside the window.
-            states = {head} if boundary is None else {head, boundary}
-            for commit in states:
-                ref_at = f"/api/v2/trees/{quote(str(name), safe='')}@{commit}/entries"
-                for item in self._paged(ref_at, "entries", {"content": "true"}):
-                    keep(item.get("content"))
+        # A branch can be published and deleted while the references are read one by
+        # one. What it had is then on another reference, which a new listing shows.
+        seen: set[tuple[str, str]] = set()
+        for _ in range(_LISTING_ATTEMPTS):
+            try:
+                for reference in list(self._paged("/api/v2/trees", "references", {})):
+                    name, head = reference.get("name"), reference.get("hash")
+                    if not name or not head:
+                        raise RuntimeError(
+                            f"Nessie reference without a name or hash: {reference!r}"
+                        )
+                    if (name, head) not in seen:
+                        for content in self._contents_since(str(name), str(head), cutoff):
+                            keep(content)
+                        seen.add((name, head))
+                break
+            except requests.HTTPError as exc:
+                if exc.response is None or exc.response.status_code != 404:
+                    raise
+                logger.info("nessie_reference_gone_while_listing", table_location=table_location)
+        else:
+            raise RuntimeError("Nessie's branches kept changing while they were listed")
         logger.info(
             "nessie_live_metadata_listed",
             table_location=table_location,
-            reference_count=len(references),
+            reference_count=len(seen),
             live_metadata_count=len(live),
         )
         return sorted(live)
+
+    def _contents_since(self, name: str, head: str, cutoff: datetime) -> Iterator[Any]:
+        """Yield what a reference held at ``head``, and in each state it had since ``cutoff``."""
+        pinned = f"/api/v2/trees/{quote(name, safe='')}@{head}"
+        boundary: str | None = None
+        for entry in self._paged(f"{pinned}/history", "logEntries", {"fetch": "ALL"}):
+            meta = entry.get("commitMeta") or {}
+            if _commit_time(meta) < cutoff:
+                boundary = meta.get("hash")
+                break
+            for operation in entry.get("operations") or []:
+                if operation.get("type") == "PUT":
+                    yield operation.get("content")
+        # The window starts in the middle of the state the boundary commit
+        # left, and the head is live however old it is, so both are read
+        # whole. With no boundary every commit was inside the window.
+        for commit in {head} if boundary is None else {head, boundary}:
+            ref_at = f"/api/v2/trees/{quote(name, safe='')}@{commit}/entries"
+            for item in self._paged(ref_at, "entries", {"content": "true"}):
+                yield item.get("content")
 
 
 def _location_key(location: str) -> str:

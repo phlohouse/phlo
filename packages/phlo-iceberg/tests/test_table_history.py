@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pyarrow as pa
 import pytest
 from phlo.capabilities import TableHistoryStore, TableVersion
+from phlo.exceptions import PhloConfigError
 from pyiceberg.catalog.memory import InMemoryCatalog
 from pyiceberg.schema import Schema
 from pyiceberg.types import LongType, NestedField
@@ -70,20 +73,53 @@ def test_a_version_whose_metadata_was_deleted_is_left_out(versioned) -> None:
     assert [s["snapshot_id"] for s in listed] == [newest.snapshot_id, oldest.snapshot_id]
 
 
-def test_rollback_to_a_snapshot_only_the_catalog_has_goes_through_it(versioned) -> None:
+@pytest.fixture
+def current_only(versioned, monkeypatch):
+    """The table's own metadata has its newest snapshot only, as with Nessie."""
     table, provider = versioned
+    newest = table.metadata.model_copy(update={"snapshots": [table.current_snapshot()]})
+    monkeypatch.setattr(table, "metadata", newest)
+    monkeypatch.setattr(
+        tables, "get_catalog", lambda ref: SimpleNamespace(load_table=lambda name: table)
+    )
+    return table, provider
 
-    result = tables.rollback_table_to_snapshot("raw.events", 77, "dev")
 
-    assert result == {"rolled_back_to": 77}
+def test_rollback_to_a_snapshot_only_the_catalog_has_goes_through_it(current_only) -> None:
+    table, provider = current_only
+    oldest = provider.versions[-1].snapshot_id
+
+    result = tables.rollback_table_to_snapshot("raw.events", oldest, "dev")
+
+    assert result == {"rolled_back_to": oldest}
     assert provider.restored == [
         {
             "table_name": "raw.events",
             "ref": "dev",
-            "snapshot_id": 77,
+            "snapshot_id": oldest,
             "expected_metadata_location": table.metadata_location,
         }
     ]
+
+
+@pytest.mark.parametrize("kind", ["*.parquet", "snap-*.avro", "*.metadata.json"])
+def test_a_version_that_lost_a_file_is_not_restored(current_only, kind: str) -> None:
+    """The catalogue still lists it, and the table would no longer be readable."""
+    table, provider = current_only
+    for path in Path(urlsplit(table.location()).path).rglob(kind):
+        path.unlink()
+
+    with pytest.raises(PhloConfigError, match="were deleted since"):
+        tables.rollback_table_to_snapshot("raw.events", provider.versions[-1].snapshot_id, "dev")
+
+    assert provider.restored == []
+
+
+def test_a_version_the_catalog_never_had_is_refused(current_only) -> None:
+    _table, provider = current_only
+    with pytest.raises(ValueError, match="never had snapshot 77"):
+        tables.rollback_table_to_snapshot("raw.events", 77, "dev")
+    assert provider.restored == []
 
 
 def test_iceberg_lists_table_history() -> None:

@@ -100,8 +100,9 @@ from pyiceberg.table import Table
 
 from phlo_iceberg.catalog import get_catalog
 from phlo_iceberg.evidence import emit_mutation, table_state, unavailable_table_state
+from phlo_iceberg.file_lock import TableFilesBusy, table_files_lock
 from phlo_iceberg.history import history_to_table
-from phlo_iceberg.live_files import gc_disabled, live_file_keys
+from phlo_iceberg.live_files import committed_file_keys, gc_disabled, live_file_keys
 from phlo_iceberg.schema_alignment import SCHEMA_POLICIES, SchemaPolicy
 from phlo_iceberg.settings import get_settings
 from phlo_iceberg.storage import storage_path_key
@@ -135,6 +136,8 @@ def _as_int(value: object) -> int:
 # Unreferenced files are deleted this many at a time, in parallel requests.
 _DELETE_BATCH = 1_000
 _DELETE_WORKERS = 16
+# A cleanup waits this long for another one, or for a version being restored.
+_CLEANUP_WAIT_SECONDS = 600
 
 
 def _validate_compaction_table_name(table_name: str) -> str:
@@ -162,6 +165,32 @@ _ORPHAN_TOKEN_FIELDS = (
     "retention_hours",
     "candidate_files",
 )
+
+
+def _without_unfinished_loads(
+    table: Any, candidates: list[dict[str, object]], *, now: datetime
+) -> list[dict[str, object]]:
+    """Leave out files that a load may have written and not committed yet.
+
+    A window shorter than the safe floor is for versions of the table. A file that no
+    version is known to have used looks the same whether its load failed or still
+    runs, so it has to be older than the floor.
+    """
+    floor = now - timedelta(hours=SAFE_MIN_RETENTION_HOURS)
+    recent = {
+        str(candidate["path"])
+        for candidate in candidates
+        if datetime.fromisoformat(str(candidate["mtime"])) >= floor
+    }
+    if not recent:
+        return candidates
+    committed = committed_file_keys(table, since=floor)
+    return [
+        candidate
+        for candidate in candidates
+        if str(candidate["path"]) not in recent
+        or storage_path_key(str(candidate["path"])) in committed
+    ]
 
 
 def _maintenance_plan_token(plan: dict[str, object]) -> str:
@@ -2288,6 +2317,8 @@ class IcebergResource:
                     )
         else:
             unavailable_fields.append(f"candidate_listing: {inventory.failure or 'incomplete'}")
+        found = len(candidates)
+        candidates = _without_unfinished_loads(table, candidates, now=observed_at)
         sizes = [cast(int | None, candidate.get("size_bytes")) for candidate in candidates]
         if any(size is None for size in sizes):
             affected_bytes = None if candidates else 0
@@ -2308,6 +2339,7 @@ class IcebergResource:
             "file_count": stats.get("file_count"),
             "total_size_bytes": stats.get("total_size_bytes"),
             "candidate_files": candidates,
+            "uncommitted_files_kept": found - len(candidates),
             "retained_file_count": stats.get("file_count"),
             "retained_bytes": stats.get("total_size_bytes"),
             "protected_snapshot_ids": sorted(
@@ -2875,7 +2907,9 @@ class IcebergResource:
         """Plan or execute guarded provider-neutral orphan-file cleanup.
 
         A ``retention_hours`` window under the safe floor is the caller's
-        explicit choice: it is honoured with a warning, not refused.
+        explicit choice: it is honoured with a warning, not refused. Files that no
+        version is known to have used stay for the safe floor all the same, since
+        a load that has not committed yet may have written them.
         """
         branch = override_ref or self.ref
         if not dry_run:
@@ -2908,6 +2942,54 @@ class IcebergResource:
                 message="Retention must be at least one hour and no shorter than the caller's minimum.",
                 operation_id=operation_id,
             )
+        request: dict[str, Any] = {
+            "table_name": table_name,
+            "branch": branch,
+            "catalog": catalog,
+            "dry_run": dry_run,
+            "retention_hours": retention_hours,
+            "expected_snapshot_id": expected_snapshot_id,
+            "confirmation_token": confirmation_token,
+            "max_affected_objects": max_affected_objects,
+            "max_affected_bytes": max_affected_bytes,
+            "operation_id": operation_id,
+        }
+        if dry_run:
+            return self._plan_or_clean_files(**request)
+        # From looking at what is in use until the last file is gone, nobody may make
+        # an old version current again.
+        try:
+            location = str(self.get_catalog(override_ref=branch).load_table(table_name).location())
+            with table_files_lock(location, seconds=_CLEANUP_WAIT_SECONDS):
+                return self._plan_or_clean_files(**request)
+        except Exception as exc:
+            return _retention_metadata_failure_result(
+                operation="cleanup_orphan_files",
+                table_name=table_name,
+                ref=branch,
+                dry_run=dry_run,
+                exc=exc,
+                code="table_files_busy"
+                if isinstance(exc, TableFilesBusy)
+                else "orphan_scan_unavailable",
+                operation_id=operation_id,
+            )
+
+    def _plan_or_clean_files(
+        self,
+        *,
+        table_name: str,
+        branch: str,
+        catalog: str | None,
+        dry_run: bool,
+        retention_hours: int,
+        expected_snapshot_id: int | str | None,
+        confirmation_token: str | None,
+        max_affected_objects: int | None,
+        max_affected_bytes: int | None,
+        operation_id: str | None,
+    ) -> dict[str, object]:
+        """List the files that may go, and unless ``dry_run`` delete them."""
         try:
             plan, _ = self._orphan_retention_metadata(
                 table_name=table_name,

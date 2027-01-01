@@ -92,6 +92,8 @@ Iceberg, DuckLake and Delta keep old versions of a table. When you delete rows, 
 
 With `snapshots: 30d`, phlo also deletes versions older than 30 days, together with their files. So a row is really gone 30 days after it was deleted from the table. Without `snapshots`, it never is.
 
+Rows that never reached the table, from a load that failed, stay in the bucket for seven days, or for `snapshots` if that is longer: until then, phlo cannot tell them from a load that is still running.
+
 Copies elsewhere, such as backups and exports, are not touched.
 
 ## Which stores enforce it

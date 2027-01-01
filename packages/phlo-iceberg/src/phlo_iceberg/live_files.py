@@ -11,6 +11,10 @@ The check is capability based: no catalogue is named here. A table marked
 ``gc.enabled=false`` (the Iceberg convention for "files may be shared beyond
 this metadata") or any registered catalogue with references makes the catalogue
 evidence mandatory, and cleanup refuses without it.
+
+A file that no version is known to have used may belong to a load that has not
+committed yet (:func:`committed_file_keys`). ``StorageCleanup.tla`` in
+``docs/architecture/formal`` models these rules.
 """
 
 from __future__ import annotations
@@ -86,6 +90,43 @@ def _catalog_live_providers() -> tuple[list[tuple[str, CatalogLiveMetadata]], li
     return answering, silent
 
 
+def _read_metadata(io: Any, location: str) -> Any:
+    """Read one table metadata file."""
+    from pyiceberg.serializers import FromInputFile
+
+    return FromInputFile.table_metadata(io.new_input(location))
+
+
+def committed_file_keys(table: Any, *, since: datetime) -> set[str]:
+    """Files that a version of the table, past or present, is known to have used.
+
+    Looks at the versions the catalogue still knows from ``since`` on and those in
+    the table's own metadata log. What cannot be read is left out: its files then
+    count as not committed, and cleanup keeps them for longer.
+    """
+    io = table.io
+    locations = {
+        str(entry.metadata_file) for entry in getattr(table.metadata, "metadata_log", None) or []
+    }
+    answering, _silent = _catalog_live_providers()
+    for name, provider in answering:
+        try:
+            locations.update(
+                provider.live_metadata_locations(table_location=table.location(), since=since)
+            )
+        except Exception as exc:  # reason: an unknown version only keeps files for longer
+            logger.warning("iceberg_past_versions_unavailable", catalog=name, error=str(exc))
+    cache: dict[str, set[str]] = {}
+    keys: set[str] = set()
+    for location in sorted(locations):
+        keys.add(storage_path_key(location))
+        try:
+            keys |= metadata_file_keys(io, _read_metadata(io, location), cache)
+        except Exception as exc:  # reason: an earlier cleanup deleted this version
+            logger.debug("iceberg_past_version_unreadable", location=location, error=str(exc))
+    return keys
+
+
 def live_file_keys(table: Any, *, since: datetime) -> LiveFiles:
     """Union the files of the table's current metadata and every catalog-live metadata.
 
@@ -110,7 +151,6 @@ def live_file_keys(table: Any, *, since: datetime) -> LiveFiles:
         live.catalog_evidence = "unavailable"
         live.failure = "table has gc.enabled=false and no catalogue can list its live metadata"
         return live
-    from pyiceberg.serializers import FromInputFile
 
     locations: set[str] = set()
     try:
@@ -120,8 +160,7 @@ def live_file_keys(table: Any, *, since: datetime) -> LiveFiles:
             )
         for location in sorted(locations):
             live.keys.add(storage_path_key(location))
-            metadata = FromInputFile.table_metadata(io.new_input(location))
-            live.keys |= metadata_file_keys(io, metadata, cache)
+            live.keys |= metadata_file_keys(io, _read_metadata(io, location), cache)
     except Exception as exc:  # reason: any gap must refuse deletion
         logger.warning("iceberg_live_metadata_unavailable", error=str(exc))
         live.catalog_evidence = "unavailable"
