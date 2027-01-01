@@ -36,13 +36,12 @@ Open a new terminal, then:
 ```bash
 phlo init shop --template csv-batch
 cd shop
-uv sync && source .venv/bin/activate    # only if you installed with uv
 phlo run dlt_events --partition 2025-01-15
 phlo query "select * from raw.events"
 phlo services add observatory           # then open http://localhost:3001
 ```
 
-That's a working lakehouse, with a day of sample events in it. After the install, all of that took under 20 seconds on a Linux machine.
+That's a working lakehouse, with a day of sample events in it. After the `curl` install, all of that took under 20 seconds on a Linux machine. If you installed with uv, the first command in a project also installs the project's packages.
 
 The `curl` line installs `phlo` as one program of 2 MB, and you need nothing else first. It fetches the rest: Python, DuckDB, PostgreSQL, Observatory and phlo itself. That's about 165 MB to download and 1 GB on disk. `phlo self update` gets the next version of the program, and your projects stay on theirs until you upgrade them. For a machine without internet, there's one file with all of it inside.
 
