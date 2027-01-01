@@ -21156,6 +21156,22 @@
         {
           "default": false,
           "envvar": null,
+          "help": "Take phlo from its releases from now on, in a project that takes it from GitHub.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "released",
+          "nargs": 1,
+          "options": [
+            "--released"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
           "help": "Return a structured result.",
           "is_flag": true,
           "kind": "option",
@@ -21209,6 +21225,22 @@
           "nargs": 1,
           "options": [
             "--allow-untested-path"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Take phlo from its releases from now on, in a project that takes it from GitHub.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "released",
+          "nargs": 1,
+          "options": [
+            "--released"
           ],
           "required": false,
           "secondary_options": [],

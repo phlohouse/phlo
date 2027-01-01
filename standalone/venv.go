@@ -312,3 +312,46 @@ func lockFor(store, pyproject string) (string, error) {
 	}
 	return "", errors.New("pyproject.toml has no name")
 }
+
+// otherPhlo is what to say when uv.lock has another phlo than the pack, which uv then installs.
+func otherPhlo(store, root string) (string, error) {
+	lock, err := os.ReadFile(root + "/uv.lock")
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	own, err := os.ReadFile(store + "/uv.lock")
+	if err != nil {
+		return "", err
+	}
+	here, _ := phloIn(string(own))
+	version, commit := phloIn(string(lock))
+	switch {
+	case commit != "":
+		return fmt.Sprintf("This project takes phlo from GitHub (%s, commit %.7s), so it gets that one and not the released %s.\nTo move it to the releases: %s upgrade plan --released", version, commit, here, myName()), nil
+	case version != "" && version != here:
+		return fmt.Sprintf("This project's uv.lock has phlo %s, so it gets that one and not %s.\nTo see what is newer: %s upgrade plan", version, here, myName()), nil
+	}
+	return "", nil
+}
+
+// phloIn is the version of phlo in a lock file, and its commit when it comes from Git.
+func phloIn(lock string) (version, commit string) {
+	_, rest, ok := strings.Cut(strings.ReplaceAll(lock, "\r\n", "\n"), "[[package]]\nname = \"phlo\"\n")
+	if !ok {
+		return "", ""
+	}
+	entry, _, _ := strings.Cut(rest, "[[package]]")
+	for line := range strings.SplitSeq(entry, "\n") {
+		if v, ok := strings.CutPrefix(line, `version = "`); ok {
+			version = strings.TrimSuffix(v, `"`)
+		}
+		if from, ok := strings.CutPrefix(line, `source = { git = "`); ok {
+			_, commit, _ = strings.Cut(from, "#")
+			commit, _, _ = strings.Cut(commit, `"`)
+		}
+	}
+	return version, commit
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -207,7 +208,7 @@ def puddle(monkeypatch, tmp_path):
 
 
 def test_a_plan_without_containers_shows_what_is_new(monkeypatch, puddle) -> None:
-    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report: NEWER)
+    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report, **_: NEWER)
     said = CliRunner().invoke(cli, ["upgrade", "plan"]).output
     assert "\nmore         2\n" in said
     assert "  Fixed  30\n" in said
@@ -222,7 +223,7 @@ def test_a_plan_without_containers_shows_what_is_new(monkeypatch, puddle) -> Non
 
 
 def test_a_plan_without_containers_and_nothing_newer(monkeypatch, puddle) -> None:
-    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report: None)
+    monkeypatch.setattr("phlo.upgrade.packages.plan_packages", lambda _root, _report, **_: None)
     monkeypatch.setattr("phlo.upgrade.packages.installed_phlo", lambda _root: "0.21.0")
     result = CliRunner().invoke(cli, ["upgrade", "plan", "--json"])
     answer = json.loads(result.stdout)
@@ -230,6 +231,21 @@ def test_a_plan_without_containers_and_nothing_newer(monkeypatch, puddle) -> Non
     refused = CliRunner().invoke(cli, ["upgrade", "plan", "--to", "0.20.0"])
     assert refused.exit_code == 1
     assert "pyproject.toml chooses the version" in refused.output
+
+
+def test_a_plan_of_a_project_from_git_names_the_releases(monkeypatch, puddle) -> None:
+    source = 'source = {git = "https://x/phlo#aaaaaaaaaa"}'
+    Path("uv.lock").write_text(f'[[package]]\nname = "phlo"\nversion = "0.20.0"\n{source}\n')
+    asked = []
+    monkeypatch.setattr(
+        "phlo.upgrade.packages.plan_packages",
+        lambda _root, _report, released: asked.append(released),
+    )
+    said = CliRunner().invoke(cli, ["upgrade", "plan"]).output
+    assert "from GitHub, at commit aaaaaaa" in " ".join(said.split())
+    assert "phlo upgrade plan --released" in said
+    CliRunner().invoke(cli, ["upgrade", "plan", "--released"])
+    assert asked == [False, True]
 
 
 def test_a_plan_with_containers_keeps_its_notes_for_the_page(monkeypatch, tmp_path) -> None:
@@ -441,7 +457,7 @@ def test_packages_say_what_was_installed(monkeypatch, puddle, changed, after, sa
     from phlo.upgrade import packages
 
     done = packages.PackageUpgrade("0.20.0", after, changed, None)
-    monkeypatch.setattr(packages, "upgrade_packages", lambda _root, _report, _token: done)
+    monkeypatch.setattr(packages, "upgrade_packages", lambda _root, _report, _token, **_: done)
     result = CliRunner().invoke(cli, ["upgrade", "packages"])
     assert result.exit_code == 0, result.output
     assert says in result.output
@@ -454,7 +470,7 @@ def test_packages_need_a_lakehouse_without_containers(monkeypatch, tmp_path) -> 
     refused = CliRunner().invoke(cli, ["upgrade", "packages"])
     assert refused.exit_code == 1 and "runs in containers" in refused.output
 
-    def fails(*_a):
+    def fails(*_a, **_k):
         raise UpgradeError("The backup failed.")
 
     monkeypatch.setattr("phlo.config.project.runs_without_containers", lambda _root: True)

@@ -6968,6 +6968,7 @@ Supports `--json`.
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `TOKEN` |  |  |
+| `--released` | Take phlo from its releases from now on, in a project that takes it from GitHub. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo upgrade plan`
@@ -6984,6 +6985,7 @@ Supports `--json`.
 | --- | --- | --- |
 | `--to` `TEXT` | Release to upgrade to (default: the latest). |  |
 | `--allow-untested-path` | Upgrade more than two release lines at once, which releases are not tested for. |  |
+| `--released` | Take phlo from its releases from now on, in a project that takes it from GitHub. |  |
 | `--json` | Emit a structured command result. |  |
 
 ## `phlo upgrade rollback`

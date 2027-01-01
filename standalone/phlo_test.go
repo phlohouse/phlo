@@ -3,6 +3,8 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"strings"
 	"testing"
 )
 
@@ -70,6 +72,26 @@ func TestFindsTheProjectOfAScript(t *testing.T) {
 	} {
 		if got := placeIn(script); got != want {
 			t.Errorf("%q: %q", script, got)
+		}
+	}
+}
+
+func TestSaysWhenTheProjectHasAnotherPhlo(t *testing.T) {
+	const more = "[[package]]\nname = \"phlo-dbos\"\nversion = \"9\"\n\n[[package]]\nname = \"phlo\"\n"
+	for lock, want := range map[string]string{
+		"": "",
+		more + "version = \"1.0\"\nsource = { registry = \"https://pypi.org/simple\" }\n":             "",
+		more + "version = \"0.9\"\nsource = { registry = \"https://pypi.org/simple\" }\n":             "uv.lock has phlo 0.9",
+		more + "version = \"1.0\"\nsource = { git = \"https://x/phlo?rev=758e6cb4fc#758e6cb4fc\" }\n": "(1.0, commit 758e6cb), so it gets that one and not the released 1.0",
+	} {
+		store, root := t.TempDir(), t.TempDir()
+		for dir, text := range map[string]string{store: more + "version = \"1.0\"\n", root: lock} {
+			if err := os.WriteFile(dir+"/uv.lock", []byte(text), 0o666); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := otherPhlo(store, root); err != nil || !strings.Contains(got, want) || (want == "") != (got == "") {
+			t.Errorf("%q: %q, %v", lock, got, err)
 		}
 	}
 }
