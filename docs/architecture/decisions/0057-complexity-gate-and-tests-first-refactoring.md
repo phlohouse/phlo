@@ -75,5 +75,5 @@ reporting tools for refactor pull requests.
 
 ## Related
 
-- [CONTRIBUTING.md](../../../CONTRIBUTING.md): complexity guidance for contributors.
+- [CONTRIBUTING.md](../../../.github/CONTRIBUTING.md): complexity guidance for contributors.
 - [ADR 0056](0056-core-layering-and-acyclic-imports.md): the other structural gate in `make check`.

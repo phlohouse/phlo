@@ -5,7 +5,7 @@ description: "Audits phlo tests for observable contracts, meaningful regression 
 
 # Audit tests
 
-Apply the [testing standards](../../../CONTRIBUTING.md#testing-standards)
+Apply the [testing standards](../../../.github/CONTRIBUTING.md#testing-standards)
 to the changed tests or named subsystem. Use the
 [engineering map](../../../docs/contributing/engineering-map.md) to identify
 the implementation and the tests that own its contract. A request to audit

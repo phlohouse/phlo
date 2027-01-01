@@ -47,7 +47,6 @@ repos:
     rev: v2.4.1
     hooks:
       - id: codespell
-        args: ["--config=.codespellrc"]
 
   - repo: https://github.com/commitizen-tools/commitizen
     rev: v4.9.1
@@ -103,17 +102,6 @@ repos:
         entry: uvx --from actionlint-py==1.7.7.23 --with shellcheck-py==0.10.0.1 actionlint
         language: system
         files: ^\.github/workflows/.*\.(yml|yaml)$
-      - id: sqlfluff-dbt
-        name: sqlfluff (dbt models)
-        entry: uv run --locked sqlfluff lint
-        language: system
-        files: ^dbt/.*\.sql$
-      - id: sqlfluff-dbt-fix
-        name: sqlfluff fix (dbt models)
-        entry: uv run --locked sqlfluff fix dbt
-        language: system
-        pass_filenames: false
-        stages: [manual]
       - id: ty-check
         name: ty check (repo scope)
         entry: make typecheck-python

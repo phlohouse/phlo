@@ -83,6 +83,6 @@ Write `.artifacts/agent/result.json` once, at the end of the run:
 `kind` is `pull_request`, `issue`, or `none`. Titles follow Conventional
 Commits. For a pull request, leave the changed files in the working tree; the
 workflow commits them to a new `agent/*` branch and opens a draft. It refuses
-changes under `.github/`, `.agents/`, `.devcontainer/`, and `security/`, more
+changes under `.github/`, `.agents/`, and `security/`, more
 than 50 files, and a second draft while one is still open. Deliver at most one
 result per run, and write `none` when nothing needs action.

@@ -5,7 +5,7 @@ Every tracked .py, .ts, .tsx, .js, .sql, and .sh file must begin with a
 header block: a module docstring for Python, a comment block for the other
 languages. Existing headerless files are allowed only while their bytes
 match the pinned baseline. A file may opt out by putting `phlo: no-header`
-on its first line (or second, after a shebang). See CONTRIBUTING.md,
+on its first line (or second, after a shebang). See .github/CONTRIBUTING.md,
 "Comments and docstrings".
 
 Runs under pre-commit with selected file paths as arguments.
@@ -67,7 +67,7 @@ def main(argv: list[str]) -> int:
         and not unchanged_baseline(Path(arg))
     ]
     for path in missing:
-        print(f"{path}: missing top-of-file header (see CONTRIBUTING.md)")
+        print(f"{path}: missing top-of-file header (see .github/CONTRIBUTING.md)")
     return 1 if missing else 0
 
 

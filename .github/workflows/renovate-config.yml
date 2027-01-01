@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "renovate.json"
+      - ".github/renovate.json"
       - ".github/workflows/renovate-config.yml"
       - "tests/tooling/test_renovate_container_images.py"
   workflow_dispatch:
@@ -32,4 +32,4 @@ jobs:
         # independently checked; this repository does not ship a Node tool lockfile.
         run: |
           npm install --global renovate@44.20.1
-          renovate-config-validator renovate.json
+          renovate-config-validator .github/renovate.json

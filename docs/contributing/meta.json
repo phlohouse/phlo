@@ -6,6 +6,8 @@
     "verification-matrix",
     "ci",
     "observatory-api-image",
-    "upgrade-acceptance"
+    "upgrade-acceptance",
+    "releasing",
+    "cla"
   ]
 }

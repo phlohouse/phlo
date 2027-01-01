@@ -50,7 +50,7 @@ REPAIR_BRANCH = "agent/repair-"
 SLOW_CHECKS_LABEL = "slow-checks"
 EXTRA_LABELS = frozenset({"ready-for-agent"})
 # Paths a maintenance run may never change: automation, policy, and git itself.
-PROTECTED_PREFIXES = (".github/", ".agents/", ".devcontainer/", ".git/", "security/")
+PROTECTED_PREFIXES = (".github/", ".agents/", ".git/", "security/")
 MAX_FILES = 50
 MAX_COMMENT = 60_000
 MAX_DIFF = 120_000

@@ -67,13 +67,13 @@ EXEMPT = (
     ".agents/",
     ".github/",
     "CHANGELOG.md",
-    "CLA.md",
-    "RELEASING.md",
     "changes/",
     "docs/architecture/decisions/",
     "docs/contributing/agent-automation.md",
     "docs/contributing/ci.md",
+    "docs/contributing/cla.md",
     "docs/contributing/domain-vocabulary.md",
+    "docs/contributing/releasing.md",
     "docs/guides/upgrade-phlo.md",
     "docs/reference/cli.md",
     "docs/reference/http-api.md",
@@ -92,6 +92,9 @@ EXEMPT = (
     "tests/scripts/",
     "tests/tooling/",
 )
+
+# Prose inside an exempt folder that is checked all the same.
+CHECKED = {".github/CONTRIBUTING.md", ".github/SECURITY.md"}
 
 # The databases of projects hold the checksums of these, so they can't change.
 RELEASED_SQL = re.compile(r"/sql/\w+\.sql$")
@@ -200,7 +203,7 @@ def main() -> int:
         name
         for name in listed
         if Path(name).suffix in SUFFIXES
-        and not name.startswith(EXEMPT)
+        and (name in CHECKED or not name.startswith(EXEMPT))
         and not RELEASED_SQL.search(name)
     ]
     use_cache = __name__ == "__main__" and not os.environ.get("CI") and "--no-cache" not in sys.argv

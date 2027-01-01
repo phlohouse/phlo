@@ -285,7 +285,7 @@ findings without an active waiver. Scanner failure is unavailable evidence, not
 a clean scan.
 See the [dependency policy](../../security/dependency-policy.md).
 
-Renovate reads OSV itself (`osvVulnerabilityAlerts` in `renovate.json`) and opens
+Renovate reads OSV itself (`osvVulnerabilityAlerts` in `.github/renovate.json`) and opens
 a pull request, outside its weekly schedule, when a dependency has a fixed
 version. For npm this covers direct dependencies only; the weekly lock file
 maintenance pull request picks up the others. An advisory without a fix opens
@@ -347,7 +347,7 @@ same `release-build.yml` as the rehearsal, then publishes the tested bytes:
 tag, PyPI, signed image tags and the GitHub release. Each step skips what is
 already public with the tested digest and fails closed on a difference, so
 "Re-run failed jobs" resumes a partial release. See
-[Publish a release](../../RELEASING.md) and
+[Publish a release](releasing.md) and
 [ADR 0068](../architecture/decisions/0068-release-publishing.md).
 
 Development images use a separate `-development:<SHA>` namespace. Only

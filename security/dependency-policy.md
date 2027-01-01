@@ -43,10 +43,10 @@ effect. An agent or bot cannot own a waiver.
 ## Ownership and remediation
 
 Repository maintainers own unaccepted risks. Critical or exploited findings go
-to the security contact in SECURITY.md at once.
+to the security contact in .github/SECURITY.md at once.
 
 Renovate is the preferred updater. It reads OSV (`osvVulnerabilityAlerts` in
-`renovate.json`) and opens a pull request, outside its weekly schedule, once a
+`.github/renovate.json`) and opens a pull request, outside its weekly schedule, once a
 fixed version exists. It checks every package in a `uv.lock`, but only direct
 npm dependencies; the weekly lock file maintenance pull request picks up the
 other npm packages. Nothing reports an advisory that has no fix. Run
