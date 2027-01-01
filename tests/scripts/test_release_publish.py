@@ -483,6 +483,47 @@ def test_signing_rehearsal_needs_the_workflow_oidc_token(tmp_path: Path, monkeyp
         )
 
 
+def _own_version_release(tmp_path: Path) -> publish.Release:
+    release = publish.Release(candidate(tmp_path))
+    release.images[0]["version"] = "0.2.0"
+    return release
+
+
+def test_an_image_gets_the_version_that_its_service_files_ask_for(tmp_path: Path) -> None:
+    tags: dict[str, str] = {}
+
+    def run(command: list[str]) -> str:
+        if "imagetools" in command:
+            tags[command[command.index("-t") + 1]] = command[-1].partition("@")[2]
+        return ""
+
+    publish.publish_images(_own_version_release(tmp_path), run, tags.get)
+    assert tags == {f"{IMAGE}:0.19.1": IMAGE_DIGEST, f"{IMAGE}:0.2.0": IMAGE_DIGEST}
+
+
+def test_an_image_version_of_an_earlier_release_stays_as_it_is(tmp_path: Path, capsys) -> None:
+    runner = Recorder()
+    earlier = "sha256:" + "0" * 64
+    tags = {f"{IMAGE}:0.19.1": IMAGE_DIGEST, f"{IMAGE}:0.2.0": earlier}
+    publish.publish_images(_own_version_release(tmp_path), runner, tags.get)
+    assert not runner.ran("docker")
+    assert f"{IMAGE}:0.2.0 stays at {earlier}" in capsys.readouterr().out
+    assert runner.ran("cosign", "verify")[0][-1] == f"{IMAGE}@{earlier}"
+
+
+def test_an_image_version_that_no_release_signed_stops_the_release(tmp_path: Path) -> None:
+    unknown = "sha256:" + "0" * 64
+
+    def run(command: list[str]) -> str:
+        if command[-1].endswith(unknown):
+            raise publish.PublishError("no matching signatures")
+        return ""
+
+    tags = {f"{IMAGE}:0.19.1": IMAGE_DIGEST, f"{IMAGE}:0.2.0": unknown}
+    with pytest.raises(publish.PublishError, match="no matching signatures"):
+        publish.publish_images(_own_version_release(tmp_path), run, tags.get)
+
+
 def test_an_image_tag_with_another_digest_stops_the_release(tmp_path: Path) -> None:
     runner = Recorder()
     with pytest.raises(publish.PublishError, match="not the tested"):
@@ -621,6 +662,21 @@ def test_release_notes_come_from_the_version_changelog_section(tmp_path: Path) -
     changelog.write_text("## [phlo 0.19.0 + 39 packages] - 2026-11-15\n")
     with pytest.raises(publish.PublishError, match="no section"):
         publish.release_notes(release, changelog, tmp_path / "notes.md")
+
+
+def test_release_notes_too_long_for_github_end_after_a_whole_entry(tmp_path: Path) -> None:
+    release = publish.Release(candidate(tmp_path))
+    changelog = tmp_path / "CHANGELOG.md"
+    entries = [f"- change {number} " + "x" * 300 for number in range(1000)]
+    changelog.write_text(
+        "## [phlo 0.19.1 + 39 packages] - 2026-11-21\n\n### Fixed\n" + "\n".join(entries) + "\n"
+    )
+    notes = publish.release_notes(release, changelog, tmp_path / "notes.md").read_text()
+    assert len(notes) <= publish.GITHUB_RELEASE_NOTES_LIMIT
+    assert "/phlohouse/phlo/blob/v0.19.1/CHANGELOG.md" in notes.splitlines()[0]
+    kept = [line for line in notes.splitlines() if line.startswith("- ")]
+    assert len(kept) > 300
+    assert kept == entries[: len(kept)]
 
 
 def test_select_requires_a_release_merge_on_manual_dispatch(monkeypatch, capsys) -> None:

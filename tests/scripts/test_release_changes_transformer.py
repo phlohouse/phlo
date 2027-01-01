@@ -63,7 +63,9 @@ def test_notes_fold_into_the_release_section_and_reach_the_release_body(
     )
     (root / "CHANGELOG.md").write_text(f"{first}\n\n{generated}{rest}")
     notes = publish.release_notes(
-        SimpleNamespace(version="0.20.0"), root / "CHANGELOG.md", tmp_path / "notes.md"
+        SimpleNamespace(version="0.20.0", tag="v0.20.0"),
+        root / "CHANGELOG.md",
+        tmp_path / "notes.md",
     )
     assert "- phlo: generated (#2)" in notes.read_text()
     assert "#### Fixed\n- phlo: b fix" in notes.read_text()

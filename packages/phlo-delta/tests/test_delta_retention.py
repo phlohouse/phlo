@@ -113,7 +113,9 @@ def test_rejects_negative_retention_hours(warehouse: Path) -> None:
 
 def test_text_that_is_not_an_iso_date_deletes_nothing(warehouse: Path) -> None:
     path = str(warehouse / "raw" / "bookings")
-    write_deltalake(path, pa.table({"day": ["2020-01-01", None, "2026-12-01T10:00:00"]}))
+    write_deltalake(
+        path, pa.table({"day": ["2020-01-01", None, NOW.date().isoformat() + "T10:00:00"]})
+    )
     store = DeltaResource()
     assert store.count_rows_older_than(table_name="raw.bookings", column="day", cutoff=CUTOFF) == 1
     write_deltalake(path, pa.table({"day": ["25/12/2026"]}), mode="append")
