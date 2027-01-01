@@ -46,6 +46,9 @@ env/
 .import_linter_cache/
 .grimp_cache/
 
+# ReleaseX's plan. It stages release PRs with `git add .`, so this keeps the plan out.
+/.relx/
+
 # Git worktrees
 .worktrees/
 
