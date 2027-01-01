@@ -1,0 +1,29 @@
+id: no-tool-name-check
+valid:
+  - isinstance(engine, SessionQueryEngine)
+  - engine == DEFAULT_ENGINE
+  - settings.get("trino") is None
+  - engine == "trino-like"
+  - store.protocol == "s3"
+  - resolve_capability("query_engine", "trino")
+  - |
+    match kind:
+        case "sql":
+            pass
+invalid:
+  - engine == "trino"
+  - engine != 'phlo-trino'
+  - transform != "phlo-transform"
+  - engine in ("trino", "duckdb")
+  - engine not in {None, "nessie"}
+  - '"traefik" in services'
+  - (read, write) == ("duckdb", "trino")
+  - engine.lower() == "clickhouse"
+  - |
+    match engine:
+        case "trino":
+            pass
+  - |
+    match engine:
+        case "duckdb" | "trino":
+            pass

@@ -395,6 +395,7 @@ class NessieTableScanner:
         path_parts = [part for part in path.split("/") if part]
         if not path_parts:
             return None
+        # ast-grep-ignore: no-tool-name-check, reason: a part of the path of Nessie's own address
         if path_parts[-1] == "iceberg":
             return None
         return path_parts[-1]

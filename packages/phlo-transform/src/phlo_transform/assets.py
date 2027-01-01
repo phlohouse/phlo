@@ -107,6 +107,7 @@ def provider_is_active(project_root: Path) -> bool:
     active = active_transformation_provider(project_root)
     if active == "transform":
         return True
+    # ast-grep-ignore: no-tool-name-check, reason: the value that selects dbt in place of this package
     if active == "dbt":
         return False
     return not has_dbt_project(project_root)
@@ -426,6 +427,7 @@ def adapter_invocation(
     )
     if copy is not None:
         refuse_without_copy(settings, adapter, session)
+    # ast-grep-ignore: no-tool-name-check, reason: the engine's other adapters take no catalogue of a branch
     if ref and ref != "main" and session is not None and adapter != "trino":
         # The other adapters take no catalog of a branch, so this always refuses.
         _branch_catalog(resolution, ref, session.catalog)
@@ -436,11 +438,13 @@ def adapter_invocation(
     if session is not None and session.ca_file:
         environment["SSL_CERT_FILE"] = session.ca_file
 
+    # ast-grep-ignore: no-tool-name-check, reason: the engine takes other flags for each of its adapters
     if adapter not in {"trino", "duckdb"}:
         # Every other adapter takes its connection from the environment only.
         environment.update(_session_environment(adapter, session))
         return ["--adapter", adapter], environment
 
+    # ast-grep-ignore: no-tool-name-check, reason: the engine takes other flags for each of its adapters
     if adapter == "duckdb":
         args = ["--adapter", "duckdb"]
         if settings.duckdb_path:

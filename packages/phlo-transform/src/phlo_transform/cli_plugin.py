@@ -462,7 +462,14 @@ def doctor_cmd(as_json: bool) -> None:
 
 
 @transform_group.command("translate")
-@click.option("--from", "source", default="dbt", show_default=True, help="Source format.")
+@click.option(
+    "--from",
+    "source",
+    type=click.Choice(["dbt"]),
+    default="dbt",
+    show_default=True,
+    help="Source format.",
+)
 @click.option("--source-root", type=click.Path(file_okay=False, path_type=Path), default=None)
 @click.option("--out", type=click.Path(file_okay=False, path_type=Path), default=None)
 @click.option("--check", "check_only", is_flag=True, help="Analyse without writing.")
@@ -479,11 +486,6 @@ def translate_cmd(
     as_json: bool,
 ) -> None:
     """Translate a dbt project into a native transform workspace."""
-    if source != "dbt":
-        raise user_error(
-            f"unsupported translation source '{source}'",
-            details=["Only --from dbt is supported"],
-        )
     if not check_only and out is None:
         raise user_error("translate needs --out or --check", run="phlo transform translate --help")
     if not check_only:

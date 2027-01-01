@@ -113,6 +113,8 @@ regresses, and passes for refactors that preserve it. The binding rules:
   Run `uv run --locked python -m pytest -n 4 --dist loadfile -p scripts.pytest_leaks <test-file>`
   to see what a file leaves behind for the next one. A new real sleep in a test
   needs a `# reason:`.
+  `make lint-ast-grep` also rejects a Dagster test context or an SQLite connection
+  that is opened without being closed.
 - **Properties for many inputs.** Use Hypothesis for round trips, for any order of
   commands, and wherever hand-picked examples cannot cover the inputs. Expected
   results come from the documented rule, not from the code under test. Put a bug in

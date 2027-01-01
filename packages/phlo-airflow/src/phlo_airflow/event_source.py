@@ -34,6 +34,7 @@ class AirflowEventSourceProvider(ResourceProviderPlugin):
     def get_event_sources(self) -> list[EventSourceSpec]:
         from phlo.orchestrators.selection import active_orchestrator_name
 
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if active_orchestrator_name() != "airflow":
             return []
         return [

@@ -54,6 +54,7 @@ def _catalog(path: Path, ref: str) -> str:
             raise ValueError("catalogue inputs require unique, unescaped key=value properties")
         properties[key] = value.strip()
     if (
+        # ast-grep-ignore: no-tool-name-check, reason: the name of Trino's own connector
         properties.get("connector.name") != "iceberg"
         or properties.get("iceberg.catalog.type") != "rest"
     ):

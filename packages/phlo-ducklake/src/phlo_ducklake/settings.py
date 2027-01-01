@@ -53,6 +53,10 @@ URL_STYLES = frozenset({"path", "vhost"})
 _DATABASE_HOST = re.compile(r"\bhost\s*=\s*'?([^\s';]+)|://(?:[^/@]*@)?([^/:?]+)")
 
 
+# The kinds of catalogue that are a file on this computer.
+FILE_CATALOGUES = frozenset({"sqlite", "duckdb"})
+
+
 class DuckLakeSettings(BaseConfig):
     """Location and naming of the project's DuckLake."""
 
@@ -212,7 +216,7 @@ class DuckLakeSettings(BaseConfig):
                 ],
             )
         location = location.strip()
-        if backend in {"sqlite", "duckdb"} and not Path(location).is_absolute():
+        if backend in FILE_CATALOGUES and not Path(location).is_absolute():
             location = str(self._root() / location)
         return backend, location
 
@@ -524,7 +528,7 @@ class DuckLakeSettings(BaseConfig):
     def catalog_has_password(self) -> bool:
         """Whether the catalogue location carries a password (a Postgres or MySQL DSN)."""
         backend, location = self.catalog()
-        if backend in {"sqlite", "duckdb", "motherduck"}:
+        if backend in {*FILE_CATALOGUES, "motherduck"}:
             return False
         lowered = location.lower()
         return "password=" in lowered or bool(re.search(r"://[^/@:]+:[^/@]+@", location))
@@ -543,7 +547,7 @@ class DuckLakeSettings(BaseConfig):
 
     def catalog_is_local_file(self) -> bool:
         """Whether the catalogue is a file on disk, which takes one writer at a time."""
-        return self.catalog()[0] in {"sqlite", "duckdb"}
+        return self.catalog()[0] in FILE_CATALOGUES
 
     def local_catalog_missing(self) -> bool:
         """Whether the catalogue is a local file that nothing has created yet."""

@@ -69,6 +69,7 @@ def refuse_without_copy(
                 _NOTHING_RAN,
             ],
         )
+    # ast-grep-ignore: no-tool-name-check, reason: the setting is for this adapter of the engine only
     if adapter == "trino" and settings.trino_endpoint not in {None, session.endpoint}:
         raise PhloConfigError(
             message="PHLO_TRANSFORM_TRINO_ENDPOINT points the models at a Trino other than the "

@@ -39,7 +39,6 @@ from typing import Any
 
 import dagster as dg
 from phlo.capabilities.interfaces import SnapshotPromotionCatalog, VersionedCatalog
-from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import resolve_capability
 from phlo.config.env import resolve_project_root
 from phlo.config.process import get_process_settings
@@ -57,26 +56,6 @@ from phlo_dagster.settings import get_settings
 from phlo_dagster.step_threads import step_thread_executor
 
 logger = get_logger(__name__)
-
-
-def _ensure_core_resources(definitions: Any) -> Any:
-    resources = dict(definitions.resources or {})
-    if "trino" not in resources:
-        trino_resource = _default_trino_resource()
-        if trino_resource is not None:
-            resources["trino"] = trino_resource
-    if resources == (definitions.resources or {}):
-        return definitions
-    return dg.Definitions.merge(definitions, dg.Definitions(resources=resources))
-
-
-def _default_trino_resource() -> Any | None:
-    # Only auto-wire a trino resource if a provider has already registered one.
-    registry = get_capability_registry()
-    for resource in registry.list("resource"):
-        if resource.name == "trino":
-            return resource.resource
-    return None
 
 
 def _collect_wap_definitions() -> dg.Definitions | None:
@@ -222,7 +201,7 @@ def build_definitions(
 
     Main entry point for user projects: loads configuration, discovers user
     pipelines from ``domains_path`` (falling back to the configured default
-    of "domains"), loads core phlo resources, and merges everything together.
+    of "domains"), adds the WAP and alert sensors, and merges everything together.
 
     Example:
         ```python
@@ -297,7 +276,6 @@ def build_definitions(
         definitions_to_merge.append(wap_defs)
 
     merged = merge_definitions_with_duplicate_diagnostics(*definitions_to_merge)
-    merged = _ensure_core_resources(merged)
 
     executor = _default_executor()
     final_defs = dg.Definitions(

@@ -27,6 +27,7 @@ class TrinoSecurityAdvisor:
     """Reports Trino sign-in, HTTPS and query guardrails left off."""
 
     def advise(self, context: AdvisorContext) -> Sequence[AdvisorCheck]:
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if "trino" not in context.services:
             return [
                 not_applicable(

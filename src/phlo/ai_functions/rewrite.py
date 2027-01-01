@@ -328,6 +328,7 @@ class _Rewriting:
             values.args["alias"].set(
                 "columns", [exp.to_identifier(_KEY), exp.to_identifier(_ANSWER)]
             )
+            # ast-grep-ignore: no-tool-name-check, reason: an SQL dialect, not a tool
             if self._dialect == "clickhouse":
                 # It has no VALUES in a FROM, and gives up on the thousands of UNIONs that
                 # would stand in for it. It has this function.

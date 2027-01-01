@@ -171,7 +171,7 @@ def test_traefik_ingress_routes_get_the_sign_in_middlewares() -> None:
     """Verify every label-defined ingress router requires sign-in too."""
     compose = _stack()
     del compose["services"]["gateway"]
-    compose["services"]["traefik"] = {"image": "traefik"}
+    compose["services"]["front-door"] = {"image": "traefik"}
     compose["services"]["grafana"] = {
         "labels": {
             "traefik.http.routers.grafana.rule": "Host(`grafana.phlo.localhost`)",
@@ -182,7 +182,8 @@ def test_traefik_ingress_routes_get_the_sign_in_middlewares() -> None:
         "traefik.http.routers.api.rule": "Host(`api.phlo.localhost`)",
         "traefik.http.routers.api.middlewares": ",".join(INGRESS_MIDDLEWARES),
     }
-    apply_sign_in_gateway(compose, SERVICES)
+    ingress = dataclasses.replace(_service("front-door"), provides={"ingress": {}})
+    apply_sign_in_gateway(compose, [*SERVICES, ingress])
     grafana = compose["services"]["grafana"]["labels"]["traefik.http.routers.grafana.middlewares"]
     assert grafana == ",".join([*INGRESS_MIDDLEWARES, "compress@docker"])
     api = compose["services"]["phlo-api"]["labels"]["traefik.http.routers.api.middlewares"]

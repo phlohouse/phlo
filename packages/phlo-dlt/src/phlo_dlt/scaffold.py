@@ -66,7 +66,6 @@ import ast
 import re
 import sys
 from dataclasses import dataclass
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any
 
@@ -157,27 +156,12 @@ _MINIMAL_TEST_VALUES: dict[str, str] = {
 
 
 def _load_quality_provider() -> Any | None:
-    """Load the active quality provider used for generated schemas."""
-    try:
-        from phlo.plugins.discovery import discover_plugins, get_global_registry
+    """Load the installed quality provider, which writes the generated schemas."""
+    from phlo import quality
+    from phlo.plugins.discovery import get_global_registry
 
-        discover_plugins()
-        provider = get_global_registry().get("quality_provider", "pandera")
-        if provider is not None:
-            return provider
-    except Exception:
-        pass
-
-    try:
-        providers = entry_points(group="phlo.plugins.quality_providers")
-        for provider_entry in providers:
-            if provider_entry.name != "pandera":
-                continue
-            return provider_entry.load()()
-    except Exception:
-        pass
-
-    return None
+    installed = quality.providers()
+    return get_global_registry().get("quality_provider", installed[0]) if installed else None
 
 
 def _resolve_schema_base_import() -> tuple[str, str]:

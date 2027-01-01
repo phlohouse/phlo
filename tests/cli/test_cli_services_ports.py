@@ -497,6 +497,7 @@ def test_get_active_traefik_context_uses_runtime_or_override_port() -> None:
             name="traefik",
             description="Traefik",
             compose={"ports": ["${TRAEFIK_HTTP_PORT:-80}:80"]},
+            provides={"ingress": {}},
         )
     }
     env = {"TRAEFIK_HTTP_PORT": "80", "TRAEFIK_DOMAIN": "phlo.localhost"}
@@ -693,6 +694,7 @@ services:
                     name="traefik",
                     description="Traefik",
                     compose={"ports": ["${TRAEFIK_HTTP_PORT:-80}:80"]},
+                    provides={"ingress": {}},
                 ),
                 "dagster": ServiceDefinition(
                     name="dagster",

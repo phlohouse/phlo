@@ -131,7 +131,9 @@ def _sources() -> dict[str, tuple[str, dict[tuple[str, str], tuple[Environment, 
                 ):
                     raise ValueError
                 if (
+                    # ast-grep-ignore: no-tool-name-check, reason: a name in Trino's own settings and events
                     properties.get("connector.name") != "iceberg"
+                    # ast-grep-ignore: no-tool-name-check, reason: a name in Trino's own settings and events
                     or properties.get("iceberg.catalog.type") != "nessie"
                     or properties.get("iceberg.nessie-catalog.ref") != targets[env].nessie_ref
                     or not properties.get("iceberg.nessie-catalog.uri", "").startswith(
@@ -221,6 +223,7 @@ def _completed_event(
             continue
         if not 1 <= len(schema) <= 256 or not 1 <= len(table) <= 256 or "/" in schema + table:
             raise ValueError
+        # ast-grep-ignore: no-tool-name-check, reason: a name in Trino's own settings and events
         if item.get("connectorName") in (None, "iceberg"):
             matches.add((name, version, scope[0], scope[1], f"{schema}/{table}"))
     return query_id, occurred_at, state, sorted(matches)

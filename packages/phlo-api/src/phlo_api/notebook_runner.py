@@ -77,9 +77,9 @@ def cell_work(cell: files.NotebookCell) -> CellWork | None:
     if cell.kind == "markdown" or not cell.source.strip():
         return None
     if cell.kind == "sql":
-        if cell.engine == "duckdb":
-            return CellWork("duckdb", cell.source, cell.name)
-        return CellWork("sql", cell.source, cell.name, cell.query_engine)
+        if cell.on_lakehouse:
+            return CellWork("sql", cell.source, cell.name, cell.query_engine)
+        return CellWork("duckdb", cell.source, cell.name)
     return CellWork("python", cell.source, cell.name)
 
 
@@ -100,6 +100,7 @@ async def run_cell(
         )
     choosing = is_use_role(work.source)
     name = work.name or ""
+    # ast-grep-ignore: no-tool-name-check, reason: a kind of notebook cell, run in its kernel
     if work.kind == "duckdb" and not choosing:
         if not name:
             return _failed(_NO_NAME)

@@ -651,6 +651,7 @@ def _syntax_issues(tree: exp.Expr, write: str, catalogs: Collection[str] = ()) -
             if there
         )
     for to_char in tree.find_all(exp.ToChar):
+        # ast-grep-ignore: no-tool-name-check, reason: an SQL dialect, not a tool
         if to_char.args.get("format") is not None and write not in {"snowflake", "oracle"}:
             reasons.append(
                 "formats a value with a TO_CHAR pattern; rewrite it with the target's "
@@ -883,6 +884,7 @@ def _difference_issues(
                 stays=True,
             )
         )
+    # ast-grep-ignore: no-tool-name-check, reason: an SQL dialect, not a tool
     if (read, write) != ("duckdb", "trino"):
         return issues
     if any(
@@ -1166,6 +1168,7 @@ def _type_differences(tree: exp.Expr) -> Generator[tuple[str, bool]]:
 
 def depends_on_types(read: str, write: str) -> bool:
     """Whether some findings only show with the types of the lakehouse's columns."""
+    # ast-grep-ignore: no-tool-name-check, reason: an SQL dialect, not a tool
     return (read, write) == ("duckdb", "trino")
 
 
@@ -1201,6 +1204,7 @@ _PLAIN_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 def _read_semantics(tree: exp.Expr, read: str, write: str) -> exp.Expr:
     """Make what ``read`` means explicit where ``write`` means something else."""
+    # ast-grep-ignore: no-tool-name-check, reason: an SQL dialect, not a tool
     if (read, write) == ("duckdb", "trino"):
         tree = tree.transform(_duckdb_on_trino)
     if read not in _MILLISECOND_TIMESTAMP:

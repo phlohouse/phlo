@@ -27,6 +27,7 @@ class MinioSecurityAdvisor:
     """Reports MinIO audit logging and server-side encryption left off."""
 
     def advise(self, context: AdvisorContext) -> Sequence[AdvisorCheck]:
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if "minio" not in context.services:
             return [
                 not_applicable(

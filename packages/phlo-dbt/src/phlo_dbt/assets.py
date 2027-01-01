@@ -639,6 +639,7 @@ def build_dbt_source_checks() -> list[AssetCheckSpec]:
 
     Projects that declare the same source with the same test share one check.
     """
+    # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
     if active_transformation_provider() not in (None, "dbt"):
         return []
     settings = get_settings()
@@ -673,6 +674,7 @@ def build_dbt_asset_specs() -> list[AssetSpec]:
     ``phlo.capabilities.external_refs``).
     """
     active_provider = active_transformation_provider()
+    # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
     if active_provider not in (None, "dbt"):
         logger.debug("dbt_asset_specs_skipped_inactive_provider", active_provider=active_provider)
         return []

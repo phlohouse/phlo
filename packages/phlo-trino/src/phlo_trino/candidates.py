@@ -90,6 +90,7 @@ def catalog_properties(root: Path) -> dict[str, str]:
     source = root / ".phlo" / "trino" / "catalog" / f"{get_settings(root).trino_catalog}.properties"
     properties = _properties(source)
     if (
+        # ast-grep-ignore: no-tool-name-check, reason: the name of Trino's own connector
         properties.get("connector.name") != "iceberg"
         or properties.get("iceberg.catalog.type") != "rest"
     ):

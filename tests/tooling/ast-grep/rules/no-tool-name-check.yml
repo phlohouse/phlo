@@ -1,0 +1,37 @@
+id: no-tool-name-check
+language: Python
+severity: error
+files:
+  - src/**/*.py
+  - packages/*/src/**/*.py
+ignores:
+  # The test harness starts the tools that it names.
+  - packages/phlo-testing/**
+message: phlo must not check which tool it runs on by name.
+note: |
+  Ask for a declared capability instead: a method or a setting of the provider, or a role in
+  its service.yaml. Where the name itself is meant, such as an SQL dialect or a package asking
+  about itself, put this on the line above or behind the code:
+    # ast-grep-ignore: no-tool-name-check, reason: why the name is right here
+rule:
+  any:
+    - kind: comparison_operator
+    - kind: case_pattern
+  has:
+    kind: string
+    # The names of phlo's packages for tools that a project can swap. Left out are names that
+    # mean something else too: postgres (a kind of database), s3, gcs and azure (protocols).
+    # tests/tooling/test_tool_name_rule.py checks the list against packages/.
+    regex: ^['"](phlo[-_]transform|(phlo[-_])?(airbyte|airflow|alloy|bigquery|clickhouse|clickstack|dagster|databricks|dbos|dbt|delta|dlt|duckdb|ducklake|fivetran|github|grafana|hasura|iceberg|jira|kafka|loki|minio|nessie|openbao|openmetadata|otel|pandera|pgweb|polaris|postgrest|prometheus|rustfs|seaweedfs|sling|snowflake|superset|traefik|trino))['"]$
+    # Also in a list of names, but not in a call such as settings.get("trino").
+    stopBy:
+      not:
+        any:
+          - kind: list
+          - kind: tuple
+          - kind: set
+          - kind: parenthesized_expression
+          - kind: union_pattern
+          - kind: case_pattern
+          - kind: list_pattern
+          - kind: tuple_pattern

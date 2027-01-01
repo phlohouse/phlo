@@ -51,7 +51,8 @@ def ticks(monkeypatch):
     assert catch_up.CATCH_UP_SENSOR_NAME in {sensor.name for sensor in definitions.sensors or []}
 
     def run(instance, sensor, cursor=None, *, launch=True):
-        result = sensor(dg.build_sensor_context(instance=instance, cursor=cursor))
+        with dg.build_sensor_context(instance=instance, cursor=cursor) as context:
+            result = sensor(context)
         for request in result.run_requests if launch else ():
             dg.materialize(
                 list(definitions.assets),
@@ -167,9 +168,8 @@ def test_under_wap_the_schedule_launches_missed_days_before_its_own_run(monkeypa
     tick = datetime(2026, 3, 10, 6, tzinfo=UTC)
     with dg.instance_for_test() as instance:
         _load(instance, "2026-03-06")
-        schedule.evaluate_tick(
-            dg.build_schedule_context(instance=instance, scheduled_execution_time=tick)
-        )
+        with dg.build_schedule_context(instance=instance, scheduled_execution_time=tick) as context:
+            schedule.evaluate_tick(context)
     assert launched == [
         ("2026-03-09:missed:2026-03-07", ["orders"], "2026-03-07"),
         ("2026-03-09:missed:2026-03-08", ["orders"], "2026-03-08"),
@@ -225,9 +225,10 @@ def test_a_paused_schedule_loads_no_missed_days_until_it_is_resumed(turn):
             sensor = catch_up.build_catch_up_sensor(
                 {CRON: ASSETS}, ASSETS, now=lambda: NOW.replace(day=day)
             )
-            result = sensor(
-                dg.build_sensor_context(instance=instance, cursor=cursor, repository_def=repository)
-            )
+            with dg.build_sensor_context(
+                instance=instance, cursor=cursor, repository_def=repository
+            ) as context:
+                result = sensor(context)
             return [request.partition_key for request in result.run_requests], result.cursor
 
         turn(instance, repository, CRON_SENSOR_NAME, on=False)

@@ -232,6 +232,7 @@ def _reports() -> list[dict[str, Any]]:
         report = evidence.read_report(path.stem)
         if (
             isinstance(report, dict)
+            # ast-grep-ignore: no-tool-name-check, reason: the package looks for its own reports
             and report.get("orchestrator") == "airflow"
             and str(report.get("dagster_run_id") or "").startswith(BATCH_PREFIX)
         ):

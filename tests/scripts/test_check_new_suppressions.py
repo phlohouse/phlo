@@ -79,3 +79,15 @@ def test_a_new_real_sleep_in_a_test_requires_a_reason(tmp_path: Path) -> None:
             f"{name}:10: from asyncio import sleep as pause; await pause(5)",
         ]
     assert violations("example.py") == []
+
+
+def test_an_ast_grep_exception_requires_a_reason(tmp_path: Path) -> None:
+    lines = [
+        "# ast-grep-ignore: no-tool-name-check",
+        'a = engine == "trino"',
+        "# ast-grep-ignore: no-tool-name-check, reason: an SQL dialect",
+        'b = dialect == "trino"',
+    ]
+    (tmp_path / "engine.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    diff = "+++ b/engine.py\n@@ -0,0 +1,4 @@\n" + "".join(f"+{line}\n" for line in lines)
+    assert check_new_suppressions.added_suppressions(diff, tmp_path) == [f"engine.py:1: {lines[0]}"]

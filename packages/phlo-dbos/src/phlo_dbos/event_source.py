@@ -29,6 +29,7 @@ class DbosEventSourceProvider(ResourceProviderPlugin):
     def get_event_sources(self) -> list[EventSourceSpec]:
         from phlo.orchestrators.selection import active_orchestrator_name
 
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if active_orchestrator_name() != "dbos":
             return []
         from phlo_dbos.read_model import DbosReadModel

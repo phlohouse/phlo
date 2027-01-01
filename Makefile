@@ -235,7 +235,7 @@ lint-python: venv-current lint-ast-grep
 	$(PY_RUN) scripts/check_imports.py
 
 lint-ast-grep:
-	$(AST_GREP_RUN) scan --report-style short
+	$(AST_GREP_RUN) scan --report-style short --error=unused-suppression
 	$(AST_GREP_RUN) test --skip-snapshot-tests
 
 format-python: venv-current

@@ -342,6 +342,7 @@ class TrinoResource:
 
     def wap_catalog_route(self, catalog: str) -> str:
         """Return the endpoint this engine uses to reach the named catalogue kind."""
+        # ast-grep-ignore: no-tool-name-check, reason: Trino's catalogue settings for a run are for Nessie's branches
         if catalog != "nessie":
             raise ValueError(f"Trino cannot route WAP through a {catalog!r} catalog")
         return self._dynamic_catalog_properties("main")["iceberg.rest-catalog.uri"]

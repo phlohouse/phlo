@@ -1,0 +1,22 @@
+id: close-dagster-context
+valid:
+  - |
+    with dg.build_sensor_context(instance=instance) as context:
+        sensor(context)
+  - |
+    with dg.instance_for_test() as instance, dg.build_schedule_context(instance=instance) as context:
+        schedule(context)
+  - |
+    with build_op_context():
+        pass
+  - build_operation_observability_context(operation)
+invalid:
+  - sensor(dg.build_sensor_context(instance=instance))
+  - context = dg.build_schedule_context()
+  - context = build_asset_context()
+  - |
+    with dg.instance_for_test() as instance:
+        sensor(dg.build_sensor_context(instance=instance))
+  - |
+    with opened(dg.build_sensor_context()) as context:
+        sensor(context)

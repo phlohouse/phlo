@@ -154,6 +154,7 @@ def switch_extras(
     """
     extras = [target.name if extra == source.name else extra for extra in _phlo_extras(pyproject)]
     if _brings_dbt(target):
+        # ast-grep-ignore: no-tool-name-check, reason: the choice made at phlo init, which these files are for
         extras = [extra for extra in extras if extra != "dbt"]
     elif _brings_dbt(source) and provider != "transform":
         extras.append("dbt")
@@ -162,6 +163,7 @@ def switch_extras(
 
 def _brings_dbt(stack: ProjectStack) -> bool:
     """Whether the stack's own extra installs dbt."""
+    # ast-grep-ignore: no-tool-name-check, reason: the choice made at phlo init, which these files are for
     return stack.transform == "dbt"
 
 
@@ -312,11 +314,13 @@ default_materialization = "table"
 
 def apply_transform(project_dir: Path, transform: str) -> None:
     """Set a freshly rendered project up for ``transform``."""
+    # ast-grep-ignore: no-tool-name-check, reason: the choice made at phlo init, which these files are for
     if transform == "dbt":
         stack = current_stack((project_dir / "pyproject.toml").read_text(encoding="utf-8"))
         if stack is None or not _brings_dbt(stack):
             _add_extras(project_dir, "dbt")
         return
+    # ast-grep-ignore: no-tool-name-check, reason: the choice made at phlo init, which these files are for
     if transform != "phlo-transform":
         raise ValueError(f"unknown transform engine {transform!r}")
     _add_extras(project_dir, "transform")
@@ -424,8 +428,10 @@ def _rewrite_readme(readme: Path, orchestrator: str, stack: str) -> None:
 
 def apply_orchestrator(project_dir: Path, orchestrator: str, stack: str) -> None:
     """Select ``orchestrator`` in a project whose stack was applied with it."""
-    if orchestrator == "dagster":
-        return
+    from phlo.orchestrators.selection import DEFAULT_ORCHESTRATOR
+
+    if orchestrator == DEFAULT_ORCHESTRATOR:
+        return  # The templates are written for it.
     if orchestrator not in ORCHESTRATORS:
         raise ValueError(f"unknown orchestrator {orchestrator!r}")
     _rewrite_readme(project_dir / "README.md", orchestrator, stack)

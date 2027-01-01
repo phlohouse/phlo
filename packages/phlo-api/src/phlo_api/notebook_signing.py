@@ -74,4 +74,4 @@ def verify(key: str | None, document: files.NotebookDocument) -> bool:
 
 
 def needs_query(document: files.NotebookDocument) -> bool:
-    return any(cell.kind == "sql" and cell.engine != "duckdb" for cell in document.cells)
+    return any(cell.on_lakehouse for cell in document.cells)

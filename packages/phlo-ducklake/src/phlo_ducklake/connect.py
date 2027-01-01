@@ -21,7 +21,7 @@ import duckdb
 from phlo.config.env import use_project_root
 from phlo.connect import ConnectContext, ConnectCredential, ConnectEndpoint, secret_ref
 
-from phlo_ducklake.settings import DuckLakeSettings
+from phlo_ducklake.settings import FILE_CATALOGUES, DuckLakeSettings
 
 _FILES = (
     "Tools open the lakehouse's files themselves, so phlo's roles, hidden columns and row rules do "
@@ -51,6 +51,7 @@ def _uses_ducklake(config: Mapping[str, object]) -> bool:
     defaults = cast(Mapping[str, object], capabilities).get("defaults")
     if not isinstance(defaults, Mapping):
         return False
+    # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
     return cast(Mapping[str, object], defaults).get("table_store") == "ducklake"
 
 
@@ -175,7 +176,7 @@ class DuckLakeConnectEndpoint:
             warnings.append(_DATABASE_USER)
         else:
             backend, location = settings.catalog()
-            if backend in {"sqlite", "duckdb"}:
+            if backend in FILE_CATALOGUES:
                 catalogue = Path(location)
                 location = catalog_file = context.display_path(location)
                 if not catalogue.is_file():
@@ -186,6 +187,7 @@ class DuckLakeConnectEndpoint:
                 warnings.append(_MOTHERDUCK)
             else:
                 location = _PASSWORD.sub(r"\1***", location)
+            # ast-grep-ignore: no-tool-name-check, reason: a kind of catalogue, not the query engine
             if backend == "duckdb":
                 warnings.append(_SINGLE)
         data_path = settings.data_path()

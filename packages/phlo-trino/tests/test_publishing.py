@@ -382,7 +382,8 @@ def test_publication_keeps_serving_rows_until_atomic_replacement(
         "phlo.hooks.emitters.get_hook_bus", lambda: SimpleNamespace(emit=lambda _event: None)
     )
     database = tmp_path / "marts.sqlite"
-    with sqlite3.connect(database) as reader:
+    reader = sqlite3.connect(database)
+    with reader:
         reader.execute(f"CREATE TABLE orders (id {published_type})")
         reader.execute("INSERT INTO orders VALUES (91)")
 

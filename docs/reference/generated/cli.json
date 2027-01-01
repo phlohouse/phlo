@@ -20380,6 +20380,9 @@
       "package": "phlo-transform",
       "parameters": [
         {
+          "choices": [
+            "dbt"
+          ],
           "default": "dbt",
           "envvar": null,
           "help": "Source format.",
@@ -20393,7 +20396,7 @@
           ],
           "required": false,
           "secondary_options": [],
-          "type": "text"
+          "type": "choice"
         },
         {
           "default": null,

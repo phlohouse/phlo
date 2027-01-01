@@ -1,0 +1,14 @@
+id: close-sqlite-connection
+language: Python
+severity: error
+message: with sqlite3.connect(...) commits, but does not close the connection.
+note: "Write: with closing(sqlite3.connect(...)) as connection, connection:"
+rule:
+  pattern: sqlite3.connect($$$)
+  any:
+    - inside:
+        kind: with_item
+    - inside:
+        kind: as_pattern
+        inside:
+          kind: with_item

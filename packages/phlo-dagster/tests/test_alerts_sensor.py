@@ -81,10 +81,10 @@ def recorder(tmp_path: Path, monkeypatch):
 
 
 def _tick(instance, cursor, repository=None):
-    result = phlo_alerts_sensor(
-        dg.build_sensor_context(instance=instance, cursor=cursor, repository_def=repository)
-    )
-    return result.cursor
+    with dg.build_sensor_context(
+        instance=instance, cursor=cursor, repository_def=repository
+    ) as context:
+        return phlo_alerts_sensor(context).cursor
 
 
 def _consolidated(tmp_path: Path) -> dict:

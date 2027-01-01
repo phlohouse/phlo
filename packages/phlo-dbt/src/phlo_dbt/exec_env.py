@@ -61,6 +61,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     prepare_profile_env(
         project_dir=Path(args.project_dir) if args.project_dir else None, target=args.target
     )
+    # ast-grep-ignore: no-tool-name-check, reason: the command that is run
     if command[0] == "dbt" and args.project_dir:
         command[:1] = dbt_command(command[0], Path(args.project_dir))
     sys.stdout.flush()

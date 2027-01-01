@@ -8,31 +8,15 @@ files:
   - packages/*/tests/**/test_*.py
 message: Tests must pin the exact exit code instead of asserting exit_code in [0, 1].
 rule:
-  any:
-    - pattern: assert $LEFT in [0, 1]
-    - pattern: assert $LEFT in [1, 0]
-    - pattern: assert $LEFT in (0, 1)
-    - pattern: assert $LEFT in (1, 0)
-    - pattern: assert $LEFT in {0, 1}
-    - pattern: assert $LEFT in {1, 0}
-    - pattern: assert $LEFT in [0, 1], $MSG
-    - pattern: assert $LEFT in [1, 0], $MSG
-    - pattern: assert $LEFT in (0, 1), $MSG
-    - pattern: assert $LEFT in (1, 0), $MSG
-    - pattern: assert $LEFT in {0, 1}, $MSG
-    - pattern: assert $LEFT in {1, 0}, $MSG
-    - pattern: assert ($LEFT in [0, 1])
-    - pattern: assert ($LEFT in [1, 0])
-    - pattern: assert ($LEFT in (0, 1))
-    - pattern: assert ($LEFT in (1, 0))
-    - pattern: assert ($LEFT in {0, 1})
-    - pattern: assert ($LEFT in {1, 0})
-    - pattern: assert ($LEFT in [0, 1]), $MSG
-    - pattern: assert ($LEFT in [1, 0]), $MSG
-    - pattern: assert ($LEFT in (0, 1)), $MSG
-    - pattern: assert ($LEFT in (1, 0)), $MSG
-    - pattern: assert ($LEFT in {0, 1}), $MSG
-    - pattern: assert ($LEFT in {1, 0}), $MSG
+  pattern: $LEFT in $CODES
+  # The whole assertion, also in brackets or with a message, and not a part of a longer one.
+  inside:
+    kind: assert_statement
+    stopBy:
+      not:
+        kind: parenthesized_expression
 constraints:
   LEFT:
     regex: exit_code
+  CODES:
+    regex: ^[\[({]\s*(0\s*,\s*1|1\s*,\s*0)\s*,?\s*[\])}]$

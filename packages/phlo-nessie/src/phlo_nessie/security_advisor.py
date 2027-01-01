@@ -26,6 +26,7 @@ class NessieSecurityAdvisor:
     """Reports Nessie catalogue sign-in left off."""
 
     def advise(self, context: AdvisorContext) -> Sequence[AdvisorCheck]:
+        # ast-grep-ignore: no-tool-name-check, reason: the package asks about itself
         if "nessie" not in context.services:
             return [
                 not_applicable(
