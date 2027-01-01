@@ -118,6 +118,20 @@ regresses, and passes for refactors that preserve it. The binding rules:
   results come from the documented rule, not from the code under test. Put a bug in
   the code to see the test fail: random commands often never reach the state that
   matters. Pull requests run the same examples each time; Nightly looks for new ones.
+- **Fixes are shown to fail first.** Run a regression test on the unfixed code and see
+  it fail for the intended reason. Check that a negative case is refused by the guard it
+  is about, not by an earlier mistake in the fixture.
+- **Saved means read back.** A test about stored data writes it and then reads it. A fake
+  must not supply the receipt, order or success that the test asserts.
+- **Extend before adding.** Prefer a new case in an existing test. The same behaviour at
+  another layer needs its own test only for a risk of its own, such as transport,
+  storage, discovery or start-up.
+- **Deleting needs a replacement.** Before you delete or merge a test, name the one that
+  catches the same regression. Slow or similar-looking tests for security, migrations,
+  packaging, platforms and releases often protect different things. A failing test may
+  have found a bug, so failing is no reason to delete it.
+- **No hooks only for tests.** Test through the public boundary instead of adding an
+  export, flag or wrapper that only tests use.
 - **Shared contracts live once.** Cross-package adapter/resolver contracts
   come from `phlo_testing.authorization_surface`; do not re-copy them into
   package suites.
@@ -127,6 +141,71 @@ Reference suites for each pattern: `tests/observability/test_run_reconciliation.
 `packages/phlo-api/tests/test_security_manifest.py`,
 `packages/phlo-dagster/tests/test_oidc_identity.py`,
 `packages/phlo-postgres/tests/test_postgres_cli.py`.
+
+## Changing a plugin contract
+
+Before you change or remove a core export, provider contract, entry point or service
+manifest, find who uses it:
+
+- Search `src/phlo/`, `packages/`, `tests/plugins/` and `examples/` for the name and every
+  alias or re-export of it.
+- Read the entry points in each package's `pyproject.toml`, and `registry/plugins.json`.
+  Providers found through discovery or a manifest do not show up as imports.
+- Test at least one provider that is reached through discovery, not only direct imports:
+
+```bash
+uv run --locked pytest tests/plugins/test_public_api_exports.py tests/plugins/test_plugin_entry_points.py tests/tooling/test_provider_core_compatibility.py
+```
+
+Finding no use in this repository does not show that published or private plugins are
+unaffected, so write "no references found in the workspace". The
+[stability policy](../docs/reference/stability-policy.md) says how a name is changed or
+removed, and [Installed packages](../docs/contributing/verification-matrix.md#installed-packages)
+how to test changed package contents.
+
+## Measuring performance
+
+- Decide first what the correct output is, and which number would make you drop the change.
+- Count work before you time it: queries, file reads, rows loaded into Python,
+  processes, API requests, renders. Counts hold on a busy computer; times do not.
+- Measure wall time and peak memory separately, and cold starts apart from warm runs.
+  Faster with more memory is a trade-off, and the pull request says so.
+- Compare against an untouched checkout of `main`, and check the paths of the imported
+  modules, so that both runs do not measure the same editable install.
+- Alternate the two versions, one at a time, with at least five runs each for a claim
+  about time. Report the median, the spread and the number of runs. Check the output of
+  every run.
+- Remove repeated work, or do it once where it belongs, before you add a cache. A cache
+  needs a complete key, a size limit, a lifetime and the writes that clear it, and a
+  test with changed input that must miss.
+- Say what was mocked. A benchmark without real I/O says nothing about total time.
+
+`scripts/benchmarks/` has workloads to start from: `quality_algorithms.py` compares two
+checkouts, `discovery_registry_microbench.py` times plugin discovery, and
+`scale_envelope.py` runs the [documented limits](../docs/reference/scale-envelope.md) on a
+live stack. Keep tests for behaviour, not for times that depend on the computer.
+
+## Documentation
+
+Write in British English. Give each page one purpose: a tutorial, a how-to guide,
+reference or an explanation. Put the usual way first.
+
+When you rewrite, split or shorten a page:
+
+- List its commands, flags, defaults, limits, failure modes and links first. Keep each
+  one, move it with a link from the old place, or remove it because the code shows it is
+  wrong.
+- Check each against its source: CLI help for commands, schemas and settings for
+  fields, code and tests for behaviour. Do not turn a claim you could not check into a
+  confident sentence.
+- Check the links and heading anchors that point to what you moved.
+- Run changed commands in a disposable project. If one would publish or deploy, say that
+  you did not run it.
+- Change generated reference pages through their source or
+  `scripts/generate_reference_docs.py`, not by hand.
+
+The [verification matrix](../docs/contributing/verification-matrix.md) lists the checks
+and how to see the pages as the website shows them.
 
 ## Release notes and ADRs
 

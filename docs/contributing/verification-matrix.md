@@ -28,6 +28,53 @@ does not satisfy required CI. See [CI contracts](ci.md).
 | Service manifests, templates, Dockerfiles, or generated Compose | Focused parser/render tests and `docker compose ... config --quiet` on generated output | Quickstart smoke, relevant integration lane, image build, and platform-specific checks such as Windows Compose portability when applicable |
 | UI visual behaviour | Component tests plus a production build | Inspect the running UI at representative desktop and narrow widths. Verify interaction, focus, overflow, loading, empty, error, and populated states; attach reviewable screenshots |
 
+## Observatory in the browser
+
+Say which kind of evidence you have, because each proves something different:
+
+- Component tests and the browser smoke with its controlled API prove rendering and
+  interaction. They do not prove that a provider is connected or that anything was saved.
+- A disposable lakehouse built from the checkout proves the current source.
+  `scripts/observatory_demo.py` runs one; it needs Docker, a Linux `phlo-transform`
+  binary with its SHA-256, and `--run-disposable`.
+- The [release golden path](upgrade-acceptance.md#installed-observatory-acceptance)
+  proves the installed packages.
+
+Then, for the pages you changed:
+
+- Act through the visible controls, and check the result in the API or the stored data
+  too. A success message does not prove that something was saved.
+- For environments and branches, try a project whose environment is not called `sandbox`,
+  `staging` or `prod`, and whose primary branch is not called `main`. Assuming those names has hidden
+  promoted runs and refused valid candidates before.
+- Look at every screenshot you take. Keep them in `.artifacts/`, which git ignores, and
+  keep credentials out of them.
+- Use a disposable project for anything that writes.
+
+`tests/integration/acceptance_1035_browser.mjs` is not a general browser launcher. It has
+fixed ports and needs `tests/integration/acceptance_1035.py` running first.
+
+## Installed packages
+
+An editable install or a mounted checkout cannot show what a wheel contains. When you
+change package data, entry points, manifests, templates or extras, test built wheels:
+
+```bash
+uv run --locked python scripts/verify_installed_provider_artifacts.py --output <scratch>/report.json
+```
+
+It builds the wheels, installs them in a project outside the workspace, and checks
+the providers and the service configuration they generate. `--wheelhouse` uses wheels you
+already have. `--include-docker-builds` and `--include-docker-health` also build and
+start the images, which takes much longer.
+
+For changed extras or dependencies between phlo packages, run
+`scripts/check_published_extras.py --distributions <wheelhouse>` too. In the workspace,
+a requirement on a package that was never published still installs; this check notices.
+
+To accept a release set, use the exact files of its Release Build run, never a rebuild.
+See [release qualification](../reference/release-qualification.md).
+
 ## Completion record
 
 Report the commands that passed, the checks skipped because their infrastructure was unavailable, and the boundary each skipped check leaves unverified. A green `make check` alone supports only the baseline described above.
