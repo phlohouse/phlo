@@ -145,10 +145,7 @@ def launch_unattended_wap(
         )
     blockers = queue.blockers(logical_run_id)
     if blockers:
-        return (
-            f"WAP run {logical_run_id} waits for earlier runs of its assets to settle: "
-            + ", ".join(blockers)
-        )
+        return _waits_for(logical_run_id, blockers)
     # The trigger that queued this launch and the queued-launch sensor may
     # both find it ready now; only the one holding the claim launches it.
     with queue.claim(logical_run_id) as claimed:
@@ -159,8 +156,15 @@ def launch_unattended_wap(
             queue.dequeue(logical_run_id)
             return f"WAP run {logical_run_id} was already launched ({existing.get('status')})"
         try:
+            dagster_url, access_token = _dagster_endpoint(config, logical_run_id)
+            blockers = queue.start(queued)
+            if blockers:
+                return _waits_for(logical_run_id, blockers)
             message = _submit_unattended_wap(
+                queue,
                 config,
+                dagster_url,
+                access_token,
                 trigger,
                 asset_keys,
                 partition_key,
@@ -187,6 +191,12 @@ def launch_unattended_wap(
         return message
 
 
+def _waits_for(logical_run_id: str, blockers: Sequence[str]) -> str:
+    return f"WAP run {logical_run_id} waits for earlier runs of its assets to settle: " + ", ".join(
+        blockers
+    )
+
+
 def _enqueue(
     queue: Any,
     trigger: WapTrigger,
@@ -209,8 +219,29 @@ def _enqueue(
     )
 
 
+def _dagster_endpoint(config: Any, logical_run_id: str) -> tuple[str, str | None]:
+    """Where to submit the launch; raises when Dagster's webserver does not answer there."""
+    from phlo_dagster.operations import dagster_answers
+    from phlo_dagster.settings import get_process_settings
+    from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
+
+    dagster_url = resolve_wap_dagster_url(config)
+    access_token = resolve_wap_access_token(
+        config, dagster_url, get_process_settings().phlo_dagster_access_token
+    )
+    if not dagster_answers(dagster_url):
+        raise DagsterUnavailable(
+            f"Dagster's webserver does not answer at {dagster_url}. WAP run {logical_run_id} "
+            "stays in line and starts once it does."
+        )
+    return dagster_url, access_token
+
+
 def _submit_unattended_wap(
+    queue: Any,
     config: Any,
+    dagster_url: str,
+    access_token: str | None,
     trigger: WapTrigger,
     asset_keys: Sequence[str],
     partition_key: str | None,
@@ -222,27 +253,16 @@ def _submit_unattended_wap(
     from phlo.orchestrators.wap.context import WapPartitioning
     from phlo.orchestrators.wap.launch import prepare_wap_launch
 
-    from phlo_dagster.operations import dagster_answers
-    from phlo_dagster.settings import get_process_settings
-    from phlo_dagster.wap_endpoint import resolve_wap_access_token, resolve_wap_dagster_url
     from phlo_dagster.wap_launch import submit_wap_launch
 
     logical_run_id = trigger.logical_run_id
-    dagster_url = resolve_wap_dagster_url(config)
-    access_token = resolve_wap_access_token(
-        config, dagster_url, get_process_settings().phlo_dagster_access_token
-    )
-    if not dagster_answers(dagster_url):
-        raise DagsterUnavailable(
-            f"Dagster's webserver does not answer at {dagster_url}. WAP run {logical_run_id} "
-            "stays in line and starts once it does."
-        )
     launch = prepare_wap_launch(
         logical_run_id=logical_run_id,
         asset_selection=asset_keys,
         **({"environment": environment} if environment else {}),
         partitioning=WapPartitioning(partition_key, tuple(partitioned_keys)),
     )
+    queue.confirm_start(logical_run_id)
     run_id = asyncio.run(
         submit_wap_launch(
             launch,

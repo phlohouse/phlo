@@ -551,7 +551,7 @@ def _prepare_in_line(
     asset that a schedule, watch or person is still running waits for it and
     stages on what it published (``phlo.orchestrators.wap.serial``).
     """
-    from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
+    from phlo.orchestrators.wap.serial import StartOvertaken, WaitInLineTimeout, waiting_in_line
 
     def announce(blockers: list[str]) -> None:
         show.waiting("Earlier runs", f"waits for {', '.join(blockers)}")
@@ -568,6 +568,8 @@ def _prepare_in_line(
             )
     except WaitInLineTimeout as exc:
         raise click.ClickException(f"{exc}. Nothing was launched.") from exc
+    except StartOvertaken as exc:
+        raise click.ClickException(f"{exc}.") from exc
 
 
 def _full_refresh_tags(resolved: WapSelection) -> dict[str, str]:

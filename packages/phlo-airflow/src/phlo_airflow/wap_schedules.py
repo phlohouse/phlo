@@ -134,6 +134,7 @@ def start_batch(
                 tags=tags,
                 run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
             )
+            queue.confirm_start(logical)
     finally:
         queue.dequeue(logical)
     _remember(watched_asset, occurrence)
@@ -266,6 +267,7 @@ def start_request(
                     tags={**tags, TRIGGER_TAG: naming.REQUEST_TRIGGER},
                     run_timeout=RUN_TIMEOUT_SECONDS,
                 )
+                queue.confirm_start(logical)
     except AirflowSkipException:
         raise
     except BaseException as exc:
@@ -426,7 +428,7 @@ def _wait_for_earlier_runs(
     sleep: Callable[[float], None] | None = None,
     clock: Callable[[], float] | None = None,
 ) -> None:
-    """Hold the batch until no earlier run of its assets is unsettled.
+    """Hold the batch until no earlier run of its assets is unsettled, then mark it starting.
 
     ``per_blocker`` allows ``timeout_seconds`` for each launch ahead in line
     when it starts waiting. Each poll reads the queue once; a launch far back
@@ -443,7 +445,7 @@ def _wait_for_earlier_runs(
     logical = place.logical_run_id
     while True:
         place = queue.keep_place(place)
-        blockers = queue.line().blockers(place)
+        blockers = queue.line().blockers(place) or queue.start(place)
         if not blockers:
             return
         if deadline is None:

@@ -82,7 +82,7 @@ from phlo.orchestrators.wap.launch import (
     prepare_wap_launch,
     wap_lifecycle_lock,
 )
-from phlo.orchestrators.wap.serial import WaitInLineTimeout, waiting_in_line
+from phlo.orchestrators.wap.serial import StartOvertaken, WaitInLineTimeout, waiting_in_line
 from phlo.plugins.compose.secret_env import display_command
 from phlo.runs import journal
 from phlo.runs.tree import build_run_tree
@@ -692,6 +692,8 @@ def _prepare_partition_in_line(
         raise WapLifecycleTerminalError(
             f"{exc}. Nothing was launched for partition {partition_date}."
         ) from exc
+    except StartOvertaken as exc:
+        raise WapLifecycleTerminalError(f"{exc} with phlo backfill --resume.") from exc
 
 
 class WapLifecycleTerminalError(click.ClickException):

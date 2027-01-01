@@ -4,15 +4,18 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from phlo.orchestrators.wap.launch import write_wap_report
 from phlo.orchestrators.wap.serial import (
     CLAIM_STALE_AFTER,
     STALE_AFTER,
+    StartOvertaken,
     WapLaunchQueue,
     waiting_in_line,
 )
@@ -433,3 +436,119 @@ def test_a_claim_is_never_held_twice_at_once(queue):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(launch, range(200)))
     assert set(most) == {1}
+
+
+def test_a_launch_that_writes_its_record_late_does_not_start_beside_a_later_one(tmp_path):
+    """Queue times alone do not order launches: a record is written after its time is taken."""
+    slow, fast = WapLaunchQueue(tmp_path), WapLaunchQueue(tmp_path)
+    write, writing, go_on = slow._write, threading.Event(), threading.Event()
+    preparing: list[str] = []
+    most: list[int] = []
+
+    def slow_write(path, record):
+        if not writing.is_set():
+            writing.set()
+            go_on.wait(0.3)
+        write(path, record)
+
+    slow._write = slow_write
+
+    def launch(name: str, queue: WapLaunchQueue) -> None:
+        with waiting_in_line(name, ["orders"], timeout_seconds=10, queue=queue, poll_seconds=0.01):
+            preparing.append(name)
+            most.append(len(preparing))
+            go_on.set()
+            threading.Event().wait(0.1)
+            preparing.remove(name)
+
+    with ThreadPoolExecutor(2) as pool:
+        early = pool.submit(launch, "early", slow)
+        assert writing.wait(5)
+        late = pool.submit(launch, "late", fast)
+        early.result()
+        late.result()
+    assert most == [1, 1]
+
+
+def test_a_starting_launch_holds_up_one_with_an_earlier_time(queue):
+    """A container's clock may be behind the one that started a launch already."""
+    started = queue.enqueue("cron-1", ["events", "orders"], now=NOW)
+    earlier = queue.enqueue("cron-2", ["events"], now=NOW - timedelta(minutes=1))
+    other = queue.enqueue("cron-3", ["customers"], now=NOW)
+    queue.dequeue("cron-2")
+    assert queue.start(started, now=NOW) == []
+    assert queue.start(earlier, now=NOW) == ["cron-1"]
+    assert queue.start(other, now=NOW) == []
+
+
+def test_only_one_process_starts_a_launch(queue, tmp_path):
+    place = queue.enqueue("cron-1", ["events"])
+    other = WapLaunchQueue(tmp_path)
+    assert queue.start(place) == []
+    assert other.start(place) == ["cron-1"]
+    # Nor does the other one take it out of the line meanwhile.
+    other.dequeue("cron-1")
+    queue.confirm_start("cron-1")
+    queue.dequeue("cron-1")
+    assert queue.queued() == []
+
+
+@pytest.mark.parametrize(
+    ("prepared", "ended"), [("branch_created", "launch_rejected"), ("launched", "failed")]
+)
+def test_a_launch_overtaken_while_it_prepared_never_runs(
+    queue, tmp_path, monkeypatch, prepared, ended
+):
+    """Its computer slept during the preparation, and the next launch went on without it."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    with (
+        pytest.raises(StartOvertaken, match="manual-1"),
+        waiting_in_line("manual-1", ["events"], timeout_seconds=5, queue=queue),
+    ):
+        _age(queue, "manual-1", 120)
+        other = WapLaunchQueue(tmp_path)
+        assert other.start(other.enqueue("cron-2", ["events"])) == []
+        assert write_wap_report("manual-1", status=prepared)
+    report = queue.evidence.read_report("manual-1")
+    assert (report["status"], report["failure_reason"]) == (ended, "launch_rejected")
+    assert "Nothing ran" in report["launch_error"]
+    assert [launch.logical_run_id for launch in queue.queued()] == ["cron-2"]
+
+
+def test_a_launch_that_slept_while_it_prepared_goes_on_when_nobody_overtook_it(queue):
+    with waiting_in_line("manual-1", ["events"], timeout_seconds=5, queue=queue):
+        _age(queue, "manual-1", 120)
+        other = queue.enqueue("cron-2", ["orders"])
+        assert queue.start(other) == []
+    assert [launch.logical_run_id for launch in queue.queued()] == ["cron-2"]
+
+
+def test_a_trigger_whose_launcher_died_can_be_started_again(queue, tmp_path):
+    place = queue.enqueue("cron-1", ["events"], now=NOW)
+    later = queue.enqueue("cron-2", ["events"], build="later", now=NOW + timedelta(seconds=1))
+    assert queue.start(place, now=NOW) == []
+    sensor = WapLaunchQueue(tmp_path)
+    assert sensor.start(place, now=NOW) == ["cron-1"]
+    after = NOW + CLAIM_STALE_AFTER
+    assert sensor.start(later, now=after) == ["cron-1"]
+    assert sensor.start(place, now=after) == []
+    with pytest.raises(StartOvertaken):
+        queue.confirm_start("cron-1")
+    sensor.confirm_start("cron-1")
+
+
+def test_a_process_that_starts_a_queued_request_holds_its_place(queue):
+    """DBOS records a request's launch, whose process then waits under the same name."""
+    from phlo.orchestrators.wap.serial import request_launch
+
+    name = request_launch(queue, assets=["events"], requested_by="a", request_id="k").logical_run_id
+    with waiting_in_line(name, ["events"], timeout_seconds=5, queue=queue):
+        assert queue.get(name).held is True
+    assert queue.queued() == []
+
+
+def test_abandoned_places_are_removed_by_the_consumer(queue):
+    queue.enqueue("manual-1", ["events"], joinable=False, held=True)
+    _age(queue, "manual-1", 120)
+    assert queue.drop_stale() == []
+    assert not queue._path("manual-1").exists()

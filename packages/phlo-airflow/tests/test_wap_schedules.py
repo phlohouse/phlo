@@ -500,6 +500,7 @@ def test_a_far_back_waiter_polls_less_often(monkeypatch, tmp_path):
     monkeypatch.setattr(
         queue, "line", lambda: SimpleNamespace(blockers=lambda _place: next(answers))
     )
+    monkeypatch.setattr(queue, "start", lambda _place: [])
     place = queue.enqueue("late", ["orders"], held=True)
     wap_schedules._wait_for_earlier_runs(
         queue, place, 10.0, per_blocker=True, sleep=waits.append, clock=lambda: 0.0
@@ -620,3 +621,28 @@ def test_finish_settles_a_prepared_request_whose_start_died_before_its_run(monke
     with pytest.raises(AirflowFailException):
         wap_schedules.finish_batch(ti=Ti(), dag_run=dag_run, run_id="request__request-7")
     assert recorded == [("request-7", [], False)]
+
+
+def test_a_batch_overtaken_while_it_prepared_starts_no_runs(monkeypatch, tmp_path):
+    """Its container was paused meanwhile, and another launch of its assets started."""
+    import os
+
+    from phlo.orchestrators.wap import serial
+    from phlo.orchestrators.wap.launch import write_wap_report
+
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    other = serial.WapLaunchQueue(tmp_path)
+    started: list[str] = []
+
+    def start_batch(assets, **kwargs):
+        logical = kwargs["logical_run_id"]
+        os.utime(other._path(logical), (0, 0))
+        assert other.start(other.enqueue("manual-1", assets, joinable=False, held=True)) == []
+        assert write_wap_report(logical, status="launched")
+        started.append(logical)
+
+    monkeypatch.setattr(wap, "start_batch", start_batch)
+    with pytest.raises(serial.StartOvertaken):
+        wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
+    assert other.evidence.read_report(started[0])["status"] == "failed"
+    assert [queued.logical_run_id for queued in other.queued()] == ["manual-1"]
