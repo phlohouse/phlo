@@ -1659,7 +1659,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
             **env_overrides,
             **existing_env_local,
         },
-        proxy_only=ports_proxy_only(config),
+        proxy_only=ports_proxy_only(config, services_to_install),
         container_limits=container_limits(config),
         **dev,
     )

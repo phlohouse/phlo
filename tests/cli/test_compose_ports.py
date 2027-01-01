@@ -27,6 +27,7 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.ports import (
     apply_port_defaults,
     collect_effective_host_ports,
+    ports_proxy_only,
     record_project_ports,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
@@ -177,7 +178,7 @@ def test_auto_ports_persists_choices_so_rebuild_on_running_lake_keeps_ports(
     assert saved_doc["env"]["OBSERVATORY_PORT"] == 3001
     assert saved_doc["env"]["PHLO_API_PORT"] == 4000
 
-    # Simulate the lake now running (3001 and 4000 bound on the host) and a new service added.
+    # Simulate a lake now running (3001 and 4000 bound on the host) and a new service added.
     in_use = {3001, 4000}
     monkeypatch.setattr(
         "phlo.plugins.compose.ports.is_host_port_available",
@@ -380,6 +381,25 @@ def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
         "127.0.0.1:${CLICKSTACK_HTTP_PORT:-18123}:8123"
     ]
     assert rendered["services"]["postgres"]["ports"] == ["127.0.0.1:${POSTGRES_PORT:-10000}:5432"]
+
+
+@pytest.mark.parametrize(
+    ("services", "strips"),
+    [
+        ({}, False),
+        ({"enabled": ["ingress-proxy"]}, True),
+        ({"ingress-proxy": {"enabled": True}}, True),
+        ({"enabled": ["ingress-proxy"], "disabled": ["ingress-proxy"]}, False),
+    ],
+)
+def test_proxy_only_waits_for_an_ingress_that_runs(services: dict, strips: bool) -> None:
+    """A stack's file holds every optional service, so the ingress being in it says nothing."""
+    ingress = _service(
+        "ingress-proxy", ports=["80:80"], profile="proxy", provides={INGRESS_ROLE: {}}
+    )
+    config = {"ports": {"proxy_only": True}, "services": services}
+    assert ports_proxy_only(config, [ingress]) is strips
+    assert ports_proxy_only({"services": services}, [ingress]) is False
 
 
 def test_proxy_only_with_discovered_services_keeps_host_tool_ports(tmp_path: Path) -> None:

@@ -283,9 +283,11 @@ def test_regenerate_compose_writes_compose_and_env_files(
             _phlo_dir,
             user_overrides=None,
             env_values=None,
+            proxy_only=False,
             container_limits=None,
         ) -> str:
             assert [service.name for service in services_to_install] == ["postgres"]
+            assert proxy_only is False
             assert user_overrides == {}
             assert env_values is not None
             assert container_limits is not None and container_limits.log_rotation

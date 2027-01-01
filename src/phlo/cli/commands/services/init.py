@@ -108,6 +108,7 @@ from phlo.plugins.compose.ports import (
     apply_port_defaults,
     collect_effective_host_ports,
     ports_proxy_only,
+    proxy_only_requested,
     record_project_ports,
 )
 from phlo.plugins.compose.service_files import prepare_service_files
@@ -630,7 +631,7 @@ def init_cmd(
         auto_ports=auto_ports,
         shared_names=shared_names,
     )
-    effective_proxy_only = proxy_only or ports_proxy_only(existing_config)
+    effective_proxy_only = _proxy_only_now(existing_config, services_to_install)
     _warn_secret_env_overrides(env_overrides, services_to_install)
 
     # Generate docker-compose.yml
@@ -1008,6 +1009,17 @@ def _record_port_choices(
         return
     config["ports"] = merged
     write_project_document(config_file.parent, config)
+
+
+def _proxy_only_now(config: Mapping[str, Any], services: Sequence[ServiceDefinition]) -> bool:
+    """Whether web pages lose their ports, saying so when they can't yet."""
+    now = ports_proxy_only(config, services)
+    if proxy_only_requested(config) and not now:
+        show.warning(
+            "The web pages keep their ports until the project has a proxy: "
+            "phlo services init --profile proxy"
+        )
+    return now
 
 
 def _persist_allocated_ports(config_file: Path, allocated_ports: Mapping[str, str]) -> None:

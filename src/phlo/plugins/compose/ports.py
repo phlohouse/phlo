@@ -21,6 +21,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from phlo.config.project import get_enabled_disabled_service_names
 from phlo.infrastructure.utils import compose_project_name
 from phlo.plugins.compose.gateway import API_SERVICE, INGRESS_ROLE
 from phlo.plugins.discovery._service_definition import (
@@ -145,8 +146,20 @@ def _ports_config(config: Mapping[str, Any] | None) -> Mapping[str, Any]:
     return raw if isinstance(raw, Mapping) else {}
 
 
-def ports_proxy_only(config: Mapping[str, Any] | None) -> bool:
-    """Return whether the project strips direct host ports for ingress-routed web pages."""
+def ports_proxy_only(
+    config: Mapping[str, Any] | None, services: Sequence[ServiceDefinition]
+) -> bool:
+    """Return whether the stack strips direct host ports for ingress-routed web pages.
+
+    A stack's file also holds the ingress while nobody turned it on. Without one that
+    runs, the pages keep their ports: nothing else would lead to them.
+    """
+    enabled, _ = get_enabled_disabled_service_names(dict(config or {}))
+    return proxy_only_requested(config) and _has_ingress(active_services(services, enabled))
+
+
+def proxy_only_requested(config: Mapping[str, Any] | None) -> bool:
+    """Return whether phlo.yaml asks for it, with or without an ingress."""
     return bool(_ports_config(config).get("proxy_only", False))
 
 
