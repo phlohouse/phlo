@@ -949,7 +949,7 @@ def _three_days_of(
     definitions = adapter.DagsterOrchestratorAdapter().build_definitions(
         assets=assets, checks=[], resources=[]
     )
-    instance, cursor, started = dg.DagsterInstance.ephemeral(), None, []
+    cursor, started = None, []
     if every_half_hour:
         start = datetime(2026, 12, 1, 3, 30, tzinfo=UTC)
         moments = [start + timedelta(minutes=30 * step) for step in range(144)]
@@ -960,19 +960,20 @@ def _three_days_of(
             for day in (1, 2, 3)
             for hour, minute in ((4, 30), (5, 0), (5, 30), (6, 0), (6, 30), (12, 0))
         ]
-    for moment in moments:
-        result = dg.evaluate_automation_conditions(
-            definitions, instance, evaluation_time=moment, cursor=cursor
-        )
-        cursor = result.cursor
-        for spec in assets:
-            key = dg.AssetKey(spec.key.split("."))
-            if not result.get_num_requested(key):
-                continue
-            started.append((moment.day, moment.hour, spec.key))
-            days = result.get_requested_partitions(key) if spec.partitions else [None]
-            for day in days:
-                instance.report_runless_asset_event(dg.AssetMaterialization(key, partition=day))
+    with dg.DagsterInstance.ephemeral() as instance:
+        for moment in moments:
+            result = dg.evaluate_automation_conditions(
+                definitions, instance, evaluation_time=moment, cursor=cursor
+            )
+            cursor = result.cursor
+            for spec in assets:
+                key = dg.AssetKey(spec.key.split("."))
+                if not result.get_num_requested(key):
+                    continue
+                started.append((moment.day, moment.hour, spec.key))
+                days = result.get_requested_partitions(key) if spec.partitions else [None]
+                for day in days:
+                    instance.report_runless_asset_event(dg.AssetMaterialization(key, partition=day))
     return started
 
 
@@ -1016,17 +1017,18 @@ def test_a_schedule_waits_for_what_the_same_schedule_loads() -> None:
             dg.asset(name="model", deps=["load"], automation_condition=condition)(lambda: None),
         ]
     )
-    instance, cursor = dg.DagsterInstance.ephemeral(), None
+    cursor = None
     requested = []
-    for minute in (0, 50, 70, 90):
-        if minute == 90:
-            instance.report_runless_asset_event(dg.AssetMaterialization("load"))
-        moment = datetime(2026, 12, 1, 5, 0, tzinfo=UTC) + timedelta(minutes=minute)
-        result = dg.evaluate_automation_conditions(
-            alone, instance, evaluation_time=moment, cursor=cursor
-        )
-        cursor = result.cursor
-        requested.append(result.get_num_requested(dg.AssetKey("model")))
+    with dg.DagsterInstance.ephemeral() as instance:
+        for minute in (0, 50, 70, 90):
+            if minute == 90:
+                instance.report_runless_asset_event(dg.AssetMaterialization("load"))
+            moment = datetime(2026, 12, 1, 5, 0, tzinfo=UTC) + timedelta(minutes=minute)
+            result = dg.evaluate_automation_conditions(
+                alone, instance, evaluation_time=moment, cursor=cursor
+            )
+            cursor = result.cursor
+            requested.append(result.get_num_requested(dg.AssetKey("model")))
     assert requested == [0, 0, 0, 1]
 
 
