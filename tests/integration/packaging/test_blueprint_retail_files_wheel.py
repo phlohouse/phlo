@@ -72,7 +72,7 @@ def test_installed_wheel_discovers_and_renders_template(clean_env: tuple[Path, P
     assert "retail-files" in listing
 
     result = _run([str(phlo_bin), "init", str(generated_dir), "--template", "retail-files"])
-    assert "Successfully initialized" in result
+    assert "generated is ready" in result
 
     assert (generated_dir / "phlo.yaml").exists()
     assert (generated_dir / "domains" / "retail" / "ingest" / "files.py").exists()

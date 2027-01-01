@@ -22,6 +22,8 @@ def test_the_file_that_leaves_something_behind_is_named(tmp_path: Path) -> None:
         "    monkeypatch.chdir(tmp_path)\n"
         "    ending = threading.Thread(target=time.sleep, args=(0.2,), name='ending')\n"
         "    ending.start()\n"
+        "    import anyio\n"
+        "    anyio.run(anyio.to_thread.run_sync, int)\n"
     )
     (tmp_path / "test_b_leaky.py").write_text(
         "import logging, os, signal, subprocess, sys, threading\n"
