@@ -718,6 +718,7 @@ def test_orphan_execute_refuses_without_catalog_reference_evidence(monkeypatch) 
     assert table.deleted == []
 
 
+@pytest.mark.usefixtures("one_table")
 def test_orphan_execute_accepts_same_plan_after_only_inventory_cutoff_moves(monkeypatch) -> None:
     resource = IcebergResource(ref="main")
     planned = _plan("cleanup_orphan_files")
@@ -755,6 +756,17 @@ def test_orphan_execute_accepts_same_plan_after_only_inventory_cutoff_moves(monk
     assert result["status"] == "noop"
 
 
+@pytest.fixture
+def one_table(monkeypatch) -> None:
+    """The catalogue has the table whose plans a test hands out."""
+    monkeypatch.setattr(
+        IcebergResource,
+        "get_catalog",
+        lambda self, override_ref=None: SimpleNamespace(load_table=lambda name: _DeletingTable()),
+    )
+
+
+@pytest.mark.usefixtures("one_table")
 @pytest.mark.parametrize(
     "change",
     [
@@ -839,6 +851,7 @@ def test_snapshot_plan_counts_only_exact_candidate_snapshots(monkeypatch) -> Non
     assert "deletion_ceiling" in planned["affected_bytes_scope"]
 
 
+@pytest.mark.usefixtures("one_table")
 def test_orphan_race_discovers_extra_candidate_and_submits_nothing(monkeypatch) -> None:
     resource = IcebergResource(ref="main")
     plan = _plan("cleanup_orphan_files")

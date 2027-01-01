@@ -506,3 +506,136 @@ def test_files_of_a_table_that_never_got_a_snapshot_are_cleaned(catalog) -> None
 
     assert result["status"] == "succeeded", result
     assert not orphan.exists()
+
+
+def _aged(path: Path, hours: float) -> Path:
+    then = (datetime.now(UTC) - timedelta(hours=hours)).timestamp()
+    os.utime(path, (then, then))
+    return path
+
+
+def _age_all(table, hours: float) -> None:
+    for path in Path(urlsplit(table.location()).path).rglob("*"):
+        if path.is_file():
+            _aged(path, hours)
+
+
+def _clean(hours: int) -> dict:
+    return IcebergResource().expire_history(
+        table_name="raw.events", older_than_hours=hours, dry_run=False
+    )
+
+
+def test_a_short_window_keeps_the_files_of_a_load_that_still_runs(catalog) -> None:
+    """Three hours into the load, an hourly window used to take what it had written."""
+    table = _table(catalog, TimestamptzType())
+    stamps = pa.timestamp("us", tz="UTC")
+    _append(table, stamps, [_days_ago(1)])
+    with table.transaction() as load:
+        _append(load, stamps, [_days_ago(1)])
+        _age_all(table, 3)
+        result = _clean(1)
+    assert result["status"] in {"noop", "succeeded"}, result
+    assert catalog.load_table("raw.events").scan().count() == 2
+
+
+def test_a_file_no_version_had_goes_after_the_safe_floor(catalog) -> None:
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    young = _aged(_old_file(table, "young.parquet"), 6 * 24)
+    old = _aged(_old_file(table, "old.parquet"), 8 * 24)
+
+    plan = IcebergResource().cleanup_orphan_files(table_name="raw.events", retention_hours=1)
+    assert plan["planned"]["uncommitted_files_kept"] == 1
+    assert _clean(1)["files_removed"] == 1
+    assert young.exists() and not old.exists()
+
+
+def test_a_short_window_still_removes_what_an_earlier_version_had(catalog, monkeypatch) -> None:
+    """The catalogue keeps the versions, and deleted rows are gone once the window is over."""
+    from phlo_iceberg import live_files
+
+    table = _table(catalog, TimestamptzType())
+    stamps = pa.timestamp("us", tz="UTC")
+    _append(table, stamps, [_days_ago(1)])
+    before = table.metadata_location
+    [file] = table.inspect.files()["file_path"].to_pylist()
+    table.overwrite(table.scan().to_arrow().slice(0, 0))
+    now = table.metadata_location
+    _age_all(table, 3)
+    newest = table.metadata.model_copy(
+        update={"snapshots": [table.current_snapshot()], "metadata_log": []}
+    )
+
+    class Versions:
+        def live_metadata_locations(self, *, table_location, since):
+            recent = since > datetime.now(UTC) - timedelta(hours=3)
+            return [now] if recent else [before, now]
+
+    monkeypatch.setattr(live_files, "_catalog_live_providers", lambda: ([("v", Versions())], []))
+    read = live_files._read_metadata
+    monkeypatch.setattr(
+        live_files, "_read_metadata", lambda io, at: newest if at == now else read(io, at)
+    )
+    load_table = catalog.load_table
+
+    def load_newest(name):
+        loaded = load_table(name)
+        loaded.metadata = newest
+        return loaded
+
+    monkeypatch.setattr(catalog, "load_table", load_newest)
+    result = IcebergResource().cleanup_orphan_files(table_name="raw.events", retention_hours=1)
+    assert Path(urlsplit(file).path).as_uri() in {
+        candidate["path"] for candidate in result["planned"]["candidate_files"]
+    }
+
+
+def test_a_cleanup_waits_until_an_old_version_is_back(catalog, tmp_path, monkeypatch) -> None:
+    from phlo_iceberg.file_lock import table_files_lock
+
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setattr("phlo_iceberg.resource._CLEANUP_WAIT_SECONDS", 0.1)
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    old = _old_file(table, "old.parquet")
+
+    with table_files_lock(table.location()):
+        busy = _clean(720)
+        refused = IcebergResource().cleanup_orphan_files(table_name="raw.events", dry_run=False)
+    assert refused["failure"]["code"] == "table_files_busy"
+    assert refused["failure"]["retryable"] is refused["retry_safe"] is True
+    assert (busy["status"], old.exists()) == ("failed", True)
+    assert "being brought back" in busy["detail"]
+    assert _clean(720)["status"] == "succeeded"
+    assert not old.exists()
+
+
+def test_nobody_goes_back_to_an_old_version_while_files_are_deleted(
+    catalog, tmp_path, monkeypatch
+) -> None:
+    from phlo_iceberg import old_versions
+    from phlo_iceberg.file_lock import TableFilesBusy, table_files_lock
+
+    (tmp_path / ".phlo").mkdir()
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    table = _table(catalog, TimestamptzType())
+    _append(table, pa.timestamp("us", tz="UTC"), [_days_ago(1)])
+    _old_file(table, "old.parquet")
+    refused = []
+
+    def delete(io, path):
+        with (
+            pytest.raises(TableFilesBusy),
+            old_versions.whole_version(table.io, table.metadata_location),
+        ):
+            raise AssertionError("went back while files were deleted")
+        refused.append(path)
+
+    monkeypatch.setattr(
+        old_versions, "table_files_lock", lambda at: table_files_lock(at, seconds=0)
+    )
+    monkeypatch.setattr(type(table.io), "delete", delete)
+    assert _clean(720)["status"] == "succeeded"
+    assert len(refused) == 1

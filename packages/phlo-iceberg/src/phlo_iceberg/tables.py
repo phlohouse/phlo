@@ -53,6 +53,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from phlo.capabilities import SAFE_MIN_RETENTION_HOURS, resolve_capability
 from phlo.capabilities import StaleTableRevision as CoreStaleTableRevision
+from phlo.exceptions import PhloConfigError
 from phlo.helpers import deduplicate_arrow_by_unique_key
 from phlo.logging import get_logger
 from phlo.plugins.observatory_settings import get_operational_settings
@@ -1110,12 +1111,7 @@ def rollback_table_to_snapshot(
         if versions is None or table.snapshot_by_id(snapshot_id) is not None:
             table.manage_snapshots().rollback_to_snapshot(snapshot_id).commit()
         else:
-            versions.restore_table_version(
-                table_name,
-                ref=ref,
-                snapshot_id=snapshot_id,
-                expected_metadata_location=table.metadata_location,
-            )
+            _restore_old_version(versions, table, table_name, snapshot_id, ref)
     except Exception as exc:
         logger.error(
             "iceberg_table_rollback_failed",
@@ -1135,6 +1131,32 @@ def rollback_table_to_snapshot(
     )
 
     return {"rolled_back_to": snapshot_id}
+
+
+def _restore_old_version(
+    versions: Any, table: Table, table_name: str, snapshot_id: int, ref: str
+) -> None:
+    """Have the catalogue list an earlier version again, once its files prove to be there."""
+    from phlo_iceberg.old_versions import whole_version
+
+    then = next(
+        (v for v in versions.table_versions(table_name, ref=ref) if v.snapshot_id == snapshot_id),
+        None,
+    )
+    if then is None:
+        raise ValueError(f"Table {table_name!r} never had snapshot {snapshot_id} on {ref!r}")
+    with whole_version(table.io, then.metadata_location, snapshot_id=snapshot_id) as missing:
+        if missing:
+            raise PhloConfigError(
+                message=f"Some files of that version of {table_name} were deleted since, "
+                "so the table cannot go back to it."
+            )
+        versions.restore_table_version(
+            table_name,
+            ref=ref,
+            snapshot_id=snapshot_id,
+            expected_metadata_location=str(table.metadata_location),
+        )
 
 
 def get_table_schema(table_name: str, ref: str = "main") -> Schema:

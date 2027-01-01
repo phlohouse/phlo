@@ -162,7 +162,7 @@ uv run phlo operations maintenance plan \
   --json > .phlo/maintenance-plan.json
 ```
 
-`candidate_files` in the plan lists every file it would delete. A file is listed only if it is older than the window and no branch, no tag and no table version from inside the window uses it. If the list is empty, the plan's status is `noop` and there is nothing to apply.
+`candidate_files` in the plan lists every file it would delete. A file is listed only if it is older than the window and no branch, no tag and no table version from inside the window uses it. A file that no version ever used may belong to a load that is still running, so it is listed only after seven days, also when the window is shorter. `uncommitted_files_kept` in the plan counts these. If the list is empty, the plan's status is `noop` and there is nothing to apply.
 
 Read the list, then apply the plan as above. The files cannot be brought back, except from a [backup](back-up-and-restore.md).
 
@@ -174,6 +174,8 @@ Read the list, then apply the plan as above. The files cannot be brought back, e
 | `confirmation token does not match the plan token` | The file was edited, or the token is from another plan. Plan again. |
 | The table changed since the plan | Someone wrote to it. Plan again, at a quieter time. |
 | A limit was exceeded | Read `candidate_files`. If the list is right, plan again with a higher limit. |
+
+While files are deleted, nobody can go back to an earlier version of that table or bring it back with `undrop`; phlo says so, and it works once the clean-up is done. Going back to a version whose files are gone is refused.
 
 phlo also refuses a clean-up when the catalogue cannot say which files are in use.
 

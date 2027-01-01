@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+import requests
 from phlo.capabilities import CatalogLiveMetadata, CatalogTableVersions, StaleTableRevision
 
 from phlo_nessie.resource import NessieResource
@@ -122,6 +123,50 @@ def test_a_broken_page_token_raises_instead_of_answering_partially(nessie) -> No
 
     with pytest.raises(RuntimeError, match="page token"):
         resource.live_metadata_locations(table_location=LOCATION, since=NOW)
+
+
+@pytest.fixture
+def publishing(nessie, monkeypatch):
+    """A branch that is published and deleted after the references were listed."""
+    resource, pages = nessie
+    old = [{"logEntries": [_commit("h", timedelta(days=30))], "hasMore": False}]
+    for ref, held in (("main@m0", "v0"), ("main@m1", "w"), ("wap%2Frun@w1", "w")):
+        pages[f"/api/v2/trees/{ref}/history"] = old
+        pages[f"/api/v2/trees/{ref}/entries"] = _entries(_meta(held))
+        pages[f"/api/v2/trees/{ref.split('@')[0]}@h/entries"] = _entries()
+    before = [{"name": "main", "hash": "m0"}, {"name": "wap/run", "hash": "w1"}]
+    pages["/api/v2/trees"] = [{"references": before, "hasMore": False}]
+    answer = resource._request
+
+    def request(method, url, **kwargs):
+        if "wap%2Frun@" in url:
+            after = [{"name": "main", "hash": "m1"}] if resource.publishes else before
+            pages["/api/v2/trees"] = [{"references": after, "hasMore": False}]
+            gone = requests.Response()
+            gone.status_code = resource.answers
+            return gone
+        return answer(method, url, **kwargs)
+
+    resource.publishes, resource.answers = True, 404
+    monkeypatch.setattr(resource, "_request", request)
+    return resource
+
+
+def test_a_branch_published_while_the_references_are_read_is_still_live(publishing) -> None:
+    live = publishing.live_metadata_locations(table_location=LOCATION, since=NOW)
+    assert live == [_meta("v0"), _meta("w")]
+
+
+def test_a_reference_that_never_can_be_read_stops_the_listing(publishing) -> None:
+    publishing.publishes = False
+    with pytest.raises(RuntimeError, match="kept changing"):
+        publishing.live_metadata_locations(table_location=LOCATION, since=NOW)
+
+
+def test_a_catalogue_that_fails_while_it_lists_is_no_deleted_branch(publishing) -> None:
+    publishing.answers = 403
+    with pytest.raises(requests.HTTPError):
+        publishing.live_metadata_locations(table_location=LOCATION, since=NOW)
 
 
 def test_the_catalog_capability_declares_refs_and_answers_live_metadata() -> None:
