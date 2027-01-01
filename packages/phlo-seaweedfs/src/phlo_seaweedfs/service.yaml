@@ -59,6 +59,10 @@ compose:
     # A restore of one table reads it from here (phlo.backup.capabilities).
     phlo.backup.tables: "true"
     phlo.metrics.enabled: "false"
+    traefik.enable: "true"
+    traefik.http.routers.seaweedfs.rule: "Host(`seaweedfs.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.seaweedfs.entrypoints: "web"
+    traefik.http.services.seaweedfs.loadbalancer.server.port: "8333"
   environment:
     # weed mini signs every S3 request against this identity; without one it
     # would accept anonymous requests.

@@ -11,7 +11,7 @@ from typing import Any
 
 from phlo.plugins.discovery.tool_card import ToolCard
 
-_KEYS = {"title", "port", "path", "first", "password", "public_url", "inside"}
+_KEYS = {"title", "port", "path", "first", "password", "public_url", "inside", "browser_only"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +30,8 @@ class WebPage:
     public_url: str | None = None
     # Whether it lets a page of Observatory show it. Many tools refuse that.
     inside: bool = False
+    # True when only browsers use this port (no host CLI/API clients call it directly).
+    browser_only: bool = False
 
     @classmethod
     def parse(cls, owner: str, value: Any, tool: ToolCard | None) -> WebPage | None:
@@ -48,12 +50,18 @@ class WebPage:
             given = {"title": tool.title, "port": int(tool.opens or 0), "first": tool.first} | given
         if missing := {"title", "port"} - set(given):
             raise ValueError(f"{owner}: web_page lacks {', '.join(sorted(missing))}")
-        port, inside = given["port"], given.get("inside", False)
+        port = given["port"]
+        inside = given.get("inside", False)
+        browser_only = given.get("browser_only", False)
         if isinstance(port, bool) or not isinstance(port, int) or not 0 < port < 65536:
             raise ValueError(f"{owner}: web_page.port is the container port of the page")
         if not isinstance(inside, bool):
             raise ValueError(f"{owner}: web_page.inside is true or false")
-        texts = [text for key, text in given.items() if key not in {"port", "inside"}]
+        if not isinstance(browser_only, bool):
+            raise ValueError(f"{owner}: web_page.browser_only is true or false")
+        texts = [
+            text for key, text in given.items() if key not in {"port", "inside", "browser_only"}
+        ]
         if not all(text is None or (isinstance(text, str) and text.strip()) for text in texts):
             raise ValueError(f"{owner}: every other part of web_page is a text")
         if not given.get("path", "/").startswith("/"):

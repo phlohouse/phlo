@@ -89,6 +89,7 @@ from phlo.config.project_secrets import (
 )
 from phlo.config.tls import project_tls_enabled
 from phlo.config_schema import ProjectConfig
+from phlo.connect.ingress import public_url_settings
 from phlo.infrastructure.container_backend import project_container_host_identity
 from phlo.infrastructure.sign_in import (
     LOCAL_SIGN_IN_EMAIL,
@@ -104,6 +105,13 @@ from phlo.plugins.compose.artifacts import render_shared_gitignore, write_compos
 from phlo.plugins.compose.backup import apply_backup_overlays
 from phlo.plugins.compose.env import unsupported_env_settings
 from phlo.plugins.compose.generator import ComposeGenerator
+from phlo.plugins.compose.ports import (
+    apply_port_defaults,
+    collect_effective_host_ports,
+    ports_proxy_only,
+    proxy_only_requested,
+    record_project_ports,
+)
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_writer import dump_yaml
@@ -363,6 +371,31 @@ def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
     multiple=True,
     help="Enable optional profile services (e.g., --profile observability --profile api)",
 )
+@click.option(
+    "--port-offset",
+    "port_offset",
+    type=click.IntRange(0, 50000),
+    default=None,
+    help="Shift every service's default host port by this offset and record ports.offset in phlo.yaml.",
+)
+@click.option(
+    "--auto-ports",
+    "auto_ports",
+    is_flag=True,
+    help="Automatically pick free host ports for colliding services and record ports.auto in phlo.yaml.",
+)
+@click.option(
+    "--proxy-only",
+    "proxy_only",
+    is_flag=True,
+    help="When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports).",
+)
+@click.option(
+    "--shared-names",
+    "shared_names",
+    is_flag=True,
+    help="Serve containerized web pages via the shared host proxy (<service>.<project>.phlo.localhost).",
+)
 @json_option
 @json_result(
     lambda **options: {
@@ -393,6 +426,10 @@ def init_cmd(
     secure: bool,
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
+    port_offset: int | None,
+    auto_ports: bool,
+    proxy_only: bool,
+    shared_names: bool,
 ):
     """Prepare the project's services: write their settings and passwords in .phlo/.
 
@@ -441,6 +478,10 @@ def init_cmd(
                 "--query-auth": query_auth,
                 "--secure": secure,
                 "--profile": profiles,
+                "--port-offset": port_offset,
+                "--auto-ports": auto_ports,
+                "--proxy-only": proxy_only,
+                "--shared-names": shared_names,
             }
         )
         _say_ready(any_service=bool(set_up(encrypt=encrypt_secrets)))
@@ -517,6 +558,13 @@ def init_cmd(
         query_auth=query_auth,
         secure=secure,
     )
+    _record_port_choices(
+        config_file,
+        port_offset=port_offset,
+        auto_ports=auto_ports,
+        proxy_only=proxy_only,
+        shared_names=shared_names,
+    )
 
     # Load existing phlo.yaml config for user overrides
     existing_config = project_settings(config_file.parent)
@@ -577,6 +625,18 @@ def init_cmd(
     env_overrides = apply_preview_defaults(
         services_to_install, env_overrides, existing_config.get("environments")
     )
+    env_overrides = _apply_init_port_defaults(
+        services_to_install,
+        env_overrides,
+        existing_config,
+        config_file=config_file,
+        profiles=profiles,
+        project_name=project_name,
+        port_offset=port_offset,
+        auto_ports=auto_ports,
+        shared_names=shared_names,
+    )
+    effective_proxy_only = _proxy_only_now(existing_config, services_to_install)
     _warn_secret_env_overrides(env_overrides, services_to_install)
 
     # Generate docker-compose.yml
@@ -609,6 +669,7 @@ def init_cmd(
         env_values=env_values,
         deployment_profile="production" if production else "development",
         publish_all_interfaces=publish_all_interfaces,
+        proxy_only=effective_proxy_only,
         container_limits=limits,
     )
 
@@ -620,6 +681,7 @@ def init_cmd(
             user_overrides=user_overrides,
             env_values=env_values,
             publish_all_interfaces=publish_all_interfaces,
+            proxy_only=effective_proxy_only,
             container_limits=limits,
         )
     compose_file = phlo_dir / "docker-compose.yml"
@@ -631,6 +693,14 @@ def init_cmd(
         production=production,
     )
     _report_compose_file(compose_file, kept_stale=kept_stale)
+
+    env_overrides |= public_url_settings(
+        compose_content,
+        services_to_install,
+        env_values,
+        phlo_dir,
+        proxy_only=effective_proxy_only,
+    )
 
     # Generate .env + .env.local
     env_file = env_defaults_path(phlo_dir)
@@ -923,6 +993,102 @@ def _record_security_choices(
     _record_query_auth(config_file, requested=query_auth or secure)
     if secure:
         _record_hardening(config_file, discovery, all_services, profiles)
+
+
+def _record_port_choices(
+    config_file: Path,
+    *,
+    port_offset: int | None,
+    auto_ports: bool,
+    proxy_only: bool,
+    shared_names: bool,
+) -> None:
+    """Persist requested port allocation and proxy flags under ``ports:`` in phlo.yaml."""
+    updates: dict[str, Any] = {}
+    if port_offset is not None:
+        updates["offset"] = port_offset
+    if auto_ports:
+        updates["auto"] = True
+    if proxy_only:
+        updates["proxy_only"] = True
+    if shared_names:
+        updates["shared_names"] = True
+    if not updates:
+        return
+    config = project_settings(config_file.parent)
+    existing = config.get("ports")
+    merged = {**(existing if isinstance(existing, dict) else {}), **updates}
+    if existing == merged:
+        return
+    config["ports"] = merged
+    write_project_document(config_file.parent, config)
+
+
+def _proxy_only_now(config: Mapping[str, Any], services: Sequence[ServiceDefinition]) -> bool:
+    """Whether web pages lose their ports, saying so when they can't yet."""
+    now = ports_proxy_only(config, services)
+    if proxy_only_requested(config) and not now:
+        show.warning(
+            "The web pages keep their ports until the project has a proxy: "
+            "phlo services init --profile proxy"
+        )
+    return now
+
+
+def _persist_allocated_ports(config_file: Path, allocated_ports: Mapping[str, str]) -> None:
+    if not allocated_ports:
+        return
+    config = project_settings(config_file.parent)
+    existing_env = config.get("env")
+    env_block = dict(existing_env) if isinstance(existing_env, dict) else {}
+    changed = False
+    for key, value in allocated_ports.items():
+        if key not in env_block:
+            env_block[key] = int(value) if value.isdigit() else value
+            changed = True
+    if not changed:
+        return
+    config["env"] = env_block
+    write_project_document(config_file.parent, config)
+
+
+def _apply_init_port_defaults(
+    services: Sequence[ServiceDefinition],
+    env_overrides: Mapping[str, Any],
+    existing_config: Mapping[str, Any],
+    *,
+    config_file: Path,
+    profiles: tuple[str, ...],
+    project_name: str | None,
+    port_offset: int | None,
+    auto_ports: bool,
+    shared_names: bool,
+) -> dict[str, Any]:
+    enabled_names, _ = get_enabled_disabled_service_names(dict(existing_config))
+    observer_active = "observability" in profiles or "phlo-observer" in enabled_names
+    allocated_ports: dict[str, str] = {}
+    try:
+        resolved = apply_port_defaults(
+            services,
+            env_overrides,
+            existing_config,
+            project_name=project_name or str(existing_config.get("name") or get_project_name()),
+            project_root=config_file.parent,
+            port_offset=port_offset,
+            auto_ports=auto_ports or None,
+            shared_names=shared_names or None,
+            observer_enabled=observer_active,
+            enabled_services=enabled_names,
+            allocated_ports_out=allocated_ports,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
+    _persist_allocated_ports(config_file, allocated_ports)
+    record_project_ports(
+        config_file.parent,
+        collect_effective_host_ports(services, resolved, enabled_services=enabled_names),
+    )
+    return resolved
 
 
 def _leaf_paths(value: object, path: str) -> list[str]:
@@ -1440,8 +1606,6 @@ def _select_initial_services(
             details={"Available profiles": ", ".join(sorted(available_profiles)) or "none"},
             reason_code="unknown_profile",
         )
-    if "observability" in requested_profiles:
-        env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
     selection_plan = build_service_selection_plan(
         services=all_services,
         config=existing_config,
@@ -1470,9 +1634,6 @@ def _select_initial_services(
         excluded=selection_plan.disabled_names,
         project_config=existing_config,
     )
-    if any(service.name == "phlo-observer" for service in services_to_install):
-        # Also when the observer is enabled in phlo.yaml rather than by profile.
-        env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
     return selection_plan, services_to_install
 
 

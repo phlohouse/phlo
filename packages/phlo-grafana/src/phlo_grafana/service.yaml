@@ -25,6 +25,7 @@ tool:
 web_page:
   password: GRAFANA_ADMIN_PASSWORD
   public_url: GRAFANA_PUBLIC_URL
+  browser_only: true
 
 image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
 
@@ -49,6 +50,10 @@ compose:
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "grafana:3000"
     phlo.metrics.path: "/metrics"
+    traefik.enable: "true"
+    traefik.http.routers.grafana.rule: "Host(`grafana.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.grafana.entrypoints: "web"
+    traefik.http.services.grafana.loadbalancer.server.port: "3000"
   environment:
     GF_PLUGINS_PREINSTALL_DISABLED: "true"
     GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

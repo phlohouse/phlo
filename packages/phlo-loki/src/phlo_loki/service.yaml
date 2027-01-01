@@ -34,6 +34,10 @@ compose:
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "loki:3100"
     phlo.metrics.path: "/metrics"
+    traefik.enable: "true"
+    traefik.http.routers.loki.rule: "Host(`loki.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.loki.entrypoints: "web"
+    traefik.http.services.loki.loadbalancer.server.port: "3100"
   command: -config.file=/etc/loki/loki-config.yml
   ports:
     - "${LOKI_PORT:-3100}:3100"

@@ -12,7 +12,6 @@ import contextlib
 import hashlib
 import json
 import os
-import re
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,13 +21,13 @@ from pydantic import BaseModel, ValidationError
 from phlo.config.project import project_model_now, runs_without_containers
 from phlo.hosting.machine import on_host
 from phlo.hostjobs import store, usage
+from phlo.infrastructure.utils import host_label
 from phlo.process_lock import lock_file, lock_is_free
 
 DOMAIN = "phlo.localhost"
 #: Where a browser looks first, and what an ordinary user of Linux may have instead.
 PORTS = (80, 8880)
 _FILE = "names.json"
-_NOT_IN_A_NAME = re.compile(r"[^a-z0-9]+")
 
 
 class Running(BaseModel):
@@ -54,11 +53,18 @@ class Target:
 
 
 def are_on(root: Path) -> bool:
-    """Whether this project wants names. In containers, that is for a proxy such as Traefik.
+    """Whether this project wants names from the shared host proxy.
 
-    Nobody has a browser on a machine of ``phlo host add``.
+    Enabled by default for containerless projects, and opt-in for containerized
+    lakehouses via ``ports: {shared_names: true}``. Nobody has a browser on a
+    machine of ``phlo host add``.
     """
-    return runs_without_containers(root) and not on_host(root) and project_model_now(root).names
+    if on_host(root):
+        return False
+    model = project_model_now(root)
+    if not model.names:
+        return False
+    return runs_without_containers(root) or model.ports.shared_names
 
 
 def _folder() -> Path:
@@ -114,25 +120,22 @@ def targets() -> dict[str, Target]:
     found: dict[str, Target] = {}
     taken: set[str] = set()
     for place, one in enumerate(projects()):
-        label = _label(one.project)
+        label = host_label(one.project)
         if label in taken:
             label = f"{label}-{place + 1}"
         taken.add(label)
         seen = usage.last_seen(one.root)
         for service in seen.services if seen else ():
             page = service.page
-            # Such a page needs a certificate for its name.
-            if page is None or page.scheme != "http":
+            # A page with https needs a certificate for its name, and one that only the
+            # project's ingress serves has a name there.
+            if page is None or page.scheme != "http" or page.by_ingress:
                 continue
             target = Target(one.root, service.service, page.title, page.port)
             if place == 0:
                 found[f"{service.service}.{DOMAIN}"] = target
             found[f"{service.service}.{label}.{DOMAIN}"] = target
     return found
-
-
-def _label(project: str) -> str:
-    return _NOT_IN_A_NAME.sub("-", project.lower()).strip("-")[:63] or "project"
 
 
 def serve_at(root: Path, port: int) -> None:

@@ -5535,6 +5535,10 @@ Supports `--json`.
 | `--secure` | Turn on the hardened set in one go: --tls, --query-auth, and the settings each installed service declares for a hardened stack (MinIO encryption at rest, the Trino query audit log), recorded in phlo.yaml. Settings already in phlo.yaml are kept. Off by default. |  |
 | `--encrypt-secrets` | Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, which can be committed. Off by default; `phlo secrets encrypt` turns it on later. |  |
 | `--profile` `TEXT` | Enable optional profile services (e.g., --profile observability --profile api). Repeatable. |  |
+| `--port-offset` `INTEGER RANGE` | Shift every service's default host port by this offset and record ports.offset in phlo.yaml. |  |
+| `--auto-ports` | Automatically pick free host ports for colliding services and record ports.auto in phlo.yaml. |  |
+| `--proxy-only` | When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports). |  |
+| `--shared-names` | Serve containerized web pages via the shared host proxy (`<service>.<project>.phlo.localhost`). |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo services list`

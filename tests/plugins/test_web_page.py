@@ -9,9 +9,11 @@ from typing import Any
 import pytest
 
 from phlo.connect.context import ConnectContext
+from phlo.connect.ingress import public_url_settings
 from phlo.connect.web_pages import web_addresses
-from phlo.plugins.compose.gateway import apply_sign_in_gateway
+from phlo.plugins.compose.gateway import INGRESS_ROLE, apply_sign_in_gateway
 from phlo.plugins.discovery.services import ServiceDefinition
+from phlo.yaml_writer import dump_yaml
 
 TOOL = {"title": "Charts", "does": "Draw.", "group": "look", "opens": "8088", "first": "Sign in."}
 
@@ -119,3 +121,68 @@ def test_a_page_behind_the_sign_in_keeps_its_port() -> None:
     assert "ports" not in rendered["charts"]
     env = {"CHARTS_PORT": "9000"}
     assert web_addresses(_context(rendered, env=env), {"charts": charts})["charts"].port == 9000
+
+
+INGRESS = _service("door", provides={INGRESS_ROLE: {}})
+BY_NAME = {
+    "labels": {
+        "traefik.enable": "true",
+        "traefik.http.routers.c.rule": "Host(`${C_HOST:-charts.${DOMAIN:-shop.localhost}}`) && X",
+        "traefik.http.services.c.loadbalancer.server.port": "8088",
+    }
+}
+
+
+@pytest.mark.parametrize(
+    ("env", "port", "address"),
+    [
+        ({}, 80, "http://charts.shop.localhost"),
+        ({"DOOR": "8081", "DOMAIN": "b.localhost"}, 8081, "http://charts.b.localhost:8081"),
+        ({"C_HOST": "charts.example"}, 80, "http://charts.example"),
+        ({"CHARTS_URL": "https://own.example"}, 80, "https://own.example"),
+    ],
+)
+def test_a_page_without_a_port_has_its_name_at_the_ingress(
+    env: dict[str, str], port: int, address: str
+) -> None:
+    known = {"charts": _service(tool=TOOL, web_page={"public_url": "CHARTS_URL"}), "door": INGRESS}
+    services = {"charts": BY_NAME, "door": {"ports": ["127.0.0.1:${DOOR:-80}:80"]}}
+    page = web_addresses(_context(services, env=env), known)["charts"]
+    assert (page.port, page.public_url, page.by_ingress) == (port, address, True)
+    assert not page.open_to_others
+
+    # With a port of its own, the page stays there, and no ingress means no address.
+    here = {**services, "charts": {**BY_NAME, "ports": ["7:8088"]}}
+    page = web_addresses(_context(here), known)["charts"]
+    assert (page.port, page.public_url, page.by_ingress) == (7, None, False)
+    assert web_addresses(_context({"charts": BY_NAME}), known) == {}
+
+
+def test_the_public_url_setting_follows_the_ingress_only_where_nothing_else_leads(
+    tmp_path: Path,
+) -> None:
+    services = [
+        _service("charts", tool=TOOL, web_page={"public_url": "CHARTS_URL"}),
+        _service("open", tool=TOOL, web_page={"public_url": "OPEN_URL"}),
+        INGRESS,
+    ]
+    stack = dump_yaml(
+        {
+            "services": {
+                "charts": BY_NAME,
+                "open": {**BY_NAME, "ports": ["7:8088"]},
+                "door": {"ports": ["${DOOR:-80}:80"]},
+            }
+        }
+    )
+
+    def settings(env: dict[str, str], proxy_only: bool = True) -> dict[str, str]:
+        return public_url_settings(stack, services, env, tmp_path, proxy_only=proxy_only)
+
+    assert settings({}) == {"CHARTS_URL": "http://charts.shop.localhost"}
+    assert settings({}, proxy_only=False) == {}
+    assert settings({"CHARTS_URL": "https://own.example"}) == {}
+    # A setting of this computer alone counts too.
+    (tmp_path / "overrides").mkdir()
+    (tmp_path / "overrides" / ".env").write_text("DOOR=8081\n")
+    assert settings({}) == {"CHARTS_URL": "http://charts.shop.localhost:8081"}

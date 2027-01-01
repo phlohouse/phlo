@@ -19,7 +19,7 @@ compose:
   entrypoint: ["/bin/bash"]
   command: ["-c", "exec java /opt/phlo-openmetadata/SecureAdmin.java"]
   environment:
-    OPENMETADATA_URL: http://openmetadata:${OPENMETADATA_PORT:-8585}/api/v1
+    OPENMETADATA_URL: http://openmetadata:8585/api/v1
     OPENMETADATA_USERNAME: ${OPENMETADATA_USERNAME:-admin}
   volumes:
     - ./openmetadata:/opt/phlo-openmetadata:ro

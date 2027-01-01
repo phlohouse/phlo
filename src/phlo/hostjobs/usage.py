@@ -81,6 +81,7 @@ class ServicePage(BaseModel):
     password: str | None
     inside: bool
     own: bool
+    by_ingress: bool = False
 
 
 class ServiceUsage(BaseModel):

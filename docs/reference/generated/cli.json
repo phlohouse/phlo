@@ -15946,6 +15946,70 @@
           "type": "text"
         },
         {
+          "default": null,
+          "envvar": null,
+          "help": "Shift every service's default host port by this offset and record ports.offset in phlo.yaml.",
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "port_offset",
+          "nargs": 1,
+          "options": [
+            "--port-offset"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Automatically pick free host ports for colliding services and record ports.auto in phlo.yaml.",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "auto_ports",
+          "nargs": 1,
+          "options": [
+            "--auto-ports"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "When an ingress proxy is enabled, omit direct host ports for proxied web UI pages (data services keep their ports).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "proxy_only",
+          "nargs": 1,
+          "options": [
+            "--proxy-only"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "help": "Serve containerized web pages via the shared host proxy (<service>.<project>.phlo.localhost).",
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "shared_names",
+          "nargs": 1,
+          "options": [
+            "--shared-names"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "help": "Return a structured result.",

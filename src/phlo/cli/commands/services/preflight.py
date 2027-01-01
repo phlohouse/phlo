@@ -21,7 +21,7 @@ import httpx
 import yaml
 
 from phlo.cli import show
-from phlo.cli.commands.services.common import load_compose_service_names, load_compose_services
+from phlo.cli.commands.services.common import load_compose_service_names
 from phlo.cli.commands.services.utils import ensure_phlo_dir
 from phlo.cli.contract import PhloCommand
 from phlo.cli.infrastructure.command import run_command
@@ -539,11 +539,42 @@ def published_observatory_urls(services: dict) -> tuple[list[str], list[str]]:
     urls: list[str] = []
     exposed: list[str] = []
     for service, port in (("phlo-api", 4000), ("observatory", 3000)):
-        url, loopback = published_service_url(services, service, port)
+        url, loopback = _ingress_url(services, service, port) or published_service_url(
+            services, service, port
+        )
         urls.append(url)
         if not loopback:
             exposed.append(service)
     return urls, exposed
+
+
+def _ingress_url(services: dict, service: str, port: int) -> tuple[str, bool] | None:
+    """The same for a port that only the project's ingress serves (``ports.proxy_only``)."""
+    if _published_bindings(services, service, port):
+        return None
+    from phlo.connect.context import ConnectContext
+    from phlo.connect.ingress import only_address, published_ingress
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    known = ServiceDiscovery().discover()
+    context = ConnectContext(project_root=Path.cwd(), services=services)
+    address = only_address(context, known, service, port)
+    ingress = published_ingress(context, known)
+    return (address, ingress.loopback_only) if address and ingress else None
+
+
+class _ThisComputer(httpx.HTTPTransport):
+    """Connects to this computer, whatever the name in the address is.
+
+    The ingress answers by name, and not every system finds names that end in
+    ``.localhost``. The request may carry a token, so it goes nowhere else either.
+    """
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        """Send it to the same port of this computer, with the name in its Host header."""
+        if request.url.host not in {"127.0.0.1", "::1"}:
+            request.url = request.url.copy_with(host="127.0.0.1")
+        return super().handle_request(request)
 
 
 def published_service_url(services: dict, service: str, port: int) -> tuple[str, bool]:
@@ -730,7 +761,9 @@ def wait_for_dashboard(
         else {}
     )
     method = "development" if development else "local-sign-in" if local else "bearer"
-    with httpx.Client(timeout=_ATTEMPT_TIMEOUT, trust_env=False, headers=headers) as client:
+    with httpx.Client(
+        timeout=_ATTEMPT_TIMEOUT, trust_env=False, headers=headers, transport=_ThisComputer()
+    ) as client:
         while monotonic() < deadline:
             try:
                 if local:
@@ -821,10 +854,14 @@ def _only_here(phlo_dir: Path) -> bool:
     """Whether only this machine can open the web app. As a process it listens nowhere else."""
     if runs_without_containers(phlo_dir.parent):
         return True
-    web_app = load_compose_services(phlo_dir / "docker-compose.yml").get("observatory") or {}
-    return all(
-        str(port).startswith(("127.0.0.1:", "localhost:")) for port in web_app.get("ports") or []
+    from phlo.connect.context import load_context
+    from phlo.connect.web_pages import web_addresses
+    from phlo.plugins.discovery.services import ServiceDiscovery
+
+    page = web_addresses(load_context(phlo_dir.parent), ServiceDiscovery().discover()).get(
+        "observatory"
     )
+    return page is None or not page.open_to_others
 
 
 def _has_generated_preview(phlo_dir: Path) -> bool:

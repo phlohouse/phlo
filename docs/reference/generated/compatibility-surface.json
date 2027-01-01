@@ -11481,6 +11481,66 @@
           "type": "text"
         },
         {
+          "default": null,
+          "envvar": null,
+          "is_flag": false,
+          "kind": "option",
+          "multiple": false,
+          "name": "port_offset",
+          "nargs": 1,
+          "options": [
+            "--port-offset"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "integer range"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "auto_ports",
+          "nargs": 1,
+          "options": [
+            "--auto-ports"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "proxy_only",
+          "nargs": 1,
+          "options": [
+            "--proxy-only"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
+          "default": false,
+          "envvar": null,
+          "is_flag": true,
+          "kind": "option",
+          "multiple": false,
+          "name": "shared_names",
+          "nargs": 1,
+          "options": [
+            "--shared-names"
+          ],
+          "required": false,
+          "secondary_options": [],
+          "type": "boolean"
+        },
+        {
           "default": false,
           "envvar": null,
           "is_flag": true,

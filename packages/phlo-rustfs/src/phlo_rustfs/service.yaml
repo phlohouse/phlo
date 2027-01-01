@@ -51,6 +51,15 @@ compose:
   labels:
     # A restore of one table reads it from here (phlo.backup.capabilities).
     phlo.backup.tables: "true"
+    traefik.enable: "true"
+    traefik.http.routers.rustfs.rule: "Host(`rustfs.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.rustfs.entrypoints: "web"
+    traefik.http.routers.rustfs.service: "rustfs"
+    traefik.http.routers.rustfs-api.rule: "Host(`rustfs-api.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.rustfs-api.entrypoints: "web"
+    traefik.http.routers.rustfs-api.service: "rustfs-api"
+    traefik.http.services.rustfs.loadbalancer.server.port: "9001"
+    traefik.http.services.rustfs-api.loadbalancer.server.port: "9000"
   environment:
     RUSTFS_VOLUMES: /data
     RUSTFS_ADDRESS: "0.0.0.0:9000"

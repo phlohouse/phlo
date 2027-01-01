@@ -17,6 +17,7 @@ tool:
 
 web_page:
   inside: true
+  browser_only: true
 
 image: sosedoff/pgweb:0.17.0@sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b
 
@@ -63,6 +64,10 @@ compose:
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
+    traefik.enable: "true"
+    traefik.http.routers.pgweb.rule: "Host(`pgweb.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.pgweb.entrypoints: "web"
+    traefik.http.services.pgweb.loadbalancer.server.port: "8081"
   environment:
     PGWEB_READ_ONLY: ${PGWEB_READ_ONLY:-false}
   ports:

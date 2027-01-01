@@ -42,11 +42,16 @@ compose:
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
+    traefik.enable: "true"
+    traefik.http.routers.openmetadata.rule: "Host(`openmetadata.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.openmetadata.entrypoints: "web"
+    traefik.http.services.openmetadata.loadbalancer.server.port: "8585"
   ports:
     - "${OPENMETADATA_PORT:-8585}:8585"
   environment:
     OPENMETADATA_CLUSTER_NAME: ${OPENMETADATA_CLUSTER_NAME:-openmetadata}
-    SERVER_PORT: ${OPENMETADATA_PORT:-8585}
+    # The port inside the container. OPENMETADATA_PORT is only the one on this computer.
+    SERVER_PORT: "8585"
     SERVER_ADMIN_PORT: ${OPENMETADATA_ADMIN_PORT:-8586}
     LOG_LEVEL: ${OPENMETADATA_LOG_LEVEL:-INFO}
     OPENMETADATA_HEAP_OPTS: ${OPENMETADATA_HEAP_OPTS:--Xmx384m -Xms384m}

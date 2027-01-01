@@ -851,7 +851,7 @@ def _collect_port_mappings() -> list[PortMapping]:
                 service_routes=service_routes,
             )
         )
-    return mappings
+    return ports_module.behind_proxy(mappings, services)
 
 
 def check_ports(*, verbose: bool = False) -> list[DiagnosticResult]:
@@ -871,7 +871,8 @@ def check_ports(*, verbose: bool = False) -> list[DiagnosticResult]:
         ]
     by_port: dict[int, list[PortMapping]] = defaultdict(list)
     for mapping in mappings:
-        if mapping.status != "Running":
+        # Every page behind the ingress has the ingress's port.
+        if mapping.status != "Running" or mapping.source == "proxy":
             continue
         by_port[mapping.host_port].append(mapping)
     conflicts = {port: items for port, items in by_port.items() if len(items) > 1}
