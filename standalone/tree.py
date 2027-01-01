@@ -268,6 +268,10 @@ def main(project: Path, target: Target, out: Path) -> None:
     activation(project, out / "activate")
     scripts = console_scripts(out / "site")
     drop(out / "site", UNUSED)
+    # The released phlo-monitor has its screen for every system.
+    for path in (out / "site/phlo_monitor/bin").glob("*"):
+        if path.name != "-".join(target.engine):
+            shutil.rmtree(path)
     engines(project, target, out / "project")
     share(out / "site")
     strip(out)

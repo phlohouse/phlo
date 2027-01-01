@@ -183,7 +183,7 @@ jobs:
             echo "::notice::$tag is a draft. Delete it when you have looked at it."
             exit 0
           fi
-          gh release edit "$tag" --draft=false
+          gh release edit "$tag" --draft=false --latest=false
       - name: Try what people download
         if: inputs.publish
         env:
