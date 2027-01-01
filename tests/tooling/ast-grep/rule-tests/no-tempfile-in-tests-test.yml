@@ -1,0 +1,13 @@
+id: no-tempfile-in-tests
+valid:
+  - import pytest
+  - from pathlib import Path
+  - import tempfile_utils
+  - from tempfile_utils import helper
+  - monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+invalid:
+  - import tempfile
+  - import tempfile as tf
+  - import os, tempfile
+  - from tempfile import NamedTemporaryFile
+  - from tempfile import *

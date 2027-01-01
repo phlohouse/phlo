@@ -1,0 +1,19 @@
+id: no-global-time-patch
+valid:
+  - monkeypatch.setattr(course_browser, "time", fake)
+  - monkeypatch.setattr("phlo.security.oidc_identity.time", clock)
+  - monkeypatch.setattr("nottime.sleep", fake)
+  - monkeypatch.setattr(hooks.time, "tzname", fake)
+  - monkeypatch.setattr(clock, "monotonic", fake)
+  - setattr(time, "sleep", fake)
+invalid:
+  - monkeypatch.setattr(start_module.time, "monotonic", fake)
+  - monkeypatch.setattr(hooks.time, "sleep", fake)
+  - monkeypatch.setattr(registry_client.time, "time", fake)
+  - monkeypatch.setattr(time, "sleep", fake)
+  - monkeypatch.setattr("phlo_dagster.cli_backfill.time.sleep", fake)
+  - monkeypatch.setattr("phlo_dagster.cli_run.time.monotonic", fake)
+  - monkeypatch.setattr("time.sleep", fake)
+  - monkeypatch.setattr("time.monotonic", fake)
+  - monkeypatch.setattr("time.time", fake)
+  - monkeypatch.setattr(hooks.time, "sleep", fake, raising=False)

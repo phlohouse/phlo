@@ -1,0 +1,26 @@
+id: no-tempfile-in-tests
+language: Python
+severity: error
+files:
+  - tests/test_*.py
+  - tests/**/test_*.py
+  - packages/*/tests/test_*.py
+  - packages/*/tests/**/test_*.py
+ignores:
+  - packages/phlo-api/tests/test_v1_notebooks_api.py
+  - packages/phlo-openmetadata/tests/test_dbt_sync.py
+  - packages/phlo-trino/tests/test_integration_trino.py
+  - tests/integration/acceptance_1035.py
+message: Tests must use pytest's tmp_path fixture instead of tempfile.
+note: Pre-existing tempfile imports stay on the ignore list until those suites move to tmp_path.
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^tempfile$
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^tempfile$

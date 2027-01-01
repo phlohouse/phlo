@@ -1,0 +1,4 @@
+ruleDirs:
+  - tests/tooling/ast-grep/rules
+testConfigs:
+  - testDir: tests/tooling/ast-grep/rule-tests

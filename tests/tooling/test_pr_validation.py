@@ -339,6 +339,7 @@ def test_independent_jobs_preserve_named_checks_and_single_setup():
         "Run remaining file hooks",
         "Audit workflow hardening",
         "Lint with ruff",
+        "Lint with ast-grep",
         "Type check with ty",
     } <= quality_names
     # This job runs on every pull request, also one that only changes documentation.
