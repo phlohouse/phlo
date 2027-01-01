@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from phlo.capabilities.specs import PartitionSpec
 
-from phlo_airflow import naming, wap, wap_schedules
+from phlo_airflow import alerting, naming, wap, wap_schedules
 
 TICK = datetime(2026, 12, 17, 2, tzinfo=UTC)
 RUNS = [("phlo_orders", ["orders"], False), ("phlo_events", ["events"], True)]
@@ -623,8 +623,9 @@ def test_finish_settles_a_prepared_request_whose_start_died_before_its_run(monke
     assert recorded == [("request-7", [], False)]
 
 
-def test_a_batch_overtaken_while_it_prepared_starts_no_runs(monkeypatch, tmp_path):
-    """Its container was paused meanwhile, and another launch of its assets started."""
+@pytest.fixture
+def overtaking(monkeypatch, tmp_path):
+    """Batches whose container is paused while they prepare, ``times`` times in all."""
     import os
 
     from phlo.orchestrators.wap import serial
@@ -632,17 +633,83 @@ def test_a_batch_overtaken_while_it_prepared_starts_no_runs(monkeypatch, tmp_pat
 
     monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
     other = serial.WapLaunchQueue(tmp_path)
-    started: list[str] = []
+    remembered: list = []
+    monkeypatch.setattr(alerting, "remember_watch_change", lambda *seen: remembered.append(seen))
+    state = SimpleNamespace(times=1, prepared=[], remembered=remembered, evidence=other.evidence)
 
     def start_batch(assets, **kwargs):
         logical = kwargs["logical_run_id"]
-        os.utime(other._path(logical), (0, 0))
-        assert other.start(other.enqueue("manual-1", assets, joinable=False, held=True)) == []
+        state.prepared.append(logical)
+        if len(state.prepared) <= state.times:
+            os.utime(other._path(logical), (0, 0))
+            manual = f"manual-{len(state.prepared)}"
+            assert other.start(other.enqueue(manual, assets, joinable=False, held=True)) == []
+            other.dequeue(manual)
         assert write_wap_report(logical, status="launched")
-        started.append(logical)
+        return wap.WapBatch(
+            launch=SimpleNamespace(branch="pipeline-run-x", tags={}),
+            batch_id=f"batch-{logical}",
+            extra_tags={},
+        )
 
     monkeypatch.setattr(wap, "start_batch", start_batch)
-    with pytest.raises(serial.StartOvertaken):
-        wap_schedules.start_batch("cron", "phlo_wap_cron_x", RUNS, PARTITIONS, **_context())
-    assert other.evidence.read_report(started[0])["status"] == "failed"
-    assert [queued.logical_run_id for queued in other.queued()] == ["manual-1"]
+    return state
+
+
+@pytest.mark.parametrize("kind", ["cron", "watch"])
+def test_an_overtaken_batch_goes_back_in_line_and_launches(overtaking, kind):
+    """Its container was paused meanwhile, and another launch of its assets started."""
+    result = wap_schedules.start_batch(
+        kind, "x", RUNS, PARTITIONS, watched_asset="orders", **_context(source_changed="v2")
+    )
+    overtaken, launched = overtaking.prepared
+    assert overtaking.evidence.read_report(overtaken)["status"] == "failed"
+    assert result["logical_run_id"] == launched != overtaken
+    assert len(overtaking.remembered) == 1
+
+
+def test_a_watched_change_that_no_launch_covered_is_launched_on_the_next_look(overtaking):
+    """Its task died after the launch was overtaken, so only the report says what happened."""
+    with pytest.MonkeyPatch.context() as patch:
+        # The task ends here: it never gets to another attempt.
+        patch.setattr(wap_schedules, "LAUNCH_ATTEMPTS", 1)
+        with pytest.raises(RuntimeError, match="Nothing ran"):
+            _look()
+    assert overtaking.remembered == []
+
+    result = _look()
+
+    assert result["logical_run_id"] == overtaking.prepared[-1] != overtaking.prepared[0]
+    assert overtaking.remembered == [("orders", "v2")]
+
+
+def _look():
+    return wap_schedules.start_batch(
+        "watch", "x", RUNS, PARTITIONS, watched_asset="orders", **_context(source_changed="v2")
+    )
+
+
+def test_a_change_whose_launch_is_still_prepared_is_not_remembered(overtaking):
+    from airflow.sdk.exceptions import AirflowSkipException
+    from phlo.orchestrators.wap.launch import write_wap_report
+
+    overtaking.times = 0
+    first = wap_schedules.logical_run_id("watch", "x", "v2")
+    assert write_wap_report(first, status="branch_created")
+    with pytest.raises(AirflowSkipException, match="being prepared"):
+        _look()
+    assert overtaking.remembered == []
+    # Ten minutes later promotion settles it: its task died before its runs.
+    assert write_wap_report(first, status="launch_rejected", failure_reason="launch_abandoned")
+    assert _look()["logical_run_id"] != first
+    assert overtaking.remembered == [("orders", "v2")]
+
+
+def test_a_batch_that_is_overtaken_every_time_fails_in_the_end(overtaking):
+    from phlo.orchestrators.wap.serial import StartOvertaken
+
+    overtaking.times = 99
+    with pytest.raises(StartOvertaken):
+        _look()
+    assert len(set(overtaking.prepared)) == wap_schedules.LAUNCH_ATTEMPTS
+    assert overtaking.remembered == []

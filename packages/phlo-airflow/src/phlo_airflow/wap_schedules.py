@@ -57,6 +57,34 @@ def logical_run_id(kind: str, name: str, occurrence: str) -> str:
     return f"airflow-{digest}"
 
 
+# How often one trigger is launched when nothing of the launch before it ran.
+LAUNCH_ATTEMPTS = 5
+
+
+def _latest_attempt(kind: str, name: str, occurrence: str) -> tuple[str, dict[str, Any] | None]:
+    """The launch of a trigger that counts now, and its report when it has one.
+
+    A launch that ended before any of its runs started built nothing, so the
+    trigger goes on to another, with a report and staging branch of its own.
+    """
+    from phlo.orchestrators.wap.launch import _evidence
+
+    evidence = _evidence()
+    logical = logical_run_id(kind, name, occurrence)
+    report = evidence.read_report(logical)
+    for attempt in range(2, LAUNCH_ATTEMPTS + 1):
+        if report is None or report.get("failure_reason") not in _NOTHING_RAN:
+            break
+        logical = logical_run_id(kind, name, f"{occurrence}#{attempt}")
+        report = evidence.read_report(logical)
+    return logical, report
+
+
+# Why a launch ended, when that was before its runs: it was overtaken while it
+# prepared, or its task died then.
+_NOTHING_RAN = frozenset({"launch_rejected", "launch_abandoned"})
+
+
 def _occurrence(kind: str, context: Mapping[str, Any]) -> str:
     if kind == "watch":
         change = context["ti"].xcom_pull(task_ids="source_changed")
@@ -81,19 +109,26 @@ def start_batch(
     waits until earlier runs of its assets have settled (see
     ``phlo.orchestrators.wap.serial``) and prepares its launch after them.
     A watched source's change is recorded only once its launch is prepared,
-    so a change whose launch failed is seen again on the next poll.
+    so a change whose launch failed is seen again on the next poll. A batch that
+    another launch of its assets overtook while it prepared goes back in line.
     """
     from airflow.sdk.exceptions import AirflowSkipException
-    from phlo.orchestrators.wap.launch import _evidence
-    from phlo.orchestrators.wap.serial import holding_place, project_launch_queue
+    from phlo.orchestrators.wap.serial import (
+        StartOvertaken,
+        holding_place,
+        project_launch_queue,
+    )
 
     from phlo_airflow import wap
     from phlo_airflow.runtime import scheduled_partition_key
 
     occurrence = _occurrence(kind, context)
-    logical = logical_run_id(kind, name, occurrence)
-    existing = _evidence().read_report(logical)
+    logical, existing = _latest_attempt(kind, name, occurrence)
     if existing:
+        if existing.get("status") == "branch_created":
+            # Its task died, or still prepares it. If nothing comes of it, the
+            # change is launched again once its report says so.
+            raise AirflowSkipException(f"{logical} is being prepared.")
         _remember(watched_asset, occurrence)
         raise AirflowSkipException(
             f"{logical} was already launched ({existing.get('status') or 'unknown'})."
@@ -111,32 +146,41 @@ def start_batch(
         if partitioned
     }
     queue = project_launch_queue()
-    queued = queue.enqueue(
-        logical,
-        assets,
-        build=json.dumps(partition_keys, sort_keys=True) if partition_keys else None,
-        # This task launches it: if the task dies, the launch leaves the line.
-        held=True,
-    )
-    if queued.logical_run_id != logical:
-        # The waiting launch may still fail or read the source before this
-        # change: it is seen again until a launch that covers it is prepared.
-        raise AirflowSkipException(
-            f"{queued.logical_run_id} is already waiting to build the same assets; "
-            "this trigger joins it."
+    while True:
+        queued = queue.enqueue(
+            logical,
+            assets,
+            build=json.dumps(partition_keys, sort_keys=True) if partition_keys else None,
+            # This task launches it: if the task dies, the launch leaves the line.
+            held=True,
         )
-    try:
-        with holding_place(queue, logical):
-            _wait_for_earlier_runs(queue, queued, RUN_TIMEOUT_SECONDS * len(runs))
-            batch = wap.start_batch(
-                assets,
-                logical_run_id=logical,
-                tags=tags,
-                run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+        if queued.logical_run_id != logical:
+            # The waiting launch may still fail or read the source before this
+            # change: it is seen again until a launch that covers it is prepared.
+            raise AirflowSkipException(
+                f"{queued.logical_run_id} is already waiting to build the same assets; "
+                "this trigger joins it."
             )
-            queue.confirm_start(logical)
-    finally:
-        queue.dequeue(logical)
+        try:
+            with holding_place(queue, logical):
+                _wait_for_earlier_runs(queue, queued, RUN_TIMEOUT_SECONDS * len(runs))
+                batch = wap.start_batch(
+                    assets,
+                    logical_run_id=logical,
+                    tags=tags,
+                    run_timeout=RUN_TIMEOUT_SECONDS * len(runs),
+                )
+                queue.confirm_start(logical)
+            break
+        except StartOvertaken:
+            queue.dequeue(logical)
+            overtaken = logical
+            logical, existing = _latest_attempt(kind, name, occurrence)
+            if existing or logical == overtaken:
+                raise
+            logger.warning("airflow_wap_batch_overtaken", logical_run_id=overtaken, next=logical)
+        finally:
+            queue.dequeue(logical)
     _remember(watched_asset, occurrence)
     confs: dict[str, Any] = {}
     run_ids: dict[str, str] = {}
