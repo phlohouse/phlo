@@ -61,7 +61,9 @@ reconciliation was red on 21 of 21 runs.
 4. **Resume, never rebuild silently.** Every publish step first reads what is
    already public. A file or tag that exists with the tested digest is skipped.
    One that exists with different bytes stops the release before anything else
-   is uploaded. PyPI read-after-write is retried. "Re-run failed jobs" therefore
+   is uploaded. The exception is the image tag of a package with a version of its
+   own, such as `phlo-dbos`: when that version didn't change, the tag stays at the
+   image of the earlier release, whose signature is checked. PyPI read-after-write is retried. "Re-run failed jobs" therefore
    completes a partial release forward from the same artifacts. To apply a
    workflow fix, merge the fix and dispatch the workflow with the release commit
    SHA. That rebuilds, so it can only finish a release whose public parts match

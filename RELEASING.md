@@ -48,9 +48,11 @@ continues only for the exact merge commit of that PR. Then it:
 5. attests build provenance for all the distributions, and uploads the rest of
    them to PyPI through trusted publishing;
 6. tags each tested image digest with the version, then signs and verifies it
-   with keyless cosign;
+   with keyless cosign. An image whose package has a version of its own, such as
+   `phlo-dbos`, gets that version too, because the package's service files name it;
 7. publishes the GitHub release with the changelog section, `bom.json` and the
-   distributions;
+   distributions. If the section is too long for GitHub, the release holds its
+   first part and a link to the rest;
 8. opens or updates the "ci: release arm64 smoke is failing" issue if arm64 was
    red, and closes it once a release's arm64 smoke is green again.
 
@@ -69,7 +71,9 @@ those commands and update "Use the last release" in
 
 Every publish step first reads what is already public. A file or tag that
 exists with the tested digest is skipped. One that exists with different bytes
-stops the release before anything else is uploaded.
+stops the release before anything else is uploaded. Only the image tag of a
+package whose own version didn't change stays at the image of the earlier release,
+if that release signed it.
 
 - **The smoke or an infrastructure step failed.** Fix the cause in a normal PR.
   The next ReleaseX PR carries the fix. Nothing was published.
@@ -170,12 +174,13 @@ For a package that is new to PyPI:
    creates the project.
 
 PyPI lets one person hold three pending publishers at a time, also inside a PyPI
-organisation. A place frees up when the project's first upload goes through. So a
-release with more than three new packages goes in rounds: register three, let the
-release upload them, register the next three, then re-run the failed jobs of that
-**Release** run. Packages that aren't registered yet fail in their own job, and
-the other packages wait until every one has uploaded. A pending publisher
-doesn't reserve the project's name.
+organisation. A place frees up when the project's first upload goes through. So
+when a release has more than three new packages, create their projects before the
+release: upload an empty `0.0.0` of each from a small repository of its own, three
+at a time. Then add the publisher above to each project, remove the small
+repository's and yank `0.0.0`. The release looks only for its own versions, so the
+yanked one doesn't trouble it. A pending publisher doesn't reserve the project's
+name; an uploaded version does.
 
 The separate environments are needed because PyPI keeps one pending publisher
 per owner, repository, workflow and environment. A second one with the same
