@@ -212,6 +212,33 @@ long-lived token credentials. ReleaseX prepares version PRs but cannot publish.
 
 ## Verify a published release
 
+A green CI run or a GitHub release page does not show that a release is complete. Check
+each of these, and report them separately:
+
+1. **The run.** Find the Release run for the tag's commit, and check that its amd64
+   smoke and its publish job passed:
+
+   ```bash
+   gh run list --repo phlohouse/phlo --workflow release-promotion.yml --commit <sha>
+   ```
+
+2. **The evidence.** Check the run's `smoke-evidence-*` artifact against the release's
+   `bom.json`. The run keeps it for 14 days, so an older release no longer has it:
+
+   ```bash
+   uv run --locked python scripts/validate_release_evidence.py --bundle <evidence.json> --candidate-bom bom.json
+   ```
+
+3. **The files.** Compare the file names and SHA-256 values on PyPI, and the digests of
+   the images, with `bom.json`. Then check their signatures as below.
+4. **The install.** Install the exact version in an empty environment outside the
+   checkout and run `phlo --version`.
+
+Take the expected packages from the release's own `bom.json`, not from your checkout.
+"Published" does not mean ready for production: `bom.json` says which of the two the
+release was [qualified](#qualification-scope) for. If you could not reach something,
+report it as not verified rather than failed.
+
 Images are signed with this exact certificate identity:
 
 ```text
