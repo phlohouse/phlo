@@ -54,6 +54,10 @@ jobs:
           python3 scripts/check_adr_index.py
           python3 scripts/check_vocabulary.py
 
+      # Java comes with the runner image.
+      - name: Check the TLA+ specs
+        run: make check-specs
+
       - name: Lint workflows with actionlint
         run: make actionlint
 

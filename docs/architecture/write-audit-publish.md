@@ -46,6 +46,8 @@ Views a run builds read the run's own query catalogue (`iceberg_pipeline-run-<id
 
 Publication records its intent before it touches the catalogue. If the process dies between that record and its acknowledgement, for example when the code server or the catalogue is killed, the next sensor tick settles the outcome from the catalogue instead of waiting for a person. The target at the pinned source hash, or at the publication commit of it, proves the conditional assignment landed, so the run is recorded as published without assigning again. The target still at its pinned hash, with the audit branch unchanged, proves it did not land, so the sensor repeats the same conditional assignment; if an earlier, delayed attempt lands first, the repeat is refused and the target at the source hash is recorded as published. A target anywhere else may belong to another writer, so the run is held with `merge_outcome_unknown` until a person says what the history shows with `phlo wap settle`. The nightly [crash recovery test](../reference/crash-recovery.md) kills services at this point.
 
+The rules for checks, approval, publication and cleanup are also written as a TLA+ spec, [`WapLifecycle.tla`](formal/WapLifecycle.tla). `make check-specs` tries every order of their steps for one run, including lost answers, other writers and late changes, and CI runs it. It checks the rules, not the Python, so change the spec when you change promotion.
+
 ## Evidence and first runs
 
 If reconciling a published run's evidence keeps failing (a store that stays unreachable), the run settles after five promotion ticks with its evidence recorded as incomplete, rather than holding `--wait` and later runs of its assets in the queue indefinitely.

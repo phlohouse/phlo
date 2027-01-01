@@ -311,6 +311,10 @@ prek-files:
 prek-validate:
 	uvx --from prek==$(PREK_VERSION) prek validate-config
 
+.PHONY: check-specs
+check-specs:
+	python3 scripts/check_specs.py
+
 zizmor:
 	uvx --from zizmor==1.31.0 zizmor --no-online-audits --no-progress --min-severity low .github/workflows
 
