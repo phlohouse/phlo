@@ -76,7 +76,7 @@ jobs:
           test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
           go vet ./...
           go test ./...
-          shellcheck install *.sh
+          shellcheck install ./*.sh
       - name: Make the project that it packs
         env:
           COMMIT: git+https://github.com/${{ github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
