@@ -47,13 +47,17 @@ def _hand_over(args: Sequence[str]) -> None:
         return
     phlo = _phlo_of(root)
     if phlo is None:
-        if not args or _ASKS_ONLY.intersection(args) or "_PHLO_COMPLETE" in os.environ:
+        if _only_asks(args) or "_PHLO_COMPLETE" in os.environ:
             return
         _install(root)
         phlo = _phlo_of(root)
     if phlo is None:
         _stop("uv put no phlo in this project's .venv. Try the same command with `uv run phlo`.")
     _become(phlo, args)
+
+
+def _only_asks(args: Sequence[str]) -> bool:
+    return not args or _command(args) == "help" or not _ASKS_ONLY.isdisjoint(args)
 
 
 def _command(args: Sequence[str]) -> str | None:

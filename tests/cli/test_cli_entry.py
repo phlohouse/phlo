@@ -44,7 +44,12 @@ def project(tmp_path: Path) -> Path:
 
 
 def _run(
-    tmp_path: Path, cwd: Path, *args: str, tool: bool = True, uv: str | None = None
+    tmp_path: Path,
+    cwd: Path,
+    *args: str,
+    tool: bool = True,
+    uv: str | None = None,
+    **more_env: str,
 ) -> subprocess.CompletedProcess[str]:
     """Run the entry point with a stand-in for the installed phlo, which prints ITSELF."""
     prefix = tmp_path / "tool"
@@ -66,6 +71,7 @@ def _run(
         f"runpy.run_path({str(ENTRY)!r})['main']()\n"
     )
     env = {"PATH": f"{programs}{os.pathsep}/usr/bin{os.pathsep}/bin", "VIRTUAL_ENV": "/elsewhere"}
+    env.update(more_env)
     return subprocess.run(
         [sys.executable, "-c", code, *args],
         cwd=cwd,
@@ -139,13 +145,20 @@ def test_a_python_that_is_gone_is_installed_again(tmp_path: Path, project: Path)
     assert "could not install this project's packages" in done.stderr
 
 
-@pytest.mark.parametrize("args", [(), ("--help",), ("run", "--help"), ("--version",)])
+@pytest.mark.parametrize(
+    "args", [(), ("--help",), ("run", "--help"), ("help", "run"), ("--version",)]
+)
 def test_help_does_not_install_anything(
     tmp_path: Path, project: Path, args: tuple[str, ...]
 ) -> None:
     done = _run(tmp_path, project, *args, uv="#!/bin/sh\nexit 3\n")
     assert done.stdout.startswith("ITSELF")
     assert done.stderr == ""
+
+
+def test_completion_does_not_install_anything(tmp_path: Path, project: Path) -> None:
+    done = _run(tmp_path, project, "st", uv="#!/bin/sh\nexit 3\n", _PHLO_COMPLETE="zsh_complete")
+    assert (done.stdout, done.stderr) == ("ITSELF st\n", "")
 
 
 def test_without_uv_it_says_what_is_missing(tmp_path: Path, project: Path) -> None:
