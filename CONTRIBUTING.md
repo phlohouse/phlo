@@ -97,7 +97,7 @@ regresses, and passes for refactors that preserve it. The binding rules:
 - **Every test can fail.** No `assert x or not x`, no `exit_code in [0, 1]`,
   no assertions guarded by `if` on the value under test, no assertion-free
   calls. Pin the expected outcome per case. `make lint-ast-grep` rejects
-  `exit_code in [0, 1]`.
+  the first two.
 - **Mocks sit at real seams.** A fake stands in for an external system
   (HTTP, subprocess, database driver) while real code runs around it.
   Asserting on mock call arguments only restates implementation; prefer

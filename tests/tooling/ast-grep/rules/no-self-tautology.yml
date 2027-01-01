@@ -1,0 +1,17 @@
+id: no-self-tautology
+language: Python
+severity: error
+files:
+  - tests/**/*.py
+  - packages/*/tests/**/*.py
+message: This assertion holds whatever the value is. Assert the value that the test expects.
+rule:
+  any:
+    - pattern: $VALUE or not $VALUE
+    - pattern: not $VALUE or $VALUE
+  # The whole assertion, also in brackets or with a message, and not a part of a longer one.
+  inside:
+    kind: assert_statement
+    stopBy:
+      not:
+        kind: parenthesized_expression

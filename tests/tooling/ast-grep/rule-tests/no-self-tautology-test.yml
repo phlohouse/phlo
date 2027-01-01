@@ -1,0 +1,12 @@
+id: no-self-tautology
+valid:
+  - assert ready
+  - assert ready or not started
+  - assert ready and not ready
+  - assert (ready or not ready) == expected
+  - value = ready or not ready
+invalid:
+  - assert ready or not ready
+  - assert not ready or ready
+  - assert result.ok or not result.ok, "message"
+  - assert (names() or not names())
