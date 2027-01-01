@@ -16,7 +16,7 @@ from packaging.version import InvalidVersion, Version
 from phlo.plugins.project_install import release_versions
 from phlo.upgrade.engine import UpgradeError
 
-_SOURCES = "[tool.uv.sources]"
+_HEADER = re.compile(r"\s*\[+([^\[\]]+)\]+\s*(?:#.*)?$")
 _KEY = re.compile(r'\s*"?([A-Za-z0-9._-]+)"?\s*=')
 
 
@@ -45,12 +45,18 @@ def follow_releases(pyproject: str) -> str:
             extras = f"[{','.join(sorted(found.extras, key=need.find))}]" if found.extras else ""
             marker = f" ; {found.marker}" if found.marker else ""
             pyproject = pyproject.replace(need, f"{found.name}{extras}{marker}")
-    lines, inside = [], False
+    sources = settings.get("tool", {}).get("uv", {}).get("sources", {})
+    from_git = {
+        name
+        for name, source in sources.items()
+        if canonicalize_name(name) in first_party and isinstance(source, dict) and "git" in source
+    }
+    lines, table = [], ""
     for line in pyproject.splitlines(keepends=True):
-        if line.startswith("["):
-            inside = line.strip() == _SOURCES
-        key = _KEY.match(line) if inside else None
-        if key and canonicalize_name(key[1]) in first_party and re.search(r"\bgit\s*=", line):
+        if header := _HEADER.match(line):
+            table = re.sub(r"[\s\"']", "", header[1])
+        key = _KEY.match(line) if table == "tool.uv.sources" else None
+        if (key and key[1] in from_git) or table.removeprefix("tool.uv.sources.") in from_git:
             continue
         lines.append(line)
     return "".join(lines)
@@ -58,8 +64,12 @@ def follow_releases(pyproject: str) -> str:
 
 def check_released(before: bytes, after: bytes) -> None:
     """Refuse a release that is older than the code that the project runs now."""
+    first_party, _ = release_versions()
     ran = git_phlo(before)
-    if git_phlo(after) is not None:
+    if any(
+        package["name"] in first_party and "git" in package.get("source", {})
+        for package in tomllib.loads(after.decode()).get("package", [])
+    ):
         raise UpgradeError(
             "pyproject.toml still takes phlo from Git",
             hint="Take the git addresses of phlo's packages out of it, and run `uv sync`.",

@@ -153,13 +153,18 @@ def _newest(root: Path, uv: str, report: Report, *, released: bool = False) -> b
     return after
 
 
-def _use_plan(root: Path, token: str) -> None:
+def _use_plan(root: Path, token: str, *, released: bool) -> None:
     """Put the files of the plan into the project."""
     plan = planned_packages(root)
     if plan is None or plan["token"] != token:
         raise UpgradeError(
             "The project's packages changed, or someone looked again, after this was shown.",
             hint="Run `phlo upgrade plan` to see what an upgrade changes now.",
+        )
+    if released and not (root / _PLANNED / "pyproject.toml").is_file():
+        raise UpgradeError(
+            "this plan does not move the project to phlo's releases",
+            hint="Run `phlo upgrade plan --released`, and use the code that it ends with.",
         )
     for name in PROJECT_FILES:
         if (planned := root / _PLANNED / name).is_file():
@@ -176,7 +181,7 @@ def upgrade_packages(
     before = _locked(kept["uv.lock"])
     try:
         if token:
-            _use_plan(root, token)
+            _use_plan(root, token, released=released)
         else:
             _newest(root, uv, report, released=released)
     except (UpgradeError, KeyboardInterrupt):

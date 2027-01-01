@@ -11,6 +11,7 @@ import pytest
 
 from phlo.upgrade import packages
 from phlo.upgrade.engine import UpgradeError, subprocess_runner
+from phlo.upgrade.follow import follow_releases
 from phlo.upgrade.overview import overview
 from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packages
 
@@ -251,3 +252,19 @@ def test_it_does_not_move_to_a_release_that_is_not_newer(
     with pytest.raises(UpgradeError, match=says):
         plan_packages(computer.root, lambda _line: None, released=True)
     assert (computer.root / "pyproject.toml").read_text() == FROM_GIT
+
+
+def test_a_plan_without_released_does_not_move_to_the_releases(
+    computer: Computer, notes: dict[str, Any]
+) -> None:
+    plan = plan_packages(computer.root, lambda _line: None)
+    assert plan is not None
+    with pytest.raises(UpgradeError, match="does not move the project"):
+        upgrade_packages(computer.root, lambda _line: None, plan["token"], released=True)
+
+
+def test_it_takes_out_a_source_with_a_table_of_its_own() -> None:
+    kept = '[project]\nname = "shop"\n\n[tool.uv.sources.mine]\ngit = "https://x/mine"\n\n'
+    phlo = '[tool.uv.sources.phlo-postgres]\ngit = "https://x/phlo"\nrev = "aaaaaaa"\n\n'
+    last = "[tool.ruff]\nline-length = 100\n"
+    assert follow_releases(kept + phlo + last) == kept + last

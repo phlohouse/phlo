@@ -95,3 +95,17 @@ func TestSaysWhenTheProjectHasAnotherPhlo(t *testing.T) {
 		}
 	}
 }
+
+func TestKnowsWhenToUpgradeAProjectItself(t *testing.T) {
+	for args, want := range map[string]bool{
+		"upgrade plan --released":            true,
+		"--no-color upgrade plan --released": true,
+		"upgrade plan":                       false,
+		"query --released":                   false,
+		"--released":                         false,
+	} {
+		if got := followsReleases(strings.Fields(args)); got != want {
+			t.Errorf("%q: %v", args, got)
+		}
+	}
+}
