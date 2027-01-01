@@ -58,7 +58,7 @@ The following services are automatically routed when Traefik is enabled:
 
 ## Proxy-only mode & multiple lakehouses
 
-To omit direct host port bindings for proxied web UI pages (such as Observatory, Dagster, Grafana, Superset, and pgweb) while keeping data and API services (Trino, Nessie, MinIO, ClickHouse, PostgreSQL) reachable for host commands like `dbt` and `phlo connect`:
+To omit direct host port bindings for browser-only web UI pages (Observatory, Grafana, Prometheus, pgweb, and the ClickStack UI) while keeping every service called by host commands (Dagster, Airflow, Superset, OpenMetadata, Trino, Nessie, MinIO, ClickHouse, PostgreSQL) reachable directly:
 
 ```bash
 phlo services init --profile proxy --proxy-only

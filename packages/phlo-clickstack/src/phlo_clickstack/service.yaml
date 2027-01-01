@@ -20,6 +20,7 @@ tool:
 
 web_page:
   public_url: CLICKSTACK_PUBLIC_URL
+  browser_only: true
 
 image: docker.io/hyperdx/hyperdx-all-in-one:2.49.0@sha256:7a0bb90ed3051bf59f8d87bb0b717ad1b6b93f7584ff6ccb89e656de215d6946
 

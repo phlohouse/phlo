@@ -22,6 +22,7 @@ tool:
 web_page:
   public_url: PROMETHEUS_PUBLIC_URL
   inside: true
+  browser_only: true
 
 image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c}
 

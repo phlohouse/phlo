@@ -1629,6 +1629,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         project_name=str(config.get("name") or phlo_dir.parent.name),
         project_root=phlo_dir.parent,
         observer_enabled="phlo-observer" in enabled_names,
+        enabled_services=enabled_names,
         allocated_ports_out=allocated_ports,
     )
     existing_env_local = read_project_secrets(phlo_dir, as_written=True)
@@ -1745,8 +1746,12 @@ def write_stack(stack: PlannedStack, config: dict, phlo_dir: Path) -> None:
             show.detail(f"Updated: .phlo/{path.relative_to(phlo_dir).as_posix()}")
     report_replaced_local_edits(*replaced)
     _persist_stack_allocated_ports(phlo_dir.parent, stack.allocated_ports)
+    enabled_names, _ = get_enabled_disabled_service_names(config)
     record_project_ports(
-        phlo_dir.parent, collect_effective_host_ports(stack.services, stack.env_overrides)
+        phlo_dir.parent,
+        collect_effective_host_ports(
+            stack.services, stack.env_overrides, enabled_services=enabled_names
+        ),
     )
     _record_regenerated_files(phlo_dir, [".phlo/docker-compose.yml", *copied_files])
 

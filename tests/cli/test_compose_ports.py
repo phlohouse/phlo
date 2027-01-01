@@ -47,7 +47,9 @@ def _service(
     ports: list[str] | None = None,
     labels: dict[str, str] | None = None,
     web_page_port: int | None = None,
+    browser_only: bool = False,
     internal: bool = False,
+    profile: str | None = None,
     provides: dict[str, dict[str, str]] | None = None,
 ) -> ServiceDefinition:
     compose: dict[str, object] = {"image": f"example/{name}:latest"}
@@ -55,13 +57,18 @@ def _service(
         compose["ports"] = ports
     if labels:
         compose["labels"] = labels
-    web_page = WebPage(title=name.title(), port=web_page_port) if web_page_port else None
+    web_page = (
+        WebPage(title=name.title(), port=web_page_port, browser_only=browser_only)
+        if web_page_port
+        else None
+    )
     return ServiceDefinition(
         name=name,
         description=name,
         compose=compose,
         web_page=web_page,
         internal=internal,
+        profile=profile,
         provides=provides or {},
     )
 
@@ -255,6 +262,42 @@ def test_apply_port_defaults_rejects_port_overflow() -> None:
         apply_port_defaults(services, {}, port_offset=50000)
 
 
+def test_auto_ports_does_not_save_unused_profile_services(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project_root = tmp_path / "lake-minimal"
+    project_root.mkdir()
+    config_file = project_root / "phlo.yaml"
+    config_file.write_text(
+        "name: lake-minimal\nports:\n  auto: true\nservices:\n  enabled:\n    - pgweb\n",
+        encoding="utf-8",
+    )
+    services = [
+        _service("postgres", ports=["${POSTGRES_PORT:-10000}:5432"]),
+        _service("pgweb", ports=["${PGWEB_PORT:-8081}:8081"], profile="tools"),
+        _service("grafana", ports=["${GRAFANA_PORT:-3003}:3000"], profile="observability"),
+        _service("hasura", ports=["${HASURA_PORT:-8082}:8080"], profile="api"),
+        _service("loki", ports=["${LOKI_PORT:-3100}:3100"], profile="observability"),
+    ]
+    monkeypatch.setattr("phlo.plugins.compose.ports.is_host_port_available", lambda _port: True)
+    _apply_init_port_defaults(
+        services,
+        {},
+        read_project_document(project_root),
+        config_file=config_file,
+        profiles=(),
+        project_name="lake-minimal",
+        port_offset=None,
+        auto_ports=True,
+        shared_names=False,
+    )
+    saved_env = read_project_document(project_root).get("env") or {}
+    assert set(saved_env) == {"POSTGRES_PORT", "PGWEB_PORT"}
+    assert "GRAFANA_PORT" not in saved_env
+    assert "HASURA_PORT" not in saved_env
+    assert "LOKI_PORT" not in saved_env
+
+
 def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
     tmp_path: Path,
 ) -> None:
@@ -273,10 +316,22 @@ def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
             "dashboard",
             ports=["${GRAFANA_PORT:-3003}:3000"],
             web_page_port=3000,
+            browser_only=True,
             labels={
                 "traefik.enable": "true",
                 "traefik.http.routers.grafana.rule": "Host(`grafana.phlo.localhost`)",
                 "traefik.http.services.grafana.loadbalancer.server.port": "3000",
+            },
+        ),
+        _service(
+            "orchestrator",
+            ports=["${DAGSTER_PORT:-10006}:3000"],
+            web_page_port=3000,
+            browser_only=False,
+            labels={
+                "traefik.enable": "true",
+                "traefik.http.routers.dagster.rule": "Host(`dagster.phlo.localhost`)",
+                "traefik.http.services.dagster.loadbalancer.server.port": "3000",
             },
         ),
         _service(
@@ -297,6 +352,7 @@ def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
                 "${CLICKSTACK_HTTP_PORT:-18123}:8123",
             ],
             web_page_port=8080,
+            browser_only=True,
             labels={
                 "traefik.enable": "true",
                 "traefik.http.routers.clickstack.rule": "Host(`clickstack.phlo.localhost`)",
@@ -313,9 +369,13 @@ def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
         "127.0.0.1:${TRAEFIK_HTTP_PORT:-80}:80"
     ]
     assert "ports" not in rendered["services"]["dashboard"]
+    # Orchestrators and other host-called web tools keep direct host ports.
+    assert rendered["services"]["orchestrator"]["ports"] == [
+        "127.0.0.1:${DAGSTER_PORT:-10006}:3000"
+    ]
     # Internal data/query services keep direct host ports for host commands (dbt, phlo connect).
     assert rendered["services"]["query-engine"]["ports"] == ["127.0.0.1:${TRINO_PORT:-10005}:8080"]
-    # Services with both a web page and data endpoints only strip the web page port.
+    # Services with both a browser-only web page and data endpoints only strip the web page port.
     assert rendered["services"]["mixed-ui-and-data"]["ports"] == [
         "127.0.0.1:${CLICKSTACK_HTTP_PORT:-18123}:8123"
     ]
@@ -325,7 +385,20 @@ def test_compose_generator_proxy_only_strips_web_pages_and_keeps_data_ports(
 def test_proxy_only_with_discovered_services_keeps_host_tool_ports(tmp_path: Path) -> None:
     discovery = ServiceDiscovery()
     discovered = discovery.discover(refresh=True)
-    needed = ["traefik", "trino", "nessie", "minio", "clickhouse", "observatory", "dagster"]
+    needed = [
+        "traefik",
+        "trino",
+        "nessie",
+        "minio",
+        "clickhouse",
+        "dagster",
+        "airflow",
+        "superset",
+        "openmetadata",
+        "observatory",
+        "grafana",
+        "pgweb",
+    ]
     if not all(name in discovered for name in needed):
         pytest.skip("required services not installed")  # reason: optional workspace packages
 
@@ -333,14 +406,22 @@ def test_proxy_only_with_discovered_services_keeps_host_tool_ports(tmp_path: Pat
     selected = [discovered[name] for name in needed]
     rendered = load_yaml(generator.generate_compose(selected, tmp_path / ".phlo", proxy_only=True))
 
-    # Web UIs are routed only through the ingress proxy.
+    # Browser-only UIs are routed only through the ingress proxy.
     assert "ports" not in rendered["services"]["observatory"]
-    assert "ports" not in rendered["services"]["dagster"]
-    # Data/catalog/storage services stay reachable on host ports for dbt and phlo connect.
-    assert rendered["services"]["trino"]["ports"]
-    assert rendered["services"]["nessie"]["ports"]
-    assert rendered["services"]["minio"]["ports"]
-    assert rendered["services"]["clickhouse"]["ports"]
+    assert "ports" not in rendered["services"]["grafana"]
+    assert "ports" not in rendered["services"]["pgweb"]
+    # Host-called orchestrators, BI/metadata APIs, and data services keep direct host ports.
+    for service_name in (
+        "dagster",
+        "airflow",
+        "superset",
+        "openmetadata",
+        "trino",
+        "nessie",
+        "minio",
+        "clickhouse",
+    ):
+        assert rendered["services"][service_name]["ports"], f"{service_name} lost its host port"
 
 
 def test_preflight_rejects_duplicate_host_ports_within_same_project(

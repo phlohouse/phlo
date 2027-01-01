@@ -52,6 +52,7 @@ compose:
 web_page:
   title: Observatory
   port: 3000
+  browser_only: true
 
 env_vars:
   OBSERVATORY_PORT:

@@ -17,7 +17,7 @@ import hashlib
 import json
 import os
 import socket
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -109,13 +109,26 @@ def record_project_ports(project_root: Path, ports: Iterable[int]) -> None:
         entry.chmod(0o600)
 
 
+def active_services(
+    services: Sequence[ServiceDefinition],
+    enabled_services: Collection[str] | None = None,
+) -> list[ServiceDefinition]:
+    """Return services in use: always-on services (no profile) plus enabled ones."""
+    if enabled_services is None:
+        return list(services)
+    enabled = set(enabled_services)
+    return [service for service in services if not service.profile or service.name in enabled]
+
+
 def collect_effective_host_ports(
     services: Sequence[ServiceDefinition],
     env_overrides: Mapping[str, Any],
+    *,
+    enabled_services: Collection[str] | None = None,
 ) -> set[int]:
-    """Return all resolved host TCP ports for the given services and env overrides."""
+    """Return all resolved host TCP ports for the active services and env overrides."""
     resolved: set[int] = set()
-    for service in services:
+    for service in active_services(services, enabled_services):
         for port in _service_ports(service):
             if port.env_var and port.env_var in env_overrides:
                 explicit = _parse_int_port(env_overrides[port.env_var])
@@ -300,16 +313,18 @@ def apply_port_defaults(
     auto_ports: bool | None = None,
     shared_names: bool | None = None,
     observer_enabled: bool | None = None,
+    enabled_services: Collection[str] | None = None,
     is_port_available: Callable[[int], bool] | None = None,
     allocated_ports_out: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Return env overrides with allocated host ports and derived service URLs.
 
     Explicitly configured ``*_PORT`` values in ``env_overrides`` are preserved.
-    When ``auto_ports`` is enabled, newly chosen ``*_PORT`` bindings are written
-    into ``allocated_ports_out`` (if provided) so callers can persist them in
-    ``phlo.yaml``, and ports claimed by other projects in ``XDG_STATE_HOME`` are
-    avoided even when those projects are stopped.
+    When ``auto_ports`` is enabled, only active services (always-on services
+    plus ``enabled_services``) are probed and written into ``allocated_ports_out``
+    so callers never save ports for unused profile services in ``phlo.yaml``,
+    and ports claimed by other projects in ``XDG_STATE_HOME`` are avoided even
+    when those projects are stopped.
 
     Raises: ValueError when an offset pushes a port past 65535 or no free port
     exists for auto-allocation.
@@ -325,9 +340,10 @@ def apply_port_defaults(
         raise ValueError("port offset must be 0 or greater")
     probe = is_port_available or is_host_port_available
     if offset > 0 or auto:
+        target_services = active_services(services, enabled_services) if auto else services
         other_ports = claimed_ports_by_other_projects(project_root) if auto else set()
         allocated = _allocate_service_ports(
-            services,
+            target_services,
             overrides,
             offset=offset,
             auto=auto,
@@ -382,12 +398,11 @@ def strip_proxied_host_ports(
     compose: dict[str, Any],
     services: Sequence[ServiceDefinition],
 ) -> None:
-    """Remove direct host port bindings for ingress-routed web UI pages only.
+    """Remove direct host port bindings for browser-only ingress-routed web pages.
 
-    Data, catalog, storage, and API services (including all ``internal: true``
-    services and any port not declared as ``web_page``) keep their direct host
-    bindings so host-side tools such as ``dbt`` and ``phlo connect`` keep
-    working unchanged.
+    Any service called directly by host commands (orchestrators, query engines,
+    catalogs, object stores, APIs, and any service without
+    ``web_page.browser_only: true``) keeps its direct host bindings.
     """
     rendered = compose.get("services")
     if not isinstance(rendered, dict):
@@ -397,7 +412,12 @@ def strip_proxied_host_ports(
     ):
         return
     for service in services:
-        if INGRESS_ROLE in service.provides or service.internal or service.web_page is None:
+        if (
+            INGRESS_ROLE in service.provides
+            or service.internal
+            or service.web_page is None
+            or not service.web_page.browser_only
+        ):
             continue
         svc_config = rendered.get(service.name)
         if not isinstance(svc_config, dict) or not svc_config.get("ports"):

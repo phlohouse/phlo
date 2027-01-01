@@ -1039,9 +1039,8 @@ def _apply_init_port_defaults(
     auto_ports: bool,
     shared_names: bool,
 ) -> dict[str, Any]:
-    observer_active = "observability" in profiles or any(
-        service.name == "phlo-observer" for service in services
-    )
+    enabled_names, _ = get_enabled_disabled_service_names(dict(existing_config))
+    observer_active = "observability" in profiles or "phlo-observer" in enabled_names
     allocated_ports: dict[str, str] = {}
     try:
         resolved = apply_port_defaults(
@@ -1054,12 +1053,16 @@ def _apply_init_port_defaults(
             auto_ports=auto_ports or None,
             shared_names=shared_names or None,
             observer_enabled=observer_active,
+            enabled_services=enabled_names,
             allocated_ports_out=allocated_ports,
         )
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
     _persist_allocated_ports(config_file, allocated_ports)
-    record_project_ports(config_file.parent, collect_effective_host_ports(services, resolved))
+    record_project_ports(
+        config_file.parent,
+        collect_effective_host_ports(services, resolved, enabled_services=enabled_names),
+    )
     return resolved
 
 
