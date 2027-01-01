@@ -270,6 +270,55 @@ def test_pr_selection_fetches_exact_endpoints_from_a_shallow_merge(tmp_path, mis
         }
 
 
+def test_commit_identity_check_reads_only_what_the_pull_request_adds(tmp_path) -> None:
+    """A tool's commit that main already has is not the pull request's; its own commits are."""
+    source = tmp_path / "source"
+    checkout = tmp_path / "checkout"
+    (source / "scripts").mkdir(parents=True)
+    script = "scripts/check_commit_identity.py"
+    (source / script).write_text((ROOT / script).read_text())
+
+    def git(*args, name="Ada", cwd=source):
+        identity = ("-c", f"user.name={name}", "-c", "user.email=ada@example.com")
+        return subprocess.check_output(["git", *identity, *args], cwd=cwd, text=True).strip()
+
+    def commit(message, name="Ada"):
+        git("commit", "-q", "--allow-empty", "-m", message, name=name)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-qb", "main")
+    git("add", ".")
+    commit("start")
+    git("branch", "pull")
+    commit("on main already", name="Cursor Agent")
+    git("checkout", "-q", "pull")
+    commit("a person's change")
+    git("merge", "-q", "--no-ff", "-m", "Merge main", "main")
+    clean = git("rev-parse", "HEAD")
+    credited = commit("a tool's change", name="Cursor Agent")
+    git("clone", "-q", source.as_uri(), str(checkout))
+
+    steps = workflow("pr.yml")["jobs"]["introduced"]["steps"]
+    step = next(step for step in steps if script in step.get("run", ""))
+    assert step["env"]["BASE"] == (
+        "${{ github.event.pull_request.base.ref || github.event.merge_group.base_sha }}"
+    )
+
+    def check(head):
+        return subprocess.run(
+            ["bash", "-c", step["run"]],
+            cwd=checkout,
+            env=dict(os.environ, BASE="main", HEAD_SHA=head, GITHUB_EVENT_NAME="pull_request"),
+            capture_output=True,
+            text=True,
+        )
+
+    passed, refused = check(clean), check(credited)
+    assert passed.returncode == 0, passed.stdout + passed.stderr
+    assert refused.returncode == 1
+    assert credited[:10] in refused.stdout
+
+
 def test_local_skip_remains_successful_without_required_plugin(tmp_path) -> None:
     path = tmp_path / "test_local.py"
     path.write_text("def test_local():\n import pytest\n pytest.skip('intentional local skip')")

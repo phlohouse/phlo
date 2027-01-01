@@ -22,9 +22,10 @@ from pathlib import Path
 TOOL = r"(\bclaude\b|anthropic|cursor ?agent|@cursor\.com|\bcursor <|\bcopilot\b|\bcodex\b)"
 TOOL_IDENTITY = re.compile(TOOL, re.IGNORECASE)
 ATTRIBUTION = re.compile(
-    rf"^co-authored-by:.*{TOOL}"
+    rf"^co-authored-by:(.*{TOOL}|\s*cursor\b)"
     r"|claude\.(ai|com)/"
-    r"|(generated|made|created) (with|by) \[?(claude|cursor|copilot|codex)\b"
+    r"|(generated|made|created) (with|by) \[?((github|openai|anthropic) )?"
+    r"(claude\b|copilot\b|codex\b|cursor(?=\s*($|[\[\]().,])))"
     r"|^claude-session:",
     re.IGNORECASE | re.MULTILINE,
 )

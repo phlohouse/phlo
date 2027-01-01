@@ -47,11 +47,24 @@ def test_tool_author_committer_and_trailers_are_reported() -> None:
 def test_other_tools_are_reported(tool: str) -> None:
     message = f"fix: thing\n\nCo-authored-by: {tool}\n"
     assert len(identity.problems("c" * 40, tool, tool, message)) == 3
-    assert len(identity.problems("c" * 40, PERSON, PERSON, "fix: x\n\nMade with Cursor\n")) == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Made with Cursor",
+        "Made with [Cursor](https://cursor.com)",
+        "Generated with GitHub Copilot",
+        "Made by OpenAI Codex.",
+        "Co-authored-by: Cursor",
+    ],
+)
+def test_credit_lines_are_reported(line: str) -> None:
+    assert len(identity.problems("c" * 40, PERSON, PERSON, f"fix: x\n\n{line}\n")) == 1
 
 
 def test_a_database_cursor_is_no_tool() -> None:
-    message = "fix: close the cursor\n\nThe rows were made by cursors that nobody closed.\n"
+    message = "fix: close the cursor\n\nThe rows were made by cursors that nobody closed.\nPages are created with cursor values.\n"
     assert identity.problems("d" * 40, PERSON, PERSON, message) == []
 
 
