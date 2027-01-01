@@ -350,9 +350,12 @@ def _preflight_requested_host_ports(
     )
     by_port: dict[int, list[tuple[str, str | None]]] = {}
     for service_name, port, env_var in requested_ports:
-        by_port.setdefault(port, []).append((service_name, env_var))
+        if port:
+            by_port.setdefault(port, []).append((service_name, env_var))
     duplicate_ports = {port: entries for port, entries in by_port.items() if len(entries) > 1}
-    conflicts = [entry for entry in requested_ports if not _is_host_port_available(entry[1])]
+    conflicts = [
+        entry for entry in requested_ports if entry[1] and not _is_host_port_available(entry[1])
+    ]
 
     if invalid_ports:
         rendered = ", ".join(

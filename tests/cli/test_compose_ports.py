@@ -494,6 +494,51 @@ def test_preflight_rejects_duplicate_host_ports_within_same_project(
         _preflight_requested_host_ports(plan=plan)
 
 
+def test_preflight_allows_duplicate_ephemeral_host_port_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    phlo_dir = tmp_path / ".phlo"
+    phlo_dir.mkdir()
+    compose_file = phlo_dir / "docker-compose.yml"
+    compose_file.write_text(
+        dump_yaml(
+            {
+                "services": {
+                    "gateway": {
+                        "ports": [
+                            "127.0.0.1:${MINIO_CONSOLE_PORT:-10002}:10002",
+                            "127.0.0.1:${DAGSTER_PORT:-10006}:10006",
+                        ]
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "phlo.yaml").write_text(
+        "name: ephemeral-test\nenv:\n  MINIO_CONSOLE_PORT: 0\n  DAGSTER_PORT: 0\n",
+        encoding="utf-8",
+    )
+    fake_backend = SimpleNamespace(list_project_containers=lambda _project: [])
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.start.select_project_container_backend",
+        lambda cli_backend=None: fake_backend,
+    )
+    monkeypatch.setattr(
+        "phlo.cli.commands.services.start._is_host_port_available",
+        lambda port: (_ for _ in ()).throw(AssertionError(f"should not probe port {port}")),
+    )
+    plan = StartPreflightPlan(
+        project_root=tmp_path,
+        phlo_dir=phlo_dir,
+        compose_file=compose_file,
+        project_name="ephemeral-test",
+        service_names=["gateway"],
+        backend_name=None,
+    )
+    _preflight_requested_host_ports(plan=plan)
+
+
 def test_containerized_project_opts_into_shared_names(tmp_path: Path) -> None:
     (tmp_path / "phlo.yaml").write_text(
         "name: lake-one\nports:\n  shared_names: true\n",
