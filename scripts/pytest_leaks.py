@@ -38,6 +38,12 @@ def _lives_on(child: psutil.Process) -> bool:
         return False
 
 
+def _waits_in_a_pool(thread: threading.Thread) -> bool:
+    """Whether it is an idle worker that asyncio or AnyIO keeps for the next file's calls."""
+    anyio_pool = getattr(thread, "pool", None)
+    return thread in executor._threads_queues or thread in getattr(anyio_pool, "idle_workers", ())
+
+
 def process_state() -> dict[str, dict[str, object]]:
     """Read the state that tests share: each kind maps a name to its value."""
     return {
@@ -58,8 +64,7 @@ def process_state() -> dict[str, dict[str, object]]:
         "thread": {
             f"{thread.name} ({thread.ident})": thread
             for thread in threading.enumerate()
-            # A pool keeps its idle workers, and asyncio keeps a pool, until the process ends.
-            if thread not in executor._threads_queues and not thread.name.startswith(_KEPT_THREADS)
+            if not _waits_in_a_pool(thread) and not thread.name.startswith(_KEPT_THREADS)
         },
         "child process": {
             str(child.pid): child for child in psutil.Process().children() if not _lives_on(child)

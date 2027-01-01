@@ -1035,6 +1035,7 @@ def test_cleanup_uses_docker_for_root_owned_generated_files(tmp_path: Path, monk
     ]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the command runs in a Linux container")
 @pytest.mark.parametrize(("failures", "status"), [(0, 0), (2, 0), (5, 1)])
 def test_container_cleanup_outlasts_a_recorder_that_still_writes(
     tmp_path: Path, failures: int, status: int
