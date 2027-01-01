@@ -896,3 +896,104 @@ def test_requests_sign_in_only_through_the_gateway(config, observatory, monkeypa
         "http://127.0.0.1:4100/graphql": "Bearer local-token",
         "http://127.0.0.1:19120/graphql": "Bearer service-token",
     }
+
+
+def _project_that_reads_runtime_secrets(project_dir: Path) -> None:
+    """A generated Compose file that takes secrets from PHLO_PROJECT_SECRETS."""
+    phlo_dir = project_dir / ".phlo"
+    phlo_dir.mkdir(parents=True)
+    (phlo_dir / "docker-compose.yml").write_text(
+        "services: {}\n# PHLO_PROJECT_SECRETS\n", encoding="utf-8"
+    )
+
+
+def _operator_that_needs_the_project(operator_env: Path) -> None:
+    """Stand in for `phlo secrets exec`, which resolves `.phlo` from the cwd."""
+    bindir = operator_env / "bin"
+    bindir.mkdir(parents=True)
+    script = bindir / "phlo"
+    script.write_text(
+        """#!/usr/bin/env python3
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+if args[:2] != ["secrets", "exec"]:
+    raise SystemExit(2)
+if not (Path.cwd() / ".phlo").is_dir():
+    sys.stderr.write("No .phlo directory here\\n")
+    raise SystemExit(1)
+command = args[2:]
+if command[:1] == ["--"]:
+    command = command[1:]
+if any("metadata_schema" in part for part in command):
+    sys.stdout.write('{"state": "current"}\\n')
+raise SystemExit(0)
+""",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+
+
+def test_database_restore_reads_secrets_from_the_project(
+    config, observatory, monkeypatch, tmp_path
+):
+    """Restore must run Compose in the project so `phlo secrets exec` finds `.phlo`."""
+    _project_that_reads_runtime_secrets(config.project_dir)
+    _operator_that_needs_the_project(config.operator_env)
+    backup = tmp_path / "postgres-before.dump"
+    backup.write_bytes(b"dump")
+    snapshots = {"public.items": {"rows": 2, "digest": "abc"}}
+    monkeypatch.setattr(observatory, "database_snapshot", lambda *_args: snapshots)
+    monkeypatch.setattr(observatory, "compose", lambda *args, **kwargs: None)
+    assert observatory.verify_database_restore(config, backup) == {
+        "restored_and_compared": True,
+        "tables": 1,
+    }
+
+
+def test_upgrade_backup_and_schema_check_read_secrets_from_the_project(
+    config, observatory, monkeypatch
+):
+    """Dump listing and the metadata-schema check need the retained project cwd."""
+    previous = config
+    candidate = replace(config, operator_env=config.operator_env.parent / "candidate-operator")
+    _project_that_reads_runtime_secrets(previous.project_dir)
+    _operator_that_needs_the_project(previous.operator_env)
+    _operator_that_needs_the_project(candidate.operator_env)
+    (previous.project_dir / "phlo.yaml").write_text("name: acceptance\n", encoding="utf-8")
+    for name in ("retained-jvm.config", "retained-dagster.yaml"):
+        (previous.project_dir / name).write_text("retained\n", encoding="utf-8")
+    (previous.project_dir / ".phlo/retained-provider-note.txt").write_text(
+        "retained\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(observatory.golden, "compose_config_json", lambda _: {"services": {}})
+    monkeypatch.setattr(observatory, "compose", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        observatory,
+        "verify_database_restore",
+        lambda *_args, **_kwargs: {"restored_and_compared": True, "tables": 1},
+    )
+    monkeypatch.setattr(observatory.golden, "verify_candidate_bom", lambda *_a, **_k: None)
+    monkeypatch.setattr(
+        observatory.golden, "install_operator_from_bom", lambda *_a, **_k: (None, ["w"])
+    )
+    monkeypatch.setattr(
+        observatory,
+        "review_upgrade_plan",
+        lambda *_a, **_k: {"migrations": [], "conflict": False, "token": "t"},
+    )
+    monkeypatch.setattr(observatory.golden, "run", lambda *_a, **_k: None)
+    monkeypatch.setattr(observatory, "installed", lambda *_a, **_k: {})
+    monkeypatch.setattr(observatory, "installed_start_pins", lambda *_a, **_k: None)
+    monkeypatch.setattr(observatory.golden, "pin_candidate_images", lambda *_a, **_k: None)
+    assert observatory.transition(
+        previous, candidate, {"env": "sandbox"}, previous.project_dir, bound=True
+    ) == {
+        "reviewed_plan_applied_twice": True,
+        "minio_image_migrated": False,
+        "verified_database_backup": True,
+        "database_restore": {"restored_and_compared": True, "tables": 1},
+        "retained_project": True,
+        "schema": "compatible",
+    }

@@ -855,6 +855,7 @@ def verify_database_restore(config: golden.RunConfig, backup: Path) -> dict:
                 "sh",
                 restored,
             ),
+            cwd=config.project_dir,
             input=backup.read_bytes(),
             capture_output=True,
             check=True,
@@ -1398,6 +1399,7 @@ def transition(
         )
     subprocess.run(
         golden.compose_command(previous, "exec", "-T", "postgres", "pg_restore", "--list"),
+        cwd=previous.project_dir,
         input=backup.read_bytes(),
         capture_output=True,
         check=True,
@@ -1519,6 +1521,7 @@ print('{}')
                 *flags,
                 "--json",
             ),
+            cwd=candidate.project_dir,
             capture_output=True,
             text=True,
             check=False,
