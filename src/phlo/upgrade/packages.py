@@ -23,7 +23,13 @@ from typing import Any
 from phlo.hostjobs import steps
 from phlo.logging import get_logger
 from phlo.operations.stack_move import StackMoveError, require_uv_project
-from phlo.upgrade.engine import NEWEST_COMMIT_FROM_GIT, UPGRADES_DIR, UpgradeError
+from phlo.upgrade.engine import (
+    NEWEST_COMMIT_FROM_GIT,
+    PROJECT_FILES,
+    UPGRADES_DIR,
+    UpgradeError,
+)
+from phlo.upgrade.follow import check_released, follow_releases
 from phlo.upgrade.whats_new import whats_new
 
 logger = get_logger(__name__)
@@ -33,6 +39,8 @@ Report = Callable[[str], None]
 _PLANNED = f"{UPGRADES_DIR}/packages"
 # Not plan.json, which marks an upgrade with containers.
 _PLAN = "newer.json"
+# Set by the downloadable phlo when it upgrades a project with the phlo in its own pack.
+_OUTSIDE = "PHLO_OUTSIDE_PROJECT"
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,19 +53,22 @@ class PackageUpgrade:
     backup_id: str | None
 
 
-def plan_packages(root: Path, report: Report) -> dict[str, Any] | None:
+def plan_packages(root: Path, report: Report, *, released: bool = False) -> dict[str, Any] | None:
     """The newer packages the project accepts and what is new in phlo, or None if there are none.
 
-    It installs nothing. The upgrade can then put in exactly these packages.
+    It installs nothing. The upgrade can then put in exactly these packages. ``released``
+    takes phlo from its releases from then on, in a project that takes it from Git.
     """
     uv = _uv(root)
     folder = root / _PLANNED
     shutil.rmtree(folder, ignore_errors=True)
-    kept = (root / "uv.lock").read_bytes()
+    files = _kept(root)
+    kept = files["uv.lock"]
     try:
-        newest = _newest(root, uv, report)
+        newest = _newest(root, uv, report, released=released)
+        settings = (root / "pyproject.toml").read_bytes() if released else None
     finally:
-        (root / "uv.lock").write_bytes(kept)
+        _put_back(root, files)
     before, after = _locked(kept), _locked(newest)
     moves = [
         {"name": name, "before": before.get(name), "after": after.get(name)}
@@ -79,6 +90,8 @@ def plan_packages(root: Path, report: Report) -> dict[str, Any] | None:
     }
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
     (folder / "uv.lock").write_bytes(newest)
+    if settings is not None:
+        (folder / "pyproject.toml").write_bytes(settings)
     (folder / _PLAN).write_text(json.dumps({"plan": plan, "inputs": inputs}), encoding="utf-8")
     return plan
 
@@ -115,42 +128,64 @@ def _uv(root: Path) -> str:
         raise UpgradeError(str(exc), hint=" ".join(exc.suggestions) or None) from exc
 
 
-def _newest(root: Path, uv: str, report: Report) -> bytes:
+def _kept(root: Path) -> dict[str, bytes]:
+    return {name: (root / name).read_bytes() for name in PROJECT_FILES}
+
+
+def _put_back(root: Path, files: dict[str, bytes]) -> None:
+    for name, content in files.items():
+        if (root / name).read_bytes() != content:
+            (root / name).write_bytes(content)
+
+
+def _newest(root: Path, uv: str, report: Report, *, released: bool = False) -> bytes:
     """The lock file with the newest packages. It is in the project afterwards."""
     steps.step("Look for newer packages")
     report("Looking for newer packages")
+    lock, settings = root / "uv.lock", root / "pyproject.toml"
+    before = lock.read_bytes()
+    if released:
+        settings.write_text(follow_releases(settings.read_text("utf-8")), encoding="utf-8")
     _run([uv, "lock", "--upgrade"], root, "Looking for newer packages did not work")
-    return (root / "uv.lock").read_bytes()
+    after = lock.read_bytes()
+    if released:
+        check_released(before, after)
+    return after
 
 
-def _as_planned(root: Path, token: str) -> bytes:
+def _use_plan(root: Path, token: str) -> None:
+    """Put the files of the plan into the project."""
     plan = planned_packages(root)
     if plan is None or plan["token"] != token:
         raise UpgradeError(
             "The project's packages changed, or someone looked again, after this was shown.",
             hint="Run `phlo upgrade plan` to see what an upgrade changes now.",
         )
-    return (root / _PLANNED / "uv.lock").read_bytes()
+    for name in PROJECT_FILES:
+        if (planned := root / _PLANNED / name).is_file():
+            (root / name).write_bytes(planned.read_bytes())
 
 
-def upgrade_packages(root: Path, report: Report, token: str | None = None) -> PackageUpgrade:
+def upgrade_packages(
+    root: Path, report: Report, token: str | None = None, *, released: bool = False
+) -> PackageUpgrade:
     """Install the planned packages, or the newest, and start the project's services with them."""
     uv = _uv(root)
     lock = root / "uv.lock"
-    kept = lock.read_bytes()
-    before = _locked(kept)
+    kept = _kept(root)
+    before = _locked(kept["uv.lock"])
     try:
         if token:
-            lock.write_bytes(_as_planned(root, token))
+            _use_plan(root, token)
         else:
-            _newest(root, uv, report)
+            _newest(root, uv, report, released=released)
     except (UpgradeError, KeyboardInterrupt):
-        lock.write_bytes(kept)
+        _put_back(root, kept)
         raise
     after = _locked(lock.read_bytes())
     changed = sum(before.get(name) != after.get(name) for name in before.keys() | after.keys())
     if not changed:
-        lock.write_bytes(kept)
+        _put_back(root, kept)
         return PackageUpgrade(before.get("phlo", ""), after.get("phlo", ""), 0, None)
     running: list[str] = []
     try:
@@ -169,7 +204,7 @@ def upgrade_packages(root: Path, report: Report, token: str | None = None) -> Pa
         backup = _phlo(root, "backup", "create", "--reason", "upgrade", "--leave-stopped", "--json")
         steps.no_way_back()
     except (UpgradeError, KeyboardInterrupt):
-        lock.write_bytes(kept)
+        _put_back(root, kept)
         _start_stopped(root, running, report)
         raise
     backup_id = str(backup["backup_id"])
@@ -202,10 +237,12 @@ def _start_stopped(root: Path, wanted: list[str], report: Report) -> None:
         _phlo(root, "services", "start", *_named(stopped))
 
 
-def _go_back(root: Path, uv: str, kept: bytes, running: list[str], report: Report) -> None:
+def _go_back(
+    root: Path, uv: str, kept: dict[str, bytes], running: list[str], report: Report
+) -> None:
     steps.step("Put the packages of before back")
     report("That did not work. Putting the packages of before back")
-    (root / "uv.lock").write_bytes(kept)
+    _put_back(root, kept)
     try:
         _run([uv, "sync", "--frozen"], root, "uv could not put them back")
         if running:
@@ -231,9 +268,10 @@ def _running(root: Path) -> list[str]:
 
 def _phlo(root: Path, *arguments: str) -> Any:
     """Run a phlo command of the packages that are installed now; its result with ``--json``."""
-    said = _run(
-        [sys.executable, "-m", "phlo", *arguments], root, f"`phlo {' '.join(arguments)}` failed"
-    )
+    # Not always the Python of this process: a phlo outside the project can upgrade it too.
+    own = root / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    python = str(own) if own.exists() else sys.executable
+    said = _run([python, "-m", "phlo", *arguments], root, f"`phlo {' '.join(arguments)}` failed")
     return json.loads(said)["data"] if "--json" in arguments else None
 
 
@@ -254,6 +292,15 @@ def _said(output: str) -> str:
     return " ".join(lines[-3:])
 
 
+def _environment() -> dict[str, str]:
+    """What the project's programs see. The downloadable phlo finds its own packages by PYTHONPATH."""
+    env = os.environ | NEWEST_COMMIT_FROM_GIT
+    if _OUTSIDE in env:
+        env.pop("PYTHONPATH", None)
+        env.pop(_OUTSIDE)
+    return env
+
+
 def _finished(command: list[str], root: Path) -> tuple[int, str, str]:
     """Run a command to its end, also when someone presses Ctrl-C.
 
@@ -263,7 +310,7 @@ def _finished(command: list[str], root: Path) -> tuple[int, str, str]:
     with subprocess.Popen(
         command,
         cwd=root,
-        env=os.environ | NEWEST_COMMIT_FROM_GIT,
+        env=_environment(),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

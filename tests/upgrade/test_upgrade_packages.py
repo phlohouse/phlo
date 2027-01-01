@@ -16,6 +16,28 @@ from phlo.upgrade.packages import plan_packages, planned_packages, upgrade_packa
 
 OLD = '[[package]]\nname = "phlo"\nversion = "1.0"\nsource = {git = "https://x/phlo#aaaaaaaaaa"}\n'
 NEW = OLD.replace("aaaaaaaaaa", "bbbbbbbbbb") + '[[package]]\nname = "more"\nversion = "2"\n'
+RELEASED = '[[package]]\nname = "phlo"\nversion = "1.1"\n'
+FROM_GIT = """[project]
+name = "shop"
+dependencies = [
+    "phlo[puddle,dbos] @ git+https://github.com/phlohouse/phlo@aaaaaaa",
+    "polars @ git+https://github.com/pola-rs/polars",
+]
+
+[tool.uv.sources]
+phlo-postgres = { git = "https://github.com/phlohouse/phlo", subdirectory = "packages/phlo-postgres" }
+mine = { git = "https://x/mine" }
+"""
+FROM_RELEASES = """[project]
+name = "shop"
+dependencies = [
+    "phlo[puddle,dbos]",
+    "polars @ git+https://github.com/pola-rs/polars",
+]
+
+[tool.uv.sources]
+mine = { git = "https://x/mine" }
+"""
 BACKUP = "phlo backup create --reason upgrade --leave-stopped --json"
 
 
@@ -47,6 +69,7 @@ class Computer:
 @pytest.fixture
 def computer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Computer:
     (tmp_path / "uv.lock").write_text(OLD)
+    (tmp_path / "pyproject.toml").write_text(FROM_GIT)
     monkeypatch.setattr("phlo.upgrade.overview.runs_without_containers", lambda _root: True)
     computer = Computer(tmp_path)
     monkeypatch.setattr(packages, "require_uv_project", lambda _root: "uv")
@@ -194,3 +217,37 @@ def test_uv_asks_git_for_the_newest_commit(tmp_path: Path) -> None:
     asked = [sys.executable, "-c", "import os; print(os.environ['UV_NO_GITHUB_FAST_PATH'])"]
     assert packages._finished(asked, tmp_path)[:2] == (0, "1\n")
     assert subprocess_runner(asked, cwd=tmp_path).stdout == "1\n"
+
+
+def test_a_project_from_git_moves_to_the_releases(
+    computer: Computer, notes: dict[str, Any]
+) -> None:
+    computer.newest, settings = RELEASED, computer.root / "pyproject.toml"
+    settings.write_text(FROM_GIT)
+    plan = plan_packages(computer.root, lambda _line: None, released=True)
+    assert plan is not None
+    assert settings.read_text() == FROM_GIT
+    done = upgrade_packages(computer.root, lambda _line: None, plan["token"])
+    assert (done.before, done.after) == ("1.0 (aaaaaaa)", "1.1")
+    assert settings.read_text() == FROM_RELEASES
+
+
+def test_a_failed_move_to_the_releases_puts_both_files_back(computer: Computer) -> None:
+    computer.newest, computer.fails = RELEASED, ("sync",)
+    with pytest.raises(UpgradeError):
+        upgrade_packages(computer.root, lambda _line: None, released=True)
+    assert (computer.root / "pyproject.toml").read_text() == FROM_GIT
+    assert (computer.root / "uv.lock").read_text() == OLD
+
+
+@pytest.mark.parametrize(
+    ("newest", "says"),
+    [(RELEASED.replace("1.1", "1.0"), "newest release is 1.0"), (NEW, "still takes phlo from Git")],
+)
+def test_it_does_not_move_to_a_release_that_is_not_newer(
+    computer: Computer, newest: str, says: str
+) -> None:
+    computer.newest = newest
+    with pytest.raises(UpgradeError, match=says):
+        plan_packages(computer.root, lambda _line: None, released=True)
+    assert (computer.root / "pyproject.toml").read_text() == FROM_GIT

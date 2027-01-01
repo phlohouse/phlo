@@ -20,6 +20,16 @@ uv run phlo upgrade packages <token>
 
 Without the token, it installs the newest packages without showing them first.
 
+If your `pyproject.toml` installs phlo from GitHub, for example `phlo[puddle] @ git+https://github.com/phlohouse/phlo`, phlo only looks at GitHub and never at its releases. To move your project to the releases, add `--released`, then run the command shown at the end of the plan:
+
+```bash
+phlo upgrade plan --released
+```
+
+This removes the GitHub addresses of phlo's packages from `pyproject.toml`. If the upgrade fails, they are put back. phlo refuses if the newest release is not newer than the version you have.
+
+If the phlo in your project is too old to know `--released`, and you don't have the phlo program, put `uvx --python 3.14 --from 'phlo[puddle]'` in front of both commands.
+
 For a project on [a machine that sleeps](run-a-puddle-on-fly.md), upgrade the project on your own computer, commit `uv.lock`, and run `phlo deploy HEAD`. The machine makes a backup before it changes the release.
 
 ## Before you start

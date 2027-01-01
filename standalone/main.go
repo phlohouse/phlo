@@ -48,6 +48,9 @@ func command(args []string) (int, error) {
 		}
 		return 1, become(packedPhlo(store, args), []string{"PYTHONPATH=" + store + "/site"})
 	}
+	if followsReleases(args) {
+		return upgradeFromHere(root, args)
+	}
 	// Its own Python is a link to the shared folder.
 	if _, err := os.Stat(root + "/.venv/bin/python"); err != nil {
 		if err := prepare(root); err != nil {
@@ -65,6 +68,25 @@ func command(args []string) (int, error) {
 		return 1, err
 	}
 	return 1, become(append([]string{root + "/.venv/bin/phlo"}, args...), env)
+}
+
+// followsReleases says whether these arguments move a project from a phlo on GitHub to the
+// released ones, which the phlo in that project can be too old for.
+func followsReleases(args []string) bool {
+	return len(args) > 0 && args[0] == "upgrade" && slices.Contains(args, "--released")
+}
+
+// upgradeFromHere upgrades a project with the phlo of the pack.
+func upgradeFromHere(root string, args []string) (int, error) {
+	store, err := ready()
+	if err != nil {
+		return 1, err
+	}
+	env, err := environment(root)
+	if err != nil {
+		return 1, err
+	}
+	return 1, become(packedPhlo(store, args), append(env, "PYTHONPATH="+store+"/site", "PHLO_OUTSIDE_PROJECT=1"))
 }
 
 // packedPhlo is the phlo of the pack, which needs no project.
@@ -139,6 +161,11 @@ func prepare(root string) error {
 		if more, err := hasOwnPackages(store, root); err != nil || !more {
 			return err
 		}
+	}
+	if why, err := otherPhlo(store, root); err != nil {
+		return err
+	} else if why != "" {
+		say(why)
 	}
 	say("Adding the project's own packages with uv")
 	env, err := environment(root)

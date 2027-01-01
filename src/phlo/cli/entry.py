@@ -39,8 +39,9 @@ def main() -> None:
 
 def _hand_over(args: Sequence[str]) -> None:
     """Become the project's phlo. Returns when this one is to run after all."""
-    # An upgrade is driven by the release that it installs, from outside the project.
-    if _command(args) == "init" or "--relaunched" in args:
+    # An upgrade is driven by the release that it installs, from outside the project. A project
+    # that is to follow the releases can have a phlo from before `--released`.
+    if _command(args) == "init" or not {"--relaunched", "--released"}.isdisjoint(args):
         return
     root = _project()
     if root is None or not _depends_on_phlo(root / "pyproject.toml"):

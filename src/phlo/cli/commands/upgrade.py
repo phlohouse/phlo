@@ -219,9 +219,10 @@ def _print_whats_new(notes: dict[str, Any] | None) -> None:
         show.note(f"Every change: {notes['link']}")
 
 
-def _plan_packages(to_version: str | None, output_json: bool) -> None:
+def _plan_packages(to_version: str | None, output_json: bool, released: bool = False) -> None:
     """The plan of a lakehouse without containers: its packages, and what is new."""
     from phlo.upgrade.engine import UpgradeError
+    from phlo.upgrade.follow import git_phlo
     from phlo.upgrade.overview import note_newest
     from phlo.upgrade.packages import installed_phlo, plan_packages
 
@@ -232,7 +233,7 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
         )
     root = Path.cwd()
     try:
-        plan = plan_packages(root, _context().report)
+        plan = plan_packages(root, _context().report, released=released)
     except UpgradeError as exc:
         _fail(exc, output_json)
         return
@@ -242,7 +243,17 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
         _emit(plan or {"release": release}, "planned" if plan else "up_to_date")
         return
     if not plan:
-        show.done("Every package is the newest already")
+        from_git = git_phlo((root / "uv.lock").read_bytes())
+        if from_git is None:
+            show.done("Every package is the newest already")
+            return
+        show.done(
+            f"This project takes phlo from GitHub, at commit {from_git[1][:7]}, and has the newest "
+            "that fits. It does not look at phlo's releases",
+            next=[
+                ("phlo upgrade plan --released", "see what moving to the newest release changes")
+            ],
+        )
         return
     show.heading(f"phlo {plan['from']} to {plan['to']}", plan["token"])
     show.line()
@@ -254,7 +265,12 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
     show.answer(
         "✓",
         "The upgrade is planned. Nothing is installed yet.",
-        next=[(f"phlo upgrade packages {plan['token']}", "make a backup, then install these")],
+        next=[
+            (
+                f"phlo upgrade packages {plan['token']}{' --released' if released else ''}",
+                "make a backup, then install these",
+            )
+        ],
     )
 
 
@@ -265,10 +281,18 @@ def _plan_packages(to_version: str | None, output_json: bool) -> None:
     is_flag=True,
     help="Upgrade more than two release lines at once, which releases are not tested for.",
 )
+@click.option(
+    "--released",
+    is_flag=True,
+    help="Take phlo from its releases from now on, in a project that takes it from GitHub.",
+)
 @click.option("--json", "output_json", is_flag=True, help="Emit a structured command result.")
 @show.while_working(lambda **_: "Planning the upgrade")
 def plan_cmd(
-    to_version: str | None, allow_untested_path: bool = False, output_json: bool = False
+    to_version: str | None,
+    allow_untested_path: bool = False,
+    released: bool = False,
+    output_json: bool = False,
 ) -> None:
     """Review an upgrade, with what is new in phlo, without changing anything."""
     from phlo.config.project import runs_without_containers
@@ -276,8 +300,10 @@ def plan_cmd(
     from phlo.upgrade.overview import keep_whats_new, note_newest
 
     if runs_without_containers(Path.cwd()):
-        _plan_packages(to_version, output_json)
+        _plan_packages(to_version, output_json, released)
         return
+    if released:
+        raise user_error("--released is for a lakehouse that runs without containers")
     context = _context()
     try:
         plan = plan_upgrade(context, to=to_version, allow_untested_path=allow_untested_path)
@@ -447,10 +473,15 @@ def check_cmd(output_json: bool) -> None:
 
 @upgrade_group.command("packages", cls=PhloCommand)
 @click.argument("token", required=False)
+@click.option(
+    "--released",
+    is_flag=True,
+    help="Take phlo from its releases from now on, in a project that takes it from GitHub.",
+)
 @json_option
 @require_mutation_authorization("upgrade.packages")
 @show.while_working(lambda **_: "Upgrading the packages")
-def packages_cmd(token: str | None, output_json: bool) -> None:
+def packages_cmd(token: str | None, released: bool, output_json: bool) -> None:
     """Upgrade a lakehouse that runs without containers, such as a puddle.
 
     It backs the lakehouse up, installs the newest packages that the project
@@ -469,7 +500,9 @@ def packages_cmd(token: str | None, output_json: bool) -> None:
     if not runs_without_containers(Path.cwd()):
         raise user_error("this lakehouse runs in containers", run="phlo upgrade plan")
     try:
-        done = upgrade_packages(Path.cwd(), lambda line: show.progress(line, step=False), token)
+        done = upgrade_packages(
+            Path.cwd(), lambda line: show.progress(line, step=False), token, released=released
+        )
     except UpgradeError as exc:
         _fail(exc, output_json)
         return
