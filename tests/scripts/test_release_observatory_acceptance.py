@@ -896,3 +896,55 @@ def test_requests_sign_in_only_through_the_gateway(config, observatory, monkeypa
         "http://127.0.0.1:4100/graphql": "Bearer local-token",
         "http://127.0.0.1:19120/graphql": "Bearer service-token",
     }
+
+
+def test_transition_runs_compose_from_the_retained_project(config, observatory, monkeypatch):
+    """Compose needs the project as its working directory for `phlo secrets exec`."""
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(observatory.golden, "compose_config_json", lambda _: {"services": {}})
+    monkeypatch.setattr(observatory, "compose", lambda *args, **kwargs: None)
+    monkeypatch.setattr(observatory.subprocess, "run", run)
+
+    class Stop(Exception):
+        pass
+
+    def stop(*_args, **_kwargs):
+        raise Stop
+
+    monkeypatch.setattr(observatory, "verify_database_restore", stop)
+    config.project_dir.mkdir(parents=True)
+    for name in ("retained-jvm.config", "retained-dagster.yaml"):
+        (config.project_dir / name).write_text("retained\n")
+    (config.project_dir / ".phlo").mkdir(parents=True)
+    (config.project_dir / ".phlo/retained-provider-note.txt").write_text("retained\n")
+    with pytest.raises(Stop):
+        observatory.transition(config, config, {"env": "sandbox"}, config.project_dir, bound=True)
+    backup_calls = [kwargs for args, kwargs in calls if "exec" in args]
+    assert len(backup_calls) == 2
+    assert {kwargs["cwd"] for kwargs in backup_calls} == {config.project_dir}
+
+
+def test_database_restore_runs_compose_from_the_project(config, observatory, monkeypatch, tmp_path):
+    backup = tmp_path / "postgres-before.dump"
+    backup.write_bytes(b"dump")
+    snapshots = {"public.items": {"rows": 2, "digest": "abc"}}
+    monkeypatch.setattr(observatory, "database_snapshot", lambda *_args: snapshots)
+    monkeypatch.setattr(observatory, "compose", lambda *args, **kwargs: None)
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append((args, kwargs))
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(observatory.subprocess, "run", run)
+    assert observatory.verify_database_restore(config, backup) == {
+        "restored_and_compared": True,
+        "tables": 1,
+    }
+    assert len(calls) == 1
+    assert calls[0][1]["cwd"] == config.project_dir
