@@ -44,11 +44,13 @@ Example:
 
 from __future__ import annotations
 
+import importlib
 import os
 import sys
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import contextmanager
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -173,6 +175,17 @@ def get_pipeline_wizard_contributions() -> list[PipelineWizardContribution]:
     ]
 
 
+def _loaded_decorator() -> ModuleType | None:
+    """The module that holds the registered assets, or None when no project file loaded it.
+
+    Loading it loads dlt, which takes seconds. A project that has not loaded it has
+    registered nothing with it. While another thread loads it, this waits for the whole
+    module, which ``sys.modules`` alone holds from its first line on.
+    """
+    name = "phlo_dlt.decorator"
+    return importlib.import_module(name) if name in sys.modules else None
+
+
 class DltAssetProvider(AssetProviderPlugin):
     """Provide DLT-defined ingestion assets and checks to phlo.
 
@@ -203,9 +216,7 @@ class DltAssetProvider(AssetProviderPlugin):
 
     def get_assets(self) -> Iterable[AssetSpec]:
         """Return all assets registered through the ``@phlo_ingestion`` decorator."""
-        # Loading the decorator loads dlt, which takes seconds. A project that has
-        # not loaded it has registered nothing with it.
-        decorator = sys.modules.get("phlo_dlt.decorator")
+        decorator = _loaded_decorator()
         return decorator.get_ingestion_assets() if decorator else []
 
     def get_checks(self) -> Iterable[AssetCheckSpec]:
@@ -219,7 +230,7 @@ class DltAssetProvider(AssetProviderPlugin):
         Called during plugin reload or testing scenarios.
 
         """
-        if decorator := sys.modules.get("phlo_dlt.decorator"):
+        if decorator := _loaded_decorator():
             decorator.clear_ingestion_assets()
 
 

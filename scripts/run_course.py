@@ -452,6 +452,16 @@ ON_OWN_COMPUTER = (
 )
 NOT_ON_ONE_MACHINE = {"ssh -N": "a tunnel to another machine"}
 STOP_THE_SERVER = "sudo -iu phlo sh -c 'cd /srv/shop && .venv/bin/phlo services stop'"
+STOP_THE_HELPER = """uv run phlo helper stop
+while uv run phlo helper status --json | grep -q '"running": true'; do sleep 1; done"""
+BACKUP_OF_THE_NIGHT = """job=$(uv run phlo upkeep run backups --json |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["data"]["job"])')
+state() {
+  uv run phlo helper show "$job" --json |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["data"]["state"])'
+}
+while [[ "$(state)" =~ ^(waiting|running)$ ]]; do sleep 5; done
+uv run phlo helper show $job"""
 SHOP_REPOSITORY = "git@github.com:you/shop.git"
 
 
@@ -566,12 +576,16 @@ class Server:
         """Stop what runs in the server's project."""
         self.reader.type(STOP_THE_SERVER)
 
-    def _do_cron_line(self, when: str) -> None:
-        """Do what cron does at ``when``, with the line that phlo gave it and cron's bare shell."""
+    def _do_cron_line(self, when: str, command: str) -> None:
+        """Do what cron does at ``when``, with phlo's line for ``command`` and cron's bare shell."""
         jobs = subprocess.check_output(["sudo", "crontab", "-u", "phlo", "-l"], text=True)
-        lines = [line for line in jobs.splitlines() if line.startswith(when)]
+        lines = [
+            line
+            for line in jobs.splitlines()
+            if line.startswith(when) and f"-m phlo {command} " in line
+        ]
         if len(lines) != 1:
-            self.reader.problem(f"cron has {len(lines)} lines for {when}: {jobs}")
+            self.reader.problem(f"cron has {len(lines)} lines for {when} {command}: {jobs}")
             return
         script = self.reader.folder / "cron.sh"
         # In a crontab, a bare % ends the command and \\% is the character.
@@ -587,12 +601,14 @@ class Server:
         self.reader.left_out.append("`sudo reboot`: cron's line for a start is done instead")
         self.type("exit")
         self.stop()
-        self._do_cron_line("@reboot")
+        self._do_cron_line("@reboot", "services start")
         self.reader.use_observatory("on the server")
 
     def backup_of_the_night(self) -> None:
-        """Do once what cron does each night."""
-        self._do_cron_line("0 2 * * *")
+        """Have phlo's helper make the backup, after cron has started it as on a reboot."""
+        self.type(STOP_THE_HELPER)
+        self._do_cron_line("@reboot", "helper start")
+        self.type(BACKUP_OF_THE_NIGHT)
         if "20" not in self.type("uv run phlo backup list"):
             self.reader.problem("the nightly backup made no backup")
 
