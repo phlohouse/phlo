@@ -15,6 +15,24 @@ rule:
     - pattern: assert $LEFT in (1, 0)
     - pattern: assert $LEFT in {0, 1}
     - pattern: assert $LEFT in {1, 0}
+    - pattern: assert $LEFT in [0, 1], $MSG
+    - pattern: assert $LEFT in [1, 0], $MSG
+    - pattern: assert $LEFT in (0, 1), $MSG
+    - pattern: assert $LEFT in (1, 0), $MSG
+    - pattern: assert $LEFT in {0, 1}, $MSG
+    - pattern: assert $LEFT in {1, 0}, $MSG
+    - pattern: assert ($LEFT in [0, 1])
+    - pattern: assert ($LEFT in [1, 0])
+    - pattern: assert ($LEFT in (0, 1))
+    - pattern: assert ($LEFT in (1, 0))
+    - pattern: assert ($LEFT in {0, 1})
+    - pattern: assert ($LEFT in {1, 0})
+    - pattern: assert ($LEFT in [0, 1]), $MSG
+    - pattern: assert ($LEFT in [1, 0]), $MSG
+    - pattern: assert ($LEFT in (0, 1)), $MSG
+    - pattern: assert ($LEFT in (1, 0)), $MSG
+    - pattern: assert ($LEFT in {0, 1}), $MSG
+    - pattern: assert ($LEFT in {1, 0}), $MSG
 constraints:
   LEFT:
     regex: exit_code

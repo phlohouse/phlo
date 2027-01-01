@@ -4,9 +4,14 @@ valid:
   - assert result.exit_code in [0, 2]
   - assert status in [0, 1]
   - assert result.exit_code in [0, 1, 2]
+  - assert result.exit_code in [0, 1] or True
+  - assert (status in [0, 1])
 invalid:
   - assert result.exit_code in [0, 1]
   - assert result.exit_code in [1, 0]
   - assert result.exit_code in (0, 1)
   - assert result.exit_code in {0, 1}
   - assert exit_code in [0, 1]
+  - assert result.exit_code in [0, 1], "message"
+  - assert (result.exit_code in [0, 1])
+  - assert (result.exit_code in [0, 1]), "message"

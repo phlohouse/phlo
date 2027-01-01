@@ -17,4 +17,4 @@ constraints:
   NAME:
     regex: ^['"](monotonic|sleep|time)['"]$
   TARGET:
-    regex: ^['"].*\.time\.(monotonic|sleep|time)['"]$
+    regex: ^['"](?:.*\.)?time\.(monotonic|sleep|time)['"]$
