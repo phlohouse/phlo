@@ -71,7 +71,9 @@ those commands and update "Use the last release" in
 
 Every publish step first reads what is already public. A file or tag that
 exists with the tested digest is skipped. One that exists with different bytes
-stops the release before anything else is uploaded.
+stops the release before anything else is uploaded. Only the image tag of a
+package whose own version didn't change stays at the image of the earlier release,
+if that release signed it.
 
 - **The smoke or an infrastructure step failed.** Fix the cause in a normal PR.
   The next ReleaseX PR carries the fix. Nothing was published.

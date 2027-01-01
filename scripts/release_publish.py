@@ -10,7 +10,8 @@ step checks what is already public first:
 * a PyPI file that already exists is skipped when its SHA-256 matches and
   stops the release when it differs; a new upload carries a PEP 740
   attestation signed by this workflow, checked before and after upload;
-* an image tag that already exists must resolve to the tested digest;
+* an image tag that already exists must resolve to the tested digest, except the
+  tag of a package version that an earlier release published and signed;
 * a GitHub release asset that already exists must carry the same digest.
 
 So rerunning a failed release completes it forward and never republishes
@@ -410,7 +411,8 @@ def publish_images(
         if image["version"] != release.version:
             own = f"{name}:{image['version']}"
             if (existing := resolve(own)) not in (None, digest):
-                # An earlier release published this version of the package, with its image.
+                # Only an earlier release may have published this version of the package.
+                runner(_verify_signature(f"{name}@{existing}", SIGNING_IDENTITY))
                 print(f"{own} stays at {existing}, from an earlier release")
             else:
                 _tag_image(runner, resolve, name, str(image["version"]), digest)
@@ -446,9 +448,8 @@ def _tag_image(
         raise PublishError(f"{target} resolves to {existing}, not the tested {digest}")
 
 
-def sign_image(runner: Runner, reference: str, identity: str) -> None:
-    """Keyless-sign one image digest unless ``identity`` already signed it, then verify."""
-    verify = [
+def _verify_signature(reference: str, identity: str) -> list[str]:
+    return [
         "cosign",
         "verify",
         "--certificate-identity",
@@ -457,6 +458,11 @@ def sign_image(runner: Runner, reference: str, identity: str) -> None:
         SIGNING_ISSUER,
         reference,
     ]
+
+
+def sign_image(runner: Runner, reference: str, identity: str) -> None:
+    """Keyless-sign one image digest unless ``identity`` already signed it, then verify."""
+    verify = _verify_signature(reference, identity)
     try:
         runner(verify)
         print(f"{reference} is already signed by this workflow")
@@ -582,7 +588,7 @@ def _fit_github_release(notes: str, tag: str) -> str:
         "These notes are too long for this page, so it holds only the first part. "
         f"[Read them all]({REPOSITORY_URL}/blob/{tag}/CHANGELOG.md).\n\n"
     )
-    kept = notes[: GITHUB_RELEASE_NOTES_LIMIT - len(intro)]
+    kept = notes[: GITHUB_RELEASE_NOTES_LIMIT - len(intro) - 1]
     last_entry = kept.rfind("\n- ")
     return intro + kept[: last_entry if last_entry > 0 else None].rstrip() + "\n"
 

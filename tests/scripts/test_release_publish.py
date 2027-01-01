@@ -508,6 +508,20 @@ def test_an_image_version_of_an_earlier_release_stays_as_it_is(tmp_path: Path, c
     publish.publish_images(_own_version_release(tmp_path), runner, tags.get)
     assert not runner.ran("docker")
     assert f"{IMAGE}:0.2.0 stays at {earlier}" in capsys.readouterr().out
+    assert runner.ran("cosign", "verify")[0][-1] == f"{IMAGE}@{earlier}"
+
+
+def test_an_image_version_that_no_release_signed_stops_the_release(tmp_path: Path) -> None:
+    unknown = "sha256:" + "0" * 64
+
+    def run(command: list[str]) -> str:
+        if command[-1].endswith(unknown):
+            raise publish.PublishError("no matching signatures")
+        return ""
+
+    tags = {f"{IMAGE}:0.19.1": IMAGE_DIGEST, f"{IMAGE}:0.2.0": unknown}
+    with pytest.raises(publish.PublishError, match="no matching signatures"):
+        publish.publish_images(_own_version_release(tmp_path), run, tags.get)
 
 
 def test_an_image_tag_with_another_digest_stops_the_release(tmp_path: Path) -> None:
