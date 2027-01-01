@@ -3,7 +3,7 @@ name: Release PR
 # Updating the release PR starts its full validation and a release rehearsal,
 # about 170 runner minutes. Doing that after every merge kept other pull
 # requests waiting for runners, so it happens once a day, before the nightly
-# rehearsal, and on demand before a release (RELEASING.md).
+# rehearsal, and on demand before a release (docs/contributing/releasing.md).
 on:
   schedule:
     - cron: "0 1 * * *"

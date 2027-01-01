@@ -29,7 +29,6 @@ dev = [
     "phlo-databricks>=0.1.0",
     "pytest>=9.0.3",
     "pytest-cov>=6.0",
-    "sqlfluff>=4.2.0",
     "phlo-clickstack>=0.1.0",
     "phlo-clickhouse>=0.1.0",
     "phlo-dlt>=0.3.2",
@@ -250,6 +249,12 @@ transform = ["phlo-transform>=0.2.0"]
 
 [project.scripts]
 phlo = "phlo.cli.entry:main"
+
+[tool.codespell]
+# ND is the laboratory qualifier for a result that was not detected.
+# "dependant" is the name of an attribute of FastAPI's routes.
+ignore-words-list = "iterm,temperatur,coo,vew,nd,notin,dependant"
+skip = "*.lock,uv.lock,*.svg,*/package-lock.json,package-lock.json,*.min.js"
 
 [tool.hatch.build.targets.sdist]
 include = [

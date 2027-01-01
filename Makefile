@@ -63,11 +63,11 @@ UNIT_TEST_PATHS ?=
 .PHONY: setup setup-js install test mutation-map test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
 	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog \
-	check lint lint-sql lint-python format-python typecheck-python \
+	check lint lint-python format-python typecheck-python \
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
-	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks fix-sql \
+	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks \
 	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
 	observatory-server
 
@@ -220,7 +220,7 @@ docs-reference-check:
 	uv run --locked python scripts/check_compatibility_surface.py
 
 # Linting targets
-lint: lint-python lint-sql
+lint: lint-python
 
 # The checks call .venv/bin directly, which `uv run --locked` would have kept up to date.
 venv-current:
@@ -283,20 +283,6 @@ fast: venv-current
 
 check: venv-current
 	@$(CHECK_CMD)
-
-lint-sql:
-	@if [ -d dbt ]; then \
-		uv run --locked sqlfluff lint dbt; \
-	else \
-		echo "No dbt directory; skipping sqlfluff."; \
-	fi
-
-fix-sql:
-	@if [ -d dbt ]; then \
-		uv run --locked sqlfluff fix dbt; \
-	else \
-		echo "No dbt directory; skipping sqlfluff."; \
-	fi
 
 prek-install:
 	uvx --from prek==$(PREK_VERSION) prek install

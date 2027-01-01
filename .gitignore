@@ -35,16 +35,14 @@ htmlcov/
 .ruff_cache/
 .pytype/
 mutants/
-*.pyc
-.cache/
+.import_linter_cache/
+.grimp_cache/
 
 # Virtual environments
 venv/
 ENV/
 env/
 .venv
-.import_linter_cache/
-.grimp_cache/
 
 # ReleaseX's plan. It stages release PRs with `git add .`, so this keeps the plan out.
 /.relx/
@@ -52,57 +50,15 @@ env/
 # Git worktrees
 .worktrees/
 
-# IDEs
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-
-# Dagster
-dagster/.nux/
-dagster/.telemetry/
-dagster/__pycache__/
-dagster/history/
-dagster/.logs_queue/
-dagster/schedules/schedules.db
-dagster/schedules/*.db
-dagster/storage/
-dagster/tmpfiles/
+# phlo and Dagster state
+.phlo/
 dagster_home/
-
-# dbt
-transforms/dbt/target/
-transforms/dbt/dbt_packages/
-transforms/dbt/logs/
-transforms/dbt/profiles/profiles.yml.bak
-transforms/dbt/package-lock.yml
-
-# Data directories
 volumes/
-*.duckdb
-*.duckdb.wal
-
-# Great Expectations
-great_expectations/uncommitted/
-great_expectations/.ge_store_backend_id
-great_expectations/**/.ge_store_backend_id
-great_expectations/validations/
-
-# Docker
 docker-compose.override.yml
 
-# Logs
-*.log
-logs/
-
-# Temporary files
-*.tmp
-*.temp
-.cache/
-
-# Data files and formats
+# Data files
+*.duckdb
+*.duckdb.wal
 *.parquet
 *.csv
 *.pkl
@@ -119,19 +75,14 @@ logs/
 *.tfstate
 *.tfvars
 
-# Jupyter notebooks (if not wanted)
-# *.ipynb
+# Logs and temporary files
+*.log
+logs/
+*.tmp
+*.temp
+.cache/
 
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-
-# IDE and editor files
+# Editors, agents and operating systems
 .vscode/
 .idea/
 *.swp
@@ -140,55 +91,23 @@ Thumbs.db
 .project
 .classpath
 .settings/
-
-# Logs and temporary files
-*.log
-logs/
-*.tmp
-*.temp
-.cache/
-
-transforms/dbt/target
-specs
-PLATFORM_REVIEW.md
-
-# Temporary/working files
-# context/
-context/
-
-# Beads issue tracker (local-only files)
-.beads/beads.db
-.beads/beads.db-*
-.beads/bd.sock
-.beads/bd.pipe
-.beads/.exclusive-lock
-.beads/daemon.*
-.git/beads-worktrees/
-
-# bv (beads viewer) local config and caches
-.bv/
-
-# phlo local config and caches
-.phlo/
-
 .claude
-.ralph/
-docs-app/.next/
-docs-app/.source/
-docs-app/content/
-docs-app/node_modules/
-docs-app/out/
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
 
 # Local-only docs
-agents.md
 docs/architecture/goals
 docs/architecture/specs
-docs-site
-.turbo/
 
 # Local evidence: screenshots, reports and captures from checks
 /.artifacts/
 /.mutation-tests
 /mutation-sample*.json
+
 # A link to Observatory's libraries, which its tests make.
 packages/*/observatory_ui/node_modules

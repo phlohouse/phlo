@@ -56,6 +56,6 @@ code, or one that only adds tests, merges by itself when they pass, so be sure o
 it. One that changes or removes a test, a check or its settings, or silences a
 check, stays a draft for a person. Never avoid that by hiding what a change does:
 when a test is wrong, change it openly. The workflow refuses changes under
-`.github/`, `.agents/`, `.devcontainer/` and `security/`, so when the fix belongs
+`.github/`, `.agents/` and `security/`, so when the fix belongs
 there, write `none` and describe it. One result covers one cause: with several,
 repair the one that stops the most jobs and name the others.

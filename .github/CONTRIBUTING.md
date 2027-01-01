@@ -7,9 +7,7 @@ issue before opening a pull request.
 
 Install Python 3.12, `uv`, and Node.js 24 or later. Clone the repository, then
 run `make setup` from its root. This creates the Python environment and installs
-the locked Observatory dependencies. The dev container in `.devcontainer/`
-brings those tools plus Docker and runs `make setup` for you. Run `make check`
-for the local baseline. Use the [verification matrix](docs/contributing/verification-matrix.md)
+the locked Observatory dependencies. Run `make check` for the local baseline. Use the [verification matrix](../docs/contributing/verification-matrix.md)
 to select additional checks for the surfaces you changed.
 
 For Python-only work, `make install` installs the locked Python environment.
@@ -25,16 +23,16 @@ quarter of an hour, and finds most of what would fail in CI.
 Use a focused `uv run --locked pytest <test-path>` during the edit loop;
 selected checks are not a substitute for required CI or release acceptance.
 
-The [CI contracts](docs/contributing/ci.md),
-[release procedure](RELEASING.md) and [release
-publishing ADR](docs/architecture/decisions/0068-release-publishing.md)
+The [CI contracts](../docs/contributing/ci.md),
+[release procedure](../docs/contributing/releasing.md) and [release
+publishing ADR](../docs/architecture/decisions/0068-release-publishing.md)
 describe the release process.
 
-The [change, ownership, and release policy](docs/contributing/change-policy.md)
+The [change, ownership, and release policy](../docs/contributing/change-policy.md)
 defines material changes, how the single maintainer approves work (including
 approval given to agents outside the PR), and release compatibility. It adds
 no mandatory approval gate.
-Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to identify verification,
+Use the [PR template](PULL_REQUEST_TEMPLATE.md) to identify verification,
 including a regression test or justification for fixes, and pending decisions.
 
 ## Contribution licence
@@ -127,7 +125,7 @@ Reference suites for each pattern: `tests/observability/test_run_reconciliation.
 
 ## Release notes and ADRs
 
-Write a pull request's release note as a new file under [`changes/`](changes/README.md),
+Write a pull request's release note as a new file under [`changes/`](../changes/README.md),
 not in `CHANGELOG.md`. Add an ADR as a new `docs/architecture/decisions/NNNN-*.md`
 record with the next free number; the ADR index table is generated from the
 records. Neither needs an edit to a shared file, so parallel pull requests do
@@ -159,17 +157,17 @@ worked from the root. Project lifecycle (init, start, stop, logs, service
 health) belongs to the `phlo` CLI (`phlo services init|start|stop|logs`,
 `phlo doctor`) run inside a phlo project.
 
-Name things with the words in the [domain vocabulary](docs/contributing/domain-vocabulary.md)
-([ADR 0052](docs/architecture/decisions/0052-domain-vocabulary.md)).
+Name things with the words in the [domain vocabulary](../docs/contributing/domain-vocabulary.md)
+([ADR 0052](../docs/architecture/decisions/0052-domain-vocabulary.md)).
 
-Use the [engineering map](docs/contributing/engineering-map.md) to find source
+Use the [engineering map](../docs/contributing/engineering-map.md) to find source
 ownership and generated-file boundaries. `make check` is a broad baseline, not
 the exhaustive acceptance suite; the [verification
-matrix](docs/contributing/verification-matrix.md) lists the additional checks
+matrix](../docs/contributing/verification-matrix.md) lists the additional checks
 for applications, integrations, documentation, pipelines, and visible UI work.
 
 ## Contributor Licence Agreement
 
-The [Contributor Licence Agreement](CLA.md) describes the additional rights
+The [Contributor Licence Agreement](../docs/contributing/cla.md) describes the additional rights
 that may be requested for substantial external contributions. It is not
 required unless a phlo maintainer asks you to complete it.

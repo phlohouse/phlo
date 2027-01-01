@@ -178,6 +178,6 @@ Related projects: [stencil](https://github.com/phlohouse/stencil) reads data out
 
 ## Contribute
 
-Issues and pull requests are welcome. Please open an issue before a large change. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the terms.
+Issues and pull requests are welcome. Please open an issue before a large change. [CONTRIBUTING.md](.github/CONTRIBUTING.md) has the setup and the terms.
 
 phlo, every `phlo-*` package here and `@phlohouse/ui`, Observatory's components, are under [AGPL-3.0-or-later](LICENSE). For a commercial licence, contact the maintainer through [GitHub](https://github.com/iamgp).

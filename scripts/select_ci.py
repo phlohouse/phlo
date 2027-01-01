@@ -35,7 +35,9 @@ INTEGRATION_PACKAGES = frozenset(
 def docs_site_path(path: str) -> bool:
     """Documentation files, most of them pages of phlohouse.com/docs (excludes release notes)."""
     return Path(path).suffix.lower() in {".md", ".mdx", ".rst"} and (
-        path.startswith("docs/") or "/" not in path
+        path.startswith("docs/")
+        or "/" not in path
+        or path in {".github/CONTRIBUTING.md", ".github/SECURITY.md"}
     )
 
 

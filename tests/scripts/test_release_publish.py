@@ -420,8 +420,9 @@ def test_dry_run_names_projects_that_need_a_pending_publisher(
     monkeypatch.setattr(publish, "pypi_project_exists", lambda project: False)
     monkeypatch.setattr(publish, "run", lambda command: "")
     publish.publish_pypi(publish.Release(candidate(tmp_path)), publish.DryRun(), lambda *_: {})
-    assert "needs a pending publisher (see RELEASING.md) before release: phlo" in (
-        capsys.readouterr().out
+    assert (
+        "needs a pending publisher (see docs/contributing/releasing.md) before release: phlo"
+        in (capsys.readouterr().out)
     )
 
 
