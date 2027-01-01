@@ -41,7 +41,7 @@ compose:
     - ./openmetadata:/opt/phlo-openmetadata:ro
   environment:
     OPENMETADATA_CLUSTER_NAME: ${OPENMETADATA_CLUSTER_NAME:-openmetadata}
-    SERVER_PORT: ${OPENMETADATA_PORT:-8585}
+    SERVER_PORT: "8585"
     SERVER_ADMIN_PORT: ${OPENMETADATA_ADMIN_PORT:-8586}
     LOG_LEVEL: ${OPENMETADATA_LOG_LEVEL:-INFO}
     DB_DRIVER_CLASS: ${OPENMETADATA_DB_DRIVER_CLASS:-com.mysql.cj.jdbc.Driver}

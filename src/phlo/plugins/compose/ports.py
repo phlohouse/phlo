@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.config.project import get_enabled_disabled_service_names
-from phlo.infrastructure.utils import compose_project_name
+from phlo.infrastructure.utils import host_label
 from phlo.plugins.compose.gateway import API_SERVICE, INGRESS_ROLE
 from phlo.plugins.discovery._service_definition import (
     ServiceDefinition,
@@ -114,11 +114,21 @@ def active_services(
     services: Sequence[ServiceDefinition],
     enabled_services: Collection[str] | None = None,
 ) -> list[ServiceDefinition]:
-    """Return services in use: always-on services (no profile) plus enabled ones."""
+    """Return services in use: always-on services (no profile), enabled ones and what those need.
+
+    Starting a service also starts the services it depends on, whatever their profile.
+    """
     if enabled_services is None:
         return list(services)
-    enabled = set(enabled_services)
-    return [service for service in services if not service.profile or service.name in enabled]
+    known = {service.name: service for service in services}
+    waiting = [name for name, one in known.items() if not one.profile or name in enabled_services]
+    used: set[str] = set()
+    while waiting:
+        name = waiting.pop()
+        if name in known and name not in used:
+            used.add(name)
+            waiting.extend(known[name].depends_on)
+    return [service for service in services if service.name in used]
 
 
 def collect_effective_host_ports(
@@ -265,7 +275,7 @@ def _apply_ingress_domain(
         return
     if overrides.get("TRAEFIK_DOMAIN"):
         return
-    slug = compose_project_name(project_name)
+    slug = host_label(project_name)
     overrides["TRAEFIK_DOMAIN"] = f"{slug}.phlo.localhost"
 
 
@@ -305,7 +315,7 @@ def _apply_api_cors_origins(
             ]
         )
         if project_name:
-            slug = compose_project_name(project_name)
+            slug = host_label(project_name)
             origins.extend(
                 [
                     f"http://observatory.{slug}.phlo.localhost",

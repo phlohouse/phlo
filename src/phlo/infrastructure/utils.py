@@ -55,6 +55,11 @@ def compose_project_name(name: str) -> str:
     return slug or "phlo"
 
 
+def host_label(name: str) -> str:
+    """Return ``name`` as one part of a host name, which takes no ``_`` and no spaces."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:63].rstrip("-") or "project"
+
+
 def stack_name(name: str | None, root: Path) -> str:
     """The Compose project of the lakehouse at ``root``, called after its folder without a name."""
     return compose_project_name(name or root.name.replace("_", "-"))

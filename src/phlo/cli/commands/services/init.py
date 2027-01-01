@@ -478,6 +478,10 @@ def init_cmd(
                 "--query-auth": query_auth,
                 "--secure": secure,
                 "--profile": profiles,
+                "--port-offset": port_offset,
+                "--auto-ports": auto_ports,
+                "--proxy-only": proxy_only,
+                "--shared-names": shared_names,
             }
         )
         _say_ready(any_service=bool(set_up(encrypt=encrypt_secrets)))

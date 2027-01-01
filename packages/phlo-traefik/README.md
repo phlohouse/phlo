@@ -64,6 +64,8 @@ To omit direct host port bindings for browser-only web UI pages (Observatory, Gr
 phlo services init --profile proxy --proxy-only
 ```
 
+Observatory is then at `http://observatory.phlo.localhost`, and its links to the other pages use their names too. `phlo services ports` lists the addresses. Without Traefik in the project, the pages keep their ports.
+
 When running multiple lakehouses on the same machine, use `--port-offset` or `--auto-ports` (which also scopes `TRAEFIK_DOMAIN` to `<project>.phlo.localhost` when unset):
 
 ```bash

@@ -12,7 +12,6 @@ import contextlib
 import hashlib
 import json
 import os
-import re
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,13 +21,13 @@ from pydantic import BaseModel, ValidationError
 from phlo.config.project import project_model_now, runs_without_containers
 from phlo.hosting.machine import on_host
 from phlo.hostjobs import store, usage
+from phlo.infrastructure.utils import host_label
 from phlo.process_lock import lock_file, lock_is_free
 
 DOMAIN = "phlo.localhost"
 #: Where a browser looks first, and what an ordinary user of Linux may have instead.
 PORTS = (80, 8880)
 _FILE = "names.json"
-_NOT_IN_A_NAME = re.compile(r"[^a-z0-9]+")
 
 
 class Running(BaseModel):
@@ -121,7 +120,7 @@ def targets() -> dict[str, Target]:
     found: dict[str, Target] = {}
     taken: set[str] = set()
     for place, one in enumerate(projects()):
-        label = _label(one.project)
+        label = host_label(one.project)
         if label in taken:
             label = f"{label}-{place + 1}"
         taken.add(label)
@@ -137,10 +136,6 @@ def targets() -> dict[str, Target]:
                 found[f"{service.service}.{DOMAIN}"] = target
             found[f"{service.service}.{label}.{DOMAIN}"] = target
     return found
-
-
-def _label(project: str) -> str:
-    return _NOT_IN_A_NAME.sub("-", project.lower()).strip("-")[:63] or "project"
 
 
 def serve_at(root: Path, port: int) -> None:

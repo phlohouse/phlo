@@ -18,10 +18,11 @@ from types import SimpleNamespace
 import click
 import httpx
 import pytest
+from click.testing import CliRunner
 from pydantic import ValidationError
 
 from phlo.cli.commands.services import preflight
-from phlo.cli.commands.services.init import _apply_init_port_defaults
+from phlo.cli.commands.services.init import _apply_init_port_defaults, init_cmd
 from phlo.cli.commands.services.ports import PortMapping, _detect_conflicts, behind_proxy
 from phlo.cli.commands.services.start import StartPreflightPlan, _preflight_requested_host_ports
 from phlo.config.project_file import read_project_document
@@ -603,3 +604,55 @@ def test_ports_gives_a_page_without_a_port_the_port_and_name_of_the_ingress(
     assert page.url == "http://observatory.phlo.localhost:8081"
     assert ingress is given[1]
     assert _detect_conflicts([page, ingress]) == []
+
+
+def test_auto_ports_cover_what_an_enabled_service_needs() -> None:
+    web = _service("web", ports=["${WEB_PORT:-3001}:3000"], profile="api")
+    web.depends_on = ["api"]
+    api = _service("api", ports=["${API_PORT:-4000}:4000"], profile="api")
+    api.depends_on = ["database", "elsewhere"]
+    unused = _service("unused", ports=["${UNUSED_PORT:-5000}:5000"], profile="api")
+    services = [web, api, _service("database", profile="data"), unused]
+    allocated: dict[str, str] = {}
+    apply_port_defaults(
+        services,
+        {},
+        auto_ports=True,
+        enabled_services={"web"},
+        is_port_available=lambda port: port != 4000,
+        allocated_ports_out=allocated,
+    )
+    assert allocated == {"WEB_PORT": "3001", "API_PORT": "4001"}
+    assert collect_effective_host_ports(services, {}, enabled_services={"web"}) == {3001, 4000}
+
+
+def test_host_names_allowed_by_the_api_are_the_ones_that_are_served() -> None:
+    services = [
+        _service("phlo-api", ports=["${PHLO_API_PORT:-4000}:4000"]),
+        _service("ingress-proxy", ports=["80:80"], provides={INGRESS_ROLE: {}}),
+    ]
+    result = apply_port_defaults(
+        services, {}, project_name="my_lake", port_offset=1, shared_names=True
+    )
+    assert result["TRAEFIK_DOMAIN"] == "my-lake.phlo.localhost"
+    assert "http://observatory.my-lake.phlo.localhost" in result["PHLO_API_CORS_ORIGINS"]
+    assert "my_lake" not in result["PHLO_API_CORS_ORIGINS"]
+
+
+@pytest.mark.parametrize(
+    "option", [["--port-offset", "5"], ["--auto-ports"], ["--proxy-only"], ["--shared-names"]]
+)
+def test_a_project_without_containers_refuses_the_port_options(
+    option: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("phlo.cli.commands.services.init.runs_without_containers", lambda _: True)
+    result = CliRunner().invoke(init_cmd, option)
+    assert result.exit_code == 2
+    assert f"{option[0]} needs containers" in result.output
+
+
+def test_openmetadata_listens_where_its_port_mapping_and_route_lead() -> None:
+    service = ServiceDiscovery().discover()["openmetadata"]
+    assert service.compose["environment"]["SERVER_PORT"] == "8585"
+    assert service.compose["ports"] == ["${OPENMETADATA_PORT:-8585}:8585"]
