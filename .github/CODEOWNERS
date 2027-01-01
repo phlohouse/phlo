@@ -57,11 +57,9 @@
 /.github/ @iamgp
 /scripts/ @iamgp
 /security/ @iamgp
-/SECURITY.md @iamgp
 /relx.toml @iamgp
 /pyproject.toml @iamgp
 /uv.lock @iamgp
 
 # Documentation and contributor policy
 /docs/ @iamgp
-/CONTRIBUTING.md @iamgp

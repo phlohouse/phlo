@@ -179,7 +179,7 @@ def test_upstream_updates_compare_only_renovate_candidates() -> None:
 
 
 def test_renovate_reports_vulnerabilities_without_github_alerts() -> None:
-    config = json.loads((REPO_ROOT / "renovate.json").read_text(encoding="utf-8"))
+    config = json.loads((REPO_ROOT / ".github/renovate.json").read_text(encoding="utf-8"))
     assert config["osvVulnerabilityAlerts"] is True
     assert config["vulnerabilityAlerts"]["enabled"] is True
     assert config["lockFileMaintenance"]["enabled"] is True
@@ -201,15 +201,15 @@ def test_renovate_config_workflow_validates_the_repository_config() -> None:
     triggers = _triggers(workflow)
 
     assert {"pull_request", "workflow_dispatch"} <= set(triggers)
-    assert "renovate.json" in triggers["pull_request"]["paths"]
+    assert ".github/renovate.json" in triggers["pull_request"]["paths"]
     assert workflow["permissions"] == {"contents": "read"}
 
-    config_path = REPO_ROOT / "renovate.json"
+    config_path = REPO_ROOT / ".github/renovate.json"
     assert config_path.is_file()
 
     validator_runs = [s for s in _run_scripts(workflow) if "renovate-config-validator" in s]
     assert len(validator_runs) == 1
-    assert config_path.name in validator_runs[0]
+    assert config_path.relative_to(REPO_ROOT).as_posix() in validator_runs[0]
 
 
 def test_minio_plugin_validation_cannot_bypass_qualified_publication() -> None:

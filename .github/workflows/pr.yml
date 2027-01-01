@@ -135,16 +135,19 @@ jobs:
       # co-author, so check each commit, not only the PR title and body.
       - name: Reject tool identities and attribution in commits
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          # The branch, not the event's commit: that one can be older than what the
+          # pull request has merged from main.
+          BASE: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           set -euo pipefail
-          if [ -z "$BASE_SHA" ] || [ -z "$HEAD_SHA" ]; then
+          if [ -z "$BASE" ] || [ -z "$HEAD_SHA" ]; then
             echo "No commit range for ${GITHUB_EVENT_NAME}; nothing to check."
             exit 0
           fi
-          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$BASE_SHA" "$HEAD_SHA"
-          python3 scripts/check_commit_identity.py "$BASE_SHA" "$HEAD_SHA"
+          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$HEAD_SHA"
+          git fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$BASE"
+          python3 scripts/check_commit_identity.py FETCH_HEAD "$HEAD_SHA"
       - name: Resolve security comparison base
         id: base
         env:

@@ -345,7 +345,7 @@ def refuse_unlisted_new_projects(release: Release) -> None:
     unlisted = sorted(set(new_pypi_projects(release)) - set(own_environment_projects()))
     if unlisted:
         raise PublishError(
-            f"new to PyPI but not in {OWN_ENVIRONMENTS.name} (see RELEASING.md): "
+            f"new to PyPI but not in {OWN_ENVIRONMENTS.name} (see docs/contributing/releasing.md): "
             f"{', '.join(unlisted)}"
         )
 
@@ -371,7 +371,7 @@ def publish_pypi(release: Release, runner: Runner, files: PypiFiles) -> None:
         if new:
             print(
                 "first upload to PyPI, so each needs a pending publisher "
-                f"(see RELEASING.md) before release: {', '.join(new)}",
+                f"(see docs/contributing/releasing.md) before release: {', '.join(new)}",
                 flush=True,
             )
         for project in waiting:

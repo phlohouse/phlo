@@ -1,6 +1,6 @@
 # Releasing
 
-[ADR 0068](docs/architecture/decisions/0068-release-publishing.md) defines the
+[ADR 0068](../architecture/decisions/0068-release-publishing.md) defines the
 release contract. In short: the release build and smoke run continuously, and a
 release publishes exactly the bytes its own smoke tested.
 
@@ -124,11 +124,12 @@ commits. While a package is at `0.x`, a breaking commit (`feat!:` or
 a `BREAKING CHANGE:` footer) bumps its minor version, not its major one, so only
 the readiness flip below takes phlo to `1.0.0`. To correct a commit already on `main` (a wrong
 type or breaking marker), add a `[[commit_overrides]]` entry to `relx.toml`
-with its SHA and the corrected message; remove it after the release ships. Release
-PRs also commit ReleaseX's plan, `.relx/release-manifest.json`; phlo tags
-with `scripts/release_publish.py`, not `relx release tag`, so nothing reads it. From `1.0.0`, every
+with its SHA and the corrected message; remove it after the release ships.
+ReleaseX also writes its plan to `.relx/release-manifest.json`, which
+`.gitignore` keeps out of the release PR: phlo tags with
+`scripts/release_publish.py`, not `relx release tag`, so nothing reads it. From `1.0.0`, every
 `blessed_core` package shares one version
-([ADR 0053](docs/architecture/decisions/0053-what-1-0-promises.md) decision 4).
+([ADR 0053](../architecture/decisions/0053-what-1-0-promises.md) decision 4).
 
 ReleaseX has no shared-version group. Its `--next-version` option applies one
 version to every selected package. The root package owns every path, and

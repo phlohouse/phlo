@@ -12,12 +12,12 @@ reviewer exists.
 
 These controls are unchanged and remain in force:
 
-- [CONTRIBUTING.md](../../CONTRIBUTING.md)
+- [CONTRIBUTING.md](../../.github/CONTRIBUTING.md)
   requires behavioural tests and discussion of substantial changes.
 - [ADR 0068](../architecture/decisions/0068-release-publishing.md)
   makes the ReleaseX PR merge the release approval, and publishes only the
   bytes the release smoke tested.
-- The [publication procedure](../../RELEASING.md)
+- The [publication procedure](releasing.md)
   defines manual dispatch, `execute=false` by default, qualification, and
   separate approval for shared settings.
 

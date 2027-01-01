@@ -38,7 +38,7 @@ writes:
   permission, and it hands over only `result.json` and a patch of its changes.
   A separate publish job applies that patch to a clean checkout and runs the
   default branch's `scripts/agent_github.py`, which refuses changes under
-  `.github/`, `.agents/`, `.devcontainer/` and `security/`, more than 50
+  `.github/`, `.agents/` and `security/`, more than 50
   files, and a new draft while an `agent/*` draft is still open. A repair and
   the weekly draft do not wait for each other.
 - A repair reads the failed jobs' logs and the titles of the merges from files

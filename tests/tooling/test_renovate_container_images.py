@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-CONFIG_PATH = REPO_ROOT / "renovate.json"
+CONFIG_PATH = REPO_ROOT / ".github/renovate.json"
 
 
 def _manager() -> dict[str, Any]:

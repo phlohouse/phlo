@@ -53,6 +53,7 @@ PYTEST_PARALLEL_ARGS := -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST) --timeout=$(P
 PREK_VERSION ?= 0.5.3
 AST_GREP_VERSION ?= 0.51.4
 AST_GREP_RUN := uvx --from ast-grep-cli==$(AST_GREP_VERSION) ast-grep
+AST_GREP_CONFIG := tests/tooling/ast-grep/sgconfig.yml
 COVERAGE_DIR ?= test-results/coverage
 COVERAGE_INPUTS_DIR ?= test-results/coverage-inputs
 COVERAGE_SHARD_COUNT ?= 4
@@ -66,11 +67,11 @@ UNIT_TEST_PATHS ?=
 .PHONY: setup setup-js install test mutation-map test-unit-shard test-coverage test-coverage-workspace \
 	test-coverage-postgres test-coverage-combine \
 	dagster superset hub minio pgweb trino nessie grafana prometheus api hasura openmetadata catalog \
-	check lint lint-sql lint-python lint-ast-grep format-python typecheck-python \
+	check lint lint-python lint-ast-grep format-python typecheck-python \
 	dependency-refresh dependency-refresh-check \
 	check-example-locks \
 	validate-support-manifest \
-	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks fix-sql \
+	lint-ts format-ts typecheck-ts test-core-regression test-quickstart-smoke test-leaks \
 	prek-install prek-run prek-files prek-validate zizmor actionlint docs-reference-generate docs-reference-check \
 	observatory-server
 
@@ -223,7 +224,7 @@ docs-reference-check:
 	uv run --locked python scripts/check_compatibility_surface.py
 
 # Linting targets
-lint: lint-python lint-sql
+lint: lint-python
 
 # The checks call .venv/bin directly, which `uv run --locked` would have kept up to date.
 venv-current:
@@ -235,8 +236,8 @@ lint-python: venv-current lint-ast-grep
 	$(PY_RUN) scripts/check_imports.py
 
 lint-ast-grep:
-	$(AST_GREP_RUN) scan --report-style short --error=unused-suppression
-	$(AST_GREP_RUN) test --skip-snapshot-tests
+	$(AST_GREP_RUN) scan --config $(AST_GREP_CONFIG) --report-style short --error=unused-suppression
+	$(AST_GREP_RUN) test --config $(AST_GREP_CONFIG) --skip-snapshot-tests
 
 format-python: venv-current
 	$(RUFF_RUN) format --check .
@@ -290,20 +291,6 @@ fast: venv-current
 
 check: venv-current
 	@$(CHECK_CMD)
-
-lint-sql:
-	@if [ -d dbt ]; then \
-		uv run --locked sqlfluff lint dbt; \
-	else \
-		echo "No dbt directory; skipping sqlfluff."; \
-	fi
-
-fix-sql:
-	@if [ -d dbt ]; then \
-		uv run --locked sqlfluff fix dbt; \
-	else \
-		echo "No dbt directory; skipping sqlfluff."; \
-	fi
 
 prek-install:
 	uvx --from prek==$(PREK_VERSION) prek install

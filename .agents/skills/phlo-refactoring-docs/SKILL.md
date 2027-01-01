@@ -8,7 +8,7 @@ description: "Rewrites phlo documentation while preserving source-verified behav
 Read the target page and its entry points. Use the
 [engineering map](../../../docs/contributing/engineering-map.md) to find the
 implemented authority. Use the [domain vocabulary](../../../docs/contributing/domain-vocabulary.md)
-for terminology and [CONTRIBUTING.md](../../../CONTRIBUTING.md) for repository
+for terminology and [CONTRIBUTING.md](../../../.github/CONTRIBUTING.md) for repository
 conventions.
 
 ## 1. Define the reader's task
@@ -59,7 +59,7 @@ Run the documentation checks in the
 [verification matrix](../../../docs/contributing/verification-matrix.md):
 
 ```bash
-uvx --from codespell==2.4.1 codespell --config=.codespellrc <changed-files>
+uvx --from codespell==2.4.1 codespell <changed-files>
 python3 scripts/check_markdown_links.py
 python3 -m scripts.docs_diagrams --check
 make docs-reference-check
