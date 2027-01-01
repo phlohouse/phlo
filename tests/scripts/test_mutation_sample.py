@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -144,6 +145,15 @@ def test_a_planted_bug_is_caught_or_missed_and_the_file_put_back(
         env={"PATH": "", "COVERAGE_FILE": str(tmp_path / "map")},
     )
     monkeypatch.setattr(sample, "ROOT", tmp_path)
+    # As on a machine so fast that every write falls in the second of the first one.
+    first, write = module.stat().st_mtime, Path.write_text
+
+    def write_in_that_second(self: Path, text: str) -> int:
+        written = write(self, text)
+        os.utime(self, (first, first))
+        return written
+
+    monkeypatch.setattr(Path, "write_text", write_in_that_second)
 
     output = tmp_path / "out.json"
     arguments = ["plant", "--coverage", str(tmp_path / "map"), "--junit"]

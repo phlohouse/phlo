@@ -254,7 +254,7 @@ runtime = [
 transform = ["phlo-transform>=0.2.0"]
 
 [project.scripts]
-phlo = "phlo.cli.main:main"
+phlo = "phlo.cli.entry:main"
 
 [tool.hatch.build.targets.sdist]
 include = [
