@@ -49,6 +49,10 @@ compose:
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "grafana:3000"
     phlo.metrics.path: "/metrics"
+    traefik.enable: "true"
+    traefik.http.routers.grafana.rule: "Host(`grafana.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.grafana.entrypoints: "web"
+    traefik.http.services.grafana.loadbalancer.server.port: "3000"
   environment:
     GF_PLUGINS_PREINSTALL_DISABLED: "true"
     GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}

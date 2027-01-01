@@ -40,6 +40,10 @@ compose:
   labels:
     phlo.metrics.enabled: "false"
     phlo.backup.postgres_schemas: "catalog"
+    traefik.enable: "true"
+    traefik.http.routers.catalog.rule: "Host(`catalog.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.catalog.entrypoints: "web"
+    traefik.http.services.catalog.loadbalancer.server.port: "8085"
   environment:
     PHLO_CATALOG_HOST: "0.0.0.0"
     PHLO_CATALOG_PORT: "8085"

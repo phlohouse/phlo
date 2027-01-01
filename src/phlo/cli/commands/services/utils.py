@@ -1618,11 +1618,15 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
         ),
         config.get("environments"),
     )
-    if "phlo-observer" in enabled_names:
-        # As services init does for the observability profile: with the
-        # observer running, Dagster containers send it their events. It is
-        # rendered in every stack, so being in the file does not mean it runs.
-        env_overrides.setdefault("OBSERVE_HTTP_ENDPOINT", "http://localhost:10010/v1/events")
+    from phlo.plugins.compose.ports import apply_port_defaults, ports_proxy_only
+
+    env_overrides = apply_port_defaults(
+        services_to_install,
+        env_overrides,
+        config,
+        project_name=str(config.get("name") or phlo_dir.parent.name),
+        observer_enabled="phlo-observer" in enabled_names,
+    )
     existing_env_local = read_project_secrets(phlo_dir, as_written=True)
 
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
@@ -1650,6 +1654,7 @@ def plan_stack(discovery, config: dict, phlo_dir: Path) -> PlannedStack:
             **env_overrides,
             **existing_env_local,
         },
+        proxy_only=ports_proxy_only(config),
         container_limits=container_limits(config),
         **dev,
     )

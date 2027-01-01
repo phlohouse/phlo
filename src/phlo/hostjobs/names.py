@@ -54,11 +54,18 @@ class Target:
 
 
 def are_on(root: Path) -> bool:
-    """Whether this project wants names. In containers, that is for a proxy such as Traefik.
+    """Whether this project wants names from the shared host proxy.
 
-    Nobody has a browser on a machine of ``phlo host add``.
+    Enabled by default for containerless projects, and opt-in for containerized
+    lakehouses via ``ports: {shared_names: true}``. Nobody has a browser on a
+    machine of ``phlo host add``.
     """
-    return runs_without_containers(root) and not on_host(root) and project_model_now(root).names
+    if on_host(root):
+        return False
+    model = project_model_now(root)
+    if not model.names:
+        return False
+    return runs_without_containers(root) or model.ports.shared_names
 
 
 def _folder() -> Path:

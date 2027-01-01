@@ -32,6 +32,10 @@ compose:
   restart: unless-stopped
   labels:
     phlo.metrics.enabled: "false"
+    traefik.enable: "true"
+    traefik.http.routers.postgrest.rule: "Host(`postgrest.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.postgrest.entrypoints: "web"
+    traefik.http.services.postgrest.loadbalancer.server.port: "3000"
   environment:
     # Project initialization generates POSTGRES_PASSWORD; the static template
     # carries no password. PostgREST reads the URI from a file ("@path"), so
@@ -40,6 +44,7 @@ compose:
     # The image has no shell or process tools; the healthcheck asks the
     # admin server, which listens inside the container only.
     PGRST_ADMIN_SERVER_PORT: "3001"
+    PGRST_OPENAPI_SERVER_PROXY_URI: "http://localhost:${POSTGREST_PORT:-3002}"
   command: ["/bin/postgrest", "/etc/postgrest/postgrest.conf"]
   configs:
     - source: postgrest-db-uri

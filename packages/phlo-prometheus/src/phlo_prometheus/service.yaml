@@ -45,6 +45,10 @@ compose:
     phlo.metrics.enabled: "true"
     phlo.metrics.port: "prometheus:9090"
     phlo.metrics.path: "/metrics"
+    traefik.enable: "true"
+    traefik.http.routers.prometheus.rule: "Host(`prometheus.${TRAEFIK_DOMAIN:-phlo.localhost}`)"
+    traefik.http.routers.prometheus.entrypoints: "web"
+    traefik.http.services.prometheus.loadbalancer.server.port: "9090"
   command:
     - "--config.file=/etc/prometheus/prometheus.yml"
     - "--storage.tsdb.path=/prometheus"

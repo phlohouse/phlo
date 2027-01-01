@@ -30,24 +30,55 @@ The following services are automatically routed when Traefik is enabled:
 
 | Hostname | Service | Port |
 |----------|---------|------|
+| `observatory.phlo.localhost` | Observatory | 3000 |
+| `api.phlo.localhost` | phlo API | 4000 |
 | `dagster.phlo.localhost` | Dagster | 3000 |
+| `airflow.phlo.localhost` | Airflow | 8080 |
+| `superset.phlo.localhost` | Superset | 8088 |
 | `minio.phlo.localhost` | MinIO Console | 9001 |
 | `minio-api.phlo.localhost` | MinIO API | 9000 |
+| `rustfs.phlo.localhost` | RustFS Console | 9001 |
+| `rustfs-api.phlo.localhost` | RustFS API | 9000 |
+| `seaweedfs.phlo.localhost` | SeaweedFS S3 | 8333 |
 | `trino.phlo.localhost` | Trino | 8080 |
 | `nessie.phlo.localhost` | Nessie | 19120 |
+| `polaris.phlo.localhost` | Polaris | 8181 |
 | `clickhouse.phlo.localhost` | ClickHouse | 8123 |
-| `api.phlo.localhost` | phlo API | 4000 |
+| `grafana.phlo.localhost` | Grafana | 3000 |
+| `prometheus.phlo.localhost` | Prometheus | 9090 |
+| `loki.phlo.localhost` | Loki | 3100 |
+| `clickstack.phlo.localhost` | ClickStack | 8080 |
+| `observer.phlo.localhost` | phlo Observer | 8080 |
+| `pgweb.phlo.localhost` | pgweb | 8081 |
+| `hasura.phlo.localhost` | Hasura | 8080 |
+| `postgrest.phlo.localhost` | PostgREST | 3000 |
+| `catalog.phlo.localhost` | phlo Catalog | 8085 |
+| `openmetadata.phlo.localhost` | OpenMetadata | 8585 |
 | `traefik.phlo.localhost` | Traefik Dashboard | (internal) |
+
+## Proxy-only mode & multiple lakehouses
+
+To omit direct host port bindings for Traefik-routed HTTP services and expose only Traefik (plus non-HTTP TCP services such as PostgreSQL or Kafka):
+
+```bash
+phlo services init --profile proxy --proxy-only
+```
+
+When running multiple lakehouses on the same machine, use `--port-offset` or `--auto-ports` (which also scopes `TRAEFIK_DOMAIN` to `<project>.phlo.localhost` when unset):
+
+```bash
+phlo services init --profile proxy --proxy-only --port-offset 100
+```
 
 ## Troubleshooting
 
 ### Port 80 already in use
 
-If port 80 is already in use on your machine, set a custom port:
+If port 80 is already in use on your machine, set a custom port under `env:` in `phlo.yaml` (or pass `--auto-ports`):
 
-```bash
-# In .phlo/.env.local
-TRAEFIK_HTTP_PORT=8088
+```yaml
+env:
+  TRAEFIK_HTTP_PORT: 8088
 ```
 
 Then access services with the port: `http://dagster.phlo.localhost:8088`

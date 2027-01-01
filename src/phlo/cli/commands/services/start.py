@@ -348,6 +348,10 @@ def _preflight_requested_host_ports(
     invalid_ports, requested_ports = _requested_host_ports(
         selected_services, running_containers, env
     )
+    by_port: dict[int, list[tuple[str, str | None]]] = {}
+    for service_name, port, env_var in requested_ports:
+        by_port.setdefault(port, []).append((service_name, env_var))
+    duplicate_ports = {port: entries for port, entries in by_port.items() if len(entries) > 1}
     conflicts = [entry for entry in requested_ports if not _is_host_port_available(entry[1])]
 
     if invalid_ports:
@@ -363,6 +367,25 @@ def _preflight_requested_host_ports(
         raise click.ClickException(
             "invalid host port value before starting services: "
             f"{rendered}. Set a numeric TCP port under env: in phlo.yaml."
+        )
+
+    if duplicate_ports:
+        rendered = ", ".join(
+            f"{port} ("
+            + ", ".join(
+                f"{service}" + (f" [{env_var}]" if env_var else "") for service, env_var in entries
+            )
+            + ")"
+            for port, entries in sorted(duplicate_ports.items())
+        )
+        logger.warning(
+            "services_start_duplicate_host_ports",
+            project_name=plan.project_name,
+            duplicates=rendered,
+        )
+        raise click.ClickException(
+            "multiple services configured for the same host port before starting: "
+            f"{rendered}. Give each service its own port under env: in phlo.yaml."
         )
 
     if not conflicts:

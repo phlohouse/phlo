@@ -1433,6 +1433,20 @@ class HostConfig(BaseModel):
         return [_cron_expression(item) or item for item in value]
 
 
+class PortsConfig(BaseModel):
+    """Host port allocation and proxy exposure settings for the project."""
+
+    model_config = ConfigDict(extra="forbid")
+    # Uniform offset added to every service's default host port (0..50000).
+    offset: int = Field(default=0, strict=True, ge=0, le=50000)
+    # Automatically pick free host ports for colliding services during init.
+    auto: bool = Field(default=False, strict=True)
+    # When Traefik is enabled, omit direct host ports for Traefik-routed HTTP services.
+    proxy_only: bool = Field(default=False, strict=True)
+    # Serve containerized web UIs via the shared host name proxy (<service>.<project>.phlo.localhost).
+    shared_names: bool = Field(default=False, strict=True)
+
+
 class ProjectConfig(BaseModel):
     """One parse of core-owned phlo.yaml fields; extension blocks remain opaque."""
 
@@ -1440,6 +1454,8 @@ class ProjectConfig(BaseModel):
     name: str | None = None
     # Variables for phlo and its services, by name.
     env: dict[str, Any] | None = None
+    # Host port allocation and proxy exposure settings.
+    ports: PortsConfig = Field(default_factory=PortsConfig)
     # Whose midnight starts a day, and whose clock schedules go by.
     timezone: str = "UTC"
     # What runs by itself, and what happens after a run was missed.

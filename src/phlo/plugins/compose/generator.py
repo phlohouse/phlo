@@ -32,6 +32,7 @@ from phlo.plugins.compose.image_build import (
     image_build_contributions,
 )
 from phlo.plugins.compose.limits import ContainerLimits, apply_container_limits
+from phlo.plugins.compose.ports import strip_proxied_host_ports
 from phlo.plugins.compose.project_state import apply_state_label, project_state_paths
 from phlo.plugins.compose.secret_env import (
     PROJECT_SECRETS_NAME,
@@ -298,6 +299,7 @@ class ComposeGenerator:
         env_values: Mapping[str, Any] | None = None,
         deployment_profile: Literal["development", "production"] = "development",
         publish_all_interfaces: bool = False,
+        proxy_only: bool = False,
         container_limits: ContainerLimits | None = None,
     ) -> str:
         """Generate docker-compose.yml content for the given services.
@@ -406,6 +408,8 @@ class ComposeGenerator:
         apply_sign_in_gateway(
             compose, sorted_services, publish_all_interfaces=publish_all_interfaces
         )
+        if proxy_only:
+            strip_proxied_host_ports(compose, sorted_services)
 
         if deployment_profile == "production":
             self._validate_workload_identity_references(env_values or {})
