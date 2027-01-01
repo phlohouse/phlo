@@ -105,6 +105,7 @@ StartMerge ==
     /\ Audited
     /\ Approved
     /\ base = target
+    /\ target < MaxTarget   \* leaves the finite model room for it to land
     /\ mergeState' = "MERGE_STARTED"
     /\ pinnedSource' = candidate
     /\ pinnedTarget' = target
@@ -196,6 +197,13 @@ AcknowledgedMeansPublished ==
 \* Safety invariant 6: The branch is never deleted while a publication is unresolved.
 NoCleanupOfActiveCandidate ==
     mergeState = "MERGE_STARTED" => branchExists
+
+\* Safety invariant 7: A started publication always has a way to be settled.
+UnresolvedPublicationCanSettle ==
+    mergeState = "MERGE_STARTED" =>
+        \/ ENABLED AssignmentLands
+        \/ ENABLED RecordPublished
+        \/ ENABLED RecordNotPublished
 
 TypeOK ==
     /\ approvalRequired \in BOOLEAN

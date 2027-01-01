@@ -10,6 +10,7 @@ Needs Java 11 or later. TLC is downloaded once and its checksum verified.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,7 @@ SPECS = ROOT / "docs/architecture/formal"
 TLC_VERSION = "1.7.4"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+RETRY_SECONDS = 5
 CACHE = Path.home() / ".cache/phlo-dev"
 
 
@@ -35,25 +37,24 @@ def tlc_jar(cache: Path = CACHE) -> Path:
     jar = cache / f"tla2tools-{TLC_VERSION}.jar"
     if jar.is_file() and checksum(jar) == TLC_SHA256:
         return jar
+    problem = ""
     cache.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=cache) as directory:
         download = Path(directory) / jar.name
         for attempt in range(3):
+            if attempt:
+                time.sleep(RETRY_SECONDS)
             try:
-                with (
-                    urllib.request.urlopen(TLC_URL, timeout=60) as response,
-                    download.open("wb") as file,
-                ):
-                    shutil.copyfileobj(response, file)
-                break
-            except OSError:
-                if attempt == 2:
-                    raise
-                time.sleep(5)
-        if checksum(download) != TLC_SHA256:
-            raise SystemExit(f"{TLC_URL} does not have the expected checksum.")
-        download.replace(jar)
-    return jar
+                with urllib.request.urlopen(TLC_URL, timeout=60) as response:
+                    download.write_bytes(response.read())
+            except (OSError, http.client.HTTPException) as error:
+                problem = str(error)
+                continue
+            if checksum(download) == TLC_SHA256:
+                download.replace(jar)
+                return jar
+            problem = "it does not have the expected checksum"
+    raise SystemExit(f"Could not download {TLC_URL}: {problem}.")
 
 
 def specs(directory: Path = SPECS) -> list[Path]:
