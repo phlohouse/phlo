@@ -1,8 +1,13 @@
 name: Standalone phlo
 
-# Builds phlo as a program of its own from this commit, for Linux and for a Mac,
-# and goes through the Linux one: install, make a project, update, clean up. It
-# publishes nothing.
+# Builds phlo as a program of its own, for Linux and for a Mac, and goes through
+# the Linux one: install, make a project, update, clean up.
+#
+# A release of phlo calls this with its version. It then packs what is on PyPI and
+# publishes the files as the GitHub release program-<version>, where phlohouse.com
+# gets them. By hand it also takes a version such as 0.21.0-preview.1, which packs
+# phlo from this commit. Without "publish" that stops at a draft release, which only
+# maintainers see and which has no packs in it.
 
 on:
   pull_request:
@@ -10,6 +15,24 @@ on:
       - "standalone/**"
       - ".github/workflows/standalone.yml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: Build the files of this version, such as 0.21.0-preview.1
+        type: string
+        default: ""
+      publish:
+        description: Publish them. Otherwise this leaves a draft release without the packs.
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      version:
+        description: The version of phlo that is on PyPI
+        type: string
+        required: true
+      publish:
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -22,8 +45,19 @@ jobs:
   try:
     name: standalone / build and try
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+      PUBLISH: ${{ inputs.publish }}
     steps:
+      - name: Check the version
+        if: inputs.version
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]] ||
+            { echo "::error::$VERSION is not a version such as 0.21.0 or 0.21.0-preview.1"; exit 1; }
+          [ "$PUBLISH" = false ] || [ "$GITHUB_REF" = refs/heads/main ] ||
+            { echo "::error::publish from main"; exit 1; }
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -42,15 +76,24 @@ jobs:
           test -z "$(gofmt -l .)" || { gofmt -l .; echo "::error::run gofmt -w"; exit 1; }
           go vet ./...
           go test ./...
-          shellcheck install try.sh
+          shellcheck install ./*.sh
       - name: Make the project that it packs
         env:
-          PHLO: git+https://github.com/${{ github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
+          COMMIT: git+https://github.com/${{ github.repository }}@${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          case "$VERSION" in
+            "" | *-*) phlo="phlo[puddle] @ $COMMIT" ;;
+            *) phlo="phlo[puddle]==$VERSION" ;;
+          esac
           mkdir "$RUNNER_TEMP/made"
           cd "$RUNNER_TEMP/made"
-          uvx --python 3.13 --managed-python --from "phlo[puddle] @ $PHLO" phlo init phlo-project
+          # A version can take some minutes to show up on PyPI.
+          for _ in {1..20}; do
+            uvx --refresh --python 3.13 --managed-python --from "$phlo" phlo --version && break
+            sleep 30
+          done
+          uvx --python 3.13 --managed-python --from "$phlo" phlo init phlo-project
           cd phlo-project
           uv lock --managed-python --python 3.13
           uv sync --locked --managed-python --python 3.13
@@ -59,3 +102,100 @@ jobs:
           uv run --locked phlo services stop
       - name: Build it and go through it
         run: standalone/try.sh "$RUNNER_TEMP/made/phlo-project" "$RUNNER_TEMP/tried"
+      - name: Build the files of this version
+        if: inputs.version
+        run: |
+          set -euo pipefail
+          standalone/release.sh "$RUNNER_TEMP/made/phlo-project" "$RUNNER_TEMP/release" "$VERSION" \
+            https://phlohouse.com/download \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/program-$VERSION"
+      - name: Try the file that people get for a machine without internet
+        if: inputs.version
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/home"
+          cd "$RUNNER_TEMP/home"
+          export HOME="$PWD" PATH=/usr/bin:/bin
+          ../release/files/phlo-linux-x86_64-offline init shop
+          cd shop
+          ../../release/files/phlo-linux-x86_64-offline doctor
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: inputs.version
+        with:
+          name: program-${{ inputs.version }}
+          # Anyone can download an artifact, so a trial leaves out what makes the programs run.
+          path: |
+            ${{ runner.temp }}/release/files/*
+            ${{ !inputs.publish && format('!{0}/release/files/*.pack', runner.temp) || '' }}
+            ${{ !inputs.publish && format('!{0}/release/files/*-offline', runner.temp) || '' }}
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: standalone / publish
+    needs: try
+    if: inputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: program-${{ inputs.version }}
+          path: files
+      - name: Check that nothing got lost
+        if: inputs.publish
+        working-directory: files
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Attest where the files were built
+        if: inputs.publish
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: files/*
+      - name: Publish the files once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PUBLISH: ${{ inputs.publish }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="program-$VERSION"
+          draft="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          # Launchers know the SHA-256 of their pack, so a published file never changes.
+          if [ "$draft" = false ]; then
+            echo "::notice::$tag is already published, so nothing was changed"
+            exit 0
+          fi
+          # Without --target, as GitHub refuses a commit whose workflows differ from those on main.
+          if [ -z "$draft" ]; then
+            kind=()
+            case "$VERSION" in *-*) kind=(--prerelease) ;; esac
+            gh release create "$tag" --draft --latest=false "${kind[@]}" \
+              --title "phlo program $VERSION" \
+              --notes "phlo as one program, for Linux on x86-64 and Macs with Apple silicon. Install it with \`curl -fsSL https://phlohouse.com/install | bash -s -- --version $VERSION\`. The files that end in \`-offline\` have everything inside and need no internet. Built from $GITHUB_SHA."
+          fi
+          gh release upload "$tag" files/* --clobber
+          if [ "$PUBLISH" = false ]; then
+            echo "::notice::$tag is a draft. Delete it when you have looked at it."
+            exit 0
+          fi
+          gh release edit "$tag" --draft=false --latest=false
+      - name: Try what people download
+        if: inputs.publish
+        env:
+          FILES: https://github.com/${{ github.repository }}/releases/download/program-${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/home"
+          cd "$RUNNER_TEMP/home"
+          export HOME="$PWD" PATH=/usr/bin:/bin
+          curl -fsSL --retry 5 --retry-all-errors "$FILES/phlo-linux-x86_64" -o phlo
+          chmod 755 phlo
+          ./phlo init shop
+          cd shop
+          ../phlo doctor

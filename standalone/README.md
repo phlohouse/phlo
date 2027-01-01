@@ -1,6 +1,6 @@
 # phlo without installing anything first
 
-A trial of phlo as a program of its own. It is written in Go and comes in two sizes:
+phlo as a program of its own. It is written in Go and comes in two sizes:
 
 - The single file has everything packed at its end: Python, phlo and its packages, the SQL engine, PostgreSQL, Observatory and uv. It needs no internet.
 - The launcher is 2 MB. It downloads the same pack the first time and checks its SHA-256.
@@ -14,7 +14,7 @@ phlo services add observatory
 phlo packages install phlo-files
 ```
 
-`install` is an installer in the style of `curl -fsSL ADDRESS/install | bash`. It puts the launcher into `~/.phlo/bin`, lets it download and unpack everything with a progress bar, and adds that folder to the PATH of the shell. `--version 0.21.0` picks a version instead of the latest. `install --binary PATH` does the same with the single file and no internet, and `--no-modify-path` leaves the shell alone. To remove phlo, delete `~/.phlo` and `~/.local/share/phlo` and the line in the shell's settings.
+`install` is what `curl -fsSL https://phlohouse.com/install | bash` runs. It puts the launcher into `~/.phlo/bin`, lets it download and unpack everything with a progress bar, and adds that folder to the PATH of the shell. `--version 0.21.0` picks a version instead of the latest. `install --binary PATH` does the same with the single file and no internet, and `--no-modify-path` leaves the shell alone. To remove phlo, delete `~/.phlo` and `~/.local/share/phlo` and the line in the shell's settings.
 
 `phlo self update` replaces the program with the newest one. It fetches the launcher from the address that is in the pack, lets it download and unpack its own pack, and only then puts it in place of the old one, so nothing changes when a step fails. The single file becomes the launcher when it updates. Projects keep the phlo that they have, and `phlo upgrade` upgrades one. A new version makes hard links to the files that it has in common with the one before, so it takes only the space of what changed: 11 MB instead of 1 GB in a trial with a newer phlo. The old version stays as long as a project uses its Python, and `phlo self update` removes it after that. `projects.txt` in each version says which projects to look at.
 
@@ -30,7 +30,11 @@ It is tried on Linux (x86-64) and on a Mac with Apple silicon. macOS refuses a c
 
 The program uses only Go's standard library, which has no LZMA, so `lzma.go` unpacks it. Downloads are left to `curl`, which knows the proxies and certificates of the machine and keeps the program 4 MB smaller.
 
-Nothing is published, and there is no changelog note as long as nobody can download it.
+## Publish it
+
+Each release of phlo ends with it (`release-promotion.yml` calls `standalone.yml`). `release.sh` packs the packages that are on PyPI by then, and the files become the GitHub release `program-<version>`: the packs, the launchers, the single files (`-offline`), the installer and `SHA256SUMS`. phlohouse.com gets the installer and the launchers from there. Published files never change, because each launcher knows the SHA-256 of its pack.
+
+To try a change to this, run **Standalone phlo** by hand on its branch, with a version such as `0.21.0-preview.1` and without "publish". It builds everything and leaves a draft release without the packs, for you to delete.
 
 ## Build it
 
