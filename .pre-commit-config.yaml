@@ -71,6 +71,12 @@ repos:
         entry: uv run --locked ruff format
         language: system
         types_or: [python, pyi, jupyter]
+      - id: ast-grep
+        name: ast-grep (repository pattern rules)
+        entry: make lint-ast-grep
+        language: system
+        pass_filenames: false
+        files: ^(sgconfig\.yml|rules/.+|rule-tests/.+|Makefile|\.pre-commit-config\.yaml|tests/(.+/)?test_[^/]+\.py|packages/.+/tests/.+\.py)$
       - id: check-file-headers
         name: check file headers (module docstring / comment block)
         entry: python3 scripts/check_file_headers.py

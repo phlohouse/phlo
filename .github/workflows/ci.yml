@@ -103,7 +103,7 @@ jobs:
           fi
       - name: Run remaining file hooks
         env:
-          SKIP: ruff,ruff-complexity,ruff-format,generated-reference-docs,format-observatory,zizmor,sqlfluff-dbt
+          SKIP: ruff,ruff-complexity,ruff-format,generated-reference-docs,format-observatory,zizmor,sqlfluff-dbt,ast-grep
         run: uvx --from prek==0.5.3 prek run --all-files
       - name: Audit workflow hardening
         run: make zizmor
@@ -119,6 +119,9 @@ jobs:
         run: |
           uv run --locked ruff check .
           uv run --locked ruff check --config pyproject.toml --select C901 .
+
+      - name: Lint with ast-grep
+        run: make lint-ast-grep
 
       - name: Check import layering
         if: fromJSON(inputs.selection).python

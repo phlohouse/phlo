@@ -1,0 +1,20 @@
+id: no-global-time-patch
+language: Python
+severity: error
+files:
+  - tests/test_*.py
+  - tests/**/test_*.py
+  - packages/*/tests/test_*.py
+  - packages/*/tests/**/test_*.py
+message: Tests must not patch process-wide time.monotonic, time.sleep, or time.time.
+note: Patch the imported module clock, or inject a clock, instead of mutating the global time module.
+rule:
+  any:
+    - pattern: $FN.setattr($MOD.time, $NAME, $$$)
+    - pattern: $FN.setattr(time, $NAME, $$$)
+    - pattern: $FN.setattr($TARGET, $$$)
+constraints:
+  NAME:
+    regex: ^['"](monotonic|sleep|time)['"]$
+  TARGET:
+    regex: ^['"].*\.time\.(monotonic|sleep|time)['"]$
