@@ -4,6 +4,8 @@ import importlib.util
 import subprocess
 from pathlib import Path
 
+import pytest
+
 spec = importlib.util.spec_from_file_location(
     "check_commit_identity",
     Path(__file__).resolve().parents[2] / "scripts/check_commit_identity.py",
@@ -31,6 +33,26 @@ def test_tool_author_committer_and_trailers_are_reported() -> None:
     found = identity.problems("b" * 40, TOOL, TOOL, message)
     assert [line.split(": ", 1)[1].split()[0] for line in found[:2]] == ["author", "committer"]
     assert len(found) == 5
+
+
+@pytest.mark.parametrize(
+    "tool",
+    [
+        "Cursor Agent <cursoragent@cursor.com>",
+        "Cursor <cursoragent@cursor.com>",
+        "Copilot <198982749+Copilot@users.noreply.github.com>",
+        "Codex <codex@openai.com>",
+    ],
+)
+def test_other_tools_are_reported(tool: str) -> None:
+    message = f"fix: thing\n\nCo-authored-by: {tool}\n"
+    assert len(identity.problems("c" * 40, tool, tool, message)) == 3
+    assert len(identity.problems("c" * 40, PERSON, PERSON, "fix: x\n\nMade with Cursor\n")) == 1
+
+
+def test_a_database_cursor_is_no_tool() -> None:
+    message = "fix: close the cursor\n\nThe rows were made by cursors that nobody closed.\n"
+    assert identity.problems("d" * 40, PERSON, PERSON, message) == []
 
 
 def test_range_check_reads_each_commit(tmp_path, monkeypatch) -> None:

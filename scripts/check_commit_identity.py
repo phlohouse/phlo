@@ -7,7 +7,7 @@ or "Generated with" lines. GitHub folds each branch commit author into the
 squash commit as a Co-authored-by trailer, so one stray merge commit made under
 a tool's default git identity puts that tool on main.
 
-Usage: check_commit_identity.py BASE HEAD   (checks BASE..HEAD)
+Usage: check_commit_identity.py BASE HEAD   (checks BASE..HEAD; BASE is the newest main)
        check_commit_identity.py --message-file PATH
 """
 
@@ -18,11 +18,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-TOOL_IDENTITY = re.compile(r"\bclaude\b|anthropic", re.IGNORECASE)
+# "cursor" alone is no tool here: phlo reads databases, which have cursors too.
+TOOL = r"(\bclaude\b|anthropic|cursor ?agent|@cursor\.com|\bcursor <|\bcopilot\b|\bcodex\b)"
+TOOL_IDENTITY = re.compile(TOOL, re.IGNORECASE)
 ATTRIBUTION = re.compile(
-    r"^co-authored-by:.*(\bclaude\b|anthropic)"
+    rf"^co-authored-by:.*{TOOL}"
     r"|claude\.(ai|com)/"
-    r"|generated (with|by) \[?claude"
+    r"|(generated|made|created) (with|by) \[?(claude|cursor|copilot|codex)\b"
     r"|^claude-session:",
     re.IGNORECASE | re.MULTILINE,
 )
