@@ -6,6 +6,7 @@ staging refusal.
 """
 
 import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -330,6 +331,7 @@ def test_pypi_missing_release_is_only_tolerated_for_explicit_404(monkeypatch, st
         )
 
     monkeypatch.setattr(release_candidate_bom.urllib.request, "urlopen", unavailable)
+    monkeypatch.setattr(release_candidate_bom, "_sleep", lambda seconds: None)
     with pytest.raises(release_candidate_bom.BomError):
         release_candidate_bom._pypi_release_files("phlo", "0.14.0")
     if status == 404:
@@ -337,6 +339,40 @@ def test_pypi_missing_release_is_only_tolerated_for_explicit_404(monkeypatch, st
     else:
         with pytest.raises(release_candidate_bom.BomError):
             release_candidate_bom._pypi_release_files("phlo", "0.14.0", allow_missing=True)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        release_candidate_bom.urllib.error.URLError("handshake timed out"),
+        TimeoutError("read timed out"),
+        release_candidate_bom.urllib.error.HTTPError("https://pypi.org", 503, "busy", {}, None),
+    ],
+)
+def test_pypi_is_asked_again_when_it_does_not_answer(monkeypatch, failure):
+    answers = [failure, failure, io.BytesIO(b'{"urls": []}')]
+    waits = []
+
+    def urlopen(*args, **kwargs):
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(release_candidate_bom.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(release_candidate_bom, "_sleep", waits.append)
+    assert release_candidate_bom._pypi_release_files("phlo", "0.21.0") == {}
+    assert waits == [5, 15]
+
+
+def test_pypi_that_stays_away_stops_the_release(monkeypatch):
+    def urlopen(*args, **kwargs):
+        raise TimeoutError("timed out")
+
+    monkeypatch.setattr(release_candidate_bom.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(release_candidate_bom, "_sleep", lambda seconds: None)
+    with pytest.raises(release_candidate_bom.BomError, match="could not query PyPI"):
+        release_candidate_bom._pypi_release_files("phlo", "0.21.0")
 
 
 def _inspect_results(*answers: tuple[int, str, str]):
