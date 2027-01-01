@@ -452,8 +452,9 @@ ON_OWN_COMPUTER = (
 )
 NOT_ON_ONE_MACHINE = {"ssh -N": "a tunnel to another machine"}
 STOP_THE_SERVER = "sudo -iu phlo sh -c 'cd /srv/shop && .venv/bin/phlo services stop'"
+# The helper holds this lock until it has finished its work and is gone.
 STOP_THE_HELPER = """uv run phlo helper stop
-while uv run phlo helper status --json | grep -q '"running": true'; do sleep 1; done"""
+flock --timeout 300 .phlo/host-jobs/helper.lock true"""
 BACKUP_OF_THE_NIGHT = """job=$(uv run phlo upkeep run backups --json |
   python3 -c 'import json, sys; print(json.load(sys.stdin)["data"]["job"])')
 state() {

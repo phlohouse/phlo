@@ -34,7 +34,11 @@ def test_assets_wait_for_a_decorator_that_is_still_loading(
     first = threading.Thread(target=__import__, args=("phlo_dlt.decorator",))
     first.start()
     assert loading.wait(10)
-    threading.Timer(0.2, go_on.set).start()
-    assert DltAssetProvider().get_assets() == ["orders"]
-    first.join(10)
-    sys.modules.pop("phlo_dlt.decorator")
+    release = threading.Timer(0.2, go_on.set)
+    release.start()
+    try:
+        assert DltAssetProvider().get_assets() == ["orders"]
+    finally:
+        go_on.set()
+        first.join(10)
+        sys.modules.pop("phlo_dlt.decorator")
