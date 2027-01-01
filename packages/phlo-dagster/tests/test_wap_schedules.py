@@ -387,3 +387,30 @@ def test_a_launch_dagster_refused_is_made_again_a_few_times(launcher, monkeypatc
     # The source still shows the same change: it is not launched for ever.
     message = wap_schedules.launch_unattended_wap(other, ["docs"], None)
     assert "already launched (launch_rejected)" in message
+
+
+def test_a_launch_overtaken_while_it_prepared_is_not_submitted(launcher, monkeypatch):
+    """Its process slept meanwhile; the schedule goes on to its next attempt, behind the other."""
+    from phlo.orchestrators.wap import launch, serial
+
+    trigger = wap_schedules.WapTrigger("cron", "nightly", "2026-12-17T10:30:00+00:00")
+    other = serial.WapLaunchQueue(launcher.root)
+
+    def prepare(**kwargs):
+        earlier = other.enqueue(
+            "watch-1", ["events"], build="other", now=datetime(2026, 1, 1, tzinfo=UTC)
+        )
+        later = datetime.now(UTC) + serial.CLAIM_STALE_AFTER * 2
+        assert other.start(earlier, now=later) == []
+        assert launch.write_wap_report(kwargs["logical_run_id"], status="branch_created")
+
+    monkeypatch.setattr("phlo.orchestrators.wap.launch.prepare_wap_launch", prepare)
+    with pytest.raises(serial.StartOvertaken):
+        wap_schedules.launch_unattended_wap(trigger, ["events"], None)
+
+    assert "submit" not in launcher.calls
+    again = wap_schedules.WapTrigger("cron", "nightly", trigger.occurrence, 2)
+    assert {queued.logical_run_id for queued in other.queued()} == {
+        "watch-1",
+        again.logical_run_id,
+    }
