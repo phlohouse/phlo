@@ -202,9 +202,9 @@ def read_pypi(request: urllib.request.Request) -> bytes:
             exc.close()
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             if wait is None:
-                raise (
-                    exc if isinstance(exc, urllib.error.URLError) else urllib.error.URLError(exc)
-                ) from exc
+                if isinstance(exc, urllib.error.URLError):
+                    raise
+                raise urllib.error.URLError(exc) from exc
         print(f"PyPI did not answer {request.full_url}; asking again in {wait} s", file=sys.stderr)
         _sleep(wait)
     raise AssertionError("unreachable")
