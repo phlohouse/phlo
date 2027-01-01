@@ -48,9 +48,6 @@ func command(args []string) (int, error) {
 		}
 		return 1, become(packedPhlo(store, args), []string{"PYTHONPATH=" + store + "/site"})
 	}
-	if followsReleases(args) {
-		return upgradeFromHere(root, args)
-	}
 	// Its own Python is a link to the shared folder.
 	if _, err := os.Stat(root + "/.venv/bin/python"); err != nil {
 		if err := prepare(root); err != nil {
@@ -63,6 +60,9 @@ func command(args []string) (int, error) {
 	if err := settle(root); err != nil {
 		return 1, err
 	}
+	if followsReleases(args) {
+		return upgradeFromHere(root, args)
+	}
 	env, err := environment(root)
 	if err != nil {
 		return 1, err
@@ -73,7 +73,8 @@ func command(args []string) (int, error) {
 // followsReleases says whether these arguments move a project from a phlo on GitHub to the
 // released ones, which the phlo in that project can be too old for.
 func followsReleases(args []string) bool {
-	return len(args) > 0 && args[0] == "upgrade" && slices.Contains(args, "--released")
+	at := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") })
+	return at >= 0 && args[at] == "upgrade" && slices.Contains(args, "--released")
 }
 
 // upgradeFromHere upgrades a project with the phlo of the pack.
