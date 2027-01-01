@@ -1,2 +1,0 @@
-### Added
-- phlo-dagster: `cron` and `watch` keep running with WAP enabled. Each cron (per partitioning) becomes a `phlo_wap_cron_<hash>` schedule and each watch sensor launches through WAP: the trigger prepares and submits the WAP launch itself, runs the assets as one WAP run and records `schedule:<name>` or `sensor:<name>` as the publication's author. A retried tick or repeated change never launches twice.

@@ -16,7 +16,7 @@ web_page:
   port: 3000
   inside: true
 
-image: ghcr.io/phlohouse/phlo-dagster:0.20.0
+image: ghcr.io/phlohouse/phlo-dagster:0.21.0
 build:
   context: .
   dockerfile: dagster/Dockerfile

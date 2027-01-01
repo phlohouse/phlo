@@ -2559,7 +2559,7 @@ wheels = [
 
 [[package]]
 name = "phlo"
-version = "0.20.0"
+version = "0.21.0"
 source = { editable = "../../../" }
 dependencies = [
     { name = "click" },
@@ -2713,7 +2713,7 @@ requires-dist = [
     { name = "structlog", specifier = ">=25.5.0" },
     { name = "tzdata", specifier = ">=2025.2" },
 ]
-provides-extras = ["codemods", "core-services", "defaults", "airflow", "dbos", "dagster", "lake", "puddle", "pond", "dbt", "files", "fivetran", "observe", "openbao", "openmetadata", "s3", "reports", "stencil", "github", "jira", "snowflake", "bigquery", "databricks", "gcs", "azure", "runtime", "transform"]
+provides-extras = ["airflow", "azure", "bigquery", "codemods", "core-services", "dagster", "databricks", "dbos", "dbt", "defaults", "files", "fivetran", "gcs", "github", "jira", "lake", "observe", "openbao", "openmetadata", "pond", "puddle", "reports", "runtime", "s3", "snowflake", "stencil", "transform"]
 
 [package.metadata.requires-dev]
 coverage-report = [{ name = "coverage", specifier = "==7.18.1" }]
@@ -2807,7 +2807,7 @@ dev = [
 
 [[package]]
 name = "phlo-alerting"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-alerting" }
 dependencies = [
     { name = "click" },
@@ -2829,7 +2829,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-api"
-version = "0.20.0"
+version = "0.21.0"
 source = { editable = "../../../packages/phlo-api" }
 dependencies = [
     { name = "anyio" },
@@ -2900,11 +2900,11 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.58.0" },
     { name = "websockets", marker = "extra == 'notebooks'", specifier = ">=17.4" },
 ]
-provides-extras = ["airflow", "clickhouse", "clickstack", "dagster", "dbos", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "reports", "stencil", "github", "jira", "gcs", "azure", "grafana", "iceberg", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "rustfs", "seaweedfs", "s3", "sling", "snowflake", "transform", "trino"]
+provides-extras = ["airflow", "azure", "clickhouse", "clickstack", "dagster", "dbos", "dbt", "dev", "dlt", "duckdb", "ducklake", "files", "fivetran", "gcs", "github", "grafana", "iceberg", "jira", "lineage", "loki", "minio", "nessie", "notebook-host", "notebooks", "prometheus", "reports", "rustfs", "s3", "seaweedfs", "sling", "snowflake", "stencil", "transform", "trino"]
 
 [[package]]
 name = "phlo-core-plugins"
-version = "0.17.0"
+version = "0.18.0"
 source = { editable = "../../../packages/phlo-core-plugins" }
 dependencies = [
     { name = "httpx" },
@@ -2932,7 +2932,7 @@ provides-extras = ["dev", "quality"]
 
 [[package]]
 name = "phlo-dagster"
-version = "0.20.0"
+version = "0.21.0"
 source = { editable = "../../../packages/phlo-dagster" }
 dependencies = [
     { name = "cryptography" },
@@ -2966,11 +2966,11 @@ requires-dist = [
     { name = "requests", specifier = ">=2.34.2" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.8" },
 ]
-provides-extras = ["alerting", "dev", "iceberg", "postgres", "nessie"]
+provides-extras = ["alerting", "dev", "iceberg", "nessie", "postgres"]
 
 [[package]]
 name = "phlo-dbt"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-dbt" }
 dependencies = [
     { name = "dbt-core" },
@@ -2994,7 +2994,7 @@ provides-extras = ["dagster", "dev", "quality"]
 
 [[package]]
 name = "phlo-dlt"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-dlt" }
 dependencies = [
     { name = "dlt" },
@@ -3070,7 +3070,7 @@ dev = [
 
 [[package]]
 name = "phlo-iceberg"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-iceberg" }
 dependencies = [
     { name = "pandera", extra = ["pandas"] },
@@ -3094,7 +3094,7 @@ provides-extras = ["dev", "minio", "nessie"]
 
 [[package]]
 name = "phlo-minio"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-minio" }
 dependencies = [
     { name = "phlo" },
@@ -3110,7 +3110,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-monitor"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "../../../packages/phlo-monitor" }
 dependencies = [
     { name = "phlo" },
@@ -3126,7 +3126,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-nessie"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-nessie" }
 dependencies = [
     { name = "confuse" },
@@ -3153,7 +3153,7 @@ provides-extras = ["dev", "trino"]
 
 [[package]]
 name = "phlo-oauth2-proxy"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-oauth2-proxy" }
 dependencies = [
     { name = "phlo" },
@@ -3169,7 +3169,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-observatory"
-version = "0.20.0"
+version = "0.21.0"
 source = { editable = "../../../packages/phlo-observatory" }
 dependencies = [
     { name = "phlo" },
@@ -3183,7 +3183,7 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.8" },
 ]
-provides-extras = ["native", "dev", "postgres"]
+provides-extras = ["dev", "native", "postgres"]
 
 [[package]]
 name = "phlo-observe"
@@ -3215,7 +3215,7 @@ wheels = [
 
 [[package]]
 name = "phlo-observe-plugin"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "../../../packages/phlo-observe-plugin" }
 dependencies = [
     { name = "phlo" },
@@ -3247,7 +3247,7 @@ wheels = [
 
 [[package]]
 name = "phlo-openbao"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "../../../packages/phlo-openbao" }
 dependencies = [
     { name = "httpx" },
@@ -3265,7 +3265,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-pandera"
-version = "0.18.0"
+version = "0.19.0"
 source = { editable = "../../../packages/phlo-pandera" }
 dependencies = [
     { name = "click" },
@@ -3295,7 +3295,7 @@ provides-extras = ["dev", "dlt", "trino"]
 
 [[package]]
 name = "phlo-postgres"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-postgres" }
 dependencies = [
     { name = "phlo" },
@@ -3312,11 +3312,11 @@ requires-dist = [
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.2.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17.8" },
 ]
-provides-extras = ["native", "dev"]
+provides-extras = ["dev", "native"]
 
 [[package]]
 name = "phlo-trino"
-version = "0.19.0"
+version = "0.20.0"
 source = { editable = "../../../packages/phlo-trino" }
 dependencies = [
     { name = "pandas" },

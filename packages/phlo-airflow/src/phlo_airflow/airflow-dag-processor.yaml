@@ -6,7 +6,7 @@ default: true
 orchestrator: airflow
 phlo_dev: true
 
-image: ghcr.io/phlohouse/phlo-airflow:0.1.0
+image: ghcr.io/phlohouse/phlo-airflow:0.2.0
 build:
   context: .
   dockerfile: airflow/Dockerfile

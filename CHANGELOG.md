@@ -1,5 +1,4849 @@
 ## [Unreleased]
 
+## [phlo 0.21.0 + 59 packages] - 2027-01-01
+
+### Added
+- phlo: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo: let phlo.yaml declare query users that are not services ([#1549](https://github.com/phlohouse/phlo/issues/1549))
+- phlo: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo: let people sign in to Trino through the identity provider ([#1575](https://github.com/phlohouse/phlo/issues/1575))
+- phlo: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo: launch a WAP run for an asset selection ([#1591](https://github.com/phlohouse/phlo/issues/1591))
+- phlo: keep cron and watch running with WAP enabled ([#1592](https://github.com/phlohouse/phlo/issues/1592))
+- phlo: let phlo materialize wait for a WAP run to be published ([#1593](https://github.com/phlohouse/phlo/issues/1593))
+- phlo: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo: connect to an Airbyte you run instead of bundling one ([#1607](https://github.com/phlohouse/phlo/issues/1607))
+- phlo: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo: run agent review and maintenance in GitHub Actions with opencode ([#1616](https://github.com/phlohouse/phlo/issues/1616))
+- phlo: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo: run RustFS 1.1.0 and upgrade it in place within a major version ([#1655](https://github.com/phlohouse/phlo/issues/1655))
+- phlo: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo: move a project between stacks with one command ([#1663](https://github.com/phlohouse/phlo/issues/1663))
+- phlo: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo: new menu, Home, runs grouped by cause and full-width logs ([#1682](https://github.com/phlohouse/phlo/issues/1682))
+- phlo: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo: cover the whole lakehouse and need no token without sign-in ([#1694](https://github.com/phlohouse/phlo/issues/1694))
+- phlo: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo: rebuild SQL models on a schedule, and teach Phlo with one real project ([#1704](https://github.com/phlohouse/phlo/issues/1704))
+- phlo: teach phlo from a ready-made shop, and schedule exports ([#1705](https://github.com/phlohouse/phlo/issues/1705))
+- phlo: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo: back up, go back, and upgrade from the page ([#1712](https://github.com/phlohouse/phlo/issues/1712))
+- phlo: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo: move to another stack from a page, and show admin pages as list and details ([#1718](https://github.com/phlohouse/phlo/issues/1718))
+- phlo: bring the other pages to the denser layout ([#1722](https://github.com/phlohouse/phlo/issues/1722))
+- phlo: passwords and keys, and people and access ([#1723](https://github.com/phlohouse/phlo/issues/1723))
+- phlo: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo: show what takes up space, and tidy tables ([#1730](https://github.com/phlohouse/phlo/issues/1730))
+- phlo: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo: a terminal on the lakehouse's computer ([#1731](https://github.com/phlohouse/phlo/issues/1731))
+- phlo: let the roles other than admin do their work ([#1732](https://github.com/phlohouse/phlo/issues/1732))
+- phlo: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo: offer write-audit-publish in phlo init ([#1746](https://github.com/phlohouse/phlo/issues/1746))
+- phlo: connect BI and SQL tools to a puddle or pond ([#1747](https://github.com/phlohouse/phlo/issues/1747))
+- phlo: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo: hide data by role, and save data frames and settings with SQL ([#1757](https://github.com/phlohouse/phlo/issues/1757))
+- phlo: run the commands that pages show ([#1767](https://github.com/phlohouse/phlo/issues/1767))
+- phlo: fill Home with the last day's metrics, loads and runs ([#1768](https://github.com/phlohouse/phlo/issues/1768))
+- phlo: turn on terminals and show passwords at the lakehouse's own computer ([#1770](https://github.com/phlohouse/phlo/issues/1770))
+- phlo: show when the lakehouse's computer runs short ([#1769](https://github.com/phlohouse/phlo/issues/1769))
+- phlo: show on Home how full the lakehouse's computer is ([#1773](https://github.com/phlohouse/phlo/issues/1773))
+- phlo: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo: let a small local model do all but the chat, which gets a hosted one ([#1787](https://github.com/phlohouse/phlo/issues/1787))
+- phlo: suggest columns that look like personal data ([#1790](https://github.com/phlohouse/phlo/issues/1790))
+- phlo: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo: tell when a load has far more or fewer rows than usual ([#1789](https://github.com/phlohouse/phlo/issues/1789))
+- phlo: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo: show failed loads in notifications ([#1819](https://github.com/phlohouse/phlo/issues/1819))
+- phlo: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo: stop and start one service from the Services page ([#1823](https://github.com/phlohouse/phlo/issues/1823))
+- phlo: list and add the tools that are only a package ([#1837](https://github.com/phlohouse/phlo/issues/1837))
+- phlo: move a lake's files to a bucket and back with one command ([#1840](https://github.com/phlohouse/phlo/issues/1840))
+- phlo: keep a lake's catalogue in MotherDuck ([#1844](https://github.com/phlohouse/phlo/issues/1844))
+- phlo: publish chosen tables to the project's own PostgreSQL on every stack ([#1854](https://github.com/phlohouse/phlo/issues/1854))
+- phlo: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo: show what is new in phlo before an upgrade ([#1861](https://github.com/phlohouse/phlo/issues/1861))
+- phlo: set up a language model from Observatory or one command ([#1863](https://github.com/phlohouse/phlo/issues/1863))
+- phlo: let Ask phlo read the project and offer to fix what is wrong ([#1865](https://github.com/phlohouse/phlo/issues/1865))
+- phlo: let Ask phlo describe every table and column at once ([#1877](https://github.com/phlohouse/phlo/issues/1877))
+- phlo: let agents ask for everything a person can do ([#1876](https://github.com/phlohouse/phlo/issues/1876))
+- phlo: let the chat ask for everything an agent can ([#1881](https://github.com/phlohouse/phlo/issues/1881))
+- phlo: check for a newer phlo when the Upgrades page opens ([#1885](https://github.com/phlohouse/phlo/issues/1885))
+- phlo: let people resize the menu, Ask phlo and every panel ([#1886](https://github.com/phlohouse/phlo/issues/1886))
+- phlo: let Ask phlo open pages, choose for itself and answer once ([#1887](https://github.com/phlohouse/phlo/issues/1887))
+- phlo: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo: let Ask phlo search the web and read pages ([#1891](https://github.com/phlohouse/phlo/issues/1891))
+- phlo: give Ask phlo a page of its own ([#1897](https://github.com/phlohouse/phlo/issues/1897))
+- phlo: let Ask phlo know what phlo can do from the start ([#1895](https://github.com/phlohouse/phlo/issues/1895))
+- phlo: approve all actions of an Ask phlo chat ([#1900](https://github.com/phlohouse/phlo/issues/1900))
+- phlo: open pages beside each other ([#1902](https://github.com/phlohouse/phlo/issues/1902))
+- phlo: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo: open Observatory and the tools of a puddle by name ([#1914](https://github.com/phlohouse/phlo/issues/1914))
+- phlo: share a puddle's Observatory through Tailscale, with a role per name ([#1908](https://github.com/phlohouse/phlo/issues/1908))
+- phlo: run a puddle on Fly.io, on a machine that sleeps between loads ([#1915](https://github.com/phlohouse/phlo/issues/1915))
+- phlo: share a puddle on Fly.io through Tailscale ([#1916](https://github.com/phlohouse/phlo/issues/1916))
+- phlo: name a table's owner where the page shows it ([#1923](https://github.com/phlohouse/phlo/issues/1923))
+- phlo: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo: support pgweb and let it only read ([#1933](https://github.com/phlohouse/phlo/issues/1933))
+- phlo: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo: add reports that rebuild after their tables load ([#1941](https://github.com/phlohouse/phlo/issues/1941))
+- phlo: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo: let one change hold several models ([#1949](https://github.com/phlohouse/phlo/issues/1949))
+- phlo: follow what people start in a bar on every page ([#1951](https://github.com/phlohouse/phlo/issues/1951))
+- phlo: load the workbooks that fit and point at the exact wrong cell ([#1953](https://github.com/phlohouse/phlo/issues/1953))
+- phlo: name what an Excel form holds on the sheet itself ([#1954](https://github.com/phlohouse/phlo/issues/1954))
+- phlo: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo: let Ask phlo look into a problem and help write about it ([#1989](https://github.com/phlohouse/phlo/issues/1989))
+- phlo: name Observatory's assistant Flo ([#1994](https://github.com/phlohouse/phlo/issues/1994))
+- phlo: leave dbt out of a puddle or pond that does not use it ([#2004](https://github.com/phlohouse/phlo/issues/2004))
+- phlo: set reports in Observatory's Geist ([#2013](https://github.com/phlohouse/phlo/issues/2013))
+- phlo: read several days of a backfill at once ([#2012](https://github.com/phlohouse/phlo/issues/2012))
+- phlo: let Flo install what it needs, and go on after a restart ([#2015](https://github.com/phlohouse/phlo/issues/2015))
+- phlo: try phlo as one file, with a small launcher ([#2005](https://github.com/phlohouse/phlo/issues/2005))
+- phlo: choose the graphs on Home ([#2017](https://github.com/phlohouse/phlo/issues/2017))
+- phlo: let the theme follow the system ([#2021](https://github.com/phlohouse/phlo/issues/2021))
+- phlo: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo: publish a whole data product in one step ([#2027](https://github.com/phlohouse/phlo/issues/2027))
+- phlo: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo: let Flo look into problems and phlo make and close issues by itself ([#2035](https://github.com/phlohouse/phlo/issues/2035))
+- phlo: publish the shared parts as an npm package ([#2036](https://github.com/phlohouse/phlo/issues/2036))
+- phlo: release the shared UI package on GitHub ([#2039](https://github.com/phlohouse/phlo/issues/2039))
+- phlo: a phlo that uv installed runs the project's own phlo ([#2050](https://github.com/phlohouse/phlo/issues/2050))
+- phlo: publish the phlo program with each release ([#2048](https://github.com/phlohouse/phlo/issues/2048))
+- phlo-airbyte: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-airbyte: connect to an Airbyte you run instead of bundling one ([#1607](https://github.com/phlohouse/phlo/issues/1607))
+- phlo-airbyte: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-airbyte: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-airbyte: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-airbyte: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-airbyte: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-airbyte: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-airbyte: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-airflow: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-airflow: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-airflow: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-airflow: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo-airflow: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-airflow: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-airflow: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-airflow: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-airflow: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-airflow: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-airflow: move a project between stacks with one command ([#1663](https://github.com/phlohouse/phlo/issues/1663))
+- phlo-airflow: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo-airflow: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-airflow: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-airflow: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo-airflow: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-airflow: rebuild SQL models on a schedule, and teach Phlo with one real project ([#1704](https://github.com/phlohouse/phlo/issues/1704))
+- phlo-airflow: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-airflow: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-airflow: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-airflow: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-airflow: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo-airflow: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-airflow: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-airflow: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-airflow: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-airflow: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo-airflow: add reports that rebuild after their tables load ([#1941](https://github.com/phlohouse/phlo/issues/1941))
+- phlo-airflow: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-airflow: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-airflow: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-airflow: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-airflow: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo-airflow: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo-alerting: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-alerting: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-alerting: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-alerting: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-alerting: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-alerting: show when the lakehouse's computer runs short ([#1769](https://github.com/phlohouse/phlo/issues/1769))
+- phlo-alerting: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-alerting: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-alerting: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-alerting: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-alerting: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-alerting: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-alloy: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-alloy: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-alloy: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-alloy: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-alloy: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-alloy: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-api: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-api: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-api: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-api: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-api: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-api: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-api: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-api: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-api: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo-api: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-api: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-api: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-api: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-api: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-api: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-api: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo-api: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-api: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-api: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-api: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo-api: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-api: new menu, Home, runs grouped by cause and full-width logs ([#1682](https://github.com/phlohouse/phlo/issues/1682))
+- phlo-api: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-api: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo-api: cover the whole lakehouse and need no token without sign-in ([#1694](https://github.com/phlohouse/phlo/issues/1694))
+- phlo-api: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-api: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-api: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-api: back up, go back, and upgrade from the page ([#1712](https://github.com/phlohouse/phlo/issues/1712))
+- phlo-api: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo-api: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-api: bring the other pages to the denser layout ([#1722](https://github.com/phlohouse/phlo/issues/1722))
+- phlo-api: passwords and keys, and people and access ([#1723](https://github.com/phlohouse/phlo/issues/1723))
+- phlo-api: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo-api: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-api: a terminal on the lakehouse's computer ([#1731](https://github.com/phlohouse/phlo/issues/1731))
+- phlo-api: let the roles other than admin do their work ([#1732](https://github.com/phlohouse/phlo/issues/1732))
+- phlo-api: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-api: connect BI and SQL tools to a puddle or pond ([#1747](https://github.com/phlohouse/phlo/issues/1747))
+- phlo-api: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-api: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-api: hide data by role, and save data frames and settings with SQL ([#1757](https://github.com/phlohouse/phlo/issues/1757))
+- phlo-api: run the commands that pages show ([#1767](https://github.com/phlohouse/phlo/issues/1767))
+- phlo-api: fill Home with the last day's metrics, loads and runs ([#1768](https://github.com/phlohouse/phlo/issues/1768))
+- phlo-api: turn on terminals and show passwords at the lakehouse's own computer ([#1770](https://github.com/phlohouse/phlo/issues/1770))
+- phlo-api: show when the lakehouse's computer runs short ([#1769](https://github.com/phlohouse/phlo/issues/1769))
+- phlo-api: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-api: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo-api: let a small local model do all but the chat, which gets a hosted one ([#1787](https://github.com/phlohouse/phlo/issues/1787))
+- phlo-api: suggest columns that look like personal data ([#1790](https://github.com/phlohouse/phlo/issues/1790))
+- phlo-api: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-api: tell when a load has far more or fewer rows than usual ([#1789](https://github.com/phlohouse/phlo/issues/1789))
+- phlo-api: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-api: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-api: show failed loads in notifications ([#1819](https://github.com/phlohouse/phlo/issues/1819))
+- phlo-api: stop and start one service from the Services page ([#1823](https://github.com/phlohouse/phlo/issues/1823))
+- phlo-api: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-api: let Ask phlo read the project and offer to fix what is wrong ([#1865](https://github.com/phlohouse/phlo/issues/1865))
+- phlo-api: let Ask phlo describe every table and column at once ([#1877](https://github.com/phlohouse/phlo/issues/1877))
+- phlo-api: let agents ask for everything a person can do ([#1876](https://github.com/phlohouse/phlo/issues/1876))
+- phlo-api: let the chat ask for everything an agent can ([#1881](https://github.com/phlohouse/phlo/issues/1881))
+- phlo-api: let Ask phlo open pages, choose for itself and answer once ([#1887](https://github.com/phlohouse/phlo/issues/1887))
+- phlo-api: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo-api: let Ask phlo search the web and read pages ([#1891](https://github.com/phlohouse/phlo/issues/1891))
+- phlo-api: let Ask phlo know what phlo can do from the start ([#1895](https://github.com/phlohouse/phlo/issues/1895))
+- phlo-api: approve all actions of an Ask phlo chat ([#1900](https://github.com/phlohouse/phlo/issues/1900))
+- phlo-api: open pages beside each other ([#1902](https://github.com/phlohouse/phlo/issues/1902))
+- phlo-api: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo-api: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-api: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-api: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-api: open Observatory and the tools of a puddle by name ([#1914](https://github.com/phlohouse/phlo/issues/1914))
+- phlo-api: share a puddle's Observatory through Tailscale, with a role per name ([#1908](https://github.com/phlohouse/phlo/issues/1908))
+- phlo-api: name a table's owner where the page shows it ([#1923](https://github.com/phlohouse/phlo/issues/1923))
+- phlo-api: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo-api: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-api: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo-api: add reports that rebuild after their tables load ([#1941](https://github.com/phlohouse/phlo/issues/1941))
+- phlo-api: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-api: let one change hold several models ([#1949](https://github.com/phlohouse/phlo/issues/1949))
+- phlo-api: follow what people start in a bar on every page ([#1951](https://github.com/phlohouse/phlo/issues/1951))
+- phlo-api: load the workbooks that fit and point at the exact wrong cell ([#1953](https://github.com/phlohouse/phlo/issues/1953))
+- phlo-api: name what an Excel form holds on the sheet itself ([#1954](https://github.com/phlohouse/phlo/issues/1954))
+- phlo-api: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo-api: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-api: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-api: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-api: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-api: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo-api: let Ask phlo look into a problem and help write about it ([#1989](https://github.com/phlohouse/phlo/issues/1989))
+- phlo-api: name Observatory's assistant Flo ([#1994](https://github.com/phlohouse/phlo/issues/1994))
+- phlo-api: let Flo install what it needs, and go on after a restart ([#2015](https://github.com/phlohouse/phlo/issues/2015))
+- phlo-api: choose the graphs on Home ([#2017](https://github.com/phlohouse/phlo/issues/2017))
+- phlo-api: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-api: publish a whole data product in one step ([#2027](https://github.com/phlohouse/phlo/issues/2027))
+- phlo-api: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo-api: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo-api: let Flo look into problems and phlo make and close issues by itself ([#2035](https://github.com/phlohouse/phlo/issues/2035))
+- phlo-azure: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-azure: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-azure: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-azure: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-azure: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-azure: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-bigquery: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-bigquery: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-bigquery: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-catalog-plugin: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-catalog-plugin: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-catalog-plugin: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-catalog-plugin: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-catalog-plugin: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-catalog-plugin: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-catalog-plugin: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-catalog-plugin: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-catalog-plugin: name a table's owner where the page shows it ([#1923](https://github.com/phlohouse/phlo/issues/1923))
+- phlo-catalog-plugin: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo-catalog-plugin: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo-catalog-plugin: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-catalog-plugin: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-catalog-plugin: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-catalog-plugin: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-clickhouse: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-clickhouse: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo-clickhouse: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-clickhouse: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-clickhouse: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-clickhouse: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-clickhouse: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-clickhouse: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-clickhouse: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-clickhouse: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-clickhouse: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-clickhouse: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-clickhouse: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-clickhouse: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-clickhouse: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-clickhouse: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-clickhouse: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-clickhouse: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-clickhouse: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-clickstack: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-clickstack: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-clickstack: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-clickstack: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-clickstack: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-clickstack: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-clickstack: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-clickstack: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-clickstack: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-clickstack: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-core-plugins: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-core-plugins: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-core-plugins: set up a language model from Observatory or one command ([#1863](https://github.com/phlohouse/phlo/issues/1863))
+- phlo-core-plugins: share a puddle's Observatory through Tailscale, with a role per name ([#1908](https://github.com/phlohouse/phlo/issues/1908))
+- phlo-core-plugins: run a puddle on Fly.io, on a machine that sleeps between loads ([#1915](https://github.com/phlohouse/phlo/issues/1915))
+- phlo-core-plugins: share a puddle on Fly.io through Tailscale ([#1916](https://github.com/phlohouse/phlo/issues/1916))
+- phlo-core-plugins: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-core-plugins: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-core-plugins: name Observatory's assistant Flo ([#1994](https://github.com/phlohouse/phlo/issues/1994))
+- phlo-core-plugins: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-dagster: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-dagster: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-dagster: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-dagster: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-dagster: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-dagster: write-audit-publish and approve= on Airflow ([#1581](https://github.com/phlohouse/phlo/issues/1581))
+- phlo-dagster: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-dagster: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-dagster: launch a WAP run for an asset selection ([#1591](https://github.com/phlohouse/phlo/issues/1591))
+- phlo-dagster: keep cron and watch running with WAP enabled ([#1592](https://github.com/phlohouse/phlo/issues/1592))
+- phlo-dagster: let phlo materialize wait for a WAP run to be published ([#1593](https://github.com/phlohouse/phlo/issues/1593))
+- phlo-dagster: keep cron and watch running with WAP and wait for publication ([#1594](https://github.com/phlohouse/phlo/issues/1594))
+- phlo-dagster: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-dagster: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-dagster: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo-dagster: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-dagster: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-dagster: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-dagster: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-dagster: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-dagster: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-dagster: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-dagster: move a project between stacks with one command ([#1663](https://github.com/phlohouse/phlo/issues/1663))
+- phlo-dagster: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-dagster: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-dagster: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo-dagster: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-dagster: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-dagster: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo-dagster: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo-dagster: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-dagster: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-dagster: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo-dagster: tell when a load has far more or fewer rows than usual ([#1789](https://github.com/phlohouse/phlo/issues/1789))
+- phlo-dagster: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-dagster: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-dagster: let the chat ask for everything an agent can ([#1881](https://github.com/phlohouse/phlo/issues/1881))
+- phlo-dagster: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo-dagster: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-dagster: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-dagster: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-dagster: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo-dagster: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-dagster: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo-dagster: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-dagster: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dagster: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-dagster: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-dagster: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-dagster: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo-dagster: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo-databricks: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-databricks: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-databricks: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dbos: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-dbos: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo-dbos: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-dbos: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-dbos: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-dbos: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-dbos: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo-dbos: cover the whole lakehouse and need no token without sign-in ([#1694](https://github.com/phlohouse/phlo/issues/1694))
+- phlo-dbos: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-dbos: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-dbos: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo-dbos: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-dbos: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-dbos: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-dbos: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-dbos: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-dbos: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-dbos: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-dbos: publish chosen tables to the project's own PostgreSQL on every stack ([#1854](https://github.com/phlohouse/phlo/issues/1854))
+- phlo-dbos: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo-dbos: let Ask phlo search the web and read pages ([#1891](https://github.com/phlohouse/phlo/issues/1891))
+- phlo-dbos: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo-dbos: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-dbos: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-dbos: run a puddle on Fly.io, on a machine that sleeps between loads ([#1915](https://github.com/phlohouse/phlo/issues/1915))
+- phlo-dbos: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo-dbos: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-dbos: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo-dbos: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-dbos: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dbos: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-dbos: read several days of a backfill at once ([#2012](https://github.com/phlohouse/phlo/issues/2012))
+- phlo-dbos: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-dbos: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo-dbos: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo-dbt: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-dbt: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-dbt: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-dbt: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-dbt: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-dbt: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-dbt: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-dbt: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-dbt: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-dbt: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-dbt: move a project between stacks with one command ([#1663](https://github.com/phlohouse/phlo/issues/1663))
+- phlo-dbt: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo-dbt: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo-dbt: rebuild SQL models on a schedule, and teach Phlo with one real project ([#1704](https://github.com/phlohouse/phlo/issues/1704))
+- phlo-dbt: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-dbt: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-dbt: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-dbt: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-dbt: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo-dbt: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-dbt: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-dbt: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-dbt: let Ask phlo describe every table and column at once ([#1877](https://github.com/phlohouse/phlo/issues/1877))
+- phlo-dbt: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-dbt: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo-dbt: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-dbt: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-dbt: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dbt: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-dbt: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-delta: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-delta: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-delta: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-delta: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-delta: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-delta: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-delta: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-delta: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-delta: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-delta: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dlt: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-dlt: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-dlt: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-dlt: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-dlt: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-dlt: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-dlt: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-dlt: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-dlt: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-dlt: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-dlt: let Ask phlo know what phlo can do from the start ([#1895](https://github.com/phlohouse/phlo/issues/1895))
+- phlo-dlt: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-dlt: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-dlt: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-dlt: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-dlt: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-dlt: read several days of a backfill at once ([#2012](https://github.com/phlohouse/phlo/issues/2012))
+- phlo-dlt: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-duckdb: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-duckdb: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-duckdb: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-duckdb: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo-duckdb: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-duckdb: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-duckdb: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-duckdb: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-duckdb: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-duckdb: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-duckdb: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-duckdb: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-duckdb: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-duckdb: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-duckdb: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo-duckdb: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-duckdb: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-duckdb: connect BI and SQL tools to a puddle or pond ([#1747](https://github.com/phlohouse/phlo/issues/1747))
+- phlo-duckdb: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-duckdb: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-duckdb: hide data by role, and save data frames and settings with SQL ([#1757](https://github.com/phlohouse/phlo/issues/1757))
+- phlo-duckdb: keep a lake's catalogue in MotherDuck ([#1844](https://github.com/phlohouse/phlo/issues/1844))
+- phlo-duckdb: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo-duckdb: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-duckdb: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-duckdb: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-ducklake: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-ducklake: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-ducklake: keep the lake's data in an S3-compatible bucket ([#1618](https://github.com/phlohouse/phlo/issues/1618))
+- phlo-ducklake: add DUCKLAKE_METADATA_SCHEMA for Postgres catalogues ([#1626](https://github.com/phlohouse/phlo/issues/1626))
+- phlo-ducklake: squash dbt build snapshots and label writes with their logical date ([#1627](https://github.com/phlohouse/phlo/issues/1627))
+- phlo-ducklake: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-ducklake: adopt existing dbt projects and check SQL portability across engines ([#1630](https://github.com/phlohouse/phlo/issues/1630))
+- phlo-ducklake: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-ducklake: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-ducklake: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-ducklake: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-ducklake: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-ducklake: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-ducklake: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-ducklake: show what takes up space, and tidy tables ([#1730](https://github.com/phlohouse/phlo/issues/1730))
+- phlo-ducklake: a terminal on the lakehouse's computer ([#1731](https://github.com/phlohouse/phlo/issues/1731))
+- phlo-ducklake: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-ducklake: connect BI and SQL tools to a puddle or pond ([#1747](https://github.com/phlohouse/phlo/issues/1747))
+- phlo-ducklake: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-ducklake: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-ducklake: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-ducklake: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-ducklake: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-ducklake: move a lake's files to a bucket and back with one command ([#1840](https://github.com/phlohouse/phlo/issues/1840))
+- phlo-ducklake: keep a lake's catalogue in MotherDuck ([#1844](https://github.com/phlohouse/phlo/issues/1844))
+- phlo-ducklake: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-ducklake: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-ducklake: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-files: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-files: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-files: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-files: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-files: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-files: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-fivetran: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-fivetran: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-fivetran: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-fivetran: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-fivetran: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-fivetran: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-fivetran: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-gcs: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-gcs: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-gcs: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-gcs: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-gcs: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-gcs: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-github: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo-github: let Flo look into problems and phlo make and close issues by itself ([#2035](https://github.com/phlohouse/phlo/issues/2035))
+- phlo-grafana: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-grafana: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-grafana: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-grafana: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-grafana: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-grafana: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-grafana: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-hasura: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-hasura: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-hasura: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-hasura: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-hasura: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-hasura: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-hasura: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-hasura: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-hasura: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-iceberg: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-iceberg: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-iceberg: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-iceberg: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-iceberg: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-iceberg: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-iceberg: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-iceberg: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-iceberg: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-iceberg: show what takes up space, and tidy tables ([#1730](https://github.com/phlohouse/phlo/issues/1730))
+- phlo-iceberg: a terminal on the lakehouse's computer ([#1731](https://github.com/phlohouse/phlo/issues/1731))
+- phlo-iceberg: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-iceberg: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-iceberg: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-iceberg: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-iceberg: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-iceberg: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-iceberg: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-jira: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo-jira: let Flo look into problems and phlo make and close issues by itself ([#2035](https://github.com/phlohouse/phlo/issues/2035))
+- phlo-kafka: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-kafka: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-kafka: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-kafka: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-kafka: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-kafka: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-kafka: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-lineage: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-lineage: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-lineage: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-lineage: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-lineage: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-lineage: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-lineage: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-lineage: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-lineage: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-lineage: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-loki: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-loki: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-loki: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-loki: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-loki: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-loki: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-loki: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-mcp: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-mcp: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-mcp: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-mcp: query tables and metrics from agents, and keep rejected rows ([#1683](https://github.com/phlohouse/phlo/issues/1683))
+- phlo-mcp: cover the whole lakehouse and need no token without sign-in ([#1694](https://github.com/phlohouse/phlo/issues/1694))
+- phlo-mcp: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-mcp: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-mcp: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-mcp: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-mcp: let agents ask for everything a person can do ([#1876](https://github.com/phlohouse/phlo/issues/1876))
+- phlo-mcp: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo-mcp: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-mcp: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-mcp: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-mcp: let Ask phlo look into a problem and help write about it ([#1989](https://github.com/phlohouse/phlo/issues/1989))
+- phlo-mcp: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-minio: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-minio: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-minio: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-minio: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-minio: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-minio: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-minio: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-minio: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-minio: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-minio: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-minio: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-minio: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-monitor: add phlo monitor, a live terminal view of the lakehouse ([#1609](https://github.com/phlohouse/phlo/issues/1609))
+- phlo-monitor: overview first, one key scheme, readings a second old ([#1629](https://github.com/phlohouse/phlo/issues/1629))
+- phlo-monitor: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-monitor: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-monitor: let the roles other than admin do their work ([#1732](https://github.com/phlohouse/phlo/issues/1732))
+- phlo-monitor: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-monitor: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-monitor: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-nessie: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-nessie: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-nessie: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-nessie: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-nessie: phlo connect recipes for Cloud Storage and Azure buckets ([#1511](https://github.com/phlohouse/phlo/issues/1511))
+- phlo-nessie: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-nessie: record who published a run and what ran on its commit ([#1573](https://github.com/phlohouse/phlo/issues/1573))
+- phlo-nessie: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-nessie: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-nessie: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-nessie: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-nessie: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-nessie: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo-nessie: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-nessie: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo-nessie: new menu, Home, runs grouped by cause and full-width logs ([#1682](https://github.com/phlohouse/phlo/issues/1682))
+- phlo-nessie: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-nessie: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-nessie: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-nessie: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-nessie: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-nessie: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-nessie: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-nessie: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-nessie: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo-nessie: let Ask phlo look into a problem and help write about it ([#1989](https://github.com/phlohouse/phlo/issues/1989))
+- phlo-nessie: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-oauth2-proxy: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-oauth2-proxy: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-oauth2-proxy: stop and start one service from the Services page ([#1823](https://github.com/phlohouse/phlo/issues/1823))
+- phlo-oauth2-proxy: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-oauth2-proxy: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-observatory: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-observatory: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-observatory: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-observatory: run the Observatory on Airflow through an orchestrator read model ([#1585](https://github.com/phlohouse/phlo/issues/1585))
+- phlo-observatory: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-observatory: run lakehouse stacks, the Observatory and Write-Audit-Publish on DBOS ([#1667](https://github.com/phlohouse/phlo/issues/1667))
+- phlo-observatory: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-observatory: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-observatory: new menu, Home, runs grouped by cause and full-width logs ([#1682](https://github.com/phlohouse/phlo/issues/1682))
+- phlo-observatory: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo-observatory: turn a file into a table, with checks, a schedule and an undo ([#1695](https://github.com/phlohouse/phlo/issues/1695))
+- phlo-observatory: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-observatory: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-observatory: back up, go back, and upgrade from the page ([#1712](https://github.com/phlohouse/phlo/issues/1712))
+- phlo-observatory: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo-observatory: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-observatory: move to another stack from a page, and show admin pages as list and details ([#1718](https://github.com/phlohouse/phlo/issues/1718))
+- phlo-observatory: bring the other pages to the denser layout ([#1722](https://github.com/phlohouse/phlo/issues/1722))
+- phlo-observatory: passwords and keys, and people and access ([#1723](https://github.com/phlohouse/phlo/issues/1723))
+- phlo-observatory: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo-observatory: show what takes up space, and tidy tables ([#1730](https://github.com/phlohouse/phlo/issues/1730))
+- phlo-observatory: a terminal on the lakehouse's computer ([#1731](https://github.com/phlohouse/phlo/issues/1731))
+- phlo-observatory: let the roles other than admin do their work ([#1732](https://github.com/phlohouse/phlo/issues/1732))
+- phlo-observatory: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-observatory: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-observatory: connect BI and SQL tools to a puddle or pond ([#1747](https://github.com/phlohouse/phlo/issues/1747))
+- phlo-observatory: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-observatory: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-observatory: hide data by role, and save data frames and settings with SQL ([#1757](https://github.com/phlohouse/phlo/issues/1757))
+- phlo-observatory: run the commands that pages show ([#1767](https://github.com/phlohouse/phlo/issues/1767))
+- phlo-observatory: fill Home with the last day's metrics, loads and runs ([#1768](https://github.com/phlohouse/phlo/issues/1768))
+- phlo-observatory: turn on terminals and show passwords at the lakehouse's own computer ([#1770](https://github.com/phlohouse/phlo/issues/1770))
+- phlo-observatory: show when the lakehouse's computer runs short ([#1769](https://github.com/phlohouse/phlo/issues/1769))
+- phlo-observatory: show on Home how full the lakehouse's computer is ([#1773](https://github.com/phlohouse/phlo/issues/1773))
+- phlo-observatory: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-observatory: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo-observatory: let a small local model do all but the chat, which gets a hosted one ([#1787](https://github.com/phlohouse/phlo/issues/1787))
+- phlo-observatory: suggest columns that look like personal data ([#1790](https://github.com/phlohouse/phlo/issues/1790))
+- phlo-observatory: bring back a table after a DROP ([#1791](https://github.com/phlohouse/phlo/issues/1791))
+- phlo-observatory: tell when a load has far more or fewer rows than usual ([#1789](https://github.com/phlohouse/phlo/issues/1789))
+- phlo-observatory: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-observatory: show failed loads in notifications ([#1819](https://github.com/phlohouse/phlo/issues/1819))
+- phlo-observatory: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-observatory: stop and start one service from the Services page ([#1823](https://github.com/phlohouse/phlo/issues/1823))
+- phlo-observatory: list and add the tools that are only a package ([#1837](https://github.com/phlohouse/phlo/issues/1837))
+- phlo-observatory: move a lake's files to a bucket and back with one command ([#1840](https://github.com/phlohouse/phlo/issues/1840))
+- phlo-observatory: keep a lake's catalogue in MotherDuck ([#1844](https://github.com/phlohouse/phlo/issues/1844))
+- phlo-observatory: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-observatory: show what is new in phlo before an upgrade ([#1861](https://github.com/phlohouse/phlo/issues/1861))
+- phlo-observatory: set up a language model from Observatory or one command ([#1863](https://github.com/phlohouse/phlo/issues/1863))
+- phlo-observatory: let Ask phlo read the project and offer to fix what is wrong ([#1865](https://github.com/phlohouse/phlo/issues/1865))
+- phlo-observatory: let Ask phlo describe every table and column at once ([#1877](https://github.com/phlohouse/phlo/issues/1877))
+- phlo-observatory: let agents ask for everything a person can do ([#1876](https://github.com/phlohouse/phlo/issues/1876))
+- phlo-observatory: let the chat ask for everything an agent can ([#1881](https://github.com/phlohouse/phlo/issues/1881))
+- phlo-observatory: check for a newer phlo when the Upgrades page opens ([#1885](https://github.com/phlohouse/phlo/issues/1885))
+- phlo-observatory: let people resize the menu, Ask phlo and every panel ([#1886](https://github.com/phlohouse/phlo/issues/1886))
+- phlo-observatory: let Ask phlo open pages, choose for itself and answer once ([#1887](https://github.com/phlohouse/phlo/issues/1887))
+- phlo-observatory: let Ask phlo search the web and read pages ([#1891](https://github.com/phlohouse/phlo/issues/1891))
+- phlo-observatory: give Ask phlo a page of its own ([#1897](https://github.com/phlohouse/phlo/issues/1897))
+- phlo-observatory: approve all actions of an Ask phlo chat ([#1900](https://github.com/phlohouse/phlo/issues/1900))
+- phlo-observatory: open pages beside each other ([#1902](https://github.com/phlohouse/phlo/issues/1902))
+- phlo-observatory: show a load of many days as one job ([#1903](https://github.com/phlohouse/phlo/issues/1903))
+- phlo-observatory: show alerts in Observatory itself, without a restart ([#1909](https://github.com/phlohouse/phlo/issues/1909))
+- phlo-observatory: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-observatory: open Observatory and the tools of a puddle by name ([#1914](https://github.com/phlohouse/phlo/issues/1914))
+- phlo-observatory: share a puddle's Observatory through Tailscale, with a role per name ([#1908](https://github.com/phlohouse/phlo/issues/1908))
+- phlo-observatory: share a puddle on Fly.io through Tailscale ([#1916](https://github.com/phlohouse/phlo/issues/1916))
+- phlo-observatory: name a table's owner where the page shows it ([#1923](https://github.com/phlohouse/phlo/issues/1923))
+- phlo-observatory: set limits, descriptions, metrics and owners where they are missing ([#1927](https://github.com/phlohouse/phlo/issues/1927))
+- phlo-observatory: give jobs names that people know, and let Ask phlo change them ([#1934](https://github.com/phlohouse/phlo/issues/1934))
+- phlo-observatory: turn assets and jobs off and on ([#1935](https://github.com/phlohouse/phlo/issues/1935))
+- phlo-observatory: add reports that rebuild after their tables load ([#1941](https://github.com/phlohouse/phlo/issues/1941))
+- phlo-observatory: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-observatory: let one change hold several models ([#1949](https://github.com/phlohouse/phlo/issues/1949))
+- phlo-observatory: follow what people start in a bar on every page ([#1951](https://github.com/phlohouse/phlo/issues/1951))
+- phlo-observatory: load the workbooks that fit and point at the exact wrong cell ([#1953](https://github.com/phlohouse/phlo/issues/1953))
+- phlo-observatory: name what an Excel form holds on the sheet itself ([#1954](https://github.com/phlohouse/phlo/issues/1954))
+- phlo-observatory: show which domain each table belongs to ([#1957](https://github.com/phlohouse/phlo/issues/1957))
+- phlo-observatory: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-observatory: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-observatory: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-observatory: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-observatory: make GitHub and Jira issues from problems and requests ([#1987](https://github.com/phlohouse/phlo/issues/1987))
+- phlo-observatory: let Ask phlo look into a problem and help write about it ([#1989](https://github.com/phlohouse/phlo/issues/1989))
+- phlo-observatory: name Observatory's assistant Flo ([#1994](https://github.com/phlohouse/phlo/issues/1994))
+- phlo-observatory: let Flo install what it needs, and go on after a restart ([#2015](https://github.com/phlohouse/phlo/issues/2015))
+- phlo-observatory: choose the graphs on Home ([#2017](https://github.com/phlohouse/phlo/issues/2017))
+- phlo-observatory: let the theme follow the system ([#2021](https://github.com/phlohouse/phlo/issues/2021))
+- phlo-observatory: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-observatory: publish a whole data product in one step ([#2027](https://github.com/phlohouse/phlo/issues/2027))
+- phlo-observatory: give phlo a timetable for its own jobs, with backups and a daily look for updates ([#2032](https://github.com/phlohouse/phlo/issues/2032))
+- phlo-observatory: tidy tables and delete old data on phlo's own timetable ([#2034](https://github.com/phlohouse/phlo/issues/2034))
+- phlo-observatory: let Flo look into problems and phlo make and close issues by itself ([#2035](https://github.com/phlohouse/phlo/issues/2035))
+- phlo-observatory: publish the shared parts as an npm package ([#2036](https://github.com/phlohouse/phlo/issues/2036))
+- phlo-observatory: try the shared UI package in an app of its own ([#2038](https://github.com/phlohouse/phlo/issues/2038))
+- phlo-observatory: release the shared UI package on GitHub ([#2039](https://github.com/phlohouse/phlo/issues/2039))
+- phlo-observatory-example: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-observatory-example: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-observatory-example: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-observe-plugin: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-observe-plugin: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-observe-plugin: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-observe-plugin: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-observe-plugin: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-observe-plugin: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-observe-plugin: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-openbao: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-openbao: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-openmetadata: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-openmetadata: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-openmetadata: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-openmetadata: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-openmetadata: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-openmetadata: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-openmetadata: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-openmetadata: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-openmetadata: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-openmetadata: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-openmetadata: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-otel: run phlo on Apache Airflow as a second orchestrator ([#1578](https://github.com/phlohouse/phlo/issues/1578))
+- phlo-otel: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-otel: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-otel: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-otel: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-otel: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-pandera: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-pandera: confirm destructive commands, JSON errors on stderr, global options anywhere ([#1634](https://github.com/phlohouse/phlo/issues/1634))
+- phlo-pandera: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-pandera: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-pandera: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-pandera: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-pandera: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-pandera: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-pandera: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-pandera: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-pandera: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-pandera: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-pandera: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-pgweb: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-pgweb: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-pgweb: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-pgweb: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-pgweb: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-pgweb: support pgweb and let it only read ([#1933](https://github.com/phlohouse/phlo/issues/1933))
+- phlo-pgweb: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-polaris: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-polaris: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-polaris: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-polaris: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-polaris: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-polaris: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-polaris: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-polaris: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-polaris: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-postgres: deliver export sets to named destinations ([#1505](https://github.com/phlohouse/phlo/issues/1505))
+- phlo-postgres: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-postgres: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-postgres: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-postgres: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-postgres: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-postgres: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-postgres: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-postgres: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-postgres: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-postgres: publish chosen tables to the project's own PostgreSQL on every stack ([#1854](https://github.com/phlohouse/phlo/issues/1854))
+- phlo-postgres: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-postgres: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-postgres: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-postgrest: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-postgrest: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-postgrest: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-postgrest: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-postgrest: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-postgrest: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-postgrest: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-postgrest: publish chosen tables to the project's own PostgreSQL on every stack ([#1854](https://github.com/phlohouse/phlo/issues/1854))
+- phlo-postgrest: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-postgrest: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-postgrest: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-postgrest: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-prometheus: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-prometheus: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-prometheus: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-prometheus: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-prometheus: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-prometheus: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-prometheus: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-reports: add reports that rebuild after their tables load ([#1941](https://github.com/phlohouse/phlo/issues/1941))
+- phlo-reports: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-reports: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-reports: set reports in Observatory's Geist ([#2013](https://github.com/phlohouse/phlo/issues/2013))
+- phlo-rustfs: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-rustfs: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-rustfs: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-rustfs: run RustFS 1.1.0 and upgrade it in place within a major version ([#1655](https://github.com/phlohouse/phlo/issues/1655))
+- phlo-rustfs: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-rustfs: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-rustfs: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-rustfs: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-rustfs: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-rustfs: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-rustfs: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-s3: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-s3: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-s3: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-s3: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-s3: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-s3: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-s3: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-seaweedfs: add SeaweedFS as an object store, with or without Docker ([#1654](https://github.com/phlohouse/phlo/issues/1654))
+- phlo-seaweedfs: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-seaweedfs: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-seaweedfs: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-seaweedfs: bring back one table from a backup ([#1824](https://github.com/phlohouse/phlo/issues/1824))
+- phlo-seaweedfs: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-seaweedfs: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-seaweedfs: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-sling: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-sling: change_tracking policy for full-refetch sources ([#1628](https://github.com/phlohouse/phlo/issues/1628))
+- phlo-sling: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-sling: one name per concept across the CLI ([#1633](https://github.com/phlohouse/phlo/issues/1633))
+- phlo-sling: every command takes --json, with stdout-only answers ([#1635](https://github.com/phlohouse/phlo/issues/1635))
+- phlo-sling: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-sling: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-sling: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-sling: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-sling: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-sling: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-sling: let Ask phlo know what phlo can do from the start ([#1895](https://github.com/phlohouse/phlo/issues/1895))
+- phlo-sling: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-sling: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-sling: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-sling: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-sling: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-snowflake: Snowflake as a query engine and phlo-transform target ([#1580](https://github.com/phlohouse/phlo/issues/1580))
+- phlo-snowflake: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-snowflake: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-snowflake: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-snowflake: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-snowflake: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-stencil: load Excel workbooks that share a layout into typed tables ([#1947](https://github.com/phlohouse/phlo/issues/1947))
+- phlo-stencil: load the workbooks that fit and point at the exact wrong cell ([#1953](https://github.com/phlohouse/phlo/issues/1953))
+- phlo-stencil: name what an Excel form holds on the sheet itself ([#1954](https://github.com/phlohouse/phlo/issues/1954))
+- phlo-stencil: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-stencil: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-stencil: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-superset: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-superset: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo-superset: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-superset: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo-superset: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-superset: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-superset: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-superset: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo-superset: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-superset: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-superset: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-testing: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-testing: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-testing: warehouses as Sling, dlt and export connections ([#1631](https://github.com/phlohouse/phlo/issues/1631))
+- phlo-testing: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-testing: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo-testing: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-testing: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-testing: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-testing: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-testing: tell when a load has far more or fewer rows than usual ([#1789](https://github.com/phlohouse/phlo/issues/1789))
+- phlo-testing: run a puddle on Fly.io, on a machine that sleeps between loads ([#1915](https://github.com/phlohouse/phlo/issues/1915))
+- phlo-testing: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-testing: make a puddle what phlo init creates by default ([#1963](https://github.com/phlohouse/phlo/issues/1963))
+- phlo-testing: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-traefik: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-traefik: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-traefik: add and remove tools from a page ([#1717](https://github.com/phlohouse/phlo/issues/1717))
+- phlo-traefik: run a tool in a container beside a puddle's processes ([#1771](https://github.com/phlohouse/phlo/issues/1771))
+- phlo-traefik: stop and start one service from the Services page ([#1823](https://github.com/phlohouse/phlo/issues/1823))
+- phlo-traefik: say what each tool will show, and bring the tools it needs ([#1857](https://github.com/phlohouse/phlo/issues/1857))
+- phlo-traefik: open Observatory and the tools of a puddle by name ([#1914](https://github.com/phlohouse/phlo/issues/1914))
+- phlo-traefik: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-transform: let packages extend service images instead of naming them in core Dockerfiles ([#1532](https://github.com/phlohouse/phlo/issues/1532))
+- phlo-transform: full refresh, daily partitions and engine-reported adapters ([#1579](https://github.com/phlohouse/phlo/issues/1579))
+- phlo-transform: make phlo-transform part of the blessed core ([#1584](https://github.com/phlohouse/phlo/issues/1584))
+- phlo-transform: structured --json results for the remaining commands ([#1636](https://github.com/phlohouse/phlo/issues/1636))
+- phlo-transform: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-transform: move a project between stacks with one command ([#1663](https://github.com/phlohouse/phlo/issues/1663))
+- phlo-transform: name the stacks puddle, pond and lake, and add pond ([#1670](https://github.com/phlohouse/phlo/issues/1670))
+- phlo-transform: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-transform: add Observatory to a puddle without Docker ([#1678](https://github.com/phlohouse/phlo/issues/1678))
+- phlo-transform: put a version of the project live with phlo deploy ([#1692](https://github.com/phlohouse/phlo/issues/1692))
+- phlo-transform: cover the whole lakehouse and need no token without sign-in ([#1694](https://github.com/phlohouse/phlo/issues/1694))
+- phlo-transform: rebuild SQL models on a schedule, and teach Phlo with one real project ([#1704](https://github.com/phlohouse/phlo/issues/1704))
+- phlo-transform: ask, keep, and change models from the page ([#1706](https://github.com/phlohouse/phlo/issues/1706))
+- phlo-transform: show a list beside its details, and far more on each page ([#1716](https://github.com/phlohouse/phlo/issues/1716))
+- phlo-transform: run models after the loads that write their tables ([#1729](https://github.com/phlohouse/phlo/issues/1729))
+- phlo-transform: let a project choose its time zone ([#1734](https://github.com/phlohouse/phlo/issues/1734))
+- phlo-transform: do the steps that people had to do by hand ([#1742](https://github.com/phlohouse/phlo/issues/1742))
+- phlo-transform: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-transform: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-transform: fill Home with the last day's metrics, loads and runs ([#1768](https://github.com/phlohouse/phlo/issues/1768))
+- phlo-transform: Ask phlo, with model providers of your choice ([#1775](https://github.com/phlohouse/phlo/issues/1775))
+- phlo-transform: have the project's model read texts in SQL ([#1792](https://github.com/phlohouse/phlo/issues/1792))
+- phlo-transform: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-transform: let Ask phlo describe every table and column at once ([#1877](https://github.com/phlohouse/phlo/issues/1877))
+- phlo-transform: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-transform: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-transform: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-transform: show problems where they are, instead of incidents ([#1984](https://github.com/phlohouse/phlo/issues/1984))
+- phlo-transform: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+- phlo-trino: keep tables in a bucket outside the stack (phlo-s3) ([#1507](https://github.com/phlohouse/phlo/issues/1507))
+- phlo-trino: add phlo connect for BI tools, SQL clients and engines ([#1508](https://github.com/phlohouse/phlo/issues/1508))
+- phlo-trino: keep tables in a Google Cloud Storage bucket ([#1509](https://github.com/phlohouse/phlo/issues/1509))
+- phlo-trino: keep tables in an Azure storage container (phlo-azure) ([#1510](https://github.com/phlohouse/phlo/issues/1510))
+- phlo-trino: add services init --secure and warn on open access where hardening is expected ([#1548](https://github.com/phlohouse/phlo/issues/1548))
+- phlo-trino: let access_policies limit users to allow-listed tables ([#1550](https://github.com/phlohouse/phlo/issues/1550))
+- phlo-trino: let people sign in to Trino through the identity provider ([#1575](https://github.com/phlohouse/phlo/issues/1575))
+- phlo-trino: tighten agent guardrails and bring them up to date with main ([#1638](https://github.com/phlohouse/phlo/issues/1638))
+- phlo-trino: support Python 3.14 and keep projects off 3.15 until its wheels exist ([#1646](https://github.com/phlohouse/phlo/issues/1646))
+- phlo-trino: try a model change on a private copy of the lake ([#1656](https://github.com/phlohouse/phlo/issues/1656))
+- phlo-trino: run phlo without Docker on DBOS, fix guides, metrics and stack changes, and run fewer CI jobs ([#1662](https://github.com/phlohouse/phlo/issues/1662))
+- phlo-trino: try a model change on a puddle and a pond ([#1672](https://github.com/phlohouse/phlo/issues/1672))
+- phlo-trino: find tables by team, a page that says how a table is doing, and a map ([#1691](https://github.com/phlohouse/phlo/issues/1691))
+- phlo-trino: restart services and turn on alerts from the page, with a helper on the host ([#1701](https://github.com/phlohouse/phlo/issues/1701))
+- phlo-trino: change the lakehouse's settings from a page ([#1725](https://github.com/phlohouse/phlo/issues/1725))
+- phlo-trino: split phlo.yaml and phlo.toml over several files ([#1743](https://github.com/phlohouse/phlo/issues/1743))
+- phlo-trino: change data and access with SQL, and work in one role ([#1749](https://github.com/phlohouse/phlo/issues/1749))
+- phlo-trino: hide data by role, and save data frames and settings with SQL ([#1757](https://github.com/phlohouse/phlo/issues/1757))
+- phlo-trino: full refreshes, contracts and tables on every stack, and the last fixes of the bug hunt ([#1810](https://github.com/phlohouse/phlo/issues/1810))
+- phlo-trino: work on a puddle and a pond, through phlo's API ([#1890](https://github.com/phlohouse/phlo/issues/1890))
+- phlo-trino: open the web page of any tool from Observatory ([#1906](https://github.com/phlohouse/phlo/issues/1906))
+- phlo-trino: show runs in ClickStack instead of phlo's housekeeping ([#1907](https://github.com/phlohouse/phlo/issues/1907))
+- phlo-trino: give each domain one folder, and each thing one word ([#1962](https://github.com/phlohouse/phlo/issues/1962))
+- phlo-trino: use one word for each part of the running system ([#1964](https://github.com/phlohouse/phlo/issues/1964))
+- phlo-trino: Observatory pages come from what is installed ([#1973](https://github.com/phlohouse/phlo/issues/1973))
+- phlo-trino: print every command in one look ([#2024](https://github.com/phlohouse/phlo/issues/2024))
+
+### Changed
+- phlo: parse unchanged environment and dotenv inputs once ([#1495](https://github.com/phlohouse/phlo/issues/1495))
+- phlo: probe starting services every second ([#1496](https://github.com/phlohouse/phlo/issues/1496))
+- phlo: load only hook plugins when the first event is routed ([#1498](https://github.com/phlohouse/phlo/issues/1498))
+- phlo: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo: drop events below the level before processing them ([#1502](https://github.com/phlohouse/phlo/issues/1502))
+- phlo: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo: fork step workers from a warm server and run one-step runs in-process ([#1512](https://github.com/phlohouse/phlo/issues/1512))
+- phlo: reuse one event-log database connection per process ([#1513](https://github.com/phlohouse/phlo/issues/1513))
+- phlo: install dev-mode extra packages in one uv call ([#1514](https://github.com/phlohouse/phlo/issues/1514))
+- phlo: fix the start hook's dbt profile and drop its wait, empty deps and restart ([#1516](https://github.com/phlohouse/phlo/issues/1516))
+- phlo: discover native schemas once per refresh, skipping dbt output ([#1517](https://github.com/phlohouse/phlo/issues/1517))
+- phlo: keep Dagster out of the host CLI ([#1518](https://github.com/phlohouse/phlo/issues/1518))
+- phlo: pause garbage collection while a materialize loads definitions ([#1519](https://github.com/phlohouse/phlo/issues/1519))
+- phlo: check for the asset event tags table once per process ([#1520](https://github.com/phlohouse/phlo/issues/1520))
+- phlo: pause garbage collection in step workers until definitions load ([#1521](https://github.com/phlohouse/phlo/issues/1521))
+- phlo: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+- phlo: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo: stage partitioned SQL batches as Arrow tables ([#1530](https://github.com/phlohouse/phlo/issues/1530))
+- phlo: one set of shared components on every page ([#1698](https://github.com/phlohouse/phlo/issues/1698))
+- phlo: load many tables about twice as fast ([#1699](https://github.com/phlohouse/phlo/issues/1699))
+- phlo: stop repeating work on every read and load ([#1703](https://github.com/phlohouse/phlo/issues/1703))
+- phlo: use less memory in phlo-api ([#1766](https://github.com/phlohouse/phlo/issues/1766))
+- phlo: end a launch without waiting out DBOS's polls ([#1841](https://github.com/phlohouse/phlo/issues/1841))
+- phlo: speed up container_security YAML loading and phlo-dlt schema tests ([#1851](https://github.com/phlohouse/phlo/issues/1851))
+- phlo: speed up step_threads, quality_algorithms, and iceberg history adoption tests ([#1850](https://github.com/phlohouse/phlo/issues/1850))
+- phlo: speed up dbt private_runs, service hardening, and phlo-files fixtures ([#1849](https://github.com/phlohouse/phlo/issues/1849))
+- phlo: opt-in CLI caching, scoped DBOS/dagster waits, and domain property suites ([#1859](https://github.com/phlohouse/phlo/issues/1859))
+- phlo: cut slow tail across tooling, ducklake, dagster, and api suites ([#1864](https://github.com/phlohouse/phlo/issues/1864))
+- phlo: make phlo_testing and collection-heavy test imports lazy ([#1866](https://github.com/phlohouse/phlo/issues/1866))
+- phlo: cache v1_metrics list lookups and consolidate asset check workspace ([#1872](https://github.com/phlohouse/phlo/issues/1872))
+- phlo: open Observatory pages in a fraction of the time ([#1875](https://github.com/phlohouse/phlo/issues/1875))
+- phlo: keep DuckDBs ready for the next queries ([#1882](https://github.com/phlohouse/phlo/issues/1882))
+- phlo: speed up local checks, tooling scans, and test harness ([#1972](https://github.com/phlohouse/phlo/issues/1972))
+- phlo: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo: stop the services once for an upgrade, and compress on all cores ([#2025](https://github.com/phlohouse/phlo/issues/2025))
+- phlo-airbyte: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-alerting: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-api: probe starting services every second ([#1496](https://github.com/phlohouse/phlo/issues/1496))
+- phlo-api: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo-api: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo-api: cut slow tail across tooling, ducklake, dagster, and api suites ([#1864](https://github.com/phlohouse/phlo/issues/1864))
+- phlo-api: cache v1_metrics list lookups and consolidate asset check workspace ([#1872](https://github.com/phlohouse/phlo/issues/1872))
+- phlo-api: open Observatory pages in a fraction of the time ([#1875](https://github.com/phlohouse/phlo/issues/1875))
+- phlo-bigquery: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-catalog-plugin: look up the upload source once per availability page ([#1500](https://github.com/phlohouse/phlo/issues/1500))
+- phlo-clickhouse: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-clickstack: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-core-plugins: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-dagster: ship compiled bytecode in the API and Dagster images ([#1503](https://github.com/phlohouse/phlo/issues/1503))
+- phlo-dagster: fork step workers from a warm server and run one-step runs in-process ([#1512](https://github.com/phlohouse/phlo/issues/1512))
+- phlo-dagster: reuse one event-log database connection per process ([#1513](https://github.com/phlohouse/phlo/issues/1513))
+- phlo-dagster: install dev-mode extra packages in one uv call ([#1514](https://github.com/phlohouse/phlo/issues/1514))
+- phlo-dagster: keep Dagster out of the host CLI ([#1518](https://github.com/phlohouse/phlo/issues/1518))
+- phlo-dagster: pause garbage collection while a materialize loads definitions ([#1519](https://github.com/phlohouse/phlo/issues/1519))
+- phlo-dagster: check for the asset event tags table once per process ([#1520](https://github.com/phlohouse/phlo/issues/1520))
+- phlo-dagster: pause garbage collection in step workers until definitions load ([#1521](https://github.com/phlohouse/phlo/issues/1521))
+- phlo-dagster: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+- phlo-dagster: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dagster: speed up step_threads, quality_algorithms, and iceberg history adoption tests ([#1850](https://github.com/phlohouse/phlo/issues/1850))
+- phlo-dagster: opt-in CLI caching, scoped DBOS/dagster waits, and domain property suites ([#1859](https://github.com/phlohouse/phlo/issues/1859))
+- phlo-dagster: cut slow tail across tooling, ducklake, dagster, and api suites ([#1864](https://github.com/phlohouse/phlo/issues/1864))
+- phlo-dagster: cache v1_metrics list lookups and consolidate asset check workspace ([#1872](https://github.com/phlohouse/phlo/issues/1872))
+- phlo-databricks: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-dbos: end a launch without waiting out DBOS's polls ([#1841](https://github.com/phlohouse/phlo/issues/1841))
+- phlo-dbos: opt-in CLI caching, scoped DBOS/dagster waits, and domain property suites ([#1859](https://github.com/phlohouse/phlo/issues/1859))
+- phlo-dbt: fix the start hook's dbt profile and drop its wait, empty deps and restart ([#1516](https://github.com/phlohouse/phlo/issues/1516))
+- phlo-dbt: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dbt: speed up dbt private_runs, service hardening, and phlo-files fixtures ([#1849](https://github.com/phlohouse/phlo/issues/1849))
+- phlo-dbt: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-delta: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-dlt: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-dlt: stage partitioned SQL batches as Arrow tables ([#1530](https://github.com/phlohouse/phlo/issues/1530))
+- phlo-dlt: speed up container_security YAML loading and phlo-dlt schema tests ([#1851](https://github.com/phlohouse/phlo/issues/1851))
+- phlo-duckdb: stop repeating work on every read and load ([#1703](https://github.com/phlohouse/phlo/issues/1703))
+- phlo-duckdb: keep DuckDBs ready for the next queries ([#1882](https://github.com/phlohouse/phlo/issues/1882))
+- phlo-duckdb: speed up local checks, tooling scans, and test harness ([#1972](https://github.com/phlohouse/phlo/issues/1972))
+- phlo-duckdb: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-ducklake: load many tables about twice as fast ([#1699](https://github.com/phlohouse/phlo/issues/1699))
+- phlo-ducklake: stop repeating work on every read and load ([#1703](https://github.com/phlohouse/phlo/issues/1703))
+- phlo-ducklake: use less memory in phlo-api ([#1766](https://github.com/phlohouse/phlo/issues/1766))
+- phlo-ducklake: cut slow tail across tooling, ducklake, dagster, and api suites ([#1864](https://github.com/phlohouse/phlo/issues/1864))
+- phlo-ducklake: open Observatory pages in a fraction of the time ([#1875](https://github.com/phlohouse/phlo/issues/1875))
+- phlo-ducklake: keep DuckDBs ready for the next queries ([#1882](https://github.com/phlohouse/phlo/issues/1882))
+- phlo-ducklake: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-files: speed up dbt private_runs, service hardening, and phlo-files fixtures ([#1849](https://github.com/phlohouse/phlo/issues/1849))
+- phlo-files: make phlo_testing and collection-heavy test imports lazy ([#1866](https://github.com/phlohouse/phlo/issues/1866))
+- phlo-files: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-fivetran: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-hasura: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-iceberg: run a run's steps on threads over a few warm processes ([#1528](https://github.com/phlohouse/phlo/issues/1528))
+- phlo-iceberg: speed up step_threads, quality_algorithms, and iceberg history adoption tests ([#1850](https://github.com/phlohouse/phlo/issues/1850))
+- phlo-iceberg: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-kafka: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-lineage: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-mcp: make phlo_testing and collection-heavy test imports lazy ([#1866](https://github.com/phlohouse/phlo/issues/1866))
+- phlo-minio: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-monitor: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-nessie: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-observatory: one set of shared components on every page ([#1698](https://github.com/phlohouse/phlo/issues/1698))
+- phlo-observatory: open Observatory pages in a fraction of the time ([#1875](https://github.com/phlohouse/phlo/issues/1875))
+- phlo-observatory: speed up local checks, tooling scans, and test harness ([#1972](https://github.com/phlohouse/phlo/issues/1972))
+- phlo-openbao: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-openmetadata: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-otel: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-pandera: discover native schemas once per refresh, skipping dbt output ([#1517](https://github.com/phlohouse/phlo/issues/1517))
+- phlo-pandera: use less memory in phlo-api ([#1766](https://github.com/phlohouse/phlo/issues/1766))
+- phlo-polaris: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-postgres: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-rustfs: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-s3: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-seaweedfs: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-sling: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-snowflake: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-stencil: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-superset: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-testing: make phlo_testing and collection-heavy test imports lazy ([#1866](https://github.com/phlohouse/phlo/issues/1866))
+- phlo-traefik: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-transform: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+- phlo-transform: stop the services once for an upgrade, and compress on all cores ([#2025](https://github.com/phlohouse/phlo/issues/2025))
+- phlo-trino: start the code server and UI while the catalog and query engine start ([#1522](https://github.com/phlohouse/phlo/issues/1522))
+- phlo-trino: cut slow tail across tooling, ducklake, dagster, and api suites ([#1864](https://github.com/phlohouse/phlo/issues/1864))
+- phlo-trino: lazily load workspace package roots and provider plugins ([#1974](https://github.com/phlohouse/phlo/issues/1974))
+
+### Fixed
+- phlo: remove the --iceberg-schema option due in 0.21.0 ([#1499](https://github.com/phlohouse/phlo/issues/1499))
+- phlo: wait for just-published state instead of failing the release ([#1504](https://github.com/phlohouse/phlo/issues/1504))
+- phlo: upgrade acceptance from a release that already binds its environments ([#1506](https://github.com/phlohouse/phlo/issues/1506))
+- phlo: give a slow Observatory home page the time left before the start deadline ([#1515](https://github.com/phlohouse/phlo/issues/1515))
+- phlo: start every default service when the Observatory is enabled ([#1523](https://github.com/phlohouse/phlo/issues/1523))
+- phlo: deliver a step worker's queued run-journal events before it exits ([#1525](https://github.com/phlohouse/phlo/issues/1525))
+- phlo: keep pyarrow converting aware datetimes to UTC after pandera loads ([#1531](https://github.com/phlohouse/phlo/issues/1531))
+- phlo: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo: ship Trino's tls files in the phlo-trino wheel ([#1543](https://github.com/phlohouse/phlo/issues/1543))
+- phlo: keep project-added targets when regenerating the dbt profile ([#1545](https://github.com/phlohouse/phlo/issues/1545))
+- phlo: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo: link the published docs from security hints and errors ([#1544](https://github.com/phlohouse/phlo/issues/1544))
+- phlo: warn and keep a copy before regeneration replaces hand edits ([#1547](https://github.com/phlohouse/phlo/issues/1547))
+- phlo: apply access_policies when publishing marts out of the lakehouse ([#1554](https://github.com/phlohouse/phlo/issues/1554))
+- phlo: keep metrics made in Superset when publishing the semantic layer ([#1553](https://github.com/phlohouse/phlo/issues/1553))
+- phlo: ship Airbyte's sibling service definitions in the phlo-airbyte wheel ([#1552](https://github.com/phlohouse/phlo/issues/1552))
+- phlo: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo: keep the comments in phlo.yaml when commands change it ([#1556](https://github.com/phlohouse/phlo/issues/1556))
+- phlo: let file exports read protected tables with access_policies applied ([#1557](https://github.com/phlohouse/phlo/issues/1557))
+- phlo: keep Trino's catalog directory owned by the host user ([#1560](https://github.com/phlohouse/phlo/issues/1560))
+- phlo: stop telling TLS projects their Trino files are stale ([#1559](https://github.com/phlohouse/phlo/issues/1559))
+- phlo: keep the user's edits to policies.yaml when granting dev rights ([#1561](https://github.com/phlohouse/phlo/issues/1561))
+- phlo: keep comments in dbt profiles.yml when phlo writes its target ([#1562](https://github.com/phlohouse/phlo/issues/1562))
+- phlo: block only on advisories with a fixed release for the locked version ([#1564](https://github.com/phlohouse/phlo/issues/1564))
+- phlo: leave out default services that need a disabled one ([#1565](https://github.com/phlohouse/phlo/issues/1565))
+- phlo: keep the Windows case switch on cached environment reads ([#1567](https://github.com/phlohouse/phlo/issues/1567))
+- phlo: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo: build image 0.17.6 with Go 1.26.12 and x/net v0.64.0 ([#1568](https://github.com/phlohouse/phlo/issues/1568))
+- phlo: apply regenerated access rules without a restart ([#1572](https://github.com/phlohouse/phlo/issues/1572))
+- phlo: say when a re-init keeps a Compose file that phlo.yaml changes ([#1576](https://github.com/phlohouse/phlo/issues/1576))
+- phlo: launch WAP materialization from the host inside the stack ([#1574](https://github.com/phlohouse/phlo/issues/1574))
+- phlo: migrate-image keeps the generated secret_env entrypoint ([#1577](https://github.com/phlohouse/phlo/issues/1577))
+- phlo: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo: stop volume archives filling the engine's log and disk ([#1597](https://github.com/phlohouse/phlo/issues/1597))
+- phlo: let an allow-list hold a user at no access ([#1598](https://github.com/phlohouse/phlo/issues/1598))
+- phlo: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo: add load columns to an explicit table_schema and accept empty partitions ([#1604](https://github.com/phlohouse/phlo/issues/1604))
+- phlo: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo: bump the minor version for breaking changes below 1.0 ([#1612](https://github.com/phlohouse/phlo/issues/1612))
+- phlo: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+- phlo: list [#1607](https://github.com/phlohouse/phlo/issues/1607) as a plain feature in the release notes ([#1615](https://github.com/phlohouse/phlo/issues/1615))
+- phlo: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo: accept the OpenCode client id as a variable or secret ([#1621](https://github.com/phlohouse/phlo/issues/1621))
+- phlo: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo: failing --json results keep the real outcome for remove, test and authz verify ([#1637](https://github.com/phlohouse/phlo/issues/1637))
+- phlo: agent review lists files when a pull request diff is too large ([#1639](https://github.com/phlohouse/phlo/issues/1639))
+- phlo: green the release PR, nightly Windows lane and release rehearsal ([#1640](https://github.com/phlohouse/phlo/issues/1640))
+- phlo: collect agent maintenance changes without naming ignored .artifacts ([#1644](https://github.com/phlohouse/phlo/issues/1644))
+- phlo: close CI failure issues on green and unblock the Renovate PRs ([#1643](https://github.com/phlohouse/phlo/issues/1643))
+- phlo: let a one-for-one move to the same advisories through the delta gate ([#1645](https://github.com/phlohouse/phlo/issues/1645))
+- phlo: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo: run Trino 484 ([#1648](https://github.com/phlohouse/phlo/issues/1648))
+- phlo: run the weekly mutation tests on pytest 9.2 and report a red run ([#1650](https://github.com/phlohouse/phlo/issues/1650))
+- phlo: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo: let one model read another in a new project ([#1661](https://github.com/phlohouse/phlo/issues/1661))
+- phlo: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo: tighten service health, error text and pause scope ([#1676](https://github.com/phlohouse/phlo/issues/1676))
+- phlo: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo: alert on late tables, check the project's governance, keep model owners ([#1681](https://github.com/phlohouse/phlo/issues/1681))
+- phlo: count failed jobs without tables, keep log line numbers and hours right ([#1685](https://github.com/phlohouse/phlo/issues/1685))
+- phlo: mask rejected rows for the same users, and start with an older Observatory image ([#1686](https://github.com/phlohouse/phlo/issues/1686))
+- phlo: update sqlparse in the example lakehouses ([#1688](https://github.com/phlohouse/phlo/issues/1688))
+- phlo: reach Nessie on Python 3.14, and let the suite pass there ([#1689](https://github.com/phlohouse/phlo/issues/1689))
+- phlo: refuse a group, tag or kind that no asset has ([#1696](https://github.com/phlohouse/phlo/issues/1696))
+- phlo: keep the host helper inside its own folder of requests ([#1702](https://github.com/phlohouse/phlo/issues/1702))
+- phlo: accept data frames under on_schema_change when a table has required columns ([#1708](https://github.com/phlohouse/phlo/issues/1708))
+- phlo: refuse phlo-transform settings for a model that does not exist ([#1710](https://github.com/phlohouse/phlo/issues/1710))
+- phlo: remove phlo.transform.sql, which never ran its SQL ([#1714](https://github.com/phlohouse/phlo/issues/1714))
+- phlo: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo: say how to allow a slow start longer ([#1720](https://github.com/phlohouse/phlo/issues/1720))
+- phlo: check the Query page's engine where it is shown now ([#1721](https://github.com/phlohouse/phlo/issues/1721))
+- phlo: say what is true on Branches and Staging ([#1724](https://github.com/phlohouse/phlo/issues/1724))
+- phlo: make yesterday in the course the day that Phlo loads ([#1728](https://github.com/phlohouse/phlo/issues/1728))
+- phlo: hold tokens to their scope, and keep what was typed in a terminal ([#1733](https://github.com/phlohouse/phlo/issues/1733))
+- phlo: build the web server when installing from GitHub ([#1740](https://github.com/phlohouse/phlo/issues/1740))
+- phlo: make the course work from its first command, and run it every night ([#1741](https://github.com/phlohouse/phlo/issues/1741))
+- phlo: open the Query page before anything is loaded, and show why it fails ([#1745](https://github.com/phlohouse/phlo/issues/1745))
+- phlo: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo: apply access rules per catalog, and start and restart a lake natively ([#1760](https://github.com/phlohouse/phlo/issues/1760))
+- phlo: keep Observatory open after an update without containers ([#1761](https://github.com/phlohouse/phlo/issues/1761))
+- phlo: never lose the stop of a query or a change ([#1762](https://github.com/phlohouse/phlo/issues/1762))
+- phlo: show an exported file as a file, not as a table ([#1763](https://github.com/phlohouse/phlo/issues/1763))
+- phlo: say when a run was for something no longer in the project ([#1764](https://github.com/phlohouse/phlo/issues/1764))
+- phlo: let pages fill the width they have ([#1765](https://github.com/phlohouse/phlo/issues/1765))
+- phlo: keep the this-computer check fresh and private output out of job records ([#1772](https://github.com/phlohouse/phlo/issues/1772))
+- phlo: draw the processor out of 100% and warn on a new project's Home ([#1774](https://github.com/phlohouse/phlo/issues/1774))
+- phlo: open a pond's tables again, and calm the Backups page ([#1777](https://github.com/phlohouse/phlo/issues/1777))
+- phlo: tell Ask phlo's model about every metric ([#1779](https://github.com/phlohouse/phlo/issues/1779))
+- phlo: give a slow computer longer to start services without containers ([#1782](https://github.com/phlohouse/phlo/issues/1782))
+- phlo: name a missing access backend, and run its test on every pull request ([#1786](https://github.com/phlohouse/phlo/issues/1786))
+- phlo: check row_count_change after each load ([#1788](https://github.com/phlohouse/phlo/issues/1788))
+- phlo: watch freshness_hours of observe, and check the private copy in phlo try ([#1793](https://github.com/phlohouse/phlo/issues/1793))
+- phlo: check who asks the same way on every route ([#1794](https://github.com/phlohouse/phlo/issues/1794))
+- phlo: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo: keep tokens to their scopes, and mend the agent tools and Ask phlo ([#1797](https://github.com/phlohouse/phlo/issues/1797))
+- phlo: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo: run every schedule, stop runs with Ctrl-C and build the right days ([#1801](https://github.com/phlohouse/phlo/issues/1801))
+- phlo: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo: keep quiet about stopped services and read the bulk setting in sling run ([#1811](https://github.com/phlohouse/phlo/issues/1811))
+- phlo: stop native services with the stack, and end a wait for a Dagster that cannot start ([#1812](https://github.com/phlohouse/phlo/issues/1812))
+- phlo: make authz sync work for the documented rule on a lake and a pond ([#1813](https://github.com/phlohouse/phlo/issues/1813))
+- phlo: find the project's workflows from any folder ([#1814](https://github.com/phlohouse/phlo/issues/1814))
+- phlo: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo: settle what was left in metrics, tries, ai functions and moved SQL ([#1818](https://github.com/phlohouse/phlo/issues/1818))
+- phlo: give the development container phlo's own dependencies, and steady three checks ([#1820](https://github.com/phlohouse/phlo/issues/1820))
+- phlo: bring back a table from ClickHouse beside a puddle ([#1827](https://github.com/phlohouse/phlo/issues/1827))
+- phlo: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo: let packages that phlo adds to a project move on with phlo ([#1828](https://github.com/phlohouse/phlo/issues/1828))
+- phlo: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo: move to phlo-observe 0.3 and stop installing orjson ([#1832](https://github.com/phlohouse/phlo/issues/1832))
+- phlo: show what the data catalogue is, and correct what it lists ([#1833](https://github.com/phlohouse/phlo/issues/1833))
+- phlo: stop runs that start together from deadlocking ([#1835](https://github.com/phlohouse/phlo/issues/1835))
+- phlo: speed up phlo init, serialize notebook Decimal totals as numbers, and optimize slow tests ([#1848](https://github.com/phlohouse/phlo/issues/1848))
+- phlo: install phlo without running Go ([#1852](https://github.com/phlohouse/phlo/issues/1852))
+- phlo: stop the tools that came along when a tool is removed ([#1858](https://github.com/phlohouse/phlo/issues/1858))
+- phlo: let the read-only SQL check pass reads only ([#1862](https://github.com/phlohouse/phlo/issues/1862))
+- phlo: stop observe-core worker threads in telemetry reset and wire make test-leaks ([#1869](https://github.com/phlohouse/phlo/issues/1869))
+- phlo: keep newer edits when a model offer is pressed ([#1871](https://github.com/phlohouse/phlo/issues/1871))
+- phlo: follow a changed Docker context and close its unanswered sockets ([#1879](https://github.com/phlohouse/phlo/issues/1879))
+- phlo: keep edited changes within their limit and show the first one at once ([#1880](https://github.com/phlohouse/phlo/issues/1880))
+- phlo: keep the chat at its newest line while it looks things up ([#1883](https://github.com/phlohouse/phlo/issues/1883))
+- phlo: keep the search shortcut in the menu and tell the real limits of a panel ([#1888](https://github.com/phlohouse/phlo/issues/1888))
+- phlo: let only a person send Ask phlo's question to the web ([#1892](https://github.com/phlohouse/phlo/issues/1892))
+- phlo: set up on a puddle whose API runs already ([#1893](https://github.com/phlohouse/phlo/issues/1893))
+- phlo: let a question to the web be sent again after a refusal ([#1894](https://github.com/phlohouse/phlo/issues/1894))
+- phlo: leave the keyboard to the page that someone opens from Ask phlo ([#1898](https://github.com/phlohouse/phlo/issues/1898))
+- phlo: let approve all actions cover every action of a chat ([#1904](https://github.com/phlohouse/phlo/issues/1904))
+- phlo: restart nothing when an unused address is left among the secrets ([#1913](https://github.com/phlohouse/phlo/issues/1913))
+- phlo: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo: refuse to stop a profile that does not exist, and compare what commands print whole ([#1918](https://github.com/phlohouse/phlo/issues/1918))
+- phlo: say what a machine at Fly.io costs, and other hosting text, in plain words ([#1920](https://github.com/phlohouse/phlo/issues/1920))
+- phlo: add stores outside the stack, and compare what adding, removing and starting services prints ([#1921](https://github.com/phlohouse/phlo/issues/1921))
+- phlo: let the release pull request be updated again, and report it when that fails ([#1922](https://github.com/phlohouse/phlo/issues/1922))
+- phlo: repair the failures that nightly, main and the release rehearsal report ([#1924](https://github.com/phlohouse/phlo/issues/1924))
+- phlo: let table details wait their turn, and close what nightly found open ([#1926](https://github.com/phlohouse/phlo/issues/1926))
+- phlo: stop phlo and its tests failing by timing on a busy computer ([#1928](https://github.com/phlohouse/phlo/issues/1928))
+- phlo: keep the search box's text inside it in a narrow menu ([#1931](https://github.com/phlohouse/phlo/issues/1931))
+- phlo: keep a paused schedule from loading days and raising late alerts ([#1932](https://github.com/phlohouse/phlo/issues/1932))
+- phlo: do not count tables that are turned off as problems ([#1937](https://github.com/phlohouse/phlo/issues/1937))
+- phlo: build image 0.17.7 with the fixed busybox ([#1942](https://github.com/phlohouse/phlo/issues/1942))
+- phlo: keep the other suggestions when you make one of them ([#1943](https://github.com/phlohouse/phlo/issues/1943))
+- phlo: put an action's technical details behind one small line ([#1944](https://github.com/phlohouse/phlo/issues/1944))
+- phlo: update what is built from a table that is loaded by day ([#1952](https://github.com/phlohouse/phlo/issues/1952))
+- phlo: let one model's mistake stop only that model and its readers ([#1958](https://github.com/phlohouse/phlo/issues/1958))
+- phlo: refuse a ref when observing a table or expiring its history ([#1959](https://github.com/phlohouse/phlo/issues/1959))
+- phlo: repair the checks that fail on main ([#1960](https://github.com/phlohouse/phlo/issues/1960))
+- phlo: finish the word list in the course and the transform engine ([#1965](https://github.com/phlohouse/phlo/issues/1965))
+- phlo: let an upgrade pass files that a container wrote as root ([#1967](https://github.com/phlohouse/phlo/issues/1967))
+- phlo: move a project without containers to its domain folders in an upgrade ([#1968](https://github.com/phlohouse/phlo/issues/1968))
+- phlo: put access files back when the first start after an upgrade fails ([#1969](https://github.com/phlohouse/phlo/issues/1969))
+- phlo: start the schedules again that an incident paused ([#1976](https://github.com/phlohouse/phlo/issues/1976))
+- phlo: say why an incident can't be resolved, and offer only starts that work ([#1978](https://github.com/phlohouse/phlo/issues/1978))
+- phlo: keep a look into a problem from acting and from sharing rows ([#1991](https://github.com/phlohouse/phlo/issues/1991))
+- phlo: load on a puddle without internet once DuckDB's extensions are there ([#2002](https://github.com/phlohouse/phlo/issues/2002))
+- phlo: keep dbt when a project that uses it moves off a lake ([#2006](https://github.com/phlohouse/phlo/issues/2006))
+- phlo: end a run as cancelled when Ctrl-C also stops its engine ([#2007](https://github.com/phlohouse/phlo/issues/2007))
+- phlo: keep up with loads of hundreds of days ([#2011](https://github.com/phlohouse/phlo/issues/2011))
+- phlo: keep Flo open after a refresh, and open it full screen from the menu ([#2014](https://github.com/phlohouse/phlo/issues/2014))
+- phlo: give Flo room for long answers, and say why when there is none ([#2016](https://github.com/phlohouse/phlo/issues/2016))
+- phlo: stop a look into a problem that stays too long ([#2018](https://github.com/phlohouse/phlo/issues/2018))
+- phlo: find commits that were merged minutes ago ([#2020](https://github.com/phlohouse/phlo/issues/2020))
+- phlo: name what an agent's request needs, and ask for nothing else ([#2022](https://github.com/phlohouse/phlo/issues/2022))
+- phlo: show tables in Flo's answers ([#2023](https://github.com/phlohouse/phlo/issues/2023))
+- phlo: publish a data product whichever name its tables go by ([#2026](https://github.com/phlohouse/phlo/issues/2026))
+- phlo: rebuild the release pull request again, and check HEAD requests like the GET that answers them ([#2028](https://github.com/phlohouse/phlo/issues/2028))
+- phlo: read the new CLI output in the lineage live test and release golden path ([#2031](https://github.com/phlohouse/phlo/issues/2031))
+- phlo: try again when the upgrade test's folder is still written to ([#2037](https://github.com/phlohouse/phlo/issues/2037))
+- phlo: license the shared UI package under the AGPL ([#2043](https://github.com/phlohouse/phlo/issues/2043))
+- phlo: count the release pull request's changes from phlo's own tags ([#2044](https://github.com/phlohouse/phlo/issues/2044))
+- phlo: let a shell activate the .venv of a project that the phlo program made ([#2047](https://github.com/phlohouse/phlo/issues/2047))
+- phlo: wait for assets while another thread loads them, and check the nightly backup through the helper ([#2051](https://github.com/phlohouse/phlo/issues/2051))
+- phlo-airbyte: ship Airbyte's sibling service definitions in the phlo-airbyte wheel ([#1552](https://github.com/phlohouse/phlo/issues/1552))
+- phlo-airbyte: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-airbyte: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-airbyte: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-airflow: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-airflow: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-airflow: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-airflow: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-airflow: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo-airflow: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo-airflow: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo-airflow: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-airflow: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-airflow: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-airflow: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-airflow: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-airflow: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-airflow: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo-airflow: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-airflow: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo-airflow: run every schedule, stop runs with Ctrl-C and build the right days ([#1801](https://github.com/phlohouse/phlo/issues/1801))
+- phlo-airflow: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-airflow: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-airflow: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-airflow: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-airflow: keep a paused schedule from loading days and raising late alerts ([#1932](https://github.com/phlohouse/phlo/issues/1932))
+- phlo-alerting: keep the host helper inside its own folder of requests ([#1702](https://github.com/phlohouse/phlo/issues/1702))
+- phlo-alerting: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo-alerting: keep quiet about stopped services and read the bulk setting in sling run ([#1811](https://github.com/phlohouse/phlo/issues/1811))
+- phlo-alerting: restart nothing when an unused address is left among the secrets ([#1913](https://github.com/phlohouse/phlo/issues/1913))
+- phlo-alerting: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-alerting: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-alerting: refuse to stop a profile that does not exist, and compare what commands print whole ([#1918](https://github.com/phlohouse/phlo/issues/1918))
+- phlo-api: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-api: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-api: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-api: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-api: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-api: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-api: close CI failure issues on green and unblock the Renovate PRs ([#1643](https://github.com/phlohouse/phlo/issues/1643))
+- phlo-api: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-api: run Trino 484 ([#1648](https://github.com/phlohouse/phlo/issues/1648))
+- phlo-api: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-api: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-api: tighten service health, error text and pause scope ([#1676](https://github.com/phlohouse/phlo/issues/1676))
+- phlo-api: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo-api: count failed jobs without tables, keep log line numbers and hours right ([#1685](https://github.com/phlohouse/phlo/issues/1685))
+- phlo-api: keep the host helper inside its own folder of requests ([#1702](https://github.com/phlohouse/phlo/issues/1702))
+- phlo-api: say what is true on Branches and Staging ([#1724](https://github.com/phlohouse/phlo/issues/1724))
+- phlo-api: hold tokens to their scope, and keep what was typed in a terminal ([#1733](https://github.com/phlohouse/phlo/issues/1733))
+- phlo-api: open the Query page before anything is loaded, and show why it fails ([#1745](https://github.com/phlohouse/phlo/issues/1745))
+- phlo-api: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-api: apply access rules per catalog, and start and restart a lake natively ([#1760](https://github.com/phlohouse/phlo/issues/1760))
+- phlo-api: show an exported file as a file, not as a table ([#1763](https://github.com/phlohouse/phlo/issues/1763))
+- phlo-api: say when a run was for something no longer in the project ([#1764](https://github.com/phlohouse/phlo/issues/1764))
+- phlo-api: keep the this-computer check fresh and private output out of job records ([#1772](https://github.com/phlohouse/phlo/issues/1772))
+- phlo-api: tell Ask phlo's model about every metric ([#1779](https://github.com/phlohouse/phlo/issues/1779))
+- phlo-api: check who asks the same way on every route ([#1794](https://github.com/phlohouse/phlo/issues/1794))
+- phlo-api: keep tokens to their scopes, and mend the agent tools and Ask phlo ([#1797](https://github.com/phlohouse/phlo/issues/1797))
+- phlo-api: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-api: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-api: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-api: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo-api: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-api: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-api: settle what was left in metrics, tries, ai functions and moved SQL ([#1818](https://github.com/phlohouse/phlo/issues/1818))
+- phlo-api: give the development container phlo's own dependencies, and steady three checks ([#1820](https://github.com/phlohouse/phlo/issues/1820))
+- phlo-api: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-api: speed up phlo init, serialize notebook Decimal totals as numbers, and optimize slow tests ([#1848](https://github.com/phlohouse/phlo/issues/1848))
+- phlo-api: keep newer edits when a model offer is pressed ([#1871](https://github.com/phlohouse/phlo/issues/1871))
+- phlo-api: follow a changed Docker context and close its unanswered sockets ([#1879](https://github.com/phlohouse/phlo/issues/1879))
+- phlo-api: keep edited changes within their limit and show the first one at once ([#1880](https://github.com/phlohouse/phlo/issues/1880))
+- phlo-api: let only a person send Ask phlo's question to the web ([#1892](https://github.com/phlohouse/phlo/issues/1892))
+- phlo-api: set up on a puddle whose API runs already ([#1893](https://github.com/phlohouse/phlo/issues/1893))
+- phlo-api: let a question to the web be sent again after a refusal ([#1894](https://github.com/phlohouse/phlo/issues/1894))
+- phlo-api: let approve all actions cover every action of a chat ([#1904](https://github.com/phlohouse/phlo/issues/1904))
+- phlo-api: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-api: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-api: say what a machine at Fly.io costs, and other hosting text, in plain words ([#1920](https://github.com/phlohouse/phlo/issues/1920))
+- phlo-api: repair the failures that nightly, main and the release rehearsal report ([#1924](https://github.com/phlohouse/phlo/issues/1924))
+- phlo-api: let table details wait their turn, and close what nightly found open ([#1926](https://github.com/phlohouse/phlo/issues/1926))
+- phlo-api: stop phlo and its tests failing by timing on a busy computer ([#1928](https://github.com/phlohouse/phlo/issues/1928))
+- phlo-api: do not count tables that are turned off as problems ([#1937](https://github.com/phlohouse/phlo/issues/1937))
+- phlo-api: build image 0.17.7 with the fixed busybox ([#1942](https://github.com/phlohouse/phlo/issues/1942))
+- phlo-api: keep the other suggestions when you make one of them ([#1943](https://github.com/phlohouse/phlo/issues/1943))
+- phlo-api: put an action's technical details behind one small line ([#1944](https://github.com/phlohouse/phlo/issues/1944))
+- phlo-api: update what is built from a table that is loaded by day ([#1952](https://github.com/phlohouse/phlo/issues/1952))
+- phlo-api: start the schedules again that an incident paused ([#1976](https://github.com/phlohouse/phlo/issues/1976))
+- phlo-api: say why an incident can't be resolved, and offer only starts that work ([#1978](https://github.com/phlohouse/phlo/issues/1978))
+- phlo-api: keep a look into a problem from acting and from sharing rows ([#1991](https://github.com/phlohouse/phlo/issues/1991))
+- phlo-api: keep up with loads of hundreds of days ([#2011](https://github.com/phlohouse/phlo/issues/2011))
+- phlo-api: give Flo room for long answers, and say why when there is none ([#2016](https://github.com/phlohouse/phlo/issues/2016))
+- phlo-api: stop a look into a problem that stays too long ([#2018](https://github.com/phlohouse/phlo/issues/2018))
+- phlo-api: name what an agent's request needs, and ask for nothing else ([#2022](https://github.com/phlohouse/phlo/issues/2022))
+- phlo-api: publish a data product whichever name its tables go by ([#2026](https://github.com/phlohouse/phlo/issues/2026))
+- phlo-api: rebuild the release pull request again, and check HEAD requests like the GET that answers them ([#2028](https://github.com/phlohouse/phlo/issues/2028))
+- phlo-catalog-plugin: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-catalog-plugin: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-catalog-plugin: show what the data catalogue is, and correct what it lists ([#1833](https://github.com/phlohouse/phlo/issues/1833))
+- phlo-clickhouse: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-clickhouse: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-clickhouse: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-clickhouse: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-clickhouse: settle what was left in metrics, tries, ai functions and moved SQL ([#1818](https://github.com/phlohouse/phlo/issues/1818))
+- phlo-clickhouse: refuse a ref when observing a table or expiring its history ([#1959](https://github.com/phlohouse/phlo/issues/1959))
+- phlo-core-plugins: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-core-plugins: say what a machine at Fly.io costs, and other hosting text, in plain words ([#1920](https://github.com/phlohouse/phlo/issues/1920))
+- phlo-core-plugins: repair the failures that nightly, main and the release rehearsal report ([#1924](https://github.com/phlohouse/phlo/issues/1924))
+- phlo-core-plugins: stop phlo and its tests failing by timing on a busy computer ([#1928](https://github.com/phlohouse/phlo/issues/1928))
+- phlo-dagster: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo-dagster: launch WAP materialization from the host inside the stack ([#1574](https://github.com/phlohouse/phlo/issues/1574))
+- phlo-dagster: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo-dagster: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dagster: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dagster: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-dagster: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-dagster: let manual materialize and backfill wait for an open run of their assets ([#1606](https://github.com/phlohouse/phlo/issues/1606))
+- phlo-dagster: run unpartitioned and partitioned assets as one WAP run ([#1603](https://github.com/phlohouse/phlo/issues/1603))
+- phlo-dagster: keep run steps in the journal when the observer is slow or the run is short ([#1608](https://github.com/phlohouse/phlo/issues/1608))
+- phlo-dagster: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-dagster: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+- phlo-dagster: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-dagster: accept the OpenCode client id as a variable or secret ([#1621](https://github.com/phlohouse/phlo/issues/1621))
+- phlo-dagster: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-dagster: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-dagster: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-dagster: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-dagster: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-dagster: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo-dagster: alert on late tables, check the project's governance, keep model owners ([#1681](https://github.com/phlohouse/phlo/issues/1681))
+- phlo-dagster: count failed jobs without tables, keep log line numbers and hours right ([#1685](https://github.com/phlohouse/phlo/issues/1685))
+- phlo-dagster: refuse a group, tag or kind that no asset has ([#1696](https://github.com/phlohouse/phlo/issues/1696))
+- phlo-dagster: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-dagster: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-dagster: check row_count_change after each load ([#1788](https://github.com/phlohouse/phlo/issues/1788))
+- phlo-dagster: watch freshness_hours of observe, and check the private copy in phlo try ([#1793](https://github.com/phlohouse/phlo/issues/1793))
+- phlo-dagster: check who asks the same way on every route ([#1794](https://github.com/phlohouse/phlo/issues/1794))
+- phlo-dagster: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo-dagster: run every schedule, stop runs with Ctrl-C and build the right days ([#1801](https://github.com/phlohouse/phlo/issues/1801))
+- phlo-dagster: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-dagster: stop native services with the stack, and end a wait for a Dagster that cannot start ([#1812](https://github.com/phlohouse/phlo/issues/1812))
+- phlo-dagster: find the project's workflows from any folder ([#1814](https://github.com/phlohouse/phlo/issues/1814))
+- phlo-dagster: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-dagster: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-dagster: speed up phlo init, serialize notebook Decimal totals as numbers, and optimize slow tests ([#1848](https://github.com/phlohouse/phlo/issues/1848))
+- phlo-dagster: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-dagster: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-dagster: stop phlo and its tests failing by timing on a busy computer ([#1928](https://github.com/phlohouse/phlo/issues/1928))
+- phlo-dagster: keep a paused schedule from loading days and raising late alerts ([#1932](https://github.com/phlohouse/phlo/issues/1932))
+- phlo-dagster: do not count tables that are turned off as problems ([#1937](https://github.com/phlohouse/phlo/issues/1937))
+- phlo-dagster: repair the checks that fail on main ([#1960](https://github.com/phlohouse/phlo/issues/1960))
+- phlo-dbos: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-dbos: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo-dbos: reach Nessie on Python 3.14, and let the suite pass there ([#1689](https://github.com/phlohouse/phlo/issues/1689))
+- phlo-dbos: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-dbos: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-dbos: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo-dbos: run every schedule, stop runs with Ctrl-C and build the right days ([#1801](https://github.com/phlohouse/phlo/issues/1801))
+- phlo-dbos: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-dbos: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-dbos: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-dbos: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-dbos: stop runs that start together from deadlocking ([#1835](https://github.com/phlohouse/phlo/issues/1835))
+- phlo-dbos: set up on a puddle whose API runs already ([#1893](https://github.com/phlohouse/phlo/issues/1893))
+- phlo-dbos: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-dbos: let table details wait their turn, and close what nightly found open ([#1926](https://github.com/phlohouse/phlo/issues/1926))
+- phlo-dbos: stop phlo and its tests failing by timing on a busy computer ([#1928](https://github.com/phlohouse/phlo/issues/1928))
+- phlo-dbos: repair the checks that fail on main ([#1960](https://github.com/phlohouse/phlo/issues/1960))
+- phlo-dbos: end a run as cancelled when Ctrl-C also stops its engine ([#2007](https://github.com/phlohouse/phlo/issues/2007))
+- phlo-dbos: look for a stop signal before a failed tool counts as a failure ([#2008](https://github.com/phlohouse/phlo/issues/2008))
+- phlo-dbos: keep up with loads of hundreds of days ([#2011](https://github.com/phlohouse/phlo/issues/2011))
+- phlo-dbt: remove the --iceberg-schema option due in 0.21.0 ([#1499](https://github.com/phlohouse/phlo/issues/1499))
+- phlo-dbt: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-dbt: keep project-added targets when regenerating the dbt profile ([#1545](https://github.com/phlohouse/phlo/issues/1545))
+- phlo-dbt: run CLI commands in the Dagster services as the host user ([#1546](https://github.com/phlohouse/phlo/issues/1546))
+- phlo-dbt: keep the comments in phlo.yaml when commands change it ([#1556](https://github.com/phlohouse/phlo/issues/1556))
+- phlo-dbt: keep comments in dbt profiles.yml when phlo writes its target ([#1562](https://github.com/phlohouse/phlo/issues/1562))
+- phlo-dbt: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dbt: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dbt: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-dbt: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-dbt: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-dbt: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-dbt: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-dbt: settle what was left in metrics, tries, ai functions and moved SQL ([#1818](https://github.com/phlohouse/phlo/issues/1818))
+- phlo-dbt: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-dbt: show what the data catalogue is, and correct what it lists ([#1833](https://github.com/phlohouse/phlo/issues/1833))
+- phlo-dbt: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-dbt: refuse to stop a profile that does not exist, and compare what commands print whole ([#1918](https://github.com/phlohouse/phlo/issues/1918))
+- phlo-delta: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-delta: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-delta: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-delta: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-delta: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo-delta: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-delta: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-delta: build image 0.17.7 with the fixed busybox ([#1942](https://github.com/phlohouse/phlo/issues/1942))
+- phlo-dlt: link the published docs from security hints and errors ([#1544](https://github.com/phlohouse/phlo/issues/1544))
+- phlo-dlt: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-dlt: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-dlt: add load columns to an explicit table_schema and accept empty partitions ([#1604](https://github.com/phlohouse/phlo/issues/1604))
+- phlo-dlt: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-dlt: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-dlt: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-dlt: mask rejected rows for the same users, and start with an older Observatory image ([#1686](https://github.com/phlohouse/phlo/issues/1686))
+- phlo-dlt: accept data frames under on_schema_change when a table has required columns ([#1708](https://github.com/phlohouse/phlo/issues/1708))
+- phlo-dlt: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-dlt: keep tokens to their scopes, and mend the agent tools and Ask phlo ([#1797](https://github.com/phlohouse/phlo/issues/1797))
+- phlo-dlt: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-dlt: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-dlt: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-dlt: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-dlt: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-dlt: give the development container phlo's own dependencies, and steady three checks ([#1820](https://github.com/phlohouse/phlo/issues/1820))
+- phlo-dlt: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-dlt: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-dlt: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-dlt: wait for assets while another thread loads them, and check the nightly backup through the helper ([#2051](https://github.com/phlohouse/phlo/issues/2051))
+- phlo-duckdb: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-duckdb: open the Query page before anything is loaded, and show why it fails ([#1745](https://github.com/phlohouse/phlo/issues/1745))
+- phlo-duckdb: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-duckdb: never lose the stop of a query or a change ([#1762](https://github.com/phlohouse/phlo/issues/1762))
+- phlo-duckdb: open a pond's tables again, and calm the Backups page ([#1777](https://github.com/phlohouse/phlo/issues/1777))
+- phlo-duckdb: watch freshness_hours of observe, and check the private copy in phlo try ([#1793](https://github.com/phlohouse/phlo/issues/1793))
+- phlo-duckdb: check who asks the same way on every route ([#1794](https://github.com/phlohouse/phlo/issues/1794))
+- phlo-duckdb: keep tokens to their scopes, and mend the agent tools and Ask phlo ([#1797](https://github.com/phlohouse/phlo/issues/1797))
+- phlo-duckdb: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-duckdb: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-duckdb: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-ducklake: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-ducklake: hold tokens to their scope, and keep what was typed in a terminal ([#1733](https://github.com/phlohouse/phlo/issues/1733))
+- phlo-ducklake: open the Query page before anything is loaded, and show why it fails ([#1745](https://github.com/phlohouse/phlo/issues/1745))
+- phlo-ducklake: open a pond's tables again, and calm the Backups page ([#1777](https://github.com/phlohouse/phlo/issues/1777))
+- phlo-ducklake: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-ducklake: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-ducklake: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo-ducklake: build image 0.17.7 with the fixed busybox ([#1942](https://github.com/phlohouse/phlo/issues/1942))
+- phlo-ducklake: repair the checks that fail on main ([#1960](https://github.com/phlohouse/phlo/issues/1960))
+- phlo-ducklake: load on a puddle without internet once DuckDB's extensions are there ([#2002](https://github.com/phlohouse/phlo/issues/2002))
+- phlo-files: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-files: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-files: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-files: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-files: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-files: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-fivetran: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-grafana: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-grafana: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-hasura: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-hasura: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-hasura: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-iceberg: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-iceberg: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-iceberg: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-iceberg: hold tokens to their scope, and keep what was typed in a terminal ([#1733](https://github.com/phlohouse/phlo/issues/1733))
+- phlo-iceberg: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-iceberg: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-iceberg: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-iceberg: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-iceberg: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo-iceberg: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-kafka: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-kafka: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-kafka: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-kafka: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-lineage: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-lineage: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-lineage: read the new CLI output in the lineage live test and release golden path ([#2031](https://github.com/phlohouse/phlo/issues/2031))
+- phlo-loki: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-mcp: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-mcp: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-mcp: name a missing access backend, and run its test on every pull request ([#1786](https://github.com/phlohouse/phlo/issues/1786))
+- phlo-mcp: keep tokens to their scopes, and mend the agent tools and Ask phlo ([#1797](https://github.com/phlohouse/phlo/issues/1797))
+- phlo-mcp: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-mcp: give the development container phlo's own dependencies, and steady three checks ([#1820](https://github.com/phlohouse/phlo/issues/1820))
+- phlo-mcp: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-minio: keep the Windows case switch on cached environment reads ([#1567](https://github.com/phlohouse/phlo/issues/1567))
+- phlo-minio: image 0.17.6 with fixed compress, yamlutils, busybox and OpenSSL ([#1566](https://github.com/phlohouse/phlo/issues/1566))
+- phlo-minio: build image 0.17.6 with Go 1.26.12 and x/net v0.64.0 ([#1568](https://github.com/phlohouse/phlo/issues/1568))
+- phlo-minio: migrate-image keeps the generated secret_env entrypoint ([#1577](https://github.com/phlohouse/phlo/issues/1577))
+- phlo-minio: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-minio: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-minio: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-minio: make authz sync work for the documented rule on a lake and a pond ([#1813](https://github.com/phlohouse/phlo/issues/1813))
+- phlo-minio: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-minio: build image 0.17.7 with the fixed busybox ([#1942](https://github.com/phlohouse/phlo/issues/1942))
+- phlo-monitor: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-monitor: fail the image build when a locked install fails ([#1680](https://github.com/phlohouse/phlo/issues/1680))
+- phlo-monitor: keep undelivered alerts, clean errors of secrets and correct the run journal ([#1795](https://github.com/phlohouse/phlo/issues/1795))
+- phlo-monitor: close the gaps found in runs and scheduling ([#1817](https://github.com/phlohouse/phlo/issues/1817))
+- phlo-monitor: install phlo without running Go ([#1852](https://github.com/phlohouse/phlo/issues/1852))
+- phlo-monitor: repair the failures that nightly, main and the release rehearsal report ([#1924](https://github.com/phlohouse/phlo/issues/1924))
+- phlo-nessie: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-nessie: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-nessie: stop overlapping scheduled and watched runs blocking each other ([#1602](https://github.com/phlohouse/phlo/issues/1602))
+- phlo-nessie: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-nessie: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-nessie: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-nessie: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-nessie: reach Nessie on Python 3.14, and let the suite pass there ([#1689](https://github.com/phlohouse/phlo/issues/1689))
+- phlo-nessie: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-nessie: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-nessie: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-nessie: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-nessie: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-nessie: make authz sync work for the documented rule on a lake and a pond ([#1813](https://github.com/phlohouse/phlo/issues/1813))
+- phlo-nessie: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-oauth2-proxy: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-observatory: make the API's provider extras and notebook models generic ([#1533](https://github.com/phlohouse/phlo/issues/1533))
+- phlo-observatory: block only on advisories with a fixed release for the locked version ([#1564](https://github.com/phlohouse/phlo/issues/1564))
+- phlo-observatory: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-observatory: recover from interrupted, dead and unprepared launches ([#1625](https://github.com/phlohouse/phlo/issues/1625))
+- phlo-observatory: update weekly dependency updates ([#1641](https://github.com/phlohouse/phlo/issues/1641))
+- phlo-observatory: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-observatory: tighten service health, error text and pause scope ([#1676](https://github.com/phlohouse/phlo/issues/1676))
+- phlo-observatory: count failed jobs without tables, keep log line numbers and hours right ([#1685](https://github.com/phlohouse/phlo/issues/1685))
+- phlo-observatory: say what is true on Branches and Staging ([#1724](https://github.com/phlohouse/phlo/issues/1724))
+- phlo-observatory: hold tokens to their scope, and keep what was typed in a terminal ([#1733](https://github.com/phlohouse/phlo/issues/1733))
+- phlo-observatory: build the web server when installing from GitHub ([#1740](https://github.com/phlohouse/phlo/issues/1740))
+- phlo-observatory: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-observatory: show an exported file as a file, not as a table ([#1763](https://github.com/phlohouse/phlo/issues/1763))
+- phlo-observatory: say when a run was for something no longer in the project ([#1764](https://github.com/phlohouse/phlo/issues/1764))
+- phlo-observatory: let pages fill the width they have ([#1765](https://github.com/phlohouse/phlo/issues/1765))
+- phlo-observatory: draw the processor out of 100% and warn on a new project's Home ([#1774](https://github.com/phlohouse/phlo/issues/1774))
+- phlo-observatory: open a pond's tables again, and calm the Backups page ([#1777](https://github.com/phlohouse/phlo/issues/1777))
+- phlo-observatory: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-observatory: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-observatory: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-observatory: show what the data catalogue is, and correct what it lists ([#1833](https://github.com/phlohouse/phlo/issues/1833))
+- phlo-observatory: keep newer edits when a model offer is pressed ([#1871](https://github.com/phlohouse/phlo/issues/1871))
+- phlo-observatory: keep the chat at its newest line while it looks things up ([#1883](https://github.com/phlohouse/phlo/issues/1883))
+- phlo-observatory: keep the search shortcut in the menu and tell the real limits of a panel ([#1888](https://github.com/phlohouse/phlo/issues/1888))
+- phlo-observatory: let a question to the web be sent again after a refusal ([#1894](https://github.com/phlohouse/phlo/issues/1894))
+- phlo-observatory: leave the keyboard to the page that someone opens from Ask phlo ([#1898](https://github.com/phlohouse/phlo/issues/1898))
+- phlo-observatory: let approve all actions cover every action of a chat ([#1904](https://github.com/phlohouse/phlo/issues/1904))
+- phlo-observatory: add stores outside the stack, and compare what adding, removing and starting services prints ([#1921](https://github.com/phlohouse/phlo/issues/1921))
+- phlo-observatory: keep the search box's text inside it in a narrow menu ([#1931](https://github.com/phlohouse/phlo/issues/1931))
+- phlo-observatory: do not count tables that are turned off as problems ([#1937](https://github.com/phlohouse/phlo/issues/1937))
+- phlo-observatory: keep the other suggestions when you make one of them ([#1943](https://github.com/phlohouse/phlo/issues/1943))
+- phlo-observatory: put an action's technical details behind one small line ([#1944](https://github.com/phlohouse/phlo/issues/1944))
+- phlo-observatory: start the schedules again that an incident paused ([#1976](https://github.com/phlohouse/phlo/issues/1976))
+- phlo-observatory: say why an incident can't be resolved, and offer only starts that work ([#1978](https://github.com/phlohouse/phlo/issues/1978))
+- phlo-observatory: keep a look into a problem from acting and from sharing rows ([#1991](https://github.com/phlohouse/phlo/issues/1991))
+- phlo-observatory: keep up with loads of hundreds of days ([#2011](https://github.com/phlohouse/phlo/issues/2011))
+- phlo-observatory: keep Flo open after a refresh, and open it full screen from the menu ([#2014](https://github.com/phlohouse/phlo/issues/2014))
+- phlo-observatory: name what an agent's request needs, and ask for nothing else ([#2022](https://github.com/phlohouse/phlo/issues/2022))
+- phlo-observatory: show tables in Flo's answers ([#2023](https://github.com/phlohouse/phlo/issues/2023))
+- phlo-observatory: publish a data product whichever name its tables go by ([#2026](https://github.com/phlohouse/phlo/issues/2026))
+- phlo-observatory: license the shared UI package under the AGPL ([#2043](https://github.com/phlohouse/phlo/issues/2043))
+- phlo-observe-plugin: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-observe-plugin: move to phlo-observe 0.3 and stop installing orjson ([#1832](https://github.com/phlohouse/phlo/issues/1832))
+- phlo-openbao: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-openmetadata: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-openmetadata: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-openmetadata: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-openmetadata: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-openmetadata: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-openmetadata: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-openmetadata: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-pandera: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-pandera: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-pandera: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-pandera: run Trino 484 ([#1648](https://github.com/phlohouse/phlo/issues/1648))
+- phlo-pandera: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-pandera: watch freshness_hours of observe, and check the private copy in phlo try ([#1793](https://github.com/phlohouse/phlo/issues/1793))
+- phlo-pandera: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-pandera: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-pandera: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-pandera: repair what the second check of everyday use, access rules and data safety found ([#1826](https://github.com/phlohouse/phlo/issues/1826))
+- phlo-pandera: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-pandera: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-pgweb: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-polaris: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-polaris: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-polaris: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-polaris: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-polaris: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-polaris: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-polaris: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-postgres: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-postgres: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-postgres: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-postgres: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-postgres: make authz sync work for the documented rule on a lake and a pond ([#1813](https://github.com/phlohouse/phlo/issues/1813))
+- phlo-postgres: publish a data product whichever name its tables go by ([#2026](https://github.com/phlohouse/phlo/issues/2026))
+- phlo-postgrest: verify the stack's CA from Polaris, phlo-catalog and Airbyte, and keep Airbyte's tables in public ([#1558](https://github.com/phlohouse/phlo/issues/1558))
+- phlo-postgrest: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-postgrest: repair bugs that wider tests found, and score the tests with planted bugs ([#1912](https://github.com/phlohouse/phlo/issues/1912))
+- phlo-prometheus: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-rustfs: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-seaweedfs: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-sling: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-sling: store loaded and exported data as the source sent it ([#1796](https://github.com/phlohouse/phlo/issues/1796))
+- phlo-sling: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-sling: keep quiet about stopped services and read the bulk setting in sling run ([#1811](https://github.com/phlohouse/phlo/issues/1811))
+- phlo-superset: keep metrics made in Superset when publishing the semantic layer ([#1553](https://github.com/phlohouse/phlo/issues/1553))
+- phlo-superset: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-superset: name people, mark dropped tables, and say in plain words what loads and checks do ([#1816](https://github.com/phlohouse/phlo/issues/1816))
+- phlo-superset: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-superset: set up on a puddle whose API runs already ([#1893](https://github.com/phlohouse/phlo/issues/1893))
+- phlo-testing: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-testing: help, prompts, exit codes and side effects follow CLI guidelines ([#1632](https://github.com/phlohouse/phlo/issues/1632))
+- phlo-testing: keep secrets, settings and backups safe, and mend plugins and upgrades ([#1800](https://github.com/phlohouse/phlo/issues/1800))
+- phlo-testing: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-testing: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-testing: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+- phlo-testing: repair the failures that nightly, main and the release rehearsal report ([#1924](https://github.com/phlohouse/phlo/issues/1924))
+- phlo-transform: make promoted runs reconcile their run evidence complete ([#1586](https://github.com/phlohouse/phlo/issues/1586))
+- phlo-transform: update weekly dependency updates ([#1526](https://github.com/phlohouse/phlo/issues/1526))
+- phlo-transform: make Write-Audit-Publish correct end to end and test it nightly ([#1620](https://github.com/phlohouse/phlo/issues/1620))
+- phlo-transform: failures and confusing answers found doing everyday work in a fresh project ([#1651](https://github.com/phlohouse/phlo/issues/1651))
+- phlo-transform: let one model read another in a new project ([#1661](https://github.com/phlohouse/phlo/issues/1661))
+- phlo-transform: fix nine bugs found on a fresh project ([#1671](https://github.com/phlohouse/phlo/issues/1671))
+- phlo-transform: alert on late tables, check the project's governance, keep model owners ([#1681](https://github.com/phlohouse/phlo/issues/1681))
+- phlo-transform: refuse phlo-transform settings for a model that does not exist ([#1710](https://github.com/phlohouse/phlo/issues/1710))
+- phlo-transform: remove phlo.transform.sql, which never ran its SQL ([#1714](https://github.com/phlohouse/phlo/issues/1714))
+- phlo-transform: make every Observatory page work in the course shop ([#1748](https://github.com/phlohouse/phlo/issues/1748))
+- phlo-transform: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-transform: settle what was left in metrics, tries, ai functions and moved SQL ([#1818](https://github.com/phlohouse/phlo/issues/1818))
+- phlo-transform: show what the data catalogue is, and correct what it lists ([#1833](https://github.com/phlohouse/phlo/issues/1833))
+- phlo-transform: let one model's mistake stop only that model and its readers ([#1958](https://github.com/phlohouse/phlo/issues/1958))
+- phlo-transform: repair the checks that fail on main ([#1960](https://github.com/phlohouse/phlo/issues/1960))
+- phlo-transform: finish the word list in the course and the transform engine ([#1965](https://github.com/phlohouse/phlo/issues/1965))
+- phlo-trino: ship Trino's tls files in the phlo-trino wheel ([#1543](https://github.com/phlohouse/phlo/issues/1543))
+- phlo-trino: warn and keep a copy before regeneration replaces hand edits ([#1547](https://github.com/phlohouse/phlo/issues/1547))
+- phlo-trino: apply access_policies when publishing marts out of the lakehouse ([#1554](https://github.com/phlohouse/phlo/issues/1554))
+- phlo-trino: keep Trino's catalog directory owned by the host user ([#1560](https://github.com/phlohouse/phlo/issues/1560))
+- phlo-trino: apply regenerated access rules without a restart ([#1572](https://github.com/phlohouse/phlo/issues/1572))
+- phlo-trino: finish crashed WAP publications onto an earlier publication commit ([#1582](https://github.com/phlohouse/phlo/issues/1582))
+- phlo-trino: let an allow-list hold a user at no access ([#1598](https://github.com/phlohouse/phlo/issues/1598))
+- phlo-trino: give WAP run catalogs the TLS object store endpoint ([#1605](https://github.com/phlohouse/phlo/issues/1605))
+- phlo-trino: build dbt views in WAP runs and close out failed runs ([#1611](https://github.com/phlohouse/phlo/issues/1611))
+- phlo-trino: point views published by a run at the target catalog ([#1617](https://github.com/phlohouse/phlo/issues/1617))
+- phlo-trino: run Trino 484 ([#1648](https://github.com/phlohouse/phlo/issues/1648))
+- phlo-trino: allow slow first starts, and get a pond through on a Mac ([#1719](https://github.com/phlohouse/phlo/issues/1719))
+- phlo-trino: apply access rules per catalog, and start and restart a lake natively ([#1760](https://github.com/phlohouse/phlo/issues/1760))
+- phlo-trino: keep backups restorable, and Iceberg, Nessie and Polaris tables whole ([#1798](https://github.com/phlohouse/phlo/issues/1798))
+- phlo-trino: write ClickHouse, DuckLake, Delta and Trino tables as they were sent, and hide what policies hide ([#1802](https://github.com/phlohouse/phlo/issues/1802))
+- phlo-trino: mend the rest of what the bug hunt found, and save queries for yourself or the workspace ([#1809](https://github.com/phlohouse/phlo/issues/1809))
+- phlo-trino: make authz sync work for the documented rule on a lake and a pond ([#1813](https://github.com/phlohouse/phlo/issues/1813))
+- phlo-trino: cover Delta tables in MinIO rules, and drop Trino grants that never applied ([#1815](https://github.com/phlohouse/phlo/issues/1815))
+- phlo-trino: mend the nightly, mutation and container checks, and drop orjson from dlt, Trino and Superset ([#1831](https://github.com/phlohouse/phlo/issues/1831))
+- phlo-trino: let the read-only SQL check pass reads only ([#1862](https://github.com/phlohouse/phlo/issues/1862))
+- phlo-trino: repair bugs found by checking every refusal, and remove code that nothing calls ([#1917](https://github.com/phlohouse/phlo/issues/1917))
+
+### Contributors
+Thanks to our contributors for this release:
+- @iamgp (2149 commits)
+
+---
+Full Changelog: https://github.com/phlohouse/phlo/compare/v0.20.0...v0.21.0
+
+### Release notes
+
+#### Added
+- phlo: let a change hold several models. They are tried together on one private copy, put live together with each table built once, and undone together or one at a time with `phlo change undo --model` (ADR 0220)
+- phlo: `phlo try run` takes several models, and `--change` tries all of a change without naming a model
+- phlo-api: add routes to leave a model out of a change, put it back and delete it, and let a new model join a change that is open
+- phlo-observatory: tick several suggested models and put them in one change. The ones that are not ticked are kept with it
+- phlo-observatory: show a corrected line when a model names a column that does not exist and a similar one does
+- phlo: `access_policies` entries with `tables` limit a user to allow-listed tables (`schema.table` or `schema.*`); every other table, including ones created later, is closed to that user (#1535)
+- phlo-trino: enforces table allow-lists on the main server, keeping masks and row filters on the allowed tables
+- phlo-observatory: the Access tab lists the allow-listed users who can and cannot read a table
+- Added `scripts/refresh_slow_files.py` to refresh `SLOW_FILES` in `scripts/ci_shard.py` directly from JUnit XML CI timing reports.
+- Added `scripts/check_slow_tests.py` to flag unmarked tests exceeding the duration budget in JUnit XML reports.
+- Documented property/stateful oracle rules, shared-fake contract requirements, leak detection, and shard timing refresh in `docs/contributing/testing-gates.md`.
+- Added two Hypothesis `RuleBasedStateMachine` suites exercising real in-process lifecycles against independent models: backup capture/prune/restore (`tests/backup/test_backup_lifecycle_machine.py`) and DBOS launch/run/cancel/load/delete store (`tests/operations/test_dbos_lifecycle_machine.py`).
+- docs: 23 decision records for choices that never had one, among them the Iceberg, Nessie and Trino stack, Dagster, write-audit-publish, the decorators, `/api/v1` and the licence. Where no reason was written down at the time, the record says so
+- repo: agent review, issue triage, `@phlo-agent` requests and weekly
+  maintenance run in GitHub Actions with opencode (`agent-review.yml`,
+  `agent-maintenance.yml`); skills in `.agents/skills/`, GitHub writes in
+  `scripts/agent_github.py`
+- phlo: `phlo query` runs a read-only query on any stack, and lists the tables it can read with `--tables`
+- phlo-mcp: tools that list and compute the project's metrics, describe tables and run read-only queries
+- phlo-api: one list of every action that a person can do in Observatory or with the phlo command, at `/api/v1/actions`, which a program can search and read
+- phlo-api: programs ask for an action, or for several in order, at `/api/v1/action-requests`; a person approves or rejects it, and phlo does it with that person's permissions
+- phlo-observatory: Agent requests shows what waits for a person, with what changes, Approve, Reject and Undo, and has what each agent may do without a person
+- phlo: `phlo agents list` and `phlo agents set`, and `agents.actions` in `phlo.yaml`, say which actions run at once, wait for a person or never happen
+- phlo-mcp: `find_actions`, `describe_action`, `read_with_action`, `do_action`, `do_plan`, `get_request` and `list_requests` cover all of that list
+- phlo-mcp: `--read-only` and `PHLO_MCP_READ_ONLY` leave out the tools that ask for changes
+- phlo-airflow: run a project's assets, checks and schedules on Apache Airflow 3.4 instead of Dagster (preview). Each asset becomes a DAG with its checks, cron schedule, retries, partitions and lineage; `watch=`, freshness alerts and retention get their own DAGs.
+- phlo: `phlo init --orchestrator airflow` starts a project on Airflow (the stack's extra without Dagster, plus `airflow`).
+- phlo: `phlo run` and `phlo status` come from the active orchestrator; on Airflow they start and await the selected DAG runs and print a failed run's cause.
+- phlo-airflow: `cron` and `watch` keep running with WAP enabled. Each cron becomes a `phlo_wap_cron_<hash>` DAG and each watch DAG starts a WAP batch: the DAG prepares the launch, runs the assets' DAGs in order and records the runs, so each trigger publishes as one commit with `schedule:<name>` or `sensor:<name>` as its author. A repeated trigger never launches twice.
+- phlo-airflow: `phlo run --wait` waits until a WAP batch is published and reports the commit hash, or exits non-zero with the reason.
+- phlo-airflow: Write-Audit-Publish and `approve=` on Airflow. `phlo run` stages the selection on one staging ref, tasks verify the sealed launch before writing, and the `phlo_platform_wap` DAG publishes a batch once every run succeeded and its blocking checks passed (holding `approve=` assets for `phlo wap approve`); `phlo_platform_wap_cleanup` removes old staging refs.
+- phlo, phlo-api, phlo-observatory: `ai_classify`, `ai_filter`, `ai_extract` and `ai_complete` in
+  SQL have the project's language model read each text, on the Query page, in notebooks and in
+  `phlo query`. phlo asks about each different text once and keeps the answer. A hosted model gets
+  texts from rows only with `assistant.send_texts`, and `assistant.most_texts` limits one query
+- phlo-dbt, phlo-transform: the same functions work in models that are saved as tables, and a run
+  asks only about new texts
+- phlo-transform: `phlo transform plan` says how many new texts the model would read
+- phlo-dagster, phlo-airflow, phlo-dbos: runs in containers get `PHLO_ASSISTANT_KEY` and can reach a
+  model on the computer that runs them
+- phlo-observatory, phlo-api: in a chat with Flo, choose **Approve all actions** instead of
+  **Ask for every action**. The chat then does what it would offer, sees how it went and goes on. It
+  still waits for signatures, passwords and reviews. The choice holds for that chat,
+  and a new one asks again.
+- phlo-api: `POST /api/v1/assistant/asks` takes `approve_all`, and the decision about an agent request
+  takes `ahead`, which marks it as approved before anybody saw it.
+- phlo-api: rejecting an agent request that runs ends it after the step that it is at.
+- observatory: Flo can have the whole page, with your earlier chats beside it. Choose **Open as a page** in the chat, press `G` and then `A`, or find it in the search box. The same chat goes on beside a page when you leave, and a reload or a bookmark brings it back
+- phlo-api, phlo-observatory: Flo can offer everything that a person can do, also as
+  a plan of several steps that is approved once. Its offers are agent requests, which also wait
+  under **Agent requests** and follow what the project lets agents do.
+- phlo-observatory: say no to an offer of the chat with **Dismiss**. With a reason, the chat offers
+  something else.
+- observatory: you can ask Flo to describe all your tables and columns. It drafts them together and marks the ones to check. Change or leave out any of them, then save the rest as one change
+- phlo-observatory: let Flo look into a problem from the problem's own page. It
+  says what is wrong and why, links to what that rests on, asks what only a person can
+  know, and offers a fix that you can try on a private copy first.
+- phlo-observatory: let Flo write a first version of an issue and of a solution,
+  and add facts to a report. A report also shows whether someone reported the same
+  table already.
+- phlo-api: keep what a person, a program or an agent found out about a problem
+  (`POST /api/v1/problems/{problem_id}/finding`), and list what changed in a table's
+  code in the last week (`GET /api/v1/problems/changes`).
+- phlo-api: `GET /api/v1/assistant/suggestions` lists what was suggested to you and what became of
+  it, and `POST /api/v1/assistant/asks/{ask_id}/settle` says what you decided.
+- observatory: Flo can take you to a page, such as a table, a model or a run, when you ask for that. After it made something, its answer has a button to it. The chat stays open, and a page where you typed something stays open too
+- observatory: Flo reads the project's code and the folders that data comes from, so that it finds why a load failed and not only that it did. A new setting, `assistant.show_files`, turns this off
+- observatory: the chat offers to change a file or a model, load tables for a range of days, or run a command. The page shows exactly what would happen, nothing happens until you press the button, and the chat then goes on from how it went. Commands and changes to files other than models work only at the lakehouse's own computer
+- observatory: with `assistant.show_rows`, the chat can run a query that only reads, and sees up to 20 rows of it
+- phlo-api: `/project-files` lists, reads and searches a project's files, for people who may change the project
+- observatory: Flo can search the web and read pages, such as the documentation of an API, with OpenAI's or Claude's own search. Its answer links to the pages. Once it has seen rows, errors or logs, you approve each search. The new setting `assistant.search_web` turns this off
+- phlo-api: an action request can say `wait`, so that a person decides also where the project lets agents do it
+- phlo: a model provider can offer to search the web, with the capability `WebReader`
+- observatory: Flo, the AI helper: a chat that looks things up in the lakehouse with the rights of the person who asks. It answers with a hosted model, OpenAI's or Anthropic's, that a project chooses with `assistant.chat_provider` in `phlo.yaml` or in Settings
+- observatory: SQL from plain words on the Query page and in notebooks, and "Fix it" for a query that failed. The query engine checks the SQL before it shows, and nothing runs by itself. A small model on your own computer is enough for this and for the drafts, and works without the chat
+- observatory: drafts of descriptions, models and metrics, and "Explain further" on a failed run. Models, metrics and fixes become changes that can be tried, reviewed and undone
+- observatory: write what a table, a column or a metric is on its page. phlo keeps it in the project's files, also without a language model
+- phlo: `descriptions/` says what tables and columns are, for tables that dbt does not make
+- phlo: the `model_provider` capability, for packages that add another language model
+- phlo-api: a record for administrators of every question to the language model, with the exact text that it was sent
+- phlo-azure: Azure Storage (Data Lake Storage Gen2 or Blob Storage) as the project's object store (new package, `phlo[azure]`); `phlo init --object-store abfss://container@account.dfs.core.windows.net/prefix`
+- phlo: `abfss://` object store locations; Trino and Nessie read an Azure container with the account's shared key
+- phlo: `phlo backup create` checks free space at the target before stopping anything and refuses when the lakehouse does not fit (`--skip-space-check` starts anyway), and removes helper containers and unfinished sets an interrupted backup left behind.
+- phlo: `phlo backup list --remote` says which project a backup is of when it is not of this one
+- phlo: failed runs of `phlo migrate run` are listed by `phlo migrate status`
+- phlo-observatory: a bar at the bottom of every page follows what you start, such as a table update, a load of older days, a backup or an upgrade, and says how it ended. Each upgrade, move, backup, restart and tool change also has a page with its steps, times, services and log
+- phlo-observatory: stop a backup or an upgrade that has not changed anything yet, and try a failed change again, from the bar or its page
+- phlo-api: `/api/v1/work` lists what people started and how far it is, `/api/v1/host-jobs/{id}/stop` stops a request, and requests to the host say their steps, services and downloads
+- phlo: commands that a page runs note named steps with their times, and the last time says how long the next one takes
+- phlo: `phlo migrate history save` and `load` carry loaded partitions and run evidence to another stack or orchestrator, so a moved project doesn't show loaded days as missing and load them a second time
+- phlo-dagster, phlo-airflow: hand over and accept loaded partitions, at the time they really loaded and without starting a run
+- phlo-catalog-plugin: people add glossary terms on the Catalogue page of
+  Observatory and give them to tables. Before, only the API could.
+- docs: "Fill a data catalogue" says what a catalogue is and what you use it
+  for, with pictures of phlo-catalog
+- phlo: `phlo storage use motherduck` moves the catalogue of a puddle or a pond
+  to MotherDuck with the history of its tables, and `--back` brings it back.
+  The files stay in your bucket and DuckDB still works on your machine.
+  Observatory's Storage page does the same with **Use MotherDuck**
+- phlo: `phlo connect` gives the recipes for a lakehouse whose catalogue is in
+  MotherDuck, and `phlo storage show` says that it is there
+- development: `make check-quick` runs linting, typing and the tests nearest to a
+  change, for a first answer before pushing; for an Observatory change it also finds unused files
+- Observatory: choose the graphs on Home yourself. Drag metrics onto it, put them in order, and
+  change the title, the days and how each one is split up. Everyone in the project sees the same ones
+- phlo: keep the graphs on Observatory's Home in `observatory/home.yml`, which
+  `phlo semantic validate` checks
+- phlo: `-h` works everywhere `--help` does, and `phlo help [COMMAND...]` prints the same help
+- phlo: root help groups commands by job and never cuts a summary short with `...`
+- phlo: every command takes `--json`, before or after the command. A command with a structured result prints it; any other returns what it printed as `data.output`, child processes included. Commands that stream or are interactive (`dev`, `monitor`, `mcp serve`) refuse it with `json_not_supported` before running
+- phlo: with `--json`, nothing is written to stderr on success (what a command wrote there becomes `warnings`), and a failure is one error line on stderr with an empty stdout
+- phlo: `--json` results for `alerts test|list|status`, `tables inspect`, `branch create|delete`, `lineage inspect|impact|status` and `duckdb tables`
+- phlo: `--json` now gives its own structured result on about 90 more commands (secrets, services, config, env, test, authz, compliance, contracts, migrate, schema, lineage, branch merge, catalogue, transform, dbt, hasura, fivetran, sling, openmetadata, postgrest, clickhouse, clickstack, duckdb), where it used to return the printed text as `data.output`
+- phlo: a command that prints a tool's output and then a result (`services start`, `dbt run`) is read as that result, with the tool's output reported as `warnings`
+- phlo-clickhouse: a column that the asset's schema gains is added to its table
+- phlo-otel: a run is one trace, with its steps, stages, loads, models and checks inside it, each as long as it really took. Before, each step was a trace of its own and every part of it lasted no time
+- phlo-otel: a log line for each run and step that ended, with its rows and seconds, or its error
+- phlo: `object_store:` block in `phlo.yaml` keeps tables in a bucket outside the stack and replaces MinIO everywhere; `phlo init --object-store URL --region R`; `phlo doctor` checks the bucket
+- phlo-s3: Amazon S3 and S3-compatible services as the project's object store (new package, `phlo[s3]`)
+- phlo connect: engine recipes (DuckDB, PyIceberg, Spark, Databricks, Snowflake) for tables in a Google Cloud Storage bucket or an Azure storage container; phlo-gcs and phlo-azure register their stores as connect endpoints
+- phlo: `phlo connect` and the Connect page give steps for Power BI, Tableau, Metabase, DBeaver, JDBC and Python on a puddle and a pond, where they read the DuckLake with DuckDB
+- phlo: a package can add a way to connect to a tool that phlo already knows, with `ClientRoute`
+- phlo: an extra last chapter of the course keeps the shop's tables in Cloudflare R2 and
+  MotherDuck, and queries them in a web browser
+- phlo: `phlo try discard --all` deletes every try, which a move to MotherDuck needs
+- phlo-dbos: run a lake on DBOS. `phlo init <name> --stack lake --orchestrator dbos`
+  adds one service, `dbos-worker`, in place of Dagster's; `phlo run` and `phlo status` run in it
+- phlo-dbos: Write-Audit-Publish, `approve=` holds and `phlo run --wait`. The process that
+  runs the assets publishes them, so the command ends with the data published or says why it is not
+- phlo-dbos: the Observatory shows DBOS runs, assets, schedules, partitions and checks, and can
+  materialize, backfill, retry, cancel and pause schedules
+- phlo-dbos: `phlo migrate history` carries the record of loaded days to and from DBOS
+- phlo-api, phlo-observatory: a run that is still queued can be cancelled, on every orchestrator
+- phlo-dbos: run a project's assets on this machine without Dagster, a server or Docker.
+  `phlo init <name> --stack puddle` starts a DuckLake project whose `phlo run` runs
+  assets side by side in its own process, checkpointed so that a killed run carries on with
+  `phlo run --resume`. `phlo worker` runs cron schedules, watches, alerts and retention.
+- phlo: `phlo doctor`, `phlo logs`, the project README and the next steps of `phlo init` no longer
+  ask for services in a project whose orchestrator runs assets on this machine
+- phlo-dbos: `phlo backfill --parallel 4` reads four days from the source at once and still writes them one at a time, oldest first
+- phlo: a load can say that it reads its source before it writes (`RunSpec.fetches_first`), so that an orchestrator may read several days at once
+- phlo-dbt: `phlo dbt adopt` moves an existing dbt project (Snowflake, BigQuery, Databricks, Postgres) into the lakehouse: copies it without credentials or build output, re-points sources and model configs at the lakehouse, ports its SQL to the lakehouse engine and lists what needs a hand rewrite
+- phlo-dbt: `phlo dbt portability` checks a dbt project's SQL (or compiled SQL) against the lakehouse engine or any `--to` engines
+- phlo: engine-neutral SQL portability check and safe rewrites (`phlo.sql_portability`); query engines may list their function names (`sql_function_names`), and DuckDB does
+- phlo-dbt: dbt tests on sources run as checks of the asset that loads the
+  source, or of a model that reads it when no single asset does. They did not
+  run before.
+- phlo: `@phlo.export(deliver_to=[...])` delivers each published set to named destinations in `phlo.yaml` (`exports.destinations`), with credentials from project secrets, chosen by URL through a new `export_destination` capability family (ADR 0119)
+- phlo: `phlo exports destinations`, `phlo exports test` and `phlo exports deliver` check, probe and resend deliveries
+- phlo-core-plugins: `file://`, S3-compatible `s3://` and `sftp://` export destinations (host key checked, files renamed into place, manifest last)
+- phlo-postgres: `postgresql://` export destination that loads CSV and Parquet outputs into tables in one transaction
+- phlo-clickhouse: `clickhouse://` export destination that loads CSV and Parquet outputs and swaps tables atomically
+- phlo: add `phlo deploy VERSION`, which puts a git tag or commit of the project live. It loads the
+  version in a separate copy first, lets running jobs finish while new ones wait, and returns to the
+  old version if the new one does not load where it runs. `phlo deploy --back` returns to the version
+  before and lists the tables written since, and `phlo deploy --status` shows what is live
+- phlo: mark every run with the project's git version. `phlo logs`, `phlo logs --diff`, `phlo why` and
+  the run evidence show it
+- phlo: add the `CodeDeployOrchestrator` capability, so an orchestrator can hold its runs during a
+  deploy without core knowing it. Dagster, DBOS and Airflow have it
+- phlo: `phlo compliance export-evidence --without-signatures`, for a project where nobody signs
+  approvals.
+- docs: guides to watch the lakehouse in a terminal with `phlo monitor`, to use phlo in scripts, and to keep track of a problem as an incident
+- docs: a page that says what each page of Observatory is for
+- docs: data products in Observatory, a branch from an earlier commit, how much runs at once, and the optional parts that a plugin for tables, queries or runs can have
+- docs: a guide to using phlo with coding agents
+- phlo: `phlo init` projects get an `AGENTS.md` that points agents at the docs and CLI
+- Guides on copying tables from another database, loading from Kafka, seeing what a table is built from, filling a data catalogue and keeping tables in ClickHouse
+- Reference pages on SQL models and on the helper functions, and the settings of every service in the list of all settings
+- phlo-dbt, phlo-ducklake: a successful dbt build on a DuckLake now expires the half-built snapshots it committed between the lakehouse's state before the build and its state after it (one per statement, so about one per model), and deletes the files only they referenced. Snapshots another writer committed during the build, any snapshot with a commit message, and the build's final state are kept; when two builds overlap, or a build fails, nothing is expired (builds are recorded in a `phlo_build_runs` table in the catalogue database). Failing to take the marker never fails the build. The store declares the new `BuildSnapshotStore` capability, so dbt names no store; `DBT_KEEP_BUILD_SNAPSHOTS=true` keeps every snapshot.
+- phlo-ducklake: every table write (create, append, merge, overwrite, delete, rollback, import, retention delete) is committed with the asset, logical partition and run it belongs to (DuckLake `commit_extra_info`, author `phlo`), from the new `phlo.capabilities.write_scope` that the Dagster and Airflow adapters set for each asset run and run group. `list_snapshots` reports them, and the lakehouse's `main.snapshot_for_date(d[, table_name])` macro returns the newest snapshot written for a partition on or before `d`, so time travel (`AT (VERSION => ...)`) follows the logical date of backfilled data.
+- phlo-dlt, phlo-sling, phlo-ducklake: `change_tracking` ingestion argument. A merge compares a content hash (`_phlo_row_hash`, every source column except the key, load metadata and `hash_exclude`) and writes only new or changed rows; a run with no changes commits nothing. `soft_delete` marks keys a full refetch no longer returns with `_phlo_deleted_at` (optionally scoped by parent columns), and `current_view` keeps a `<namespace>_current.<table>` view of live rows. Runs report `rows_inserted`, `rows_updated`, `rows_unchanged` and `rows_deleted`. Table stores declare it through `TableStoreSupport.merge_policies` and `ChangeMergeTableStore`; DuckLake supports all of it, and other stores refuse it before the source is read.
+- phlo-ducklake: `DUCKLAKE_METADATA_SCHEMA` keeps DuckLake's own `ducklake_*` tables in their own schema of a Postgres (or DuckDB) catalogue, so a hosted Postgres such as Supabase does not serve them over its REST API. The ATTACH phlo runs, the dbt profile it generates and the `phlo connect` DuckDB recipe all pass it, and table history, partition and snapshot reads find the tables there.
+- phlo-ducklake: keep the lakehouse's Parquet data in an S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, RustFS, Tigris). `DUCKLAKE_DATA_PATH=s3://...` with `DUCKLAKE_S3_*` settings or the project's `S3_*` secrets; every DuckDB connection (writes, maintenance, the DuckDB engine, `setup_statements`) registers them as a temporary secret scoped to the data path. A project with an S3 `object_store` block keeps the lakehouse's data there by default. A bucket path without credentials is refused; the AWS credential chain is opt-in (`DUCKLAKE_S3_CREDENTIAL_CHAIN`). `phlo connect` recipes create the same secret (#1614)
+- phlo-observatory: when you open a new Excel form, phlo marks the values and tables that it recognises. Each name appears on the sheet beside its value. The line above the sheet takes you to the names that you should check. Click a name to change it, or click a heading to rename the column or leave it out.
+- phlo-observatory: beside the sheet, each column shows how it is read and its first value. Click a column to find it on the sheet.
+- phlo-stencil: when you add a new edition of a form, each name moves to where its label is now.
+- phlo-observatory: let a package bring built pages that use Observatory's own parts, add a tab to
+  **Sources**, and say which page goes on with a new source.
+- `@phlo.export(cron="0 6 * * *")` writes and delivers a set of files on a schedule. An export with the same schedule as the table it reads runs in the same run, after it
+- `phlo init --template online-shop` starts the project of the [Learn course](https://phlohouse.com/docs/learn), with a week of a small shop's data in it
+- phlo: `exports.tables` in `phlo.yaml` exports a table as CSV or Parquet, or copies it to a database, without Python
+- phlo: `@phlo.export` takes `reads`, the tables that the function reads, and `metadata`
+- phlo-transform: `phlo transform contract MODEL` writes a contract from the columns that the model has
+- phlo-observatory: Notifications show loads that fail, one entry for each reason, with what they hold
+  up and a link to what to check. A dot on the bell says that something is unread. An entry goes quiet
+  once its tables load again.
+- phlo-api: `/api/v1/notifications` lists failed loads of the last 7 days beside what happened to
+  incidents. Each item has a `type` (`failed_load` or `incident`), `team` names the caller's teams, and
+  `loads_known` is false when the runs could not be read.
+- phlo-transform, phlo-dbt: a check that fails shows the first rows that it found, in the terminal, in `phlo why` and in Observatory
+- phlo: `phlo backup create --leave-stopped` does not start the services again after the backup, for a change that needs them stopped
+- development: add `make fast`, `make check-no-test`, and `make test-lf` targets for fast inner-loop checks
+- Added `make test-leaks` to run `scripts/pytest_leaks.py` over the test suite or selected `TEST_PATHS`.
+- phlo-observatory: Flo offers to add a tool or install Python packages when a job
+  needs them. The card shows what the project gets, and Flo carries on afterwards
+- phlo: `phlo packages install` takes several packages and any Python package. `--check`
+  shows what would change, and `--restart` starts again what reads the packages
+- observatory: the arrows beside **Ask Flo** in the menu open the chat as a whole page
+- phlo, phlo-dagster, phlo-dbos, phlo-airflow: `phlo run --full-refresh`
+  rebuilds the selected tables from scratch on every orchestrator, says which
+  ones, and refuses assets that cannot do it
+- phlo: the run tag `phlo/full_refresh_asset` can name several assets, separated
+  by commas
+- phlo-gcs: Google Cloud Storage as the project's object store (new package, `phlo[gcs]`); `phlo init --object-store gs://bucket/prefix`
+- phlo: optional `{{role.key?}}` placeholders in service manifests, `ObjectStoreClients` and `ListableObjectStore` provider protocols, and fsspec filesystems on DuckDB engine attachments, so stores that do not speak S3 plug in without changes to Nessie, Trino, Iceberg, Delta or DuckDB
+- phlo, phlo-duckdb, phlo-trino: `access_policies` can name `roles` and `except_roles`, and several of them can limit the same person (ADR 0185)
+- phlo, phlo-api: hide columns and rows with SQL, such as `ALTER TABLE sales.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE finance`, and list what is hidden with `SHOW MASKS`, on the Query page, in notebooks and with `phlo authz sql`
+- phlo-api, phlo-duckdb, phlo-trino: SQL in a notebook can save a data frame by its name, as in `CREATE TABLE scratch.scores AS SELECT * FROM scores`
+- phlo-api: `SHOW SETTINGS` and `ALTER LAKEHOUSE SET timezone = 'Europe/London'` show and change the settings with SQL
+- A Kafka consumer can use several columns as its unique key when the table store merges on them together. phlo-iceberg does. With another store, the consumer now says so before it loads anything.
+- phlo: `phlo init` asks whether to turn on write-audit-publish when the
+  project's catalogue declares branches, whichever package provides it; it stays
+  off unless you say yes, and `--wap` or `--no-wap` answers in a script
+- phlo: `phlo services add` and `phlo doctor` say when a project can turn on
+  write-audit-publish and has not
+- observatory: give a job a name and say what it does, with the pencil beside its name in Jobs and schedules. Every page then calls it that, also for past runs
+- phlo: `descriptions/jobs/` keeps what the project's jobs are called and what they do
+- phlo-api: `GET /api/v1/jobs` says each job's `name`, and `POST /api/v1/jobs/{job_id}/description` sets it. Agents can ask for the same change
+- observatory: Flo sees every job and what starts it, and can suggest names and descriptions for all of them at once
+- phlo-kafka: read from a broker outside the stack with `KAFKA_BOOTSTRAP_SERVERS`, over TLS
+  and with a name and password (`PLAIN` or `SCRAM`) or a client certificate
+- Added Hypothesis state machine tests that drive phlo's own code against a model: DuckLake
+  tables under every schema policy, with migrations, rollback and time travel
+  (`packages/phlo-ducklake/tests/test_table_history_machine.py`), DBOS launches that are stopped,
+  cancelled and resumed (`packages/phlo-dbos/tests/test_launch_machine.py`), and
+  Write-Audit-Publish with approvals, other writers and a catalogue whose answers get lost
+  (`packages/phlo-dbos/tests/test_wap_machine.py`).
+- ci: a nightly lived-in project lane (`scripts/lived_in_project.py`) installs
+  phlo and every package from wheels, runs a hardened (`--secure`) stack as the
+  host user, edits phlo.yaml, the dbt profile, the access policies and a
+  generated file by hand, then re-runs `services init`, `add`, `remove`,
+  `init --force` and `upgrade plan`. It fails if anything the user wrote is
+  lost, any project path changes owner, a generated secret leaks into
+  container configuration or logs, or the hardening is not really on
+- phlo-stencil: a new package that loads Excel workbooks with a shared layout, such as forms, into typed tables. Add it with `phlo services add stencil`
+- observatory: **Sources → Excel**. Choose a workbook, mark its values on the sheet, and get the tables. A workbook that does not fit shows its wrong cells in red
+- phlo-files: a parser can fill typed tables of its own, which always match the files in the folder. `parsers={"*.xlsx": "stencil:lab_report"}` chooses how a parser reads
+- phlo: `get_workbook_readers` lets a package read, draw and edit the layouts of workbooks
+- phlo-api: `/api/v1/workbooks`
+- phlo: an asset can name the tables it reads (`AssetSpec.reads`), and depends on every asset that declares it writes them. It works for any package that loads tables (ADR 0151).
+- phlo-dbt: a model runs after the load that writes its source table. `phlo_asset_key` is only needed for a table that no phlo asset declares.
+- phlo-transform: a model runs after the load that writes the table it reads. `[phlo_transform.sources]` is only needed for a table that no phlo asset declares.
+- phlo-delta, phlo-clickhouse: runs record the state of the table they write, and a dropped table is recognised, as on Iceberg and DuckLake
+- phlo-observatory: show a load of many days as one line in Runs, with how many days are done, the day it is on, about how long is left and which days failed
+- phlo-observatory: stop a load of many days at once, try again only the days that failed, and copy the command that loads the rest of a stopped one
+- phlo-observatory: show what is running now on Home, and how many runs are going beside Runs in the menu
+- phlo-api: add `GET /api/v1/run-activity/backfills/{backfill_id}` and `POST /api/v1/run-activity/backfills/{backfill_id}/cancel`
+- phlo: tag each run of a backfill with the load that it belongs to, on DBOS, Dagster and Airflow
+- phlo-github: new package that makes GitHub issues from problems, and from what people ask for
+- phlo-jira: new package that does the same in Jira
+- phlo-observatory: "Create issue" on a problem, which then links to the issue. With a tracker connected, the page of a table also lets people ask for something new
+- phlo-api: `/api/v1/issue-trackers`, `/api/v1/issues` and `/api/v1/problems/{problem_id}/issue`
+- phlo: the capability `issue_tracker`, so that other packages can connect a tracker
+- phlo-mcp: tools that explain a failed run, group failures by cause, and read environments, jobs, schedules, loads, checked runs, branches, incidents, table history and access, and SQL models
+- phlo-ducklake: `phlo migrate schema` plans and applies changes to DuckLake
+  tables, so also on a puddle and a pond. All changes of a plan are one snapshot
+- phlo-clickhouse: `phlo migrate schema` works for ClickHouse tables
+- phlo: `phlo migrate stack <name>` moves a project between the puddle, pond and lake stacks in one command, whichever orchestrator it runs on. It checks the SQL, copies every table and compares it, carries over which days are loaded, creates the views and starts the new stack. A failed move puts the project back, and `--undo` returns until the new stack has loaded something
+- phlo-dbt, phlo-transform: create a project's views without running its tables
+- observatory: name a table's owner wherever Observatory shows it: on the table's page, beside the list of tables, on Sources and in Query. Choose a team, type a name or choose yourself. phlo saves it in the project's files, in `descriptions/`. It shows at once, unless your project requires a review: then it waits for one
+- phlo: a file in `descriptions/` can say who owns the table, as `owner`. It wins over the owner in the code, and `phlo governance` uses it too
+- phlo-dagster: runs published through Write-Audit-Publish land on a Nessie commit that records who triggered them (`commitMeta.authors`: the signed-in user, the host user of `phlo run`, the schedule or sensor) and what ran (`commitMeta.properties`: run ID, job, asset selection, phlo and code version, approver). The target still moves by strict fast-forward, onto a merge commit whose content is exactly the audited source (#1571)
+- phlo-nessie: `NessieResource.merge_branch(commit_meta=...)` records authors and properties; `published_source_hash` maps a publication commit back to its source
+- phlo-api: signed branch merges record the person who merged, their signature, reviewer and incident on the merge commit
+- Added `scripts/pytest_shuffle.py` (`--shuffle-files` / `--shuffle-seed`) to randomize test file execution order while preserving intra-file fixture ordering.
+- Wired shuffled file order into the Nightly workspace suite and added a `nightly / process leak check` job running `scripts/pytest_leaks.py` over verified leak-free core and DuckLake suites.
+- phlo-observatory: the Backups page makes, checks and restores a backup, sets a daily time, and sends copies to a bucket
+- phlo-observatory: the Upgrades page looks for a newer phlo, shows what it would change, upgrades, and goes back
+- phlo: `phlo backup status`, `phlo backup remote on|off`, `phlo backup schedule enable --keep-days` and `phlo restore --keep-current`
+- phlo: `phlo upgrade status --json` holds the plan, the past upgrades and which of them can be undone
+- phlo-api: `/api/v1/host-looks/{kind}` returns what the host last saw (ADR 0148)
+- phlo-api, phlo-observatory: save a new check of a table in the project from
+  Observatory, without a pull request, unless the project has its changes
+  reviewed (`POST /api/v1/assets/{asset_id}/audits/{proposal_id}/save`)
+- api: list the days that a run of a job can be for, with `GET /api/v1/jobs/{job_id}/partitions`
+- observatory: run a cancelled run again
+- observatory: say what to do about a new column in the source: add it to the schema, let the
+  table evolve, or leave it out
+- phlo-api, phlo-observatory: `DESCRIBE`, `SHOW TABLES`, `SHOW SCHEMAS`, `SHOW COLUMNS` and `EXPLAIN` work on the Query page, for
+  the tables that you may see
+- phlo-observatory: rename a saved query, or save a copy of it
+- phlo-observatory: **Search or do** finds saved queries and notebooks, and says what it could not search
+- phlo-observatory: the Query page keeps your SQL when you reload it, in that browser tab only and never the rows
+- Observatory: Home shows the last 24 hours when you pick them, or when nothing
+  needs anyone: the project's first metrics by day, what was loaded with its rows
+  and checks, and the latest runs. A load with far fewer or far more rows than
+  usual comes first.
+- Observatory: Home suggests turning on alerts, making a first backup and
+  describing tables, while a project lacks them. Alerts can be turned on from there.
+- phlo-api: `GET /api/v1/semantic/by-day` gives the project's first metrics for each
+  of the last 28 days. The answer is kept until a table behind them is loaded again.
+- phlo-api: each load of a table says how many of its checks passed and failed, and
+  tables can be listed by whether someone described them.
+- Observatory: a new Home says what needs someone now, with each problem once, however many tables it stopped.
+- Observatory: failed runs are grouped by what broke. Open a cause to see its tables, what it said and what to do, then run one table again, or all of them.
+- Observatory: a run's log fills the page, opens at the error, can be searched, and follows the run while it is going.
+- Observatory: a Logs page for every run and service together. It shows what is unusual and counts lines that say the same thing.
+- Observatory: a Services page.
+- phlo-api: `/api/v1/run-activity` and the routes under it, `/api/v1/runs/{run_id}/story` and `/api/v1/runs/{run_id}/lines`.
+- Observatory: Home shows the memory, processor and disk of the lakehouse's
+  computer, and of the containers' machine where that is another one. When memory
+  or a disk runs short, Home lists it with what needs someone.
+- phlo: a helper on the host does what Observatory asks for, from a fixed list and only for administrators; `phlo services start` starts it, `phlo helper` shows, starts and stops it, and `helper: false` in `phlo.yaml` keeps it off
+- phlo-observatory: the Services page says what each service does, how long it is up and its memory, and restarts one
+- phlo-observatory: turn alerts on or off and send a test from the page of a table made from files
+- phlo-alerting: `phlo alerts on` sends a test, keeps the address with the project's secrets and applies it in one step; `phlo alerts off` takes it back
+- phlo: `expect_within_hours` for a table made from files; its pages and alerts say when no new file came in time
+- phlo-api: `/api/v1/host-jobs`, `/api/v1/host-services`, `/api/v1/alerts` and `/api/v1/file-tables/{table}/expectation`
+- Observatory: a column of a table shows its smallest, average and largest value, how its values spread, and how it moved over the last days.
+- Observatory: a row of a query's answer shows all of its values, the rows that share its most telling value, where its number sits among the others, and how its table is doing.
+- phlo: the host helper keeps how each service did, and its memory and processor use, for each half hour of the last day.
+- phlo-api: `GET /api/v1/tables` and `/api/v1/tables/about` give the last 24 loads of each table and how many rows each wrote, and `/api/v1/run-activity` the failures of each reason by hour.
+- phlo-api: `GET /api/v1/run-activity/logs` gives the newest lines of a service that runs as a process, so Observatory on a puddle shows them.
+- phlo-api: `GET /api/v1/run-activity/runs?subject=` gives the runs of exactly one table or job.
+- phlo-observatory: the Models page lists every model by team with its SQL, columns, checks and what depends on it. You can change one, try it on a private copy, ask for a review, put it live and undo it
+- phlo-observatory: "Make it a table" turns a query, or a SQL cell of a notebook, into a model
+- phlo: `phlo change list|show|live|undo`, `phlo try run --change`, and an optional `changes: {review: required, commit: true}` in `phlo.yaml` (ADR 0147)
+- phlo-api: `/api/v1/changes`, and a model's file at `/api/v1/transform/models/{model}/source`
+- phlo-mcp: tools to list, read, write and try a change to a model, and to ask for a review
+- phlo-transform: a query can become a phlo-transform model
+- phlo-observatory: a page under Upgrades moves the lakehouse to a smaller or larger stack, shows first what would be different, and goes back
+- phlo: `phlo migrate stacks` shows which stack a project is on and what moving to each of the others takes
+- phlo-observatory: alerts can show in Observatory itself. "Here in Observatory" is the first choice
+  when you turn alerts on, and needs no address. Broken checks, loads of an unusual size, missing
+  files, failed backups and services that are down then show behind the bell, beside failed loads.
+- phlo-observatory: get a notification of your browser when something new comes in, while Observatory
+  is open in a tab. It is off until you tick it.
+- phlo-observatory: Settings, Alerts says where alerts go, and lets you add, test or stop a place.
+- phlo-alerting: `observatory` is a place for `alerts` in `phlo.yaml`, alone or beside addresses.
+  `phlo alerts on --observatory` adds it, and `phlo alerts off` takes `--observatory` or `--address`
+  to stop one of the two.
+- phlo-api: `/api/v1/notifications` has items of the type `alert`, and `/api/v1/alerts` says whether
+  alerts show in Observatory (`observatory`) and whether they go elsewhere (`away`).
+- phlo: an `orchestrator_read_model` capability lets the Observatory read and drive any orchestrator; phlo-airflow implements it over Airflow's REST API, so assets, jobs, runs, schedules, partitions, check history, run logs, launch, backfill, retry, cancel and schedule on/off work on Airflow projects
+- phlo-api: an `airflow` extra, selected automatically when the stack runs Airflow
+- phlo-observatory: turn on terminals, and show a password or the passwords for a
+  tool, with a button on the page while only the lakehouse's own computer can open
+  Observatory. Elsewhere you still copy the command, and the Terminal page says why
+- phlo-observatory: open pages beside each other, as many as the screen has room for. Hold `Alt` and click a link, press `\`, or drag a link to an edge
+- phlo-observatory: resize, move and close open pages, show one of them alone, and find them again after a reload
+- phlo-api: Flo can open several pages at once, at a tab and with filters, and knows which pages are open
+- phlo-observatory: the Passwords and keys page shows what each password is for, how old it is and what reads it, and lets an admin swap, add, remove and encrypt them
+- phlo-observatory: an invitation is a link, and the person who gets it joins on a page of its own
+- phlo: `phlo secrets list --details` says what each secret is for, when it changed and what reads it
+- phlo: `phlo secrets set` and `phlo secrets unset` take `--apply`, which restarts what reads the secret and puts the old value back when a service does not start
+- phlo-api: `/api/v1/admin/roles` says who has each role in `roles.yaml`, which sign-in groups have it, and whether you can give roles to people
+- phlo-observatory: the Query page lists every table by team with its columns, says what a column holds, and adds a query to a notebook
+- phlo-observatory: beside a notebook stand the tables it reads, what Python holds, its schedule with the last runs, and its file
+- observatory: drag the line beside the menu, Flo, a list, a side panel or the terminal to give it more or less room. Each page keeps its own sizes in your browser. Double-click a line for the usual size, or use the arrow keys on it
+- phlo-observatory: every command that a page shows has a button that runs it on
+  the lakehouse's computer and shows what it says, also with terminals off. The
+  commands that an answer names next have the button too
+- phlo-observatory: start phlo's helper from the page in a project without
+  containers
+- phlo: add `phlo upgrade packages`, which moves a project without containers to
+  the newest packages with a backup first, and puts the old ones back on failure
+- phlo: add `phlo storage clear`, which deletes what a removed tool left, or what
+  no project on the computer uses
+- phlo-observatory: the Settings page has the settings of `phlo.yaml` that people change most, says what restarts before it saves, and can go back
+- phlo: `phlo settings list` and `phlo settings set`, which restarts only what needs it and puts the old settings back when a service does not start
+- phlo: a package lists what people can choose about its service in a `settings` block of `service.yaml` (ADR 0150)
+- phlo-dagster: `PHLO_DAGSTER_MAX_RUNS` sets how many runs go at once
+- phlo: `api.second_factor` asks for a second sign-in step before the most careful changes
+- phlo-observatory: stop and start a single service from the Services page, which first
+  names the other services that need it. It never offers to stop what Observatory itself
+  needs. A plugin's service says that Observatory's pages come through it with
+  `carries_pages: true`.
+- phlo-observatory: the Storage page shows what every table and everything else on the disk takes up, and tidies tables
+- phlo: `phlo storage show` says what takes up space, and `phlo storage tidy` joins a table's small files and deletes its old versions
+- phlo: a table store can say how large its tables are and join their small files (`TableSizeStore`, ADR 0152)
+- phlo-iceberg, phlo-ducklake: say how large their tables are, and join small files
+- phlo-observatory: **System health**, under Lakehouse, shows how much memory, processor and disk
+  the lakehouse's computer has left, what uses it, and how it was over the last day. Where the
+  containers run in a virtual machine, as on a Mac, that machine is shown as well. The menu says
+  when little is left
+- phlo: projects with `alerts:` get a message when memory or disk runs short, and again when there
+  is enough. The new event is `computer_low`
+- phlo-api: `GET /api/v1/host-health` gives the same numbers and says whether each is fine, getting
+  short or as good as full
+- phlo-observatory: the theme switch offers System beside Light and Dark. It
+  follows the computer's or phone's own setting, also when that changes while
+  Observatory is open, and is what Observatory starts with.
+- Observatory: find a table among hundreds by its name, description or columns, by team, or by how it is doing. A misspelled name gets a suggestion.
+- Observatory: keep your own lists of tables.
+- Observatory: a Map that starts from one table and shows what it is built from, what uses it, and who notices first when it fails.
+- Observatory: find a row in a table, and see its rows as a chart.
+- Observatory: a value that an access policy hides says "Hidden", so that it does not look empty.
+- phlo-api: `/api/v1/tables`, `/api/v1/tables/about`, `/api/v1/tables/map` and `/api/v1/table-lists`. `/api/v1/assets/{id}/preview` takes `find`.
+- phlo: an access policy surface says whether Observatory reads through it (`in_observatory`).
+- Observatory: turn a CSV file, or a sample, into a table. phlo works out the columns and asks only what it cannot tell. Then add checks, ask a question about the data, and choose when new files are loaded.
+- Observatory: when a row is wrong, see that row, then correct the file, load the others, or drop the check.
+- Observatory: undo takes a table made from files back and keeps the files.
+- Observatory: a page that takes long to load says so.
+- phlo-dlt: `merge_strategy="replace"` puts the rows of a load in place of all rows in the table, in one commit.
+- phlo-api: `/api/v1/file-tables`.
+- phlo: table stores can offer to remove a table (`TableRemovalStore`), and orchestrators to read the project again (`DefinitionsReloader`).
+- phlo-observatory: a Terminal page gives administrators a shell on the lakehouse's computer, and can stay below other pages
+- phlo: `terminal.enabled` in phlo.yaml lets Observatory open terminals; it is off, and no page can turn it on (ADR 0153)
+- phlo-observatory: the Tools page lists the tools a lakehouse can have, shows what adding or removing one changes, and does it
+- phlo: `phlo services tools` lists the tools in plain words, with how each one stands
+- phlo: `phlo services add` and `phlo services remove` take `--check`, which says what would change and changes nothing
+- phlo: a service describes itself as a tool with a `tool` block in its `service.yaml` (ADR 0149)
+- phlo-api: `/api/v1/host-looks/{kind}` takes a `name`, to look at one thing
+- phlo: keep everything about one topic in one folder, `domains/<name>/`, with `ingest`, `transform`, `checks`, `metrics`, `reports` and `exports` in it. What is in the folder belongs to that domain (ADR 0223)
+- phlo: add `phlo migrate domains`, which moves an older project to these folders and names. It shows the changes, and makes them with `--write`. `phlo upgrade apply` does the same for a project older than 0.21, and `phlo upgrade rollback` undoes it
+- phlo-observatory: put a heading for each domain in the lists of data products, reports and metrics too
+- phlo: `phlo.cli.show`, which gives the commands of your own packages the same look as phlo's. The plugin API reference has an example
+- phlo: another catalogue than Nessie can keep the branches of tables, and Observatory then has the same Branches page for it, with what that catalogue can do
+- phlo: a package can bring a page to Observatory at an address and in a menu area of its choice, and add to the Branches page
+- phlo-observatory: Checked first is a page of its own under Runs, in projects that check runs before they go live
+- phlo: open Observatory and the tools of a puddle by name, such as `http://observatory.phlo.localhost`, with no setup; `names: false` in `phlo.yaml` turns it off, and `phlo services ports` lists the names
+- phlo-observatory: open the web page of ClickStack, Superset, Dagster and every other tool from the menu and from search, in a new tab or beside a page, with its first step and its password at hand
+- phlo: say in a service's `web_page` block where people open it, which `/api/v1/services` then answers with
+- phlo-alerting: `phlo alerts places` lists where alerts can go and what each place needs, and
+  `phlo alerts on --place NAME` asks for it. PagerDuty is now a place to pick in Observatory too.
+- phlo: a package's alert destination can say what people fill in (`AlertPlaceToPick`). It is then
+  in Observatory's Settings beside email, Slack and the others.
+- phlo: a table store names the services that can keep its catalogue (`catalogue_services`).
+  `phlo storage use` and the Storage page offer those, and nothing when there are none.
+- phlo-pgweb: `PGWEB_READ_ONLY: "true"` makes pgweb sign in to PostgreSQL as a role that may
+  read every table and change none
+- phlo: add `phlo connect` and the Observatory Connect page: values, steps and snippets for Power BI, Tableau, Looker, Metabase, DBeaver, JDBC, Python, DuckDB, PyIceberg, Spark, Databricks and Snowflake, from `connect_endpoint` and `connect_client` capabilities
+- phlo-trino: add an opt-in read-only `phlo-reader` query identity (`phlo connect --reader on`)
+- phlo-nessie: add an opt-in read-only Iceberg REST catalogue for engines outside the stack (`phlo connect --catalog on`)
+- phlo-s3: offer the project's bucket to engines outside the stack; Snowflake reaches an AWS bucket through an IAM role
+- phlo: add `phlo monitor`, a live terminal view of the lakehouse: services with CPU, memory, network and disk, assets and their freshness, pipelines with their runs and schedules, and the run journal, with events as they happen. Restart a service, materialize an asset, launch a pipeline, pause or resume its schedule, and cancel or retry a run, each after a confirmation that says what will happen. The screen ships for Linux, macOS and Windows in the new phlo-monitor package.
+- phlo: install phlo as one program with `curl -fsSL https://phlohouse.com/install | bash`, on Linux
+  (x86-64) and Macs with Apple silicon. It needs no Python, uv or Docker. `phlo self update` gets the
+  next version, and a single file with everything inside is there for machines without internet
+- phlo-transform runs emit `transform.start`/`transform.end` (with built relations) and `lineage.edges` events, like dbt, and contribute `phlo-transform.transform` run evidence
+- Packages can name state they keep inside the project with a `phlo.project_state` entry point; `phlo services init` records it as the `phlo.backup.state` label and `phlo backup` keeps it
+- The Observatory pipeline wizard offers a phlo-transform model as a transform stage; wizard contributions can supply their own `scaffold`
+- phlo-transform: full refresh of any transform asset (the `phlo/full_refresh_asset` run tag, `phlo transform run --full-refresh`) rebuilds the model from scratch instead of being refused
+- phlo-transform: `@incremental partition=<column>` models with one date column are daily-partitioned assets whose runs rebuild only that day (`--partition-key`)
+- phlo-transform: models build into ClickHouse when it is the project's query engine; ClickHouse now describes its session (`SessionQueryEngine`)
+- phlo: `EngineSession.options` carries a dialect's other connection settings by name, so a tool opens any engine without knowing it
+- phlo-observatory: Home lists everything that needs someone: loads that failed, checks that fail without stopping a load, late tables and what people reported. Each has a page with who is on it, notes, and what to do
+- phlo-observatory: anyone who can read a table can report a problem with it, from the page of the table. Others see there that somebody did
+- phlo-observatory: "Check it again" runs a failing check without a load, and "Pause what's built from it" pauses the schedules that build from a wrong table until the problem is over
+- phlo-observatory: the history of a table lists the problems it had, how long each took and who solved it
+- phlo-api: `/api/v1/problems` lists problems, takes one, adds a note, pauses schedules, and reports and closes one
+- phlo-mcp: `list_problems` and `get_problem`
+- phlo: the alert `problem_reported`, for when somebody reports a problem with a table
+- phlo: `timezone` in `phlo.yaml` is when a day of data starts and whose clock schedules go by, on every orchestrator (ADR 0155). `phlo settings set timezone=Europe/London` and Observatory's Settings page change it
+- phlo: publish a table, or a data product with all of its tables, in one step with `phlo products publish`. It shows what each table has and lacks, and publishes none when one lacks something. `--dry-run` only shows it
+- phlo-api: add routes that say what a data product still needs and that publish it in one step. Flo and other agents can ask for it, and a person approves
+- phlo-observatory: publish a data product from its page
+- phlo: `to: postgres` under `exports.tables` copies a table to the project's own PostgreSQL, which PostgREST and Hasura read. It needs no address, password or Trino, so it works on a puddle, a pond and a lake. Hidden columns and rows are left out of the copy
+- phlo-postgres: `ledger_schema` for `postgresql://` export destinations keeps phlo's own table of deliveries apart from the exported tables
+- phlo: `phlo services boot enable` starts a project's services when the machine starts, without administrator rights (ADR 0183)
+- phlo: `phlo backup` and `phlo restore` work on a project without containers, with the same schedule, bucket and checks (ADR 0183)
+- phlo-observatory: the Backups page works on a project without containers
+- phlo: `PHLO_PII_HASH_KEY` is made by the first load that needs it on a project without containers
+- phlo: `phlo services add observatory` gives a puddle its Observatory without Docker. The web server, the
+  API, PostgreSQL and the worker run as processes on this machine, and `phlo services` starts, stops and
+  shows them. New puddles are set up for it; in an older one, set `infrastructure.container_backend: none`
+  in `phlo.yaml` first
+- phlo: `infrastructure.container_backend: none` runs a project's services as processes. A package takes
+  part through the `dev` section of its service manifest
+- phlo-postgres: the `native` extra brings the PostgreSQL server as a Python package
+- phlo-observatory: the published package carries the built web server, and the `native` extra brings Node.js
+- phlo-api: `PHLO_API_DB_URL` names the database for the API's own records when run evidence is kept elsewhere
+- phlo: `phlo host add fly` gives a project without containers a small machine
+  at Fly.io that sleeps when nothing runs and wakes for each scheduled load and
+  backup. `phlo deploy` then puts versions live there. `phlo host open` opens
+  its Observatory on your own computer, and no part of it is on the internet.
+  `phlo host` also has `run`, `status`, `secrets`, `bring-tables`, `resize` and
+  `remove`
+- phlo: other providers can be added with the `project_host` capability, and
+  other orchestrators with `SleepingOrchestrator`
+- phlo-core-plugins: the Fly.io provider
+- phlo-dbos: says when its next run is due, so that a machine can sleep until then
+- phlo-transform: `phlo try` matches a phlo-transform model's rows on its `@key`, or the `key` of an
+  incremental model, without `--key`
+- phlo: a new stack, `pond`, for a small team sharing one machine: DuckLake with its catalogue in the
+  stack's PostgreSQL and its files in SeaweedFS, queried by DuckDB and run by DBOS
+  (`phlo init <name> --stack pond`)
+- phlo-ducklake: `DUCKLAKE_CATALOG: postgres` keeps the catalogue in the project's own PostgreSQL,
+  with nothing else to set
+- phlo-transform: the engine is downloaded for Linux, macOS and Windows on first use, so a project
+  without Docker needs no Rust and no 15 to 20 minute build
+- phlo: a puddle can add a tool that only runs in a container, such as notebooks. Only that tool needs Docker
+  or Podman, and everything else keeps running without. `phlo services`, backups, restores, new passwords,
+  storage and the monitor include it (ADR 0188)
+- phlo: a tool says with `no_use_without_containers` in its `tool` block why it does not work on a puddle, and
+  `phlo services tools` and the Tools page show it
+- phlo: a service that runs as a process says with `dev.for_containers` how a tool in a container reaches it
+- phlo: support Python 3.14 (tested nightly with 3.13 next to the 3.12 PR lane)
+- phlo: `query_auth.users` in `phlo.yaml` adds query users that are not services (people, BI tools, downstream consumers), each with `read` or `write` access and its own generated password secret (`QUERY_USER_<USER>_PASSWORD` unless named). They sign in like service identities, the engine declares their passwords so `phlo services init` and `phlo services start` generate them, and `phlo secrets rotate` rotates them (#1534).
+- phlo-dlt: `rejected_rows=` on `@phlo.ingest.dlt` loads the good rows of a batch and keeps the bad ones in `<table>_rejected`, each with the rules it broke
+- phlo-delta, phlo-clickhouse: tables can be created from an Arrow schema
+- repo: add a dev container (`.devcontainer/`) with Python, uv, Node.js and
+  Docker; local check evidence now goes in the ignored `.artifacts/` folder
+- phlo-reports: a new package for reports: pages of text, charts and tables, written as Markdown and SQL in `reports/`. Add it with `phlo services add reports`. phlo rebuilds a report after its tables load
+- phlo: `reports/<name>.yml` says who may open or change a report, when it is built, and where it is sent. Until the author shares a report, only the author and administrators can open it
+- phlo: `get_report_renderers` lets a package draw reports in its own format
+- observatory: a Reports page, to read, write, preview and share reports, and to download one as a PDF. **Make a report** below a query's answer starts one
+- phlo-api: `/api/v1/reports`. Agents can read what a report says, and ask a person to let them save, build or delete one
+- `phlo restore <backup> --table raw.orders` brings back one table from a backup while everything keeps running, in its place or under another name with `--as`. `phlo backup tables <backup>` lists the tables a backup has. Observatory's Backups page can do it too.
+- `phlo migrate tables` also moves tables to and from Delta and ClickHouse.
+- phlo: `phlo wap settle RUN_ID --live` or `--not-live` says how a
+  held run ended when phlo cannot tell (`merge_outcome_unknown`,
+  `independent_gold_review_required`). The next promotion check finishes the
+  run, or publishes it again through its checks and approval
+- phlo-dbos: `phlo status` shows how fresh each table is, and has `--stale`
+- phlo-dbos, phlo-airflow: the first number of `freshness_hours` sends a
+  warning, as it does on Dagster
+- phlo: an orchestrator can tell which runs were killed (`InterruptedRuns`)
+- phlo-observatory: save a query for yourself, or for everyone in the workspace. **Your queries** and
+  **Workspace queries** are listed below the tables. The **...** menu shares a query of yours, and takes
+  it back.
+- phlo-api: `/api/v1/queries/saved` keeps a `scope` (`user` or `workspace`) and an `owner` with each
+  query, and says whether you can share.
+- phlo-transform: `[phlo_transform.schedules]` in `phlo.toml` rebuilds SQL models on a
+  schedule, by name or pattern
+- phlo-dbt: `meta: {phlo: {cron: "0 6 * * *"}}` rebuilds a dbt model on a schedule
+- phlo: `schedules.cron` in `phlo.yaml` runs every load, model and export that has no `cron` of its own, each after what it reads. `cron="never"` keeps an asset out (ADR 0159)
+- phlo: a scheduled run also loads the days that were missed, up to `schedules.catch_up_days` back (7), on Dagster, Airflow and DBOS
+- phlo: a table with a schedule counts as late when it was not loaded `schedules.late_after_hours` after its time (2), and raises an alert. `freshness_hours` is no longer needed for that
+- phlo: `schedules.tidy` tidies every table on a schedule, and `schedules.heartbeat` requests a web address every 5 minutes while schedules run, so that an outside service notices when they stop
+- phlo-dbos, phlo-airflow: `phlo backfill`, which only Dagster had
+- phlo-seaweedfs (preview, opt-in): SeaweedFS as the stack's object store, in place of MinIO or RustFS. `weed mini` serves the `lake` bucket over signed S3 with a generated secret; only the S3 port is published. `phlo services start --native` runs the same server as a `weed` process on the host, with no container, its data in `.phlo/seaweedfs` and every port on 127.0.0.1. Uploads that a killed writer left unfinished are cleared after a day
+- phlo-ducklake: a project that enables an in-stack object store (`services.enabled: [seaweedfs]`, `[rustfs]` or `[minio]`) keeps its DuckLake data there with no `DUCKLAKE_*` settings: the bucket, address and keys come from the store. A lake whose files are already on disk is refused with the two ways to settle it, instead of looking for them in the bucket
+- phlo: `phlo services init --secure` turns on the hardened set in one go: internal TLS, query sign-in, and the `phlo.yaml` settings each installed service declares in a new `hardening:` block (MinIO encryption at rest, the Trino query audit log). Settings the project already has are kept. Off by default (#1536).
+- observatory: set when a table counts as late wherever Observatory says whether it is up to date. phlo saves the hours in the project's files, in `descriptions/`, and they count at once in Observatory, `phlo status` and alerts, unless your project requires a review
+- observatory: where a page says that nobody has said what a table or column is, a button lets you say it. The same goes for what happened in an incident, and the owner of an incident, of a dataset and of a job that updates one table. The Columns tab always shows its pencil where a description is missing
+- observatory: add a draft metric to the project from the Metrics page
+- phlo: a file in `descriptions/` can say after how many hours the table is late, as `freshness_hours`. It wins over the code, the settings and incident policies
+- phlo: `phlo assistant use here` sets up Flo with a model on your own computer. It finds the Ollama that you have or runs its own, downloads the model that suits your query engine, makes it read enough at a time, asks it something and only then fills in the settings. `phlo assistant use openai` and `phlo assistant chat openai` (or `anthropic`) do the same with a company's model, and `phlo assistant show` and `off` show it and turn it off
+- phlo-observatory: one guided setup for Flo, from choosing a model to the open chat. Home, search, Settings and Passwords and keys lead to it. You paste a key once and choose from the models that it opens
+- phlo-core-plugins: Ollama as a service, for `phlo assistant use here`
+- phlo: a package can add a `model_server`, and a service can say `dev.not_in_containers_on` to stay a process on a Mac
+- phlo: `phlo share on` also works for a project on a machine from `phlo host add`. It installs Tailscale on
+  that machine, shows a link for adding the machine to your network, and gives its Observatory an address there.
+  The machine stays awake while somebody uses it.
+- phlo: `host.awake` in `phlo.yaml` sets the hours in which the machine of a hosted project stays awake for
+  the people it is shared with.
+- phlo: `phlo deploy --replace-roles` uses the version's files in `access/`, even where the project's own
+  were changed since.
+- phlo: a package's private network can also be installed on such a machine, using `InstallsItself`.
+- phlo: `phlo share on` gives the Observatory of a project without containers a private HTTPS address in
+  your Tailscale network, and signs people in by their Tailscale name. `access/roles.yaml` says what each
+  person may do, and anyone without a role gets no access. `phlo share status` shows who has access and
+  `phlo share off` closes the address. It is off until you turn it on.
+- phlo: packages can add other private networks with `get_private_networks`.
+- phlo-observatory: Observatory's components, theme and app frame can be used in other apps, as the
+  npm package `@phlohouse/ui`. An app sets its own main colour with `--primary`, and links, focus and
+  what is picked follow it. Observatory itself looks and works the same. The package is
+  AGPL-3.0-or-later, like phlo.
+- phlo-kafka: a consumer takes `cron`, `freshness_hours`, `max_runtime_seconds`,
+  `max_retries` and `retry_delay_seconds`
+- phlo-lineage: `phlo lineage export` writes one asset with everything before and after it, and refuses a name that it does not know
+- observatory: show memory and Restart on the Services page for services that run as
+  processes, not only for containers
+- observatory: say "Dropped" in the list of tables beside a table that was dropped
+  in the last 30 days
+- phlo-snowflake: new preview package that makes a Snowflake account the project's query engine through the Snowflake SQL API, with a programmatic access token or key-pair authentication; phlo-transform builds models in it (`phlo[snowflake]`)
+- phlo: let `phlo.yaml` and `phlo.toml` include other files. Commands and
+  Observatory change a setting in the file that has it
+- phlo: read `access_policies` from every file in `access/tables/`
+- phlo-transform: read contracts from every file in `contracts/`
+- phlo-observatory, phlo-api: the Query page and SQL cells in notebooks can change tables, when your role lets you; afterwards the table's checks run, and you can go back to the version before or make the table a model (ADR 0158)
+- phlo, phlo-duckdb, phlo-trino: query engines declare the `sql_write` capability to take changes; DuckDB and Trino do
+- phlo-observatory, phlo-api: SQL for access, such as `CREATE ROLE`, `GRANT SELECT ON SCHEMA gold TO ROLE finance`, `GRANT ROLE finance TO USER carla` and `SHOW GRANTS`, on the Query page and in notebooks
+- phlo: `phlo authz sql` runs the same statements from a terminal
+- phlo-observatory: People and access adds people, makes roles and chooses their tables, and shows the SQL for each
+- phlo: a service definition can say `internal: true`
+- `phlo secrets key` shows this machine's public age key, and makes one if it has none, so that somebody can let the machine read a project's secrets
+- phlo: viewers, analysts, developers and operators start with rules that let them do their work; run `phlo services init --force` in an existing project (ADR 0154)
+- phlo: `phlo storage use r2`, `s3` and `here` move the files of a puddle's or
+  pond's tables to a bucket, or back into the project. They try the bucket and
+  its keys first, and put everything back when a step fails. Observatory's
+  Storage page does the same with **Move the files**
+- phlo: `phlo storage show` says where the files of the tables are
+- phlo-ducklake: a lakehouse on disk moves into the project's own object store with
+  `phlo storage use here`
+- phlo: find columns that look like personal data, by their names and some of
+  their values, and get the SQL that hides each: `SHOW PERSONAL DATA` and
+  `phlo authz personal-data`. Nothing is hidden until someone runs it
+- phlo: say that a column is not personal data with `ALTER TABLE ... ALTER
+  COLUMN ... SET NOT PERSONAL DATA`, or in `not_personal_data` beside the
+  table's rules
+- phlo-api: `GET /api/v1/admin/personal-data` and
+  `POST /api/v1/admin/personal-data/looks`
+- phlo-observatory: the page Personal data, and suggestions on the tab "Who can
+  see it" of each table
+- phlo-superset: works on a puddle and a pond, where it reads tables through phlo's API, with access
+  policies and metrics
+- phlo-api: `POST /api/v1/queries/rows` runs a read-only query and answers with its rows
+- phlo-api: a tool of the stack can sign in with a token that reads tables and nothing else
+- phlo: a service can ask for the role `sql_endpoint`, which the provider for the project's query
+  engine fills
+- phlo-nessie: `phlo branch create NAME --from BRANCH@COMMIT` starts a branch from an earlier commit, so you can read a table as it was. The start of the commit hash is enough.
+- phlo: catalogues that keep their own table history can offer it with the `CatalogTableVersions` capability, and table stores with `TableHistoryStore`.
+- phlo: work out which domain each table is about, such as Shop or Diabetes, from its group, its folder or the tables it is built from (ADR 0222)
+- phlo: add `phlo assets domain` to say which domain assets are in, and show and filter domains in `phlo assets list`
+- phlo-observatory: change a table's domain on its page
+- phlo: a table store offers `phlo tables` by implementing `TableInventory`
+- Observatory's Tools page and `phlo services add` say what you will see once a tool is in, and what to do before it is of use. If that is one command, the page can run it.
+- phlo: `phlo services tools`, `add` and `remove` cover tools that are only a package: Airbyte, Fivetran, Files, Sling, Snowflake, BigQuery, Databricks, OpenTelemetry and the MCP server (ADR 0197)
+- phlo-observatory: the Tools page lists those tools, adds and removes them, and links to the guide for each
+- phlo-transform: `-- @warn` at the top of a test makes the rows that it finds a
+  warning. The run passes, the models after it are built, and the check shows
+  the warning
+- `phlo run` on DBOS prints a check that ran with its asset, failed, and
+  does not block
+- transforms: `phlo migrate stack`, `phlo migrate stacks` and `phlo dbt portability` look up the
+  column types of your tables, and list SQL that means something else on Trino because of them: adding
+  days to a date as `date + 1`, comparing a date or a number with text, rounding halves, and numbers
+  and times written as text.
+- metrics: a day, week, month, quarter or year of a time with a time zone starts at midnight in the
+  project's `timezone`, on DuckDB, Trino and ClickHouse alike. It was midnight UTC, or in the
+  column's own zone on ClickHouse.
+- metrics: a query stops with an explanation when a joined table has several rows with the same key,
+  because rows would be counted more than once.
+- Opt-in sign-in to Trino through the stack's identity provider:
+  `query_auth.identity_provider` in phlo.yaml lets people use the Trino web UI
+  and CLI with OAuth 2.0 and lets tools send the provider's tokens (JWT).
+  Access is granted to the people listed under `identity_provider.people`;
+  service identities and `query_auth.users` keep their passwords. Off by
+  default.
+- phlo: add `phlo try run MODEL`, which builds a changed model and everything downstream on a
+  private copy of the lakehouse and shows the rows and columns that differ from the live tables.
+  `phlo try list`, `inspect` and `discard` manage the tries, which are kept for 7 days
+- phlo: add the `LakeCopyStore`, `RelationColumnsEngine` and `PrivateRunOrchestrator` capabilities,
+  the `phlo/private_run` asset tag, and `private_runs` on `HookRegistration`, so a table store, query
+  engine, orchestrator or transform package can take part in a try without core knowing it
+- phlo-ducklake: make private copies of the lakehouse, with a SQLite or Postgres catalogue. Clean-up keeps
+  the data files an open copy reads
+- phlo: `phlo try` works on a puddle and a pond as `phlo init` creates them: with models in
+  phlo-transform, and with runs on DBOS
+- phlo-dbos: run assets on a private copy of the lakehouse. Such a run leaves no trace in the run history
+  and sends no alerts
+- phlo-transform: build on a private copy of the lakehouse, with a copy of the engine's state
+- phlo: turn an asset off with `phlo assets off dlt_orders`, and on again with `phlo assets on dlt_orders`. `phlo assets list` shows what is off. Schedules, watches, backfills and selections such as `dlt_customers+` leave it out, running it by name is refused, and nobody is told that it is late. Its data stays readable, and what is built from it goes on with the last data. It works the same on DBOS, Dagster and Airflow, and is saved in the project's files, in `descriptions/`
+- observatory: turn a table, a file that is sent out or a whole job off and on, on its page. Jobs and schedules lists what is turned off
+- phlo-api: `POST /api/v1/turned-off` turns assets or a job off and on
+- phlo: bring back a table after a `DROP`, with its rows, whatever dropped it. `phlo storage dropped` lists them and `phlo storage undrop` brings one back
+- phlo-api: `UNDROP TABLE` in the SQL of the Query page and notebooks, and `/api/v1/dropped-tables`
+- observatory: **Bring the table back** under a `DROP`, and a list of dropped tables on the Tables page
+- phlo-mcp: `list_dropped_tables` and `undrop_table`
+- phlo: the `DroppedTableStore` and `CatalogDroppedTables` capabilities, which Iceberg with Nessie, DuckLake and ClickHouse have
+- phlo: alerts tell you when a load has far more or fewer rows than the table
+  usually gets (`load_unusual`). phlo learns the usual size by itself, so there
+  are no limits to set. `alerts.ignore_unusual_loads` leaves tables out
+- phlo: Flo can look into new problems by itself. `phlo upkeep set look-into`
+  or the Upkeep page turns this on. It looks once at each problem, sees no
+  rows and changes nothing
+- phlo: phlo can make an issue in GitHub or Jira about a problem that nobody
+  took, and close that issue when the problem is over. Turn this on with
+  `phlo upkeep set make-issues` and `phlo upkeep set close-issues`
+- phlo-observatory: the Upkeep page shows what phlo does about problems, and
+  turns it on and off
+- phlo-github, phlo-jira: phlo can close an issue and say why
+- phlo: `phlo storage tidy --all` tidies every table
+- phlo: a new alert, `upkeep_failed`, is sent when tidying tables or deleting
+  old data did not work
+- phlo-observatory: the Upkeep page now also shows tidying and deleting old
+  data
+- phlo: a timetable for phlo's own jobs, apart from your runs. `phlo upkeep`
+  lists them, changes their times and runs one now
+- phlo: phlo looks for a newer version of itself once a day while its helper
+  runs, and says so. It installs nothing. `upkeep: {updates: never}` turns it off, and
+  `phlo upgrade check` checks right away
+- phlo-observatory: an Upkeep page under Lakehouse shows when each of phlo's
+  own jobs runs and how the last run went. You can run a job now or turn it
+  off there. Home and the menu say when there is a newer phlo or a job did not
+  work
+- phlo-api: `GET /api/v1/upkeep` returns the same information
+- cli: after `uv tool install "phlo[puddle]"`, `phlo` in a project runs the project's own phlo,
+  and installs the project's packages first if they are missing. You no longer need `uv run` or an
+  activated `.venv`
+- phlo-dagster: with WAP enabled, `phlo run --select` and the new `phlo backfill --select` launch a whole asset selection (groups, tags, `+asset`, lists) as one Dagster run on one `pipeline-run-*` branch, published as one commit. The selection is resolved against the launching Dagster endpoint before the branch is created and sealed in the launch manifest; workers and promotion refuse a run whose assets differ.
+- Nightly WAP matrix (`.github/workflows/wap-matrix.yml`, `scripts/benchmarks/wap_matrix.py`): every Write-Audit-Publish path (manual, mixed dlt/dbt/seed/export selections, incremental dbt, failing checks, retries, approval, overlapping runs, cron, watch, backfill) on a fresh lakehouse, on Dagster, Airflow and Dagster with TLS.
+- phlo-dagster: `phlo run --wait [--timeout SECONDS]` under WAP returns only once the run is published, blocked or failed, exits zero only when it was published, and reports the publication commit hash (or the failure reason code, such as `asset_checks_failed` or `approval_required`) in its output and `--json`. `phlo backfill --timeout` bounds each partition's wait.
+- `phlo wap discard RUN_ID` deletes an ended, unpublished WAP run's staging branch and query catalogue on the promotion sensor's next tick, instead of waiting for retention.
+- phlo-dagster: `cron` and `watch` keep running with WAP enabled. Each cron (per partitioning) becomes a `phlo_wap_cron_<hash>` schedule and each watch sensor launches through WAP: the trigger prepares and submits the WAP launch itself, runs the assets as one WAP run and records `schedule:<name>` or `sensor:<name>` as the publication's author. A retried tick or repeated change never launches twice.
+- Added Hypothesis `RuleBasedStateMachine` suite for the durable WAP launch and promotion report lifecycle (`tests/operations/test_wap_lifecycle_machine.py`).
+- Added `phlo.backup.prune.plan` to `[tool.mutmut]` and `.github/workflows/mutation.yml` with 89/89 (100%) mutants killed and zero exceptions.
+- phlo: `connections:` in `phlo.yaml` names warehouses and other outside databases once, with credentials from project secrets; `phlo connections list` checks them and `phlo connections test` connects (ADR 0134)
+- phlo-snowflake: Snowflake as a `connections:` type, signed in with a programmatic access token, a key pair or a password
+- phlo-bigquery: new package; BigQuery as a `connections:` type, signed in with a service account key or, when asked, the environment's Google credentials
+- phlo-databricks: new package; a Databricks SQL warehouse as a `connections:` type, signed in with a personal access token or a service principal
+- phlo-sling: `source_conn`, `target_conn` and `phlo sling run` take a `connections:` name; `connection://<name>/<schema>` export destinations load outputs into warehouse tables
+- phlo-testing: warehouse emulators (fakesnow, goccy's BigQuery emulator, a DuckDB-backed Databricks SQL warehouse) served under the vendors' host names, and a shared live round trip
+- phlo-observatory: the Upgrades page shows what is new in phlo before an upgrade: its release notes since the installed version, for the tools that the project has
+- phlo: `phlo upgrade plan` shows the same release notes, and works in a project without containers, where it lists the newer packages
+- phlo: `phlo upgrade packages` takes the token of a plan, and then installs exactly the packages that the plan showed
+- phlo-observatory, phlo-api: work in one of your roles with `USE ROLE sales` on the Query page and in notebooks, or with the role pickers of Observatory and of each notebook; the API takes the role as the `X-Phlo-Role` header
+- phlo-api: `POST /api/v1/workbooks/{name}/leave-out` loads without the workbooks that do not fit. They wait in `inbox/left-out` until a corrected one is added, or the layout is changed so that they fit.
+- phlo-observatory: when some Excel workbooks do not fit, their page offers to load the ones that do, and keeps showing which are not in the tables.
+
+#### Changed
+- phlo-observatory: the page of a change lists its models and what each one does, shows what goes live before it does, and afterwards the time of each step and what is worth doing next
+- phlo-pandera: `accepted_values` lets empty values pass, like dbt's test and
+  the other rules; `not_null` is the rule for those. `accepted_values_check`
+  has no `include_nulls` any more
+- phlo-duckdb: refuses table allow-lists, since DuckDB has no users to limit
+- docs: seven decision records whose reason was never written down now explain why the choice makes sense, and say that this was worked out later. They cover Dagster, dlt, Pandera, Marquez and DataHub, write-audit-publish being off by default, the AGPL and Docker Compose
+- docs: 17 older decision records say what has changed since they were written
+- phlo: a rejected query names the kind of error the engine gave
+- phlo-api: in the steps of `/api/v1/action-requests`, `secrets` is now a list of fields, each with a name, a label, a kind, whether it is required and help. It was a list of names, and `optional` is gone
+- phlo-airbyte: phlo no longer runs Airbyte. Airbyte runs only on Kubernetes, so
+  the Airbyte containers `phlo services add airbyte` added never ran a sync (ADR
+  0129). Connections now sync in an Airbyte you run with `abctl` (or Helm) or in
+  Airbyte Cloud, through Airbyte's public API: set `AIRBYTE_API_URL` and the
+  `AIRBYTE_CLIENT_ID` / `AIRBYTE_CLIENT_SECRET` project secrets (see
+  docs/guides/sync-airbyte-connections.md). Projects that enabled the old
+  services: `phlo services stop`, then `phlo services remove airbyte`.
+- phlo: a service.yaml can name the `orchestrator` it belongs to; such a service is a default only while that orchestrator is active, so installing a second orchestrator's package adds none of its services to the stack.
+- phlo: a service declares `host_identity` in its service.yaml to run as the host user; core no longer names Dagster's services for that, for restarts after `phlo services add`, or for the dbt compile hook.
+- phlo: run rules shared by orchestrators (isolated-write checks, approval refusal, retry classification, run groups, partition keys, pipeline loading) moved from phlo-dagster into `phlo.orchestrators`.
+- phlo-api: FastAPI 0.142 or later (Airflow 3.4 needs it); the route table reads lazily included routers.
+- phlo: WAP launch, verification, promotion and cleanup moved from phlo-dagster to `phlo.orchestrators.wap`; orchestrators supply a `WapRunStore`.
+- phlo: the WAP evidence profile requires the terminal evidence of the orchestrator that ran the batch (`dagster.terminal` or `airflow.terminal`), not always Dagster's.
+- phlo: `phlo governance check` prints how many tables it checked, says when no pipeline declares anything, and reports `tables_checked` in `--json`
+- phlo: the providers for OpenAI, Anthropic and your own server come with phlo itself, so
+  `phlo settings` has the `assistant` settings also without phlo-api
+- phlo-api: `POST /api/v1/assistant/asks/{ask_id}/offers/{number}/dismiss` takes the place of
+  `.../undo`. A file that the chat changed is put back with the undo of its request.
+- phlo-api: `POST /api/v1/action-requests` takes `check: true` to look at a request without keeping it.
+- phlo: a transformation provider's `plan_descriptions` now gets the descriptions for all tables at once. It returns the files to write, and the descriptions that it has no place for
+- observatory: Flo knows every action and command of phlo from the start, so it no longer searches for what phlo can do. It reads what each one takes, and how phlo's Python such as `phlo.ingest.dlt` works, from the phlo that is installed. It never asks the web about phlo
+- phlo: a role such as `analyst` becomes the Postgres role `phlo_analyst`, which `phlo authz sync` creates without a sign-in
+- phlo: a restore unpacks the project's files beside the current ones and swaps them in when all are there, so it needs free space for both
+- phlo: `phlo backup create --target` refuses a folder that is itself part of the backup
+- phlo: `phlo backup schedule enable` refuses when scheduled runs could not open the secrets or the bucket without variables that only your shell has
+- phlo-observatory: windows for upgrades, services, tools, backups and table updates close once the work has begun
+- phlo-dagster: `phlo dev` keeps the run journal, so `phlo logs` shows its runs
+- Observatory: graphs that phlo picks for Home show all values of a dimension of numbers, such as
+  the hours of a day, in their own order, and split up a metric that adds up in place of an average
+- phlo-api: `/api/v1/home/graphs` replaces `/api/v1/semantic/by-day`
+- development: CI test jobs reuse compiled Python packages from `main` instead of
+  compiling them in every test worker
+- development: `make check-quick` also checks the Observatory frontend when it changed
+- packages write YAML with the same emitter as core, so `phlo minio migrate-image`
+  no longer reformats the generated Compose file
+- ci: an image scan that loses its connection to the registry is tried again, up to
+  three times, instead of failing the whole run
+- ci: every pull request checks that each package declares what it imports. The
+  merge queue no longer repeats the package tests, which ran with every package
+  installed and so could not notice; the nightly run still tests each package alone
+- ci: `make check-quick` checks the example lock files when a requirement changes
+- ci: the Go tests of the monitor screen run on every pull request that builds it
+- ci: cache `docs-site/.next/cache` (written on `main`, restored on PRs), validate `changes/*.md` release notes in `quality / source and file contracts` without triggering a full docs site build, and pull the pinned `phlo-minio` image on PRs unless `packages/phlo-minio/` or `.github/actions/build-minio-image/` changed
+- tests: speed up `packages/phlo-pandera/tests/test_cli_schema_generate_behaviour.py` and `packages/phlo-dbt/tests/test_asset_full_refresh.py`, and add Hypothesis property-based tests for schema codegen, grouped dbt full-refresh DAG scheduling, and CI shard balancing
+- ci: cut PR validation from 22 jobs to 5–8 jobs (10 on full/merge-queue runs) to avoid 20-runner Free-tier starvation by folding commit identity and dependency risk into `pr / changed lanes`, running targeted non-coverage unit tests on PRs, collapsing integration into two parallel jobs, scoping `docs.yml` cancellation to `build`, and configuring merge-queue batching (up to 5 PRs per run)
+- ci: move workspace line/branch coverage floors (`coverage.yml`) and installed-provider Docker verification (`provider-artifacts.yml`) to post-merge (`optional-checks.yml`) and nightly runs
+- tests: speed up `packages/phlo-dbos/tests/test_cli.py`, `packages/phlo-dbt/tests/test_seeds.py`, and `tests/operations/test_grouped_dbt.py`, and close the local run journal drain in `phlo.telemetry.reset_for_tests`
+- ci: a push that replaces a running one starts its checks about two minutes sooner
+- ci: the docs check on a pull request no longer uploads the built site, which took about a minute
+- ci: the live-stack checks of a pull request run in rounds, so that the next pull request doesn't wait for runners
+- ci: image build caches are written on `main` only, so a pull request no longer
+  spends minutes uploading a cache that no other branch can read
+- ci: the release rehearsal tries an image pull up to three times and prints why
+  it failed
+- ci: each workspace test job loads only its own test files instead of all of them
+- ci: optional live-stack lanes start after a pull request's required checks have
+  finished, so they no longer take runners from them
+- ci: the merge queue does not repeat package tests that the pull request passed
+  on the identical code
+- ci: a change to a local action that no release uses no longer starts the release
+  rehearsal
+- ci: the storage contracts run two at a time, and the installed-package checks use
+  the MinIO image the job already built when their build files are identical
+- cli: commands read YAML and the list of installed packages much faster, so
+  `phlo services init` and `phlo services upgrade` take about half the time
+- dagster: starting a step no longer scans every live object with a function call,
+  which took about 0.3 seconds per step
+- ci: the live-stack lanes no longer compress the images they build and run
+- ci: a release rehearsal on a pull request builds three images at a time, which
+  leaves runners for the checks a merge waits for
+- ci: `make check-quick` finds skips and suppressions without a reason, and installs
+  the Observatory's npm packages when they are missing
+- development: optional checks start only when no pull request or merge queue
+  entry is waiting for its required checks
+- ingestion: `phlo` commands no longer load dlt in projects that don't use it
+- cli: commands write YAML with a faster emitter; long quoted strings in generated
+  files may wrap at different columns
+- ci: run the Python and integration jobs of pull requests on GitHub's faster ARM runners
+- development: the installed-package checks build images with Docker's own builder,
+  which saves over a minute of copying them
+- ci: the installed provider job no longer compresses the images it builds, since
+  they never leave the runner
+- ci: only one of the two installed provider jobs compiles MinIO next to its own
+  images; the other uses the shared build cache
+- development: the slow live-stack checks and the release build run on `main` after
+  a merge, one run at a time, and a red run opens an issue that names the merges;
+  the label `slow-checks` runs them on a pull request
+- phlo: commands that delete something you can't get back now say what goes and ask first, and take `--yes` to skip the question: `phlo secrets unset`, `phlo secrets recipients remove`, `phlo branch delete`, `phlo services remove` and `phlo wap discard`. Without a terminal, in CI or with `--json` they exit 2 unless `--yes` is passed
+- phlo: `phlo branch delete --force` is replaced by `--yes`; `--force` never changed anything
+- phlo: `phlo services remove` names the dependent services it also removes before it removes them
+- phlo: errors that point to a fix now end with a `Run:` line, and `--json` callers get the same command in `next_steps`
+- phlo: `phlo backfill` reports a missing asset or date range, a bad date or `--parallel 0` as a usage error (exit 2), and no longer prints "Error: Error:"
+- phlo: `--no-color` and `--non-interactive` work after any command (`phlo services list --no-color`), not only right after `phlo`. Root help lists them under Global Options; every other help page points there
+- phlo: `--no-color` (and the `NO_COLOR` environment variable) now turn off colour in phlo's own output too, not only in Rich tables
+- phlo: `phlo services stop --volumes` now shows what it deletes and asks first; scripts pass `--yes`. With `--service` it is refused, because Compose only deletes volumes for the whole project (use `phlo services reset --service`); with `--profile` it says that the default services and all of the project's volumes go too
+- phlo: a run without a terminal, with `--non-interactive` or `--json`, or in CI (`CI` set) never prompts; a missing value or confirmation fails with exit code 2 and names the option to pass (`secrets set`, `secrets rotate` with or without `--json`, `authz identity assign`, `services reset`, `migrate schema apply`, `pipeline create`)
+- phlo: cancelling (Ctrl+C, or No at a confirmation, including `services reset` and `migrate schema apply`) prints `Cancelled.` and exits 130 instead of `Aborted!` and 1
+- phlo: a command group run without a subcommand, including with only options such as `phlo --json services`, shows its help and exits 0, like `phlo services` always did
+- phlo: with `--json`, a failed command now writes nothing to stdout and its error document as one line on stderr, so stdout only ever holds a successful answer. Results that carry data alongside a failure (doctor, preflight, bulk checks) stay on stdout
+- phlo: `--format json` is gone from `branch list|diff`, `tables list|history`, `schema list|diff`, `migrate run|status`, `migrate schema diff|plan|history`, `sling discover`, `duckdb query`, `config inspect` and `operations maintenance`; use `--json`. `operations maintenance apply --plan` accepts the saved result of `plan --json`
+- phlo: CLI commands now use one name per concept, with no aliases for the old names: `phlo catalog tables|describe|history` is `phlo tables list|inspect|history`, and `phlo catalogue` (the phlo-catalog data catalogue) is `phlo catalog`
+- phlo: `phlo schema-migrate` is `phlo migrate schema`, beside the other migrations
+- phlo: commands that show one item's details use `inspect`: `phlo config inspect`, `phlo products inspect`, `phlo schema inspect`, `phlo lineage inspect` and `phlo plugin inspect` (were `show` or `info`)
+- phlo: `phlo wap pending` is `phlo wap list`, and `phlo sling conns` is `phlo sling connections`
+- phlo: `phlo validate-schema` is now `phlo schema validate`, which loads the schema and checks its fields; turn checks off with `--no-check-constraints` or `--no-check-descriptions` (those flags did nothing before)
+- phlo: `phlo validate-workflow` is gone; `phlo pipeline check` checks the same things and now also accepts a folder
+- phlo-clickhouse: new tables keep decimals as `Decimal` and dates as `Date32`. In an older table, dates stay `Date`; a decimal column is `String` there, and the load says which `ALTER TABLE` changes it
+- phlo: what phlo does for itself (finding services and plugins, reading settings, each part of a load) is logged at debug, so ClickStack and other log stores show what runs did and what went wrong
+- phlo: a sign-in is logged once, and not for every request. Refused requests are still logged each time
+- phlo-otel: the text of a log line has the line's own fields in it, such as the table and the error
+- phlo-otel: the `lineage.edges` span is gone, since it was a moment without a length. The lineage metrics stay
+- phlo-api: one span for each request, without three more for its parts
+- ci: Expanded the nightly `leak-check` job and `make test-leaks` to run the full non-integration suite with `-n 4 --dist loadfile`, enforcing `scripts/check_slow_tests.py --max-seconds 20` nightly and adding non-failing `--warn` annotations to PR unit shards.
+- tests: Added SQLite round-trip Hypothesis tests and exact error-message checks for `phlo.helpers.sql.quote_identifier`, and wired `phlo.helpers.sql.quote_identifier` into weekly mutation testing.
+- ci: Added a nightly `trino-integration` job that runs `TestTrinoIntegrationReal` against a pinned Trino container with `-p scripts.ci_required`.
+- tests: Restored full 144 half-hour schedule evaluation coverage in `packages/phlo-dagster/tests/test_adapter_assets.py` for `test_a_schedule_runs_whatever_the_asset_reads`.
+- phlo-nessie, phlo-trino, phlo-dagster, phlo-polaris, phlo-airbyte, phlo-iceberg, phlo-delta: object store location, region and addressing come from the `object_store` role instead of MinIO's fixed `s3://lake`, `us-east-1` and path-style values
+- phlo-nessie: `phlo branch list` lists branches only. `--all` adds the tags, which were always
+  listed, as branches.
+- phlo: a tool that cannot connect says what it needs and what would make it possible, instead of only that the stack has no Trino
+- phlo-ducklake: the connection details warn that roles, hidden columns and row rules do not apply to tools that open the lakehouse's files
+- phlo-api: `GET /api/v1/connect` has `advice` for each tool that cannot connect
+- phlo, phlo-pandera: the contract refresh before each `phlo run` discovers the project's native quality schemas once per refresh, not once per table, and the discovery no longer walks a dbt project's `target`, `logs` and `dbt_packages` folders. In a medium lakehouse a 50-model dbt group run went from 21.6 to 19.5 seconds.
+- phlo: phlo names the Python versions it supports (`>=3.12,<3.15`), so `uvx` picks one of them for a phlo from GitHub when the machine's own Python is newer
+- Converted `phlo_testing` and `phlo_testing.fixtures` to lazy imports (`1.25 s` → `0.21 s` import time per pytest worker).
+- Cut pytest collection overhead across tooling, runtime, and live test modules (full-suite collection reduced from `12.85 s` to `~8.6 s` locally).
+- Cached per-request source asset authorization and detail lookups in `GET /api/v1/metric-models` so listing large metric collections resolves each unique source asset once instead of once per metric.
+- Consolidated overlapping Dagster repository checks in `test_asset_check_inventory.py` into a single `WorkspaceProcessContext` (`12.64 s` → `3.25 s`).
+- Cached per-request dataset projection lookups in `GET /api/v1/data-products` so listing large product collections resolves each unique member dataset once instead of once per product.
+- Cut slow-tail bottlenecks across tooling, Trino, DuckLake, Dagster, and API tests (~180 s of summed test time saved without weakening assertions).
+- phlo-dagster: the generated `dagster.yaml` uses `phlo_dagster.pooled_storage.PooledPostgresStorage`, Dagster's Postgres storage with the same configuration whose event log keeps one connection per process instead of opening a new connection for every event a run writes. A 50-model dbt run writes about 150 events; in a medium lakehouse the dbt group fell from 22 s to 19 s and 25 small ingestion assets from 48 s to 45 s. Run and schedule storage still connect per query, so many concurrent runs stay within Postgres's connection limit
+- `phlo services start` starts Dagster's code server and webserver while Nessie and Trino start, instead of after both are healthy. Loading definitions and serving the UI touch neither; the Dagster daemon, which runs schedules, sensors and queued runs, still waits for them, and `phlo services start` still waits for every service before it reports success. In a medium lakehouse (25 dlt assets, 50 dbt models) the Dagster UI was healthy at 36 s instead of 47 s, and the whole start finished in about 71 s instead of 78 s.
+- phlo-dagster: on Linux, a run's step worker processes now fork from a server that has already imported Dagster, dlt, pyiceberg, pandas and pyarrow, instead of starting a new Python each time, and a run with a single step (one asset, or one dbt group of many models) runs it in the run's own process. In a medium lakehouse (25 small ingestion assets, 50 dbt models) materializing the 25 assets fell from 72 s to 44 s and the dbt group from 27 s to 19 s. A `start_method` in a run's executor config and `PHLO_FORCE_MULTIPROCESS_EXECUTOR` keep Dagster's own behaviour
+- phlo: a new puddle or pond no longer installs dbt, because it does not use it. You still get dbt when you create the project with
+  `--transform dbt` or from a dbt template. If you have a puddle or
+  pond that already uses dbt, add the `dbt` extra, as in `phlo[puddle,dbos,dbt]`, before you run `uv sync`
+- phlo-dbt: the start hook no longer waits 5 seconds first, runs `dbt deps` only when the project declares packages, and no longer restarts the Dagster webserver and daemon (Dagster's code server holds the definitions, so the restart only delayed start).
+- phlo-iceberg: a `Decimal` field becomes a real decimal column, `decimal(38, 9)` or the precision and scale that the field sets. It used to become a floating-point column, which rounds amounts. A table created before keeps its column, and a load says that the types differ: load into a new table, or declare the field as `float`.
+- phlo-delta: a merge with an empty merge key is refused. Before, such rows were added again by
+  every load
+- phlo-delta: retention on a text column refuses text that does not start with a date such as
+  `2026-12-01`. Before, it could delete recent rows
+- phlo-dagster: in dev mode the Dagster containers install their local extra packages (`PHLO_DEV_EXTRA_PACKAGES`) in one `uv pip install` instead of one per package, falling back to one at a time if the batch fails. With the default 14 packages this cuts each container's install from about 17 s to 5 s; `phlo services start` on a dev stack fell from 121 s to 109 s
+- phlo-dagster: dev mode no longer rebuilds a local package that is already installed editable from the same folder and whose `pyproject.toml` has not changed (uv rebuilds every requested editable package, about a second each). A declared local package installed by that step is not installed a second time.
+- phlo: `phlo compliance export-evidence` puts the project's audit log, its signed approvals and a
+  description of the system in the file. Without extra options the file was empty.
+- phlo: `PHLO_AUTH_STATIC_ENABLED`, `PHLO_AUTH_PROXY_ENABLED`, `PHLO_AUTH_SERVICE_ENABLED`,
+  `PHLO_AUTH_JWT_ENABLED` and `PHLO_DEV_MODE` take true or false, and another word is refused.
+- docs: the course says what `shop.py` is before you need it, shows what it prints, and says that a new day has orders only when you run it. The server chapter runs it every day.
+- Documentation: 28 concept pages have an example with real rows from the online shop of the Learn course, there is one glossary, and overlapping guides are merged. "Deliver exports" is part of "Export and send files", the error codes and their fixes are on one page, and the example projects are listed in "Choose your stack".
+- phlo: the CLI reference shows each command's help, usage line and option descriptions
+- phlo: links to the documentation point at phlohouse.com/docs
+- phlo-mcp: `get_service_status` takes `env` and reports each service's health in that environment
+- docs: the guides, the concepts pages and the Learn series are rewritten in plain language for a reader who is new to data work. Details for operators moved to reference pages: security, API workers, upgrades and write-audit-publish.
+- docs: the reference pages are rewritten in plain words, sorted by subject, and have a front page. New pages cover load options, access policies, Trino limits and how to change generated files. The Python API page has 14 options that were missing, and the configuration page has every key of `phlo.yaml`.
+- docs: the pages about templates, capabilities and Observatory extensions are now part of the project files and plugin API pages.
+- api: every endpoint has a description that says what it does, also in the OpenAPI schema.
+- docs: the description of about 230 settings says in plain words what the setting does.
+- The documentation has a page that says where to start, and a front page for the how-to guides, sorted by what you want to do
+- The guides for quality checks, dbt, schema changes, tests and APIs work in any project. Before, they needed the project of the first tutorial
+- phlo-duckdb: a query on the Query page, in a notebook or from an agent starts sooner. The next two
+  DuckDBs wait with their extensions loaded and nothing attached, and each still serves one statement
+- phlo-duckdb, phlo-ducklake: the API answers others while DuckDB loads its extensions
+- phlo-ducklake: a load with an empty merge key is refused. Before, such rows were added again by
+  every load
+- phlo-ducklake: retention on a text column refuses text that does not start with a date such as
+  `2026-12-01`. Before, it could delete recent rows
+- phlo-ducklake: warn when `partition_spec` differs from how the table is partitioned
+- phlo-duckdb, phlo-ducklake: leave DuckDB's downloaded extensions out of
+  backups, which makes each backup of a new puddle about 39 MB smaller
+- phlo-ducklake: load many tables about twice as fast. Each operation on the lakehouse
+  loaded DuckDB's extensions again; they now stay loaded between operations, while
+  the lakehouse itself is still closed after each one
+- phlo-duckdb: answer read-only queries, table previews and quality checks about
+  150 ms sooner each, by keeping DuckDB's extensions loaded between them
+- Dagster's event log no longer opens a second database connection for every materialization to check that its asset event tags table exists. The pooled event log storage remembers a table once it has found it, and forgets them all when the schema is upgraded. Storing the events of a 50-model dbt group went from 2.1 s to 1.35 s.
+- phlo-dagster: `--select "+model"` and `"model+"` now take every asset upstream or downstream, as documented, instead of one layer; `++model` still means two layers
+- phlo: `phlo services restart` returns once the restarted services are ready, and a full restart includes the optional services the project enabled
+- phlo-dagster: `phlo run --wait` on a run held for approval says that it waits for approval and gives the approve command, instead of reporting a failure
+- phlo-delta, phlo-clickhouse, phlo-ducklake: a `Decimal` field becomes a real decimal
+  column, `decimal(38, 9)` or the precision and scale that the field sets, as in Iceberg. It
+  used to become a floating-point column, which rounds amounts. A table created before keeps
+  its column: load into a new table, or declare the field as `float`
+- phlo-stencil: now uses stencilpy 0.13. Its layouts can leave a column out (`C: null`). They can also say whether a table has headings (`header: true`).
+- phlo-stencil: bring the pages for Excel workbooks and the **Excel** tab on **Sources**. They have
+  the same addresses as before, and are there only when phlo-stencil is installed.
+- `phlo init` run from a phlo that was installed from a git repository writes that repository into the project's `pyproject.toml`, so the project gets the same phlo without another command
+- phlo: a database table that an export fills is called `<export>` when the output has the export's name, in place of `<export>_<output>`
+- phlo-api: the Observatory action-availability page looks up the installed upload source once per request instead of once per CSV action (each lookup rediscovered every capability provider), about 2x faster on its own
+- phlo-catalog-plugin: the catalogue hook ignores events it never turns into catalogue events (log records among them) before it resolves its client, so API requests and runs stop building settings for every log line
+- phlo: Backups compress a project's files on all processor cores, which was most of the time a backup took without containers
+- phlo: An upgrade stops the services once, before its backup, and starts them once, when it is done. Before, they also ran for a moment after the backup, and what a schedule loaded then was not in it
+- phlo-transform: Backups leave out phlo's own transform program, which phlo downloads again when it is missing
+- phlo: the first log event or hook event in a process now loads only hook plugins (`phlo.plugins.hooks`) instead of every installed plugin family, which cost about 1.8 s per process; CLI commands with `PHLO_LOG_EXPORT_LEVEL=INFO` drop from about 2.5 s to 0.5 s. Hook providers in other plugin families still receive events once their family is loaded
+- ci: compile MinIO again only when its Dockerfile changes, and build the Observatory image without
+  npm's audit
+- development: run `Makefile` checks directly from `.venv/bin` and `node_modules/.bin` with `uv`/`npm` fallbacks, after one `uv sync --locked` that updates `.venv` and refuses an out-of-date `uv.lock`, parallelize `check-example-locks`, enable ESLint `--cache`, Prettier `--cache`, and TypeScript `incremental: true`, and upgrade `scripts/run-parallel` with CPU-scaled concurrency, event-driven PTY I/O, and per-task timings
+- development: prune `node_modules` from `os.walk` scans in `validate_support_manifest.py`, `check_import_cycles.py`, `check_version_drift.py`, `generate_reference_docs.py`, `test_phlo_env_reads.py`, and `test_service_file_package_data.py`, and add local mtime+size caches (disabled on CI and with `--no-cache`) plus parallel builders where safe
+- tests: make `conftest.py` startup and SQLite connection tracking lazy, session-scope static env and DNS fixtures, schedule slow files first under xdist, add `--jobs` parallelism to `check_changed.py`, parallelize `test_package_extra_artifacts.py`, reuse session-scoped DuckDB fixture templates, and switch Observatory Vitest to `pool: 'threads'`
+- phlo-api: Observatory opens pages and follows clicks faster in a project that has containers.
+  phlo asks Docker's engine about all of them at once, where it started the `docker` program again
+  for each container
+- phlo-ducklake: reading a table's history takes the same few queries however often the table
+  changed, and the rows of a version are counted once
+- phlo-api: permissions, settings and routes are worked out once for a request, not for each
+  thing that it checks
+- phlo-observatory: Settings no longer reads the frame around the page twice, and Query asks for
+  its tables while it checks that queries can run
+- ci: start the Docker services and npm's install beside the Python install, keep the installs that
+  uv has to build between jobs, skip npm's own audit, and split the unit tests over four jobs
+- phlo: every service with a healthcheck is probed every second while it starts (`start_interval`), so services that wait on it start as soon as it is ready instead of up to 30 s later; `phlo services start` on a default stack goes from about 70 s to about 53 s
+- phlo: settings read the process environment and `.phlo` dotenv files once per change instead of on every construction, so API requests, definitions loads and CLI commands stop re-parsing unchanged inputs (Observatory API requests 2-4.5x faster); values still follow any environment or file change at once
+- ci: Renovate opens a pull request for a vulnerable dependency once a fix
+  exists, and the weekly image rescan covers only the MinIO image
+- phlo: `phlo services init` chooses the phlo API's provider extras from phlo-api's published extras and what the project selects, installs and runs, instead of lists in the CLI. `PHLO_API_EXTRAS` is now always written for stacks with the API (ADR 0122).
+- phlo-api: development containers map extras to workspace packages from phlo-api's own optional dependencies instead of a hand-kept list.
+- phlo-api: promoting a notebook cell uses the project's transformation provider (`TransformationProviderPlugin.get_model_promotion`). phlo-api gains a `dbt` extra, so that the image has the provider.
+- phlo-pandera: the default partition date, the rolling-window start and the generated pipeline name use UTC instead of the host's local time.
+- phlo-api: request and kernel log timestamps use UTC.
+- phlo-loki: log timestamps are still naive local-time strings, now derived from a timezone-aware instant.
+- phlo: `phlo.references.quote_identifier` delegates to `phlo.helpers.sql.quote_identifier` and keeps its `quote_char` keyword.
+- Hardened Hypothesis property suites with independent oracles: DuckDB round-trip oracle for `literal`, `sqlglot` parser oracle for `validate_read_only_sql`, brute-force minute-scan and DST transition checks for `phlo.backup.cron`, full write/read round-trip for `phlo.config.dotenv`, and wider secret formats including nested JSON for `redact_sensitive_text`.
+- phlo-postgrest: `phlo postgrest generate-views` makes the roles `anon`, `analyst` and `admin` that its views are for
+- phlo-duckdb, phlo-trino: on the Query page, in notebooks and in previews, `access_policies` hide data only from the people that they name, and no longer from everyone
+- phlo-api: people from whom nothing is hidden can change a table with `access_policies`
+- phlo-observatory: **Who can see it** says what is hidden from whom, and from you
+- `phlo run`, `phlo backfill` and `phlo logs` no longer import Dagster on the host. The `phlo_dagster` package now loads its public names on first use, and the default partition key is worked out without building Dagster's partition definition. A `phlo run` spends about 0.7 s less before it reaches the container (2.1 s to 1.45 s on a 4 vCPU machine).
+- phlo-iceberg: a merge refuses rows whose key is null, and names the column and the number of rows. A UUID column can't be a merge key and is refused by name.
+- phlo-iceberg: a log warning says when a table keeps a partitioning other than the one its asset now asks for.
+- phlo: packages extend service images through one generic contract. Images that accept additions declare `build.extension_point` (Dagster and the phlo API offer `phlo-runtime`) and mark where contributed build stages and runtime steps go; packages register an `ImageBuildContribution` under the `phlo.image_builds` entry point, used only when the project needs it. An extended image is built locally; a contributor that fails stops `phlo services init` (ADR 0121).
+- phlo-transform: the engine build stage, `PHLO_TRANSFORM_*` build arguments and approved-binary option now come from the phlo-transform package, so lakehouses that do not use it no longer get them in their Dagster and API Dockerfiles or Compose file. The approved prebuilt engine now also reaches the Dagster image.
+- phlo-api: the image no longer keeps a list of package extras in its Dockerfile; after installing, the build log names any `PHLO_API_EXTRAS` entry the installed phlo-api does not publish (until now these were dropped silently).
+- ci: Nightly fails when the median time of a pull request job is above its limit in
+  `.github/job-time-limits.json`
+- phlo: jobs that phlo makes are called after what they build and when, such as "orders and payments, every day at 06:00". "Ad-hoc materialization" is now "Selected tables"
+- observatory: Flo knows the settings in `phlo.yaml` as well as every action and command, so it says yes or no when someone asks whether phlo can do something
+- observatory: the list of jobs is found by name as well as by id
+- phlo: convert 35 workspace package `__init__.py` roots to PEP 562 lazy `__getattr__` exports matching `phlo_dagster` so importing a submodule does not eagerly load heavy provider dependencies
+- phlo: lazily import provider resource/migrator classes in `phlo_delta`, `phlo_iceberg`, `phlo_duckdb`, and `phlo_ducklake` plugins
+- phlo: replace generic `copy.deepcopy` in `phlo.plugins._service_yaml` with a YAML-safe recursive clone
+- phlo-dbt: a source called `dagster_assets` or `raw_...` is no longer assumed to be written by a dlt load. The load that declares the table is used.
+- phlo-dlt: the incremental cursor of a dlt source is kept in the project under `.phlo/state/dlt/`, so it survives a new container or a move to another stack. The first run after upgrading reads an incremental source from its start, so an append table gets those rows again
+- phlo: `phlo migrate tables` says that views are not copied, and the guide lists what moves to another stack, what stays behind, and how to move back
+- phlo: structured log events below the configured level are dropped before redaction, timestamps and context merging run on them; most debug and info events in a process never pass the level, so API requests and CLI commands stop paying for them
+- phlo-api: count the runs of a backfill as one in `/api/v1/run-activity` and list them as one in `/api/v1/run-activity/runs`
+- phlo: `phlo backfill --resume` goes on with the same load in Observatory
+- phlo-airflow: name a run `<dag>~<run>` in the journal, alerts, `_phlo_run_id` and `phlo run`, as Observatory does
+- phlo: `compare_columns` of a catalogue's branches returns a `TableDifference`, which also says whether both branches have the same rows
+- phlo-mcp: `get_run_logs` and `render_run_trace_tree` need `env` and read the run's own log, so they work without a log store. `get_run_logs` returns numbered lines in `items`, takes `problems`, `info` or `debug` as `level`, and pages with `after` and `before` instead of `cursor`
+- phlo-mcp: `list_partitions` returns the API's answer in `payload`, as the other tools do
+- phlo: `phlo metrics` reads the project's run journal, so it works on every orchestrator with no service running. The JSON and exported fields are renamed to match (`runs_ok`, `rows_written`, `p95_duration_seconds` and so on); a number nothing recorded is `null`, never zero
+- phlo: `phlo metrics export --format prometheus` exports the run summary along with the maintenance metrics
+- phlo: the SQL portability check separates SQL that another engine reads differently from SQL that depends on the types of its columns, and points out divisions that lose their fraction on the other engine
+- Extended weekly mutation testing to cover `phlo.config.dotenv` (`value_of`, `text_of`) and `phlo.helpers.sql` (`validate_read_only_sql`, `_only_reads`), added telemetry worker teardown in root `conftest.py`, expanded the nightly process leak check suites, and refreshed `SLOW_FILES` in `scripts/ci_shard.py` from measured test timings.
+- docs: the README starts with the two ways to install phlo, and shows Observatory, phlo-transform
+  and a load that stops bad rows
+- phlo, phlo-observe-plugin: require phlo-observe 0.3, and run the phlo-observer
+  0.3.0 image
+- phlo-iceberg, phlo-nessie, phlo-polaris: `ICEBERG_S3_ACCESS_KEY` and `ICEBERG_S3_SECRET_KEY` are the only key settings; `AWS_*`, `S3_*` and `MINIO_ROOT_*` are no longer read under Iceberg's name, so a shell's AWS keys are never sent to the project's store, nor the project's keys to a shell's `S3_ENDPOINT`
+- phlo-delta: `DELTA_S3_*` are the only S3 settings on the host; `AWS_*` is read only in the stack's own containers
+- phlo-observatory: update its JavaScript packages, with Nitro's stable 3.0 release in place of the beta
+- phlo-monitor: build with Go 1.27.5
+- phlo: `phlo upgrade plan` succeeds and says so when there is nothing newer
+- phlo-observatory: runs that are checked first are listed by their tables and part, in place of the name of their private copy
+- phlo-observatory: merging a branch shows the checks and the try as two steps, and says beforehand when someone can't sign
+- phlo-api: `/api/v1/action-availability` also covers signing and the staging actions, and `/api/v1/wap/runs` gives the tables and the part of a run
+- observatory: checks in a browser find things by fixed `data-check` names, so new
+  wording or layout no longer breaks them
+- development: check, format and test Observatory's code with Bun, which takes seconds for what
+  took ESLint, Prettier, TypeScript and Vitest minutes; `npm run lint`, `format`, `typecheck` and
+  `test` stay the commands
+- Observatory: Jobs and schedules, Logs, Sources, Data products, Metrics, Connect, Branches, Incidents and the Audit log show a list with what you picked in it beside it, like Home and Tables do. The timeline, Models, Changes, Map, Staging and the page of one incident are closer together too.
+- Observatory: Logs shows when the unusual lines were written, and a line's page shows what else its run wrote.
+- Observatory: the page of a job shows how long its last runs took and why the last one failed.
+- Observatory: these pages use plain words, and times in your own time zone.
+- phlo-api: the notes with a load and with a data product say in plain words what phlo does and does not know.
+- phlo-observatory: "Add a check" asks what should always be true in plain
+  words, offers a range only for columns with numbers, and shows a pull request
+  only where Git review is set up
+- phlo-pandera, phlo-dlt: the check of a table's schema says "Every row fits the
+  table's description"
+- phlo-observatory: a table made from files says "Remove this table" instead of
+  "Undo this load", as it takes away the table and all of its files
+- phlo-observatory: where tables have no branches, an upload opens as a new
+  table instead of on the page that tries a load on a branch
+- api: refuse to start a job for a day that it does not have. The Run dialog says which days there
+  are, which one an empty field means, and which tables are updated
+- api: keep an incident when phlo may not send its alert or pause its schedules, and say why on its
+  page
+- access: allow the administrator of a local project to send the alerts of an incident
+- phlo-api: a query may ask for up to 100,000 rows within the same 2 MB and two minutes, so **Download** gets every row of an answer
+  that shows 1,000
+- phlo-api: the list of earlier queries has your own SQL and says who ran each; the SQL of others stays hidden
+- phlo-api: `GET /api/v1/admin/audit/records` gives the newest events first, with how many there are and everyone and everything they name; go on with `before`
+- phlo: a backup has `phlo.yaml`, the files it includes and `access/` in it, and a restore puts them back
+- Observatory: the menu has five areas: Home, Data, Build, Runs and Lakehouse. Home replaces the Overview.
+- Observatory: a run's page is `/runs/{run_id}`. `/pipelines/{job}/runs/{run_id}` is gone.
+- `phlo logs`: a service that went down five times or more says "keeps stopping", with how many times.
+- phlo-observatory: jobs that only a schedule made are called after their time,
+  such as "Every day at 06:00", and commands start with `uv run`
+- phlo-transform: checks say what they look for, such as "id is never empty"
+- phlo: Passwords and keys leaves out secrets for a service that the project
+  does not run; a service declares them with `only_with`
+- Observatory: Home, Tables, a table's own page, Query, All runs and Services show far more at once. Each is a list with what you picked in it beside it, so you can go through problems, tables, rows, runs or services without leaving the page. On a phone you see one of the two at a time.
+- Observatory: rows, headings and panels are closer together on every page. Text is no bigger or smaller than before.
+- Observatory: small grey marks show how the last 24 loads of a table, or the last 24 hours of a service or a problem, went. Only what went wrong has a colour, and it stands taller too.
+- Observatory: Home's list of what is coming up counts the loads and names their tables, instead of the schedule that starts them.
+- phlo-api: `GET /api/v1/run-activity/upcoming` gives the next `turns`, each with its time and tables. They replace `next_at` and `next`.
+- phlo: `phlo try` shows the first rows of a table that is not live yet, and hides the rows of every try when `access_policies` hides something in another table
+- phlo: `phlo backup` keeps the record of the changes that went live
+- phlo-observatory: Tools, Backups and Upgrades show their list and the picked entry side by side, and the address keeps what you picked
+- phlo: moving a stack that runs Observatory to a puddle keeps Observatory
+- phlo: a move builds all of the new stack's own images before it copies tables, so a build that fails no longer costs a copy
+- phlo: turning alerts on in Observatory, or choosing which events to hear about, no longer restarts
+  the services that run loads. A new address still does.
+- phlo-dagster, phlo-dbos: the watcher reads `alerts` in `phlo.yaml` each minute, so it no longer has
+  to be registered by a restart.
+- phlo-airflow: Apache Airflow moved to the `phlo-airflow[runtime]` extra; `phlo[airflow]` still installs it
+- phlo: orchestrator adapters declare the services that keep each run's `phlo/ref` tag (`run_ref_tag_services`), which turns Observatory actions on for Airflow stacks
+- phlo-observatory: People and access shows in plain words what each person and role can do, and moved to `/people`
+- phlo: `phlo secrets rotate` restarts only the services that read the changed secrets and those that run the project's code
+- phlo: `phlo secrets rotate` works while another service is broken, unless that service holds the secret
+- phlo-api: a new invitation replaces an older one for the same email address
+- phlo-observatory: an answer on the Query page shows up to 1,000 rows instead of 100
+- phlo-api: a query may return up to 1,000 rows and 2 MB and run for two minutes; the catalogue lists up to 5,000 tables
+- phlo-api: a refused query names the column, table or word it is about instead of a place in SQL that was rewritten
+- phlo: a terminal in Observatory opens with the project's Python environment
+  active, so `phlo` works there without `uv run`
+- phlo: `phlo services upgrade --output` prints the command that applies the plan
+- phlo: giving someone a role, making a token, merging a branch, going back to an older table and loading one in full no longer need a second sign-in step, unless `api.second_factor` or regulated mode asks for one
+- Observatory: every page draws its tables, headings, notices, buttons, dropdowns, inputs, side panels, fold-out parts and fact lists with the same shared components, so they look and behave alike. Labels and text have one size on every page.
+- phlo-observatory: Storage says that a disk is nearly full by the same measure as System health, so
+  a large disk with plenty of room left no longer gets a warning
+- Observatory: a table's page starts with whether the table is up to date, whether it is right and who looks after it. Its tabs are Overview, Data, Columns, Where it comes from, History, Checks and Who can see it.
+- Observatory: a failed load is in the table's history, between the versions it kept. Each version has a button to go back to it.
+- phlo-dbt: a model without a description has none, instead of "dbt model" and its name.
+- phlo: `phlo services init` makes the folders `inbox` and `domains/files`. For an older project, run `phlo services init --force` once.
+- phlo: a new project's `.gitignore` leaves out `inbox/`, so that data files do not reach the repository.
+- phlo: messages about a CSV file that cannot be read name the row and say what is wrong with it.
+- Observatory: "Update now" offers only what the table can do, for example no older days for a table without days.
+- phlo: `phlo services add` puts the project back as it was when the new service does not start
+- phlo: `phlo services add` starts only what is new, and creates again only the services whose configuration changed
+- phlo: `phlo services remove` also removes the helpers that only that service needed
+- phlo-observatory: Branches says that tables without branches have none, and
+  where to try a change to a model instead. New branch is not offered there.
+- phlo-duckdb: in a write-audit-publish run on Iceberg, a quality check, table
+  export or SQL helper that uses DuckDB now fails, because DuckDB cannot read the
+  staged branch. It read the published tables before. Use Trino for these
+- phlo: `phlo materialize` is now `phlo run`, `phlo workflow` is `phlo pipeline` and `phlo dataset` is `phlo products`, with no aliases for the old names
+- phlo: the permissions on a table are `table.query` and so on, in place of `dataset.query`
+- phlo: `PHLO_WORKFLOWS_PATH` is now `PHLO_DOMAINS_PATH`, and `phlo dev --workflows-path` is `phlo dev --domains-path`
+- phlo: a run that `--json` describes has the reason `run_completed`, `run_failed`, `run_planned`, `run_submitted` or `run_published`
+- phlo-api: `POST /api/v1/assets/{asset_id}/run` starts an asset, `/api/v1/authoring/pipelines` writes a pipeline, and `/api/v1/data-products/declared` lists what the project's code offers
+- phlo-observatory: jobs are at `/jobs`, and the Datasets page is part of Data products
+- phlo-dbt: the dbt project that `phlo init` makes is in `dbt/`
+- phlo: every command prints in one look. A command that takes a while shows its steps, and takes them away once it worked. Then come the result, a few facts and the next commands. A step that fails stays, with its reason. Process ids, file modes and the output of other tools are behind `--verbose`. What `--json` prints is the same as before
+- phlo: `phlo run` ends with what it loaded: the days, the rows and the checks. When it fails, it says why, where, and which command shows more
+- phlo: a command that works inside a container prints as it would on your computer, with colours, steps and tables that fit the terminal
+- phlo: errors begin with what is wrong, without the word "Error"
+- phlo-observatory: Branches is there only when the project's catalogue keeps branches, and Staging only when one environment feeds another
+- phlo-api: everyone who is signed in gets the pages that packages bring, not only administrators
+- phlo-observatory: Query, Notebooks, Reports, Models and Changes are there only when something installed can fill them, and so are the buttons and links that lead to them
+- phlo-observatory: Tools says where Reports opens, and its button no longer says Add a source
+- phlo: `phlo packages` lists, searches, inspects, installs and updates packages. These commands were under `phlo plugin`, which now has only `create` and `check`, for people who write a package.
+- phlo: `phlo wap approve` and `phlo wap reject` take `--copy`, which was `--candidate`. `phlo wap settle` takes `--live` or `--not-live`, which were `--published` and `--not-published`.
+- phlo: commands, Observatory and the docs use one word for each thing. Data and code are put live, a checked run writes to a private copy, and a lakehouse is the whole running system. The glossary has the list.
+- docs: phlo is written in lowercase everywhere.
+- phlo: `phlo services start`, `stop`, `restart`, `status` and `reset` take plain service names, such as `phlo services stop trino`
+- phlo: `phlo config validate` no longer warns that the optional `infrastructure:` section is missing
+- phlo: `phlo config validate` refuses a phlo setting in lower case under `env:`, which counted for some commands and not for others
+- phlo-seaweedfs: SeaweedFS has a minute to finish open writes when it stops
+- all packages: every phlo-* package is now licensed AGPL-3.0-or-later, like phlo itself, and ships a copy of the licence in its wheel. Earlier releases of the packages said MIT (phlo-catalog-plugin: Apache-2.0) because their metadata was never updated when phlo moved to the AGPL; those releases keep their licence. phlo-monitor and phlo-observatory also carry the MIT notices of the third-party code they bundle (`AGPL-3.0-or-later AND MIT`).
+- phlo-observatory: making a table from a CSV file is there only when an installed package loads
+  such files, as phlo-dlt does. Without one, the buttons and the page are gone.
+- phlo-observatory: Passwords and keys mentions a vault only when a package for one is installed, and
+  names the vaults that it works with. Tools says how to find such a package.
+- phlo-pgweb: supported as an optional package, no longer development only. Regulated mode
+  still blocks it
+- phlo-ducklake: reads at the same time share one DuckDB instead of starting one each, so pages that read many tables open sooner, and phlo-api keeps about 60 MB and 130 threads less
+- phlo-pandera: pandas and Pandera load when a check is used, not when phlo looks for plugins, so phlo-api takes about 30 MB less and starts sooner
+- phlo-monitor: `phlo monitor` opens on an overview of what matters now: runs in progress with what they are doing, what needs attention (failed runs with their error, stale assets, services that are down), every service's health on a line or two, recent runs and activity. Runs, Assets, Pipelines and Services are plain tables on tabs 2 to 5, in an order that stays put.
+- phlo-monitor: the overview keeps the graphs: CPU, memory, network and disk totals with a dotted line of the last minutes, a strip of the day's runs, and thin bars of each service's share of CPU and memory. The Services tab charts the selected service's CPU and memory over time.
+- phlo-monitor: the same keys work on every tab: `enter` opens (a run's steps with why it failed, a service's live output, an asset's or pipeline's details), `r` runs it again (materialize, launch, retry or restart), `c` cancels a running run, `p` pauses or resumes a schedule. Every key is lower case, and the key line shows only the keys that work on the selected row.
+- phlo-monitor: service numbers are at most a second old. The feed keeps the runtime's `stats` running instead of asking for a two second reading every two seconds, and the screen shows readings as they arrive instead of counting and gliding to them.
+- phlo-transform is part of blessed core next to dbt (dbt stays the `phlo init` default), covered by the release gates and the transform-stack golden path, which now also builds a daily-partitioned model and restores a backup (ADR 0126)
+- The WAP run-evidence profile fills its transform stage from the project's transformation provider, and only the root contributions and their dependencies add requirements, so an installed but unused engine no longer demands evidence
+- phlo-transform: the adapters and features phlo uses come from the installed engine's own report (`phlo-transform capabilities --json`), not a hard-coded list; an engine too old to report them is refused with reinstall guidance
+- phlo-transform: the Dagster and API images copy the pinned engine from its published image (`ghcr.io/phlohouse/phlo-transform-engine`, by commit and digest) instead of compiling Rust, so a transform lakehouse's first start no longer spends 15 to 20 minutes building the engine; `PHLO_TRANSFORM_REF` still compiles another commit
+- phlo: `phlo plugin install NAME==VERSION` stops when another version was released with your phlo; before, it installed that other version without a word
+- phlo: `phlo migrate run` also refuses a CSV with rows shorter than its header, two columns of one name, or no header
+- phlo: `phlo plugin create` refuses names that cannot be a package, such as `1st` or `a--b`
+- phlo-api, phlo-dagster: the images ship compiled bytecode for their Python packages. Both run as a non-root user (the host user on Linux) that cannot write `__pycache__` into site-packages, so every API worker and every Dagster run, step and sensor process used to compile every module it imported: importing the API went from about 8.9 s to 4.7 s and Dagster's core libraries from about 5.6 s to 2.3 s per process. The images are about 260 MB larger
+- phlo-observatory: a problem that phlo found closes by itself once the tables have loaded or the check passes. When it comes back, it shows the notes of the last time
+- phlo-observatory: how a changed column goes into a merge is chosen where you merge the branch
+- phlo: days start at midnight UTC unless the project has a `timezone`. They started at midnight in London for everybody. Set `timezone: Europe/London` to keep that
+- phlo: `partition_key_today`, `rolling_partition_range` and `timestamp_partition_key` use the project's time zone unless you name another
+- phlo-observatory: the nightly tidying, the search for unused files and the email summary go by the project's time zone, and pages say which one a schedule uses
+- phlo: with `changes.review: required`, a second person has to approve a table before it is published
+- phlo-api: keep data products under the project's name, so that the command line finds them too
+- phlo-postgrest: PostgREST serves a new, changed or dropped table by itself, without `phlo postgrest reload-schema`
+- phlo: `phlo init` makes a puddle, which needs no Docker, unless you name another stack. For a lake,
+  which was the default, add `--stack lake`. `--object-store` and `--wap` need it too, and say so.
+  Projects you already have do not change
+- phlo: a new project names its stack in `pyproject.toml`, such as `phlo[lake,dagster]`.
+  `phlo[defaults]` still installs a lake on Dagster
+- phlo-dbt: the templates `basic` and `dbt-medallion` use dbt on every stack
+- phlo: in a project without containers, `phlo deploy` also puts a version live
+  that uses a different release of phlo, after taking a backup. It cannot go back
+  past such a change: restore that backup instead
+- phlo: the stacks are called `puddle` (was `ducklake`), `pond` and `lake` (was `lakehouse`),
+  and `phlo init` says what each is for. A stack starts on its own orchestrator and SQL
+  engine: DBOS and phlo-transform on a puddle and a pond, Dagster and dbt on a lake
+- phlo: the extras are `phlo[puddle]`, `phlo[pond]` and `phlo[lake]`, with an orchestrator's extra
+  beside them (`phlo[lake,dagster]`). `phlo[defaults]` still installs a lake on Dagster
+- phlo-observatory: on a puddle, the Tools page offers the tools that work there, and says what each needs
+- nessie: phlo-nessie allows pynessie 0.67 only, because it makes that version's configuration itself
+- phlo: `phlo init` projects declare `requires-python = ">=3.12,<3.15"`, so uv picks a supported Python when the machine's default is 3.15; `phlo doctor` warns on Python 3.15 and names the supported range
+- phlo: the repository pins its development Python to 3.12 in `.python-version`, matching CI and the service images
+- phlo-observatory: what Flo and other agents ask for has one small **Details** line at the end, in
+  place of "Everything it is given", "What it answered" and "What phlo says it would do". It also has
+  what a step that failed gave back.
+- phlo: raise third-party dependency floors and pinned container images across provider packages to current stable releases
+- phlo-api: require FastAPI 0.170 and, for the notebook host, DuckDB 2
+- phlo-pandera: require pandas 3.1 and Arrow 27
+- phlo-postgrest: move to PostgREST 18, which drops the older JSPath syntax for `jwt-role-claim-key`
+- docs: the release guide says that PyPI holds three pending publishers for each person, and
+  how to create more new projects than that before a release.
+- ci: when the slow checks break on main, an agent proposes a fix as a draft pull request
+- ci: an automatic repair of main merges once its checks pass, unless it changes or removes a test
+  or a check, or adds a test that runs code while tests are collected, which leaves it a draft for a person
+- phlo-reports: set reports in Geist and Geist Mono, as the rest of Observatory
+- observatory: the report page for a run has moved from `/reports` to `/runs/report`
+- phlo: `phlo diff`, `phlo why` and `phlo logs` say a duration in the same words: `240ms`, `1.5s`, `1m 05s`
+- phlo-dagster: `phlo status --stale` goes by each asset's `freshness_hours` or
+  `cron`, not by a fixed 24 hours. A table with neither is never too old
+- phlo: `phlo backfill --timeout` is refused on Dagster and DBOS without
+  write-audit-publish, where it did nothing
+- phlo: `PartitionSpec` refuses a `kind` other than `daily`, which every
+  orchestrator ran as an asset without partitions
+- phlo-dlt: a new pipeline gets `freshness_hours=(26, 48)`, which does not warn
+  every day for a table that is loaded once a day
+- phlo-rustfs: run RustFS 1.1.0 (was 1.0.0-beta.11), wait for `/health/ready` (storage quorum and IAM loaded) before dependants start, and upgrade existing RustFS stores in place within a major version
+- development: enable high-signal Ruff rules (`PLE`, `ISC002`/`ISC003`, `TC004`/`TC005`, `RUF006`/`RUF015`/`RUF019`/`RUF100`, `PERF102`, `FURB`, and blocking-call `ASYNC2xx`) and clean up existing violations across the repository
+- phlo-api: check the folders and changed files of staging in a worker thread, so a slow disk does not hold up other requests
+- phlo-api: a query that you save is yours alone unless you share it. Whoever may run queries may save
+  their own. Those of the workspace still take the right to write. Queries that were saved before stay
+  with everyone, and so do all queries in a lakehouse without sign-in.
+- phlo-dagster: with write-audit-publish, `phlo run` and `phlo backfill` load the project's files again when they changed. A run used the old code until someone restarted `dagster-code`
+- phlo: enabling one object store by name in `services.enabled` puts it in place of the bundled MinIO, so `services.disabled: [minio]` is no longer needed, and commands on the host use that store too
+- phlo-ducklake: `DUCKLAKE_S3_ACCESS_KEY_ID` and `DUCKLAKE_S3_SECRET_ACCESS_KEY` are read as a pair. With only one set, the lakehouse is refused rather than completing it from the project's `S3_*` secrets
+- phlo-api: trying a change to a model takes `asset.execute`, because a try runs the changed SQL
+  with the rights of the pipelines. Someone without it writes the change and asks for a review, and
+  Observatory offers a reviewer to try it.
+- phlo: `access/roles.yaml` is refused when it has a block that phlo does not know, such as a
+  misspelt `subjects`. Such a block used to give nobody its roles, without a word.
+- phlo: `phlo doctor --security` reports security options left off (Trino and Nessie sign-in, plain-HTTP Trino, internal TLS, Postgres TLS, MinIO encryption and audit logging, the Trino query audit log, web UI sign-in, HTTP authorization, plaintext secrets) as warnings when the project is regulated or `PHLO_ENVIRONMENT` is not a development one, not only when ports are exposed. A developer's loopback stack still reports them as info. Providers use the new `AdvisorContext.severity_for_gap()`.
+- phlo-observatory: the **Ask Flo** button shows whenever Flo is on. Without a model for the chat it says what is missing and sets one up
+- phlo-observatory: "Ask a question" on Home is now "Write a query", because it opens Query
+- phlo: `phlo init . --force` keeps your files: your `README.md` stays, `.gitignore` gets phlo's lines too, and any other file it replaces is kept as `NAME.bak`
+- phlo: a command typed in a folder below the project stops and names the project's folder, instead of answering as if the project had no settings or tables
+- phlo: a name set twice in one block of `phlo.yaml` is an error; before, the last one won without a word
+- phlo: `phlo config validate` finds misspelled keys under `api`, `infrastructure` and `infrastructure.network`, a container naming pattern that cannot work, and a `format_version` that needs a newer phlo, and warns about a misspelled block
+- phlo: a pipeline setting is no longer replaced by a shell variable that happens to have its name, such as `PATH` or `USER`; use `PHLO_SETTINGS__<NAME>`
+- phlo: `phlo secrets set` keeps a new project's secrets readable until you turn encryption on
+- phlo: `phlo deploy` keeps roles and rules that were changed in Observatory since the last version, where
+  before it refused to continue. When the new version changes the same file, it asks you to merge the
+  two.
+- phlo-api: a project without containers no longer reads a caller's address from `X-Forwarded-For`.
+- tests: the backup drill installs its libraries once instead of twice, and only Iceberg's tests wait
+  for the shared MinIO and Nessie
+- ci: after a merge, compare each slow check with the commit where it last passed, so that one
+  failure no longer repeats the checks that passed beside it
+- ci: the course and the full write-audit-publish matrix run weekly and before a release publishes,
+  instead of nightly and after merges, and a merge builds images only when an image changed
+- phlo: refuse `phlo services add` for a tool that can do nothing on the stack, such
+  as Superset on a pond, and say so on the Tools page
+- observatory: say in plain words what loading a CSV file on a branch of its own
+  does, and offer "Make a table" beside it for a file that is already uploaded
+- phlo-dlt: say what a value broke in words, such as "is not more than 0", instead of
+  the raw check
+- phlo: keep roles and their rules in `access/roles.yaml` and
+  `access/policies.yaml`, where git sees them, instead of in
+  `.phlo/authorization/`. `phlo services upgrade` moves them
+- phlo: with `--json`, commands that change settings list each file that
+  changes
+- phlo: refuse to write a settings file that was edited since it was read
+- phlo-dlt: `partitioned_sql_resource` hands each fetched batch to DLT as an Arrow table typed the way DLT types rows, instead of one Python dict per row. DLT normalizes Arrow without a per-row pass: a 250k-row Postgres partition's extract fell from 8.4 s to 1.0 s and its whole run from 12 s to 4.8 s. Column hints (including text columns from the validation schema) are honoured; a batch Arrow cannot hold as DLT would (nested values, mixed types) goes to DLT as rows, and so does the rest of the partition. `run_partitioned_sql_batches` and `column_hints` are exported
+- phlo-api: roles are only in `access/roles.yaml`, and a change to the files in `access/` applies without a restart
+- phlo: someone who is in `roles.yaml` has exactly the roles that it gives them, whatever groups they are in, and can be in it by email address
+- phlo: analysts can run notebooks, in projects that get the starting rules from now on
+- ci: start a pull request's tests without waiting for its commit and dependency checks
+- phlo-api: with the project's rules in force, a person's roles count for every scope but `admin`, and a token that names a scope can do no more than it says
+- `phlo run` turns Python's cyclic garbage collector off while the run process loads Dagster and the project's definitions, then freezes what it loaded and turns the collector back on before the run executes. Loading allocates millions of long-lived objects, and the collector walked them about 700 times for nothing. In a medium lakehouse (25 dlt assets, 50 dbt models) a one-asset materialize went from 9.9 s to 8.7 s and the 50-model dbt group from 20.5 s to 17.0 s.
+- phlo-superset: `SUPERSET_TRINO_PASSWORD` is kept only in a project with Trino
+- phlo-api: the log says why the query engine could not be asked
+- phlo-observatory: put a heading for each domain in every list of tables, and show the domain on Home, runs, jobs, the map, models, Query, search and notifications
+- phlo-observatory: show a table's domain and its owner as two things, in place of one "team"
+- phlo-api: answer with `domain` and filter by it where routes had `team`
+- phlo: `phlo tables list`, `inspect` and `history` work with every table store,
+  so also on a puddle, a pond, Delta and ClickHouse. They no longer come from
+  phlo-nessie. `history` still names the commits of a catalogue with branches,
+  and an error now gives its reason
+- phlo: `phlo tables inspect --json` names the column of each partition instead
+  of its number
+- tests: speed up `phlo-dlt` schema tests with `InMemoryCatalog`, cache
+  `published_fleet` in `test_container_security`, and use `CSafeLoader` in
+  `scripts/container_security.py`.
+- tests: speed up `phlo-dagster` step-thread tests, `quality_algorithms`
+  benchmark fixture reuse, and `phlo-iceberg` history adoption tests.
+- tests: speed up `phlo-dbos` contested lock/cancel tests, `phlo-dagster` retry
+  delay test, and 23 `tests/cli/` suites via opt-in `installed_once` manifest
+  reuse; add domain-located Hypothesis property tests for `backup.cron`,
+  `backup.prune`, `capabilities.refs`, `helpers.sql`, `redact_sensitive_text`,
+  `pii`, `config.env`, `asset_selection`, and `ci_shard.balanced_shards`; update
+  `SLOW_FILES` weights in `scripts/ci_shard.py`.
+- phlo-dagster: a run's steps now run on threads instead of one worker process per step, so the definitions load once per process rather than once per step. On Linux, when many steps are ready at once they are split into batches over the run's process and up to one warm worker process per CPU. macOS hosts, which ran every step one at a time, now run them on threads of the run's process. On the scale envelope at 0.25 (fresh lakehouse, 4 vCPU), 25 small ingestion assets fell from 28.8 s to 13.1 s and the Python CPU the whole pipeline used from 70 s to about 31 s. `PHLO_FORCE_IN_PROCESS_EXECUTOR` and `PHLO_FORCE_MULTIPROCESS_EXECUTOR` keep the old behaviours
+- phlo-dbt: generated dbt profiles use 8 threads instead of 2 (`DBT_QUERY_THREADS`); dbt's threads mostly wait on the query engine
+- phlo-dlt: staged rows get their `_phlo_row_id` ULIDs from one vectorised call instead of a Python object per row (250k rows: 0.7 s to 0.08 s)
+- phlo-iceberg: a merge skips its per-key delete when the table's file bounds show no file can hold an incoming key, as on a first load or a new day's keys (a 250k-row merge into a new partition: 6 s to 2.2 s)
+- phlo: capability discovery is reused while the installed plugins, environment and project configuration are unchanged, so the steps of one run share one discovery
+- The descriptions of all tools say what they do in this project. Each was checked against the code, and most of them by adding the tool.
+- Adding Grafana brings Prometheus, Loki, Alloy and the PostgreSQL exporter. Adding Alloy brings Loki, and adding Snowflake, BigQuery or Databricks brings Sling.
+- phlo-observatory: the Tools page counts the tools that cannot work in the project apart from those you can add, and says where to change what is not on the list
+- phlo-transform: the engine's messages write phlo in lowercase and use the glossary's words.
+- phlo-trino: run Trino 484. The `trino` and `trino-preview` services start Trino's own launcher (484 removed `run-trino`), `node.properties` names the node after the container hostname, and the healthchecks and entrypoint scripts no longer need `grep`, `sed` or `awk`, which the hardened 484 image does not ship. Query-usage ingest now accepts Trino 484 events. Trino 484 keeps the case of user names in `GRANT` and `REVOKE`.
+- phlo: list a run on a private copy in `phlo logs --runs` with a mark, and leave it out of the
+  history that `phlo logs` and `phlo why` judge live runs by
+- phlo: `SessionQueryEngine.engine_session` takes a `ref`, and gives a session on that private copy
+- phlo: every orchestrator refuses to write to a private copy outside the run that owns it, and
+  refuses an asset there that has not said it can build on one
+- phlo-observatory: Home and the table pages mark the same unusual loads as the
+  alerts do. They compare with the loads of the last 100 days, by weekday and
+  hour, instead of with those of the last week
+- phlo-observatory: the Upgrades page checks for a newer phlo when you open it, and shows one thing at a time: the check, that phlo is up to date, or what is new
+- phlo-observatory: the release notes on the Upgrades page are open and use the whole width, below how many changes there are and how much newer they are
+- phlo: an issue tracker from another package now needs a `close` method
+- phlo: phlo now tidies tables and deletes old data itself while it is
+  running. These jobs no longer appear among the runs of Dagster, Airflow or
+  DBOS. `phlo upkeep` and the Upkeep page show when they run and how they
+  went. `schedules.tidy` still sets the time for tidying, and the new
+  `upkeep.old_data` sets the time for deleting old data. With `helper: false`,
+  run `phlo storage tidy --all` and `phlo retention run` from a scheduler of
+  your own
+- phlo: `phlo services start` starts phlo's helper in every project, unless
+  `helper: false` is set
+- phlo: phlo now makes scheduled backups itself while it is running, instead of
+  through a crontab line for each project. They follow the project's
+  `timezone`. If one is missed, phlo makes it soon after it is running again.
+  Run `phlo backup schedule enable` once in each project where they were on
+- phlo: the docs install and run phlo with `uvx`, `uv add` and `uv run`, so no virtual environment has to be activated and `uv sync` no longer removes a package added by hand
+- phlo: `phlo wap list --json` lists runs that failed or are held too; `candidate` is set only for
+  those that wait for a person
+- phlo: the WAP report records `evidence_completeness`, `missing_evidence` and the composed `evidence_profile` after promotion; the release golden path requires a promoted run to be complete.
+- phlo-dagster: the `dagster.terminal` contribution is proven by the terminal event, not a lineage stage.
+- phlo: the WAP transform requirement follows the engine a run used (dbt or phlo-transform) rather than the project's selected transformation provider (ADR 0125 replaces ADR 0126's transform slot).
+- phlo-dagster: a WAP launch can mix unpartitioned assets with assets that share one partitioning, as Dagster runs them without WAP. `phlo run --select`, `phlo backfill --select`, WAP cron schedules and watch sensors run seeds, daily marts and exports as one run published as one commit; the partitioned assets build the partition and the rest are rebuilt whole (in each partition's run for a backfill). Only two different partitionings in one selection are refused. Assets on one cron no longer split into a WAP schedule per partitioning.
+- WAP runs whose target moved after launch are rebased onto the target and published when they changed different tables, instead of being held as `target_hash_drift`. Overlapping scheduled, watched and manual runs now all publish (ADR 0128). Nessie offers this as `rebase_branch`.
+- WAP runs of the same assets no longer block each other: a schedule tick, watched change, `phlo run` or backfill partition whose assets an earlier run is still writing waits in a launch queue and launches once that run settles, and later ticks join the launch already waiting (Dagster's `phlo_wap_queued_launches` sensor; Airflow's `start_batch` waits).
+- A fresh process no longer rebuilds capability providers on its second discovery, which made held runs fail with `wap_launch_context_invalid` ("WAP process catalogue does not match launch context").
+- phlo: `phlo services init --force` and `phlo services add`/`remove` no longer drop hand edits to generated files without a word. They list each edited file and the lines that changed, name the `phlo.yaml` setting that controls a line when the service declares one (service definitions gain `file_settings`; Trino declares its guardrails, TLS and sign-in lines), point at a file override otherwise, and keep the edited copy in `.phlo/replaced-edits/<time>/` (#1538).
+- phlo-observatory: in a project without containers, the Upgrades page looks for newer packages first, and upgrades to those that it showed
+- phlo-api: the Query page and SQL cells check the rules for every table that a query reads, so a role with a rule for one schema can query that schema and sees only its tables
+- Step workers for phlo's definitions now start with Python's garbage collector paused, as the `phlo run` run process already does. The forkserver pauses it before preloading Dagster, dlt and pandas, and each worker resumes it once its definitions are loaded. Workers for any other code location collect as usual. In a medium lakehouse, materializing 25 small dlt assets went from 43.8 s to 38.5 s.
+
+#### Removed
+- phlo-mcp: `--enable-write-tools`, `PHLO_MCP_ENABLE_WRITE_TOOLS` and the tools that changed things without a person, such as `materialize_asset`; use `do_action`
+- phlo-airbyte: the `airbyte`, `airbyte-temporal`, `airbyte-manifest` and
+  `airbyte-bootloader` services, the `airbyte` runtime resource, and the
+  `AIRBYTE_HOST`, `AIRBYTE_PORT`, `AIRBYTE_SYNC_TIMEOUT_SECONDS` settings (a
+  connection's `max_runtime_seconds` bounds its sync).
+- phlo-trino: the code that wrote grants in Trino, which takes none for the tables that phlo makes, so it never worked. `access_policies` hide rows and columns there
+- phlo-openmetadata: `LineageExtractor`, `QualityCheckPublisher`, `QualityCheckMapper` and client methods that nothing in phlo used
+- phlo-hasura: metadata diff and merge helpers, permission export and `RoleHierarchy`, which nothing used and which gave weaker roles the rights of stronger ones
+- phlo: `phlo --quiet`, which never changed any output
+- phlo-clickhouse: `CLICKHOUSE_HTTPS_PORT`, `CLICKHOUSE_TLS_CERT_FILE`, `CLICKHOUSE_TLS_KEY_FILE`, `CLICKHOUSE_MAX_MEMORY_USAGE` and `CLICKHOUSE_MAX_SERVER_MEMORY_USAGE_RATIO`, which did nothing
+- phlo: remove `phlo authz revert`, which worked for one service of four and needed ids that no
+  command showed. Change the rules back and run `phlo authz sync` instead.
+- phlo: remove `--environment` from `phlo authz plan`, `sync` and `verify`. It did nothing.
+- phlo: remove `quality_threshold`, `max_failures` and `notify` from `SLA`. Nothing used them. Use
+  `warn_threshold` on a check, and `phlo alerts on` to be told.
+- phlo: remove the `PHLO_AUTHENTICATION_METHOD` name of `PHLO_AUTHENTICATION_PROVIDER`.
+- phlo: remove eight error codes, and the exceptions behind them, that no failure ever showed.
+- ci: the daily dependency scan and its issues, the daily scan of vendor images,
+  and the daily repeats of checks that already run on pull requests
+- phlo-postgrest: `phlo postgrest setup-auth`, which failed in every project and left two accounts with well-known passwords behind. PostgREST checks tokens itself with `jwt-secret`
+- phlo: `TransformationProviderPlugin.get_image_build_args` and the service manifest `build.local_args` key; use an `ImageBuildContribution` instead.
+- phlo-mcp: `search_run_logs`, `follow_run_logs` and `get_run_status`; use `get_run_logs` and `get_run`
+- phlo: `phlo.metrics.MetricsCollector` and its Postgres, Nessie, Prometheus and query engine settings (`METRICS_QUERY_ENGINE`, `METRICS_QUERY_CATALOG`)
+- phlo-api, phlo-mcp: a backfill no longer takes `partition_set_name`; phlo asks
+  the orchestrator for it
+- phlo-observatory: the "Harder states" page, which showed made-up examples
+- phlo-transform: the editor it added to Observatory, with `.phlo/editors`. The Models page replaces it for every transformation provider
+- phlo-api: `/api/v1/notebooks/promote` and `PHLO_NOTEBOOK_MODELS_DIR`. A query becomes a model through a change
+- phlo: `phlo dataset migrate-overlay`, and the old file of dataset states that it read
+- phlo-observatory: the settings that turned Query, Notebooks, Reports and Models off. What is installed decides
+- phlo-dagster, phlo-lineage, phlo-loki, phlo-pandera, phlo-trino: the Observatory extensions, and
+  the `observatory` extra. Their menu entries led to pages that do not exist or that Observatory
+  has itself.
+- phlo-observatory: the Incidents pages, with their kinds, severities, follow-ups and kept queries. Problems take their place. Incidents that a lakehouse already has are not kept
+- phlo-api: `/api/v1/incidents`
+- phlo-mcp: the tools for incidents
+- phlo: four settings about incidents and who hears of them: opening one when a table is late, holding what is built from it, and telling owners and consumers. `alerts:` says who hears of what
+- phlo-dagster: the sensor that opened an incident for a late table
+- phlo: `DAILY_TIMEZONE` in `phlo.orchestrators.partition_keys` and `phlo_dagster.partition_keys`; use `partition_timezone()`
+- phlo: the extras `ducklake`, `ducklake-core` and `lakehouse-core`
+- phlo-pandera: `target_table` and `hash_algorithm` of `ChecksumReconciliationCheck`, and `group` of `phlo.quality.pandera`,
+  which did nothing
+- repo: remove the Amp project plugin (`.amp/`), the Cloudflare GitHub writer
+  (`apps/phlo-github-writer`), the Amp workspace scripts (`.agents/setup`,
+  `.agents/resume`) and their CI lane
+- phlo-dbt: `phlo dbt publishing scaffold`; it wrote a `publishing.yaml` that nothing read
+- phlo-dbt: `phlo dbt publishing scaffold --iceberg-schema`, deprecated in 0.20.0; use `--physical-schema`
+- docs: the second documentation site at phlohouse.github.io/phlo and its build (`pymdx`, `make docs-build`,
+  `make docs-dev`). The documentation is at phlohouse.com/docs. Pull requests still check links, diagrams and
+  the list of decision records.
+- phlo, phlo-transform: `phlo.transform.sql` and the `phlo.transform` module. Running one of these assets
+  reported success without running its SQL. Write the model as a `.sql` file for phlo-transform or dbt
+- phlo-api: the old pipeline wizard, search, actions and overview of Observatory, which no page and no address has used since they were replaced
+- phlo-api: the setting `PHLO_WORKFLOW_WIZARD_SECRET`, which only the old pipeline wizard read
+- The `get_run_status` and `get_materialization_history` methods of orchestrator operations providers, which nothing called
+- phlo: the settings `PHLO_NO_AUTO_DISCOVER` and `PLUGINS_AUTO_DISCOVER`, which did nothing: phlo loads plugins when something asks for them
+- phlo-dbt: `phlo_dbt.dbt_inject` and `phlo_dbt.dbt_schema`, phlo-dlt: `validate_with_pandera`, and phlo-trino: `trino_type_to_pandas`, which nothing in phlo used
+- phlo-dagster: the second, unreachable `phlo logs` and the unused `failure_alert_sensor`
+- phlo: `ENVIRONMENT` no longer stands in for `PHLO_ENVIRONMENT`; it changed the logs but not the security checks
+- phlo: `container_name`, `service_name`, `host` and `internal_host` under `infrastructure.services`, which stopped `phlo services init`; the block takes the keys that `services` takes
+- phlo: `infrastructure.container_naming_pattern`, `network.name` and `network.driver`, which did not change any container or network
+- phlo: `PHLO_DEPLOYMENT_ID`, which nothing read
+- phlo-nessie, phlo-trino, phlo-grafana, phlo-prometheus: `NESSIE_VERSION`, `TRINO_VERSION`, `GRAFANA_VERSION` and `PROMETHEUS_VERSION`, which did not choose the version that runs
+- phlo-trino: `TRINO_QUERY_CACHE_ENABLED`, `TRINO_QUERY_CACHE_MAX_SIZE` and `TRINO_QUERY_CACHE_TTL`, which did not turn on a cache
+- phlo-postgres: `POSTGRES_SSL_CERT_FILE`, `POSTGRES_SSL_KEY_FILE` and `POSTGRES_SSL_CA_FILE`, which did not reach PostgreSQL; `tls:` in phlo.yaml turns on TLS
+- phlo-kafka: `KAFKA_SCHEMA_POLICY` and `KAFKA_DEAD_LETTER_RETENTION_MS`, which nothing read
+- phlo-iceberg, phlo-delta: `ICEBERG_STAGING_PATH`, `DELTA_STAGING_PATH` and `DELTA_DEFAULT_NAMESPACE`, which nothing read
+- phlo-openmetadata, phlo-sling, phlo-polaris: `OPENMETADATA_SYNC_INTERVAL_SECONDS`, `SLING_CONNECTIONS_DIR` and `POLARIS_QUERY_ENGINE`, which nothing read
+- phlo-api, phlo-observatory: invitations and the members kept in the database; give someone a role by their email address instead
+- phlo: `phlo authz identity`, which `phlo authz sql` replaces
+- phlo-nessie: remove the `iceberg-cli` extra, which only the old `phlo tables`
+  needed
+
+#### Fixed
+- phlo: stop warning that a scheduled run may use a change that is not live
+- phlo: recognise DuckDB's error about a missing column as a missing column
+- phlo-transform: build the other models of a run when one names a column that does not exist. Before, the mistake stopped all of them
+- phlo: `shop.py repair` in the course gives a bad item its old quantity back, where it always made it 1
+- phlo: The first start after an upgrade without containers gives roles and access rules from before 0.21 today's permission names. If the services do not start, those files go back to `.phlo/authorization/`.
+- phlo-trino: an `access_policies` entry for one `catalog` hides nothing in another, and a user whom one entry about roles spares by name no longer gets its masks because of a second entry
+- phlo: `phlo services restart` also restarts the services that `phlo services start --native` runs beside containers, and starts no container in their place
+- phlo-api: `SHOW MASKS` says what is wrong with invalid `access_policies`
+- phlo: `phlo services start --native` starts a lake: what a container needs, such as PostgreSQL for Nessie, runs in a container too
+- phlo-api: a data frame column that mixes decimals and whole numbers is saved with its whole numbers as they are
+- phlo: a package that `phlo services add` or `phlo plugin install` adds to a project is no longer pinned to one version in `pyproject.toml`; the lock holds the exact version. The pin stopped an update of a project whose phlo comes from GitHub, and kept the package behind in others
+- repo: the agent workflows accept the OpenCode client ID as a repository
+  variable or secret named `OPENCODE_CLIENT_ID`; a client ID saved as a secret
+  was ignored, so every run skipped itself
+- repo: agent review comments no longer repeat the hidden review marker when
+  the model copies it from its previous comment
+- repo: agent maintenance no longer fails after the agent finishes: collecting
+  its changes named the git-ignored `.artifacts` folder, which `git add`
+  rejects; the agent may also use scratch files under `/tmp`
+- phlo: `phlo semantic query` works in a project that declares no environments, such as a puddle
+- phlo-mcp: agents can cancel a run that still waits, and a trace that cannot be read is no longer
+  reported as a run without one.
+- phlo-mcp: `get_model_source` and `save_model_change` take a model's name as `list_models` shows it.
+- phlo-mcp: the server finds the API on the project's `PHLO_API_PORT`.
+- phlo-api: a refused request says which field is wrong and why.
+- phlo-api: a run for a partition that the table does not have is refused, not started.
+- phlo-dlt: checking a pipeline no longer asks a load without partitions for `partition_date`.
+- `phlo authz validate` also says when the query engine cannot enforce `access_policies`.
+- `phlo env export` in a project without containers says so instead of failing with a traceback.
+- phlo-api: a request to turn alerts on in Observatory no longer asks for "Values", which it never needed. Undoing one stops the alerts in Observatory, and leaves an address that alerts also go to
+- phlo-observatory: when Flo or another agent asks for something that takes a password, an address or a key, the card names each thing and says what it is
+- `ai_` functions: refuse a sample of rows (`USING SAMPLE`, `WHERE random() < 0.1`), which gave
+  empty answers because the rows were others when the query ran, and point to
+  `ORDER BY random() LIMIT 100`
+- `ai_` functions: a run no longer fails when the model's answer to its only new text cannot be read.
+  That row gets `NULL` and a warning, as with more texts
+- `ai_` functions: work on a field of a column (`payload.body`), and beside a `GROUP BY` of a column
+  that has the name of the answer
+- phlo services: `phlo services start` names services that `phlo.yaml` enables
+  but no installed package provides any more, and `phlo services remove` can
+  remove such a name.
+- phlo-airbyte: `phlo airbyte` commands exit non-zero with the reason when
+  Airbyte is unreachable or refuses them, instead of crashing.
+- phlo-airbyte: the wheel now ships the `airbyte-temporal`, `airbyte-manifest` and `airbyte-bootloader` service definitions, so an install from PyPI can start Airbyte
+- phlo: `phlo logs` gives runs whose ids share their start (Airflow's `manual__<time>`) distinct short ids.
+- phlo: discovery fails when a provider the project uses cannot set up (for example a dbt project whose manifest cannot be built) instead of quietly leaving its assets out.
+- phlo-dbt: dbt runs from the interpreter's environment, so a scheduler started without its virtual environment on PATH still finds it; a failed parse is logged with dbt's output.
+- phlo-observatory: Vite 8.4 (fixes a critical advisory in 8.3.5).
+- phlo-api: moving the unversioned routes to /api/v1 no longer empties the routers it unmounts them from, so a router included in another app (or a test) keeps its routes.
+- phlo: the Dagster console-level sweep no longer fails a run when a live object resolves its class lazily (Airflow's operators import cloudpickle that way).
+- phlo-airflow: a WAP batch that started no run is failed instead of published.
+- phlo: run reconciliation no longer fails on catalogue changes stored with a publisher's outcome (`promoted`, `rejected_quality`, `skipped_quality_evidence_unavailable`); they read as the merge result, so promoted WAP runs finish.
+- phlo: a WAP run that merged and cleaned up but was not yet reconciled is retried instead of staying `promotion_pending`.
+- phlo-dagster: a table later than its `freshness_hours` sends an alert on Dagster, once each time it becomes late
+- phlo: `phlo governance check`, `phlo governance export` and the `phlo products` commands read the project's own pipelines, instead of passing or listing nothing unless each module was named
+- phlo-transform: a model's `-- @owner` is recorded on its asset
+- phlo: keep an alert that a destination does not take and send it to that destination again later;
+  on DBOS and Airflow it was lost, and one broken destination made the others repeat it every minute
+- phlo: take passwords out of errors before they go to alert destinations, the run journal and observers
+- phlo: show a run with several assets as running until all of them are done in `phlo logs --runs`,
+  `phlo why`, `phlo metrics` and `phlo monitor`
+- phlo: name the error that the project's code raised as the cause of a failed dlt load
+- phlo: report an unusual load after a longer gap, and no old ones after alerts were off
+- phlo: go on writing the run journal once a full disk has room again
+- phlo: refuse options of `phlo logs` that do not go together, and say why `phlo metrics export`
+  cannot write its file
+- phlo-monitor: start in a project without environments, and give Airflow runs short names that differ
+- phlo-alerting: send to email addresses with a plus sign, show `<` and `&` in Slack, and keep the
+  PagerDuty key out of `phlo alerts status`
+- phlo-dagster: alert for every failed check when Dagster keeps its events in SQLite
+- phlo-airflow: alert when the nightly retention job fails
+- phlo-alerting: `phlo alerts off` restarts the services only when the address was in use. An address
+  left among the secrets no longer cuts off a load.
+- phlo-api: the tokens of `PHLO_API_TOKENS` work beside a sign-in service, as the reference says.
+- phlo-api: an incident opens again when its problem comes back after somebody resolved it.
+- phlo-api: with `PHLO_PROJECT_NAME` set, people who are not administrators see the pages again.
+- phlo-api: operators and developers can sign for what they may do, such as resolving an incident.
+- phlo-api: whoever uploads a CSV file can also review and remove it.
+- phlo-api: a change to a table made from files is refused before it is saved, and two changes at once
+  no longer lose one of them.
+- phlo-api: audit records name the project's roles, not the groups of the sign-in service.
+- phlo-api: odd claims in a token, impossible notebook paths and NUL characters give a clear refusal
+  instead of an error of the server.
+- phlo-api, phlo-mcp: the list of contracts has the ones that phlo-transform and dbt models carry
+  themselves.
+- phlo-api, phlo-mcp: `diff_schema` and the API's schema comparison work for models, and on a puddle or
+  pond for tables that each run builds again.
+- phlo-ducklake: the history of a table that is built again goes back past the last build. Going back to
+  an older version of such a table matches columns by name, and the API says which column stops it when
+  its type changed.
+- phlo-api: old Flo chats and the record of what was sent go after `keep_days`, also when nobody
+  asks anything. When rows, errors or logs may no longer be shown, earlier answers that used them are no
+  longer sent with the next question.
+- phlo: a query with an `ai_` function stops when the model's answers cannot be read ten times in a row.
+- phlo: the security record says that a request was allowed when only some of its tables were refused.
+- phlo-api: making a service account again works after giving it its role failed.
+- phlo-mcp: `phlo mcp install vscode` and `phlo mcp install amp` write to the files that those programs
+  read, and leave a settings file with comments alone.
+- phlo-api: the development container (`PHLO_DEV_MODE`) installs what the workspace phlo itself depends on. Without that, a new dependency of phlo left out the orchestrator, and starting a run failed
+- phlo-api: a run, retry, cancel or backfill that is refused because no orchestrator is installed answers 503 and no longer locks its target
+- phlo: when a feature lacks a provider, such as an orchestrator, the error names the installed packages that did not load, and why
+- api: service health finds the orchestrator again after capabilities were reloaded,
+  instead of reporting it as unknown until a restart
+- phlo: importing Pandera set `PYARROW_IGNORE_TIMEZONE=1` for the whole process, so pyarrow stored timezone-aware datetimes built from Python values at their local wall-clock time as UTC (12:00+02:00 became 12:00 UTC instead of 10:00 UTC). This affected `phlo migrate tables` copies from sources that return non-UTC timestamps, Kafka and Polaris rows built with `Table.from_pylist`, and user code doing the same. Importing phlo now clears the switch, before or after Pandera, unless PySpark (which needs it) is installed
+- phlo-clickhouse: the read-only path takes queries of up to 4 MB, as the other engines take 1 MB
+  and more
+- phlo-observatory: an answer that was stopped shows what it had done or offered until then.
+- phlo-observatory: a chat whose answer makes phlo start again follows it when phlo is back, and no longer
+  stays stuck.
+- phlo-api: a request for an empty command is refused when it is made, and not when it is approved.
+- phlo-api: planning the load of a CSV file and reading its result again wait for a person, since both
+  change what phlo keeps about the load.
+- phlo-api: a step that uses the result of an earlier step shows that result, and asks for a signature
+  where it needs one, before it runs. A command or a file has to be written out.
+- phlo-api: a plan stops before a step that deletes a file of the project.
+- phlo-observatory: a key that an action can do without is optional when you approve it.
+- phlo-dbt: descriptions for many models in one YAML file are now written all at once. Before, this took minutes for a large file
+- observatory: Home no longer counts a table as missing a description after someone has described it
+- phlo-api: refuse to make an issue for a problem that is over.
+- phlo-nessie: do not offer to take single columns between two tables that only share
+  a name.
+- phlo-observatory: say in the bell that someone made an issue or looked into a problem.
+- phlo-observatory: when you make one of the models that Flo suggested, the others stay. So do
+  suggested metrics and drafted descriptions. They are still there after you leave the page or load
+  it again, and those that you made link to their change.
+- phlo-observatory: leaving the page no longer stops the model while it writes suggestions.
+- observatory: going from Flo's own page to another page no longer puts the cursor in the chat
+- phlo-api: Flo tells the model about every metric, also those made of other metrics,
+  such as an average order value, and about filters on the parts of a metric,
+  with each filter written over the table's own columns
+- phlo-api: a model on your own computer reads the tables again less often, so it answers sooner
+- phlo-api: let everything that Flo offers for a problem wait for its button, also
+  what the project lets agents do without asking. "Look into it" changes nothing.
+- phlo-api: keep what Flo says about a problem to the person who asked, when it
+  builds on an earlier answer that used rows of data.
+- phlo-observatory: link a code change that Flo adds to a report to its lines.
+- observatory: the chat no longer says the same thing twice in one answer. What it says while it looks things up now stands in the list of what it looked up
+- observatory: the chat no longer asks which environment you mean, or for other things that it can find out or choose. It says what it chose
+- phlo-api: after an agent's request wrote a new model or load, the next step knows its table at once. Before, the chat said that there was no such table
+- phlo: runs that failed because a file was missing, a different one each day, now count as one reason, and the page says which file and which days
+- observatory: the chat hears which days are still not loaded, instead of only how often a load failed
+- observatory: Flo no longer pulls you back down when you scroll up at the moment that its answer grows
+- phlo-api: after an agent's step writes a file, the next step waits until every environment has read it. A change to a file that was there already counts too, and a file that adds no table no longer costs 20 seconds. An orchestrator that is away no longer stops the file from being written
+- observatory: Flo's note that a page stayed open goes away with the next question
+- observatory: when Flo could not send a question to the web, its card can be used again without reloading the page
+- phlo-api: only a person can approve a question that Flo wants to look up on the web, not a program with a token. If the question could not be sent, the button works again
+- phlo-api: after an agent's step deletes a file, the next step waits until the file is really gone for the orchestrator too
+- phlo-dlt: a page of Observatory that opens while the API still loads a project's files waits for
+  its dlt assets, instead of leaving them out.
+- ci: the course's check of the nightly backup has phlo's helper make it, now that cron no longer does.
+- phlo-minio: a rule that `phlo authz sync` copies also covers the files of Delta and DuckLake tables, wherever their folder is
+- phlo-minio: a rule that would open another table store's folder is refused, and a bucket name may have a hyphen
+- phlo: regulated mode no longer reports every access rule as missing from every service at startup, and names a rule that a service refuses
+- phlo: `phlo authz sync` works for a rule on a schema, such as `sales.*`; one refused grant no longer stops the ones after it
+- phlo: `phlo authz plan`, `sync` and `verify` cover the services that the project runs, not every installed package
+- phlo-trino: Iceberg and Delta tables take no grants, which `phlo authz sync` now says instead of failing
+- phlo: `phlo authz plan`, `sync` and `verify` with `--path` use the services of that project, not of the current folder
+- phlo-minio: `phlo authz sync` creates the group of a role, and its rules name the folder where the tables are
+- phlo-minio: a rule for one table no longer opens tables whose name starts the same
+- phlo-nessie: `phlo authz sync` says when Nessie does not follow its rules yet, and when it needs a restart
+- phlo-duckdb: with TLS on, DuckDB could not reach Nessie's Iceberg catalogue over HTTPS (it ignores SSL_CERT_FILE); it now trusts the stack's CA bundle
+- phlo: `phlo backup create` no longer writes every volume archive a second time into the container engine's log. The helper containers streamed whole volumes on stdout and Docker's default `json-file` log driver stored that stream again at about four times its size, which could fill the disk (on WSL 2, the Windows system drive) and crash the machine. Helpers now run with `--log-driver none`.
+- `phlo backup schedule enable` no longer writes `backup.schedule` to `phlo.yaml` when the schedule cannot be installed, and says at once that a project without containers is backed up by copying its folder.
+- `phlo backup create` returns once the services it stopped are ready again; before, it returned while some were still starting, so an API query straight after a backup failed with "Query engine is unavailable"
+- phlo-observatory: the Backups page shows the warnings of a backup or restore that is done, such as a service that is not ready yet
+- phlo: `phlo backup create` names a service that did not answer before the backup and still does not
+- phlo: the preview of `phlo restore --keep-current` repeats `--keep-current` in the command to run next
+- phlo: a backup made with `--online` while services wrote to PostgreSQL could not be restored, because its row counts were taken after the dump
+- phlo: pruning a bucket that several projects share deleted the backups of the other projects
+- phlo: pruning could delete the last whole backup when a newer one was damaged, also when the newer one is an incomplete one in a bucket, or a copied folder
+- phlo: a restore could clear the project's state and then fail, on a link to an absolute path or a full disk. It now checks first, and puts everything back when it fails
+- phlo: a backup of a project whose state holds a link that cannot be restored was reported as good. It is now refused, with the path
+- phlo: `--remote` used a damaged local copy of a backup instead of downloading it again
+- phlo: `phlo backup create --target` closed an existing shared folder to everyone else
+- phlo: a linked state folder ended a backup with a Python traceback and without an alert
+- phlo: deleting a backup from a bucket could leave its files behind when its manifest could not be read
+- phlo: the warning about sending backups to the project's own object store knew only MinIO
+- phlo: a load that ran during `phlo upgrade` made the upgrade fail and roll back
+- phlo: `phlo migrate run` gave the first column of an Excel CSV file a wrong name, kept the old rows when it overwrote a table from a file without rows, and loaded rows that are longer than the header
+- phlo: `phlo migrate schema` could pick the schema of another table whose name contains this one's
+- phlo-api: a load of older days, and a job started on Airflow or DBOS, keep who started them
+- phlo-api: a table that is tried again shows as running, and no longer as failed
+- phlo-nessie, phlo-iceberg: a branch with a slash in its name (`feature/new-model`)
+  works everywhere, not only in `phlo branch`
+- phlo-nessie: a refused or failed answer from Nessie is an error, and no longer
+  reads as a branch that does not exist
+- phlo-nessie: the catalogue scanner finds the tables through Nessie itself, so
+  OpenMetadata sync works without a query engine
+- phlo-polaris: `phlo polaris migrate-from-nessie --confirm` is accepted as
+  documented and registers the tables; it and `phlo polaris bootstrap` exit with an
+  error when something fails
+- phlo: a sign-in token with letters outside ASCII is refused instead of ending in a server error, and no message repeats a token
+- phlo: `PHLO_AUTH_STATIC_USERS` that is not valid JSON, or names a user without a subject, is refused; before, phlo.yaml's users or the token itself took its place
+- phlo: a run whose catalogue does not answer while it is published waits and is tried again, on Nessie and on DuckLake; before, it was held as if someone else had published
+- phlo-openmetadata: check results reach OpenMetadata; the address that phlo used no longer exists there, and phlo skipped them without a word. Lineage and checks name tables as OpenMetadata does
+- phlo-openmetadata: the health check gives up after its timeout
+- phlo-hasura: `phlo hasura relationships --json` and `permissions --json` work, and `order_identity_id` gives the relationship `order_identity`
+- phlo-hasura: foreign keys of two tables whose constraints share a name are no longer mixed up, and a key to a table in another schema gets its relationship
+- phlo-alerting: values in an email are escaped, its server's certificate is checked, and the address of a Slack webhook is not written to the log
+- phlo-polaris: a principal for which Polaris returns no credentials is an error instead of being saved without them
+- phlo-nessie: a rebase that Nessie could not answer is tried again instead of counting as a conflict, and the table scan quotes names
+- phlo-postgrest: the database password is no longer visible in the list of processes, and settings may contain `#` inside quotes
+- phlo-lineage: quotes in a name no longer break the Graphviz export
+- phlo-airflow: `phlo run` no longer reports another asset's rows and checks as the result of the run
+- phlo-transform, phlo-catalog-plugin: a run no longer lists the models that
+  another model reads a second time in phlo-catalog, under their bare names
+- phlo-transform, phlo-dbt, phlo-catalog-plugin: the results of a model's tests
+  show in phlo-catalog, also when a failed test stops the build
+- phlo-catalog-plugin: **Tools** in Observatory opens the Catalogue page. It
+  opened `localhost:8085`, which has no page
+- phlo-observatory: removing an owner in the catalogue updates the page. The
+  owner was removed, but stayed on the page until it was loaded again
+- phlo-duckdb: queries read tables whose files are in a bucket over HTTPS, such
+  as Cloudflare R2. DuckDB was not allowed to read the computer's certificates
+- observatory: editing a change can no longer make it larger than phlo can store. Before, a change that grew too large disappeared from the list
+- observatory: Home and the table lists now show a project's first change as soon as it is live. Before, they could show the old descriptions for up to five minutes
+- phlo: `phlo assistant chat` and the setup in Observatory keep the chat's model when your own server has a
+  model with the same name. Before, the chat said that no model was chosen
+- phlo-api: Flo no longer says that the API stopped when one look-up takes longer than 45
+  seconds, as the first list of phlo's commands can on a slow machine
+- observatory: the chat with Flo stays at its newest line while it looks things up. Before, it stopped following when tools were used. If you scroll up to read, it leaves you there
+- phlo-duckdb: a query may write `schema.table.column` for a table with hidden columns or rows.
+- phlo-dagster: in a development container, a package that the project does not use no longer registers its plugins. phlo-stencil did, without the libraries it needs, so every files source failed
+- phlo-ducklake: a rollback to a version with a column whose name another column has since taken says so, instead of failing with DuckDB's own error
+- phlo-transform: a build that is refused shows `PhloConfigError (PHLO-005)` again, as the guides say, instead of an internal name
+- images: the API, Dagster, Airflow and DBOS images no longer carry the package
+  installer's download cache in a hidden layer, so they are smaller to download
+- clickhouse: installing the package brings Pandera, which its schema conversion needs
+- duckdb: installing the package brings fsspec, which reading files from object
+  storage needs
+- kafka: installing the package brings PyArrow, which writing batches needs
+- dagster: the `postgres` extra installs what the pooled PostgreSQL storage needs
+- dlt: the `pandera` extra installs what schema validation needs
+- pandera: the `dlt` extra installs what reading a schema from data needs, and the
+  command says so when dlt is missing
+- testing: the `warehouses` extra installs what the warehouse emulators need
+- ci: Nightly no longer runs on macOS, where GitHub often has no runner free, so it is no longer red with nothing broken
+- ci: an image upload that the registry loses is tried once more
+- ci: `make check-quick` also runs the commit hooks, such as the spelling check and a syntax check of the workflows, on the changed files,
+  and looks for unexplained lint exceptions in files not yet added to git
+- development: a check that sets up Docker twice no longer fails because systemd
+  refuses to start it again so soon
+- phlo: running any phlo command, even `--help` or `--version`, outside a project no longer creates `.phlo/logs` in the current folder; inside a project the log file is created on the first record
+- phlo: `phlo authz identity <command> --help` works without `--api-url`
+- phlo: help examples keep one command per line, and Markdown code fences no longer show in help
+- phlo: commands that need the settings store say to start the stack instead of printing a traceback (`phlo trino` outside a running stack)
+- phlo: a command that needs a credential the project never generated now says how to set it and exits 1, instead of printing a traceback (or "Unexpected command failure" with `--json`)
+- phlo: `services remove --json` reports `stopped` from what happened and warns when the service could not be stopped, instead of always saying it stopped
+- phlo: `test --json` keeps pytest's stderr in the result, and its last line is the error when pytest fails
+- phlo: `authz verify --json` names the drifted backends in `errors`
+- phlo: `lineage export` and `lineage column` commands now exit 1 with a recovery step when the lineage graph is empty or no lineage database is configured, as their help already said
+- phlo: `schema validate` reports a file it cannot load, or one with no schemas, as an error with a recovery step
+- phlo: `phlo schema validate` found no schemas in files that use `pandera.pandas` models such as `PhloSchema`, and listed imported base classes as schemas
+- phlo: `phlo pipeline create` says why it failed when it can't choose an authoring provider (pass `--provider`), instead of only "could not create pipeline"
+- phlo-clickhouse: refuse a ref when asked for a table's state or to expire its history,
+  instead of answering for the only copy that ClickHouse keeps
+- phlo-clickhouse: a merge put its keys into SQL as text, so some keys broke the load or deleted other rows, and long loads failed. Keys now stay in a table
+- phlo-clickhouse: a load that ClickHouse refuses no longer deletes the rows it was going to replace
+- phlo-clickhouse: columns that may be empty are `Nullable`. An empty number was stored as 0, and an empty text or time failed the load
+- phlo-clickhouse: decimals, lists, structs, times and dates before 1970 load. A value that a column cannot hold is refused and not changed
+- phlo-clickhouse: `partition_spec` follows its transform, so `("ts", "day")` makes a partition per day
+- phlo-clickhouse: the Query page and notebooks read every database of the project, not only `CLICKHOUSE_DB`
+- phlo-clickhouse: retention refuses text dates that do not start like `2026-12-01`, which it compared as text
+- phlo-clickhouse: dropped tables that cannot come back are not listed
+- phlo-clickhouse: a table preview names its column types
+- phlo-dbos: runs started with `phlo run` in a project without containers now reach ClickStack. They sent nothing
+- phlo: each process of a project without containers has its own name in logs and traces. All were called `phlo`
+- phlo: a load without a quality schema in the `schemas` folder no longer gives a `schema_contract_refresh_failed` warning
+- phlo-otel: loads, models and publishes are counted once in the metrics, and not once more when they begin
+- phlo-clickstack: services wait until ClickStack takes in data, and not only until its page opens
+- phlo-clickstack: signing in to ClickStack opens it. It sent the browser to `http://localhost:8080`, where nothing answers
+- phlo-clickstack: accounts, dashboards and saved searches made in ClickStack are kept when its container is made again. The first start with this version asks for an account once more
+- ci: the nightly and release rehearsal issues now close themselves when a scheduled run, or a manual run on main, is green, and the arm64 smoke issue closes when the arm64 smoke passes in a later release promotion, instead of staying open until closed by hand
+- phlo-api: a notebook kernel that takes longer than a second to start (a busy or slow host) is no longer reported as dead; the gateway waits while the kernel process is still running and reports a failure only once it has exited or the start timeout passes
+- renovate: the pin that keeps CI's Python on the supported version now matches setup-python's `python-version`, so the weekly update no longer moves it to an unsupported Python
+- phlo: services declared inline in `phlo.yaml` now start with a plain `phlo services start` when the local Observatory is set up, and `phlo services ports` lists them
+- phlo: a published port without a host port (`127.0.0.1::4566`) no longer stops `phlo services start`
+- phlo: `phlo authz plan` shows the services that it could not ask, and exits with 1 for them.
+- phlo: `phlo authz plan`, `sync` and `verify` refuse a `--backend` that does not exist.
+- phlo: `phlo authz sync` counts the grants that it took away, too.
+- phlo: `phlo authz sql` refuses statements together with `--stdin`. It ignored them.
+- phlo: `phlo change live` and `phlo change undo` with `--json` ask for `--yes`, like every
+  command that replaces something. They went ahead without it.
+- phlo: `phlo restore BACKUP --service NAME` is refused. It ignored the name and would have restored
+  everything.
+- phlo: `phlo try run MODEL --partition` says when the model has no partitions, or when the value is
+  not a day. It showed a Python traceback, or built nothing for the day `banana`.
+- phlo-catalog-plugin: `phlo catalog status`, `sync` and `export-yaml` say in one line that the
+  service does not answer, or why it refused.
+- phlo-dagster, phlo-airflow, phlo-dbos: `phlo run ASSET --select OTHER` is refused. It
+  built only the selection.
+- phlo-dagster: `phlo run --no-contract-refresh` is refused with Write-Audit-Publish on, and
+  phlo-dbos refuses `--timeout` without `--wait`. Both did nothing.
+- phlo-sling: `phlo sling run --replication FILE` refuses `--source`, `--target`, `--stream`,
+  `--object` and `--mode`, which it ignored.
+- phlo: `phlo pipeline create` says what is wrong with a `--field` or `--cron`, and checks the
+  schedule. It refuses `--api-base-url` with `--source-kind partitioned-sql`, which has none.
+- phlo: `phlo doctor --security` refuses `--verbose`, which it ignored.
+- phlo: `phlo storage clear` without `--yes` ends with exit code 2 in a script, like other commands
+  that delete something.
+- phlo: a failed `phlo plugin install` shows whole lines of the reason.
+- phlo: `phlo authz sql` in a project without access files names the command that writes them.
+- phlo-transform: `phlo transform use` no longer tells a project without Dagster to restart Dagster.
+- phlo-nessie: the read-only catalogue warned about `NESSIE_READER_S3_ENDPOINT` when `connect.host` is set even though a bucket outside the stack (the `object_store` block) is reached at its own address; a store inside the stack still gets the warning
+- phlo: `phlo connect --reader/--catalog`, `phlo services add/remove` and backup restore regenerated the stack without the project's inline services (`type: inline` in phlo.yaml), so the next start failed with "service has neither an image nor a build context"
+- phlo-ducklake, phlo-duckdb: secrets that a person saved for their own DuckDB no longer load into phlo's connections, where they made every operation start a new DuckDB
+- phlo-transform: write a contract with every column of a model that has
+  `select *` and more in it. It had only the columns that were written out
+- phlo-duckdb: say `timestamp with time zone` for such a column, not `timestamp`,
+  so that a contract written from it holds
+- phlo-duckdb: let models on a puddle or pond use `now() - interval 1 day`
+- phlo: `phlo contracts check` answers "no changes" for a table whose snapshots
+  are all equal, instead of asking for a second one
+- phlo-dbos: `phlo run` names the checks that failed without blocking in
+  the line that says an asset is done
+- docs: the course encrypts the shop's secrets before it sends the project to git. Encryption is a
+  choice since the last changes to secrets, so letting the server read them failed.
+- phlo: the `uvx` commands in the docs and in the hints name a supported Python, because uv could choose 3.15 and then had to compile dependencies
+- phlo: `phlo upgrade` runs the target release on the Python that phlo already runs on
+- phlo: the course says when to go back to your own user on the server, and shows the output that phlo gives now
+- phlo: the install guide gives a command that does move a project to the newest phlo from GitHub
+- phlo: after a command in a terminal changed the project's settings, Observatory's Storage
+  page showed for a moment where the tables were before
+- phlo-api: the Query page said that queries cannot run when the first answer took longer than
+  4 seconds, as it can with a catalogue in MotherDuck
+- phlo-dlt: the load that phlo writes for an uploaded CSV file finds the project again. Since the domain folders it looked for its contract inside `domains/` and failed.
+- phlo-dbos: end `phlo run` as cancelled when Ctrl-C also stops a program that it
+  runs, such as the phlo-transform engine. It could end as a failure, "phlo-transform
+  produced no run report"
+- Trino's healthcheck now also waits for Trino to finish starting. Trino reports `ACTIVE` while it is still loading its catalogues, and a query sent then fails with "Trino server is still initializing". Until now the Dagster services happened to start only after Trino and hid this; `phlo upgrade` checking table counts right after a start could hit it.
+- phlo-dagster: `phlo run --select` refuses a group, tag or kind that no asset has, instead of building every asset or leaving that part out
+- phlo-dagster: `phlo exports deliver` and `phlo retention run` find the project's pipelines again when they run in Dagster's container
+- phlo-api: Write-Audit-Publish runs show in the Observatory's run list on Airflow, and one batch is
+  listed once
+- phlo-api: an asset that several jobs can run is materialized through the first of them, instead of
+  being refused as having no unique job
+- phlo-airflow: a failed check that is declared not blocking no longer stops a staged run from being
+  published
+- phlo-nessie: a staged run that changed nothing is published when its target moved meanwhile, instead
+  of being held as `target_hash_drift`
+- phlo-api, phlo-observatory: an asset can be materialized from the Observatory in a project whose
+  table store has no branches (DuckLake), instead of being refused as "Nessie is unavailable"
+- `phlo`: Ctrl-C while a command is still loading always stops it. Python could discard it, and
+  `phlo run` then ran to its end
+- `phlo doctor` checks every service the stack runs, including the API and the Observatory
+- phlo-dbos: `phlo run` with the default SQLite run database ends about
+  0.9 seconds sooner, and a resumed launch notices finished work sooner. Both
+  waited out DBOS's one-second polls
+- phlo: steps that run side by side in one process keep their own printed lines and debug detail in
+  `phlo logs`, instead of each line appearing once per running step
+- phlo: `phlo logs --run` shows the error of every failed step, not only the first, and
+  `phlo why <asset>` explains that asset when several failed
+- phlo: a check that runs as its own step (Airflow) is shown under its asset instead of as another
+  attempt at it, and a run you cancelled is no longer listed as unusual
+- phlo: `phlo why <asset>` answers for an asset that a provider built together with others in one
+  step (dbt models on Airflow), instead of saying that it did not run
+- phlo-dbt: `phlo dbt compile`, `run` and `test` on the host write the profile for the project's
+  query engine; on DuckLake they tried to reach Trino
+- phlo: the README of an Airflow project names Airflow's address instead of Dagster's
+- phlo-alerting: a project without a local stack gets no "service health cannot be checked" alert
+- phlo-dbos: a run that starts while another is writing its state to Postgres no
+  longer fails with "deadlock detected"
+- phlo-dbt: a dbt project whose model would write over a table one of its sources reads is refused at load instead of replacing the ingested rows
+- phlo-duckdb: `phlo duckdb portability` now reports DuckDB date casts of timestamp text, which Trino rejects at run time
+- phlo-dlt: an ingestion asset that returns a plain list of rows, a DataFrame or an Arrow table without a pyarrow table schema no longer fails with "Resource name is missing"
+- phlo-ducklake: ingestion runs (plain and change-tracking merges) that start together on a new lakehouse no longer fail with "database is locked" or a DuckLake commit conflict, and a failed commit reports its own error instead of "cannot rollback - no transaction is active"
+- phlo-dbt: a dbt test with `severity: warn` no longer stops a load when it fails
+- phlo-dbt: an ephemeral model no longer makes its run fail
+- phlo-dbt: each version of a versioned model is its own asset, named like `customers_v2`; two versions no longer share one
+- phlo-dbt: a model whose name is also a folder, a project or a versioned model builds alone, not together with everything
+  under that name
+- phlo-dbt: a full rebuild of one table also works on DBOS and Airflow, and in a run with other models; it was ignored there
+  and the old rows stayed
+- phlo-dbt: a model waits for the seed that its relationship test reads, so the first run on a new lakehouse no longer fails
+- phlo-dbt: a test that reads several models runs after the last of them is built
+- phlo-dbt: a seed whose table is gone is loaded again, even when its file did not change
+- phlo-dbt: a build that failed because another one created the same schema at that moment runs once more
+- phlo-dbt: two dbt builds in one run both keep their manifest and results as evidence
+- phlo-dbt: a new file in a custom model, seed, macro or test folder, or a change to `dependencies.yml`, is noticed
+- phlo-dbt: when dbt cannot read a project or a build fails, the error says what dbt said
+- migrate: keep dbt when a project that has both dbt and phlo-transform moves off a lake
+- migrate: move a lake to a puddle also when its Observatory is stopped
+- migrate: start every service of a lake or pond in a container after a move from a stack whose services ran without them, and when going back to one
+- phlo-dbt: regenerating `profiles.yml` now replaces only phlo's own target output and default target. Targets and profiles a project adds, such as one for another warehouse, are kept, and a profile phlo did not write that is not valid YAML is refused rather than overwritten (#1541).
+- phlo-dbt: the dbt compile that runs after `phlo services start` failed in every project, because the hook wrote the dbt profile on the host (with the host's published Trino port) for a compile that runs inside the Dagster container. The changed profile also made the first dbt run after each start parse the whole project again. The hook now leaves the container's profile alone.
+- phlo-api: a dbt table's page in Observatory listed only the columns named in its YAML. It now lists every
+  column that the table has, with its type.
+- phlo-dagster: a table without a description no longer says "Execute capability asset logic".
+- phlo-dbt: a seed or model that dbt cannot build now shows dbt's reason in the
+  summary of the run, and a seed whose columns changed says to use
+  `--full-refresh`
+- phlo-dbt: `phlo dbt compile` installs the packages a project declares first
+- phlo-dbt: `phlo dbt portability --compiled` no longer reports the database name that dbt itself writes
+- phlo-dbt: accepted values and relationships written under `arguments:` are read
+- phlo-dbt: making a query a model turns only the tables that dbt builds into `ref()`: a `with` name or a table of the same
+  name in another schema is left alone, and versions, aliases, seeds and snapshots are found
+- phlo-dbt: a description can be changed on one version of a versioned model
+- phlo-dbt: `phlo dbt publishing scaffold` keeps the versions of a model apart
+- phlo: the check of SQL for another engine keeps Jinja comments as they are, writes quotes inside text so that Trino reads
+  them, and no longer stops on SQL it cannot read
+- phlo: `phlo query` works, with a warning, when a dbt model or other asset of the project does not load
+- phlo-iceberg: a `Decimal` field accepts decimal, whole and floating-point values that fit without losing a digit. Decimal values used to be refused.
+- `phlo migrate schema plan` calls a type change safe only when Iceberg can make it, and says what to do otherwise. Changes such as a date to a timestamp were called safe and then failed.
+- `phlo migrate schema apply` refuses to add a required column to an Iceberg table that has rows. It used to add the column as optional without a word.
+- phlo-iceberg: a schema migration can widen a decimal column.
+- phlo: a relative `@phlo.export` destination is relative to the project folder, not to the process's working directory, so the orchestrator and the CLI find the same published sets
+- phlo: `phlo retention run --json` printed a second, failed result when it ran inside the orchestrator container; the container's result is now the command's result
+- phlo-delta: a merge fails when the data has a column that the table does not have. Before, the
+  column was left out without a word
+- phlo-delta: `vacuum` deletes the files that it reports. Before, it only listed them
+- phlo-delta: the merge key can have a space or capitals in its name
+- phlo-delta: table statistics and `load_table_schema` work with current versions of `deltalake`
+- phlo: `deduplication_method="last"` accepts empty values in the order column, and prefers a row
+  that has one
+- security: the daily dependency scan no longer blocks on an advisory whose
+  only fix is a git commit or an older release line (orjson PYSEC-2026-4406
+  has no fixed release for 3.10.6 to 3.13.0); it is reported as a notice until
+  a fixed release exists for the locked version
+- ci: Renovate updates npm lockfiles with npm 11, as the Observatory image
+  build does; npm 12 refused the Tailwind WebAssembly package's bundled
+  dependencies, so the weekly update PR carried stale lockfiles
+- services: disabling a service also leaves out the default and profile
+  services that depend on it. Disabling `minio` for RustFS kept `minio-setup`,
+  whose dependency brought MinIO back into the stack
+- phlo-api: a changed Docker context counts at once in Observatory. An engine that can't be reached
+  no longer leaves an open socket behind on each read
+- phlo: a dataset can be promoted and published. phlo never read the results of a table's checks, so
+  it always said that the table had none. `pii=True` on a contract now also says how sensitive the
+  data is.
+- phlo: `@phlo.publish(approve=True)` holds the runs that write the table until a person approves
+  them. It did nothing.
+- phlo: the audit log has every command that changes the project or its services, with who ran it
+  and whether it worked. It was empty unless Observatory or an assistant made the change.
+- phlo: `phlo audit query` and `phlo audit tail` say when there is nothing, and read older files
+  too.
+- phlo: the package that `phlo plugin create` writes includes its `service.yaml` when it is built.
+- phlo-mcp: `search_contracts` gives the matches after the first page, too. They were left out without
+  a word.
+- phlo-dlt: a load with `add_metadata_columns=False` and a `validation_schema` works. It failed,
+  because the table asked for phlo's own columns.
+- phlo-dlt: a load no longer says that a new column will not be written when it is.
+- phlo-transform: a model that the engine refuses to build gives the reason, such as that it needs
+  `--full-refresh`. It said `the engine reported status 'missing'`.
+- phlo: `enabled` and `authorization` of a service under `infrastructure.services` count.
+- phlo-api: the container reads the domains folder that `PHLO_DOMAINS_PATH` names in the shell.
+- phlo-catalog-plugin: `phlo catalog` commands use `PHLO_CATALOG_PORT` when no address is set.
+- phlo: a misspelled command with `--json` reports its error as JSON
+- phlo: `phlo migrate stack` in a script stops and says to pass `--yes`, like other commands, and no longer waits for an answer
+- phlo: `phlo authz sql --check` says first that nothing has changed yet
+- phlo-monitor: the tables that a model reads, and the ones that read it, are separated by commas and no longer run together
+- phlo-observatory: resolving an incident and loading a table in full no longer say that a second sign-in step is needed in a project that does not ask for one
+- docs: the user of a project without sign-in is an administrator and can also change settings and access
+- phlo-mcp: `phlo mcp install` writes a configuration that starts in a uv project
+- init: the example in a new `phlo.yaml` names the `default` authorization backend. It named `opa`, which no package supplies.
+- phlo-ducklake: keep every DuckDB extension in the project's folder. The first load
+  downloaded one to `~/.duckdb` even when the project had it, so it failed without internet
+- tests: the DuckDB-reads-Iceberg integration test also works when `MINIO_ROOT_PASSWORD` is set but empty; it sets the credential on the catalogue's settings instead of through the environment
+- tests: the DuckDB-reads-Iceberg integration test gives the catalogue the local MinIO credentials instead of failing on a missing secret before it can skip on an unreachable Nessie
+- phlo-duckdb: `phlo duckdb query --format csv` quotes values that contain a comma, a quote or a
+  line break
+- phlo-duckdb: `phlo duckdb query --json` keeps columns that have the same name, as `id` and `id_1`
+- phlo: moving SQL from DuckDB to Trino finds what Trino refuses or reads differently, such as `median`, `any_value`,
+  `log(100)`, `INTERVAL 1 DAY`, `ILIKE`, `QUALIFY` with `SELECT *`, `regexp_replace` without `'g'` and names reused in
+  the same `SELECT`. It rewrites what it can and reports the rest; it used to pass about 50 of these without a word
+- phlo-duckdb: a query or a change on the Query page that runs out of time, or is cancelled, always stops; before, the stop was lost when it came between two statements, and the change could still be made later
+- phlo-dlt: a source whose records hold lists of objects no longer mixes dlt's child-table rows into the parent table. The run is refused with the field names and how to keep them (a JSON column hint or `max_table_nesting=0`).
+- phlo-ducklake: reading a fresh project's lakehouse before its first write (for example a staged Sling load's schema probe) no longer fails on the missing catalogue file.
+- phlo-ducklake: a rollback after a column was added, dropped or renamed puts every value in its
+  own column, or refuses. Before, it could fail or fill the wrong columns
+- phlo-ducklake: `phlo migrate tables --replace` takes over the source's columns when they changed,
+  and keeps the old table if the copy fails
+- phlo-ducklake: a new column in which every value is empty no longer fixes the wrong type
+- phlo-ducklake: deletes, retention, rollbacks, imports and compaction are tried again when
+  another writer was faster
+- phlo-ducklake: a table is no longer created with a column type that it could never be loaded with
+- phlo-ducklake: a column that differs from the table's only in capitals fails the load. Before,
+  `drop_extra` stored empty values
+- phlo-ducklake: tables with a dot in their name can be moved to another store
+- phlo-dbt: `phlo dbt run`/`compile` and the services compile hook run dbt in the orchestrator container through `python -m phlo_dbt.exec_env`, which resolves the profile there and sets the variables it refers to before starting dbt. Before, a profile with `env_var()` credentials (a bucket data path's keys, or a password-bearing catalogue) failed in the container with "Env var required but not provided".
+- phlo-ducklake: tables saved at the same moment by one process no longer hold
+  each other up for five seconds at a time in a SQLite catalogue; they take turns
+- phlo-ducklake: recording a load no longer gets slower as the lakehouse's history
+  grows; finding a table's latest version read every snapshot of the lakehouse
+- phlo-ducklake, phlo-duckdb: reads and writes in one process no longer block each other for
+  five seconds in a SQLite catalogue, after which one of them failed
+- phlo-ducklake: a table, view, database or secret created inside DuckDB itself,
+  rather than in the lakehouse, is gone when the operation ends
+- phlo-nessie: `phlo branch` commands reach the project's Nessie instead of always trying localhost:19120; `phlo branch diff` works with current Nessie, with branch names containing a slash, and lists every page; `phlo branch merge --dry-run` lists the tables that would change
+- phlo-api: a table that exists only on the compared branch shows as added, not deleted
+- phlo-iceberg: writes to one table at the same time (for example `phlo backfill --parallel`) retry on the new table version instead of failing with a commit conflict
+- phlo-dbt, phlo-transform: a failed model shows the engine's own error in `phlo logs`, `phlo why` and the run, and dbt steps show the model's own build time and row count
+- phlo-dlt: a failed contract names the columns and rules that broke, never the values
+- phlo: a step that failed on a temporary error inside a library names that error, so repeated attempts are recognised as the same failure
+- phlo-dagster: `phlo backfill` shows why each partition failed and the `phlo why` command for it, and `phlo why` suggests the partition to try again
+- phlo: a wrong value in phlo.yaml is named in one line instead of a traceback
+- phlo: `phlo connect --reader on` right after turning on query sign-in brings the stack up to date first instead of leaving Trino down
+- phlo-dagster: `phlo status` checks MinIO, Nessie and Trino over HTTPS when TLS is on
+- phlo-nessie: `phlo tables` works with TLS on, and `phlo tables history` shows dates and plain operation names
+- phlo: `phlo products` commands find the installed state store
+- phlo: services replaced by a phlo command, and setup jobs that finished, are no longer reported as having gone down
+- phlo-dlt: `phlo pipeline create` writes code that passes the project's own lint settings and tests, including for nullable fields
+- phlo-api: the Observatory pipeline wizard's generated token and API key headers read the secret from the environment
+- docs: reload the project's code with `phlo services restart --service dagster-code`
+- phlo-delta, phlo-clickhouse: a number with more digits than its decimal column has is
+  refused. It was rounded before
+- phlo-delta: `phlo migrate schema` can add decimal columns
+- phlo-dlt, phlo-pandera: a `Decimal` field accepts fractions, and whole and floating-point
+  numbers that fit its column. The contract check refused every value with decimals unless the
+  field set a scale
+- phlo-api: a workbook that was left out no longer comes back after a corrected one was copied into the folder by hand and then set aside.
+- phlo, phlo-dbt: `phlo dbt`, the dbt deps/compile hook, `phlo exports`, `phlo semantic query`, `phlo retention` and `phlo services exec` now run commands in the Dagster services as the host user those services run as, not root. Root-owned files they left in dbt `target/`, `/tmp/phlo`, `data/` and `.phlo/` made the next `phlo run` fail with permission errors (#1542). `phlo services exec --user root` still runs as root when needed. The dbt hook also uses the project's container backend instead of always calling `docker`. The Dagster entrypoint also hands back what its root bootstrap leaves in the project (the editable install's `*.egg-info`, uv's cache under `.phlo`), and `phlo services start` creates missing bind-mount directories such as `.phlo/nessie` as the host user instead of letting the container engine create them as root.
+- `phlo connect duckdb` links to DuckDB's own documentation about its clients instead of a page about Iceberg
+- phlo: a CSV file loaded into a database keeps leading zeros and long numbers as text, and
+  may have line breaks inside cells
+- phlo: CSV exports write lists and nested values as JSON, and tables with a list of times
+  can be exported
+- phlo: UUID and JSON columns can be delivered to databases
+- phlo-clickhouse: with `mode: append`, a delivery that failed half way no longer adds rows
+  twice when it runs again
+- phlo-clickhouse: accept times with an offset such as `+00:00` as their zone
+- File exports (`@phlo.export`) had no way to honour `access_policies`: a writer read tables with its own query, so masked columns and filtered rows left the stack in the files it delivered. `ExportContext.select(table, columns)` now returns SQL with every column mask and the row filter of the table's policy applied, whichever users the policy names, since the files' readers are nobody phlo knows. The export guide shows it; a writer's own query still reads raw data.
+- tests: pass `--no-experimental-webstorage` to Observatory Vitest workers so Node 26's stub `localStorage` does not break `jsdom` tests
+- phlo: the first runs of a new project can start at the same time; one of them could fail with "database is locked"
+- Updated `phlo.telemetry.reset_for_tests()` to call bounded `shutdown(timeout=0.05)` on the active `observe-core` runtime before detaching it, preventing orphaned `observe-core-0` worker threads and shutdown flush errors across tests.
+- Updated `scripts/pytest_leaks.py` to ignore Python's own `multiprocessing.resource_tracker` helper process.
+- phlo, phlo-pandera: `@phlo.quality.rules(table="raw.events", ...)` and `@phlo.quality.pandera` attach to the asset that writes the table, so they run with it. They used to attach to an asset named after the table, which nothing builds for an ingested table, so the rules never ran. Pass `asset_key` to choose the asset yourself
+- phlo-pandera: checks on one partition of an ingested table no longer fail with a Trino type mismatch on `_phlo_partition_date`
+- phlo-pandera: `accepted_values` and `CustomSQLCheck` work in the default stack; the package now installs DuckDB, which they run on
+- phlo-pandera: the run log says which check failed and why, and why a check could not read its table
+- phlo-dlt: a failed contract reports how many rows failed, not how many rules they broke, so one row that breaks two rules is no longer "2 of 3 rows failed"
+- phlo-trino: a query whose row count Trino does not report is no longer recorded as -1 rows, which `phlo logs` listed as a change in row count
+- phlo-iceberg: `phlo migrate schema apply` can rename a column and change whether it accepts nulls. Both used to stop with a Python error. A plan now applies completely or not at all, and a column that holds nulls is refused before it is made required
+- phlo-dlt: running a partition again after a column was renamed or removed from its schema no longer fails with `Unexpected columns`. dlt remembered the old column and wrote it into every later load of that partition
+- phlo: `phlo test --coverage` works in a new project, which does not declare `pytest-cov`, and measures `domains/` rather than phlo itself
+- phlo-testing: pytest no longer collects `test_asset_execution` and its siblings as tests when a test module imports them
+- phlo: `phlo services add` now finishes setting up what it adds. PostgREST, Hasura, Superset and Kafka each need a step once they are ready, which only `phlo services start` ran, so a newly added PostgREST could not find any published table
+- phlo-postgrest: adding another service, or running `phlo services init` again, no longer hides the published tables. PostgREST now reads the schemas to serve from the database, not from a file that both commands overwrite
+- phlo-hasura: callers without credentials can read published tables, as documented. The permissions phlo asked for were rejected by Hasura every time and nothing said so
+- phlo-hasura: the service tracks the published schema only. It used to track every table in the database, including Dagster's run storage
+- phlo-hasura: `phlo hasura auto-setup` prints what it configured, exits 1 when something failed, can be run again, and uses the published schema by default. `sync-permissions` replaces a permission that already exists
+- phlo-iceberg: commands run on your machine can read and write table files. The catalogue answered with the object store's address inside the stack, so `phlo operations maintenance` and `phlo migrate run` stopped with `Could not connect to the endpoint URL "http://minio:9000/..."`
+- phlo-iceberg, phlo-delta: an `AWS_ACCESS_KEY_ID` in your shell is no longer sent to the project's own object store, which refused it
+- phlo: `phlo operations maintenance apply` works without setting `PHLO_OPERATIONS_JOURNAL_DIR`. A project keeps its journal in `.phlo/operations-journal`
+- phlo: `phlo migrate run` creates the destination table when it does not exist, and parses CSV text into the types the table has. It used to refuse any table with a column that was not text. A failure prints the reason, not a traceback
+- phlo: `phlo services exec` starts in the project directory when the service mounts it, so a relative path means the same file as on your machine
+- phlo-nessie: `phlo branch merge --dry-run` lists what the merge would bring to the target, and exits 1 naming the tables that changed on both branches. It used to list every difference between the branches, so tables that a merge would leave alone were shown as deleted
+- phlo-nessie: `phlo branch diff` says which branch a table is on, not "added" and "deleted"
+- phlo: `phlo services restart` brings back the read-only server that Observatory's Query page and notebooks use. It used to stop it and leave it down
+- phlo: commands no longer pause for several seconds and print `observer unreachable`. Adding any service pointed the stack at an observability service that was not running
+- phlo-trino, phlo-postgres, phlo-minio: `phlo trino --execute ...`, `phlo postgres -c ...` and `phlo minio ls` exit 0 when they succeed without a terminal, so scripts, CI and coding agents can use them
+- phlo: `phlo contracts` uses the project's own database without a setting, and `phlo contracts snapshot` accepts the file that `phlo migrate schema export-contract` writes
+- phlo-lineage: `phlo lineage inspect dlt_events` finds the table that the asset writes, and exits 1 when an asset is not found
+- phlo: `phlo logs` and `phlo why` no longer list a number that did not change as unusual
+- phlo-dbt: projects created with a dbt template ignore dbt's `target/`, `logs/`, `dbt_packages/` and `.user.yml` in git
+- phlo-observatory: when an action makes phlo start again, the chat waits and carries
+  on by itself. What you approved is done once, and the steps after it are done too
+- phlo-api: when Flo looks into a problem and what it writes stays too long, it stops
+  after three tries and sums up what it has, instead of trying up to 48 times
+- observatory: Flo stays open beside a page when you refresh it, with the same chat. An answer that was on its way still arrives. Flo also comes back by itself when phlo was starting again during the refresh
+- phlo-api: Flo no longer ends with "The model had no answer" when it writes something
+  long, such as several reports at once. It has room for 64,000 tokens instead of 8,000,
+  and goes on in smaller pieces when that is still not enough
+- phlo-api: when Flo has no answer, it says why: the answer was too long, it had looked
+  up as much as it may, or the model stopped by itself after it was asked twice
+- phlo: say that the account of the model reached its spend limit or has no credit left,
+  and say so when the connection to Claude breaks off in the middle of an answer
+- phlo-iceberg: PyIceberg configuration for AWS virtual-hosted requests was refused because path-style access was required
+- phlo-trino: catalogues rendered with TLS pointed at `https://minio:9000` whatever the object store
+- phlo-delta: a warehouse outside S3 or local disk was handed to Sling as a local file connection
+- phlo-api: building the API image with an extra the installed phlo-api does not publish fails again, so a selected provider is never silently left out. Development stacks (`phlo services init --dev`) pass `PHLO_DEV_MODE=true` to the build, where the workspace installs such extras at start.
+- phlo-ducklake: merge deduplication runs in a UTC session, so results no longer depend on the host timezone.
+- phlo-api: notebook kernel package locations are resolved through symlinks, so macOS temporary directories match.
+- Fixed `phlo.config.dotenv.text_of` to quote values beginning with `#` so writing and re-reading dotenv files preserves leading `#` characters instead of parsing them as comments.
+- phlo-postgrest: people with an `analyst` or `admin` token can read the views of models tagged `public`; before, only people without a token could
+- phlo-hasura: `phlo hasura sync-permissions` names each permission that it could not set and fails; before, it said that all was synced
+- phlo-catalog-plugin: `phlo catalog sync` sends the tables of every table store; before, it sent none from DuckLake
+- phlo-catalog-plugin: `phlo catalog sync --prune` stops when the project's tables cannot be listed; before, it could hide all of them in the catalogue
+- phlo: `phlo settings set` and `phlo services restart` restart services that `phlo services start --native` runs as processes
+- `phlo migrate tables --replace` loads the new rows before it drops the old table, so a load that fails leaves the table as it was. It also takes over columns that were added or removed.
+- phlo-iceberg: a table of 100 columns or more is partitioned by the column you name. It could be partitioned by another one.
+- phlo-iceberg: a table that has a `ts_day` column can be partitioned by the day of `ts`.
+- phlo-iceberg, phlo-trino: tidying, compacting and expiring work for a table whose name has a hyphen or starts with a digit.
+- phlo-kafka: when one batch holds a key twice, the last record wins. The batch used to fail.
+- phlo: `phlo upgrade` creates the writable directories a service binds before running that service's migration container, so a release that adds a bind no longer fails the upgrade and rolls back.
+- phlo-dlt: an explicit `table_schema` on `@phlo_ingestion` gets the load columns every row carries (`_dlt_*`, and `_phlo_*` with `add_metadata_columns`), so the first load no longer fails with "Unexpected columns"; `schema_policy="drop_extra"` keeps the schema as written (#1599)
+- phlo-dlt: a partitioned ingestion whose source returns no rows for the day is an empty `no_data` load instead of a failed run; `quality_checks` still run on an empty frame, and `allow_empty=False` (or `True` for unpartitioned sources) chooses otherwise (#1600)
+- phlo: `phlo migrate stack` refuses to move a project that uses
+  write-audit-publish to a stack without branches, where its runs would be refused
+- phlo: `phlo init` checks only the candidate package name with
+  `importlib.metadata.distribution` instead of reading metadata for every
+  installed distribution.
+- phlo-api: notebook table previews serialize finite whole-number `Decimal`
+  values (such as DuckDB `sum()` results with polars installed) as JSON numbers
+  instead of text.
+- phlo-kafka: work without phlo-postgres, by keeping the positions in the project
+- phlo-kafka: `phlo kafka status` and `phlo kafka topics` fail with the broker's reason
+- phlo-dbt: writing phlo's dbt target no longer re-dumps `profiles.yml`; only
+  the changed lines are rewritten, so comments in the file are kept, and a
+  profile the user took over (no generated-file line) is not marked as
+  generated again
+- `phlo services add`, `phlo services remove`, `phlo services init` (`--secure`, `--tls`, `--query-auth`, `--profile`), `phlo services upgrade` and `phlo config upgrade` no longer drop the comments in `phlo.yaml`. They rewrote the whole file from its parsed values, so every comment `phlo init` wrote, and every note the user added, was lost on the first change. Only the lines of keys whose values change are rewritten now, nested keys included; the result is checked to load as the intended settings.
+- `phlo dbt publishing scaffold` keeps the comments of an existing publishing file the same way.
+- phlo: `phlo services init`, `services add` and `phlo upgrade` no longer rewrite
+  `access/policies.yaml` when they grant the local development
+  identity new rights; the grants are appended and the user's comments and
+  layout are kept
+- Fixed a DuckDB query that was cancelled before it started leaving a thread running for as long
+  as the process lived.
+- Tests no longer leave log handlers, signal handlers or threads behind for the tests after them.
+- pytest no longer logs to the checkout's own `.phlo/logs`; only the phlo processes that a few
+  tests start there still do.
+- phlo-files: the lock files that Excel makes while a workbook is open, such as `~$report.xlsx`, are left out
+- phlo-dlt: two runs that load the same table at once no longer fail with a missing file. The second waits until the first is done
+- phlo-api: making a table from a file reads the list of tables anew. For up to ten minutes it refused the name of a table that you had dropped, and missed one that you had just made
+- phlo-api: somebody with no role in the project can open a report that is shared with them, not only see its name
+- phlo-reports: Chromium goes only into the images of projects that use reports, not into those of every project with a `uv.lock`
+- phlo: an image is built again when you change a setting that a package reads in its build, such as `PHLO_TRANSFORM_REF`
+- phlo-dlt: `pii` also covers a column that the source spells differently or nests. Its
+  original value was stored before
+- phlo-dlt: refuse a source with several tables instead of mixing them into one
+- phlo-dlt: a load no longer picks up rows that a stopped run left behind
+- phlo-dlt, phlo-sling: a row without a value in its merge key fails the load instead of
+  replacing other such rows
+- phlo-dlt: accept declared decimals, 32-bit numbers and times on the first load, and
+  whole numbers, dates and empty values that fit the contract
+- phlo-dlt: a function that returns `None` fails unless `allow_empty` is set
+- phlo-dlt: a function may return one dict, or be an async generator
+- phlo-files: read folders with brackets in their name, `.gz` files, forwarded e-mails, very
+  long CSV cells and files with an unknown character set
+- phlo-files: a file that cannot be read no longer fails the others, and a new parser
+  version or a higher `max_file_bytes` reads the files it concerns again
+- phlo-files: reconnect when an SFTP server has restarted
+- phlo-dlt, phlo-files: with write-audit-publish, rows of a run that was not published are
+  read again by the next run. They were skipped before
+- phlo-files: when a new parser version returns fewer parts of a file, the parts that the old
+  version returned no longer count as the current ones. The `version` of a parsed file now
+  names its parser too
+- phlo-dlt: keep infinite numbers, which were stored as empty values
+- phlo-sling: deliveries to a `connection://` database keep the texts `\N` and `NULL`, which
+  arrived as empty values
+- phlo: Parquet files with intervals can be delivered to databases, as ISO 8601 text
+- phlo-catalog-plugin: lineage names the tables a model read when one load writes several, and for phlo-transform models too.
+- phlo-sling: a replication declares the table it writes, so checks on that table run with it.
+- phlo-dagster: `phlo dev` keeps its runs and loaded partitions in `.phlo/state/dagster/` unless `DAGSTER_HOME` is set, instead of deleting them when it stops
+- phlo-dlt: a load that fails validation no longer moves the incremental cursor, which made the next run skip the rejected rows
+- phlo-dlt, phlo-pandera: `datetime` schema columns no longer fail validation because the staged values have another time unit or a UTC zone
+- phlo-pandera: quality rules on an unpartitioned table no longer fail by comparing a text partition column with a date
+- phlo-files: a run whose table is missing reads every file again instead of reporting success with nothing loaded
+- phlo: `phlo duckdb portability` reports `left()`, `right()` and models that output a bare `TIMESTAMP`, which Trino or Iceberg refuse
+- phlo-trino: an access policy that uses `left()` or `right()` is refused when it is generated, instead of breaking every query on the table
+- phlo-airflow: show the log and the cause of a run in Observatory, which looked for them under another name and found none
+- phlo-airflow: count a run that was cancelled while it loaded as cancelled, not as failed, and send no alert for it
+- phlo-dbos: `phlo backfill --resume` skips the days that were loaded before the backfill was stopped, where it built all of them again
+- phlo, phlo-dbos: commands that only look (`phlo status`, `connect`,
+  `dataset list` and `inspect`, `storage show` and `dropped`, `settings list`,
+  `semantic query`, `try inspect`, `migrate schema diff`, `doctor --security`)
+  no longer fail because one dbt model or pipeline file does not load. They
+  show the rest and name what they left out
+- phlo-dbt: `phlo dbt portability` works while a model of the project does not parse
+- `phlo operations maintenance` uses the table store the project selects and shows its name. It used to look for Iceberg by name. With a store that does not plan maintenance, such as DuckLake or Delta, it says so.
+- phlo-observatory: merging a branch no longer offers a choice of columns that cannot work because both branches loaded rows. It says so, and what to do
+- phlo-observatory: a link to a problem opens the page that says most about a failed load
+- phlo-mcp: a refused environment points at `list_environments` instead of only saying "access denied"
+- phlo: `phlo services add phlo-api` on a puddle gives an API that answers, also without Observatory
+- phlo-api: a refused pipeline, held-run decision, branch change or rollback no longer blocks the next attempt
+- phlo-api: branch changes on a stack without branches are refused with the reason; a pond created branches that held nothing
+- phlo-api: when a backend fails, the API's log says what it answered
+- phlo: `phlo metrics summary` printed zeros for every number on a working stack, and `phlo metrics asset` printed 0 rows for every run. A project with no runs, an unknown asset and an unreadable `--period` are now said as such
+- phlo-dagster, phlo-airflow: runs record how many rows a load wrote (`rows_inserted` was not read), so run records and the observer show them
+- phlo-airbyte: a sync's row count is recorded in the run
+- phlo-iceberg, phlo-ducklake: each load records its size and the size of the table after it; DuckLake loads now appear as commits in `phlo logs --run`
+- phlo-airflow: each asset of a grouped build (a dbt project) records its own result and duration in the run, so one failed model no longer reads as every model failing
+- phlo: `phlo why <asset>` explains a failed asset of a grouped Airflow build instead of saying it did not run, and `phlo logs --run` lists each asset of the build as a step
+- phlo: a migration plan never drops the columns that a load adds itself. It
+  did for Delta tables, and for Iceberg tables with change tracking
+- phlo: `phlo migrate schema` names a table that does not exist, or a schema
+  that cannot be read, instead of printing a traceback
+- `phlo minio migrate-image` no longer refuses a generated stack's MinIO as a
+  custom entrypoint: the secret_env wrapper around the image's own `minio`
+  entrypoint is kept. Upgrading a 0.20.0 project to the MinIO 0.17.6 image
+  stopped at this step.
+- phlo: a request that is refused because no access backend is set up says `backend_unavailable` again, not that the person could not be recognised
+- phlo-monitor: `phlo monitor` shows and restarts the services of a stack without containers
+- phlo-monitor: network and disk use that Docker or Podman does not report shows as not counted, and no longer as 0
+- phlo-monitor: installing phlo from GitHub never runs Go. A Go that did not work, such as one whose `GOROOT` pointed at a removed version, stopped the whole install, and a working one compiled the screen for six platforms first
+- phlo-monitor: `phlo monitor` works after an install from GitHub without Go, by downloading its ready-made screen on first use (ADR 0130)
+- phlo: `phlo migrate domains` and `phlo upgrade` leave the files alone that an install in a container wrote as root, such as `<project>.egg-info`. They stopped halfway with "Permission denied". Other files that you may not change are now named before anything moves, with the command that makes them yours.
+- ci: the weekly mutation tests run again (mutmut 3.9.0 supports pytest 9.2), and a red scheduled run now opens an issue
+- ci: let one release add several packages that are new to PyPI, each from its own GitHub environment
+- A WAP publication interrupted by a crash now finishes when main still sits on
+  an earlier run's publication commit; it was left "merge outcome unknown".
+- The Trino preview entrypoint no longer uses GNU-only `head -n -1`, which
+  failed on macOS hosts.
+- phlo-api: committing notebooks to git from Observatory (`PHLO_NOTEBOOK_GIT_COMMIT=1` in `phlo.yaml` `env:`) works in the generated stack. The API image now includes git, `phlo services init` binds the project's `.git` writable into the API (only when opted in; the rest of the project stays read-only), git trusts the mounted project, and the signed-in person is the committer when the repository names none.
+- phlo-api: each notebook kernel accepts only messages signed with a key of its own; its key was empty, so with `notebooks.kernel_network: open` one person's notebook could run code in another's
+- phlo-api: a notebook kernel that is stopped while its packages install or its process starts no longer comes up afterwards, under a user that may already belong to another kernel
+- phlo-api: restarting a notebook kernel that is still starting, or twice at once, leaves one running process, and the earlier start no longer stops the later one
+- phlo-api: a cell that prints nothing for more than 35 minutes keeps its kernel when `PHLO_NOTEBOOK_CELL_TIMEOUT` allows that long
+- phlo-api: when Dagster answers a reload of the project without data, in another shape or without JSON, the API says that the files were written and could not be loaded, instead of failing with an internal error
+- phlo-api: a program's account named only with spaces is refused as invalid instead of failing with an internal error, and so are impossible times and cursors in runs
+- Observatory: a service with several containers shows the restarts and exit code of the container whose status it shows, and a port published for this computer alone, like Ollama's, gets its link; the services of a project whose name or folder has spaces, capitals or underscores no longer all show as unknown when phlo-api runs outside Docker
+- phlo-iceberg, phlo-delta, phlo-nessie, phlo-polaris: commands run on the host reach table files on any S3 object store. The endpoint and keys come from the selected store's provider instead of MinIO's setting names, and the address a catalogue server returns for the stack's own network no longer replaces the host's
+- phlo-api: the API container gets the selected object store's address and keys, so it reads table files on RustFS or a bucket outside the stack, not only on MinIO
+- phlo: `phlo services upgrade` and `phlo upgrade` refuse to move a service with `image_change: same-major` (PostgreSQL, RustFS) back to an older release, which may not read data the newer one wrote
+- phlo: a service listed under both `services.enabled` and `services.disabled` is disabled everywhere; `phlo services init` and `start` used to treat it as enabled
+- phlo: a restore, backup or upgrade no longer fails because of a service that was already broken before it
+- phlo: a failed upgrade says which service did not start, with the last lines of its log, in place of the progress of every container
+- phlo: going back to the release before counts as done when only a service stays down, and names that service
+- phlo: an upgrade that was cut off, say by a power cut, can be undone right away, also from the page
+- phlo: planning a failed upgrade again keeps the record and the saved files of the first try
+- phlo: `phlo services start` names only the services that are not ready
+- phlo-observatory: a table on a phone shows all its rows
+- phlo-api: bringing staging live no longer fails when the project is mounted twice, as it is in the containers that phlo makes
+- phlo-api: a branch lists only the tables that it changed itself, and not those that changed on main since
+- phlo-api: a branch that was merged no longer looks as if it still has to be, and a rebase no longer repeats what was merged
+- phlo-api: a run that someone approved or rejected stops asking for it right away
+- phlo-api: the changes on a branch say who made them
+- phlo-observatory: a run that is not live yet no longer has the mark of one that is
+- phlo-observatory: Staging says how many checks passed, in place of "ready to run"
+- phlo-observatory: a new branch no longer gets the name of its environment twice
+- phlo-observatory: a due date stays the same day in every time zone
+- phlo-observatory: the page of a run says when what it was for is no longer in the project, in
+  place of an error and of buttons that could not work
+- phlo-api: a failure of something that is no longer in the project stops counting as a problem on
+  Home and Runs
+- phlo-api: something left to do after an incident can have a date. It was refused before.
+- phlo-observatory: an exported file has a page of its own kind. It says where the file goes, when
+  it was last sent, when it goes next and which table it is made from, in place of rows, columns,
+  checks and an owner that a file does not have. Tables lists exported files apart, and the map,
+  Home, Runs and search no longer call them tables
+- phlo-observatory: the Data tab of something that names no table in the lakehouse says so, in
+  place of an error with a button that could not help
+- phlo-api: `/api/v1/assets` says what an export writes, where it goes and whether it arrived, and
+  the counts of tables no longer include exported files
+- phlo: when a write-audit-publish run is published, an exported file whose destination is no longer
+  in `phlo.yaml` counts as a failed delivery, and no longer stops the other files of that run
+- Observatory: a CSV upload no longer stops with "The original base branch changed" when any other table is loaded after its destination is prepared. It stops only when its own table has appeared on the base branch, and says to choose another name. The page also waits long enough for the pipeline code to reload.
+- Observatory: errors show what the API said, with secrets removed, instead of only a status number and a reference. A slow API is no longer called unreachable.
+- Observatory and `/api/v1/schedules`: assets with a `cron` are listed as schedules, with their cron and time zone, and their automatic runs can be paused and resumed.
+- A contract that fails before its asset stops with an error is recorded as a failed check, on Dagster, Airflow and DBOS. The Overview counted it as not evaluated.
+- The local development admin can open Governed Datasets and see what installing a package would change. Existing projects get this with `phlo services init`.
+- Observatory: opening a dbt model on the Transform page shows its file, read only, instead of failing with a 503.
+- Observatory and `/api/v1/services`: every service of the stack is listed with how it is, so one that keeps restarting is visible with its restarts and exit code.
+- Observatory: a notebook says why it cannot run when notebook kernels are not installed, and how to add them.
+- `phlo why` no longer blames a service for an error that is not about it.
+- phlo-api: load any older day again, not only the newest 501, and say which
+  days there are when a range is refused
+- phlo-api: try a range on a decimal column, and say so when a check does not
+  fit what its column holds
+- phlo-observatory: a table's page follows a load that was started from it, and
+  "Update now" starts afresh the next time it opens
+- phlo-transform: name each column of a check that no two rows are the same
+- phlo-api: a table's page says how many rows its loads left when only its
+  versions know it, as for tables built with SQL
+- phlo-api: a new data product with a short name that is taken says so
+- phlo-ducklake: a table whose rows are too few for files of its own no longer
+  has a size of 0 bytes
+- phlo-observatory: the page of a table made from files says that its last load
+  failed and why, and that files changed since the last load
+- phlo-observatory: the page of a dropped table says so and offers it back
+- phlo-observatory: the Sources page and a table's own page say the same time
+  for its last load
+- phlo-observatory: a new data product says beside each field what is wrong
+- phlo-observatory: an unknown table, data product or file table gives a
+  not-found page with a link to the list instead of an error, and a page number
+  past the end of the tables opens the last page
+- phlo-observatory: a wrong part of an address, such as an unknown tab, no
+  longer breaks the page
+- phlo-observatory: a new schedule for a folder no longer shows the next look of
+  the schedule before it
+- observatory: a failed day stays a problem until that day has loaded, and says which days are
+  missing
+- observatory: a table that fails for another reason now is not called fixed, and one that failed
+  again is not called loading
+- dlt: a day whose source returns an empty data frame is an empty day, and no longer fails on a
+  missing column
+- observatory: show what happens to an incident that you own in your notifications
+- observatory: name only the tables of your own teams under My teams
+- observatory: show the lines of the log about the table that failed
+- observatory: list an error as unusual when its run worked in the end, and count only the lines
+  that match the search, team and service
+- observatory: say which schedules an incident paused, or that there was nothing to pause
+- observatory: leave out the branch and the check of an incident that has none, and the branch
+  decision in a lakehouse without branches
+- observatory: name the exported files that a change reaches
+- observatory: say that a run is being stopped as soon as you cancel it
+- observatory: answer with 404 and a page that says so for a run, job, change or incident that does
+  not exist
+- observatory: give the day of older failures, name schedules by their times, and use the project's
+  time zone in notifications
+- observatory: show when a table was loaded on Home at smaller widths, and open the timeline on a
+  phone at today
+- evidence: allow several first runs at the same time to open a new store of run evidence
+- phlo-api: a change that was refused before it began no longer blocks the next one on the same table, branch or job
+- phlo-api: a saved query keeps its comments and layout, and saving one that somebody else changed or deleted says so
+- phlo-api: an answer with infinity, NaN or a very large number no longer fails
+- phlo-observatory: a query whose record could not be kept shows its answer, and a page that lost the API stops waiting
+- phlo-observatory: **Stop** in the chat no longer sends the question again
+- phlo-observatory: a new terminal starts empty instead of with the text of another one, and people who may not open one read why
+- phlo-observatory: the notebooks, models and menu say what is wrong instead of something else, and what to do about it
+- phlo-observatory: the audit log finds every event, however long the log is, and says so when nothing is being recorded
+- phlo-api: a page that only asks what someone may do no longer fills the audit log with changes that nobody made
+- phlo-api: the audit log says what was done, such as which password was replaced, and never its value
+- phlo-observatory: while phlo's API does not answer, an open page stays with what it showed, the menu stays on the others, and every page goes on by itself when the API is back
+- phlo-observatory: something that phlo's helper left half done says so instead of going on for ever, and every page that needs the helper offers to start it
+- phlo-observatory: after a change, a page says that it is looking again while it still shows how things were before
+- phlo-observatory: Backups says that this computer has no cron before someone fills in a time, and `phlo backup schedule status` says it too
+- phlo-observatory: Settings asks before the menu takes someone away from changes that are not saved, keeps them when someone else saved first, and says which setting is wrong at that setting
+- phlo: a wrong `assistant.address` is refused in words that say how an address starts
+- phlo-dbos: a worker that was killed, gave up on a job or could not load the pipelines writes that as a warning, with the date
+- phlo-observatory: warnings and errors of services that run without containers are among the problems in Services and Logs
+- phlo-observatory: a column that is hidden stays on the Personal data page, with a way to show it again
+- phlo: a tool can say which providers it `needs`, so that the Tools page names only the stacks where it works
+- phlo-observatory: making a role says when a table in it does not exist
+- phlo: one service that does not get ready no longer keeps phlo's helper from starting, without which Backups, Settings, Tools and System health could do nothing
+- phlo-observatory: the page of a service that keeps restarting shows what it wrote
+- phlo-observatory: a table whose first load failed says that it has no rows yet, not that there is no such table
+- phlo-observatory: a phlo installed from GitHub builds Observatory's web server while it installs, so `phlo services add observatory` works there without containers
+- phlo-observatory: pages, notices, command boxes, forms and notebooks fill the
+  panel instead of stopping part of the way across, and lists beside a detail
+  get wider on a wide screen. Only long written text and short inputs keep a
+  limit.
+- Observatory: the link in Settings that says where alerts go opened Services, which
+  has no such choice. It opens Home.
+- `phlo logs` and the API see what the services did when they run inside a container of the stack.
+- Nessie is no longer reported as down in a project that keeps its tables in another catalogue.
+- Observatory: Home draws the processor out of 100%, marks a full disk or memory
+  in red, and warns about them in a new project too.
+- phlo: the helper on the host no longer follows a link that stands in for its folder of requests, and leaves other files alone
+- phlo: `phlo helper stop` and `phlo services stop` let the helper finish its work on Windows too
+- phlo-alerting: `phlo alerts on` and `off` leave a stopped stack without containers stopped, and keep `alerts:` settings with their own `events:`
+- phlo-api: the services of a stack without containers show their state when the project's name has capitals or spaces, or is left out
+- phlo-observatory: columns of a table keep a readable width in a window about 1100 pixels wide
+- phlo-observatory: the jobs list shows its groups again when all of them are closed
+- phlo-api, phlo-observatory: Sources says when a table that loads one day at a
+  time was last loaded, and how many rows each load wrote; it said "Never"
+- phlo-observatory: History says how many rows a load added to a DuckLake table
+  and which run did it; it said "Added no rows"
+- phlo-observatory: charts and pivots take exact numbers, such as prices
+- phlo-observatory: Map opens in a project that has no tables yet
+- phlo, phlo-api, phlo-duckdb, phlo-clickhouse: SQL with a mistake says which
+  line and word it is near; an open quote was an unexpected error
+- phlo-api, phlo-observatory: Logs names the tables that a failure stopped
+- phlo, phlo-observatory: Upgrades and Notebooks say what to do in a project
+  without containers, where they named commands that do not work there
+- phlo-api, phlo-dlt: Sources offers a file on a branch of its own only where
+  tables have branches
+- phlo-observatory, phlo-dagster: Settings leaves out upkeep of tables, such as
+  joining small files every night, where the orchestrator does not do it
+- phlo-observatory: New incident says what is missing before it can be created
+- phlo, phlo-api: a data product says in plain words why it cannot be published
+- phlo-api: a load of more than about 300 days shows the right time left and the log of the day it is on; Observatory asked about only 200 of the waiting days at a time, so it missed most of those that had finished
+- phlo-api: keeping Observatory open no longer slows down a load of hundreds of days, since it reads them in a few pages instead of one by one
+- phlo-api: a load of more than 500 days no longer hides older runs that wait for approval under "Checked first"
+- phlo-observatory: Jobs shows how the latest days of a long load went, and not the last days, which have not begun
+- phlo: the event stream reports the days of a long load as they begin and end, on DBOS and Airflow
+- phlo-transform: a test that fails says why in one sentence, such as `test returned 1 row(s)`, instead of printing the whole record of it.
+- phlo: a service's line that gives its level as info, in any case or in a field of its own, no longer counts as a warning because of a word further on.
+- phlo-superset: when its first start cannot install the Trino driver or prepare its database, it now stops there and says so. It used to carry on and fail later with `no such table: tables`.
+- phlo-observatory: the text of **Search or do** and its shortcut stay inside their box when the
+  menu is narrow, and a long environment name no longer pushes past the edge of the menu
+- phlo: a failing `--json` command that another phlo command ran keeps its own error instead of one long string
+- phlo-dbt: a model whose file was removed leaves the list of models
+- phlo: when a table does not build, the reason comes before the checks that failed because of it, and `phlo try` no longer names those checks
+- phlo-transform: a failed model says what went wrong as a sentence instead of a printed record
+- phlo: when building an image fails, phlo shows what the failed step said instead of a piece of the Dockerfile
+- phlo: SQL with a name that only DuckDB puts in quotes, such as the schema `default`, is no longer reported as not working on Trino
+- phlo: `phlo services add --check` and `remove --check` write nothing at all, also in a project with TLS or a uv lockfile, and a failed `add` takes the certificates and build inputs it wrote away again
+- phlo: `phlo services add --check` with `--profile` and a service that is not installed names the services of the profile too
+- phlo: `phlo services add` no longer stops halfway when the containers cannot be inspected in time
+- phlo: the Tools page opens a tool at the port that `phlo.yaml` gives it
+- phlo-api: a stale materialization estimate, a run or schedule in the wrong state, or an orchestrator refusal no longer blocks later actions on the same asset, run or schedule
+- phlo-api, Observatory: orchestrator-neutral wording where text said Dagster on any orchestrator
+- phlo-observatory: the buttons that show a password or turn on terminals go by where
+  the services listened in the last 30 seconds, not up to five minutes ago
+- phlo-observatory: a command that shows a password and fails leaves nothing that it
+  printed in the list of what the host did
+- phlo-observatory: pages lay themselves out by their own width, so a wide side panel or chat no longer squeezes them
+- phlo-api: someone who was invited can accept, before they have any role
+- phlo-api: checking what you may do counts the roles that come from your sign-in groups
+- phlo: a rule about a built-in role that `roles.yaml` does not list no longer makes every role in that file stop working
+- phlo-observatory: Upgrades no longer offers a change while the helper is not running
+- phlo: `phlo migrate stack --undo` is offered only when the move can be undone
+- phlo-observatory: the bell in the menu is no longer pushed behind the page
+- phlo: `phlo services start` no longer gives up on a working Observatory whose home page takes more than 10 s to render (as it did in a lakehouse with about 125 assets): each readiness attempt may now use the time left before the start deadline instead of a fixed 10 s
+- `/api/v1/services`: an environment that names no Compose project no longer shows the health of the stack the API runs in.
+- Observatory: error messages leave out SQL in any case, the query part of links (which can hold a signature) and internal errors.
+- Observatory and `/api/v1/schedules`: pausing automatic runs from a job page names the assets of other jobs that stop too.
+- phlo: `phlo why` offers to build again what failed, not what ran first, and
+  offers `--diff` only where there is an earlier good run to compare with
+- phlo-observatory: a lakehouse without containers no longer shows the command
+  that adds a sign-in page, which cannot work there
+- phlo-observatory: saving late tables, alerts, tidying and the pages in the menu works. The API refused it every time
+- phlo: the admin of a lakehouse without sign-in may save settings and change who has access. Existing projects get this with `phlo services init --force`
+- phlo: on a project without containers, a worker that stops right after it starts no longer counts as started
+- phlo: `phlo secrets set` refuses a name that decides how programs run, such as `PATH`, also without `--apply`
+- phlo: `phlo secrets rotate` does not start on a secret when the service that has to check the new value is stopped
+- phlo: a service that reads a secret through one of your own Compose files restarts when the secret changes
+- phlo: a role in `roles.yaml` may include a built-in role that the file does not list
+- phlo-api: People and access offers a change only to someone who may make all of them
+- Observatory: on a phone, the jobs page no longer draws the run panel over the list of jobs, and a table's columns are readable.
+- phlo: a service that someone stopped is shown as stopped, and no longer as failed when
+  its program ends with an error on the way out, or as gone when it ran as a process.
+- phlo: `phlo services start --service` and `phlo services restart --service` bring a
+  service that was started with `--native` back as a process, and not as a container.
+- With the Observatory enabled, `phlo services start` named only the onboarding services (Observatory, Dagster, Nessie) to Compose, which then started just those and what they depend on. A default service that none of them depends on, such as Superset, was rendered but never started, though a start without the Observatory starts it. The start now also names every rendered service without a Compose profile, so both starts bring up the same services.
+- phlo-api: a table's earlier versions can be read in a new lakehouse. The API asked Nessie on the port of the host machine and got no answer.
+- phlo-api: filters on a table's rows work on stores other than Iceberg.
+- Observatory: data products, incidents and the search box find every table, not only the first few hundred.
+- Observatory: a query opened from a table is no longer named after another table.
+- phlo-ducklake: Observatory and other read-only queries can read tables whose rows are in files on disk. Only very small tables worked.
+- Observatory: a page that is open shows new answers also when they take longer than the time between two reads.
+- phlo-api: a list that was asked for just before a change no longer brings the state before it back.
+- Observatory: the search box, incidents and data products find every table in a lakehouse with more than 1,000.
+- phlo-api: one table with a schema that cannot be read no longer hides the other tables, and a search says so when the query engine left out a table's columns.
+- phlo: `phlo why last-failed` and `phlo logs --run last-failed` say so when no run has failed
+- phlo-observatory: a terminal opened again does not answer old questions of its programs a second time
+- phlo-observatory: a terminal says when you are signed out, and goes on after you sign in again
+- phlo: a service that keeps crashing, or that could not be inspected in time, no longer counts as started
+- phlo-superset: Superset no longer starts on an empty database after its driver failed to install
+- phlo-catalog-plugin: `phlo services add catalog` installs the package when it is missing
+- phlo: `@phlo.observe(freshness_hours=...)` now makes the table late after that
+  many hours without a load, which shows in Observatory and sends an alert.
+  Until now the hours were only listed and nothing looked at them
+- phlo-duckdb: quality checks in a `phlo try` now read the private copy. They
+  read the live tables, so a change that broke a check seemed to pass
+- phlo: a check in a `phlo try` whose query engine cannot read the private copy
+  now fails and says so, instead of reading the live tables
+- phlo-core-plugins: someone who comes in through Tailscale is no longer turned away now and then
+  on a busy computer, where the kernel's list of connections can leave one out
+- phlo-core-plugins: phlo no longer gives up on Tailscale on a machine of its own when the program
+  takes a moment to load
+- phlo-dbos: a connection that a thread still used when the run database closed is closed too
+- phlo-api: the page cache closes its connection when its file is locked
+- phlo: refuse a project in which two packages have an asset with the same name,
+  such as a model called `dlt_orders`. One took the place of the other without a
+  word, so a load could stop running
+- phlo: a project whose code is still in `workflows/` gets an error that says how to move it, where it would otherwise look empty
+- phlo: internal event names no longer appear between the lines of a command
+- phlo-dagster: `phlo run` says when nothing went live because the run failed, and why it failed
+- phlo-observatory-example: the example page opens in Observatory
+- phlo: `phlo services status`, `logs`, `exec` and `stop` work while the secret manager or the age key cannot be reached
+- phlo: `phlo migrate stack` works for a project that keeps its secrets in OpenBao; before, the images of the new stack did not build
+- phlo: a failed or undone `phlo migrate stack` leaves no files of the stack that it did not move to
+- phlo: `phlo doctor` runs its other checks when the project's secrets cannot be read
+- phlo: a broken phlo.yaml is named as the cause, not services that were never set up
+- phlo: a project without containers is no longer told to start or set up services that it does not have
+- phlo-alerting: stopping a service with phlo no longer sends an alert that it is unhealthy; a paused service does
+- phlo-alerting: `phlo alerts on` with an empty address stops with an error
+- phlo-sling: `phlo sling run` checks its options and connections before it downloads Sling
+- Observatory: a page that has just opened beside another one no longer takes the focus back from
+  someone who already clicked into the other page
+- phlo: a change to a list in a settings file keeps the comment above each item with that item,
+  also when the item moves up
+- phlo-dagster: a paused schedule no longer loads tables that are loaded by the day. The part that makes up missed days ran them anyway, a day late. They are now loaded once the schedule runs again
+- phlo-dagster, phlo-airflow: a table no longer raises a "Late" alert while its schedule is paused, as on DBOS already
+- phlo-trino: serve the stack certificate to clients that send no TLS server name, so JDBC and ODBC drivers can verify Trino
+- phlo: recreate services when a rotated secret reaches them only through a Compose config, so `phlo secrets rotate` of query passwords takes effect
+- phlo-api: install the stack's object store package (MinIO, RustFS or S3) so the API can describe it
+- phlo-observatory: show the detail pane on narrow screens on the Metrics semantic layer page
+- phlo-dagster: cancelling a `phlo run` run stops it. Nothing delivered the cancel to the process running it, so it ran on to the end; the run is now interrupted, ended after 10 seconds if a step does not return, and recorded as cancelled, and `phlo run` says it was cancelled.
+- phlo: confirming a materialization in `phlo monitor` after another run wrote to the branch shows the refreshed plan to confirm again, instead of an error. Other refusals, such as the same work already in progress, are shown as phlo-api words them.
+- phlo-monitor: when runs, phlo-api or services cannot be read, the overview and title say so instead of reading as all good.
+- phlo: a table receipt in the run journal no longer lists that table's asset as one of the run's assets.
+- phlo: logs from a retried step are filed under the retry's run instead of the parent run.
+- phlo-dagster: a failed `phlo run` shows the error itself instead of the orchestrator's traceback, and names a partition the asset does not have.
+- phlo: a CPU spike event needs the CPU to stay high for three readings, so a single busy sample no longer raises one.
+- phlo-api: a job whose owner is stored as JSON `null` no longer lists the owner "null".
+- phlo-dagster: cancelling a run stops it. Steps run on threads now get the interrupt at once, and a step stuck in a call that does not return is failed as interrupted after 10 seconds, so the run ends as cancelled instead of staying "canceling" until the step finished.
+- phlo-dagster: a cancelled run is recorded as cancelled in the run journal, not as failed; `phlo logs`, `phlo why` and `phlo monitor` say "cancelled", and a run that recorded no finished step says where it ended.
+- phlo-dagster: jobs made with `define_asset_job` and schedules made with `build_schedule_from_partitioned_job` in pipeline files are loaded; they were silently ignored.
+- phlo: `phlo monitor` shows a service line that went quiet as one event, instead of a new one every time its "last seen" age changes.
+- `phlo backup` of a DuckLake project now includes the lakehouse's catalogue and data files (`.phlo/ducklake`); before, a backup held no table data
+- `phlo restore` no longer leaves phlo-transform's state newer than the restored tables, which made the engine skip models as up to date
+- phlo-dbt: services that start together on one project (Dagster code server, phlo-api) no longer run `dbt parse` at once; one parses while the others wait and reuse its manifest, so startup no longer fails intermittently with `manifest_unavailable`
+- phlo-dbos, phlo-airflow: generate the key for hashing personal data (`pii`), so that it
+  works on a pond and with Airflow without setting a secret by hand
+- phlo: `phlo upgrade apply` holds scheduled runs from the backup on, so going back never loses what one loaded in the meantime
+- phlo: `phlo plugin list` and `phlo plugin inspect` show the installed plugins, and `phlo plugin update` finds newer versions
+- phlo: `phlo plugin check` reports plugins that do not load
+- phlo: a new service plugin made with `phlo plugin create` works; before, it stopped every `phlo services` command. A new hook plugin loads
+- phlo: `phlo plugin list --all` and `phlo plugin search` find ingestion, hook and resource plugins by `--type`
+- phlo: `phlo migrate decorators-2026-05 --write` changes no file when one of them cannot be read
+- phlo: `phlo deploy --status` names the version that `phlo deploy --back` returns to
+- phlo: `phlo deploy` checks a version that uses a package from a folder beside the project
+- phlo: `phlo backup pitr` on a project without containers changes nothing and says what to use instead
+- phlo: a backup schedule that never comes, such as 30 February, is refused
+- phlo: the command to restore a backup made with `--target`, and the commands to go back after a failed upgrade, are complete
+- phlo: on a project without containers, `phlo upgrade plan` points to `phlo upgrade packages`
+- phlo: a regulated project without access rules gets an error that says so, instead of a traceback
+- phlo-polaris: a Kafka record replaces the row that has its key, as it does with Nessie. Updates of an existing key used to be dropped.
+- phlo-polaris: Kafka records load into tables with 32-bit and decimal columns, and a record that does not fit says why.
+- phlo-polaris: a run can stage a table again after its release. The released candidate used to stay open and could not be promoted.
+- phlo-kafka: a field that only some records of a batch have is no longer lost.
+- phlo-ducklake, phlo-duckdb: a pond, or any lake with its catalogue in PostgreSQL, can be
+  read and written again. It failed with `Unknown secret storage found: "local_file"`
+- phlo-observatory: on a computer that does not run the project's backup schedule, such as
+  your own when the server does, the Backups page says so calmly instead of as an error
+- phlo-postgres: PostgreSQL without Docker keeps working on a Linux server after
+  its user signs out. systemd then clears that user's shared memory, and
+  Observatory answered "Authorization is unavailable"
+- pgweb, PostgREST, Hasura, Grafana, the postgres exporter and phlo-observer now reach PostgreSQL with `sslmode=verify-full` against the stack's CA when internal TLS is on; before, they connected in plain text (pgweb with `sslmode=disable`). A service's `tls` block can now override its file-delivered credentials (`secret_env`), such as a connection URL.
+- `phlo doctor --security` no longer reports Postgres TLS as fine while services still reach it without verifying the CA: `postgres.tls` names them.
+- PostgREST and Hasura serve published marts to anonymous callers; they now declare `sign_in`, so `phlo services init --auth` puts them behind the sign-in gateway like the other web UIs.
+- `auth.web_ui_without_sign_in` is now judged from each service's own `sign_in` ports rather than a fixed list of service names, and reports a service whose port the gateway does not front even when oauth2-proxy is in the stack. Superset, which has its own login, is no longer reported.
+- Settings under `env:` in `phlo.yaml` now apply to every command. Before, they
+  reached some commands only after `phlo services init`, which a puddle never
+  needs: with `DUCKLAKE_METADATA_SCHEMA` or a bucket set there, a load wrote to
+  one place and `phlo duckdb query` read from another.
+- `phlo connect` describes a DuckLake whose catalogue address or bucket keys are
+  project secrets. It used to say that the project had no DuckLake.
+- phlo: `phlo services add observatory` works after an attempt that failed. The access rules of that attempt stayed behind, and the next one left you signed out
+- phlo-trino: publishing marts to Postgres or another publish target no longer copies tables protected by `access_policies` raw; the copy has the masks and row filter applied, as for every reader of the preview server. `apply_access_policies=False` publishes the raw table on purpose
+- phlo: a data product finds the quality checks of its tables whether the project names the table, such as `raw.orders`, or the asset that writes it, such as `orders`. It said "no quality checks yet" for a table named one way whose runs were recorded the other way, so it could not be published
+- phlo: the tests that dbt and phlo-transform run with a model count when you publish its table. They were left out of the record of the run
+- phlo: `@phlo.contract`, `@phlo.publish` and `@phlo.access` are read together when one names the table and another its asset
+- phlo: `phlo products` and `phlo governance check` know which loads write which tables, and who owns them
+- phlo: `@phlo.observe` watches the age and the rows of a table that you name by its asset
+- phlo-observatory: a data product says "Published" once all its tables are, and how many are so far. It always said "Draft"
+- phlo-observatory: a declared data product is listed under its domain when the project names it by its asset
+- phlo: `phlo doctor --security` fix hints link the published "Secure the stack" guide instead of a `docs/` path a PyPI install does not contain (#1539).
+- phlo: every `PhloError` now links its section of the published troubleshooting guide. The old `docs.phlo.dev` links did not resolve.
+- phlo: a service that runs without a container no longer keeps the terminal open that started it, so `ssh server phlo services start` ends
+- phlo-dbt: the next step that `dbt-medallion` prints builds all its models, instead of failing on a
+  table that does not exist yet
+- phlo: make `phlo contracts` and `phlo products`, and the dataset pages of the
+  API, work on a project without containers. Their records are in
+  `.phlo/state/records.sqlite` there, and no longer need PostgreSQL
+- phlo: say in `phlo contracts check` that a table has no snapshot yet, or had
+  one schema so far, instead of counting snapshots
+- phlo: a settings error no longer tells a project without services to start them
+- phlo-postgres: find the same dataset states from the host and from a
+  container. The record belongs to the project's name, not to the path of its folder
+- phlo-postgres: commands that look for a setting, such as `phlo storage undrop`,
+  work on a project without containers that never had a PostgreSQL
+- phlo: image builds no longer read the project's tables, database, credentials and logs from `.phlo`
+- phlo: a service started as a process is refused when another program uses its port, and is no longer
+  waited for after it has ended
+- phlo-dlt: projects and users on the same machine no longer share one temporary folder for the files of a
+  load, which could fail with "Permission denied" or mix the files of two projects with the same table
+- phlo: `phlo deploy` can replace a version whose secrets are readable with one
+  whose secrets are encrypted, and the other way round
+- phlo: a backup of a project without containers leaves out that computer's
+  settings for sharing Observatory, so restoring it on another computer locks nobody out
+- phlo-ducklake: a puddle whose tables are already in Parquet files moves to a pond, instead of
+  stopping because those files are still on disk
+- phlo-transform: after an upgrade phlo uses the engine it is pinned to, not the one an older phlo
+  installed in `.phlo/bin`. `phlo transform install --from-source` builds to the same place
+- phlo: `phlo connect` and the Observatory show `<POSTGRES_PASSWORD>` in a pond's catalogue address
+  instead of an internal placeholder
+- phlo: a stack whose Observatory was removed with `phlo services remove observatory` starts, instead of
+  asking for the Observatory's ports
+- phlo-transform: a try refuses a `PHLO_TRANSFORM_TRINO_ENDPOINT` that names another server than the
+  project's Trino, because the try's copies are not there
+- phlo: moving back to a stack takes along days that were loaded again since, at their new time
+- phlo-ducklake, phlo-duckdb: an error about a PostgreSQL catalogue that does not answer no longer
+  shows its password, and `phlo duckdb` reports it without a traceback
+- phlo-api: previews of tables that phlo-transform builds work instead of answering 503
+- phlo: `phlo connect` gives tools outside the stack an address of the object store they can reach
+- phlo: restoring a backup of a puddle no longer replaces the lock of the running helper, which left several
+  helpers running and the pages for changes waiting
+- phlo-postgres: a puddle's PostgreSQL starts again after a backup was restored as root
+- phlo-api: a notebook whose Python cannot start says why, instead of "Internal Server Error"
+- phlo, Observatory: Upgrading a project without containers, such as a puddle, moves its code into a folder for each domain. The upgrade stopped at "Start the services" and went back. If the services do not start, every file goes back to its old place.
+- phlo, Observatory: An upgrade that did not work shows phlo's whole message, and not only its last three lines.
+- Observatory: "Put the packages of before back" shows as done when it worked, as do the other steps that put things back.
+- nessie: `phlo branch` and the other Nessie commands work on Python 3.14; they reported that Nessie was not available
+- phlo: close urllib HTTP errors after handling them, which Python 3.14 reports as leaked temporary files
+- phlo: the settings reference inventory reads class annotations through `inspect`, so it works with Python 3.14's lazily evaluated annotations
+- phlo-pandera: the checks that compare two tables run on every query engine; they only worked on Trino
+- phlo-pandera: comparing two tables reads the source for the same days as the checked table, and finds groups that only
+  one of them has
+- phlo-pandera: `MultiAggregateConsistencyCheck` without `group_by` compares each total with its own column
+- phlo-pandera: `CountCheck(min_rows=...)` and the comparisons fail on an empty table instead of being skipped
+- phlo-pandera: a failure of a check with `blocking=False` is a warning, so a staged table is still published, and a
+  `SchemaCheck` follows `blocking` too
+- phlo-pandera: `warn_threshold` is a share of the bad rows, as documented, not of the failed checks
+- phlo-pandera: a table without `_phlo_partition_date`, such as one that a model builds, is checked without `full_table=True`
+- phlo-pandera: a `query` with `OR`, `GROUP BY`, `LIMIT` or `UNION` is read for the right days
+- phlo-pandera: `FreshnessCheck` reads times without a zone as UTC on every computer
+- phlo-pandera: two checks of the same kind on one table each keep their result
+- phlo-pandera: a `SchemaCheck` runs beside the schema of a load and beside another `SchemaCheck` of the same table. It is
+  named after its function, `pandera_contract_<function>`; the shared name dropped one of the two, or stopped Dagster
+- phlo-pandera: two files whose check functions have the same name for one table are refused; only the last one ran
+- phlo-pandera: `phlo schema validate` counts missing descriptions and constraints as suggestions in its last line
+- phlo-transform: `phlo transform run --ref dev` builds into the branch on Trino. It is refused where the query engine has
+  no such branch, as in a puddle; both built into the live tables
+- phlo-trino: a session on a branch names the catalogue of that branch
+- phlo: `phlo.quality.rules` takes `phlo.ref(...)` as its table for every rule
+- phlo: `phlo.ref("dlt_orders")` names the table with its schema, `"raw"."orders"`; it said only `"orders"`
+- phlo-dbt: "Make it a table" no longer turns a `WITH` into the `ref()` of a model with the same
+  name, prefers a source whose schema matches over a model with the table's name, keeps quoted table
+  names, and keeps `{{` in a text as text
+- phlo try: say what is wrong without a Python traceback when the run cannot start, such as with
+  `--partition` for a model that has no partitions
+- phlo-ducklake, phlo-duckdb: the Query page, notebooks and models work before
+  anything has been loaded; they said "The DuckDB lakehouse could not be opened"
+- phlo-api, phlo-duckdb: when the query engine does not work, the Query page
+  says why
+- phlo-api: the Query page's catalogue and table details wait for their turn when other pages
+  are reading, instead of saying "Query catalogue is unavailable" or leaving details out
+- phlo: a run whose data was already published can no longer be marked as a launch that was
+  refused
+- phlo: `phlo query` works again in projects that run in containers, where the user has no name
+- phlo-observatory: an agent request says which environment it changes, if that is not the one on the page.
+- phlo-api: an agent request shows a new value also where phlo cannot read the present one.
+- phlo: `validate_read_only_sql` no longer refuses a `SELECT` with a word such as `update` in a string, a comment, a
+  quoted name or a function name, nor `SHOW CREATE TABLE`
+- phlo: `limit_sql` keeps its `LIMIT` when the query ends in a `--` comment
+- phlo: the check for SQL that changes data, in the engines' command lines, skips names in backticks
+- phlo-delta: a batch that lacks a column, because no row had a value for it, sets that column to null. An append or an overwrite with such a batch failed, and a merge kept the old values without a word.
+- phlo-delta: merges, deletes and retention run again when another writer got ahead of them, instead of failing the load
+- phlo-delta: rolling a table back to the version it is already at does nothing, instead of failing
+- phlo-airflow: a day that a schedule missed is loaded together with the tables that read it, also when those were built without that day
+- phlo-airflow: under write-audit-publish, changing or removing a schedule, a watch or an asset while its run was going held up later runs of its tables for up to 18 hours, or for good. That run now counts as failed.
+- phlo-dagster: `phlo try` says why a model was refused or failed as a whole. It gave only the name of the step.
+- phlo, phlo-duckdb, phlo-api: exports and query results write small decimals with all their digits. The zero of a decimal column arrived as `0E-9`.
+- phlo: the background service recorder stops when its project folder is deleted.
+  It could write its files again and bring part of the folder back.
+- phlo: `phlo.ref("asset")` works whichever file is imported first: a quality
+  rule looks the table up when it runs. A reference to an asset that is not
+  there, or names no table, is an error that says what to do, where it used to
+  become the bare asset name in SQL
+- phlo-kafka: keep events on the Kafka volume. Until now they were lost when its container was replaced, as an upgrade does
+- `phlo services init` on an existing project no longer says it created
+  `.phlo/docker-compose.yml` when it kept the shared file. When phlo.yaml (or a
+  newer phlo) now generates a different one, it says so and names
+  `phlo services init --force` (or `phlo upgrade plan`). The guide for
+  `query_auth.users` now says `--force`.
+- phlo: `rejected_rows` on a protected table needs an `access_policies` entry that masks
+  `rejected_row` for the same users, not just any entry for the rejected table
+- phlo: `phlo query --tables` follows `--limit`, and lists every table without it
+- phlo: `phlo services start` recognises an Observatory image of another version instead of
+  waiting for it until it fails
+- ci: the release pull request updates again after a UI package release, whose tag
+  made the release tool count changes from there.
+- ci: a release tags the Airflow and DBOS images with the version that their service files
+  ask for, so a new project can pull them.
+- ci: a release whose notes are too long for GitHub shows the first part and links to the rest,
+  where publishing used to stop at its last step.
+- ci: the release pull request can be updated again. Two example locks took phlo from
+  PyPI, where the coming version is not published yet
+- ci: an update of the release pull request that fails or runs out of time opens an issue
+- Release publishing waits for PyPI provenance and a newly created GitHub release to become readable, instead of failing a release that did publish
+- Polaris and its bootstrap, phlo-catalog, and Airbyte (server, bootloader and Temporal) now reach PostgreSQL with `sslmode=verify-full` against the stack's CA when internal TLS is on, instead of in plain text. A test now fails for any packaged service that depends on Postgres without a `tls` block.
+- Airbyte: its database migrations failed with `type "public.actor_type" does not exist` once the database had a schema named after the database user (phlo creates `phlo`), because they ran in that schema. Airbyte's JDBC URLs now pin `currentSchema=public`.
+- Removing a tool now also stops the tools that came along with it, unless you added them yourself or something else needs them. Removing Grafana used to leave Prometheus, Loki and Alloy running.
+- `phlo services add mcp` links to the MCP server's page again.
+- phlo: adding or removing a tool that is only a package, such as phlo-transform or phlo-reports, now reaches the images and the API of a project in containers. Before, it took `phlo services init --force`
+- phlo: an image that a package adds to is built again when what goes into it changes, or when phlo is updated
+- phlo: a restore on a lake or pond leaves `domains/` as it is. It put the models and pipelines of the backup over later changes to them.
+- Missing values stay missing when phlo loads or delivers them into a ClickHouse column of the type `LowCardinality(Nullable(String))`. They became empty texts.
+- A project without containers that keeps its catalogue in PostgreSQL starts again after a restore on another computer. PostgreSQL refused its restored folder because others could open it.
+- Retention now cleans tables with many orphan files, and tables that are written to while it runs. Orphan cleanup no longer stops at a fixed number of files, and a new snapshot between the plan and the delete no longer invalidates the plan. The checks for branches, tags, dropped tables and writes in flight are unchanged.
+- A retention step that the table store blocks now fails the run. It used to report success.
+- phlo: `@phlo.observe(row_count_change=...)` now checks the table. It compares
+  the number of rows with the load before, and warns or fails above the limits.
+  Until now the limits were only listed and nothing looked at them
+- phlo: `phlo logs`, `phlo why` and `phlo diff`: a duration just under a second or a minute reads `1.0s` or `1m 00s` instead of `1000ms` or `60.0s`
+- phlo: `phlo logs`: a damaged record of what a service normally writes no longer stops the command
+- phlo: an observer that is slow or cannot be reached no longer holds back the run journal and the terminal view. Remote observe drains now deliver on their own thread (failed critical events are still spooled and replayed), so `phlo logs --run` and `phlo run` show a run's steps and its cause instead of "No steps were recorded for this run"
+- phlo-dagster: a run's own events reach the run journal before its result is written, so a short run's steps no longer depend on the process's exit flush (they were lost when it did not finish)
+- phlo: `phlo services add` applies the new service's settings to running services (adding the observer or the catalogue now reaches Dagster and phlo-api straight away instead of after the next `phlo services start`)
+- phlo-airflow: a development stack puts only the installed packages' mounted sources on the Airflow path, so packages the project does not use no longer load their plugins and warn in every task's run tree
+- phlo-dbos: the alert for a failed asset is sent when it fails, not when the
+  whole run ends
+- phlo-dbos, phlo-airflow: a `watch` that never answers is given up after five
+  minutes, reported once and tried again later. On DBOS it stopped that watch
+  for good, without a word
+- phlo-dagster, phlo-dbos, phlo-airflow: tables without partitions that a missed
+  day reads are loaded before that day, not after it
+- phlo-dbos: after the process of a run is killed, `phlo logs`, `phlo why` and
+  `phlo monitor` say that it was interrupted and how to carry on, not that it
+  is running
+- phlo: `phlo upgrade` no longer lets a service with `image_change: same-major` but no `major_change` reload move to a new major version
+- phlo-airflow: assets that share a `cron` and read each other now run in order, from one
+  DAG, instead of all starting at the same moment
+- phlo-dagster: run an asset at its `cron` when it reads tables with another schedule, with none or
+  loaded by the day; it never ran
+- phlo-dagster: cancel the run when `phlo run` or `phlo backfill` is stopped with Ctrl-C, and
+  carry on with every day that is left with `phlo backfill --resume`; stopped at the wrong moment, it
+  started one more day, or reported the run as failed and sent an alert
+- phlo-dagster: keep launches apart by `--delay` when `phlo backfill --parallel` runs several at once,
+  and let a day take longer than an hour
+- phlo: refuse days written another way than `YYYY-MM-DD`, twice, or beside a date range in
+  `phlo backfill`
+- phlo-dagster: accept asset names with dots in `phlo backfill` and in every selection
+- phlo-dbos: end a launch whose failure could not be recorded or shown; it hung
+- phlo-dbos: do not count a day as built when a table that it needs had failed in the same backfill
+- phlo-dbos: refuse a schedule that never comes, such as 30 February; it ended the worker
+- phlo-dbos: refuse days that have not ended or lie before the asset's first day, as Dagster does
+- phlo-dbos: do not call a launch interrupted that the worker has yet to start
+- phlo-dbos: start a schedule that comes back to the project at its next time, not with a missed one
+- phlo-dbos: end the worker when the command that started it is killed
+- phlo-dbos: read the pipelines from `PHLO_DOMAINS_PATH`, as Dagster does
+- phlo-airflow: give the checks of a group's assets names of their own; two with the same name
+  kept every DAG from loading
+- phlo-airflow: build the day that a schedule was due for in runs that start after midnight
+- phlo-airflow: end a load as soon as its run is cancelled, from Observatory or with Ctrl-C on
+  `phlo run`, which left it running; it went on and wrote its rows. `phlo logs` now shows
+  it as cancelled, and it sends no alert
+- phlo-airflow: keep a task alive when a log line has a field called `target` or `msg`; an alert that
+  could not be delivered ended the alert job and was sent twice later
+- phlo-airflow: read the pipelines from `PHLO_DOMAINS_PATH`
+- phlo-dagster, phlo-dbos, phlo-airflow: retry at once with `retry_delay_seconds=0`, and on DBOS wait
+  longer than an hour when the asset says so
+- phlo-dbos: when a load failed, models that do not read it were held back too, if they were built in one step with one that does
+- phlo: a script that imports phlo no longer prints phlo's debug lines
+- `on_schema_change` with `freeze`, `discard_columns` or `discard_rows` accepts a data frame for a table with required columns. Before, `freeze` refused every load after the first one, and `discard_columns` emptied the required columns and then failed. Empty values in a required column are still refused
+- Commands that need this machine's age key skip a damaged line in the key file, and say what to do when no line can be used. Before, they stopped with a Python error
+- phlo-pandera: `phlo schema inspect` shows which columns may be empty, their rules and descriptions, and with `--iceberg`
+  the types that phlo creates
+- phlo-pandera: `phlo schema diff` sees a column that starts or stops taking empty values, and says why it cannot read a schema
+- phlo-pandera: `phlo schema generate --update` imports the types that the new columns need
+- phlo: `phlo contracts snapshot` accepts a field without `nullable`, as its help says
+- phlo: `phlo governance check --module` with a module that does not exist gives an error, not a traceback
+- phlo-iceberg, phlo-delta, phlo-ducklake, phlo-clickhouse, phlo-pandera: a
+  column of a table made from a schema has the name in `Field(alias=...)`, as
+  the checks of its rows already expected
+- phlo: a native service's `dev.environment` can now read project values and secrets (`${NAME}`), and a value its environment, command or health check needs but cannot find stops that service's start instead of failing with a traceback. `${NAME:?why}` also refuses an empty value, and an empty value takes the `${NAME:-default}` default, as in Compose
+- phlo: `phlo services start --native` runs a service's `post_start` hooks, as starting it in a container does
+- phlo: `phlo services status` lists services started with `--native`, and works when no container runtime is installed or running and they are the only ones asked for
+- phlo: a lake or pond installed from GitHub builds its service images from the installed
+  commit, instead of starting the containers of the last release with newer settings
+- phlo: `phlo services start` uses a port or other `env:` setting that changed in `phlo.yaml`,
+  which reached the containers only after `phlo services init`
+- phlo-api: the days of one backfill are listed in order, newest first, in Observatory's runs
+- phlo-dlt: a load of a day without rows no longer prints long warnings about its columns
+- phlo-observatory: the backup dialog of a project without containers says that the backup
+  waits for a run that is going on, not that it cuts it off
+- phlo-dbt: "Make it a table" works in a lake without a dbt project, which it starts, and the
+  new table is linked to the tables that it reads
+- phlo-observatory: "Update now" goes to the live tables, also when someone has left a branch
+- phlo-observatory: the browser checks the names of new branches and metric models again
+- phlo-observatory: "say where alerts go" in the settings opens the dialog that does it,
+  also in a new project
+- phlo-dagster: `phlo services start` waits for the Dagster daemon, and names it when it is not
+  ready. It said that everything runs while the daemon failed again and again
+- phlo: Observatory asks the computer again after phlo was updated from git, instead of saying
+  that a page could not be loaded
+- phlo: going back to a backup keeps the phlo that is installed, also one from git
+- phlo: services that a backup stops for a moment are no longer reported as killed, in
+  `phlo logs` and in alerts
+- phlo: changing a setting no longer turns notebooks on in a project that does not run them
+- phlo-pandera, phlo: `phlo schema list` and `phlo config validate` say what they looked at
+- phlo-airflow, phlo-dagster, phlo-dbos: a table on another schedule that was built for a day
+  without its input is built again when that day is caught up on
+- phlo-duckdb: `SUMMARIZE` and `DESCRIBE` of a table with hidden columns or rows work, and so does a
+  join in brackets with one.
+- phlo: a change can be tried in a project that keeps settings in `access/tables/`, `contracts/` or
+  other files that `phlo.yaml` and `phlo.toml` include.
+- phlo: a job on the host that fails says why, also when its command ran another one.
+- semantic layer: `OFFSET` in `FROM semantic.metrics` works, and clauses that phlo left out without a
+  word (`GROUP BY` something else, `DISTINCT ON`, `QUALIFY`, a sample, `NULLS FIRST`, `LIMIT` in
+  percent) are refused
+- semantic layer: columns come in the order of the `SELECT`, a table alias works, and names can be in
+  any case
+- semantic layer: a count is 0 instead of empty where one of two tables has no rows, a division by
+  zero in a derived metric is empty instead of infinite, and grouping by a foreign key keeps the
+  values that the other table does not have
+- phlo semantic validate: refuse broken SQL, aggregates and subqueries in expressions, unknown or
+  repeated inputs of a derived metric, fields that a metric's type does not read, and unknown keys
+- phlo semantic query: return more than 1,000 rows when `--limit` asks for them
+- phlo query, phlo semantic query and phlo try: `--json` stays valid JSON with infinite numbers
+- phlo change live: refuse a metric that cannot be asked for, such as one that filters on a dimension
+  that is not there
+- phlo semantic query and compile: refuse options beside `--sql` instead of ignoring them
+- phlo: `phlo services add s3`, or another store outside the stack, no longer fails by starting a container that does not exist
+- phlo: `phlo services remove --json` prints only JSON for a service whose package is gone, and `--check` says what would change
+- phlo: `phlo services add` and `remove` no longer name running services as restarting when their containers stay as they are
+- phlo: a command refused in a project that is not set up no longer makes a `.phlo` folder, which let the next command go ahead
+- phlo: `phlo services preflight --observatory-dev` says that a project has no stack yet instead of ending in a traceback
+- phlo: what `phlo services start` and `phlo doctor` say about ports and secrets no longer names `.phlo/.env.local`, which newer projects do not have
+- `phlo services reset NAME` deletes the data of that service; before, it kept the volume and said that the reset was complete
+- phlo-pandera: `phlo schema generate --from domains...` finds the files of the project
+- `phlo.helpers` works in a script of your own inside a project; before, it said that no query engine was selected
+- phlo: `phlo services stop --profile`: a misspelt or empty profile is refused. It stopped every service, and with `--volumes` deleted all data
+- phlo: `phlo services list`: a running service that publishes a range of ports no longer stops the command
+- phlo-dbos: `phlo run` and `phlo status` work when the worker runs as a process (`phlo services start --native`)
+- phlo: `phlo storage`, `phlo retention` and Observatory's Storage page do too
+- phlo: `phlo services start --native` starts phlo's helper, which Backups, Settings and Tools need
+- phlo-observatory: Services shows the services that run as processes beside containers, and leaves out a setup step that is done
+- phlo: a backup says so when a database runs as a process beside containers, instead of starting an empty container of it
+- observatory: a table whose limit comes from an incident policy or the settings shows that limit
+- observatory: Query shows a table as late by the limit of its own
+- phlo: `phlo governance`, `phlo products` and the Data products page know the owner that a SQL model names, for a table whose declaration names none
+- phlo: the chat works with OpenAI's newest models, which refuse to look things up over chat completions. phlo now uses OpenAI's Responses API
+- phlo: `phlo services remove` stops a service that runs as a process beside containers
+- phlo-observatory: Settings no longer says "No setting like that" while it is still reading the settings
+- phlo, phlo-api: apply `authentication:` and `api.authorization.mode` in phlo.yaml to the API in the stack; empty variables no longer win over them
+- phlo: `phlo services init` writes the sign-in choice once, under `authentication:`, so changing it there is enough
+- phlo-api: pass `PHLO_ENVIRONMENT` and `PHLO_REGULATED` from the shell to the API, so its checks of who may do what match the environment
+- phlo: `phlo services preflight` counts for production a sign-in service or no sign-in chosen in phlo.yaml
+- phlo: changing `services.nessie` or `services.dagster` before the first `phlo services init` no longer leaves out Observatory and phlo-api; only a command or workspace of your own asks for `environments:`
+- phlo: leave a container of your own out of the stack with `enabled: false`
+- phlo: `services.<name>.logging` with only `max_size` or only `max_files` takes the other from `infrastructure.logging`
+- phlo-kafka: a broker whose `KAFKA_PORT` is changed tells programs outside the stack that port
+- phlo-oauth2-proxy: the default sign-in callback follows `TRAEFIK_DOMAIN` and `PHLO_API_HOST`
+- phlo-catalog-plugin, phlo-api: outside the stack, the catalogue is reached at `PHLO_CATALOG_PORT`
+- phlo-dagster, phlo-airflow, phlo-api: read the pipelines from the folder that `PHLO_DOMAINS_PATH` names, as the CLI does
+- phlo-dagster, phlo-airflow, phlo-api, phlo-trino, phlo-nessie: `ICEBERG_WAREHOUSE_PATH`, `ICEBERG_S3_REGION`, `S3_PATH_STYLE_ACCESS` and `TRINO_CATALOG` under `env:` reach every container that uses them
+- phlo: the settings page says which sign-in settings must agree with phlo.yaml, and lists each variable once
+- phlo: `phlo settings set` checks that a service it adds has started, and removes it again when it has not
+- phlo-observatory: giving someone a role without a recent second sign-in step says so, instead of blaming the role
+- phlo: `phlo storage undrop` and other commands that read the Observatory settings work in a
+  project without a PostgreSQL, which has the default settings. Before, they always failed there.
+  When a database is configured and does not answer, they still fail
+- phlo: a secret with `$`, ` #`, quotes or spaces is the same in phlo as in the services, and `phlo secrets set` stores it as given and keeps the file's comments
+- phlo: `phlo secrets encrypt --recipient` no longer locks out this computer and the people who had access before
+- phlo: two commands that change secrets at the same time no longer lose one of the changes, also with OpenBao
+- phlo: a secret with several lines is refused everywhere; before, an encrypted project accepted it and could not start
+- phlo: `phlo settings set` keeps the comments of a `phlo.yaml` that starts with `---`, the comment behind a changed value, letters such as é, and Windows line ends
+- phlo: `PHLO_*` names in `env:` of `phlo.yaml` count for typed commands also where a setting is read from the environment only
+- phlo: `env:` gives `true`, lists and mappings as JSON, and leaves out a name without a value
+- phlo: `phlo init` makes a project that installs in folders called `My Shop`, `café`, `123` or like a package
+- phlo: `phlo services add` turns on again what the service needs, such as postgres for pgweb after `phlo services remove postgres`
+- phlo: `phlo pipeline check` no longer fails on schema files and helpers beside the pipelines
+- phlo: a service, Docker or Podman that does not answer gives an error with what to do, and `| head` no longer ends in a traceback
+- phlo: `phlo services logs`, `restart` and `stop` name a service that the project does not have
+- phlo: `phlo backup schedule disable` and `phlo services boot disable` work on a computer without cron
+- phlo: files that are not UTF-8 text, and a damaged record of a secret rotation, are named instead of a traceback
+- phlo: `phlo deploy` can put live a version older than the last one on a machine from `phlo host add`.
+  Before, it stopped with "Refusing to create empty bundle".
+- phlo: sign-in works with services that leave the optional `alg` out of their signing keys, such as Microsoft Entra; phlo refused to start with them
+- phlo: `groups: admin` of a static user or service token is one group, not one for each letter, and an empty `groups:` no longer fails every request
+- phlo: a token signed with a shared secret no longer counts before its `nbf` time
+- phlo: the startup check of regulated mode names the services that it blocks
+- phlo: the event recorder closes the engine's event stream, and does not start a new one after it was told to stop
+- phlo-api: the context of an operation (`GET /api/v1/operations/{operation_id}/agent-context`) holds the log lines of its run; its `logs` were always empty
+- phlo-sling: `pii` also covers source columns in capitals. Their original values were
+  stored before
+- phlo-sling: a load no longer asks for the password of an installed service that it does
+  not use
+- phlo-sling: UUID columns load a second time, and other widths of a decimal or time are no
+  schema change
+- phlo-sling: errors say what went wrong, and results have the number of rows
+- phlo-sling: `build_partition_where` keeps the time of a window's start and end
+- phlo-kafka: keep fields that the first message of a batch does not have
+- phlo-kafka: an empty message, or one that is not JSON or has no key, no longer blocks a topic
+- phlo-kafka: a misspelled topic or a broker error fails the run instead of loading nothing
+- phlo-kafka: messages count as dead letters only when the broker has confirmed them
+- phlo-airbyte: a lost answer no longer fails a run, and a run joins a sync that is under way
+- phlo-airbyte: `phlo airbyte sync` checks permissions in regulated mode
+- phlo-sling: a database address stored with `phlo secrets set NAME` works as a connection
+- phlo-kafka: a project without PostgreSQL keeps its place in Kafka in `.phlo/state/kafka/checkpoints.sqlite`; before, a load on a puddle failed
+- phlo-lineage: the address of its database can be in `phlo.yaml` or a secret, as `LINEAGE_DB_URL`
+- phlo-lineage: `phlo lineage inspect` and `impact` join a load, its table and the models that read it; before, the chain ended at the table
+- phlo-lineage: a load that no model reads yet shows with its table, also when Sling made it
+- dagster, dbos, airflow, nessie, trino: the first start may take up to ten minutes before Docker calls the service unhealthy, so
+  services that wait for them start on a slow container VM too
+- services: when a service is not ready in time, `phlo services start` says how to allow it longer
+- dbt: reading a dbt project may take up to ten minutes instead of one, so a large project or a slow machine no longer ends in
+  "dbt asset discovery failed: manifest_unavailable"
+- phlo: give a service that runs without a container 180 seconds to answer
+  instead of 60, let `phlo services start --ready-timeout` change that, and
+  say so when one is too slow
+- observatory: name people in Notifications, incidents, Services, Query and loads
+  instead of showing the ids of their accounts
+- observatory: list the errors of services that run as processes under Unusual on Logs
+- phlo-api: count the problems in service logs whose lines have no date, and show the
+  error of a traceback instead of its first line
+- phlo: run `phlo query` and `phlo semantic query` on a stack started with
+  `phlo services start --native`, where they said that phlo-api is not running
+- phlo-dlt: date, decimal and other object-typed validation schema columns were forced to text when staging rows, so the load failed against the table the contract created (`string -> date32`)
+- phlo-dlt: staged files from one load that mixed Arrow and row items could not be combined (`_dlt_load_id` dictionary vs string)
+- phlo-trino: the Query page can read views on a lake
+- phlo-trino: the read-only Trino uses changed access rules without a restart
+- phlo-api: a rule that names a catalogue also counts on the Query page
+- phlo: containers reach MinIO, RustFS, SeaweedFS, Polaris and ClickHouse on the port they listen on, also when the published port is another one
+- A project without containers starts from a clone. Before, `phlo services start` stopped with `No such file or directory: .phlo/overrides/.env`
+- `phlo services init` and `phlo services start` give a clone the local user's access again. phlo.yaml sets it up and git does not keep the files, so the API refused everybody
+- phlo: `phlo authz plan`, `sync` and `verify` accept the rules that phlo writes
+- phlo: a check that passed no longer shows as an error in a run's log
+- phlo-api: requests no longer fail now and then while the API reads the project's pipelines again
+- phlo-api: a project that moved off containers no longer lists the ones it had
+- phlo-observatory: pages for administrators say so to everyone else, and no longer show an error
+- phlo-api: a token that names a scope is held to it also when its owner is in a group called `admin`
+- phlo-api: the rules alone say who sees values from files that become a table, and no scope is needed for it
+- phlo: an environment that you closed to the starting roles stays closed
+- `phlo logs --run` lost the end of a step (its write, checks and outcome) when the step ran in a worker process and the machine was busy. Worker processes end without running `atexit` handlers, so run-journal events still queued for delivery were dropped; on Python 3.12, a worker that exited right after its last event lost all of them. Workers now deliver queued events before they exit.
+- A run's journal-only records (such as its outcome) were dropped in a process that had not logged anything before them. The journal now sets telemetry up on first use.
+- phlo: `phlo services stop` also stops the services that run as processes beside containers (`phlo services start --native`)
+- phlo-dagster: `phlo run` and `phlo backfill` say that they wait for Dagster to start, and stop with its last log lines when it cannot
+- phlo-alerting: stopping a service that is already unhealthy sends no alert, neither that it is unhealthy again nor that it recovered; it counts as recovered once it runs healthy
+- phlo-sling: `phlo sling run` uses the `use_bulk` setting of a connection in phlo.yaml
+- phlo-iceberg: checking what old versions a table would lose says that their size is not known, instead of 0
+- phlo: `phlo storage` and `phlo retention` work in this process on a stack without containers
+- phlo: `phlo storage tidy` takes a table's name without its schema when only one table has that name
+- phlo: `phlo storage` says to start the project when the service that it runs
+  in is stopped, and `undrop` says why it cannot bring back a name with a dot
+- phlo: a backup says when the files of a puddle's or pond's tables are in a
+  bucket, and so not in the backup
+- phlo: `phlo settings set` on a project without containers takes a changed
+  `env:` value into the generated settings at once
+- phlo-api: a table that someone makes, drops or renames with SQL counts right
+  away where Observatory lists columns, and not after up to ten minutes
+- phlo-superset: publishing the semantic layer no longer deletes metrics people added in Superset to a published dataset; phlo now updates or removes only the metrics it wrote
+- phlo: `phlo services add` gives running services the settings for a new one before its setup, which
+  could fail without them
+- phlo: a service without a profile can need one that has a profile
+- phlo: a bearer token that nobody knows is refused, also in development without sign-in
+- phlo: on a puddle, `phlo services add` gives running services the settings for a new tool before the
+  tool's setup, so that Superset gets the project's metrics when the API runs already
+- phlo-superset: starts again after a move from Trino to DuckDB
+- phlo-api: on a puddle, a tool can use the token of a service account, as regulated mode needs
+- phlo: `bearer` in an `Authorization` header is read in any letter case
+- phlo-nessie, phlo-iceberg, phlo-api: `phlo tables history` and a table's snapshots in Observatory list every version. They read the Iceberg metadata, in which Nessie keeps only the current snapshot, so they always showed one. The versions now come from Nessie's commit log, and `phlo tables history` shows the commit and the row count of each.
+- phlo-nessie, phlo-iceberg: rolling a table back to an earlier snapshot works with Nessie. The earlier version is committed again, and the history stays.
+- phlo-observatory: show tables in Flo's answers and in the text cells of notebooks as tables, not as
+  lines with pipes. Links, nested lists, checklists, quotes, dividing lines and struck words show as
+  such too.
+- phlo-openmetadata, phlo-postgrest, phlo-lineage: a dbt model is known by the
+  table dbt makes of it, so aliases and versions are right and ephemeral models
+  are left out, with what they read passed on to the models that read them
+- phlo-openmetadata: `phlo openmetadata sync` files each dbt model once, under
+  its own schema, instead of under every schema of the project
+- phlo-testing: `free_port()` returns a port that outgoing connections never take, so a service under test no longer finds it in use now and then
+- phlo-transform: run a test that reads several models once the last of them is
+  built. It failed on every earlier one, so nothing after that could be built
+- phlo-iceberg: pyiceberg's shared worker pool could deadlock when several tables committed at once in one process; nested pool work now runs in the submitting worker
+- phlo: a failed `phlo services start --build` in a project with TLS on no longer
+  says Trino's generated files are stale and should be refreshed with
+  `phlo services init --force`; the check now compares with the files the
+  project's settings generate (TLS variants, backup overlays, generated content)
+- Grafana's charts and logs stayed empty after it was added to a new project, because the tools that collect the data were left out without a word.
+- Alloy, Prometheus and Traefik no longer take in the containers of other projects on the same computer.
+- The Tools page no longer has a button that opens a web page of Hasura, which is off.
+- `scripts/generate_plugin_registry_data.py` keeps the tools that are only a package.
+- phlo: a project whose phlo comes from GitHub gets its other phlo packages from there too, instead of older ones from PyPI
+- phlo-transform: the engine finds columns and CTE names as the database does, updates of rows in place reach the models
+  that read them, and a run of one partition no longer marks the others as built
+- phlo-transform: a model can read another model in a new project; models at the top of `transforms/` build into the `default` schema, a reserved word in DuckDB, and the engine wrote that reference unquoted, so the run failed
+- phlo-transform refuses a `[model.<name>]` section in phlo.toml that names no model. Before, it ignored the section, so a contract or an incremental setting under a misspelt name did nothing
+- phlo-transform: refuse a misspelt `[phlo_transform.…]` section and a table name
+  without quotes, name the commands that exist in its errors, and let
+  `phlo transform check` find two models with the same file name
+- phlo-transform: say which setting is wrong, such as `PHLO_TRANSFORM_JOBS=many`.
+  `phlo run` said that the project has no such asset
+- phlo-transform: make `phlo transform translate --json` return JSON
+- phlo-transform: refuse `phlo transform use dbt` when `phlo.yaml` or the shell
+  names another engine. It said that dbt was active, and nothing changed
+- phlo-transform: one model with a mistake no longer stops every other model. It
+  fails with the engine's message, as do the models that read it, and the rest
+  is built. `phlo transform status` names them
+- phlo-transform: a test that reads only sources is a check now, runs before the
+  models that read them, and no longer fails runs that have nothing to do with it
+- phlo-transform: an ephemeral model no longer fails when its asset runs
+- phlo-transform: a test that reads a model that is not built yet names that model
+- phlo-transform: a run in which one model fails still reports the lineage of the
+  models that it built, and says why it failed when no model of it did
+- phlo-transform: `phlo transform status` shows the adapter that the project's
+  query engine decides, and `phlo transform check` refuses one that the engine
+  does not have
+- A blocking check that did not run, because its asset failed, is no longer
+  reported as a check that failed
+- transforms: with phlo-transform, a test file with a mistake in it only fails that test. It stopped every
+  model of the project.
+- ai functions: a `LIMIT` inside a query, without an order or with equal rows in it, keeps the same
+  rows while phlo asks the model and when it runs the query. Some rows had no answer on Trino.
+- ai functions, Flo: a provider of your own (`own`) at an address on the internet asks for
+  `send_texts` like the others. Only one on this computer or in your network does not need it.
+- try: stopping `phlo try run`, also with a termination signal, stops the engine that builds the
+  model, and the run no longer shows as going on.
+- try: numbers inside a list or a struct that differ only in the last digits no longer count as a
+  change.
+- try: rows with an empty key column are matched with the live ones, instead of counting as removed
+  and added.
+- metrics: a filter such as `ordered_at__day >= '2026-07-01'` works on Trino, which does not compare
+  a time with text.
+- clickhouse: a query without rows still shows its columns.
+- clickhouse: `AT TIME ZONE` works in queries and in the definitions of metrics.
+- metrics: `phlo.semantic` no longer has `rewrite_semantic_sql`. `rewrite_query_sql` and `compile_for`
+  are now awaited, because they look at the tables.
+- phlo-trino: with `tls` on, the read-only preview Trino behind Observatory's Query page now trusts the stack CA, so its queries reach Nessie instead of failing with "Cannot obtain metadata".
+- trino: access rules from `access_policies` and `query_auth` take effect
+  without a restart. Both Trino servers re-read them every 10 seconds
+  (`security.refresh-period`), and the read-only preview server rebuilds its
+  merged rules when `phlo services init` rewrites them, so editing
+  `access_policies` and running `phlo services init` revokes access within
+  seconds without interrupting running queries or pipelines
+- trino: with `access_policies` set and no `query_auth`, Trino refused
+  `CREATE CATALOG` and `DROP CATALOG`, so finished WAP runs could not drop their
+  branch catalogue and stayed "cleanup pending". The generated rules now keep
+  catalogues as open as a project without `access_policies`
+- phlo-trino: starting Trino no longer makes `.phlo/trino/catalog` owned by
+  Trino's container user (uid 1000) on the host. Trino joins the directory's
+  group to write dynamic catalogues, and a directory an earlier release took over
+  is given back to the user who generated it
+- phlo-trino: a mask or filter for a table or column that `phlo.yaml` writes with capitals now works. Trino's own names have none, so the rule matched nothing and the real values were readable
+- phlo-trino: a table published to Postgres hides everything that any of its policies hides, not only the first one
+- phlo-trino: a grant for some columns is refused. It was given for the whole table
+- phlo-trino: publishing replaces the rows of a table whose columns did not change, so its views, grants and indexes stay. If the columns changed and views are in the way, the error names them
+- phlo-trino: `varbinary` columns can be published
+- phlo-trino: `DESCRIBE`, `VALUES`, `EXPLAIN`, and `CREATE SCHEMA` on a branch, work while `main` is protected
+- phlo-trino: `read_dataframe(schema_class=...)` converts columns written as `Series[int]` or `Optional[int]`
+- phlo-trino: `DECIMAL '1.10'` keeps its digits in SQL from the Query page and in changes. It was sent as `1`
+- phlo: `EXPLAIN ANALYZE` of a statement that changes data counts as a change
+- phlo-trino: the wheel now ships the `tls/` folder, so `phlo services init --tls` and `--query-auth` work from a PyPI install (#1537). A test now checks that every `source:` file in every package's service definitions, overlays included, is matched by that package's package data.
+- phlo: a service file missing from an installed package now stops `phlo services init` with the package and file named, instead of being skipped with a log line.
+- phlo-dbt: give a run on a branch its own `profiles.yml`, so it cannot redirect a live build that
+  starts at the same moment, and refuse it when the project's profile is for another engine
+- phlo-api: a notebook schedule set in the very second one of its slots begins waits for the next slot
+  instead of running at once
+- phlo-transform: a run that the engine refuses because another model does not compile names that
+  model and its error, instead of failing with "not reported"
+- phlo: `phlo run --select '*'` builds every asset on DBOS and Airflow, as it does on Dagster
+- phlo-api: a table that is turned off with `phlo assets off`, or in its file, is no longer counted as stopped on Home right away, and not minutes later
+- phlo-api: alerts about a table that is turned off leave the bell, and its last checks no longer count as failing in the overview
+- phlo: nobody is told that files are late for a table that is turned off. An alert about late files now links to its table
+- phlo-dagster: no incident is opened for a table that is turned off when it gets older than its limit
+- observatory: a job that was just turned off no longer says that its schedule starts it, and a job's times are not written twice
+- phlo-api: a table could be renamed onto the name of one that needs approval before it is published
+- phlo-api: a table with a dot in its name shows the rows, checks and result of
+  each of its loads
+- phlo-api: "Update now" on a table loaded by day can also update the tables built from it when those have no days of their own
+- phlo: `phlo services start` moves roles and their rules to `access/` in a
+  project without containers. After an update from an older phlo, Observatory
+  let nobody in
+- phlo: say what to run when Observatory lets nobody in because
+  `phlo services upgrade` has not moved the roles yet
+- phlo: stop telling a project without containers to run `phlo services init`
+  when a command needs generated files
+- Release checks: the Observatory upgrade acceptance now upgrades from a release whose own init already binds its environments (0.20.0 on), instead of stopping at a reconciliation guard meant for older releases
+- `phlo migrate database` also works on a stopped stack: reading the schema started the database, after which phlo looked for the migration only in that one service
+- `phlo upgrade apply`: when the backup fails and scheduled runs cannot be started again, the error names both
+- phlo: an upgrade of a project that takes phlo from GitHub finds what was merged minutes ago.
+  Before, it could install the version from before that merge and say nothing about it
+- phlo-observatory: the Upgrades page no longer says that phlo is the newest because of a check from hours before
+- phlo: the release notes before an upgrade leave out notes about phlo's own tests and scripts
+- phlo: `phlo retention run --json` says which tables failed, and why
+- phlo: hints from `phlo init`, `phlo pipeline check` and `phlo plugin create` suggest `uv add` or `uvx` instead of `pip install`, which `uv sync` undoes
+- phlo: the plugin guide passed an existing folder to `phlo plugin create --path`, which the command refuses
+- phlo-dagster: a WAP `phlo run` of an unpartitioned asset no longer sends the default partition to Dagster.
+- phlo: delete the branch of a failed or held write-audit-publish run after a day on Nessie; it was
+  kept for ever
+- phlo: publish a run whose publication was cut off half way, also when the target has moved since;
+  it could stay stuck as `merge_outcome_unknown`
+- phlo-dagster: start a write-audit-publish run of a `cron` or `watch` once Dagster's webserver
+  answers again; the tick or the change was lost
+- phlo: keep an approval when phlo moves the run onto a newer target, and a rejection when the
+  catalogue does not answer for a while
+- phlo: let `--wait` and `phlo backfill` wait on when the catalogue refuses a publication that phlo
+  tries again
+- phlo: keep the place in line of a `phlo run` whose computer slept, and never start one
+  queued launch twice
+- phlo: show in `phlo wap list` every run that was not published, with its reason, and let
+  `phlo wap discard` delete a run whatever holds it
+- phlo-api: approve a held run that someone re-executed in Dagster
+- phlo-airflow: load a watched change that came while an earlier run of the asset waited in line
+- phlo-dbt: dbt sources that name the lakehouse catalogue (`database: iceberg`) read the WAP run's branch instead of the published target; WAP runs always load the seeds they select.
+- phlo: exports built in a WAP run become current and are delivered only once the run is published; `phlo.helpers.io` readers read the run's ref.
+- phlo: the first scheduled or watched runs on a new lakehouse no longer block each other with `target_hash_drift` (the empty target gets a first commit before branching).
+- phlo: a step retried inside a WAP run no longer fails evidence recording, and its run no longer stays `promotion_pending` (`'retrying' is not a valid RunStatus`); reconciliation that keeps failing settles after five ticks.
+- phlo-dagster: a watch or cron launch and the queued-launch sensor can no longer launch the same run twice; the queued-launch sensor no longer crashes on a waiting `phlo run`; failed, cancelled and aborted runs report `dagster_run_failed`, `dagster_run_canceled` and `dagster_run_aborted`.
+- phlo-dlt: an unpartitioned source function no longer needs a `partition_date` argument.
+- phlo-airflow: a group DAG (a dbt project) builds only the selected assets, and a WAP task refuses assets its launch did not seal.
+- phlo-transform: WAP runs say why models failed; `phlo run` under WAP no longer needs the transform engine on the host.
+- phlo: phlo errors are shown without a traceback; WAP on a catalogue without branches names the catalogue and the fix.
+- phlo: inside a container, a service name that does not resolve (the service is restarting) is no longer rewritten to `localhost`; a code server or daemon started while Trino restarted kept pointing at itself, and WAP refused every promotion as configuration drift.
+- phlo: promoted WAP runs can now reconcile complete. Stages are recorded under the provider that reported them (`evidence_provider` on hook events and observations) instead of all under `hook`, and the WAP profile is composed per run from the orchestrator, the publishing catalogue and the providers the run's assets declare (`phlo/evidence.<provider>` tags) or its evidence shows (ADR 0125).
+- phlo-iceberg: snapshots are recorded as `publish` evidence of the run that wrote them (`evidence_scope`).
+- phlo-dbt: transform and lineage evidence carries the logical run and project, and dbt's manifest and run results are recorded as artifacts of dbt's transform stage.
+- phlo-transform: transform and lineage evidence is recorded under its `transform` provider, its models declare `phlo/evidence.transform`, and the engine's run report is recorded as the transform stage's artifact, so a WAP run that built phlo-transform models can reconcile complete.
+- phlo: a run report shows a table write once when the ingestion provider and the table store both record it (same table, ref and snapshot); records that disagree stay separate.
+- phlo: a WAP run blocked for launch context drift now names the setting that changed (for example `backend_id`).
+- phlo-dlt: Pandera results from a staged contract are recorded as quality results of the run.
+- phlo: Ctrl-C on a `phlo run` (Dagster or Airflow) waiting in line for an earlier Write-Audit-Publish run now stops the launch inside the stack too; before, it printed "Aborted" and the run still launched and published
+- phlo: a launcher that dies while waiting in line no longer blocks later runs of its assets for up to six hours; its place in line lapses within a minute
+- phlo: a WAP launch whose launcher died after preparing its branch but before submitting settles as `launch_rejected` (`launch_abandoned`) after ten minutes, its empty branch is deleted, and it can be discarded
+- phlo-dagster: a run started or re-executed from the Dagster UI under WAP fails once, without three retries, and says it was not started by phlo
+- phlo-api: under WAP, the Observatory's Materialize and Backfill buttons queue WAP launches that Dagster's queued-launch sensor, or Airflow's new `phlo_wap_requests` DAG, prepares and starts; before, they started runs that WAP refused
+- phlo: `phlo wap discard` accepts runs held because the same table moved on (`target_hash_drift`) and launches that never started
+- phlo: rejecting and then discarding a run no longer flips it back to pending and blocks its assets for six hours
+- phlo-airflow: a `phlo run` that stopped before starting every planned DAG run (interrupted, or a run failed or timed out without `--keep-going`) no longer publishes the part that ran
+- phlo-airflow: a new `phlo_wap_request_sweep` DAG starts Observatory WAP requests whose start was lost, instead of leaving them to hold their assets for six hours
+- phlo-dagster: partitioned WAP runs carry the run configuration Dagster derives for their partition; before, they launched with none
+- phlo-dagster: `phlo run <asset>` with `wap.enabled` failed from the host in a fresh project ("WAP query engine and catalogue have different backend endpoints"): the host reaches Nessie on its published port while Trino reaches it inside the stack. The host CLI now runs the launch in the Dagster container, as `phlo run` without WAP already does, and passes on who ran it
+- phlo-dagster: a WAP launch inside the stack addressed Dagster on its published port (`DAGSTER_PORT`) instead of the port it listens on (3000)
+- phlo-dagster: a WAP backfill stops waiting as soon as a partition's run is failed, cancelled or rejected instead of waiting until its timeout.
+- phlo: the WAP launch manifest seals the partition key and which assets build it. The worker and promotion refuse a run of another partition, and each asset step refuses a partition other than the one sealed for it.
+- phlo-dagster: a WAP selection with partitioned assets and `--no-default-partition` is refused before a branch is created instead of launching without a partition.
+- phlo-dagster: watch sensors build the latest partition of partitioned `with_assets` instead of requesting a run without a partition.
+- phlo: a plugin cleanup failure during a registry clear is logged after the clear, so the log line can no longer re-enter the clear through the hook bus's first discovery.
+- phlo: views published by a WAP run (dbt or phlo-transform `materialized='view'`) no longer break once the run's Trino catalogue is dropped. After the merge, promotion points each published view at the target's catalogue, and the run's report lists them in `views_rebound`.
+- phlo-dagster, phlo-airflow: with TLS on, every orchestrator container gets the object store's TLS `S3_ENDPOINT`, so WAP runs no longer fail with `ICEBERG_INVALID_METADATA` when dbt reads the lake (#1601)
+- phlo-trino, phlo-nessie, phlo-polaris: run and generated Trino catalogues take `s3.endpoint` from Trino's own `S3_ENDPOINT`, as the main `iceberg` catalogue does, so they can't drift from it
+- phlo-airbyte: with TLS on, Airbyte reaches MinIO over HTTPS and trusts the stack CA through the JVM truststore
+- WAP runs no longer fail on dbt (and phlo-transform) models materialised as views. A run's Trino catalogue is now the main Iceberg REST catalogue pointed at the run's branch (`iceberg.rest-catalog.prefix`), instead of Trino's `nessie` catalogue type, which cannot create views (issue 1610).
+- A WAP run that fails, is cancelled, fails its checks or is rejected drops its Trino query catalogue when it ends; its branch is still kept for audit until retention cleans it up.
+- `phlo logs --runs` no longer lists entries that stay "running" forever: ids that only correlate events (WAP batches and logical runs, sensor ticks, Airflow's housekeeping DAG runs) are not listed as runs.
+- A failed or cancelled WAP run on Airflow is reported as `airflow_run_failed` / `airflow_run_cancelled`, not `dagster_run_...`.
+- phlo: extra CA certificates in `.phlo/certs/*.crt` now join the TLS trust bundle and Java truststore every service uses, so the API trusts a corporate proxy's CA like the Dagster containers do
+- phlo-sling: `phlo sling run` now carries a connection's `use_bulk: false` into writes, as replications already did, so a warehouse without stage rights no longer fails on the bulk load
+- phlo-sling: Sling's first-use binary download notice goes to stderr, so it no longer breaks `--json` output such as `phlo exports deliver --json`
+- config: with pydantic-settings 2.16 or later on Windows, settings read a
+  second time in the same environment missed every case-sensitive variable
+  (such as `PHLO_PROJECT_PATH`), so API audit records from other processes
+  were written under the working directory instead of the project
+- secrets: `services init` keeps the committed `.phlo/secrets.sops.env` byte
+  for byte when it gathers the same secrets in another order, as it does on
+  Windows; it re-encrypted the file and changed the shared layout
+- phlo-stencil: the picture of a workbook marks only the cells that are wrong, not the whole table around them.
+- phlo-stencil: dates are shown year first everywhere, such as 2026-12-01.
+- phlo-observatory: the page of a form with a workbook that does not fit says so in plain words, not with the error of the last load.
+
+#### Security
+- phlo: an access_policies allow-list may have `tables: []`, holding its users at no table access, so revoking a user's last table no longer drops them back to read access on every table; `phlo services init` and `phlo doctor --security` warn about query_auth read users that no allow-list names while others are limited
+- phlo-api: Flo leaves a failed run's error out of the log lines too while `show_errors` is off,
+  and **Suggest models** never sends values from other people's queries.
+- phlo-api: a token that names its scopes goes no further than them on every route. Changing something
+  takes `lakehouse:operate`, `project:write` or `admin`, as the reference says.
+- phlo-api, phlo-mcp: the project's configuration is shown without the secrets that are written out in
+  it.
+- phlo-api: a refusal to read or change one table is in the audit log too, when that is on.
+- phlo-api: with OIDC sign-in, a person's email address counts for roles and access rules only when
+  the sign-in service has checked it, as with other kinds of sign-in.
+- phlo-api: changes of access, and of the project's changes and tries, go only through their own
+  routes, which check more. Turning `api.second_factor` off needs the second factor.
+- phlo-duckdb: `access_policies` and rules about tables hold for a query whose `WITH` shares its
+  name with a table or view.
+- phlo-api: a preview of a table asks for the right to query that table, as the Query page does.
+- phlo-api: the rows of a try follow the access rules as they are now, and the rules about its table.
+- monitor: the terminal screen is built with Go 1.26.12, which fixes 30 vulnerabilities
+  in Go's standard library
+- images: the vulnerability scan sees the packages installed in the API, Dagster,
+  Airflow and DBOS images, which the leftover download cache hid from it
+- ci: the introduced dependency risk check no longer blocks moving a package to a version with the same or fewer known advisories in the same lockfile when the new version replaces the old one outright (such as a patch release of a line with no fix yet); a version with any advisory the old one lacked still blocks
+- phlo: with regulated mode on, `phlo authz sql`, `phlo change live` and `phlo change undo` ask
+  whether the person may do that. They let everybody through.
+- observatory, github-writer: semver 6.3.2 and 7.8.6 (GHSA-rfgr-cjwv-66j6,
+  ReDoS in range parsing)
+- phlo, phlo-duckdb: check every table that a query reads, whichever way it names it, and refuse
+  functions in the place of a table where phlo cannot tell what they read
+- phlo-ducklake: retention writes the files that hold deleted rows again without them, so the
+  rows are gone once `snapshots` has passed. Before, the files that the table still read kept them
+- phlo-duckdb, phlo-ducklake: a Postgres or MySQL DuckLake catalogue whose connection string carries a password no longer writes that password into the project's generated dbt `profiles.yml`. The attach path reaches dbt as an `env_var()` reference, like the bucket keys already did (`EngineAttachment.path_is_secret`).
+- the example lakehouses lock sqlparse 0.6.1, which fixes GHSA-xmww-55xg-h3vc
+- phlo-api: hold a HEAD request to the same sign-in and role checks as the GET that answers it, which FastAPI 0.170 does by itself
+- phlo-dlt, phlo-pandera, phlo-files, phlo-testing, phlo-trino: require dlt 1.34
+  and version 0.341 of the Trino driver, which no longer use orjson. The orjson
+  releases that phlo can use, up to 3.13.0, have no fix for PYSEC-2026-4403,
+  PYSEC-2026-4405 and PYSEC-2026-4406; dlt now uses meteorjson, a fork with the
+  fixes
+- phlo-superset: leave orjson out of the Trino driver that Superset gets, which
+  reads JSON with Python's own module instead
+- minio: image `0.17.6` also builds with Go 1.26.12 and `golang.org/x/net`
+  v0.64.0 (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049,
+  CVE-2026-97053), found by the publisher's scan before anything was pushed
+- minio: image `0.17.6` moves `klauspost/compress` to v1.20.2
+  (CVE-2026-116591) and `go-openapi/swag/yamlutils` to v0.27.1
+  (CVE-2026-85280), and rebuilds on an Alpine base with busybox 1.37.0-r32
+  and OpenSSL 3.5.10 (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709)
+- minio: image `0.17.7` is rebuilt with busybox 1.38.0-r13, which fixes two high
+  findings in `0.17.6` (CVE-2026-124747, CVE-2026-38754)
+- phlo: no longer install orjson, which has advisories without a fix.
+  phlo-observe-core 0.4.1 reads and writes JSON with Python's own module, so new
+  projects no longer hold orjson below 3.12. An existing project can delete
+  `constraint-dependencies = ["orjson<3.12"]` from its `pyproject.toml` once it
+  has updated
+- phlo: `validate_read_only_sql`, which `safe_query`, `query_scalar` and `query_exists` use, now accepts only
+  statements that read. It used to let `CALL`, `COPY`, `ATTACH`, `SET` and `INSTALL` through
+- phlo-duckdb: `access_policies` hold for what follows a table's name in a query, such as `PIVOT`,
+  and for older versions of a table that was renamed or dropped since, which are refused.
+- phlo-api: the values that a check refused, and what is in the files behind a table, are shown
+  only to people who may query that table and from whom nothing in it is hidden. Others see counts.
+  `access_policies` that name the only tables of a person hold for this too.
+- phlo: `pii` also covers fields of the rows inside a list, as in `contacts__email`.
+- phlo: passwords, keys and tokens are taken out of errors and logs in more of the ways that SQL,
+  command lines, connection strings and web addresses write them.
+- phlo-api, phlo-dagster: the audit log names the roles that someone has in the project, and not
+  the groups of the sign-in service.
+- phlo: `--production` closes the ports and routes of ClickHouse, RustFS, SeaweedFS and Polaris too, and its checks look at them. It knew only Postgres, MinIO, Nessie and Trino
+
 ## [phlo 0.20.0 + 45 packages] - 2026-12-11
 
 ### Added

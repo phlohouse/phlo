@@ -2,7 +2,7 @@
 
 <!-- Generated from registry/support/v1.json by scripts/generate_reference_docs.py. Do not edit this page directly. -->
 
-Release `0.20.0` has `alpha` maturity. Production readiness is `false`.
+Release `0.21.0` has `alpha` maturity. Production readiness is `false`.
 
 This page is for people who prepare a release. To see which packages you can rely on, read [Package support](package-support.md).
 

@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "cryptography>=51.0.1",
     "pyjwt>=2.15.1",
     "requests>=2.34.2",
@@ -15,11 +15,11 @@ dependencies = [
     "sqlalchemy>=2.1.10",
 ]
 description = "Snowflake as a phlo query engine and a warehouse pipelines read from and write to"
-name = "phlo-snowflake"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-snowflake"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -42,7 +42,6 @@ text = "Snowflake as a phlo query engine and a warehouse pipelines read from and
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools.package-dir]
 "" = "src"

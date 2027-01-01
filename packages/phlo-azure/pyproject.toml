@@ -6,13 +6,18 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.20.0,<0.21", "adlfs>=2026.8.0", "azure-core>=1.41.0", "azure-storage-blob>=12.31.1"]
+dependencies = [
+    "phlo>=0.21.0,<0.22",
+    "adlfs>=2026.8.0",
+    "azure-core>=1.41.0",
+    "azure-storage-blob>=12.31.1",
+]
 description = "Azure Storage as a phlo project's object store"
-name = "phlo-azure"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-azure"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -32,7 +37,6 @@ text = "Keep a phlo project's tables and staged files in an Azure storage contai
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools]
 include-package-data = true

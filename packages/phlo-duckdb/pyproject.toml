@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "duckdb>=2.0.1,<3",
     "fsspec>=2026.9.0",
     "pandas>=3.1.2",
@@ -15,11 +15,11 @@ dependencies = [
     "sqlglot>=30.41.0,<31",
 ]
 description = "DuckDB for phlo: queries run in the same process, on the project's tables"
-name = "phlo-duckdb"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-duckdb"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.3.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -46,7 +46,6 @@ text = "DuckDB for phlo: queries run in the same process, on the project's table
 extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
-
 
 [tool.setuptools.package-dir]
 "" = "src"

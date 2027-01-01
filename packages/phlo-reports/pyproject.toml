@@ -7,15 +7,15 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.20.0,<0.21",
+    "phlo>=0.21.0,<0.22",
     "phlo-querymd>=0.4.0,<0.5",
 ]
 description = "Reports for phlo: Markdown and SQL files that become pages of charts and tables, built again after their tables load"
-name = "phlo-reports"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
+name = "phlo-reports"
 requires-python = ">=3.12"
-version = "0.1.0"
+version = "0.2.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -42,12 +42,14 @@ extend = "../../pyproject.toml"
 line-length = 100
 target-version = "py312"
 
+[tool.setuptools.package-data]
+phlo_reports = [
+    "guide.md",
+    "fonts/*",
+]
 
 [tool.setuptools.package-dir]
 "" = "src"
-
-[tool.setuptools.package-data]
-phlo_reports = ["guide.md", "fonts/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

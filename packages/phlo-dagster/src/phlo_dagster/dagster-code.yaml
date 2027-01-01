@@ -6,7 +6,7 @@ default: true
 # Part of the stack only while Dagster is the active orchestrator.
 orchestrator: dagster
 phlo_dev: true
-image: ghcr.io/phlohouse/phlo-dagster:0.20.0
+image: ghcr.io/phlohouse/phlo-dagster:0.21.0
 build:
   context: .
   dockerfile: dagster/Dockerfile
