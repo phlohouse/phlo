@@ -648,7 +648,7 @@ def _compaction_failure(
     message = str(exc).strip() or type(exc).__name__
     lowered = message.lower()
     if retryable is None:
-        retryable = any(
+        retryable = isinstance(exc, TableFilesBusy) or any(
             marker in lowered
             for marker in ("timeout", "temporarily unavailable", "connection", "concurrent")
         )

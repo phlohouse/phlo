@@ -603,6 +603,9 @@ def test_a_cleanup_waits_until_an_old_version_is_back(catalog, tmp_path, monkeyp
 
     with table_files_lock(table.location()):
         busy = _clean(720)
+        refused = IcebergResource().cleanup_orphan_files(table_name="raw.events", dry_run=False)
+    assert refused["failure"]["code"] == "table_files_busy"
+    assert refused["failure"]["retryable"] is refused["retry_safe"] is True
     assert (busy["status"], old.exists()) == ("failed", True)
     assert "being brought back" in busy["detail"]
     assert _clean(720)["status"] == "succeeded"
