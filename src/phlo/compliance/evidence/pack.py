@@ -201,8 +201,15 @@ def create_evidence_pack(
     signatures: list[dict[str, Any]] | None = None,
     manifest_data: dict[str, Any] | None = None,
     hmac_key: bytes | None = None,
+    *,
+    signed_audit: list[dict[str, Any]] | None = None,
+    runs: dict[str, list[dict[str, Any]]] | None = None,
+    contents: dict[str, Any] | None = None,
 ) -> EvidencePack:
     """Create an evidence pack with the given contents.
+
+    ``signed_audit`` are the records of the signed audit log, ``runs`` the run records by
+    the kind they are of, and ``contents`` says what the pack holds and what it lacks.
 
     `hmac_key`, when given, is stored on the pack and used by
     :meth:`write_zip` unless overridden; otherwise ``write_zip`` resolves
@@ -210,17 +217,22 @@ def create_evidence_pack(
     """
     files: dict[str, bytes] = {}
 
-    if audit_records:
-        audit_json = "\n".join(json.dumps(r, sort_keys=True) for r in audit_records)
-        files["audit_records.jsonl"] = audit_json.encode()
+    kinds = {
+        "audit_records.jsonl": audit_records,
+        "signed_audit_log.jsonl": signed_audit,
+        "signatures.jsonl": signatures,
+        **{f"runs/{kind}.jsonl": records for kind, records in (runs or {}).items()},
+    }
+    for name, records in kinds.items():
+        if records:
+            files[name] = "\n".join(json.dumps(r, sort_keys=True) for r in records).encode()
 
-    if signatures:
-        sig_json = "\n".join(json.dumps(s, sort_keys=True) for s in signatures)
-        files["signatures.jsonl"] = sig_json.encode()
-
-    if manifest_data:
-        manifest_json = json.dumps(manifest_data, sort_keys=True)
-        files["system_manifest.json"] = manifest_json.encode()
+    for name, document in (
+        ("system_manifest.json", manifest_data),
+        ("contents.json", contents),
+    ):
+        if document:
+            files[name] = json.dumps(document, sort_keys=True).encode()
 
     total_size = sum(len(v) for v in files.values())
 
@@ -228,7 +240,7 @@ def create_evidence_pack(
         created_by=created_by,
         compliance_domain=compliance_domain,
         description=description,
-        record_count=len(audit_records) if audit_records else 0,
+        record_count=sum(len(records or ()) for records in kinds.values()),
         file_count=len(files),
         total_size_bytes=total_size,
     )

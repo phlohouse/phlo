@@ -15,7 +15,9 @@ from phlo.cli.authorization_wrappers import (
     enforce_surface_mutation_authorization,
     require_mutation_authorization,
 )
+from phlo.cli.commands.evidence_database import DatabaseUnreadableError
 from phlo.cli.main import cli
+from phlo.compliance.evidence.database import nothing
 
 
 @pytest.fixture
@@ -94,7 +96,10 @@ def test_an_evidence_pack_holds_the_project_without_further_options(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     signed = [{"signature_id": "s1", "signer_subject": "kim"}]
-    monkeypatch.setattr("phlo.cli.commands.compliance._stored_signatures", lambda: signed)
+    monkeypatch.setattr(
+        "phlo.cli.commands.compliance.read_project_database",
+        lambda project_id: {**nothing(), "signatures": signed},
+    )
     CliRunner().invoke(change, ["a"])
 
     result = CliRunner().invoke(
@@ -108,23 +113,21 @@ def test_an_evidence_pack_holds_the_project_without_further_options(
         assert json.loads(pack.read("system_manifest.json"))["packages"]["phlo"]
 
 
-def test_signatures_that_cannot_be_read_stop_the_export(
+def test_a_database_that_cannot_be_read_stops_the_export(
     project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from phlo.plugins.observatory_settings import StorageUnavailableError
+    def unavailable(project_id: str | None) -> None:
+        raise DatabaseUnreadableError("connection refused")
 
-    def unavailable() -> list[dict]:
-        raise StorageUnavailableError("Settings storage is unavailable")
-
-    monkeypatch.setattr("phlo.cli.commands.compliance._stored_signatures", unavailable)
+    monkeypatch.setattr("phlo.cli.commands.compliance.read_project_database", unavailable)
     asked = ["compliance", "export-evidence", "--output", "evidence.zip", "--created-by", "kim"]
 
     refused = CliRunner().invoke(cli, asked)
     assert refused.exit_code == 1
-    assert "--without-signatures" in refused.output
+    assert "--without-database" in refused.output
     assert not Path("evidence.zip").exists()
 
-    assert CliRunner().invoke(cli, [*asked, "--without-signatures"]).exit_code == 0
+    assert CliRunner().invoke(cli, [*asked, "--without-database"]).exit_code == 0
 
 
 @pytest.mark.parametrize("set_up", [True, False])

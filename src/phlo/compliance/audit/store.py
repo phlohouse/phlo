@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Iterator
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
@@ -15,6 +16,9 @@ from phlo.compliance.audit.sealed import AuditStore
 
 # The fields of an event that a search asks for by their exact value.
 _EXACT = ("event_type", "decision", "actor_subject", "action", "resource_id")
+
+# How many records are read from the database at a time.
+_PAGE = 5000
 
 if TYPE_CHECKING:
     from phlo.audit.events import CanonicalAuditEvent
@@ -154,53 +158,11 @@ class InMemoryAuditStore(AuditStore):
         hmac_key: bytes | None = None,
     ) -> ChainVerificationResult:
         """Verify the hash chain integrity of records for ``surface``."""
-        from phlo.compliance.audit.sealed import (
-            GENESIS_HASH,
-            ChainVerificationResult,
-            compute_record_hash,
-        )
+        from phlo.compliance.audit.sealed import check_chain
 
         with self._lock:
-            records = self._records.get(surface, [])
-            if not records:
-                return ChainVerificationResult(
-                    valid=True,
-                    surface=surface,
-                    total_records=0,
-                )
-
-            expected_prev = GENESIS_HASH
-            for record in records:
-                if record.previous_hash != expected_prev:
-                    return ChainVerificationResult(
-                        valid=False,
-                        surface=surface,
-                        total_records=len(records),
-                        first_invalid_sequence=record.sequence_number,
-                        error_message=f"Previous hash mismatch at sequence {record.sequence_number}",
-                    )
-                expected_hash = compute_record_hash(
-                    record.event,
-                    record.sequence_number,
-                    record.previous_hash,
-                    hmac_key=hmac_key,
-                )
-                if record.record_hash != expected_hash:
-                    return ChainVerificationResult(
-                        valid=False,
-                        surface=surface,
-                        total_records=len(records),
-                        first_invalid_sequence=record.sequence_number,
-                        error_message=f"Record hash mismatch at sequence {record.sequence_number}",
-                    )
-                expected_prev = record.record_hash
-
-            return ChainVerificationResult(
-                valid=True,
-                surface=surface,
-                total_records=len(records),
-                verified_hashes=[r.record_hash for r in records],
-            )
+            records = list(self._records.get(surface, []))
+        return check_chain(surface, records, hmac_key)
 
 
 class PostgresAuditStore(AuditStore):
@@ -420,52 +382,19 @@ class PostgresAuditStore(AuditStore):
         hmac_key: bytes | None = None,
     ) -> ChainVerificationResult:
         """Verify the hash chain integrity of all stored records."""
-        from phlo.compliance.audit.sealed import (
-            GENESIS_HASH,
-            ChainVerificationResult,
-            compute_record_hash,
-        )
+        from phlo.compliance.audit.sealed import check_chain
 
-        records = self.query(surface, limit=100000)
-        if not records:
-            return ChainVerificationResult(
-                valid=True,
-                surface=surface,
-                total_records=0,
-            )
+        return check_chain(surface, self.every(surface), hmac_key)
 
-        expected_prev = GENESIS_HASH
-        for record in records:
-            if record.previous_hash != expected_prev:
-                return ChainVerificationResult(
-                    valid=False,
-                    surface=surface,
-                    total_records=len(records),
-                    first_invalid_sequence=record.sequence_number,
-                    error_message=f"Previous hash mismatch at sequence {record.sequence_number}",
-                )
-            expected_hash = compute_record_hash(
-                record.event,
-                record.sequence_number,
-                record.previous_hash,
-                hmac_key=hmac_key,
-            )
-            if record.record_hash != expected_hash:
-                return ChainVerificationResult(
-                    valid=False,
-                    surface=surface,
-                    total_records=len(records),
-                    first_invalid_sequence=record.sequence_number,
-                    error_message=f"Record hash mismatch at sequence {record.sequence_number}",
-                )
-            expected_prev = record.record_hash
-
-        return ChainVerificationResult(
-            valid=True,
-            surface=surface,
-            total_records=len(records),
-            verified_hashes=[r.record_hash for r in records],
-        )
+    def every(self, surface: str) -> Iterator[SealedAuditRecord]:
+        """Yield the whole log of ``surface``, the oldest first, a page at a time."""
+        after = None
+        while True:
+            page = self.query(surface, after=after, limit=_PAGE)
+            yield from page
+            if len(page) < _PAGE:
+                return
+            after = page[-1].sequence_number
 
 
 class PostgresAuditSink(AuditEventSink):

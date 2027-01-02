@@ -1260,6 +1260,15 @@
       "replacement": "--from dbt, the only source it ever took",
       "decision": "The option lists its one value, and click refuses any other, which the command did itself before.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo compliance export-evidence --without-signatures",
+      "change": "removed",
+      "removed_in": "0.22.0",
+      "replacement": "--without-database",
+      "decision": "The command now takes the signed audit log and run records from the database as well, so the option that goes without it says so. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
     }
   ]
 }

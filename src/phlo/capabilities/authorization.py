@@ -339,7 +339,7 @@ class ProjectAuthorizationPolicyBackend(DefaultAuthorizationPolicyBackend):
 
 def register_default_capability_providers(*, rbac: Any = None) -> None:
     """Register the default backend from the authoritative project policy file."""
-    from phlo.config.project import _default_project_root
+    from phlo.config.project import _default_project_root, runs_without_containers
     from phlo.rbac.config import RBACConfigLoader
     from phlo.security.mode import is_regulated
 
@@ -352,10 +352,17 @@ def register_default_capability_providers(*, rbac: Any = None) -> None:
         if is_regulated():
             raise PhloConfigError(
                 f"This project is regulated, and its access rules cannot be read: {exc}",
-                suggestions=[
-                    "Add access/roles.yaml and access/policies.yaml",
-                    "Check them with `phlo authz validate`",
-                ],
+                suggestions=(
+                    [
+                        "Regulated mode cannot work in a project without containers",
+                        "Move it with `phlo migrate stack lake`, or take `regulated: true` out",
+                    ]
+                    if runs_without_containers()
+                    else [
+                        "Add access/roles.yaml and access/policies.yaml",
+                        "Check them with `phlo authz validate`",
+                    ]
+                ),
             ) from exc
         if isinstance(exc, ValueError):
             logger.warning(

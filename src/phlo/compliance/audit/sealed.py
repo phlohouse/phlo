@@ -11,6 +11,7 @@ import hashlib
 import hmac as _hmac
 import json
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -273,3 +274,41 @@ class ChainVerificationResult:
 
     verified_hashes: list[str] = field(default_factory=list)
     """List of verified record hashes in order."""
+
+
+def check_chain(
+    surface: str,
+    records: Iterable[SealedAuditRecord],
+    hmac_key: bytes | None = None,
+) -> ChainVerificationResult:
+    """Check that each record is as it was sealed and follows the one before it.
+
+    ``records`` is the whole log of ``surface``, the oldest first. All of it is counted,
+    also what comes after the first record that is wrong.
+    """
+    expected_previous, hashes, total = GENESIS_HASH, [], 0
+    first_wrong: int | None = None
+    error: str | None = None
+    for record in records:
+        total += 1
+        if error is not None:
+            continue
+        if record.previous_hash != expected_previous:
+            error = f"Previous hash mismatch at sequence {record.sequence_number}"
+        elif record.record_hash != compute_record_hash(
+            record.event, record.sequence_number, record.previous_hash, hmac_key=hmac_key
+        ):
+            error = f"Record hash mismatch at sequence {record.sequence_number}"
+        if error is not None:
+            first_wrong = record.sequence_number
+            continue
+        hashes.append(record.record_hash)
+        expected_previous = record.record_hash
+    return ChainVerificationResult(
+        valid=error is None,
+        surface=surface,
+        total_records=total,
+        first_invalid_sequence=first_wrong,
+        error_message=error,
+        verified_hashes=hashes if error is None else [],
+    )

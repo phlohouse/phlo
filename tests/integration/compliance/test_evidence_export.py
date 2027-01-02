@@ -254,6 +254,7 @@ class TestEvidenceExport:
                 "pci",
                 "--description",
                 "PCI compliance evidence",
+                "--without-database",
             ],
         )
 

@@ -240,7 +240,7 @@ class TestEvidencePackIntegration:
         )
 
         assert pack.manifest.file_count == 3
-        assert pack.manifest.record_count == 2
+        assert pack.manifest.record_count == 3
 
         zip_path = Path(tmp_path) / "evidence.zip"
         pack.write_zip(zip_path)
@@ -249,7 +249,7 @@ class TestEvidencePackIntegration:
 
         verification = verify_evidence_pack(zip_path, hmac_key=_TEST_KEY)
         assert verification["valid"] is True
-        assert verification["record_count"] == 2
+        assert verification["record_count"] == 3
 
     def test_verify_detects_tampering(self, tmp_path) -> None:
         """Verification detects tampered evidence packs."""

@@ -3232,10 +3232,10 @@
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "without_signatures",
+          "name": "without_database",
           "nargs": 1,
           "options": [
-            "--without-signatures"
+            "--without-database"
           ],
           "required": false,
           "secondary_options": [],
