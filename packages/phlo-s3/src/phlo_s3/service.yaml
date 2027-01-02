@@ -14,6 +14,12 @@
 name: s3
 description: Amazon S3 or an S3-compatible service, outside the stack
 category: core
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It is a bucket outside the stack, whose owner decides who may open it.
+
 external: true
 
 provides:

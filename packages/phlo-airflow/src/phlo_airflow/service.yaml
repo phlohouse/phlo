@@ -3,6 +3,12 @@ description: Runs your pipelines on time (Airflow)
 category: orchestration
 # Opt-in orchestrator: `phlo init --orchestrator airflow` installs it in place of Dagster.
 default: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: Everyone who opens its page is an administrator there, without phlo's permissions or audit.
+
 # Part of the stack only while Airflow is the active orchestrator.
 orchestrator: airflow
 phlo_dev: true

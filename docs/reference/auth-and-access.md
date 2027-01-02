@@ -339,7 +339,64 @@ A token made for a program can never make these changes, whatever you choose.
 
 ## Regulated mode
 
-`regulated: true` in `phlo.yaml`, or `PHLO_REGULATED=true`, is for work that somebody audits. It turns the audit on, asks for a reason for each change of who may do what, refuses to start without the settings it needs, and keeps two services off because they go around phlo's rules: pgweb, and OpenMetadata when people reach it directly. To run one anyway, set `surfaces.<service>.allow: true`. phlo warns you and records that you did.
+Use regulated mode for work that somebody audits. Turn it on with `regulated: true` in `phlo.yaml`, or with `PHLO_REGULATED=true`. It turns the audit on, asks for a reason each time somebody changes who may do what, and refuses to start without the settings it needs.
+
+It also refuses services that let people get around phlo's rules, such as pgweb, Superset, Hasura, PostgREST and OpenMetadata. Every service says in its own definition whether it fits, and a service that says nothing is refused too. That includes your own services in `phlo.yaml`. `uv run phlo doctor --security` lists the refused ones in your stack, with the reason.
+
+To run one anyway, accept it in `phlo.yaml`:
+
+```yaml
+surfaces:
+  superset:
+    allow: true
+```
+
+phlo then warns you and records it each time the API starts.
+
+People have to sign in with [your company's sign-in service](../guides/secure-the-stack.md#use-your-companys-sign-in). The local sign-in of `--auth` has one account that everybody shares and no second step, so phlo refuses that too. To try regulated mode with it, accept `dex` in the same way.
+
+Regulated mode needs a stack that runs in containers. A project without containers, such as a puddle, can't pass the checks of this mode. Its database listens on a port of your computer, and anyone who may read the project folder can read the data. Move such a project with [`phlo migrate stack lake`](../guides/move-between-stacks.md) first.
+
+### Turn it on
+
+1. Set up [sign-in](../guides/secure-the-stack.md#sign-in-for-the-web-pages) first. That also writes the two files in `access/`, which regulated mode needs.
+2. In regulated mode, the `phlo` command asks the rules in `access/policies.yaml` too. It knows you by `PHLO_AUTH_SUBJECT`. Give yourself the role `admin`:
+
+   ```bash
+   export PHLO_AUTH_SUBJECT=carla
+   uv run phlo authz sql "GRANT ROLE admin TO USER carla"
+   ```
+
+   The rules that phlo starts with are about Observatory and the API, and none of them is about commands. Add them to `policies:` in `access/policies.yaml`. These two let administrators run every command and save passwords:
+
+   ```yaml
+   - policy_id: admin-runs-commands
+     effect: allow
+     principal:
+       roles: [admin]
+     action: "*"
+     resource:
+       type: "*"
+       id_pattern: "*:*"
+   - policy_id: admin-saves-secrets
+     effect: allow
+     principal:
+       roles: [admin]
+     action: secrets.write
+     resource:
+       type: secrets
+       id_pattern: "*"
+   ```
+
+   A command is called `cli:` and its name, such as `cli:services.start`. One of a package has the package's name in front, such as `dbt:dbt.run`.
+
+3. Add `regulated: true` to `phlo.yaml`. Then write the services' files again, so that the databases are not open on any port, and look at what is missing:
+
+   ```bash
+   uv run phlo services init --production --force
+   uv run phlo doctor --security
+   uv run phlo services start
+   ```
 
 phlo is alpha software. Check the [support matrix](support-matrix.md) before you rely on this mode.
 

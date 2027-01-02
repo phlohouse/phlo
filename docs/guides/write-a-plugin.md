@@ -277,6 +277,20 @@ internal: true
 
 `phlo services init --production` then publishes none of its ports and removes its Traefik route. A production or regulated stack that still does fails its checks.
 
+### Say whether it fits in regulated mode
+
+[Regulated mode](../reference/auth-and-access.md#regulated-mode) refuses a service that says nothing about itself. Check your own service, then write in its definition whether it fits, and why:
+
+```yaml
+regulated:
+  supported: true
+  because: Only the stack's own services reach it, and production opens none of its ports.
+```
+
+Ask whether anybody can read or change data through your service without passing phlo's permissions and audit. If they can, write `supported: false` and explain how. People see your reason when phlo refuses the service, and they can still accept it in `phlo.yaml`.
+
+Only the definition in your package counts. A service written straight into `phlo.yaml` can't say this about itself.
+
 ### Keep Observatory within reach
 
 Administrators can stop a service from Observatory. If your service is one that Observatory's pages come through, such as a proxy in front of it, nobody could start it again from there. Say so:

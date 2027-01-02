@@ -54,6 +54,7 @@ from phlo.logging import get_logger
 from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import RolesConfig
+from phlo.security.gating import HOW_TO_GO_ON, validate_service_selection
 from phlo.security.production_preflight import (
     ProductionReadinessState,
     run_production_readiness,
@@ -225,6 +226,24 @@ def preflight_cmd(
         )
 
 
+def _regulated_mode_refuses_local_sign_in(project: dict, compose_file: Path) -> str | None:
+    """Why the built-in way in does not do for regulated mode, or None when accepted.
+
+    The operator accepts the local sign-in like every other service that regulated mode
+    refuses. Without any sign-in there is nothing to accept: the API refuses that itself.
+    """
+    if not is_local_sign_in(project):
+        return "Regulated mode needs sign-in. Set up your organisation's sign-in service."
+    selection = validate_service_selection(
+        LOCAL_SIGN_IN_SERVICES,
+        containers=_rendered_services(compose_file),
+        surfaces=project.get("surfaces"),
+    )
+    if not selection.refused:
+        return None
+    return f"Regulated mode refuses {selection.describe_refused()}. {HOW_TO_GO_ON}"
+
+
 def _observatory_dev_preflight(
     phlo_dir: Path, production: bool, as_json: bool, output: Path | None
 ) -> None:
@@ -239,13 +258,17 @@ def _observatory_dev_preflight(
     values.update(os.environ)
     model = load_project_model(phlo_dir.parent)
     environment = values.get("PHLO_ENVIRONMENT", "development").lower()
+    project = _project_document(phlo_dir.parent)
+    refused = (
+        _regulated_mode_refuses_local_sign_in(project, compose_file) if model.regulated else None
+    )
     checks.append(
         {
             "reason_code": "development_only",
             "passed": not production
-            and not model.regulated
+            and refused is None
             and environment in {"dev", "development", "local", "test"},
-            "message": "Use only a development deployment.",
+            "message": refused or "Use only a development deployment.",
         }
     )
     compose = {"services": _rendered_services(compose_file)}
@@ -271,7 +294,6 @@ def _observatory_dev_preflight(
             ),
         }
     )
-    project = _project_document(phlo_dir.parent)
     checks.append(
         {
             "reason_code": "provider_missing",
@@ -423,6 +445,21 @@ def _inline_services(project: dict) -> tuple[str, ...]:
     )
 
 
+def _runs_regulated(project: dict) -> bool:
+    """Whether this is a regulated stack with the local sign-in.
+
+    Raises when regulated mode refuses that sign-in and the operator did not accept it.
+    """
+    if not (load_project_model(Path.cwd()).regulated and is_local_sign_in(project)):
+        return False
+    refused = _regulated_mode_refuses_local_sign_in(
+        project, Path.cwd() / ".phlo" / "docker-compose.yml"
+    )
+    if refused:
+        raise user_error(refused)
+    return True
+
+
 def prepare_observatory_start(
     *,
     project: dict,
@@ -464,6 +501,9 @@ def prepare_observatory_start(
             in {"dev", "development", "local", "test"}
         )
     ) and configured_observatory
+    if persisted and not opt_in and _runs_regulated(project):
+        # Its pages are behind an ingress, and not on the loopback ports of the onboarding.
+        return service, None
     if not (opt_in or persisted):
         if (
             authentication.get("provider")

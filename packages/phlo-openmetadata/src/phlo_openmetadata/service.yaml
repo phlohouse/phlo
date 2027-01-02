@@ -4,6 +4,11 @@ category: catalog
 default: false
 profile: openmetadata
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It has people and permissions of its own, which phlo's rules do not reach.
+
 tool:
   title: OpenMetadata
   does: >-

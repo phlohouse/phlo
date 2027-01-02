@@ -9,6 +9,11 @@ upgrade:
 category: core
 default: true
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It makes the bucket and stops.
+
 image: ghcr.io/phlohouse/phlo-minio:0.17.7
 build:
   context: ./minio

@@ -9,6 +9,11 @@ default: false
 # Only the stack's own services talk to it, so --production closes its ports.
 internal: true
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: Only the stack's own services reach it.
+
 # The object-store role. Enabling seaweedfs in phlo.yaml puts it in place of
 # MinIO for every object-store consumer (Trino, Nessie, Dagster, ...).
 provides:

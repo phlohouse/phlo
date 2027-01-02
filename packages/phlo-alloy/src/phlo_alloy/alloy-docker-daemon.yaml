@@ -3,6 +3,12 @@ description: Shows Alloy the logs of this lakehouse's containers, and lets it ch
 category: observability
 default: false
 profile: observability
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It shows Alloy the logs of this stack's containers, and lets it change nothing.
+
 image: haproxy:3.5-alpine@sha256:18fa3042158162bc4864a6bd2a2f21e39eb3f3bf612ecc0733c9727c05aff3ca
 networks:
   alloy-docker:

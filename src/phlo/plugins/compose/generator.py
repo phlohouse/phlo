@@ -45,6 +45,7 @@ from phlo.plugins.compose.secret_env import (
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.compose.tls import TLS_SETUP_SERVICE
 from phlo.plugins.discovery.internal_services import INTERNAL_LABEL
+from phlo.plugins.discovery.regulated_support import REGULATED_LABEL
 from phlo.plugins.discovery.service_roles import RoleBinder
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
 from phlo.yaml_writer import dump_yaml
@@ -67,13 +68,26 @@ UV_LOCK_METADATA_FILES = ("pyproject.toml", "uv.lock")
 _EMPTY_DEFAULT_ENVIRONMENT_EXPRESSION = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*):-\}$")
 
 
-def _label_internal(config: dict[str, Any]) -> None:
-    """Say on the container that only the stack's own services may reach it in production."""
+def _label_what_the_checks_read(config: dict[str, Any], service: ServiceDefinition) -> None:
+    """Say on the container what its definition says about who may reach it and regulated mode.
+
+    A service that says nothing about regulated mode gets no label of it, also when its
+    own labels hold one: that would be a service vouching for itself from phlo.yaml.
+    """
+    stamped = {
+        INTERNAL_LABEL: "true" if service.internal else None,
+        REGULATED_LABEL: service.regulated.label if service.regulated else None,
+    }
     labels = config.get("labels")
     if isinstance(labels, list):
-        config["labels"] = [*labels, f"{INTERNAL_LABEL}=true"]
+        labels = dict(str(label).partition("=")[::2] for label in labels)
+    labels = dict(labels or {})
+    labels.pop(REGULATED_LABEL, None)
+    labels.update({name: value for name, value in stamped.items() if value is not None})
+    if labels:
+        config["labels"] = labels
     else:
-        config["labels"] = {**(labels or {}), INTERNAL_LABEL: "true"}
+        config.pop("labels", None)
 
 
 def _loopback_port(port: str) -> str:
@@ -377,8 +391,7 @@ class ComposeGenerator:
                 user_override=service_override,
                 env_values=env_values,
             )
-            if service.internal:
-                _label_internal(compose["services"][service.name])
+            _label_what_the_checks_read(compose["services"][service.name], service)
             if service.phlo_dev:
                 _name_service(compose["services"][service.name], service.name)
             _apply_credential_files(compose, service, output_dir, env_values or {})

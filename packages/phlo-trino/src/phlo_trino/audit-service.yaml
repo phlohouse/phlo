@@ -5,6 +5,12 @@ name: trino-audit
 description: Writes down every question Trino is asked
 category: core
 default: false
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It writes down who asked Trino what, and only Trino reaches it.
+
 companion_of:
   - trino
 enabled_by: trino.audit_log

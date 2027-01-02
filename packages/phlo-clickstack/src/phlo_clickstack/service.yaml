@@ -4,6 +4,11 @@ category: observability
 default: false
 profile: observability
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It has accounts of its own, and whoever opens it first makes the first one.
+
 tool:
   title: ClickStack
   does: >-

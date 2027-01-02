@@ -4,6 +4,11 @@ category: observability
 default: false
 profile: observability
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It passes logs of the services on to Loki.
+
 tool:
   title: Alloy
   does: Collect what each of the lakehouse's services writes to its log, and pass it to Loki.

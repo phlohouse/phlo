@@ -3,6 +3,11 @@ description: Local identity provider for signing in to the generated stack
 category: auth
 default: false
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It has one account that everybody shares, and no second step. Use your organisation's sign-in service instead.
+
 # Nobody can sign in to the pages without it.
 carries_pages: true
 

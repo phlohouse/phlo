@@ -1,22 +1,21 @@
-"""Unsupported regulated-mode services stay blocked unless phlo.yaml opts in.
-
-``surfaces.<service>.allow: true`` lets the operator run pgweb and
-OpenMetadata under regulated mode; the choice is warned about and recorded
-as a canonical audit event during regulated validation.
-"""
+"""Which services regulated mode takes: each says so itself, and the operator can accept others."""
 
 from __future__ import annotations
 
-import pytest
+from pathlib import Path
 
-from phlo.security import gating
-from phlo.security.gating import (
-    UnsupportedSurfaceError,
-    check_service_allowed,
-    is_service_allowed,
-    validate_service_selection,
+import pytest
+import yaml
+
+from phlo.plugins.compose import ComposeGenerator
+from phlo.plugins.discovery.regulated_support import REGULATED_LABEL, RegulatedSupport
+from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.security.gating import NOT_REVIEWED, validate_service_selection
+from phlo.security.validation import (
+    RegulatedValidationReport,
+    _check_services,
+    _record_operator_allowed_surfaces,
 )
-from phlo.security.validation import RegulatedValidationReport, _record_operator_allowed_surfaces
 
 
 @pytest.fixture(autouse=True)
@@ -28,57 +27,117 @@ def _reset_config_cache():
     clear_config_cache()
 
 
-def _project(monkeypatch: pytest.MonkeyPatch, tmp_path, text: str) -> None:
-    (tmp_path / "phlo.yaml").write_text(text)
-    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
-
-
-@pytest.mark.parametrize("service", ["pgweb", "openmetadata", "openmetadata-server"])
-def test_unsupported_services_stay_blocked_by_default(monkeypatch, tmp_path, service) -> None:
-    _project(monkeypatch, tmp_path, "name: demo\n")
-
-    with pytest.raises(UnsupportedSurfaceError):
-        check_service_allowed(service, regulated=True)
-    selection = validate_service_selection([service], regulated=True)
-    assert [b["service"] for b in selection["blocked"]] == [service]
-    assert selection["operator_allowed"] == []
-
-
-def test_allow_true_lets_the_operator_run_the_service_with_a_warning(monkeypatch, tmp_path) -> None:
-    _project(monkeypatch, tmp_path, "surfaces:\n  pgweb:\n    allow: true\n")
-    warnings: list[str] = []
-    monkeypatch.setattr(gating.logger, "warning", lambda event, **kw: warnings.append(event))
-
-    assert is_service_allowed("pgweb", regulated=True) is True
-    assert warnings == ["unsupported_surface_allowed_in_regulated_mode"]
-    selection = validate_service_selection(["pgweb", "openmetadata"], regulated=True)
-    assert selection["allowed"] == ["pgweb"]
-    assert selection["operator_allowed"] == ["pgweb"]
-    assert [b["service"] for b in selection["blocked"]] == ["openmetadata"]
-
-
-def test_allow_must_be_literally_true(monkeypatch, tmp_path) -> None:
-    _project(monkeypatch, tmp_path, "surfaces:\n  pgweb:\n    allow: 'yes'\n")
-
-    assert is_service_allowed("pgweb", regulated=True) is False
-
-
-def test_allow_is_per_service_and_does_not_open_unknown_services(monkeypatch, tmp_path) -> None:
-    _project(
-        monkeypatch, tmp_path, "surfaces:\n  pgweb:\n    allow: true\n  mystery:\n    allow: true\n"
+def _service(name: str, **definition) -> ServiceDefinition:
+    return ServiceDefinition.from_dict(
+        {"name": name, "description": name, "image": name, **definition}, None
     )
 
-    assert is_service_allowed("openmetadata", regulated=True) is False
-    assert is_service_allowed("mystery", regulated=True) is False
+
+def _generated(tmp_path: Path, *services: ServiceDefinition) -> dict:
+    text = ComposeGenerator(ServiceDiscovery()).generate_compose(list(services), tmp_path)
+    return yaml.safe_load(text)["services"]
 
 
-def test_allow_changes_nothing_outside_regulated_mode(monkeypatch, tmp_path) -> None:
-    _project(monkeypatch, tmp_path, "name: demo\n")
+def test_every_service_of_phlo_says_whether_it_fits() -> None:
+    silent = [n for n, s in ServiceDiscovery().discover().items() if s.regulated is None]
+    assert silent == []
 
-    assert is_service_allowed("pgweb", regulated=False) is True
+
+def test_a_lake_with_sign_in_fits_and_what_goes_around_phlo_does_not() -> None:
+    lake = [
+        *("dagster", "dagster-code", "dagster-daemon", "postgres", "minio", "nessie", "trino"),
+        *("phlo-api", "observatory", "trino-preview", "gateway", "oauth2-proxy"),
+    ]
+    around = ["airflow", "dex", "hasura", "openmetadata", "pgweb", "postgrest", "superset"]
+    selection = validate_service_selection([*lake, *around])
+    assert selection.allowed == sorted(lake)
+    assert sorted(selection.refused) == around
+    assert "one user for everybody" in selection.describe_refused()
 
 
-def test_operator_allowed_surfaces_are_recorded_as_audit_events(monkeypatch) -> None:
+def test_a_service_that_nobody_looked_at_is_refused() -> None:
+    assert validate_service_selection(["mystery"]).refused == {"mystery": NOT_REVIEWED}
+
+
+@pytest.mark.parametrize("service", ["pgweb", "mystery"])
+@pytest.mark.parametrize(
+    ("surfaces", "accepted"),
+    [
+        (lambda name: {name: {"allow": True}}, True),
+        (lambda name: {name: {"allow": "yes"}}, False),
+        (lambda name: {name: True}, False),
+        (lambda name: {"another": {"allow": True}}, False),
+        (lambda name: None, False),
+    ],
+)
+def test_only_the_operator_naming_a_service_accepts_it(service, surfaces, accepted) -> None:
+    selection = validate_service_selection([service], surfaces=surfaces(service))
+    assert selection.accepted_by_operator == ([service] if accepted else [])
+    assert list(selection.refused) == ([] if accepted else [service])
+    assert selection.allowed == []
+
+
+def test_the_container_says_it_where_the_package_is_not_installed(tmp_path: Path) -> None:
+    fits = _service("fits", regulated={"supported": True, "because": "It costs $5."})
+    not_it = _service("not-it", regulated={"supported": False, "because": "It is open."})
+    containers = _generated(tmp_path, fits, not_it)
+
+    selection = validate_service_selection(containers, containers=containers)
+    assert selection.allowed == ["fits"]
+    assert selection.refused == {"not-it": "It is open."}
+    assert RegulatedSupport.from_container(containers["fits"]) == fits.regulated
+
+
+@pytest.mark.parametrize(
+    "labels", [{REGULATED_LABEL: "yes: trust me"}, [f"{REGULATED_LABEL}=yes: trust me"]]
+)
+def test_a_service_written_in_phlo_yaml_cannot_vouch_for_itself(tmp_path: Path, labels) -> None:
+    own = ServiceDefinition.from_inline("own", {"image": "own", "labels": labels})
+    containers = _generated(tmp_path, own)
+    assert validate_service_selection(containers, containers=containers).refused == {
+        "own": NOT_REVIEWED
+    }
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        True,
+        {"supported": True},
+        {"supported": "yes", "because": "It is fine."},
+        {"supported": True, "because": " "},
+        {"supported": True, "because": "It is fine.", "else": 1},
+    ],
+)
+def test_a_definition_has_to_say_whether_and_why(value) -> None:
+    with pytest.raises(ValueError, match="odd: regulated"):
+        _service("odd", regulated=value)
+
+
+def _project(monkeypatch: pytest.MonkeyPatch, root: Path, settings: dict, services: dict) -> None:
+    (root / "phlo.yaml").write_text(yaml.safe_dump({"name": "demo", **settings}))
+    (root / ".phlo").mkdir()
+    (root / ".phlo/docker-compose.yml").write_text(yaml.safe_dump({"services": services}))
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(root))
+    monkeypatch.delenv("PHLO_ENABLED_SERVICES", raising=False)
+
+
+def test_what_runs_counts_also_when_phlo_yaml_does_not_name_it(monkeypatch, tmp_path) -> None:
+    _project(monkeypatch, tmp_path, {}, {"postgres": {}, "pgweb": {}})
+    report = RegulatedValidationReport(regulated_enabled=True, passed=True)
+
+    _check_services(report)
+
+    assert report.passed is False
+    [error] = report.errors
+    assert "Refused services: pgweb (It opens PostgreSQL" in error
+    assert "surfaces.<service>.allow: true" in error
+
+
+def test_an_accepted_service_passes_with_a_warning_and_an_audit_record(
+    monkeypatch, tmp_path
+) -> None:
+    _project(monkeypatch, tmp_path, {"surfaces": {"pgweb": {"allow": True}}}, {"pgweb": {}})
     events = []
 
     class Emitter:
@@ -88,10 +147,16 @@ def test_operator_allowed_surfaces_are_recorded_as_audit_events(monkeypatch) -> 
     monkeypatch.setattr("phlo.audit.events.create_default_emitter", lambda surface: Emitter())
     report = RegulatedValidationReport(regulated_enabled=True, passed=True)
 
-    _record_operator_allowed_surfaces(report, ["pgweb"])
+    _check_services(report)
 
     assert [(e.action, e.resource_id, e.decision, e.reason_code) for e in events] == [
         ("regulated.surface.allow", "pgweb", "allow", "operator_surface_allow")
     ]
     assert report.passed is True
     assert any("pgweb" in warning for warning in report.warnings)
+
+
+def test_nothing_is_recorded_when_the_operator_accepted_nothing() -> None:
+    report = RegulatedValidationReport(regulated_enabled=True, passed=True)
+    _record_operator_allowed_surfaces(report, [])
+    assert report.warnings == []

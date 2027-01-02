@@ -5,6 +5,12 @@ name: alerts-docker
 description: Read-only container health for opt-in alerts
 category: observability
 default: false
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It tells the alerts which containers are healthy, and lets them change nothing.
+
 enabled_by: alerts
 # Internal network: only this proxy and the services that run project code
 # (Dagster and the API, where the alert watcher runs) are on it.

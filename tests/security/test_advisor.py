@@ -294,7 +294,8 @@ def test_services_blocked_in_regulated_mode_are_info_until_regulated_is_on(tmp_p
     _project(tmp_path, services={"pgweb": ["127.0.0.1:8081:8081"], "postgres": []})
     info = _by_id(advisor.run_advisor(tmp_path))["mode.services_unsupported_in_regulated"]
     assert info.state is AdvisorState.INFO
-    assert info.details == {"services": ["pgweb"]}
+    assert info.details["services"] == ["pgweb"]
+    assert "PostgreSQL" in info.details["reasons"]["pgweb"]
 
     _project(
         tmp_path,
@@ -303,6 +304,21 @@ def test_services_blocked_in_regulated_mode_are_info_until_regulated_is_on(tmp_p
     )
     warn = _by_id(advisor.run_advisor(tmp_path))["mode.services_unsupported_in_regulated"]
     assert warn.state is AdvisorState.WARN
+
+
+@pytest.mark.parametrize(
+    ("regulated", "state"), [(True, AdvisorState.WARN), (False, AdvisorState.NOT_APPLICABLE)]
+)
+def test_regulated_mode_cannot_work_without_containers(
+    tmp_path: Path, regulated: bool, state: AdvisorState
+) -> None:
+    _project(
+        tmp_path,
+        phlo_yaml={"regulated": regulated, "infrastructure": {"container_backend": "none"}},
+    )
+    check = _by_id(advisor.run_advisor(tmp_path))["mode.services_unsupported_in_regulated"]
+    assert check.state is state
+    assert "containers" in check.message
 
 
 def test_a_project_without_generated_files_still_reports(tmp_path: Path) -> None:

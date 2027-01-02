@@ -4,6 +4,11 @@ category: catalog
 default: false
 profile: openmetadata
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: Only OpenMetadata reaches it.
+
 image: docker.io/openmetadata/db:1.13.1@sha256:6659446dba183f1e9364602839dd999c06a83f7d2e905d1c3fb22a74f3e27288
 
 compose:

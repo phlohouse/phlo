@@ -4,6 +4,11 @@ category: observability
 default: false
 profile: observability
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It gives measurements of the database, and none of its contents.
+
 image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
 
 depends_on:

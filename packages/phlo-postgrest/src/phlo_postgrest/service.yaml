@@ -4,6 +4,11 @@ category: api
 default: false
 profile: api
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It gives every published table to whoever can reach it, without phlo's permissions or audit.
+
 tool:
   title: PostgREST
   does: Let other programs read copies of the tables you choose, over HTTP.

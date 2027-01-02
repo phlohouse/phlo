@@ -70,6 +70,7 @@ class ResourceType(StrEnum):
     ASSET = "asset"
     SERVICE = "service"
     ADMIN = "admin"
+    SERVICE_ACCOUNT = "service_account"
     SETTINGS = "settings"
     OBJECT = "object"
     CATALOG = "catalog"

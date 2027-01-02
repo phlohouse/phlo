@@ -4,6 +4,11 @@ category: observability
 default: false
 profile: observability
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It makes a database and stops.
+
 # Same pinned image as the postgres service so no extra pull is needed.
 image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 

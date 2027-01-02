@@ -88,6 +88,22 @@ def test_regulated_backend_boundary_requires_a_production_render(
     assert "phlo services init --production" in result.message
 
 
+def test_a_project_without_containers_is_told_that_regulated_mode_cannot_work(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from phlo.security.validation import _check_internal_backend_boundary
+
+    (tmp_path / "phlo.yaml").write_text("infrastructure:\n  container_backend: none\n")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+    result = _check_internal_backend_boundary()
+
+    assert result.passed is False
+    assert "without containers" in result.message
+    assert "phlo migrate stack lake" in result.message
+    assert "services init" not in result.message
+
+
 def test_regulated_backend_boundary_rejects_invalid_utf8_compose(
     monkeypatch, tmp_path: Path
 ) -> None:
@@ -264,19 +280,12 @@ def test_regulated_validation_rejects_conflicting_authorization_backend(
 
 
 def test_regulated_validation_inspects_selected_services(monkeypatch) -> None:
-    from phlo.security.gating import validate_service_selection
     from phlo.security.validation import _configured_service_names
 
     monkeypatch.setenv("PHLO_ENABLED_SERVICES", "phlo-api,pgweb")
     monkeypatch.setattr("phlo.config.project.load_project_config", lambda _root: {})
 
     assert _configured_service_names() == ["pgweb", "phlo-api"]
-    selection = validate_service_selection(["future-service"], regulated=True)
-    assert selection["unknown"] == ["future-service"]
-    assert selection["blocked"] == [
-        {"service": "future-service", "reason": "Not a known approved regulated entry point"}
-    ]
-    assert selection["allowed"] == []
 
 
 def test_regulated_validation_reads_services_from_configured_project_root(monkeypatch) -> None:

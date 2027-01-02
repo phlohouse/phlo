@@ -4,6 +4,12 @@ description: Answers Observatory and other programs that ask about the lakehouse
 category: api
 default: false
 profile: api
+
+# Whether regulated mode takes this service, and why.
+regulated:
+    supported: true
+    because: It asks who is there, applies phlo's permissions and writes the signed audit log.
+
 phlo_dev: true
 
 image: ghcr.io/phlohouse/phlo-api:0.21.0

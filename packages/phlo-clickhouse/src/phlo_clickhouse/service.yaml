@@ -5,6 +5,11 @@ default: false
 # Only the stack's own services talk to it, so --production closes its ports.
 internal: true
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: Only the stack's own services reach it.
+
 tool:
   title: ClickHouse
   does: >-

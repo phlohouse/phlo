@@ -21,7 +21,6 @@ from phlo.rbac import starting_rules as rbac_starting_rules
 from phlo.rbac import statements as rbac_statements
 from phlo.security import (
     advisor,
-    gating,
     mode,
     oidc_identity,
     personal_data,
@@ -148,7 +147,7 @@ def test_oidc_jwks_cache_hit_force_refresh_and_300_redirect_refusal(
     assert fetches == ["fetched"]
 
 
-def test_personal_data_name_length_boundary_advisor_details_gating_and_mode(
+def test_personal_data_name_length_boundary_advisor_details_and_mode(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # _is_name exact boundary: 80 chars accepted, 81 chars rejected.
@@ -160,11 +159,6 @@ def test_personal_data_name_length_boundary_advisor_details_gating_and_mode(
     without_details = advisor.AdvisorCheck("c2", advisor.AdvisorState.OK, "msg")
     assert with_details.to_payload()["details"] == {"k": "v"}
     assert "details" not in without_details.to_payload()
-
-    # Unsupported services raise UnsupportedSurfaceError.
-    for svc in sorted(gating.UNSUPPORTED_SERVICES):
-        with pytest.raises(gating.UnsupportedSurfaceError):
-            gating.check_service_allowed(svc, regulated=True)
 
     # is_regulated() forces audit_enabled() to True.
     monkeypatch.setattr(mode, "is_regulated", lambda: True)

@@ -402,27 +402,43 @@ def _check_default_passwords(ctx: AdvisorContext) -> AdvisorCheck:
 
 
 def _check_regulated_blocked_services(ctx: AdvisorContext) -> AdvisorCheck:
-    from phlo.security.gating import get_blocked_services
+    from phlo.config.project import runs_without_containers
+    from phlo.security.gating import HOW_TO_GO_ON, validate_service_selection
+    from phlo.security.validation import WITHOUT_CONTAINERS
 
     check_id = "mode.services_unsupported_in_regulated"
-    blocked = sorted(ctx.services & set(get_blocked_services()))
-    if not blocked:
-        return ok(check_id, "No service in this stack is blocked in regulated mode.")
-    names = ", ".join(blocked)
+    if runs_without_containers(ctx.project_root):
+        if ctx.regulated:
+            return finding(
+                check_id,
+                AdvisorState.WARN,
+                "Regulated mode is on, and it cannot work in a project without containers.",
+                WITHOUT_CONTAINERS + ".",
+            )
+        return not_applicable(check_id, "Regulated mode needs a stack that runs in containers.")
+    refused = validate_service_selection(
+        ctx.services,
+        containers=ctx.compose.get("services") or {},
+        surfaces=ctx.project.get("surfaces"),
+    ).refused
+    if not refused:
+        return ok(check_id, "No service in this stack is refused in regulated mode.")
+    names = ", ".join(refused)
+    details = {"services": list(refused), "reasons": refused}
     if ctx.regulated:
         return finding(
             check_id,
             AdvisorState.WARN,
-            f"Regulated mode is on and these services are not supported in it: {names}.",
-            "Remove them with `phlo services remove <service>`.",
-            details={"services": blocked},
+            f"Regulated mode is on and refuses these services: {names}.",
+            HOW_TO_GO_ON,
+            details=details,
         )
     return finding(
         check_id,
         AdvisorState.INFO,
-        f"These services would be blocked if regulated mode is turned on: {names}.",
-        "Remove them with `phlo services remove <service>` before enabling regulated mode.",
-        details={"services": blocked},
+        f"Regulated mode would refuse these services: {names}.",
+        HOW_TO_GO_ON,
+        details=details,
     )
 
 

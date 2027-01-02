@@ -34,7 +34,7 @@ Some organisations must follow rules about electronic records. For them, `phlo.y
 regulated: true
 ```
 
-phlo then insists on settings that are otherwise optional, such as signing the audit log. `uv run phlo doctor --security` lists what is still missing. This helps you meet such rules, but it does not make your organisation compliant by itself.
+phlo then insists on settings that are otherwise optional, such as signing the audit log, and refuses services that go around its permissions. This mode needs a stack that runs in containers. `uv run phlo doctor --security` lists what is still missing, and [Regulated mode](../reference/auth-and-access.md#regulated-mode) has the details. The mode helps you meet such rules, but it does not make your organisation compliant by itself.
 
 ## Related
 

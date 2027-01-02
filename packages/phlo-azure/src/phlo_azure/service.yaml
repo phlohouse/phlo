@@ -13,6 +13,12 @@
 name: azure
 description: Azure Storage, outside the stack
 category: core
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It is storage outside the stack, whose owner decides who may open it.
+
 external: true
 
 provides:

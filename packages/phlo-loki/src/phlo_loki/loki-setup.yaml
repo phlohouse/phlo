@@ -3,6 +3,12 @@ description: Prepares the place where Loki keeps logs
 category: observability
 default: false
 profile: observability
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It prepares a folder and stops.
+
 image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
 compose:
   mem_limit: 256m

@@ -18,9 +18,17 @@ from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import CANONICAL_ACTIONS, CanonicalRBAC, ResourceType
 from phlo.rbac.registry import COMPILER_REGISTRY
-from phlo.security.gating import validate_service_selection
+from phlo.security.gating import HOW_TO_GO_ON, validate_service_selection
 from phlo.security.mode import is_regulated
 from phlo.yaml_reader import load_yaml
+
+WITHOUT_CONTAINERS = (
+    "This project runs its services as ordinary processes, without containers. The database then "
+    "listens on a port of this computer, and the data files are open to whoever may read the "
+    "folder, so regulated mode cannot keep either behind phlo's permissions. It needs a stack in "
+    "containers: move this project with 'phlo migrate stack lake', or take 'regulated: true' "
+    "out of phlo.yaml"
+)
 
 logger = get_logger(__name__)
 
@@ -297,6 +305,12 @@ def _check_internal_backend_boundary() -> ValidationResult:
     backends over the internal Compose network, but a published host port,
     Traefik route, or host network mode would bypass that v1 boundary.
     """
+    from phlo.config.project import _default_project_root, runs_without_containers
+
+    if runs_without_containers(_default_project_root()):
+        return ValidationResult(
+            name="internal_backend_boundary", passed=False, message=WITHOUT_CONTAINERS
+        )
     compose_path = _production_compose_path()
     if not compose_path.exists():
         return ValidationResult(
@@ -461,6 +475,44 @@ def _check_identity_provider() -> ValidationResult:
         passed=True,
         message=f"Configured regulated identity provider: {configured_name}",
     )
+
+
+def _generated_containers() -> dict[str, Any]:
+    """The services of the generated Compose file; none when it cannot be read.
+
+    The boundary check reports a file that is missing or broken.
+    """
+    try:
+        document = load_yaml(_production_compose_path().read_text())
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return {}
+    services = document.get("services") if isinstance(document, dict) else None
+    return services if isinstance(services, dict) else {}
+
+
+def _check_services(report: RegulatedValidationReport) -> None:
+    """Refuse each service that does not fit in regulated mode or that nobody looked at.
+
+    What runs is what the generated file holds, which includes services that are on
+    without phlo.yaml naming them, so those count as much as the ones it names.
+    """
+    from phlo.config.project import _default_project_root, load_project_config
+
+    containers = _generated_containers()
+    selection = validate_service_selection(
+        [*_configured_service_names(), *containers],
+        containers=containers,
+        surfaces=load_project_config(_default_project_root()).get("surfaces"),
+    )
+    if selection.refused:
+        report.add_check(
+            ValidationResult(
+                name="unsupported_surfaces_disabled",
+                passed=False,
+                message=f"Refused services: {selection.describe_refused()}. {HOW_TO_GO_ON}",
+            )
+        )
+    _record_operator_allowed_surfaces(report, selection.accepted_by_operator)
 
 
 def _configured_service_names() -> list[str]:
@@ -681,18 +733,7 @@ def run_regulated_validation(
 
     report.add_check(_check_registered_surfaces(runtime))
 
-    service_result = validate_service_selection(_configured_service_names())
-    if service_result["blocked"]:
-        blocked_msgs = [f"{b['service']} ({b['reason']})" for b in service_result["blocked"]]
-        report.add_check(
-            ValidationResult(
-                name="unsupported_surfaces_disabled",
-                passed=False,
-                message=f"Blocked services: {'; '.join(blocked_msgs)}",
-            )
-        )
-
-    _record_operator_allowed_surfaces(report, service_result["operator_allowed"])
+    _check_services(report)
 
     _check_rules_compile(report)
 
@@ -713,7 +754,7 @@ def run_regulated_validation(
 def _record_operator_allowed_surfaces(
     report: RegulatedValidationReport, services: list[str]
 ) -> None:
-    """Warn and emit one audit event per unsupported surface the operator allowed."""
+    """Warn and emit one audit event per refused service that the operator accepted."""
     if not services:
         return
     from phlo.audit.events import (
@@ -726,8 +767,8 @@ def _record_operator_allowed_surfaces(
     emitter = create_default_emitter(surface="core")
     for service in services:
         report.warnings.append(
-            f"surfaces.{service}.allow: {service!r} is not an approved regulated entry point "
-            "and was allowed by the operator"
+            f"surfaces.{service}.allow: {service!r} does not fit in regulated mode, or nobody "
+            "looked at it, and the operator accepted that"
         )
         emitter.emit(
             CanonicalAuditEvent(
