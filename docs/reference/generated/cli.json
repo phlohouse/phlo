@@ -4340,7 +4340,7 @@
         {
           "default": "Sentinel.UNSET",
           "envvar": null,
-          "help": "JSONL file with audit records, instead of the project's own audit log.",
+          "help": "JSONL file with audit records, instead of the project's own audit logs.",
           "is_flag": false,
           "kind": "option",
           "multiple": false,
@@ -4388,14 +4388,14 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Leave the signatures out, for a project without the database that keeps them.",
+          "help": "Leave out what only the database holds: the signed audit log, signatures and its run records.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
-          "name": "without_signatures",
+          "name": "without_database",
           "nargs": 1,
           "options": [
-            "--without-signatures"
+            "--without-database"
           ],
           "required": false,
           "secondary_options": [],

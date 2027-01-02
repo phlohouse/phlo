@@ -1718,8 +1718,10 @@ phlo compliance COMMAND [ARGS]...
 ```text
 Export a compliance evidence pack.
 
-Creates a tamper-evident ZIP archive with the project's audit log, the
-signatures in its database, and a description of the installed system.
+Creates a tamper-evident ZIP archive with the project's audit logs, the
+records of its runs, what people signed, and a description of the
+installed system. The signed audit log is checked on the way, and the
+pack's contents.json says what it holds and whether that log is intact.
 
 The archive is authenticated with HMAC-SHA256 using key material
 from the ``PHLO_EVIDENCE_HMAC_KEY`` or ``PHLO_AUDIT_HMAC_KEY``
@@ -1744,10 +1746,10 @@ Supports `--json`.
 | `--created-by` `TEXT` | Subject creating the evidence pack (email or user ID). Required. |  |
 | `--domain` `TEXT` | Compliance domain (e.g., sox, hipaa, pci). |  |
 | `--description`, `-d` `TEXT` | Description of the evidence pack. |  |
-| `--audit-records` `FILE` | JSONL file with audit records, instead of the project's own audit log. |  |
+| `--audit-records` `FILE` | JSONL file with audit records, instead of the project's own audit logs. |  |
 | `--signatures` `FILE` | JSONL file with signatures, instead of those in the project's database. |  |
 | `--manifest` `FILE` | JSON file that describes the system, instead of this installation. |  |
-| `--without-signatures` | Leave the signatures out, for a project without the database that keeps them. |  |
+| `--without-database` | Leave out what only the database holds: the signed audit log, signatures and its run records. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo compliance verify-evidence`

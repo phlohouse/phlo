@@ -43,9 +43,24 @@ Then create the file. Put your own name or id after `--created-by`:
 uv run phlo compliance export-evidence --output evidence.zip --created-by <operator-id>
 ```
 
-`evidence.zip` holds the audit records, the approvals people signed, and a description of the system. If a file with that name exists, it is replaced. Use `--description` to say what the file is for.
+If a file with that name exists, it is replaced. Use `--description` to say what the file is for.
 
-The approvals are in the project's PostgreSQL. If phlo can't read them, the command stops. For a project where nobody signs approvals, add `--without-signatures`.
+`evidence.zip` holds:
+
+| File | What is in it |
+| --- | --- |
+| `contents.json` | How many records of each kind there are, and whether the signed audit log is intact. Read this first. |
+| `audit_records.jsonl` | The commands that changed the project |
+| `signed_audit_log.jsonl` | The [API's audit log](../reference/auth-and-access.md#record-who-did-what), if you turned it on |
+| `signatures.jsonl` | The approvals people signed |
+| `runs/` | The run records: each run, with what it read, wrote and checked |
+| `system_manifest.json` | Which versions of phlo and its packages you use, and whether regulated mode is on |
+
+If there are no records of one kind, the ZIP file has no file for that kind.
+
+phlo checks the signed audit log while it makes the file. If someone changed or removed a record, phlo warns you. `contents.json` then names the first record that is wrong. The check needs the key that signed the log, `PHLO_AUDIT_HMAC_KEY`. Without it, phlo says that the log is unchecked.
+
+The signed log and the approvals are in the project's PostgreSQL. On a server the run records are there too. phlo reads the database directly. If your computer can't reach the database, phlo reads it through a running service. If neither works, the command stops. Start the services and try again. To make a file without the records that are in the database, add `--without-database`. `contents.json` then says that they were left out.
 
 ## 4. Check the file
 

@@ -16,13 +16,13 @@ For every run, phlo stores which data it read and wrote, which checks ran, their
 
 Commands that change the project or its services are written to `.phlo/audit/operations.jsonl`, with who ran them and whether they worked. This is an ordinary text file, so someone who can write to the project can also change it.
 
-For a log that shows changes, [turn on the API's audit](../reference/auth-and-access.md#record-who-did-what). It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, phlo can tell.
+For a log that shows whether someone changed it, [turn on the API's audit](../reference/auth-and-access.md#record-who-did-what). It writes to PostgreSQL. Each record is signed, and refers to the one before it. If someone changes or removes a record, phlo can tell.
 
 ![Three lines of an audit log. Each has a code, and each names the code of the line before it.](../images/records-you-can-prove.svg)
 
 ## Evidence packs
 
-An evidence pack is one ZIP file with the audit log, the approvals people signed, and a description of the system. It is signed with a key that you keep. Anyone who has that key can check that the file was not changed.
+An evidence pack is one ZIP file with the audit log, the API's signed audit log if you turned it on, the run records, the approvals people signed, and a description of the system. It says how many records of each kind it holds, and whether the signed audit log is intact. It is signed with a key that you keep. Anyone who has that key can check that the file was not changed.
 
 [Collect and verify evidence](../guides/collect-evidence.md) shows how to make one.
 

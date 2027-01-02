@@ -212,6 +212,20 @@ def test_default_provider_fails_regulated_startup_without_policies(
         register_default_capability_providers()
 
 
+def test_a_regulated_project_without_containers_is_told_that_it_cannot_work(
+    monkeypatch, tmp_path: Path
+) -> None:
+    (tmp_path / "phlo.yaml").write_text("infrastructure:\n  container_backend: none\n")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    monkeypatch.setenv("PHLO_REGULATED", "true")
+
+    with pytest.raises(PhloConfigError) as raised:
+        register_default_capability_providers()
+
+    assert "cannot work in a project without containers" in str(raised.value)
+    assert "access/roles.yaml and" not in str(raised.value)
+
+
 @pytest.mark.parametrize(
     ("policies", "resource_id"),
     [

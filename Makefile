@@ -120,6 +120,7 @@ test-coverage:
 		tests/integration/test_issue1035_data_product_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
+		tests/compliance/test_evidence_database_postgres.py \
 		packages/phlo-postgres/tests/test_export_destination_postgres.py \
 		packages/phlo-dbos/tests/test_postgres.py \
 		"$${args[@]}" --cov-append --cov-branch \
@@ -159,6 +160,7 @@ test-coverage-postgres:
 		tests/integration/test_issue1035_data_product_journey.py \
 		tests/integration/test_issue1035_signed_branch_journey.py \
 		tests/metadata_schema/test_metadata_schema_postgres.py \
+		tests/compliance/test_evidence_database_postgres.py \
 		packages/phlo-postgres/tests/test_export_destination_postgres.py \
 		packages/phlo-dbos/tests/test_postgres.py \
 		$(COVERAGE_SOURCE_ARGS) --cov-branch --cov-report= -o junit_suite_name=postgres \

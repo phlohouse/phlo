@@ -1,6 +1,6 @@
 """Click commands for compliance evidence packs.
 
-``export-evidence`` bundles audit records and signatures into a signed pack;
+``export-evidence`` bundles the audit logs, run records and signatures into a signed pack;
 ``verify-evidence`` re-checks pack integrity. Both exit nonzero on failure.
 
 Wired into the phlo CLI main as the compliance command group.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import platform
 import sys
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -18,22 +19,21 @@ from typing import Any
 import click
 
 from phlo.audit.operations import operations_log, read_operations
+from phlo.capabilities.runtime import configured_project_id
 from phlo.cli import show
+from phlo.cli.commands.evidence_database import DatabaseUnreadableError, read_project_database
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.compliance.evidence.database import RUN_TABLES, nothing, read_local_runs
 from phlo.compliance.evidence.pack import (
     EvidenceKeyError,
     create_evidence_pack,
     verify_evidence_pack,
 )
 from phlo.config.env import resolve_project_root
+from phlo.config.process import get_process_settings
 from phlo.config.settings import get_settings
-from phlo.identity.authority import IdentityAuthority
 from phlo.installed_packages import installed_phlo_packages
 from phlo.logging import get_logger
-from phlo.plugins.observatory_settings import (
-    ObservatorySettingsStorageConfig,
-    StorageUnavailableError,
-)
 from phlo.security.mode import is_regulated
 
 logger = get_logger(__name__)
@@ -46,11 +46,83 @@ def _json_lines(path: Path) -> list[dict[str, Any]]:
         raise ValueError(f"{path} is not JSON lines: {exc}") from exc
 
 
-def _stored_signatures() -> list[dict[str, Any]]:
-    """What people signed. Signing needs the shared database, so without it there is none."""
-    if ObservatorySettingsStorageConfig().observatory_settings_backend != "postgres":
-        return []
-    return IdentityAuthority().every_signature()
+@dataclass
+class _Collected:
+    """What goes into a pack, and what its ``contents.json`` says about it."""
+
+    audit_records: list[dict[str, Any]]
+    signed_audit: list[dict[str, Any]]
+    signatures: list[dict[str, Any]]
+    runs: dict[str, list[dict[str, Any]]]
+    chains: list[dict[str, Any]]
+    database: str
+    """``read``, ``none`` for a project without one, or ``left out``."""
+
+    def contents(self) -> dict[str, Any]:
+        """Count what is here, so that a reader sees what is missing."""
+        return {
+            "database": self.database,
+            "audit_records": len(self.audit_records),
+            "signed_audit_log": {"records": len(self.signed_audit), "chains": self.chains},
+            "signatures": len(self.signatures),
+            "runs": {kind: len(records) for kind, records in self.runs.items()},
+        }
+
+
+def _merged(
+    first: dict[str, list[dict[str, Any]]], second: dict[str, list[dict[str, Any]]]
+) -> dict[str, list[dict[str, Any]]]:
+    """Both stores' run records, each once: a project that moved has some in both."""
+    merged: dict[str, list[dict[str, Any]]] = {}
+    for kind in RUN_TABLES:
+        records = {
+            json.dumps(record, sort_keys=True): record
+            for record in [*first.get(kind, []), *second.get(kind, [])]
+        }
+        if records:
+            merged[kind] = list(records.values())
+    return merged
+
+
+def _collect(
+    audit_records: Path | None, signatures: Path | None, without_database: bool
+) -> _Collected:
+    root = resolve_project_root()
+    project_id = configured_project_id()
+    found = None if without_database else read_project_database(project_id)
+    stored = found or nothing()
+    runs_file = Path(
+        get_process_settings().get("PHLO_RUN_EVIDENCE_SQLITE_PATH", "")
+        or ".phlo/run-evidence.sqlite"
+    )
+    return _Collected(
+        audit_records=(
+            _json_lines(audit_records) if audit_records else read_operations(operations_log(root))
+        ),
+        # The file that somebody gives stands for both audit logs.
+        signed_audit=[] if audit_records else stored["signed_audit"],
+        chains=[] if audit_records else stored["chains"],
+        signatures=_json_lines(signatures) if signatures else stored["signatures"],
+        runs=_merged(stored["runs"], read_local_runs(root / runs_file, project_id)),
+        database="left out" if without_database else "read" if found else "none",
+    )
+
+
+def _say_what_is_wrong(collected: _Collected) -> None:
+    """Warn about a pack that holds no log, or a log that somebody changed."""
+    if not collected.audit_records and not collected.signed_audit:
+        show.warning("The audit log has no records, so the pack holds none.")
+    for chain in collected.chains:
+        if chain["intact"] is False:
+            show.warning(
+                f"The signed audit log of {chain['surface']} was changed after it was written. "
+                f"The pack holds it as it is. {chain['problem']}."
+            )
+        elif chain["intact"] is None:
+            show.warning(
+                f"The signed audit log of {chain['surface']} is in the pack, unchecked: "
+                f"{chain['problem']}."
+            )
 
 
 def _this_system() -> dict[str, Any]:
@@ -106,7 +178,7 @@ def compliance_group():
 @click.option(
     "--audit-records",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="JSONL file with audit records, instead of the project's own audit log.",
+    help="JSONL file with audit records, instead of the project's own audit logs.",
 )
 @click.option(
     "--signatures",
@@ -119,9 +191,9 @@ def compliance_group():
     help="JSON file that describes the system, instead of this installation.",
 )
 @click.option(
-    "--without-signatures",
+    "--without-database",
     is_flag=True,
-    help="Leave the signatures out, for a project without the database that keeps them.",
+    help="Leave out what only the database holds: the signed audit log, signatures and its run records.",
 )
 @json_option
 def export_evidence(
@@ -132,13 +204,15 @@ def export_evidence(
     audit_records: Path | None,
     signatures: Path | None,
     manifest: Path | None,
-    without_signatures: bool,
+    without_database: bool,
     output_json: bool,
 ):
     """Export a compliance evidence pack.
 
-    Creates a tamper-evident ZIP archive with the project's audit log, the
-    signatures in its database, and a description of the installed system.
+    Creates a tamper-evident ZIP archive with the project's audit logs, the
+    records of its runs, what people signed, and a description of the
+    installed system. The signed audit log is checked on the way, and the
+    pack's contents.json says what it holds and whether that log is intact.
 
     The archive is authenticated with HMAC-SHA256 using key material
     from the ``PHLO_EVIDENCE_HMAC_KEY`` or ``PHLO_AUDIT_HMAC_KEY``
@@ -151,34 +225,32 @@ def export_evidence(
     Exit code 0 means export succeeded. Non-zero means failures occurred.
     """
     try:
-        audit_data = (
-            _json_lines(audit_records)
-            if audit_records
-            else read_operations(operations_log(resolve_project_root()))
-        )
-        if signatures:
-            sig_data = _json_lines(signatures)
-        else:
-            sig_data = [] if without_signatures else _stored_signatures()
+        collected = _collect(audit_records, signatures, without_database)
         manifest_data = json.loads(manifest.read_text()) if manifest else _this_system()
-    except StorageUnavailableError as e:
+    except DatabaseUnreadableError as e:
         raise user_error(
-            "the signatures cannot be read, so there is no evidence pack",
-            details=[str(e), "Add --without-signatures if nobody signs anything here."],
+            "the project's database cannot be read, so there is no evidence pack",
+            details=[
+                str(e),
+                "It holds the signed audit log, the signatures and the run records. "
+                "--without-database makes a pack that lacks them, and says so.",
+            ],
             run="phlo services start",
         ) from e
     except (OSError, ValueError) as e:
         raise user_error("the evidence could not be read", details={"Reason": e}) from e
-    if not audit_data:
-        show.warning("The audit log has no records, so the pack holds none.")
+    _say_what_is_wrong(collected)
 
     try:
         pack = create_evidence_pack(
             created_by=created_by,
             compliance_domain=domain,
             description=description,
-            audit_records=audit_data,
-            signatures=sig_data,
+            audit_records=collected.audit_records,
+            signed_audit=collected.signed_audit,
+            signatures=collected.signatures,
+            runs=collected.runs,
+            contents=collected.contents(),
             manifest_data=manifest_data,
         )
 
@@ -193,6 +265,7 @@ def export_evidence(
                     "created_at": str(pack.manifest.created_at),
                     "records": pack.manifest.record_count,
                     "files": pack.manifest.file_count,
+                    "contents": collected.contents(),
                 }
             )
             return
@@ -200,7 +273,10 @@ def export_evidence(
             "Made the evidence pack",
             [
                 ("File", output),
-                ("Records", pack.manifest.record_count),
+                ("Commands", len(collected.audit_records)),
+                ("Audit log", len(collected.signed_audit)),
+                ("Signatures", len(collected.signatures)),
+                ("Runs", len(collected.runs.get("pipeline_run", []))),
                 ("Files", pack.manifest.file_count),
                 ("Pack", pack.manifest.pack_id),
                 ("Made", show.minute(pack.manifest.created_at)),
