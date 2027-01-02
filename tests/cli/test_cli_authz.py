@@ -267,7 +267,7 @@ def test_sync_names_the_copies_that_rules_have_overtaken(
         assert result.exit_code == 0
         assert said in " ".join(result.output.split())
     result = runner.invoke(authz_group, ["sync", "--path", str(tmp_path), "--json"])
-    assert said in json.loads(result.output)["copies_to_make_again"][0]
+    assert said in json.loads(result.output)["data"]["copies_to_make_again"][0]
 
 
 def test_sync_dry_run(runner, monkeypatch, tmp_path):
