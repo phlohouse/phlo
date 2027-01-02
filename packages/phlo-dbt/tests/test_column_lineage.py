@@ -14,6 +14,7 @@ from phlo.model_columns import followed
 from phlo_dbt import project_queries, transformer
 from phlo_dbt.column_lineage import extract_column_lineage
 from phlo_dbt.model_queries import project_variables, queries_in
+from phlo_dbt.plugin import DbtTransformationProvider
 from phlo_dbt.project_queries import model_queries
 
 _MACROS = {
@@ -198,6 +199,12 @@ def _project(root: Path, manifest: dict | None) -> Path:
     if manifest is not None:
         (root / "target/manifest.json").write_text(json.dumps(manifest))
     return root
+
+
+def test_a_manifest_that_cannot_be_read_is_an_error(tmp_path: Path) -> None:
+    (tmp_path / "manifest.json").write_text("{")
+    with pytest.raises(PhloConfigError, match="not a manifest that dbt wrote"):
+        DbtTransformationProvider().get_column_lineage(tmp_path / "manifest.json")
 
 
 def test_models_are_read_again_only_when_they_changed(tmp_path: Path) -> None:

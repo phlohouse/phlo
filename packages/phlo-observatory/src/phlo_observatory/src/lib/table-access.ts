@@ -105,18 +105,21 @@ export function isRestricted(
 export const restrictedReaders = (policies: ReadonlyArray<Policy>) =>
   `Some of it is hidden from ${[...new Set(policies.map(whom))].join(', and from ')}.`
 
-/** Where people read the table themselves, and no rule holds because it names roles. */
-export const placesWithout = (
-  data: Pick<TableAccess, 'enforcers' | 'policies'>,
-) =>
-  data.enforcers
-    .flatMap((enforcer) => enforcer.surfaces)
-    .filter(
-      (surface) =>
-        surface.applies_to === 'listed_users' &&
-        !surface.roles_hold &&
-        data.policies.every((policy) => policy.roles || policy.except_roles),
-    )
+/** Engines that people can also connect to themselves, where no rule holds as all name roles. */
+export const enginesWithout = ({
+  enforcers,
+  policies,
+}: Pick<TableAccess, 'enforcers' | 'policies'>) =>
+  policies.every((policy) => policy.roles || policy.except_roles)
+    ? enforcers
+        .filter((enforcer) =>
+          enforcer.surfaces.some(
+            (surface) =>
+              surface.applies_to === 'listed_users' && !surface.roles_hold,
+          ),
+        )
+        .map((enforcer) => enforcer.engine)
+    : []
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
 export function restrictedLabel(policies: ReadonlyArray<Policy>): string {

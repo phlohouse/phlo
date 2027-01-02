@@ -12,8 +12,8 @@
 - phlo-observatory: the Personal data page shows all columns with the label `personal`
 - phlo-lineage: `phlo lineage column import-dbt` no longer matches columns only by name; those
   found in the SQL have the source `dbt_sql`
-- phlo-observatory: Who can see it no longer lists every engine beside the table, and says only
-  where the rules hide nothing
+- phlo-observatory: Who can see it no longer lists every engine beside the table, and says
+  only when people can still see everything by connecting to the engine directly
 
 ### Fixed
 - phlo-dbt: follow a column that gets another name in column lineage

@@ -8053,7 +8053,7 @@
           ],
           "required": true,
           "secondary_options": [],
-          "type": "file"
+          "type": "path"
         },
         {
           "default": false,

@@ -521,7 +521,7 @@ def _require_lineage_db(connection_string: str | None) -> str:
 @column_group.command(name="import-dbt")
 @click.option(
     "--manifest",
-    type=click.Path(exists=True, dir_okay=False, path_type=Path),
+    type=click.Path(path_type=Path),
     required=True,
     help="Path to dbt manifest.json",
 )
@@ -543,12 +543,14 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
 
     Exit Codes:
         0: Success (or no mappings found - not an error)
-        1: Database not configured or file not found
+        1: Database not configured, or no manifest that can be read
     """
     enforce_surface_mutation_authorization("lineage.column.import-dbt", get_lineage_adapter)
     from phlo_lineage.lineage_sink import PhloLineageSink
     from phlo_lineage.store import resolve_lineage_db_url_with_postgres_fallback
 
+    if not manifest.is_file():
+        raise user_error(f"There is no file {manifest}.", run="phlo dbt compile")
     mappings = [
         mapping
         for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP)

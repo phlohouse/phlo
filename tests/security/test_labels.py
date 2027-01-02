@@ -383,6 +383,37 @@ def test_a_column_stays_hidden_until_its_table_is_built_again(
         project_policies(project)
 
 
+def test_models_further_on_stay_hidden_too(project: Path, models: _Models) -> None:
+    _run(project, f"{_EMAIL}; {_HIDDEN}")
+    assert project_policies(project) is not None
+    # gold.letters still reads the column that silver.contacts made before.
+    models.queries = (
+        _model("silver.contacts", "select email as mail from raw.customers", "raw.customers"),
+        _LETTERS,
+    )
+    assert "greeting" in _hidden(project, old=True)["gold.letters"]
+
+
+def test_a_model_that_can_no_longer_be_followed_keeps_what_was_hidden(
+    project: Path, models: _Models
+) -> None:
+    _run(project, f"{_EMAIL}; {_HIDDEN}")
+    assert project_policies(project) is not None
+    models.queries = (
+        ModelQuery("silver.contacts", (), "duckdb", ("raw.customers",), why="it is in Python"),
+        _LETTERS,
+    )
+    hidden = _hidden(project, old=True)
+    assert hidden["silver.contacts"] == {"contact", "email"}
+    assert "greeting" in hidden["gold.letters"]
+
+    # Someone who looked can say that it is fine.
+    _run(project, "ALTER TABLE silver.contacts ALTER COLUMN contact DROP LABEL personal")
+    hidden = _hidden(project, old=True)
+    assert hidden["silver.contacts"] == {"email"}
+    assert "greeting" not in hidden["gold.letters"]
+
+
 def test_what_a_source_had_is_forgotten_with_its_label(project: Path, server: Path) -> None:
     _run(project, f"{_EMAIL}; {_HIDDEN}")
     follow_labels_before_build(project)

@@ -172,7 +172,7 @@ describe('table access helpers', () => {
 })
 
 describe('AccessTab', () => {
-  it('shows masks, the filter, surfaces and uncovered engines', async () => {
+  it('shows masks, the filter, and no warning while the rules hold', async () => {
     const { container } = render(
       <AccessTab
         opened={null}
@@ -189,8 +189,7 @@ describe('AccessTab', () => {
     )
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
-    expect(screen.getByText(/a copy of this data in clickhouse/)).toBeTruthy()
-    expect(screen.queryByText('Own user')).toBeNull()
+    expect(screen.queryByText(/still sees everything/)).toBeNull()
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
@@ -217,8 +216,7 @@ describe('AccessTab', () => {
         }}
       />,
     )
-    expect(screen.getByText('Own user')).toBeTruthy()
-    expect(screen.queryByText('Service')).toBeNull()
+    expect(screen.getByText(/connects straight to Trino, for/)).toBeTruthy()
   })
 
   it('shows labels that hide nothing yet, and what phlo cannot follow', () => {

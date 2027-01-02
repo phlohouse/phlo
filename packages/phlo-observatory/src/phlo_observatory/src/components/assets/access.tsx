@@ -3,8 +3,8 @@ import { Link } from '@tanstack/react-router'
 import * as React from 'react'
 import {
   columnAccess,
+  enginesWithout,
   isRestricted,
-  placesWithout,
   restrictedLabel,
   restrictedReaders,
   whom,
@@ -47,23 +47,18 @@ const statusBadge: Record<
   unenforced: { label: 'The rules aren’t applied', variant: 'bad' },
 }
 
-/** What still shows all of the table, whatever the rules hide. */
+/** The engines that show all of the table to whoever connects to them directly. */
 function StillOpen({ data }: { data: TableAccess }) {
-  const open = [
-    ...placesWithout(data).map((place) => place.description),
-    ...(data.unenforced_engines.length
-      ? [
-          `Whoever reads a copy of this data in ${data.unenforced_engines.join(', ')}`,
-        ]
-      : []),
-  ]
-  if (!open.length) return null
+  const engines = enginesWithout(data).map(
+    (name) => name.charAt(0).toUpperCase() + name.slice(1),
+  )
+  if (!engines.length) return null
   return (
-    <Notice tone="warn" className="flex flex-col gap-1">
-      <span className="font-medium">Still shown in full to</span>
-      {open.map((place) => (
-        <span key={place}>{place}</span>
-      ))}
+    <Notice tone="warn">
+      This hides data in Observatory only. Anyone who connects straight to{' '}
+      {engines.join(' or ')}, for example from a dashboard, still sees
+      everything. To hide it there too, turn on{' '}
+      <Mono className="text-[12.5px]">query_auth</Mono> in phlo.yaml.
     </Notice>
   )
 }
@@ -231,7 +226,7 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
                     )}
                     {earlier ? (
                       <span className="block text-muted-foreground">
-                        Its model makes no such column now. It goes when the
+                        Left from before its model changed. It goes when the
                         table is built again.
                       </span>
                     ) : null}

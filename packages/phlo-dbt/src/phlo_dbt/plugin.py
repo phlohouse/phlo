@@ -36,6 +36,7 @@ from phlo.capabilities import (
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
 from phlo.column_origins import ModelQuery
 from phlo.description_files import PlannedFile, WordsFor
+from phlo.exceptions import PhloConfigError
 from phlo.plugins.base import (
     AssetProviderPlugin,
     PluginMetadata,
@@ -343,9 +344,13 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         from phlo_dbt.lineage_import import load_dbt_manifest
         from phlo_dbt.model_queries import project_variables
 
-        return extract_column_lineage(
-            load_dbt_manifest(manifest) or {}, project_variables(manifest.parent.parent)
-        )
+        written = load_dbt_manifest(manifest)
+        if written is None:
+            raise PhloConfigError(
+                f"{manifest} is not a manifest that dbt wrote",
+                suggestions=["Run phlo dbt compile to write one."],
+            )
+        return extract_column_lineage(written, project_variables(manifest.parent.parent))
 
     def before_models(self, project: Path, paths: list[str]) -> None:
         """Start an empty dbt project for its first model."""

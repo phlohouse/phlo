@@ -3124,7 +3124,7 @@ Examples:
 
 Exit Codes:
     0: Success (or no mappings found - not an error)
-    1: Database not configured or file not found
+    1: Database not configured, or no manifest that can be read
 ```
 
 ```console
@@ -3135,7 +3135,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--manifest` `FILE` | Path to dbt manifest.json. Required. |  |
+| `--manifest` `PATH` | Path to dbt manifest.json. Required. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo lineage column upstream`

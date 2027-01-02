@@ -153,6 +153,12 @@ class HiddenEditor:
     def _take_label(self, change: SetLabel) -> None:
         named = f"{change.column} in {change.table}"
         before = self._followed()
+        left_over = before.earlier.get(change.table.lower(), {}).get(change.column.lower(), ())
+        if change.label in left_over:
+            entry = self._labels_of(change.table)
+            _listed_under(entry, "without", change.column, change.label, there=True)
+            self.did.append(f"{named} does not have the label {change.label} anymore.")
+            return
         if change.label not in before.of(change.table, change.column):
             raise AccessRefused(f"{named} does not have the label {change.label}.")
         for entries in self._labels.values():

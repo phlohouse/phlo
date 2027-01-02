@@ -179,16 +179,15 @@ class _Follower:
         self._labels = labels
         self._models = models
         self._before = before
+        self._in_use = frozenset(label for given in labels.given.values() for label in given)
         self._found: dict[str, OfTable] = {}
         self._earlier: dict[str, dict[str, frozenset[str]]] = {}
         self._unsure: dict[str, Unsure] = {}
 
     def all(self) -> Followed:
         said = {table for table, _ in self._labels.given}
-        for table in sorted({*said, *self._models}):
+        for table in sorted({*said, *self._models, *self._before}):
             self._of(table)
-        for table, columns in self._before.items():
-            self._remember(table, columns)
         built = {
             table
             for table in {*self._found, *self._earlier}
@@ -202,17 +201,6 @@ class _Follower:
             unsure=tuple(self._unsure[table] for table in sorted(self._unsure)),
         )
 
-    def _remember(self, table: str, columns: Mapping[str, frozenset[str]]) -> None:
-        model = self._models.get(table)
-        if model is not None and model.made is None:
-            return
-        made = model.made.columns if model is not None and model.made is not None else {}
-        for column, labels in columns.items():
-            left = labels - self._labels.stopped.get((table, column), frozenset())
-            if left and column not in made and column not in self._found.get(table, {}):
-                earlier = self._earlier.setdefault(table, {})
-                earlier[column] = earlier.get(column, frozenset()) | left
-
     def _of(self, table: str) -> OfTable:
         if table in self._found:
             return self._found[table]
@@ -222,14 +210,15 @@ class _Follower:
         for (where, column), labels in self._labels.given.items():
             if where == table:
                 found[column] = dict.fromkeys(labels)
-        if (model := self._models.get(table)) is None:
-            return found
-        made_from = self._same_names(model) if model.made is None else self._inherited(model.made)
-        for column, label, origin in made_from:
-            if label not in self._labels.stopped.get((table, column), ()):
-                found.setdefault(column, {}).setdefault(label, origin)
-        if model.made is not None:
-            self._earlier[table] = self._no_longer(model, model.made)
+        model = self._models.get(table)
+        if model is not None:
+            made_from = (
+                self._same_names(model) if model.made is None else self._inherited(model.made)
+            )
+            for column, label, origin in made_from:
+                if label not in self._labels.stopped.get((table, column), ()):
+                    found.setdefault(column, {}).setdefault(label, origin)
+        self._earlier[table] = self._left_over(table, model)
         return found
 
     def _inherited(self, made: Made) -> Iterator[tuple[str, str, Origin]]:
@@ -243,11 +232,15 @@ class _Follower:
                         yield column, label, Origin(one.table, column)
 
     def _behind(self, origin: Origin) -> Iterator[tuple[str, Origin]]:
-        columns = self._of(origin.table)
-        names = list(columns) if origin.column == ALL else [origin.column]
-        for name in names:
-            for label in columns.get(name, ()):
-                yield label, Origin(origin.table, name)
+        # A model can still read a column that the one before it does not make anymore.
+        for name, labels in self._all_of(origin.table):
+            if origin.column in (ALL, name):
+                for label in labels:
+                    yield label, Origin(origin.table, name)
+
+    def _all_of(self, table: str) -> list[tuple[str, Iterable[str]]]:
+        """The labels of each column that the table can have, those left over included."""
+        return [*self._of(table).items(), *self._earlier.get(table, {}).items()]
 
     def _same_names(self, model: ModelColumns) -> Iterator[tuple[str, str, Origin]]:
         """A guess for a model that cannot be followed, which is reported too."""
@@ -267,23 +260,26 @@ class _Follower:
             for label in labels:
                 yield origin.column, label, origin
 
-    def _no_longer(self, model: ModelColumns, made: Made) -> dict[str, frozenset[str]]:
-        """Labelled columns under their old names, which the model does not make anymore.
+    def _left_over(self, table: str, model: ModelColumns | None) -> dict[str, frozenset[str]]:
+        """Labelled columns that the table can have from before, and its model does not make.
 
         The table keeps them until it is built again, and what is hidden counts at once.
+        They are those that had a label, and the old names of labelled columns it is made from.
         """
-        found: dict[str, frozenset[str]] = {}
-        for table in _once(model.reads):
-            behind: list[tuple[str, Iterable[str]]] = [
-                *self._of(table).items(),
-                *self._earlier.get(table, {}).items(),
-            ]
-            for column, labels in behind:
-                stopped = self._labels.stopped.get((model.table, column), frozenset())
-                left = frozenset(labels) - stopped
-                if left and column not in made.columns and column not in self._found[model.table]:
-                    found[column] = found.get(column, frozenset()) | left
-        return found
+        behind: list[tuple[str, Iterable[str]]] = [
+            (column, labels & self._in_use)
+            for column, labels in self._before.get(table, {}).items()
+        ]
+        for read in _once(model.reads if model is not None else ()):
+            behind += self._all_of(read)
+        made = model.made.columns if model is not None and model.made is not None else {}
+        left: dict[str, frozenset[str]] = {}
+        for column, labels in behind:
+            stopped = self._labels.stopped.get((table, column), frozenset())
+            still = frozenset(labels) - stopped
+            if still and column not in made and column not in self._found[table]:
+                left[column] = left.get(column, frozenset()) | still
+        return left
 
 
 def _once(names: Iterable[str]) -> Iterable[str]:

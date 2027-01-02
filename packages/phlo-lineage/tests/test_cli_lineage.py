@@ -188,6 +188,16 @@ def test_import_dbt_json_reports_the_count(monkeypatch, tmp_path) -> None:
     assert json.loads(result.output)["data"] == {"imported": 2}
 
 
+def test_import_dbt_without_the_file_fails(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(
+        "phlo_lineage.cli_lineage.enforce_surface_mutation_authorization", lambda *a, **k: None
+    )
+    missing = str(tmp_path / "manifest.json")
+    result = CliRunner().invoke(lineage_group, ["column", "import-dbt", "--manifest", missing])
+    assert result.exit_code == 1
+    assert "There is no file" in result.output
+
+
 def _shop_graph() -> LineageGraph:
     graph = LineageGraph()
     graph.add_edge("raw.events", "totals")
