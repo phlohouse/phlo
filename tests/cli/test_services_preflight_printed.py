@@ -713,6 +713,7 @@ def test_a_start_for_observatory_waits_for_it(
     assert prepared(SETTINGS + ON) == (f"{NAMED} picked", None)
     monkeypatch.setenv("PHLO_AUTHZ_TOKEN", "abc")
     assert prepared(SETTINGS + ON) == (f"{NAMED} picked", URLS)
+    Path(".phlo/.env").write_text("PHLO_ENVIRONMENT=production\n")
     assert prepared(SETTINGS + ON) == (f"{NAMED} picked", None)
 
 
