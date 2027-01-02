@@ -310,7 +310,8 @@ If the project's engine has no such path, the page says so. phlo does not use an
 
 - `surfaces` says where the rules apply and to whom: `readers` if phlo tells the engine who reads, `listed_users` if the engine knows its users, or else `everyone` or `nobody`. Set `roles_hold=False` where a rule that names roles hides nothing. Observatory shows this under **Who can see it**.
 - `phlo.security.reader.current_reader()` says who reads now, with their names and roles. `policies.for_reader(reader)` gives the rules that count for them. If nobody is known, all of them count.
-- If your engine reads the rules from files, add `change_while_running(before, after)`. It returns a `PolicyChange` with the new files, the services that have to restart, and `notes` for whoever makes the change.
+- If your engine reads the rules from files, add `change_while_running(before, after)`. It returns a `PolicyChange` with the new files, the services that have to restart, and `notes` for whoever makes the change. `settles` is the number of seconds that your engine needs to read the new files: phlo waits that long before it builds a table with new hidden columns.
+- Your engine never sees labels. phlo turns a rule about [a label](access-policies.md#hide-everything-with-a-label) into a rule for each table that has such a column. Such a rule can name a column that the table does not have yet, or does not have any more. Skip those columns, and do not fail.
 - If your engine's own table preview applies the rules, set `previews_apply_access_policies = True`. Otherwise Observatory does not show a preview of a protected table.
 
 ### Take changes in SQL
@@ -453,6 +454,10 @@ Say which tables an asset writes in its `metadata`, with the schema: `"phlo/rela
 | `get_model_folders(project)` | The folders that hold models. |
 | `is_working_table(table)` | Whether a build makes this table and drops it again. The list of dropped tables leaves those out. |
 | `get_model_promotion()` | How a query on the Query page becomes a model. |
+| `get_model_queries(project)` | The SQL of each model, as it would run now. phlo follows [labels](access-policies.md#what-phlo-follows) through it. Return the same tuple while nothing changed, and raise if you cannot list the models. |
+| `get_column_lineage(manifest)` | What each column is made from, for `phlo lineage column import-dbt`. |
+
+If your tool builds tables, call `phlo.application.live_policies.follow_labels_before_build()` before it builds them. Otherwise, on Trino, a new table can show data that a label should hide.
 
 Only the first is required.
 

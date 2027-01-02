@@ -9,7 +9,13 @@ export type ColumnAccess = {
   name: string
   type: string | null
   /** What is shown instead, and to whom. */
-  masks: Array<{ mask: string; to: string }>
+  masks: Array<{
+    mask: string | null
+    label: string | null
+    earlier: boolean
+    to: string
+  }>
+  labels: TableAccess['labels']
   observed: boolean
 }
 
@@ -17,22 +23,23 @@ export type ColumnAccess = {
 export function columnAccess(
   columns: ReadonlyArray<{ name: string; type: string | null }>,
   policies: ReadonlyArray<Policy>,
+  labels: TableAccess['labels'] = [],
 ): Array<ColumnAccess> {
   const masks = policies.flatMap((policy) =>
-    policy.column_masks.map(({ column, mask }) => ({
-      column,
-      mask,
-      to: whom(policy),
-    })),
+    policy.column_masks.map((one) => ({ ...one, to: whom(policy) })),
   )
   const of = (name: string) =>
     masks
       .filter(({ column }) => column.toLowerCase() === name.toLowerCase())
-      .map(({ mask, to }) => ({ mask, to }))
+      .map(({ mask, label, earlier, to }) => ({ mask, label, earlier, to }))
+  const labelsOf = (name: string) =>
+    labels.filter(({ column }) => column.toLowerCase() === name.toLowerCase())
   const seen = new Set(columns.map(({ name }) => name.toLowerCase()))
   const unknown = new Map(
     masks
-      .filter(({ column }) => !seen.has(column.toLowerCase()))
+      .filter(
+        ({ column, earlier }) => !earlier && !seen.has(column.toLowerCase()),
+      )
       .map(({ column }) => [column.toLowerCase(), column]),
   )
   return [
@@ -40,12 +47,14 @@ export function columnAccess(
       name,
       type: type === 'None' ? null : type,
       masks: of(name),
+      labels: labelsOf(name),
       observed: true,
     })),
     ...[...unknown.values()].map((name) => ({
       name,
       type: null,
       masks: of(name),
+      labels: labelsOf(name),
       observed: false,
     })),
   ]

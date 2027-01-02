@@ -15,6 +15,8 @@ ALTER TABLE sales.customers SET ROW FILTER region = 'EU' FOR ROLE analyst;
 
 After the first, only people with the role `finance` see the addresses. After the second, analysts see only the rows for the EU.
 
+To hide one kind of data in every table, such as all personal data, [use a label](#hide-everything-with-a-label) instead.
+
 | Statement | What it does |
 | --- | --- |
 | `ALTER TABLE ... ALTER COLUMN email SET MASK <sql> FOR ROLE analyst` | Shows the result of the SQL in place of the column. |
@@ -22,10 +24,87 @@ After the first, only people with the role `finance` see the addresses. After th
 | `ALTER TABLE ... ALTER COLUMN email DROP MASK` | Shows the column again, to everyone. Add `FOR ROLE analyst` to show it only to them. |
 | `ALTER TABLE ... DROP ROW FILTER` | Shows all rows again. |
 | `SHOW MASKS`, `SHOW ROW FILTERS ON sales.customers` | Lists what is hidden, and from whom. |
+| `ALTER TABLE ... ALTER COLUMN email SET LABEL personal` | Gives the column a label. `DROP LABEL personal` takes it away. |
+| `ALTER LABEL personal HIDE EXCEPT ROLE admin` | Hides every column with the label, and all that is made from them. |
+| `ALTER LABEL personal SHOW` | Takes that rule away, so everyone sees those columns again. If a rule hides them `FOR ROLE support, viewer`, then `SHOW FOR ROLE support` takes only that role out. |
+| `SHOW LABELS`, `SHOW LABELS ON sales.customers` | Lists the columns with a label, where each has it from, and from whom it is hidden. |
 | `SHOW PERSONAL DATA`, `SHOW PERSONAL DATA ON sales.customers` | Lists columns that [look like personal data](#find-personal-data), with the SQL that hides each. |
 | `ALTER TABLE ... ALTER COLUMN email SET NOT PERSONAL DATA` | Keeps phlo from suggesting that column. `DROP NOT PERSONAL DATA` takes it back. |
 
 `FOR` and `EXCEPT` take roles and people, as in `FOR ROLE analyst, viewer AND USER ben`. phlo writes the rule to a file in `access/tables/` and keeps your comments. On the Query page and in notebooks, it first tries the SQL on the table, so a wrong column name is refused.
+
+## Hide everything with a label
+
+A label says what is in a column. One rule then hides every column that has it:
+
+```sql
+ALTER TABLE raw.customers ALTER COLUMN name SET LABEL personal;
+ALTER LABEL personal HIDE EXCEPT ROLE admin;
+```
+
+Now only administrators see the values in `raw.customers.name`. The same is true for the columns that your models make from it, whatever their names are:
+
+```sql
+-- gold.mailing_list: greeting is hidden, and city is not
+select customer_id, 'Dear ' || name as greeting, city
+from raw.customers
+```
+
+You do this only once. A model that you add next month is covered before its table exists. `SHOW LABELS` shows where each label comes from:
+
+```text
+table              column    label     made_from           hidden_from
+gold.mailing_list  greeting  personal  raw.customers.name  everyone except role admin
+raw.customers      name      personal  -                   everyone except role admin
+```
+
+A label by itself hides nothing. You choose the names of labels. Use small letters, digits, `_` and `-`, as in `salary` or `health`. [Personal data](#find-personal-data) uses the label `personal`.
+
+In files, labels go under their own key:
+
+```yaml
+# access/labels.yaml
+labels:
+  - table: raw.customers
+    columns:
+      name: personal
+      notes: [personal, health]     # a column can have several
+
+access_policies:
+  - label: personal                 # in place of a table
+    except_roles: [admin]
+```
+
+### Stop a label on the way
+
+Sometimes the result of a model is no longer personal data. An example is a column with only the year from a date of birth. Tell phlo this for that column:
+
+```sql
+ALTER TABLE gold.ages ALTER COLUMN birth_year DROP LABEL personal;
+```
+
+phlo writes this under `without`. Columns that are made from that column then do not get the label either.
+
+```yaml
+labels:
+  - table: gold.ages
+    without: {birth_year: personal}
+```
+
+phlo does not decide this for you: `length(name)` keeps the label until you remove it. The only exception is `count(name)`, which never gets the label, because a count of rows says nothing about any one row.
+
+### What phlo follows
+
+phlo reads the SQL of your models, in dbt and in phlo-transform. It follows renamed columns, `*`, joins, subqueries and macros. A column that is only used in `where`, `join` or `group by`, to decide which rows there are, does not pass its label on.
+
+phlo cannot follow some models: those in Python, and those whose SQL depends on what is in the database. For these, phlo gives the label to columns with the same name, and tells you that it did this. `SHOW LABELS`, the Personal data page and the table's own page name these tables and give the reason. Check these tables yourself, and label their columns.
+
+- **Python assets**, the ones you write with phlo and not as a dbt model, are not followed at all, and phlo cannot name them. If a Python asset reads a table with labels and writes a second table, label the columns of the second table yourself.
+- **After you change a model, its table still has the old column** until you build it again. The old column stays hidden until then. But if a column keeps its name and now holds different data, build the table right away: phlo already uses the new meaning.
+- **Build with phlo.** Before a build, phlo tells Trino about new columns, and waits up to 12 seconds for Trino. If you run `dbt` yourself, run `uv run phlo services init` first.
+- **A column's own mask has priority.** If a column also has its own mask for the same people, they see the result of that mask, not an empty value.
+
+If phlo cannot read your models at all, it shows the data to nobody and builds nothing until you fix them, because it cannot tell what to hide.
 
 ## Find personal data
 
@@ -35,7 +114,7 @@ phlo suggests which columns to hide. It hides nothing by itself: you decide abou
 - **With SQL**, `SHOW PERSONAL DATA ON sales.customers` looks at one table, and `ON SCHEMA sales` lists a schema.
 - **In a terminal**, `uv run phlo authz personal-data` looks at every table. Name tables or schemas to look at fewer.
 
-For each column you then hide it, or say that it is not personal data. phlo stops suggesting it either way.
+Then, for each column, you either give it the label `personal` or say that it is not personal data. In both cases, phlo stops suggesting the column. After a label, it also stops suggesting columns that models make from it. The first time you give a column the label, phlo also offers the rule that [hides everything with the label](#hide-everything-with-a-label).
 
 phlo goes by the column's name and by up to 1,000 rows of the table. Until it has read values, it goes by names alone. Values can also overrule a name: a column `email` with codes in it is not suggested.
 
@@ -48,7 +127,7 @@ phlo goes by the column's name and by up to 1,000 rows of the table. Until it ha
 - **It can miss some.** A name of a person in a column `ref_2` looks like any other word, and personal data may be only in later rows. Names in other languages than English are mostly not recognised. An empty list does not prove that there is none.
 - **It keeps no values.** phlo stores the kind of data and how many values fit, and shows only that. The values stay between phlo and your query engine, and no language model sees them.
 - Only administrators see the suggestions. They count for tables that they may read.
-- The suggested rule shows `***` in place of text and nothing in place of a number or date, to everyone except administrators. Change the roles, or the SQL, before you run it.
+- The suggested rule hides the columns from everyone except administrators. Change the roles before you run it.
 
 What is not personal data is a list beside the rules, which you can also write yourself:
 
@@ -92,13 +171,14 @@ access_policies:
 | Key | Meaning |
 | --- | --- |
 | `table` | The table, as `schema.table`. |
+| `label` | In place of `table`: [every column with this label](#hide-everything-with-a-label). Such a rule names at least one role, and can name people too. |
 | `roles`, `users` | Whom the rule limits: people with one of these roles, and these people. |
 | `except_roles`, `except_users` | The rule limits everyone except these. Use these two or the two above, not both. |
 | `column_masks` | A column, and the SQL to show in its place. The result must have the same type as the column, and may use the table's other columns. |
 | `row_filter` | A SQL condition. A limited person sees only the rows for which it is true. |
 | `catalog` | Limits the rule to one catalogue. Leave it out to cover every copy of the table, including those on other branches. |
 
-Each rule needs `column_masks`, `row_filter` or both. If several rules limit the same person, all of them apply. One table can have up to four rules that name roles.
+Each rule about a table needs `column_masks`, `row_filter` or both. If several rules limit the same person, all of them apply. One table can have up to four rules that name roles.
 
 - **`roles` counts for everyone who has the role**, also while they [work in another one](auth-and-access.md#work-in-one-role).
 - **`except_roles` counts only while someone works in the role.** Someone who picks another role sees what that role sees.
@@ -191,7 +271,7 @@ A failed check keeps some of the values that it refused. Observatory and the API
 
 | Place | What happens |
 | --- | --- |
-| Loads, transforms and quality checks | They read the real values. A table that a model builds is a table of its own, so give it rules too. |
+| Loads, transforms and quality checks | They read the real values. A table that a model builds is a table of its own: a mask or a filter does not follow, so give it rules too, or [use a label](#hide-everything-with-a-label), which does. |
 | A view on Trino | It shows what the person who made it may see. Add `SECURITY INVOKER` to show each reader what they may see. Views on DuckDB always do that. |
 | An error that your own code raises | Whoever may see runs can read it. Leave values out of its text. |
 | `phlo duckdb query` | It reads the real values. |

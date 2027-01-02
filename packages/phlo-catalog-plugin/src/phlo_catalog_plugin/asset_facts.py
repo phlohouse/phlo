@@ -141,7 +141,8 @@ def registered_asset_facts() -> dict[str, AssetFacts]:
 def column_masks(relation: str, project_config: Mapping[str, Any] | None = None) -> dict[str, str]:
     """Column name to a short label of the ``access_policies`` mask hiding it."""
     try:
-        from phlo.security.access_policy import parse_access_policies, policy_for_table
+        from phlo.security.access_policy import is_emptied, policy_for_table
+        from phlo.security.labelled import parse_access_policies
 
         if project_config is None:
             from phlo.config.env import resolve_project_root
@@ -158,9 +159,14 @@ def column_masks(relation: str, project_config: Mapping[str, Any] | None = None)
     entry = policy_for_table(policies, schema, table)
     if entry is None:
         return {}
+    shown = {
+        column: "NULL" if is_emptied(mask) else mask
+        for column, mask in entry.column_masks.items()
+        if column not in entry.because or entry.because[column].expected
+    }
     return {
         column: (mask if len(mask) <= _MASK_LABEL_LENGTH else mask[: _MASK_LABEL_LENGTH - 1] + "…")
-        for column, mask in entry.column_masks.items()
+        for column, mask in shown.items()
     }
 
 

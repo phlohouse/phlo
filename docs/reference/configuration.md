@@ -87,6 +87,7 @@ Files in `access/tables/` need no `include`. They hold only the rules about [who
 | Encrypt traffic between services | [`tls`](#tls) | [Secure the stack](../guides/secure-the-stack.md) |
 | Make people sign in to run queries | [`query_auth`](#query_auth) | [Secure the stack](../guides/secure-the-stack.md) |
 | Hide columns, rows or tables from some people | `access_policies` | [Limit who sees what](access-policies.md) |
+| Say what is in a column, and hide it in every table | `labels` | [Hide everything with a label](access-policies.md#hide-everything-with-a-label) |
 | Keep phlo from suggesting to hide a column | `not_personal_data` | [Find personal data](access-policies.md#find-personal-data) |
 | Decide who may use the API and Observatory | [`authentication`](#authentication), [`api`](#api) | [Sign-in and permissions](auth-and-access.md) |
 | Stop long queries, or record every query | `trino` | [Trino limits and query log](trino-settings.md) |

@@ -56,6 +56,7 @@ The words that you meet in these pages, each in a sentence or two. A link leads 
 | Grain | What one row of a table is, such as "one item in an order". |
 | Idempotent | You can do it twice and the result is the same as once. See [Retries without duplicates](retries-without-duplicates.md). |
 | Incremental load | A load that copies only what is new or changed. See [Full and incremental loads](full-and-incremental-loads.md). |
+| Label | A word that says what is in a column, such as `personal`. One rule can hide every column that has it. See [Hide everything with a label](../reference/access-policies.md#hide-everything-with-a-label). |
 | Late data | Data that arrives after the day it belongs to was loaded. See [Late data](late-data.md). |
 | Lineage | The map of which table is made from which. See [Lineage](lineage.md). |
 | Merge | Writing rows so that a row with a known key replaces the old one. Also: bringing a branch back to the real tables. |

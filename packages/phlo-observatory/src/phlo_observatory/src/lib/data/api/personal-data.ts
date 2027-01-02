@@ -14,16 +14,35 @@ const columnSchema = z.object({
   confidence: z.enum(['likely', 'maybe']),
   why: z.string(),
   looked: z.boolean(),
-  /** What to show instead, or null when no rule can name the column. */
-  mask: z.string().nullable(),
+  /** Whether a rule can name the column. */
+  nameable: z.boolean(),
 })
 
 const personalDataSchema = z.object({
   env: z.string(),
   columns: z.array(columnSchema),
   not_personal: z.array(z.object({ table: z.string(), column: z.string() })),
-  /** Columns that a rule hides from someone. */
-  hidden: z.array(z.object({ table: z.string(), column: z.string() })),
+  /** Columns that are known to be personal or that a rule hides from someone. */
+  known: z.array(
+    z.object({
+      table: z.string(),
+      column: z.string(),
+      personal: z.boolean(),
+      /** The column that it is made from, or null when someone said it is personal. */
+      made_from: z.string().nullable(),
+      hidden: z.boolean(),
+    }),
+  ),
+  /** From whom a rule hides all personal data, or null while no rule does. */
+  hidden_from: z.string().nullable(),
+  /** Tables that are made from personal data in a way that phlo cannot follow. */
+  not_followed: z.array(
+    z.object({
+      table: z.string(),
+      why: z.string(),
+      reads: z.array(z.string()),
+    }),
+  ),
   tables: z.number().int().nonnegative(),
   tables_read: z.number().int().nonnegative(),
   unread: z.array(z.string()),
@@ -38,6 +57,7 @@ const personalDataSchema = z.object({
 })
 export type PersonalData = z.infer<typeof personalDataSchema>
 export type PersonalColumn = PersonalData['columns'][number]
+export type KnownColumn = PersonalData['known'][number]
 
 type Env = z.infer<typeof inEnv>['env']
 

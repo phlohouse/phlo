@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 from phlo.capabilities import TableNameTaken
 from phlo.exceptions import PhloConfigError
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 
 from phlo_api import dropped_tables, sql_access
 from phlo_api.api import v1_assets, v1_dropped_tables

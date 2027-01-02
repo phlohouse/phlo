@@ -2,6 +2,7 @@
 nodes and the show-lineage output."""
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from click.testing import CliRunner
@@ -158,24 +159,26 @@ def test_import_dbt_json_reports_the_count(monkeypatch, tmp_path) -> None:
     manifest = tmp_path / "manifest.json"
     manifest.write_text("{}")
 
-    class Store:
-        def __init__(self, _connection_string: str) -> None:
-            pass
-
-        def record_column_lineage(self, mappings):
-            return len(mappings)
+    class Provider:
+        def get_column_lineage(self, given):
+            assert given == manifest
+            return [{"source_column": "email"}, {"source_column": "phone"}]
 
     monkeypatch.setattr(
-        "phlo_lineage.cli_lineage.enforce_surface_mutation_authorization", lambda *a, **k: None
+        "phlo_lineage.cli_lineage.entry_points",
+        lambda group: [SimpleNamespace(load=lambda: Provider)],
     )
     monkeypatch.setattr(
-        "phlo_lineage.dbt_column_lineage.extract_column_lineage", lambda _data: [object(), object()]
+        "phlo_lineage.cli_lineage.enforce_surface_mutation_authorization", lambda *a, **k: None
     )
     monkeypatch.setattr(
         "phlo_lineage.store.resolve_lineage_db_url_with_postgres_fallback",
         lambda: "postgresql://lineage",
     )
-    monkeypatch.setattr("phlo_lineage.store.LineageStore", Store)
+    monkeypatch.setattr(
+        "phlo_lineage.lineage_sink.PhloLineageSink.record_column_lineage",
+        lambda _self, mappings: len(mappings),
+    )
 
     result = CliRunner().invoke(
         lineage_group, ["column", "import-dbt", "--manifest", str(manifest), "--json"]

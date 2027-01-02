@@ -19,7 +19,7 @@ const role = (name, groups, policies) => ({
   includes: [],
   policies,
 })
-const suspect = (table, column, type, called, why, mask, more) => ({
+const suspect = (table, column, type, called, why, more) => ({
   table,
   column,
   type,
@@ -28,7 +28,7 @@ const suspect = (table, column, type, called, why, mask, more) => ({
   confidence: 'likely',
   why,
   looked: false,
-  mask,
+  nameable: true,
   ...more,
 })
 
@@ -42,7 +42,6 @@ function personalAnswers() {
       'varchar',
       'email addresses',
       'Its name says so.',
-      "'***'",
     ),
     suspect(
       'raw.customers',
@@ -50,7 +49,6 @@ function personalAnswers() {
       'date',
       'dates of birth',
       'Its name says so.',
-      'CAST(NULL AS date)',
     ),
     suspect(
       'raw.customers',
@@ -58,7 +56,6 @@ function personalAnswers() {
       'varchar',
       'addresses',
       'Its name says so.',
-      "'***'",
       { confidence: 'maybe' },
     ),
     suspect(
@@ -67,7 +64,6 @@ function personalAnswers() {
       'varchar',
       'names of people',
       'Its name says so.',
-      "'***'",
     ),
   ]
   const byValue = suspect(
@@ -76,26 +72,30 @@ function personalAnswers() {
     'varchar',
     'phone numbers',
     '412 of 420 different values look like phone numbers.',
-    "'***'",
     { looked: true },
   )
   const cleared = [{ table: 'raw.shops', column: 'phone' }]
   const same = (left, right) =>
     left.table === right.table && left.column === right.column
-  let hidden = []
+  const known = []
+  let hiddenFrom = null
   return {
     see: (url) => {
       const table = url.searchParams.get('table')
       const about = (one) => !table || one.table === table
       const open = [...byName, ...(looks ? [byValue] : [])].filter(
-        (one) => ![...hidden, ...cleared].some((other) => same(one, other)),
+        (one) => ![...known, ...cleared].some((other) => same(one, other)),
       )
       const tables = table ? 1 : 7
       return {
         env: url.searchParams.get('env'),
         columns: open.filter(about),
         not_personal: cleared.filter(about),
-        hidden: hidden.filter(about),
+        known: known
+          .map((one) => ({ ...one, hidden: hiddenFrom !== null }))
+          .filter(about),
+        hidden_from: hiddenFrom,
+        not_followed: [],
         tables,
         tables_read: looks || table ? tables : 0,
         unread: [],
@@ -111,10 +111,23 @@ function personalAnswers() {
     },
     look: () => void looks++,
     change: (sql) => {
-      const [, table, column, does] =
-        /^ALTER TABLE (\S+) ALTER COLUMN (\S+) (.*);$/s.exec(sql) ?? []
-      if (does?.startsWith('SET MASK')) hidden = [...hidden, { table, column }]
-      if (does === 'SET NOT PERSONAL DATA') cleared.push({ table, column })
+      for (const [, table, column, does] of sql.matchAll(
+        /^ALTER TABLE (\S+) ALTER COLUMN (\S+) (.*);$/gm,
+      )) {
+        if (does === 'SET LABEL personal')
+          known.push(
+            { table, column, personal: true, made_from: null },
+            {
+              table: 'gold.customer_contacts',
+              column: `contact_${column}`,
+              personal: true,
+              made_from: `${table}.${column}`,
+            },
+          )
+        if (does === 'SET NOT PERSONAL DATA') cleared.push({ table, column })
+      }
+      const roles = /^ALTER LABEL personal HIDE EXCEPT ROLE (.*);$/m.exec(sql)
+      if (roles) hiddenFrom = `everyone except role ${roles[1]}`
     },
   }
 }

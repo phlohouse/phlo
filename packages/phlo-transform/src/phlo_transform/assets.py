@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from phlo.ai_functions.in_models import ModelTexts, engine_reader
+from phlo.application.live_policies import follow_labels_before_build
 from phlo.capabilities import (
     AssetCheckSpec,
     AssetSpec,
@@ -691,6 +692,7 @@ def _run_buildable(
     copy = private_copy(runtime)
     if copy is not None:
         workspace = isolated_workspace(workspace, copy, models.values(), settings)
+    follow_labels_before_build()
     args = ["run"]
     for model in models.values():
         args.extend(["--select", model.name])

@@ -540,7 +540,19 @@ class TableAccessEnforcer(WireModel):
 
 class TableAccessMask(WireModel):
     column: str
-    mask: str
+    # SQL for what is shown instead. Null when that is nothing at all.
+    mask: str | None
+    # The label that hides the column, if one does.
+    label: str | None = None
+    # Whether the models make no such column now. The table has it until it is built again.
+    earlier: bool = False
+
+
+class TableAccessLabel(WireModel):
+    column: str
+    label: str
+    # The column that it has the label from, as schema.table.column.
+    made_from: str | None
 
 
 class TableAccessPolicy(WireModel):
@@ -568,6 +580,9 @@ class TableAccess(WireModel):
     unenforced_engines: list[str]
     allow_listed_readers: list[str] = Field(default_factory=list)
     allow_listed_denied: list[str] = Field(default_factory=list)
+    labels: list[TableAccessLabel] = Field(default_factory=list)
+    # What is in the way of following labels into this table.
+    not_followed: str | None = None
 
 
 class SnapshotRollback(WireModel):

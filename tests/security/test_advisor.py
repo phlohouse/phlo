@@ -525,7 +525,7 @@ def test_access_policies_check_info_when_off_ok_when_enforced(
     _project(tmp_path, services={"postgres": ["127.0.0.1:1:5432"]})
     check = _by_id(advisor.run_advisor(tmp_path))["data.access_policies"]
     assert check.state is AdvisorState.INFO
-    assert "access_policies" in (check.fix or "")
+    assert "phlo authz personal-data" in (check.fix or "")
 
     policy = {"table": "s.t", "users": ["a"], "row_filter": "x = 1"}
     _project(

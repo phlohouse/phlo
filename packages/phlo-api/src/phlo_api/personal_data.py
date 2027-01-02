@@ -29,10 +29,12 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.resolver import resolve_read_only_query
+from phlo.column_origins import Origin
 from phlo.config.project import get_environment_targets
 from phlo.logging import get_logger
 from phlo.rbac.show import Answer
 from phlo.rbac.statements import Tables
+from phlo.security.labels import PERSONAL, Unsure
 from phlo.security.personal_data import Finding
 from phlo.security.policies_now import settings_now
 from phlo.security.reader import reading_as
@@ -68,14 +70,31 @@ _going: dict[str, Going] = {}
 
 
 @dataclass(frozen=True)
+class Known:
+    """A column that someone decided about, or that is made from one."""
+
+    table: str
+    column: str
+    # Whether it has the label ``personal``, and the column that it has that from.
+    personal: bool
+    made_from: Origin | None
+    # Whether a rule hides it from someone.
+    hidden: bool
+
+
+@dataclass(frozen=True)
 class Found:
     """What to decide about, and how far phlo has looked."""
 
     suggestions: list[Suggestion]
     # Cleared columns that the tables still have, as table and column.
     cleared: list[tuple[str, str]]
-    # Columns that a rule hides from someone, the same way.
-    hidden: list[tuple[str, str]]
+    # Columns that are known to be personal or that a rule hides from someone.
+    known: list[Known]
+    # From whom a rule hides personal data by its label, in words.
+    hidden_from: str | None
+    # Tables that are made from personal data in a way that phlo cannot follow.
+    not_followed: list[Unsure]
     # Tables that values were read of, out of those that were asked about.
     read: int
     tables: int
@@ -188,11 +207,10 @@ async def found(access: DataAccess, table: str | None = None) -> Found:
             for column in columns
             if column.lower() in decided.cleared(name)
         ],
-        hidden=[
-            (name, column)
-            for name, columns in sorted(held.items())
-            for column in columns
-            if column.lower() in decided.hidden(name)
+        known=_known(held, decided),
+        hidden_from=decided.hidden_from,
+        not_followed=[
+            one for one in decided.labels.unsure if one.table in held and PERSONAL in one.labels
         ],
         read=sum(1 for name in held if name in kept and not kept[name].get("unread")),
         tables=len(held),
@@ -200,6 +218,25 @@ async def found(access: DataAccess, table: str | None = None) -> Found:
         looked_at=record["looked_at"],
         going=_going.get(access.env),
     )
+
+
+def _known(held: Mapping[str, Columns], decided: Decided) -> list[Known]:
+    known = []
+    for name, columns in sorted(held.items()):
+        hidden = decided.hidden(name)
+        for column in columns:
+            labels = decided.labels.of(name, column)
+            if PERSONAL in labels or column.lower() in hidden:
+                known.append(
+                    Known(
+                        name,
+                        column,
+                        personal=PERSONAL in labels,
+                        made_from=labels.get(PERSONAL),
+                        hidden=column.lower() in hidden,
+                    )
+                )
+    return known
 
 
 # -- looking -----------------------------------------------------------------------------------

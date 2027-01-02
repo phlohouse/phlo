@@ -232,7 +232,9 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
               {row.name}
               {!row.observed ? (
                 <span className="block font-sans text-xs text-warn-ink">
-                  Not a column of this table
+                  {row.labels.some(({ made_from: from }) => from)
+                    ? 'Not in the table until it is built again'
+                    : 'Not a column of this table'}
                 </span>
               ) : null}
             </>
@@ -245,6 +247,16 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
           className: 'text-muted-foreground',
           cell: (row) => row.type ?? 'Unknown',
         },
+        ...(rows.some(({ labels }) => labels.length)
+          ? [
+              {
+                key: 'label',
+                head: 'Label',
+                wrap: true,
+                cell: (row: ColumnAccess) => <Labels of={row.labels} />,
+              },
+            ]
+          : []),
         {
           key: 'hidden',
           head: 'Hidden from',
@@ -252,11 +264,27 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
           cell: (row) =>
             row.masks.length ? (
               <span className="flex flex-col gap-1">
-                {row.masks.map(({ mask, to }) => (
+                {row.masks.map(({ mask, earlier, to }) => (
                   <span key={`${to}:${mask}`}>
                     {to}
-                    <span className="text-muted-foreground">, shown as </span>
-                    <Mono className="text-[12.5px]">{mask}</Mono>
+                    {mask === null ? (
+                      <span className="text-muted-foreground">
+                        , shown as nothing
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-muted-foreground">
+                          , shown as{' '}
+                        </span>
+                        <Mono className="text-[12.5px]">{mask}</Mono>
+                      </>
+                    )}
+                    {earlier ? (
+                      <span className="block text-muted-foreground">
+                        Its model makes no such column now. It goes when the
+                        table is built again.
+                      </span>
+                    ) : null}
                   </span>
                 ))}
               </span>
@@ -266,6 +294,24 @@ function ColumnTable({ rows }: { rows: Array<ColumnAccess> }) {
         },
       ]}
     />
+  )
+}
+
+/** What a column is, and the column that it is made from when that says so. */
+function Labels({ of }: { of: ColumnAccess['labels'] }) {
+  return of.length ? (
+    <span className="flex flex-col gap-1">
+      {of.map(({ label, made_from: from }) => (
+        <span key={label}>
+          {label}
+          {from ? (
+            <span className="text-muted-foreground">, made from {from}</span>
+          ) : null}
+        </span>
+      ))}
+    </span>
+  ) : (
+    <span className="text-muted-foreground">None</span>
   )
 }
 
@@ -419,6 +465,7 @@ export function AccessTab({
   children?: React.ReactNode
 }) {
   const hides = data?.status === 'protected'
+  const tells = hides || Boolean(data?.labels.length)
   return (
     <div className="flex flex-col @4xl:flex-row">
       <section
@@ -428,11 +475,16 @@ export function AccessTab({
           <>
             <AccessSummary data={data} />
             {children}
+            {data.not_followed ? (
+              <Notice tone="warn">{data.not_followed}</Notice>
+            ) : null}
+            {tells ? (
+              <ColumnTable
+                rows={columnAccess(asset.columns, data.policies, data.labels)}
+              />
+            ) : null}
             {hides ? (
               <>
-                <ColumnTable
-                  rows={columnAccess(asset.columns, data.policies)}
-                />
                 <RowFilters policies={data.policies} />
                 {data.enforcers.length ? <UserCheck data={data} /> : null}
               </>

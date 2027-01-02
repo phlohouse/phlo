@@ -8,7 +8,6 @@ Modules:
     graph: LineageGraph implementation for asset dependency analysis.
     store: PostgreSQL-backed persistence for row and column lineage.
     settings: Configuration management for lineage features.
-    dbt_column_lineage: dbt manifest extraction for column-level lineage.
     lineage_sink: Capability provider for the lineage system.
     hooks_plugin: Event-driven lineage graph updates.
     cli_lineage: CLI commands for lineage visualization and analysis.

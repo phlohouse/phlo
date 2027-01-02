@@ -193,7 +193,17 @@ const accessPolicySchema = z.object({
   except_users: z.array(z.string()).nullable(),
   roles: z.array(z.string()).nullable(),
   except_roles: z.array(z.string()).nullable(),
-  column_masks: z.array(z.object({ column: z.string(), mask: z.string() })),
+  column_masks: z.array(
+    z.object({
+      column: z.string(),
+      /** What is shown instead, or null for nothing. */
+      mask: z.string().nullable(),
+      /** The label that hides it, if one does. */
+      label: z.string().nullable(),
+      /** Whether only the table can still have it, and its model not anymore. */
+      earlier: z.boolean(),
+    }),
+  ),
   row_filter: z.string().nullable(),
 })
 const tableAccessSchema = z.object({
@@ -227,6 +237,16 @@ const tableAccessSchema = z.object({
   unenforced_engines: z.array(z.string()),
   allow_listed_readers: z.array(z.string()).default([]),
   allow_listed_denied: z.array(z.string()).default([]),
+  labels: z.array(
+    z.object({
+      column: z.string(),
+      label: z.string(),
+      /** The column that it has the label from, as schema.table.column. */
+      made_from: z.string().nullable(),
+    }),
+  ),
+  /** What is in the way of following labels into this table. */
+  not_followed: z.string().nullable(),
 })
 export type TableAccess = z.infer<typeof tableAccessSchema>
 const usageSchema = z.object({

@@ -130,7 +130,7 @@ def require_rejected_table_protection(table_name: str, project_config: Mapping[s
     Raises: PhloConfigError when someone is restricted on the table and would
     read its refused rows unmasked.
     """
-    from phlo.security.access_policy import parse_access_policies
+    from phlo.security.labelled import parse_access_policies
 
     policies = parse_access_policies(project_config)
     if policies is None:

@@ -70,7 +70,8 @@ class ExportContext:
         Reading a table with your own query instead skips the policies.
         """
         from phlo.config.project import load_project_config
-        from phlo.security.access_policy import AccessPolicies, parse_access_policies
+        from phlo.security.access_policy import AccessPolicies
+        from phlo.security.labelled import parse_access_policies
 
         policies = parse_access_policies(load_project_config()) or AccessPolicies()
         return policies.select_for_everyone(table, columns)

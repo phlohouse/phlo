@@ -10,9 +10,10 @@ import { Notice, Said } from '@/components/ui/notice'
 import { DataTable } from '@/components/ui/table'
 import { canChange, roleName, standing } from '@/lib/access'
 import {
-  hideColumnsSql,
   maybePersonalSql,
+  notLabelledSql,
   notPersonalSql,
+  personalSql,
   showColumnSql,
 } from '@/lib/access-sql'
 import { getAdminIdentity } from '@/lib/data/api/admin'
@@ -21,35 +22,39 @@ import { useRead } from '@/lib/use-read'
 import { counted, listed } from '@/lib/words'
 import type { AdminAccess } from '@/lib/data/api/admin'
 import type { Common } from '@/components/access/access-dialog'
-import type { PersonalColumn, PersonalData } from '@/lib/data/api/personal-data'
+import type {
+  KnownColumn,
+  PersonalColumn,
+  PersonalData,
+} from '@/lib/data/api/personal-data'
 import type { Env } from '@/lib/data/types'
 
 type Catalog = AdminAccess['roleCatalog']
 
+type Column = { table: string; column: string }
+
 export type PersonalAsk =
-  | { what: 'hide'; columns: Array<PersonalColumn> }
-  | { what: 'show'; table: string; column: string }
+  | {
+      what: 'hide'
+      columns: Array<Column>
+      /** From whom all personal data is hidden, or null while nothing is. */
+      hiddenFrom: string | null
+    }
+  | { what: 'rule' }
+  | { what: 'show'; column: KnownColumn }
   | { what: 'clear' | 'suggest'; table: string; columns: Array<string> }
 
 export function PersonalDialog({
   ask,
   ...common
 }: Common & { ask: PersonalAsk }) {
-  if (ask.what === 'hide') return <Hide columns={ask.columns} {...common} />
-  if (ask.what === 'show')
+  if (ask.what === 'hide')
     return (
-      <SqlDialog
-        title={`Show ${ask.column} again`}
-        action="Show it"
-        doing="Showing it"
-        sql={showColumnSql(ask.table, ask.column)}
-        {...common}
-      >
-        <p className="m-0">
-          Everyone who may read {ask.table} then sees {ask.column} as it is.
-        </p>
-      </SqlDialog>
+      <Hide columns={ask.columns} hiddenFrom={ask.hiddenFrom} {...common} />
     )
+  if (ask.what === 'rule')
+    return <Hide columns={[]} hiddenFrom={null} {...common} />
+  if (ask.what === 'show') return <Show {...ask.column} {...common} />
   const { table, columns } = ask
   const it = columns.length === 1 ? 'it' : 'them'
   return ask.what === 'clear' ? (
@@ -81,53 +86,104 @@ export function PersonalDialog({
   )
 }
 
-function Hide({
-  columns,
+function Show({
+  table,
+  column,
+  personal,
+  made_from: from,
   ...common
-}: Common & { columns: Array<PersonalColumn> }) {
-  const [roles, setRoles] = React.useState<Array<string>>(['admin'])
-  const hidden = columns.flatMap(({ table, column, mask }) =>
-    mask === null ? [] : [{ table, column, mask }],
-  )
-  const empty = hidden.some(({ mask }) => mask.startsWith('CAST(NULL'))
+}: Common & KnownColumn) {
   return (
     <SqlDialog
-      title={`Hide ${counted(hidden.length, 'column')} of ${hidden[0]?.table}`}
-      action={hidden.length === 1 ? 'Hide it' : 'Hide them'}
-      doing="Hiding"
-      sql={hideColumnsSql(hidden, roles)}
+      title={
+        personal ? `Say that ${column} is not personal` : `Show ${column} again`
+      }
+      action={personal ? 'It is not personal' : 'Show it'}
+      doing="Saving"
+      sql={
+        personal ? notLabelledSql(table, column) : showColumnSql(table, column)
+      }
       {...common}
     >
       <p className="m-0">
-        Everyone else sees {empty ? '*** or nothing' : '***'} in{' '}
-        {listed(hidden.map(({ column }) => column))}. The data itself stays as
-        it is, and you can show {hidden.length === 1 ? 'it' : 'them'} again.
+        Everyone who may read {table} then sees {column} as it is.
+        {personal
+          ? ' So does everyone who reads a column made from it, unless that is made from other personal data too.'
+          : ''}
       </p>
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="p-0 pb-1.5 text-[13.5px] font-medium">
-          Who still sees {hidden.length === 1 ? 'it' : 'them'}
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          {common.catalog.items.map(({ name }) => (
-            <CheckLine
-              key={name}
-              checked={roles.includes(name)}
-              onCheckedChange={(checked) =>
-                setRoles(
-                  checked === true
-                    ? [...roles, name]
-                    : roles.filter((one) => one !== name),
-                )
-              }
-            >
-              {roleName(name)}
-            </CheckLine>
-          ))}
-        </div>
-        {roles.length ? null : (
-          <Said tone="bad">Choose at least one role.</Said>
-        )}
-      </fieldset>
+      {personal && from ? (
+        <p className="m-0">It is made from {from}, which stays personal.</p>
+      ) : null}
+    </SqlDialog>
+  )
+}
+
+/** Says that columns are personal. The first time, it also asks who still sees such data. */
+function Hide({
+  columns,
+  hiddenFrom,
+  ...common
+}: Common & { columns: Array<Column>; hiddenFrom: string | null }) {
+  const [roles, setRoles] = React.useState<Array<string>>(['admin'])
+  const one = columns.length === 1
+  return (
+    <SqlDialog
+      title={
+        columns.length
+          ? `Hide ${counted(columns.length, 'column')} of ${columns[0]?.table}`
+          : 'Hide all personal data'
+      }
+      action={one ? 'Hide it' : 'Hide them'}
+      doing="Hiding"
+      sql={
+        hiddenFrom === null && !roles.length
+          ? ''
+          : personalSql(columns, hiddenFrom === null ? roles : null)
+      }
+      {...common}
+    >
+      <p className="m-0">
+        {columns.length
+          ? `${listed(columns.map(({ column }) => column))} ${one ? 'gets' : 'get'} the label personal.`
+          : 'This is for every column with the label personal.'}{' '}
+        {hiddenFrom === null
+          ? 'Everyone else sees nothing'
+          : `It is hidden from ${hiddenFrom}. They see nothing`}{' '}
+        in {one ? 'it' : 'them'}, and nothing in the columns that models make
+        from {one ? 'it' : 'them'}, also under another name. The data itself
+        stays as it is.
+      </p>
+      {hiddenFrom === null ? (
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="p-0 pb-1.5 text-[13.5px] font-medium">
+            Who sees personal data
+          </legend>
+          <div className="grid grid-cols-2 gap-2">
+            {common.catalog.items.map(({ name }) => (
+              <CheckLine
+                key={name}
+                checked={roles.includes(name)}
+                onCheckedChange={(checked) =>
+                  setRoles(
+                    checked === true
+                      ? [...roles, name]
+                      : roles.filter((role) => role !== name),
+                  )
+                }
+              >
+                {roleName(name)}
+              </CheckLine>
+            ))}
+          </div>
+          {roles.length ? (
+            <span className="text-[13px] text-text-2">
+              This counts for all personal data from now on.
+            </span>
+          ) : (
+            <Said tone="bad">Choose at least one role.</Said>
+          )}
+        </fieldset>
+      ) : null}
     </SqlDialog>
   )
 }
@@ -136,6 +192,7 @@ function Hide({
 export function PersonalColumns({
   table,
   columns,
+  hiddenFrom,
   can,
   canHide,
   frameless,
@@ -143,6 +200,7 @@ export function PersonalColumns({
 }: {
   table: string
   columns: Array<PersonalColumn>
+  hiddenFrom: string | null
   can: boolean
   canHide: boolean
   frameless?: boolean
@@ -151,9 +209,9 @@ export function PersonalColumns({
   // What phlo is less sure of, or cannot hide, waits for someone to tick it.
   const [ticks, setTicks] = React.useState<Record<string, boolean>>({})
   const ticked = (one: PersonalColumn) =>
-    ticks[one.column] ?? (one.confidence === 'likely' && one.mask !== null)
+    ticks[one.column] ?? (one.confidence === 'likely' && one.nameable)
   const chosen = columns.filter(ticked)
-  const hides = chosen.filter(({ mask }) => mask !== null)
+  const hides = chosen.filter(({ nameable }) => nameable)
   return (
     <DataTable
       label={`Columns of ${table} that look like personal data`}
@@ -206,8 +264,8 @@ export function PersonalColumns({
           head: 'Why',
           wrap: true,
           phone: 'line',
-          cell: ({ why, mask }) =>
-            mask === null ? `${why} A rule cannot name this column.` : why,
+          cell: ({ why, nameable }) =>
+            nameable ? why : `${why} A rule cannot name this column.`,
         },
       ]}
       footer={
@@ -215,7 +273,7 @@ export function PersonalColumns({
           <Button
             size="sm"
             disabled={!can || !canHide || !hides.length}
-            onClick={() => onAsk({ what: 'hide', columns: hides })}
+            onClick={() => onAsk({ what: 'hide', columns: hides, hiddenFrom })}
           >
             Hide {hides.length ? counted(hides.length, 'column') : 'columns'}
           </Button>
@@ -295,6 +353,7 @@ export function PersonalDataOf({ env, table }: { env: Env; table: string }) {
       <PersonalColumns
         table={table}
         columns={found.columns}
+        hiddenFrom={found.hidden_from}
         can={canChange(catalog.changes)}
         canHide={found.can_hide}
         onAsk={setAsk}

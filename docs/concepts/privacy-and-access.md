@@ -71,6 +71,15 @@ access_policies:
     row_filter: "country = 'GB'"
 ```
 
+Or mark the personal columns once, and let one rule hide that data everywhere:
+
+```sql
+ALTER TABLE raw.customers ALTER COLUMN name SET LABEL personal;
+ALTER LABEL personal HIDE EXCEPT ROLE admin;
+```
+
+The label follows the column into every table that your models make from it, even if the column gets a different name there. See [Hide everything with a label](../reference/access-policies.md#hide-everything-with-a-label).
+
 phlo can also [suggest which columns to hide](../reference/access-policies.md#find-personal-data). It goes by their names and some of their values, and you decide.
 
 The rules apply to people and their roles, so people have to sign in. See [Limit who sees which data](../guides/secure-the-stack.md#limit-who-sees-which-data).

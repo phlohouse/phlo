@@ -39,7 +39,11 @@ import { useRefresh } from '@/lib/use-refresh'
 import { are, counted, errorWords, listed } from '@/lib/words'
 import type { PersonalAsk } from '@/components/access/personal-data'
 import type { AdminAccess } from '@/lib/data/api/admin'
-import type { PersonalColumn, PersonalData } from '@/lib/data/api/personal-data'
+import type {
+  KnownColumn,
+  PersonalColumn,
+  PersonalData,
+} from '@/lib/data/api/personal-data'
 
 export const Route = createFileRoute('/_app/personal-data')({
   validateSearch: z.object({
@@ -63,7 +67,7 @@ type Table = {
   table: string
   columns: Array<PersonalColumn>
   cleared: Array<string>
-  hidden: Array<string>
+  known: Array<KnownColumn>
 }
 
 function byTable(found: PersonalData): Array<Table> {
@@ -73,7 +77,7 @@ function byTable(found: PersonalData): Array<Table> {
       table,
       columns: [],
       cleared: [],
-      hidden: [],
+      known: [],
     }
     tables.set(table, known)
     return known
@@ -81,21 +85,27 @@ function byTable(found: PersonalData): Array<Table> {
   for (const column of found.columns) of(column.table).columns.push(column)
   for (const { table, column } of found.not_personal)
     of(table).cleared.push(column)
-  for (const { table, column } of found.hidden) of(table).hidden.push(column)
+  for (const column of found.known) of(column.table).known.push(column)
   return [...tables.values()]
 }
 
-const decisions = ({ cleared, hidden }: Table) =>
-  [
-    hidden.length
-      ? `${listed(hidden)} ${are(hidden.length, 'is', 'are')} hidden`
-      : '',
-    cleared.length
-      ? `${listed(cleared)} ${are(cleared.length, 'is', 'are')} not personal data`
-      : '',
-  ]
-    .filter(Boolean)
+const decisions = ({ cleared, known }: Table) => {
+  const names = (hidden: boolean) =>
+    known.filter((one) => one.hidden === hidden).map(({ column }) => column)
+  return (
+    [
+      [names(true), 'hidden'],
+      [names(false), 'personal and hidden from nobody'],
+      [cleared, 'not personal data'],
+    ] as const
+  )
+    .flatMap(([columns, words]) =>
+      columns.length
+        ? [`${listed(columns)} ${are(columns.length, 'is', 'are')} ${words}`]
+        : [],
+    )
     .join(', ')
+}
 
 function PersonalDataPage() {
   const { found, access, now } = Route.useLoaderData()
@@ -160,6 +170,28 @@ function Found(shown: Shown) {
         </Notice>
       ) : null}
       <CannotDecide found={found} catalog={catalog} />
+      {found.can_hide &&
+      found.hidden_from === null &&
+      found.known.some(({ personal }) => personal) ? (
+        <Notice
+          tone="warn"
+          strip
+          className="flex flex-wrap items-center gap-x-4 gap-y-2"
+        >
+          <span>
+            No rule hides personal data yet, so everyone who may read a table
+            sees it.
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!canChange(catalog.changes)}
+            onClick={() => setAsk({ what: 'rule' })}
+          >
+            Hide personal data
+          </Button>
+        </Notice>
+      ) : null}
       <Tables {...shown} onAsk={setAsk} />
       {ask ? (
         <PersonalDialog
@@ -175,7 +207,7 @@ function Found(shown: Shown) {
 
 /** How much phlo has looked at, so that a short list is not taken for a clean one. */
 function HowFar({ found, now }: { found: PersonalData; now: string }) {
-  const { look, tables, tables_read: read, unread } = found
+  const { look, tables, tables_read: read, unread, not_followed: lost } = found
   return (
     <ListPad className="flex flex-col gap-1.5 border-b border-line text-[13px] text-text-2">
       <p className="m-0" role="status">
@@ -193,6 +225,24 @@ function HowFar({ found, now }: { found: PersonalData; now: string }) {
           <Lines label="Tables that could not be read">
             {unread.map((table) => (
               <Line key={table}>{table}</Line>
+            ))}
+          </Lines>
+        </Fold>
+      ) : null}
+      {lost.length ? (
+        <Fold
+          title={`phlo cannot follow personal data into ${counted(lost.length, 'table')}`}
+        >
+          <p className="m-0 pb-1.5">
+            There it goes by the names of the columns only. Look at these tables
+            yourself.
+          </p>
+          <Lines label="Tables that phlo cannot follow personal data into">
+            {lost.map(({ table, why, reads }) => (
+              <Line key={table}>
+                <span className="font-medium">{table}</span> reads{' '}
+                {listed(reads)}, and {why}.
+              </Line>
             ))}
           </Lines>
         </Fold>
@@ -269,6 +319,7 @@ function Tables({
             row={picking.row}
             can={canChange(catalog.changes)}
             canHide={found.can_hide}
+            hiddenFrom={found.hidden_from}
             previous={picking.previous}
             next={picking.next}
             onBack={back}
@@ -292,18 +343,20 @@ function TablePane({
   row,
   can,
   canHide,
+  hiddenFrom,
   onAsk,
   ...steps
 }: {
   row: Table
   can: boolean
   canHide: boolean
+  hiddenFrom: string | null
   onAsk: (ask: PersonalAsk) => void
   previous?: () => void
   next?: () => void
   onBack: () => void
 }) {
-  const { table, columns, cleared, hidden } = row
+  const { table, columns, cleared, known } = row
   return (
     <>
       <PickHeader
@@ -323,23 +376,45 @@ function TablePane({
             columns={columns}
             can={can}
             canHide={canHide}
+            hiddenFrom={hiddenFrom}
             frameless
             onAsk={onAsk}
           />
         </Block>
       ) : null}
-      {hidden.length ? (
-        <Block title="Hidden">
-          <Columns
-            label={`Columns of ${table} that are hidden`}
-            columns={hidden}
-            can={can}
-            does={{
-              words: 'Show it again',
-              names: (column) => `Show ${column} again`,
-            }}
-            onDo={(column) => onAsk({ what: 'show', table, column })}
-          />
+      {known.length ? (
+        <Block title={hiddenFrom ? 'Hidden' : 'Personal or hidden'}>
+          <Lines label={`Columns of ${table} that are personal or hidden`}>
+            {known.map((one) => (
+              <Line
+                key={one.column}
+                aside={
+                  <Button
+                    variant="link"
+                    disabled={!can}
+                    aria-label={
+                      one.personal
+                        ? `Say that ${one.column} is not personal`
+                        : `Show ${one.column} again`
+                    }
+                    onClick={() => onAsk({ what: 'show', column: one })}
+                  >
+                    {one.personal ? 'It is not personal' : 'Show it again'}
+                  </Button>
+                }
+              >
+                <span className="font-mono text-[12.5px]">{one.column}</span>
+                {one.personal ? (
+                  <span className="text-text-3">
+                    {' '}
+                    personal
+                    {one.made_from ? `, made from ${one.made_from}` : ''}
+                    {one.hidden ? '' : ', hidden from nobody'}
+                  </span>
+                ) : null}
+              </Line>
+            ))}
+          </Lines>
         </Block>
       ) : null}
       {cleared.length ? (

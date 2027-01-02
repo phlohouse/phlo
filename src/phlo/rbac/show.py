@@ -11,7 +11,13 @@ from phlo.rbac.files import ACTIONS, table_rules
 from phlo.rbac.hidden import whom
 from phlo.rbac.models import BUILT_IN_ROLES, CanonicalRBAC, PolicyRule
 from phlo.rbac.statements import Privilege, Show, StatementInvalid, Tables
-from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, policies_for_table
+from phlo.security.access_policy import (
+    AccessPolicies,
+    TableAccessPolicy,
+    is_emptied,
+    policies_for_table,
+)
+from phlo.security.labels import Followed
 
 _PRIVILEGES: tuple[Privilege, ...] = ("select", "write")
 _GRANTS = ("privilege", "on", "role", "rule")
@@ -151,11 +157,45 @@ def show_hidden(policies: AccessPolicies | None, tables: Tables | None) -> Answe
         (one.table, hides, shows, whom(one.model_dump(exclude_none=True)))
         for one in sorted(found, key=lambda one: one.table)
         for hides, shows in [
-            *one.column_masks.items(),
+            *(
+                (column, _shown_instead(one, column))
+                for column in one.column_masks
+                if column not in one.because or one.because[column].expected
+            ),
             *([("rows", f"where {one.row_filter}")] if one.row_filter else []),
         ]
     ]
     return Answer.of(("table", "hides", "shows", "from"), rows)
+
+
+def _shown_instead(entry: TableAccessPolicy, column: str) -> str:
+    mask = entry.column_masks[column]
+    because = entry.because.get(column)
+    shown = "nothing" if is_emptied(mask) else mask
+    return f"{shown}, as it has the label {because.label}" if because else shown
+
+
+def show_labels(
+    followed: Followed, policies: AccessPolicies | None, tables: Tables | None
+) -> Answer:
+    """Every column with a label, what it was made from, and from whom it is hidden."""
+    rules: dict[str, list[str]] = {}
+    for rule in policies.labels if policies is not None else ():
+        rules.setdefault(rule.label, []).append(whom(rule.model_dump(exclude_none=True)))
+    rows = [
+        (
+            table,
+            column,
+            label,
+            f"{origin.table}.{origin.column}" if origin else None,
+            " and ".join(rules.get(label, ["nobody"])),
+        )
+        for table, columns in followed.tables.items()
+        if tables is None or fnmatch.fnmatch(table, tables.pattern.lower())
+        for column, labels in columns.items()
+        for label, origin in labels.items()
+    ]
+    return Answer.of(("table", "column", "label", "made_from", "hidden_from"), rows)
 
 
 def _privileges(rule: PolicyRule) -> list[str]:

@@ -253,7 +253,7 @@ GRANT ROLE finance TO USER "carla@example.com";
 | `SHOW GRANTS` | Says what you may do. |
 | `SHOW GRANTS TO ROLE finance`, `TO USER carla`, `OF ROLE finance`, `ON SCHEMA gold` | Says what a role or person may do, who has a role, and which roles can use a schema. |
 
-To hide a column or some rows from a role, see [Limit who sees what](access-policies.md#hide-something-with-sql).
+To hide a column or some rows from a role, see [Limit who sees what](access-policies.md#hide-something-with-sql). To hide every column with personal data, [use a label](access-policies.md#hide-everything-with-a-label).
 
 `REVOKE ... FROM` takes back what `GRANT ... TO` gave. Put a name between double quotes when it has other characters than letters, digits, `_` and `-`.
 

@@ -41,11 +41,12 @@ from phlo.identity.bridge import (
 )
 from phlo.rbac.files import AccessPlan, AccessRefused, may_give_access
 from phlo.rbac.models import CanonicalRBAC
-from phlo.rbac.show import Answer, answer, show_hidden, show_roles
+from phlo.rbac.show import Answer, answer, show_hidden, show_labels, show_roles
 from phlo.rbac.statements import (
     AccessChange,
     Mask,
     RowFilter,
+    SetLabel,
     SettingsStatement,
     Show,
     Statement,
@@ -57,7 +58,7 @@ from phlo.rbac.statements import (
 )
 from phlo.security import is_regulated
 from phlo.security.mode import audit_enabled, needs_second_factor
-from phlo.security.policies_now import project_policies, settings_now
+from phlo.security.policies_now import project_labels, project_policies, settings_now
 
 from phlo_api.api.authentication import authenticate_request
 from phlo_api.api.authorization import get_authorization_backend, role_bridge
@@ -109,7 +110,7 @@ class AccessWork:
     session: AuthenticatedSession | None = None
     notes: list[str] = field(default_factory=list)
     # What is to be hidden, to try before anyone relies on it.
-    hides: list[Mask | RowFilter] = field(default_factory=list)
+    hides: list[Mask | RowFilter | SetLabel] = field(default_factory=list)
     # Where to look for personal data, which only the running statement can answer.
     looks: Show | None = None
     access: DataAccess | None = None
@@ -227,7 +228,7 @@ def plan_access_sql(
         )
     work.session = _who_is_there(request)[1]
     work.plan = _planned(changes)
-    work.hides = [one for one in changes if isinstance(one, Mask | RowFilter)]
+    work.hides = [one for one in changes if isinstance(one, Mask | RowFilter | SetLabel)]
     _keep_the_door_open(work, actor)
     if standing == "possible" and work.plan.newly_listed:
         work.notes.append(
@@ -279,9 +280,11 @@ def _shown(show: Show, actor: AuthPrincipal, access: DataAccess) -> Answer:
     if not isinstance(rbac, CanonicalRBAC):
         raise StatementInvalid(_WHY_NOT["not_kept"])
     if access.may_see_access():
-        if show.what == "masks":
+        if show.what in ("masks", "labels"):
             try:
                 policies = project_policies()
+                if show.what == "labels":
+                    return show_labels(project_labels(), policies, show.tables)
             except ValueError as exc:
                 raise StatementInvalid(f"access_policies are invalid: {exc}") from exc
             return show_hidden(policies, show.tables)
@@ -305,7 +308,7 @@ def _shown(show: Show, actor: AuthPrincipal, access: DataAccess) -> Answer:
 async def try_hiding(work: AccessWork | None, engine: ReadOnlyQueryEngine, scope: str) -> None:
     """Have the engine read what will be shown instead, and refuse what it cannot.
 
-    A mask for a column with a typing error in its name would hide nothing.
+    A mask or label for a column with a typing error in its name would hide nothing.
     """
     for sql in filter(None, map(_what_is_shown, work.hides if work is not None else ())):
         try:
@@ -325,7 +328,11 @@ async def try_hiding(work: AccessWork | None, engine: ReadOnlyQueryEngine, scope
             ) from exc
 
 
-def _what_is_shown(change: Mask | RowFilter) -> str | None:
+def _what_is_shown(change: Mask | RowFilter | SetLabel) -> str | None:
+    if isinstance(change, SetLabel):
+        if not change.so:
+            return None
+        return f'SELECT "{change.column}" AS as_it_is FROM {change.table} LIMIT 1'
     if isinstance(change, RowFilter):
         only = change.only
         return f"SELECT 1 AS a_row FROM {change.table} WHERE ({only}) LIMIT 1" if only else None

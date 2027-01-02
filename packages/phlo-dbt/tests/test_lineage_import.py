@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 from phlo_dbt.lineage_import import (
     collect_asset_lineage,
-    extract_column_lineage,
     import_manifest_lineage,
 )
 
@@ -135,44 +134,6 @@ def test_import_manifest_lineage_skips_when_no_sink(monkeypatch, tmp_path) -> No
     )
 
     assert import_manifest_lineage(manifest_path) == {"asset_edges": 0, "column_mappings": 0}
-
-
-def test_extract_column_lineage_uses_same_name_heuristic() -> None:
-    manifest = {
-        "nodes": {
-            "model.demo.dim_pokemon": {
-                "resource_type": "model",
-                "schema": "gold",
-                "name": "dim_pokemon",
-                "depends_on": {"nodes": ["model.demo.stg_pokemon"]},
-                "columns": {"id": {}, "name": {}, "generation": {}},
-            },
-            "model.demo.stg_pokemon": {
-                "resource_type": "model",
-                "schema": "silver",
-                "name": "stg_pokemon",
-                "depends_on": {"nodes": []},
-                "columns": {"id": {}, "name": {}, "type": {}},
-            },
-        }
-    }
-
-    assert extract_column_lineage(manifest) == [
-        {
-            "source_asset": "silver.stg_pokemon",
-            "source_column": "id",
-            "target_asset": "gold.dim_pokemon",
-            "target_column": "id",
-            "source_type": "dbt_heuristic",
-        },
-        {
-            "source_asset": "silver.stg_pokemon",
-            "source_column": "name",
-            "target_asset": "gold.dim_pokemon",
-            "target_column": "name",
-            "source_type": "dbt_heuristic",
-        },
-    ]
 
 
 def test_collect_asset_relations_names_models_and_sources_by_their_tables() -> None:

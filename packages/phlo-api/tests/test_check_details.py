@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.security.reader import Reader
 
 from phlo_api import check_details, sql_access

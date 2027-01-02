@@ -40,11 +40,13 @@ from phlo.rbac.statements import (
     DropRole,
     DropUser,
     HiddenChange,
+    HideLabel,
     Mask,
     NotPersonal,
     Privilege,
     RoleGrant,
     RowFilter,
+    SetLabel,
     TableGrant,
     Tables,
 )
@@ -103,6 +105,8 @@ def plan_access(root: Path, changes: Sequence[AccessChange]) -> AccessPlan:
         if load_yaml(change.after) != updated[change.path]:
             raise AccessRefused(f"{change.path} is written in a way that phlo cannot change.")
     hidden = editor.hidden.files() if editor.hidden is not None else []
+    if editor.hidden is not None:
+        editor.notes += editor.hidden.still_open()
     return AccessPlan(
         editor.did,
         [*files, *hidden],
@@ -199,7 +203,7 @@ class _Editor:
                 self._assign(change)
             case TableGrant():
                 self._grant_tables(change)
-            case Mask() | RowFilter() | NotPersonal():
+            case Mask() | RowFilter() | NotPersonal() | SetLabel() | HideLabel():
                 self._hide(change)
 
     # -- roles ---------------------------------------------------------------------------------
@@ -228,9 +232,9 @@ class _Editor:
                 raise AccessRefused(_no_role(name))
             self.did.append(f"There was no role {name}.")
             return
-        if named := self._hidden().tables_about_role(name):
+        if named := self._hidden().hidden_from_role(name):
             raise AccessRefused(
-                f"Rules that hide a part of {_listed(named)} name the role {name}. "
+                f"Rules that hide {_listed(named)} name the role {name}. "
                 "SHOW MASKS lists them; change those first."
             )
         del self._section(self.roles, "roles")[name]
@@ -332,7 +336,7 @@ class _Editor:
     # -- tables --------------------------------------------------------------------------------
 
     def _hide(self, change: HiddenChange) -> None:
-        if not isinstance(change, NotPersonal):
+        if not isinstance(change, NotPersonal | SetLabel):
             self._check_who(change)
         hidden = self._hidden()
         hidden.make(change)
@@ -340,10 +344,13 @@ class _Editor:
         self.notes += hidden.notes
         hidden.did, hidden.notes = [], []
 
-    def _check_who(self, change: Mask | RowFilter) -> None:
+    def _check_who(self, change: Mask | RowFilter | HideLabel) -> None:
         who = change.who
-        hiding = change.instead if isinstance(change, Mask) else change.only
-        if who is not None and hiding is not None:
+        if isinstance(change, HideLabel):
+            hides = change.so
+        else:
+            hides = (change.instead if isinstance(change, Mask) else change.only) is not None
+        if who is not None and hides:
             self._need_roles(who.roles)
             unknown = [
                 one for one in who.users if not any(one in people for people in self._everyone())

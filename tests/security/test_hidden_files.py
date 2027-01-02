@@ -21,7 +21,8 @@ from phlo.rbac.statements import (
     is_own_sql,
     read_statements,
 )
-from phlo.security.access_policy import AccessPolicies, PolicyChange, parse_access_policies
+from phlo.security.access_policy import AccessPolicies, PolicyChange
+from phlo.security.labelled import parse_access_policies
 
 _ROLES = """\
 version: 1

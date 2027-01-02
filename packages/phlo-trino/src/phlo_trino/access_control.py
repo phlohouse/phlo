@@ -32,8 +32,8 @@ from phlo.security.access_policy import (
     TableAccessPolicy,
     combined,
     is_restricted,
-    parse_access_policies,
 )
+from phlo.security.labelled import parse_access_policies
 from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
@@ -81,6 +81,7 @@ def check_trino_sql(policies: AccessPolicies) -> None:
 
 
 # The preview server looks for new rules every 5 seconds, and Trino reads its file every 10.
+SETTLES_SECONDS = 12.0
 _SOON = "It counts within 15 seconds, when Trino has read it."
 _OPEN = (
     "Programs that connect to Trino themselves still see everything: it does not know who they "
@@ -120,6 +121,7 @@ class TrinoAccessPolicyEnforcer:
             if begins and any(not entry.by_role for entry in new.values())
             else (),
             notes=notes,
+            settles=SETTLES_SECONDS,
         )
 
 

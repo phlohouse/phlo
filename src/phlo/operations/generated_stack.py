@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Literal
 
@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from phlo.installed_packages import installed_phlo_packages
 from phlo.operations.api_runtime import ApiRuntimeDirectory
+from phlo.write_at_once import write_at_once
 
 BASELINE = "upgrade-baseline.json"
 # Provider commands that rewrite a generated file record the rewrite here, so a
@@ -172,3 +173,23 @@ def plan_generated_stack(
         restart_order=restart_order,
         migrations=migrations,
     )
+
+
+def record_generated(phlo_dir: Path, generated: Iterable[str]) -> None:
+    """Record regenerated files in the upgrade baseline, as services init does.
+
+    Without this, a file that `services add` or `services remove` rewrote looks
+    hand-edited to a later `phlo upgrade plan`, which then refuses to upgrade.
+    """
+    path = phlo_dir / BASELINE
+    if not path.is_file():
+        return
+    root = phlo_dir.parent
+    names = [name if name.startswith(".phlo/") else f".phlo/{name}" for name in generated]
+    if (phlo_dir / "overrides" / "compose.host.yaml").is_file():
+        names.append(".phlo/overrides/compose.host.yaml")
+    recorded = json.loads(path.read_text(encoding="utf-8"))
+    files = recorded.setdefault("files", {})
+    files.update({name: file_digest(root, name) for name in names})
+    recorded["files"] = dict(sorted(files.items()))
+    write_at_once(path, json.dumps(recorded, indent=2) + "\n")

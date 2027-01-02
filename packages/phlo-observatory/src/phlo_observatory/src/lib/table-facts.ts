@@ -212,12 +212,26 @@ export const isBookkeeping = (column: { name: string }) =>
   column.name.startsWith('_')
 
 export type HiddenColumns = {
-  masks: Map<string, string>
+  masks: Map<string, string | null>
   rows: boolean
 }
 
-/** What is hidden from whoever looks at a table in Observatory now. */
-export function hiddenHere(access: TableAccess | null): HiddenColumns | null {
+/** The masks for columns of a table. A rule can name one that it has no more, or not yet. */
+export function masksOf(
+  policy: TableAccess['policies'][number],
+  columns: ReadonlyArray<{ name: string }>,
+) {
+  const there = new Set(columns.map(({ name }) => name.toLowerCase()))
+  return policy.column_masks.filter(
+    ({ column }) => !there.size || there.has(column.toLowerCase()),
+  )
+}
+
+/** What is hidden from whoever looks at a table with these columns in Observatory now. */
+export function hiddenHere(
+  access: TableAccess | null,
+  columns: ReadonlyArray<{ name: string }>,
+): HiddenColumns | null {
   const policy = access?.hidden_from_you
   if (!policy || access.status !== 'protected') return null
   const here = access.enforcers
@@ -226,16 +240,14 @@ export function hiddenHere(access: TableAccess | null): HiddenColumns | null {
     .some(
       (surface) => surface.in_observatory && surface.applies_to !== 'nobody',
     )
-  if (!here || (!policy.column_masks.length && !policy.row_filter)) return null
-  return {
-    masks: new Map(
-      policy.column_masks.map(({ column, mask }) => [
-        column.toLowerCase(),
-        mask,
-      ]),
-    ),
-    rows: policy.row_filter !== null,
-  }
+  const masks = new Map(
+    masksOf(policy, columns).map(({ column, mask }) => [
+      column.toLowerCase(),
+      mask,
+    ]),
+  )
+  const rows = policy.row_filter !== null
+  return here && (masks.size || rows) ? { masks, rows } : null
 }
 
 /** "2 columns are hidden from you. Every row is still there." */

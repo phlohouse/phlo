@@ -337,9 +337,8 @@ def _check_access_policies(ctx: AdvisorContext) -> AdvisorCheck:
             AdvisorState.INFO,
             "No column masks or row filters configured: every user reads every column and "
             "row of every table, including personal data.",
-            f"Add {KEY} (per table: users, column_masks, row_filter) to phlo.yaml with a "
-            f"query engine that declares the {CAPABILITY} capability, then run "
-            "phlo services init.",
+            "Run phlo authz personal-data to see which columns look like personal data and how to "
+            f"hide them. It takes a query engine that declares the {CAPABILITY} capability.",
         )
     unlisted = unlisted_query_readers(ctx.project, configured)
     if unlisted:

@@ -26,10 +26,12 @@ from phlo.security.access_policy import (
     PolicyChange,
     TableAccessPolicy,
     combined,
-    parse_access_policies,
+    is_emptied,
     policies_for_table,
     with_tables,
 )
+from phlo.security.labelled import followed_labels, parse_access_policies
+from phlo.security.labels import Followed, parse_labels
 from phlo.security.reader import current_reader
 
 QUERY_ENGINE = "query_engine"
@@ -127,6 +129,7 @@ def change_while_running(before: Mapping[str, Any], after: Mapping[str, Any]) ->
         files={name: text for change in changes for name, text in change.files.items()},
         restart=sorted({name for change in changes for name in change.restart}),
         notes=[note for change in changes for note in change.notes],
+        settles=max((change.settles for change in changes), default=0.0),
     )
 
 
@@ -155,7 +158,22 @@ class AccessEnforcerView(BaseModel):
 
 class ColumnMaskView(BaseModel):
     column: str
-    mask: str
+    mask: str | None = Field(description="SQL for what is shown instead; None for nothing at all.")
+    label: str | None = Field(default=None, description="The label that hides it, if one does.")
+    earlier: bool = Field(
+        default=False,
+        description="Whether the models make no such column now. The table can still have it.",
+    )
+
+
+class ColumnLabelView(BaseModel):
+    """A label that a column has, such as ``personal``."""
+
+    column: str
+    label: str
+    made_from: str | None = Field(
+        description="The column that it has the label from, as schema.table.column."
+    )
 
 
 class TablePolicyView(BaseModel):
@@ -202,6 +220,10 @@ class TableAccessView(BaseModel):
         default_factory=list,
         description="Users limited to allow-listed tables who cannot read this table.",
     )
+    labels: list[ColumnLabelView] = Field(default_factory=list)
+    not_followed: str | None = Field(
+        default=None, description="What is in the way of following labels into this table."
+    )
 
 
 def _surfaces(spec: Any) -> list[AccessSurfaceView]:
@@ -243,6 +265,23 @@ def describe_table_access(
         spec.name for spec in registry.list(QUERY_ENGINE) if spec.name not in enforcing
     )
 
+    try:
+        followed = followed_labels(parse_labels(project_config))
+    except ValueError:
+        # The rules are read with the labels, and say below what is wrong.
+        followed = Followed({})
+    name = f"{schema}.{table}".lower()
+    labels = [
+        ColumnLabelView(
+            column=column,
+            label=label,
+            made_from=f"{origin.table}.{origin.column}" if origin else None,
+        )
+        for column, found in followed.tables.get(name, {}).items()
+        for label, origin in found.items()
+    ]
+    unsure = next((one.said for one in followed.unsure if one.table == name), None)
+
     def view(
         status: TableAccessStatus,
         message: str | None = None,
@@ -264,6 +303,8 @@ def describe_table_access(
             unenforced_engines=unenforced,
             allow_listed_readers=readers,
             allow_listed_denied=[user for user in listed if user not in readers],
+            labels=labels,
+            not_followed=unsure,
         )
 
     try:
@@ -290,7 +331,13 @@ def _policy_view(entry: TableAccessPolicy) -> TablePolicyView:
         roles=entry.roles,
         except_roles=entry.except_roles,
         column_masks=[
-            ColumnMaskView(column=column, mask=mask) for column, mask in entry.column_masks.items()
+            ColumnMaskView(
+                column=column,
+                mask=None if is_emptied(mask) else mask,
+                label=because.label if (because := entry.because.get(column)) else None,
+                earlier=because is not None and not because.expected,
+            )
+            for column, mask in entry.column_masks.items()
         ],
         row_filter=entry.row_filter,
     )

@@ -19,7 +19,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryRejected,
 )
 from phlo.capabilities.sql_write import SqlChangeResult
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.table_checks import TableCheck, not_empty, table_checks_metadata
 
 from phlo_api import checks_after_change, data_changes, query_history, sql_access

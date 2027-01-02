@@ -1,8 +1,6 @@
 """Tests for column-level lineage.
 
-Covers the frozen ColumnLineage dataclass, dbt manifest column extraction
-(same-name columns map lineage; no columns or no overlap yield nothing), and
-the store's column-lineage persistence and queries driven through a scripted
+Covers the frozen ColumnLineage dataclass and the store's column-lineage persistence and queries driven through a scripted
 fake psycopg2 driver that records exact bound parameters and replays queued
 fetch results.
 """
@@ -16,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 
 from phlo_lineage import store as store_module
-from phlo_lineage.dbt_column_lineage import extract_column_lineage
 from phlo_lineage.store import ColumnLineage, LineageStore
 
 LINEAGE_DSN = "postgresql://lineage-fake/test"
@@ -63,146 +60,6 @@ class TestColumnLineageDataclass:
             metadata={"confidence": 0.9},
         )
         assert cl.metadata == {"confidence": 0.9}
-
-
-# -------------------------------------------------------------------
-# dbt manifest extraction
-# -------------------------------------------------------------------
-
-
-def _make_manifest(nodes: dict) -> dict:
-    return {"nodes": nodes}
-
-
-def _make_model_node(
-    *,
-    schema: str,
-    name: str,
-    columns: list[str],
-    depends_on_nodes: list[str] | None = None,
-    alias: str | None = None,
-) -> dict:
-    node: dict = {
-        "resource_type": "model",
-        "schema": schema,
-        "name": name,
-        "columns": {col: {"name": col} for col in columns},
-        "depends_on": {"nodes": depends_on_nodes or []},
-    }
-    if alias:
-        node["alias"] = alias
-    return node
-
-
-class TestExtractColumnLineageSameName:
-    """Two models sharing column names should produce mappings."""
-
-    def test_same_name_intersection(self):
-        manifest = _make_manifest(
-            {
-                "model.pkg.src_events": _make_model_node(
-                    schema="bronze",
-                    name="src_events",
-                    columns=["user_id", "event_type", "created_at"],
-                ),
-                "model.pkg.stg_events": _make_model_node(
-                    schema="silver",
-                    name="stg_events",
-                    columns=["user_id", "event_type", "processed_at"],
-                    depends_on_nodes=["model.pkg.src_events"],
-                ),
-            }
-        )
-        mappings = extract_column_lineage(manifest)
-
-        assert len(mappings) == 2
-        pairs = {(m.source_column, m.target_column) for m in mappings}
-        assert ("user_id", "user_id") in pairs
-        assert ("event_type", "event_type") in pairs
-
-        for m in mappings:
-            assert m.source_asset == "bronze.src_events"
-            assert m.target_asset == "silver.stg_events"
-            assert m.source_type == "dbt_heuristic"
-
-    def test_uses_alias_when_present(self):
-        manifest = _make_manifest(
-            {
-                "model.pkg.upstream": _make_model_node(
-                    schema="raw",
-                    name="upstream",
-                    columns=["id"],
-                    alias="raw_upstream",
-                ),
-                "model.pkg.downstream": _make_model_node(
-                    schema="staging",
-                    name="downstream",
-                    columns=["id"],
-                    depends_on_nodes=["model.pkg.upstream"],
-                ),
-            }
-        )
-        mappings = extract_column_lineage(manifest)
-        assert len(mappings) == 1
-        assert mappings[0].source_asset == "raw.raw_upstream"
-
-
-def test_a_column_comes_from_the_table_behind_an_ephemeral_model():
-    step = _make_model_node(
-        schema="silver", name="step", columns=["id"], depends_on_nodes=["model.pkg.src"]
-    )
-    step["config"] = {"materialized": "ephemeral"}
-    manifest = _make_manifest(
-        {
-            "model.pkg.src": _make_model_node(schema="bronze", name="src", columns=["id"]),
-            "model.pkg.step": step,
-            "model.pkg.out": _make_model_node(
-                schema="gold", name="out", columns=["id"], depends_on_nodes=["model.pkg.step"]
-            ),
-        }
-    )
-
-    mappings = extract_column_lineage(manifest)
-
-    assert [(m.source_asset, m.target_asset) for m in mappings] == [("bronze.src", "gold.out")]
-
-
-class TestExtractColumnLineageNoColumns:
-    """Model with no columns defined yields empty."""
-
-    def test_empty_columns(self):
-        manifest = _make_manifest(
-            {
-                "model.pkg.src": _make_model_node(schema="bronze", name="src", columns=["col_a"]),
-                "model.pkg.stg": _make_model_node(
-                    schema="silver",
-                    name="stg",
-                    columns=[],
-                    depends_on_nodes=["model.pkg.src"],
-                ),
-            }
-        )
-        assert extract_column_lineage(manifest) == []
-
-
-class TestExtractColumnLineageNoOverlap:
-    """No shared column names yields empty."""
-
-    def test_no_overlap(self):
-        manifest = _make_manifest(
-            {
-                "model.pkg.src": _make_model_node(
-                    schema="bronze", name="src", columns=["alpha", "beta"]
-                ),
-                "model.pkg.stg": _make_model_node(
-                    schema="silver",
-                    name="stg",
-                    columns=["gamma", "delta"],
-                    depends_on_nodes=["model.pkg.src"],
-                ),
-            }
-        )
-        assert extract_column_lineage(manifest) == []
 
 
 # -------------------------------------------------------------------

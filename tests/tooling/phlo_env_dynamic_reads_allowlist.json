@@ -1,4 +1,5 @@
 {
+  "packages/phlo-dbt/src/phlo_dbt/model_queries.py": ["name"],
   "src/phlo/application/observability.py": [
     "key"
   ],

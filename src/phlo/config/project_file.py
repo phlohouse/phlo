@@ -31,13 +31,15 @@ PROJECT_FILE = "phlo.yaml"
 FORMAT_KEY = "format_version"
 # Who may read which tables, usually one file per table.
 ACCESS_TABLES = "access/tables"
+# From whom the columns with a label are hidden.
+ACCESS_LABELS = "access/labels.yaml"
 # Each file can add rules of its own to these.
-JOINED_LISTS = ("access_policies", "not_personal_data")
+JOINED_LISTS = ("access_policies", "labels", "not_personal_data")
 _FORMAT = SplitFormat(
     main=PROJECT_FILE,
     suffixes=(".yaml", ".yml"),
     parse=load_yaml_once,
-    always=(f"{ACCESS_TABLES}/**/*.yaml", f"{ACCESS_TABLES}/**/*.yml"),
+    always=(ACCESS_LABELS, f"{ACCESS_TABLES}/**/*.yaml", f"{ACCESS_TABLES}/**/*.yml"),
     joined=JOINED_LISTS,
 )
 

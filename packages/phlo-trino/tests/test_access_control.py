@@ -11,7 +11,7 @@ import yaml
 from phlo.capabilities.sql_write import engine_user
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDiscovery
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.security.reader import Reader
 
 from phlo_trino.access_control import (
@@ -150,7 +150,7 @@ def test_preview_hides_from_everyone_it_does_not_know_and_merges_ahead() -> None
         ),
         ([{"table": "s.t", "users": ["a"]}], "column_masks and/or row_filter"),
         ([{"table": "s.t", "users": ["a b"], "row_filter": "x = 1"}], "access_policies.0.users"),
-        ([{"table": "s.t", "users": ["a"], "column_masks": {"e mail": "'*'"}}], "column_masks"),
+        ([{"table": "s.t", "users": ["a"], "column_masks": {"e\nmail": "'*'"}}], "column_masks"),
         (
             [{"table": "s.t", "users": ["a"], "column_masks": {"email": "'*"}}],
             "access_policies.0.column_masks.email",
@@ -569,3 +569,26 @@ def test_two_masks_for_one_column_are_refused() -> None:
     masks = {"Email": "'***'", "email": "NULL"}
     with pytest.raises(ValueError, match="two masks"):
         _table_rules({"table": "sales.customers", "users": ["ana"], "column_masks": masks})
+
+
+def test_a_label_becomes_a_rule_for_each_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo.security import labelled
+    from phlo.security.labels import Followed
+
+    found = {"gold.letters": {"greeting": {"personal": None}}}
+    monkeypatch.setattr(labelled, "followed_labels", lambda *_args: Followed(found))
+    config = _block({"label": "personal", "except_roles": ["admin"]})
+
+    rules = preview_table_rules(config)
+    assert rules[-1]["table"] == "letters"
+    assert rules[-1]["columns"] == [
+        {"name": "greeting", "mask": 'CASE WHEN FALSE THEN "greeting" END'}
+    ]
+    enforcer = TrinoAccessPolicyEnforcer()
+    change = enforcer.change_while_running(config, config)
+    # Whoever writes the files waits until both servers have read them.
+    assert change.settles > 10
+
+    # The main server goes by these rules from its start, also while no table has the label.
+    found.clear()
+    assert generate_service_files(config)[ACCESS_CONTROL_PROPERTIES] is not None

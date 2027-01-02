@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any
 
 from phlo.capabilities import (
     EvidenceProfileContributionSpec,
@@ -33,6 +34,7 @@ from phlo.capabilities import (
     PipelineWizardField,
 )
 from phlo.capabilities.specs import AssetCheckSpec, AssetSpec
+from phlo.column_origins import ModelQuery
 from phlo.description_files import PlannedFile, WordsFor
 from phlo.plugins.base import (
     AssetProviderPlugin,
@@ -327,6 +329,23 @@ class DbtTransformationProvider(TransformationProviderPlugin):
         if folders or chosen or find_dbt_projects(project):
             return folders
         return [project / DBT_ROOT / "models"]
+
+    def get_model_queries(self, project: Path) -> tuple[ModelQuery, ...]:
+        """Return the SQL of the models in every dbt project that is in use."""
+        from phlo_dbt.project_queries import model_queries
+        from phlo_dbt.settings import get_settings
+
+        return model_queries(get_settings(project).dbt_project_paths)
+
+    def get_column_lineage(self, manifest: Path) -> list[dict[str, Any]]:
+        """Return what each column is made from, by dbt's ``manifest.json``."""
+        from phlo_dbt.column_lineage import extract_column_lineage
+        from phlo_dbt.lineage_import import load_dbt_manifest
+        from phlo_dbt.model_queries import project_variables
+
+        return extract_column_lineage(
+            load_dbt_manifest(manifest) or {}, project_variables(manifest.parent.parent)
+        )
 
     def before_models(self, project: Path, paths: list[str]) -> None:
         """Start an empty dbt project for its first model."""

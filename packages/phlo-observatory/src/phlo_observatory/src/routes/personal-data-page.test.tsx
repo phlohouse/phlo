@@ -55,7 +55,7 @@ const column = (
   confidence: 'likely',
   why: 'Its name says so.',
   looked: true,
-  mask: "'***'",
+  nameable: true,
   ...more,
 })
 
@@ -63,11 +63,13 @@ const found: PersonalData = {
   env: 'dev',
   columns: [
     column('email'),
-    column('born', { called: 'dates of birth', mask: 'CAST(NULL AS date)' }),
+    column('born', { called: 'dates of birth' }),
     column('city', { called: 'addresses', confidence: 'maybe' }),
   ],
   not_personal: [{ table: 'raw.shops', column: 'phone' }],
-  hidden: [],
+  known: [],
+  hidden_from: null,
+  not_followed: [],
   tables: 7,
   tables_read: 0,
   unread: [],
@@ -146,11 +148,73 @@ describe('Personal data', () => {
     expect(changeAccess).toHaveBeenCalledWith({
       data: {
         sql:
-          "ALTER TABLE raw.customers ALTER COLUMN email SET MASK '***' EXCEPT ROLE admin, support;\n" +
-          'ALTER TABLE raw.customers ALTER COLUMN born SET MASK CAST(NULL AS date) EXCEPT ROLE admin, support;',
+          'ALTER TABLE raw.customers ALTER COLUMN email SET LABEL personal;\n' +
+          'ALTER TABLE raw.customers ALTER COLUMN born SET LABEL personal;\n' +
+          'ALTER LABEL personal HIDE EXCEPT ROLE admin, support;',
         reason: '',
       },
     })
+  })
+
+  it('only labels a column once a rule hides personal data', async () => {
+    state.found = { ...found, hidden_from: 'everyone except role admin' }
+    page()
+    await userEvent.click(screen.getByRole('checkbox', { name: 'born' }))
+    await userEvent.click(button('Hide 1 column'))
+    const dialog = within(screen.getByRole('dialog'))
+    expect(
+      dialog.getByText(/It is hidden from everyone except role admin/),
+    ).toBeTruthy()
+    expect(dialog.queryByRole('checkbox')).toBeNull()
+    expect(
+      dialog.getByText(
+        'ALTER TABLE raw.customers ALTER COLUMN email SET LABEL personal;',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('says what personal data is made from, and hides it all at once', async () => {
+    state.found = {
+      ...found,
+      known: [
+        {
+          table: 'gold.contacts',
+          column: 'contact',
+          personal: true,
+          made_from: 'raw.customers.email',
+          hidden: false,
+        },
+      ],
+      not_followed: [
+        {
+          table: 'gold.mails',
+          why: 'it is written in Python',
+          reads: ['raw.customers.email'],
+        },
+      ],
+    }
+    state.pick = 'gold.contacts'
+    const { container } = page()
+    expect((await axe(container)).violations).toEqual([])
+    expect(
+      screen.getByText(/made from raw.customers.email, hidden from nobody/),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(
+        /reads raw.customers.email, and it is written in Python/,
+      ),
+    ).toBeTruthy()
+    await userEvent.click(button('Say that contact is not personal'))
+    expect(
+      screen.getByText(
+        'ALTER TABLE gold.contacts ALTER COLUMN contact DROP LABEL personal;',
+      ),
+    ).toBeTruthy()
+    await userEvent.click(button('Cancel'))
+    await userEvent.click(button('Hide personal data'))
+    expect(
+      screen.getByText('ALTER LABEL personal HIDE EXCEPT ROLE admin;'),
+    ).toBeTruthy()
   })
 
   it('stops suggesting a column, and can be told to start again', async () => {
@@ -200,7 +264,15 @@ describe('Personal data', () => {
     })
     state.found = {
       ...found,
-      hidden: [{ table: 'raw.orders', column: 'phone' }],
+      known: [
+        {
+          table: 'raw.orders',
+          column: 'phone',
+          personal: false,
+          made_from: null,
+          hidden: true,
+        },
+      ],
     }
     state.pick = 'raw.orders'
     page()

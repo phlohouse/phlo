@@ -75,8 +75,9 @@ const policy: Policy = {
   roles: null,
   except_roles: null,
   column_masks: [
-    { column: 'EMAIL', mask: "'***'" },
-    { column: 'ssn', mask: 'NULL' },
+    { column: 'EMAIL', mask: null, label: 'personal', earlier: false },
+    { column: 'ssn', mask: 'NULL', label: null, earlier: false },
+    { column: 'gone', mask: null, label: 'personal', earlier: true },
   ],
   row_filter: "region = 'EU'",
 }
@@ -92,6 +93,10 @@ const protectedView: TableAccess = {
   unenforced_engines: ['clickhouse'],
   allow_listed_readers: [],
   allow_listed_denied: [],
+  labels: [
+    { column: 'email', label: 'personal', made_from: 'raw.customers.contact' },
+  ],
+  not_followed: null,
 }
 
 const through = (
@@ -103,17 +108,19 @@ describe('table access helpers', () => {
   it('matches masks to observed columns and keeps unmatched masks', () => {
     const to = 'analyst'
     expect(columnAccess(asset.columns, [policy])).toEqual([
-      { name: 'id', type: 'bigint', masks: [], observed: true },
+      { name: 'id', type: 'bigint', masks: [], labels: [], observed: true },
       {
         name: 'email',
         type: 'varchar',
-        masks: [{ mask: "'***'", to }],
+        masks: [{ mask: null, label: 'personal', earlier: false, to }],
+        labels: [],
         observed: true,
       },
       {
         name: 'ssn',
         type: null,
-        masks: [{ mask: 'NULL', to }],
+        masks: [{ mask: 'NULL', label: null, earlier: false, to }],
+        labels: [],
         observed: false,
       },
     ])
@@ -176,12 +183,36 @@ describe('AccessTab', () => {
     )
     const table = screen.getByRole('table', { name: 'Column access' })
     const email = within(table).getByText('email').closest('tr')
-    expect(email?.textContent).toContain("analyst, shown as '***'")
+    expect(email?.textContent).toContain('analyst, shown as nothing')
+    expect(email?.textContent).toContain(
+      'personal, made from raw.customers.contact',
+    )
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
     expect(screen.getByText('Used here')).toBeTruthy()
     expect(screen.getByText(/clickhouse does not hide/)).toBeTruthy()
     expect(await axe(container)).toHaveProperty('violations', [])
+  })
+
+  it('shows labels that hide nothing yet, and what phlo cannot follow', () => {
+    render(
+      <AccessTab
+        opened={null}
+        queries={null}
+        asset={asset}
+        data={{
+          ...protectedView,
+          status: 'not_configured',
+          policies: [],
+          not_followed: 'phlo cannot follow columns into sales.customers.',
+        }}
+      />,
+    )
+    const table = screen.getByRole('table', { name: 'Column access' })
+    expect(
+      within(table).getByText('email').closest('tr')?.textContent,
+    ).toContain('personal, made from raw.customers.contactNobody')
+    expect(screen.getByText(/cannot follow columns/)).toBeTruthy()
   })
 
   it('tells a user what they see on each surface', async () => {
@@ -217,6 +248,7 @@ describe('AccessTab', () => {
           ...protectedView,
           status: 'unenforced',
           policies: [],
+          labels: [],
           message: 'no installed component declares it',
         }}
       />,

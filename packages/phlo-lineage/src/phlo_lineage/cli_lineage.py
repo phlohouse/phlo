@@ -53,9 +53,11 @@ from collections import Counter
 from pathlib import Path
 
 import click
+from phlo.capabilities.model_promotion import TRANSFORMATION_PROVIDER_GROUP
 from phlo.cli import show
 from phlo.cli.authorization_wrappers import enforce_surface_mutation_authorization
 from phlo.cli.output import echo_json, json_option, user_error
+from phlo.installed_packages import entry_points
 
 from phlo_lineage import get_lineage_graph
 from phlo_lineage.authorization import get_lineage_adapter
@@ -527,17 +529,12 @@ def _require_lineage_db(connection_string: str | None) -> str:
 def import_dbt(output_json: bool, manifest: Path) -> None:
     """Import column lineage from a dbt manifest.json file.
 
-    Extracts column-level lineage from dbt's compiled manifest (the
-    target/manifest.json produced by dbt compile or build) using same-name
-    heuristics: for each model, columns sharing a name with columns of models
-    listed in depends_on.nodes get lineage mappings.
-
-    This is a naming-based heuristic, not SQL parsing; column renames are
-    not detected.
+    Reads in the SQL of each model which columns its own are made from, also
+    under another name. A model whose SQL phlo cannot follow is matched by the
+    names of its columns. This needs phlo-dbt.
 
     Requirements:
         - dbt must have been compiled (dbt compile or dbt build)
-        - Models must have columns defined in YAML or inferred by dbt
         - Lineage database must be configured
 
     Examples:
@@ -547,18 +544,16 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
     Exit Codes:
         0: Success (or no mappings found - not an error)
         1: Database not configured or file not found
-
-    See Also:
-        phlo_lineage.dbt_column_lineage for extraction logic.
     """
     enforce_surface_mutation_authorization("lineage.column.import-dbt", get_lineage_adapter)
-    from phlo_lineage.dbt_column_lineage import extract_column_lineage
-    from phlo_lineage.store import LineageStore, resolve_lineage_db_url_with_postgres_fallback
+    from phlo_lineage.lineage_sink import PhloLineageSink
+    from phlo_lineage.store import resolve_lineage_db_url_with_postgres_fallback
 
-    with manifest.open() as f:
-        manifest_data = json.load(f)
-
-    mappings = extract_column_lineage(manifest_data)
+    mappings = [
+        mapping
+        for entry_point in entry_points(group=TRANSFORMATION_PROVIDER_GROUP)
+        for mapping in entry_point.load()().get_column_lineage(manifest)
+    ]
 
     if not mappings:
         if output_json:
@@ -567,10 +562,8 @@ def import_dbt(output_json: bool, manifest: Path) -> None:
             show.line("The manifest names no columns that depend on others.")
         return
 
-    connection_string = _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
-
-    store = LineageStore(connection_string)
-    count = store.record_column_lineage(mappings)
+    _require_lineage_db(resolve_lineage_db_url_with_postgres_fallback())
+    count = PhloLineageSink().record_column_lineage(mappings)
     if output_json:
         echo_json({"imported": count})
         return
@@ -596,7 +589,7 @@ def column_upstream(output_json: bool, asset: str, column: str | None) -> None:
         - Source Asset: Upstream table/model name
         - Source Column: Column name in upstream asset
         - Target Column: Column name in this asset
-        - Source Type: Origin of mapping (e.g., "dbt_heuristic")
+        - Source Type: "dbt_sql" when the SQL says it, "dbt_heuristic" by name
 
     Examples:
         $ phlo lineage column upstream silver.stg_orders
@@ -666,7 +659,7 @@ def column_downstream(output_json: bool, asset: str, column: str | None) -> None
         - Target Asset: Downstream table/model name
         - Target Column: Column name in downstream asset
         - Source Column: Column name in this asset
-        - Source Type: Origin of mapping (e.g., "dbt_heuristic")
+        - Source Type: "dbt_sql" when the SQL says it, "dbt_heuristic" by name
 
     Examples:
         $ phlo lineage column downstream bronze.dlt_orders

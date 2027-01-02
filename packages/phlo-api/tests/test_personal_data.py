@@ -12,12 +12,14 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
+from phlo import model_columns
 from phlo.capabilities.interfaces import AuthPrincipal
 from phlo.capabilities.read_only_query import (
     ReadOnlyCatalogRelations,
     ReadOnlyQueryLimitExceeded,
     ReadOnlyQueryRejected,
 )
+from phlo.column_origins import ModelQuery
 from phlo.plugins.observatory_settings import InMemorySettingsService
 from phlo.rbac.statements import read_statements
 
@@ -176,8 +178,7 @@ def test_a_look_at_every_table_corrects_what_the_names_say(client, lake) -> None
         ("sales.customers.note", "phone", True),
     ]
     assert seen["columns"][0]["why"] == "3 of 3 different values look like email addresses."
-    assert seen["columns"][0]["mask"] == "'***'"
-    assert seen["columns"][1]["mask"] == "CAST(NULL AS date)"
+    assert all(one["nameable"] for one in seen["columns"][:2])
     assert (seen["look"]["state"], seen["tables_read"]) == ("done", 2)
     # Neither what is kept nor what is sent has a value in it.
     assert "example.com" not in str(vars(lake.settings)) + str(seen)
@@ -209,7 +210,16 @@ def test_what_someone_decided_is_not_suggested(client, lake) -> None:
     seen = client.get(_PAGE).json()
     assert [name for name, _, _ in _columns(seen)] == ["sales.customers.dob"]
     assert seen["not_personal"] == [{"table": "sales.templates", "column": "email"}]
-    assert seen["hidden"] == [{"table": "sales.customers", "column": "email"}]
+    assert seen["known"] == [
+        {
+            "table": "sales.customers",
+            "column": "email",
+            "personal": False,
+            "made_from": None,
+            "hidden": True,
+        }
+    ]
+    assert seen["hidden_from"] is None
 
     client.post(_LOOKS, json={"table": "sales.customers"})
     assert '"email"' not in lake.engine.asked[-1][0]
@@ -218,6 +228,44 @@ def test_what_someone_decided_is_not_suggested(client, lake) -> None:
     broken = client.get(_PAGE)
     assert broken.status_code == 503
     assert "must be schema.table.column" in broken.text
+
+
+def test_what_is_made_from_personal_data_is_known_too(client, lake, monkeypatch) -> None:
+    queries = (
+        ModelQuery(
+            "sales.templates",
+            ("select dob as email from sales.customers",),
+            "duckdb",
+            ("sales.customers",),
+        ),
+        ModelQuery("sales.scores", (), "duckdb", ("sales.customers",), why="it is in Python"),
+    )
+    provider = SimpleNamespace(get_model_queries=lambda _root: queries)
+    monkeypatch.setattr(
+        model_columns,
+        "entry_points",
+        lambda group: [SimpleNamespace(name="example", load=lambda: lambda: provider)],
+    )
+    monkeypatch.setitem(_TABLES, "sales.scores", {"score": ("bigint", [1])})
+    labels = "labels: [{table: sales.customers, columns: {dob: personal}}]\n"
+    (lake.root / "phlo.yaml").write_text("name: shop\n" + labels)
+
+    seen = client.get(_PAGE).json()
+    assert [name for name, _, _ in _columns(seen)] == ["sales.customers.email"]
+    assert [(one["table"], one["made_from"], one["hidden"]) for one in seen["known"]] == [
+        ("sales.customers", None, False),
+        ("sales.templates", "sales.customers.dob", False),
+    ]
+    assert seen["not_followed"] == [
+        {"table": "sales.scores", "why": "it is in Python", "reads": ["sales.customers.dob"]}
+    ]
+
+    (lake.root / "phlo.yaml").write_text(
+        f"name: shop\n{labels}access_policies: [{{label: personal, except_roles: [admin]}}]\n"
+    )
+    seen = client.get(_PAGE).json()
+    assert seen["hidden_from"] == "everyone except role admin"
+    assert all(one["hidden"] and one["personal"] for one in seen["known"])
 
 
 def test_tables_that_cannot_be_read_are_named(client, lake) -> None:
@@ -268,7 +316,8 @@ def test_sql_reads_one_table_first_and_says_how_to_hide_each_column(lake) -> Non
     assert one.columns == personal_data.ANSWER
     assert [row["column"] for row in one.rows] == ["email", "dob", "note"]
     assert one.rows[1]["to_hide_it"] == (
-        "ALTER TABLE sales.customers ALTER COLUMN dob SET MASK CAST(NULL AS date) EXCEPT ROLE admin"
+        "ALTER TABLE sales.customers ALTER COLUMN dob SET LABEL personal;\n"
+        "ALTER LABEL personal HIDE EXCEPT ROLE admin"
     )
 
     lake.engine.asked.clear()

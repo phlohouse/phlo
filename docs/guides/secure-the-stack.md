@@ -193,6 +193,8 @@ access_policies:
 
 If you do not know which columns to hide, ask phlo. `uv run phlo authz personal-data`, or the page **Personal data** in Observatory, lists columns that [look like personal data](../reference/access-policies.md#find-personal-data) and that everyone can read. You decide about each.
 
+To hide personal data in all tables at once, including the tables that your models make from them, [give the columns a label](../reference/access-policies.md#hide-everything-with-a-label). One rule then covers all of them.
+
 On a lake, this one lets the Trino user `consumer_a` see only the tables listed. Tables you add later stay hidden from them:
 
 ```yaml

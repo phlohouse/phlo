@@ -15,9 +15,17 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import reduce
-from typing import Any, Literal, Protocol, get_args, runtime_checkable
+from typing import Any, Literal, Protocol, Self, get_args, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from phlo.security.reader import Reader
 
@@ -31,6 +39,35 @@ _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 MAX_FOR_ROLES = 4
 
 
+_LABEL = re.compile(r"[a-z][a-z0-9_-]{0,63}")
+# An empty value of the column's own type, which every engine asks of what is shown instead.
+_EMPTIED = re.compile(r'CASE WHEN FALSE THEN "(?:[^"]|"")+" END')
+
+
+def label_name(value: str) -> str:
+    """``value`` as the name of a label. Raises ``ValueError`` when it cannot be one."""
+    if not isinstance(value, str) or not _LABEL.fullmatch(value):
+        raise ValueError(
+            f"{value!r} is not the name of a label; use small letters, digits, _ and -, "
+            "and begin with a letter"
+        )
+    return value
+
+
+def emptied(column: str) -> str:
+    """SQL that shows nothing in place of ``column``, whatever its type is."""
+    return f"CASE WHEN FALSE THEN {_quoted(column)} END"
+
+
+def is_emptied(mask: str) -> bool:
+    """Whether ``mask`` is one of :func:`emptied`, to say so in words."""
+    return _EMPTIED.fullmatch(mask) is not None
+
+
+def _quoted(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
 def _identifier(value: str, what: str) -> str:
     if not _IDENTIFIER.fullmatch(value):
         raise ValueError(
@@ -40,16 +77,11 @@ def _identifier(value: str, what: str) -> str:
     return value
 
 
-class TableAccessPolicy(BaseModel):
-    """Masks and a row filter for one table, and who they apply to."""
+class _ForSome(BaseModel):
+    """Whom a rule hides something from: some users and roles, or everyone but them."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    table: str = Field(description="schema.table the policy protects.")
-    catalog: str | None = Field(
-        default=None,
-        description="Engine catalogue; unset covers every catalogue the table is reachable in.",
-    )
     users: list[str] | None = Field(
         default=None, min_length=1, description="Users the masks and filter apply to."
     )
@@ -68,27 +100,6 @@ class TableAccessPolicy(BaseModel):
         min_length=1,
         description="Everyone except those who work in one of these roles gets them.",
     )
-    column_masks: dict[str, str] = Field(
-        default_factory=dict, description="Column name to the SQL expression shown instead."
-    )
-    row_filter: str | None = Field(
-        default=None, description="SQL predicate; restricted users only see matching rows."
-    )
-
-    @field_validator("table")
-    @classmethod
-    def _table(cls, value: str) -> str:
-        parts = value.split(".")
-        if len(parts) != 2:
-            raise ValueError(f"{value!r} must be schema.table (use catalog: for the catalogue)")
-        for part in parts:
-            _identifier(part, "schema or table name")
-        return value
-
-    @field_validator("catalog")
-    @classmethod
-    def _catalog(cls, value: str | None) -> str | None:
-        return None if value is None else _identifier(value, "catalogue name")
 
     @field_validator("users", "except_users")
     @classmethod
@@ -106,46 +117,20 @@ class TableAccessPolicy(BaseModel):
                 raise ValueError(f"{role!r} is not the name of a role")
         return value
 
-    @field_validator("column_masks")
-    @classmethod
-    def _masks(cls, value: dict[str, str]) -> dict[str, str]:
-        for column, expression in value.items():
-            _identifier(column, "column name")
-            if not expression.strip():
-                raise ValueError(f"the mask for {column} must not be empty")
-        if len({column.lower() for column in value}) < len(value):
-            raise ValueError("the same column has two masks, in capitals and without")
-        return value
-
-    @field_validator("row_filter")
-    @classmethod
-    def _filter(cls, value: str | None) -> str | None:
-        if value is not None and not value.strip():
-            raise ValueError("row_filter must not be empty")
-        return value
-
     @model_validator(mode="after")
-    def _complete(self) -> TableAccessPolicy:
+    def _listed_or_excepted(self) -> Self:
         listed = self.users is not None or self.roles is not None
         excepted = self.except_users is not None or self.except_roles is not None
         if listed == excepted:
             raise ValueError(
                 "set either users and roles (restrict these) or except_users and except_roles"
             )
-        if not self.column_masks and self.row_filter is None:
-            raise ValueError("set column_masks and/or row_filter")
         return self
 
     @property
     def by_role(self) -> bool:
         """Whether a role decides who is restricted, which only phlo knows."""
         return self.roles is not None or self.except_roles is not None
-
-    @property
-    def key(self) -> str:
-        """A short name for this entry as it is now, which changes with it."""
-        text = json.dumps(self.model_dump(mode="json"), sort_keys=True)
-        return hashlib.sha256(text.encode()).hexdigest()[:12]
 
     def restricts(self, reader: Reader | None) -> bool:
         """Whether the masks and filter apply to ``reader``, as they do to nobody known.
@@ -166,11 +151,125 @@ class TableAccessPolicy(BaseModel):
             or reader.working_as.intersection(self.except_roles or ())
         )
 
+
+class LabelAccessPolicy(_ForSome):
+    """Hides every column that has one label, and the columns made from those.
+
+    It names a role, since an engine can apply any number of those to one table.
+    :mod:`phlo.security.labelled` makes a :class:`TableAccessPolicy` of it for each table.
+    """
+
+    label: str = Field(description="The label of the columns that are hidden.")
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, value: str) -> str:
+        return label_name(value)
+
+    @model_validator(mode="after")
+    def _names_a_role(self) -> Self:
+        if not self.by_role:
+            raise ValueError("a rule about a label names roles; people can be beside them")
+        return self
+
+
+@dataclass(frozen=True, slots=True)
+class BecauseOfLabel:
+    """Why a label hides a column."""
+
+    label: str
+    # The ``schema.table.column`` it was made from, or ``None`` where it has the label itself.
+    made_from: str | None = None
+    # False for a column that the table only still has from before its model changed.
+    expected: bool = True
+
+
+class TableAccessPolicy(_ForSome):
+    """Masks and a row filter for one table, and who they apply to."""
+
+    table: str = Field(description="schema.table the policy protects.")
+    catalog: str | None = Field(
+        default=None,
+        description="Engine catalogue; unset covers every catalogue the table is reachable in.",
+    )
+    column_masks: dict[str, str] = Field(
+        default_factory=dict, description="Column name to the SQL expression shown instead."
+    )
+    row_filter: str | None = Field(
+        default=None, description="SQL predicate; restricted users only see matching rows."
+    )
+    # The columns that a label hides, by name. Nobody writes these in a file.
+    _because: dict[str, BecauseOfLabel] = PrivateAttr(default_factory=dict)
+
+    @classmethod
+    def for_label(
+        cls, who: LabelAccessPolicy, table: str, because: Mapping[str, BecauseOfLabel]
+    ) -> TableAccessPolicy:
+        """The entry that hides the columns in ``because`` of ``table`` from ``who``."""
+        entry = cls(
+            table=table,
+            **who.model_dump(exclude={"label"}),
+            column_masks={column: emptied(column) for column in because},
+        )
+        entry._because = dict(because)
+        return entry
+
+    @property
+    def because(self) -> Mapping[str, BecauseOfLabel]:
+        """The columns that a label hides, and not a rule about this table."""
+        return self._because
+
+    @field_validator("table")
+    @classmethod
+    def _table(cls, value: str) -> str:
+        parts = value.split(".")
+        if len(parts) != 2:
+            raise ValueError(f"{value!r} must be schema.table (use catalog: for the catalogue)")
+        for part in parts:
+            _identifier(part, "schema or table name")
+        return value
+
+    @field_validator("catalog")
+    @classmethod
+    def _catalog(cls, value: str | None) -> str | None:
+        return None if value is None else _identifier(value, "catalogue name")
+
+    @field_validator("column_masks")
+    @classmethod
+    def _masks(cls, value: dict[str, str]) -> dict[str, str]:
+        for column, expression in value.items():
+            if not column.strip() or not column.isprintable():
+                raise ValueError(f"{column!r} is not the name of a column")
+            if not expression.strip():
+                raise ValueError(f"the mask for {column} must not be empty")
+        if len({column.lower() for column in value}) < len(value):
+            raise ValueError("the same column has two masks, in capitals and without")
+        return value
+
+    @field_validator("row_filter")
+    @classmethod
+    def _filter(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("row_filter must not be empty")
+        return value
+
+    @model_validator(mode="after")
+    def _hides_something(self) -> Self:
+        if not self.column_masks and self.row_filter is None:
+            raise ValueError("set column_masks and/or row_filter")
+        return self
+
+    @property
+    def key(self) -> str:
+        """A short name for this entry as it is now, which changes with it."""
+        text = json.dumps(self.model_dump(mode="json"), sort_keys=True)
+        return hashlib.sha256(text.encode()).hexdigest()[:12]
+
     def also(self, other: TableAccessPolicy) -> TableAccessPolicy:
         """Both entries at once: every mask of either, and only rows that both show."""
         filters = [one.row_filter for one in (self, other) if one.row_filter is not None]
         mine = {column.lower() for column in self.column_masks}
-        return self.model_copy(
+        both = self.model_copy(
             update={
                 "catalog": self.catalog if self.catalog == other.catalog else None,
                 "column_masks": {
@@ -182,6 +281,11 @@ class TableAccessPolicy(BaseModel):
                 else next(iter(filters), None),
             }
         )
+        both._because = {
+            **{k: v for k, v in other.because.items() if k.lower() not in mine},
+            **self.because,
+        }
+        return both
 
     @property
     def schema_name(self) -> str:
@@ -249,6 +353,10 @@ class AccessPolicies(BaseModel):
 
     tables: list[TableAccessPolicy] = Field(default_factory=list)
     allow_lists: list[TableAllowList] = Field(default_factory=list)
+    labels: list[LabelAccessPolicy] = Field(
+        default_factory=list,
+        description="Rules about labels. What they hide of each table is in ``tables`` too.",
+    )
 
     def allowed_tables(self, user: str) -> list[tuple[str | None, str, str]] | None:
         """``(catalogue, schema, table)`` entries ``user`` may read, ``None`` when unlimited.
@@ -436,15 +544,17 @@ def with_tables(message: str, project_config: Mapping[str, Any]) -> str:
     def named(match: re.Match[str]) -> str:
         index = int(match[1])
         entry = entries[index] if isinstance(entries, list) and index < len(entries) else None
-        table = entry.get("table") if isinstance(entry, Mapping) else None
+        table = entry.get("table", entry.get("label")) if isinstance(entry, Mapping) else None
         return f"{match[0]} ({table})" if isinstance(table, str) else match[0]
 
     return re.sub(rf"{KEY}\.(\d+)(?:\.\w+)*", named, message)
 
 
-def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
-    """Return the validated policies, ``None`` when ``phlo.yaml`` has none.
+def read_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies | None:
+    """Return the validated policies as they are written, ``None`` when there are none.
 
+    What the rules about labels hide is not in ``tables`` yet, so nothing may enforce
+    these: :func:`phlo.security.labelled.parse_access_policies` is for that.
     Raises ``ValueError`` naming the offending ``access_policies`` key.
     """
     raw = project_config.get(KEY)
@@ -455,11 +565,9 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
             f"{KEY}: must be a list of tables, for example "
             "[{table: sales.customers, users: [analyst], column_masks: {email: \"'***'\"}}]"
         )
-    # An entry with a ``tables`` list is an allow-list; any other is a table policy.
-    kinds = [
-        "allow_lists" if isinstance(item, Mapping) and "tables" in item else "tables"
-        for item in raw
-    ]
+    # An entry with a ``tables`` list is an allow-list, and one with a ``label`` is about
+    # every column that has it; any other is a table policy.
+    kinds = [_kind(item) for item in raw]
     positions = {kind: [i for i, k in enumerate(kinds) if k == kind] for kind in set(kinds)}
     split = {kind: [raw[i] for i in indexes] for kind, indexes in positions.items()}
 
@@ -486,6 +594,15 @@ def parse_access_policies(project_config: Mapping[str, Any]) -> AccessPolicies |
     return policies
 
 
+def _kind(item: object) -> str:
+    if isinstance(item, Mapping):
+        if "tables" in item:
+            return "allow_lists"
+        if "label" in item and "table" not in item:
+            return "labels"
+    return "tables"
+
+
 def policies_for_table(
     policies: AccessPolicies | None, schema: str, table: str, catalog: str | None = None
 ) -> list[TableAccessPolicy]:
@@ -504,8 +621,11 @@ def policies_for_table(
 
 
 def combined(entries: Iterable[TableAccessPolicy]) -> TableAccessPolicy | None:
-    """All of ``entries`` at once, for a reader whom each of them restricts."""
-    found = list(entries)
+    """All of ``entries`` at once, for a reader whom each of them restricts.
+
+    A rule about the table itself says what is shown for a column before a label does.
+    """
+    found = sorted(entries, key=lambda entry: bool(entry.because))
     return reduce(TableAccessPolicy.also, found) if found else None
 
 
@@ -590,6 +710,8 @@ class PolicyChange:
     restart: Sequence[str] = ()
     # What someone may not expect of the engine.
     notes: Sequence[str] = ()
+    # Seconds after which a service has surely read a file that was written again.
+    settles: float = 0.0
 
 
 @runtime_checkable

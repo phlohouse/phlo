@@ -20,11 +20,11 @@ from typing import Any, NoReturn
 import click
 
 from phlo.application.access_policies import (
-    change_while_running,
     check_access_policies,
     plan_access_change,
 )
 from phlo.application.discovery import discover_capabilities
+from phlo.application.live_policies import tell_services
 from phlo.cli import show
 from phlo.cli.authorization_wrappers import require_mutation_authorization
 from phlo.cli.commands.personal_data import personal_data
@@ -34,9 +34,11 @@ from phlo.logging import get_logger
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.files import AccessPlan, AccessRefused, write_access
 from phlo.rbac.registry import COMPILER_REGISTRY
-from phlo.rbac.show import Answer, answer, show_hidden
+from phlo.rbac.show import Answer, answer, show_hidden, show_labels
 from phlo.rbac.statements import (
+    AccessChange,
     Mask,
+    SetLabel,
     SettingsStatement,
     Show,
     StatementInvalid,
@@ -44,7 +46,7 @@ from phlo.rbac.statements import (
     read_statements,
 )
 from phlo.rbac.sync import SyncController
-from phlo.security.policies_now import project_policies, settings_now
+from phlo.security.policies_now import project_labels, project_policies, settings_now
 
 logger = get_logger(__name__)
 
@@ -126,6 +128,9 @@ def access_sql(  # reason: one parameter per option
                     output_json=output_json,
                 )
                 return
+            if shows[0].what == "labels":
+                _show_labels(root, shows[0], output_json)
+                return
             shown = (
                 show_hidden(project_policies(root), shows[0].tables)
                 if shows[0].what == "masks"
@@ -137,7 +142,7 @@ def access_sql(  # reason: one parameter per option
         if len(changes) < len(asked):
             raise StatementInvalid("USE ROLE is for the Query page and notebooks.")
         plan = plan_access_change(root, changes)
-        if any(isinstance(one, Mask) and one.instead for one in changes):
+        if any(map(_names_a_column, changes)):
             plan.notes.append(_NOT_TRIED)
         before = settings_now(root)
         if not check_only:
@@ -161,6 +166,30 @@ def access_sql(  # reason: one parameter per option
     _say_plan(plan, check_only=check_only)
 
 
+def _names_a_column(change: AccessChange) -> bool:
+    return bool(
+        (isinstance(change, Mask) and change.instead)
+        or (isinstance(change, SetLabel) and change.so)
+    )
+
+
+def _show_labels(root: Path, asked: Show, output_json: bool) -> None:
+    followed = project_labels(root)
+    shown = show_labels(followed, project_policies(root), asked.tables)
+    if output_json:
+        echo_json(
+            {
+                "columns": list(shown.columns),
+                "rows": shown.rows,
+                "not_followed": [asdict(one) for one in followed.unsure],
+            }
+        )
+        return
+    _print_answer(shown, output_json)
+    for one in followed.unsure:
+        show.warning(one.said)
+
+
 def _say_plan(plan: Any, *, check_only: bool) -> None:
     if check_only and plan.files:
         changed = " and ".join(change.path for change in plan.files)
@@ -175,20 +204,10 @@ def _tell_engines(
     root: Path, before: Mapping[str, Any], settings: dict[str, Any], *, check_only: bool
 ) -> list[str]:
     """Write what query engines read from files of their own; say what is left to do."""
-    from phlo.cli.commands.services.utils import (
-        _get_service_overrides,
-        _record_regenerated_files,
-    )
-    from phlo.plugins.compose.service_files import write_live
-
-    generated = root / ".phlo"
-    if not generated.is_dir():
+    change = tell_services(root, before, as_current_format(settings), check_only=check_only)
+    if change is None:
         return []
-    after = as_current_format(settings)
-    change = change_while_running(before, after)
-    if not check_only:
-        written = write_live(generated, change.files, _get_service_overrides(after))
-        _record_regenerated_files(generated, written)
+    generated = root / ".phlo"
     used = [name for name in change.restart if (generated / name).is_dir()]
     if not used:
         return [*change.notes]

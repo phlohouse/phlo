@@ -41,13 +41,32 @@ class PersonalColumn(WireModel):
     why: str
     # Whether phlo looked at values, and not only at the name.
     looked: bool
-    # SQL to show instead of the column. Null when no rule can name the column.
-    mask: str | None
+    # Whether a rule can name the column.
+    nameable: bool
 
 
 class DecidedColumn(WireModel):
     table: str
     column: str
+
+
+class KnownColumn(DecidedColumn):
+    """A column that is known to be personal or that a rule hides from someone."""
+
+    # Whether it has the label ``personal``.
+    personal: bool
+    # The column that it has the label from, as schema.table.column. Null when someone gave it.
+    made_from: str | None
+    hidden: bool
+
+
+class NotFollowed(WireModel):
+    """A table that is made from personal data in a way that phlo cannot follow."""
+
+    table: str
+    why: str
+    # The personal columns that it reads, as schema.table.column.
+    reads: list[str]
 
 
 class PersonalDataLook(WireModel):
@@ -66,8 +85,10 @@ class PersonalData(WireModel):
     columns: list[PersonalColumn]
     # What someone said is no personal data.
     not_personal: list[DecidedColumn]
-    # What a rule hides from someone.
-    hidden: list[DecidedColumn]
+    known: list[KnownColumn]
+    # From whom a rule hides every personal column, in words. Null while no rule does.
+    hidden_from: str | None
+    not_followed: list[NotFollowed]
     # How many tables there are, and of how many phlo has read values.
     tables: int = Field(ge=0)
     tables_read: int = Field(ge=0)
@@ -142,12 +163,28 @@ async def _view(request: Request, env: Environment, table: str | None) -> Person
                 confidence=one.confidence,
                 why=one.why,
                 looked=one.looked,
-                mask=one.mask,
+                nameable=one.nameable,
             )
             for one in known.suggestions
         ],
         not_personal=[DecidedColumn(table=name, column=column) for name, column in known.cleared],
-        hidden=[DecidedColumn(table=name, column=column) for name, column in known.hidden],
+        known=[
+            KnownColumn(
+                table=one.table,
+                column=one.column,
+                personal=one.personal,
+                made_from=(
+                    f"{one.made_from.table}.{one.made_from.column}" if one.made_from else None
+                ),
+                hidden=one.hidden,
+            )
+            for one in known.known
+        ],
+        hidden_from=known.hidden_from,
+        not_followed=[
+            NotFollowed(table=one.table, why=one.why, reads=list(one.reads))
+            for one in known.not_followed
+        ],
         tables=known.tables,
         tables_read=known.read,
         unread=known.unread,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
@@ -29,6 +29,7 @@ from phlo.plugins.compose.image_build import (
     render_dockerfile,
 )
 from phlo.plugins.discovery._service_definition import ServiceDefinition
+from phlo.write_at_once import write_at_once
 from phlo.yaml_reader import load_yaml
 from phlo.yaml_writer import dump_yaml
 
@@ -263,15 +264,31 @@ def prepare_service_files(
     return plan
 
 
+def replaced_files(project_config: Mapping[str, Any]) -> frozenset[str]:
+    """The generated files that the project's settings replace with its own."""
+    infrastructure = project_config.get("infrastructure")
+    blocks = [
+        project_config.get("services"),
+        infrastructure.get("services") if isinstance(infrastructure, Mapping) else None,
+    ]
+    return frozenset(
+        str(name)
+        for block in blocks
+        if isinstance(block, Mapping)
+        for service in block.values()
+        if isinstance(service, Mapping) and isinstance(service.get("files"), Mapping)
+        for name in service["files"]
+    )
+
+
 def write_live(
-    output_dir: Path, files: Mapping[str, str | None], user_overrides: Mapping[str, Any]
+    output_dir: Path, files: Mapping[str, str | None], own: Collection[str]
 ) -> list[str]:
     """Write files that running services read again by themselves; ``None`` removes one.
 
     Only in folders that ``output_dir`` has, which are those of the services in use,
-    and never over a file that the project replaces. Returns the files that changed.
+    and never over one of ``own``, which the project replaces. Returns the files that changed.
     """
-    own = {name for one in user_overrides.values() for name in one.get("files", {})}
     changed = []
     for name, content in files.items():
         _check_output_path(output_dir, _relative_path(name))
@@ -282,20 +299,9 @@ def write_live(
         if content is None:
             path.unlink()
         else:
-            _write_at_once(path, content)
+            write_at_once(path, content)
         changed.append(name)
     return changed
-
-
-def _write_at_once(path: Path, content: str) -> None:
-    with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
-        temporary = Path(handle.name)
-    try:
-        temporary.write_text(content, encoding="utf-8")
-        temporary.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o644)
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
 def extensible_dockerfile(service: ServiceDefinition) -> str | None:
