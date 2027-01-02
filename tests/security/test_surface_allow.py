@@ -10,12 +10,15 @@ import yaml
 from phlo.plugins.compose import ComposeGenerator
 from phlo.plugins.discovery.regulated_support import REGULATED_LABEL, RegulatedSupport
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
-from phlo.security.gating import NOT_REVIEWED, validate_service_selection
+from phlo.security.gating import NOT_AS_DECLARED, NOT_REVIEWED, validate_service_selection
 from phlo.security.validation import (
     RegulatedValidationReport,
     _check_services,
     _record_operator_allowed_surfaces,
 )
+
+FITS = {"labels": {REGULATED_LABEL: "yes: Only the stack reaches it."}}
+OPEN = {"labels": {REGULATED_LABEL: "no: It opens PostgreSQL around phlo's permissions."}}
 
 
 @pytest.fixture(autouse=True)
@@ -99,6 +102,16 @@ def test_a_service_written_in_phlo_yaml_cannot_vouch_for_itself(tmp_path: Path, 
     }
 
 
+def test_a_service_in_the_place_of_a_packages_service_does_not_count_as_it(tmp_path: Path) -> None:
+    own = ServiceDefinition.from_inline("postgres", {"image": "own"})
+    containers = _generated(tmp_path, own)
+    selection = validate_service_selection(containers, containers=containers)
+    assert selection.refused == {"postgres": NOT_AS_DECLARED}
+    accepted = {"postgres": {"allow": True}}
+    selection = validate_service_selection(containers, containers=containers, surfaces=accepted)
+    assert selection.accepted_by_operator == ["postgres"]
+
+
 @pytest.mark.parametrize(
     "value",
     [
@@ -123,7 +136,7 @@ def _project(monkeypatch: pytest.MonkeyPatch, root: Path, settings: dict, servic
 
 
 def test_what_runs_counts_also_when_phlo_yaml_does_not_name_it(monkeypatch, tmp_path) -> None:
-    _project(monkeypatch, tmp_path, {}, {"postgres": {}, "pgweb": {}})
+    _project(monkeypatch, tmp_path, {}, {"postgres": FITS, "pgweb": OPEN})
     report = RegulatedValidationReport(regulated_enabled=True, passed=True)
 
     _check_services(report)

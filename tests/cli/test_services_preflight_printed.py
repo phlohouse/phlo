@@ -189,6 +189,22 @@ def test_regulated_mode_and_the_local_sign_in(
     assert f"  {said}" in shown(preflight_cmd, "--observatory-dev")
 
 
+@pytest.mark.parametrize("where", ["variable", "file"])
+def test_the_environment_turns_regulated_mode_on_and_off(
+    shown: Shown, project: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    def asked(in_phlo_yaml: str, in_environment: str) -> bool:
+        Path("phlo.yaml").write_text(f"name: shop\nregulated: {in_phlo_yaml}\n{LOCAL_SIGN_IN}")
+        if where == "variable":
+            monkeypatch.setenv("PHLO_REGULATED", in_environment)
+        else:
+            Path(".phlo/.env").write_text(f"PHLO_REGULATED={in_environment}\n")
+        return "Regulated mode refuses dex" in shown(preflight_cmd, "--observatory-dev")
+
+    assert asked("false", "true")
+    assert not asked("true", "false")
+
+
 def report(*checks: tuple[str, str, str]) -> SimpleNamespace:
     made = [
         SimpleNamespace(

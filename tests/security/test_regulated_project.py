@@ -72,7 +72,10 @@ class Project:
         self.write("phlo.yaml", {"name": "shop"})
         self.write("access/roles.yaml", ROLES)
         self.write("access/policies.yaml", {"version": 1, "policies": [RULE]})
-        self.write(".phlo/docker-compose.yml", {"services": {"postgres": {}}})
+        self.write(
+            ".phlo/docker-compose.yml",
+            {"services": {"postgres": {"labels": {"phlo.regulated": "yes: It is internal."}}}},
+        )
 
     def write(self, name: str, content: Any) -> None:
         path = self.root / name
@@ -246,7 +249,7 @@ def test_the_settings_can_be_in_phlo_yaml(project):
         (
             ".phlo/docker-compose.yml",
             {"services": {"postgres": "x"}},
-            {"internal_backend_boundary"},
+            {"internal_backend_boundary", "unsupported_surfaces_disabled"},
         ),
     ],
 )

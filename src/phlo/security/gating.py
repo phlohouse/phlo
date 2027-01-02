@@ -16,6 +16,9 @@ from typing import Any
 from phlo.plugins.discovery.regulated_support import RegulatedSupport
 
 NOT_REVIEWED = "nobody has said that it fits in regulated mode"
+NOT_AS_DECLARED = (
+    "its container is not the one from its package, or `phlo services init` has to make it again"
+)
 HOW_TO_GO_ON = (
     "Remove a service with `phlo services remove <service>`, or accept it with "
     "`surfaces.<service>.allow: true` in phlo.yaml, which is recorded."
@@ -45,22 +48,24 @@ def validate_service_selection(
     """Sort a stack's services into those that regulated mode takes and those it refuses.
 
     ``containers`` are the services of the generated Compose file, and ``surfaces`` is
-    that block of phlo.yaml.
+    that block of phlo.yaml. A container counts for what its own label says: with the name of
+    a package's service it can still be something else, which phlo.yaml put in its place.
     """
     from phlo.plugins.discovery.services import ServiceDiscovery
 
     declared = ServiceDiscovery().discover()
+    containers = containers or {}
     selection = ServiceSelection()
     for name in sorted(set(services)):
-        support = RegulatedSupport.from_container((containers or {}).get(name))
-        if support is None and name in declared:
-            support = declared[name].regulated
+        said = declared[name].regulated if name in declared else None
+        support = RegulatedSupport.from_container(containers[name]) if name in containers else said
         if support is not None and support.supported:
             selection.allowed.append(name)
         elif _accepted(name, surfaces):
             selection.accepted_by_operator.append(name)
         else:
-            selection.refused[name] = NOT_REVIEWED if support is None else support.because
+            silent = NOT_AS_DECLARED if said is not None else NOT_REVIEWED
+            selection.refused[name] = silent if support is None else support.because
     return selection
 
 

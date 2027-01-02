@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import click
 import httpx
 import yaml
+from pydantic import TypeAdapter
 
 from phlo.cli import show
 from phlo.cli.commands.services.common import load_compose_service_names
@@ -29,6 +30,7 @@ from phlo.cli.infrastructure.compose import compose_base_cmd
 from phlo.cli.infrastructure.secure_files import write_sensitive_file
 from phlo.cli.infrastructure.utils import get_project_name
 from phlo.cli.output import json_envelope, missing_compose_file_error, user_error
+from phlo.config.env import load_project_env
 from phlo.config.layout import ACCESS, OLD_ACCESS, access_files_to_move
 from phlo.config.process import get_process_settings
 from phlo.config.project import (
@@ -55,6 +57,7 @@ from phlo.plugins.compose.secret_env import with_secret_env
 from phlo.rbac.config import RBACConfigLoader
 from phlo.rbac.models import RolesConfig
 from phlo.security.gating import HOW_TO_GO_ON, validate_service_selection
+from phlo.security.mode import PHLO_REGULATED_ENV
 from phlo.security.production_preflight import (
     ProductionReadinessState,
     run_production_readiness,
@@ -226,6 +229,12 @@ def preflight_cmd(
         )
 
 
+def _is_regulated(root: Path) -> bool:
+    """Whether the stack runs in regulated mode: its environment decides before phlo.yaml."""
+    said = load_project_env(root).get(PHLO_REGULATED_ENV, "").strip()
+    return TypeAdapter(bool).validate_python(said) if said else load_project_model(root).regulated
+
+
 def _regulated_mode_refuses_local_sign_in(project: dict, compose_file: Path) -> str | None:
     """Why the built-in way in does not do for regulated mode, or None when accepted.
 
@@ -256,11 +265,12 @@ def _observatory_dev_preflight(
     for _, layer in project_env_layers(phlo_dir):
         values.update(layer)
     values.update(os.environ)
-    model = load_project_model(phlo_dir.parent)
     environment = values.get("PHLO_ENVIRONMENT", "development").lower()
     project = _project_document(phlo_dir.parent)
     refused = (
-        _regulated_mode_refuses_local_sign_in(project, compose_file) if model.regulated else None
+        _regulated_mode_refuses_local_sign_in(project, compose_file)
+        if _is_regulated(phlo_dir.parent)
+        else None
     )
     checks.append(
         {
@@ -450,7 +460,7 @@ def _runs_regulated(project: dict) -> bool:
 
     Raises when regulated mode refuses that sign-in and the operator did not accept it.
     """
-    if not (load_project_model(Path.cwd()).regulated and is_local_sign_in(project)):
+    if not (is_local_sign_in(project) and _is_regulated(Path.cwd())):
         return False
     refused = _regulated_mode_refuses_local_sign_in(
         project, Path.cwd() / ".phlo" / "docker-compose.yml"

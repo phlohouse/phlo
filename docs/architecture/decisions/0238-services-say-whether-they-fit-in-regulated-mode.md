@@ -27,6 +27,8 @@ check in a container where most service packages are not installed, so it cannot
 3. **The container carries the answer.** The Compose generator stamps the label
    `phlo.regulated`, as it does for `phlo.internal`. It removes that label from a service
    that is written in `phlo.yaml`, so that a project cannot approve its own service unseen.
+   A container without the label is refused, even with the name of a package's service, since
+   `phlo.yaml` can put something else in its place.
 4. **Every service in the generated Compose file is checked**, and not only the named ones.
 5. **The operator decides.** `surfaces.<service>.allow: true` accepts any refused service,
    with a warning and an audit event at each start.

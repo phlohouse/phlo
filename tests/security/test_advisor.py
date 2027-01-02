@@ -13,6 +13,8 @@ import pytest
 import yaml
 
 from phlo.cli.commands import security_advisor as advisor
+from phlo.plugins.discovery.regulated_support import REGULATED_LABEL
+from phlo.plugins.discovery.services import ServiceDiscovery
 from phlo.security.advisor import AdvisorCheck, AdvisorState
 
 _REAL_PROVIDER_CHECKS = advisor._provider_checks
@@ -45,7 +47,12 @@ def _project(
 ) -> Path:
     phlo_dir = root / ".phlo"
     (phlo_dir / "secrets").mkdir(parents=True, exist_ok=True)
-    compose = {"services": {name: {"ports": ports} for name, ports in (services or {}).items()}}
+    containers = {}
+    for name, ports in (services or {}).items():
+        containers[name] = {"ports": ports}
+        if (definition := ServiceDiscovery().get_service(name)) and definition.regulated:
+            containers[name]["labels"] = {REGULATED_LABEL: definition.regulated.label}
+    compose = {"services": containers}
     (phlo_dir / "docker-compose.yml").write_text(yaml.safe_dump(compose))
     (root / "phlo.yaml").write_text(yaml.safe_dump(phlo_yaml or {"name": "lake"}))
     if secrets is not None:
