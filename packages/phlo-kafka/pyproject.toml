@@ -8,7 +8,7 @@ requires = [
 [project]
 dependencies = [
     "confluent-kafka>=2.16.2",
-    "phlo>=0.21.0,<0.22",
+    "phlo>=0.22.0,<0.23",
     "pyarrow>=27.0.0",
 ]
 description = "Load data from Kafka, for phlo"
@@ -16,7 +16,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-kafka"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.20.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

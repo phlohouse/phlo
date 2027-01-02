@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.21.0,<0.22",
+    "phlo>=0.22.0,<0.23",
     "pandas>=3.1.2",
     "psycopg2-binary>=2.9.13",
     "sqlglot>=30.41.0,<31",
@@ -18,7 +18,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-trino"
 requires-python = ">=3.12"
-version = "0.20.0"
+version = "0.20.1"
 
 [[project.authors]]
 email = "team@phlo.dev"
