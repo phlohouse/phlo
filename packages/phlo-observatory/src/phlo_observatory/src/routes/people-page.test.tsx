@@ -164,7 +164,9 @@ describe('people and access', () => {
     cleanup()
     state.access.roleCatalog.sign_in_page = false
     open()
-    expect(document.body.textContent).not.toContain('services init --auth --force')
+    expect(document.body.textContent).not.toContain(
+      'services init --auth --force',
+    )
     expect(document.body.textContent).toContain('runs without containers')
   })
 
