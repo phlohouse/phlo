@@ -20,6 +20,12 @@ from phlo_trino.publishing import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _project(tmp_path, monkeypatch) -> None:
+    """Where the copies that were published are recorded."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+
+
 class _FakeCursor:
     """Test cursor double that replays canned Trino responses."""
 
@@ -508,7 +514,9 @@ def test_protected_tables_are_published_masked_and_filtered() -> None:
     assert publishing._protecting_policy(None, "silver.orders") is None
 
 
-def test_publish_reads_a_protected_table_through_its_policy(monkeypatch) -> None:
+def test_publish_reads_a_protected_table_through_its_policy(monkeypatch, tmp_path) -> None:
+    from phlo.security.copies import Copied, copies
+
     queries: list[str] = []
     monkeypatch.setattr(publishing, "execute_values", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(publishing, "_publishing_policies", lambda: _policies(_POLICY_CONFIG))
@@ -563,6 +571,11 @@ def test_publish_reads_a_protected_table_through_its_policy(monkeypatch) -> None
     publish()
     select = next(query for query in queries if query.startswith("SELECT "))
     assert "'***' AS \"status\"" in select and "WHERE amount > 11" in select
+    (copy,) = copies(tmp_path)
+    assert (copy.name, copy.on_purpose) == ("marts.orders in postgres", False)
+    assert list(copy.holds) == [
+        Copied("silver.orders", {"order_id": None, "status": "'***'"}, "amount > 11")
+    ]
 
     queries.clear()
     monkeypatch.setattr(
@@ -571,6 +584,8 @@ def test_publish_reads_a_protected_table_through_its_policy(monkeypatch) -> None
     publish(apply_access_policies=False)
     select = next(query for query in queries if query.startswith("SELECT "))
     assert "phlo_masked" not in select
+    (copy,) = copies(tmp_path)
+    assert copy.on_purpose
 
 
 def test_policies_for_another_engine_stop_publishing(monkeypatch) -> None:

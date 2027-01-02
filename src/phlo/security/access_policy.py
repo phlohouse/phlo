@@ -399,11 +399,13 @@ class AccessPolicies(BaseModel):
         apply, whichever users the policy names. Masks are SQL of the selected
         query engine, so run the statement there.
         """
+        return select_for_everyone(self.about(table), table, columns)
+
+    def about(self, table: str) -> TableAccessPolicy | None:
+        """Everything that is hidden of ``schema.table`` or ``catalog.schema.table``."""
         parts = _relation_parts(table)
         catalog = parts[0] if len(parts) == 3 else None
-        return select_for_everyone(
-            policy_for_table(self, parts[-2], parts[-1], catalog), table, columns
-        )
+        return policy_for_table(self, parts[-2], parts[-1], catalog)
 
     def may_read(self, user: str, schema: str, table: str, catalog: str | None = None) -> bool:
         """Whether the allow-lists let ``user`` read ``schema.table``; unlisted users may."""

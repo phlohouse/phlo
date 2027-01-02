@@ -12,7 +12,11 @@ from pydantic import BaseModel, Field
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
-from phlo.config.project import as_current_format, runs_without_containers
+from phlo.config.project import (
+    _default_project_root,
+    as_current_format,
+    runs_without_containers,
+)
 from phlo.config.settings import get_settings
 from phlo.infrastructure.sign_in import is_no_auth, sign_in_names
 from phlo.rbac.files import AccessPlan, AccessRefused, plan_access
@@ -32,8 +36,10 @@ from phlo.security.access_policy import (
     with_tables,
 )
 from phlo.security.accounts import Account, people
+from phlo.security.copies import copies, overtaken
 from phlo.security.labelled import followed_labels, parse_access_policies
 from phlo.security.labels import Followed, parse_labels
+from phlo.security.policies_now import settings_now
 from phlo.security.reader import current_reader
 
 QUERY_ENGINE = "query_engine"
@@ -116,7 +122,32 @@ def plan_access_change(root: Path, changes: Sequence[AccessChange]) -> AccessPla
             check_access_policies(as_current_format(plan.settings))
         except ValueError as exc:
             raise AccessRefused(str(exc)) from exc
+        plan.notes.extend(_newly_overtaken(root, as_current_format(plan.settings)))
     return plan
+
+
+def overtaken_copies(root: Path, settings: Mapping[str, Any]) -> list[str]:
+    """What to say of every copy outside the lakehouse that ``settings`` have overtaken.
+
+    Says so too when that cannot be told.
+    """
+    try:
+        return _overtaken(root, settings)
+    except ValueError as exc:
+        return [str(exc)]
+
+
+def _overtaken(root: Path, settings: Mapping[str, Any]) -> list[str]:
+    return overtaken(parse_access_policies(settings, root), copies(root))
+
+
+def _newly_overtaken(root: Path, after: Mapping[str, Any]) -> list[str]:
+    """The copies that followed the rules until this change."""
+    try:
+        before = _overtaken(root, settings_now(root))
+        return [said for said in _overtaken(root, after) if said not in before]
+    except ValueError as exc:
+        return [str(exc)]
 
 
 def change_while_running(before: Mapping[str, Any], after: Mapping[str, Any]) -> PolicyChange:
@@ -224,7 +255,7 @@ class TableAccessView(BaseModel):
     enforcers: list[AccessEnforcerView] = Field(default_factory=list)
     still_open: list[str] = Field(
         default_factory=list,
-        description="Who sees everything whatever the policies hide, and what ends that.",
+        description="Where what the policies hide can still be seen, and what ends that.",
     )
     unenforced_engines: list[str] = Field(
         default_factory=list,
@@ -318,7 +349,10 @@ def describe_table_access(
             policies=[_policy_view(entry) for entry in entries or ()],
             hidden_from_you=None if mine is None else _policy_view(mine),
             enforcers=enforcers,
-            still_open=_still_open(project_config, enforcers, entries or ()),
+            still_open=[
+                *_still_open(project_config, enforcers, entries or ()),
+                *(_copies_of(f"{schema}.{table}", policies) if entries else ()),
+            ],
             unenforced_engines=unenforced,
             allow_listed_readers=readers,
             allow_listed_denied=[user for user in listed if user not in readers],
@@ -366,6 +400,13 @@ def people_and_table(
         PersonAndTable(name=one.name, roles=sorted(one.reader.roles), sees=seen(one))
         for one in accounts
     ]
+
+
+def _copies_of(table: str, policies: AccessPolicies | None) -> list[str]:
+    try:
+        return overtaken(policies, copies(_default_project_root()), table)
+    except ValueError as exc:
+        return [str(exc)]
 
 
 def _still_open(

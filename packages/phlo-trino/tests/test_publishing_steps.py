@@ -10,9 +10,16 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
 from psycopg2 import sql
 
 from phlo_trino import publishing
+
+
+@pytest.fixture(autouse=True)
+def _project(tmp_path, monkeypatch) -> None:
+    """Where the copies that were published are recorded."""
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
 
 
 def _render_sql(query: Any) -> str:
@@ -117,7 +124,10 @@ def test_publish_marts_creates_schema_and_applies_masking_policy(monkeypatch) ->
     monkeypatch.setattr(
         publishing,
         "_copy_table",
-        lambda **kw: seen_policies.append(kw["policy"]) or (len(trino.rows), len(trino.columns)),
+        lambda **kw: (
+            seen_policies.append(kw["policy"])
+            or (len(trino.rows), [name for name, *_ in trino.columns])
+        ),
     )
 
     stats = publishing.publish_marts_to_postgres(

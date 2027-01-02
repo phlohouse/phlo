@@ -387,6 +387,26 @@ def test_a_column_can_be_said_to_be_no_personal_data(project: Path) -> None:
         _run(project, "ALTER TABLE gold.customers ALTER COLUMN note DROP NOT PERSONAL DATA")
 
 
+def test_hiding_a_column_names_the_copies_that_still_show_it(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.security.copies import Copied, note_copy
+
+    held = Copied("gold.customers", {"id": None, "email": None})
+    note_copy(project, "The export customers", [held], asset="customers")
+    hide = "ALTER TABLE gold.customers ALTER COLUMN email SET MASK 'NULL' FOR ROLE analyst"
+    plan = access_policies.plan_access_change(project, read_statements(hide))
+    (said,) = [note for note in plan.notes if "The export customers" in note]
+    assert "phlo run customers" in said
+    _run(project, hide)
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(project))
+    view = access_policies.describe_table_access(plan.settings or {}, "gold", "customers")
+    assert said in view.still_open
+    again = hide.replace("analyst", "viewer").replace("email", "id")
+    notes = access_policies.plan_access_change(project, read_statements(again)).notes
+    assert not any(" email in" in note for note in notes)
+
+
 def test_saying_so_hides_nothing_and_needs_no_engine_that_can(project: Path) -> None:
     changes = read_statements("ALTER TABLE gold.customers ALTER COLUMN x SET NOT PERSONAL DATA")
     plan = access_policies.plan_access_change(project, changes)

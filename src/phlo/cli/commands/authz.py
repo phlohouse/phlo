@@ -21,6 +21,7 @@ import click
 
 from phlo.application.access_policies import (
     check_access_policies,
+    overtaken_copies,
     plan_access_change,
 )
 from phlo.application.discovery import discover_capabilities
@@ -438,6 +439,7 @@ def sync(path, backend, dry_run, output_json):
         with chdir(path or Path.cwd()):
             results = controller.sync(backends=backends, dry_run=dry_run)
             told = not dry_run and backends is None and _tell_engines_again(Path.cwd())
+            older = overtaken_copies(Path.cwd(), settings_now(Path.cwd()))
     except Exception as e:
         _failed(f"Sync failed: {e}")
 
@@ -456,12 +458,15 @@ def sync(path, backend, dry_run, output_json):
                     }
                     for name, item in results.items()
                 },
+                "copies_to_make_again": older,
             }
         )
         sys.exit(0 if all(item.success for item in results.values()) else 1)
 
     if told:
         show.line(_ENGINE_TOLD)
+    for said in older:
+        show.warning(said)
     if not results:
         if not told:
             show.line(_NOBODY_KEEPS_RULES)

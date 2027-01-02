@@ -6,6 +6,7 @@ success, failure, deny-rule rejection, and dry-run behavior.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -242,6 +243,31 @@ def test_sync_reports_result(
     assert result.exit_code == expected_exit
     for fragment in expected_output:
         assert fragment in result.output
+
+
+@pytest.mark.parametrize("readable", [True, False])
+def test_sync_names_the_copies_that_rules_have_overtaken(
+    runner, monkeypatch, tmp_path, readable
+) -> None:
+    from phlo.security.copies import FOLDER, Copied, note_copy
+
+    (tmp_path / "phlo.yaml").write_text(
+        "access_policies:\n- {table: gold.orders, users: [ana], column_masks: {email: 'NULL'}}\n"
+    )
+    note_copy(tmp_path, "The export orders", [Copied("gold.orders", {"email": None})])
+    if not readable:
+        next((tmp_path / FOLDER).glob("*.json")).write_text("[]")
+    ctrl = _FakeController()
+    ctrl.sync_return = {}
+    _patch(monkeypatch, controller=ctrl)
+    said = "The export orders was made on" if readable else "its copy is unknown"
+
+    for options in ([], ["--dry-run"]):
+        result = runner.invoke(authz_group, ["sync", "--path", str(tmp_path), *options])
+        assert result.exit_code == 0
+        assert said in " ".join(result.output.split())
+    result = runner.invoke(authz_group, ["sync", "--path", str(tmp_path), "--json"])
+    assert said in json.loads(result.output)["data"]["copies_to_make_again"][0]
 
 
 def test_sync_dry_run(runner, monkeypatch, tmp_path):
