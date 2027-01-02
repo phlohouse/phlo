@@ -284,3 +284,15 @@ A failed check keeps some of the values that it refused. Observatory and the API
 | The older table preview in the API | It refuses a protected table and points to the table's page. |
 
 A package that adds a query engine can support these rules too: see [Plugin API](plugin-api.md#protect-tables-in-your-query-engine).
+
+### Copies made before a rule
+
+An export, or a table copied to PostgreSQL, keeps the data it had on the day it was made. When you hide something later, phlo names each copy that still shows it, and the command that makes the copy again:
+
+```text
+The export orders was made on 2027-01-02, before the current rules for email in gold.orders. To make it again, run phlo run orders. Its earlier files stay until someone deletes them.
+```
+
+You see this after `phlo authz sql` and `phlo authz sync`, and on the **Who can see it** tab of the table. Until you make the copy again, whoever has it can read the old values. Delete the earlier files yourself, in `.phlo/exports/` and wherever you sent them.
+
+phlo keeps track of exports under `exports.tables`, exports that read with `context.select`, and tables copied with `phlo_trino.publishing`. It does not know about a file that your own query wrote. phlo records each copy in `.phlo/copies/`. If you delete a copy for good, also delete the file in `.phlo/copies/` that names it.

@@ -53,6 +53,7 @@ from typing import Any
 from uuid import uuid4
 
 from phlo.config.base import BaseConfig
+from phlo.config.project import _default_project_root
 from phlo.hooks import (
     HookCorrelation,
     LineageEventContext,
@@ -65,6 +66,7 @@ from phlo.hooks import (
 from phlo.logging import get_logger
 from phlo.references import ref
 from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, combined
+from phlo.security.copies import Copied, note_copy
 from phlo.security.labelled import parse_access_policies
 from phlo.utils import dedupe_preserve_order
 from psycopg2 import Error, errorcodes, sql
@@ -283,7 +285,7 @@ def _publish_marts(
                     masked_columns=sorted(policy.column_masks),
                     row_filter=policy.row_filter is not None,
                 )
-            row_count, column_count = _copy_table(
+            row_count, columns = _copy_table(
                 trino=trino,
                 postgres=postgres,
                 source_table=source_table,
@@ -292,6 +294,15 @@ def _publish_marts(
                 batch_size=batch_size,
                 policy=policy,
             )
+            note_copy(
+                _default_project_root(),
+                f"{schema}.{target_table} in {target_system}",
+                [Copied.under(policy, _unquoted(source_table), columns)],
+                asset=asset_key if getattr(context, "asset_key", None) else None,
+                partition=correlation.partition_key,
+                on_purpose=not apply_access_policies,
+            )
+            column_count = len(columns)
             stats[target_table] = TablePublishStats(
                 row_count=row_count,
                 column_count=column_count,
@@ -444,14 +455,15 @@ def _copy_table(
     target_table: str,
     batch_size: int,
     policy: TableAccessPolicy | None = None,
-) -> tuple[int, int]:
+) -> tuple[int, list[str]]:
     """Load privately, then atomically replace one serving table.
 
     With ``policy`` the rows are read through its masks and row filter.
 
     The staging table and replacement share one transaction. Readers retain
     the previous publication until the complete replacement commits; failure
-    rolls back both the replacement and its staging table.
+    rolls back both the replacement and its staging table. Returns how many rows
+    were copied, and which columns.
     """
     resolved_source_table = _resolve_source_table_reference(source_table)
     columns, source_table_ref = _describe_trino_table(trino, resolved_source_table)
@@ -497,7 +509,7 @@ def _copy_table(
         postgres.rollback()
         raise
 
-    return row_count, len(columns)
+    return row_count, [name for name, _pg_type, _expr in columns]
 
 
 def _put_in_place(cursor: Any, schema: str, staging: str, target: str) -> None:
@@ -582,6 +594,11 @@ def _protecting_policy(
         and (schema is None or entry.schema_name.lower() == schema)
         and (catalog is None or in_catalog(entry, catalog))
     )
+
+
+def _unquoted(source_table: str) -> str:
+    parts = _split_trino_qualified_name(_resolve_source_table_reference(source_table))
+    return ".".join(part for part, _was_quoted in parts)
 
 
 def _masked_relation(policy: TableAccessPolicy, source_ref: str, columns: list[str]) -> str:

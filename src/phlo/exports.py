@@ -39,6 +39,7 @@ from phlo.helpers.artifacts import (
 )
 from phlo.logging import get_logger
 from phlo.pipeline_validation import cron_problems
+from phlo.security.copies import Copied, note_copy
 
 logger = get_logger(__name__)
 
@@ -59,6 +60,8 @@ class ExportContext:
     runtime: RuntimeContext
     upstream_versions: dict[str, str] = field(default_factory=dict)
     details: dict[str, Any] = field(default_factory=dict)
+    # What ``select`` was asked for, and what it left out.
+    _copied: list[Copied] = field(default_factory=list, init=False, repr=False)
 
     def select(self, table: str, columns: Sequence[str]) -> str:
         """SQL that reads ``columns`` of ``table`` with the project's access policies applied.
@@ -74,7 +77,9 @@ class ExportContext:
         from phlo.security.labelled import parse_access_policies
 
         policies = parse_access_policies(load_project_config()) or AccessPolicies()
-        return policies.select_for_everyone(table, columns)
+        sql = policies.select_for_everyone(table, columns)
+        self._copied.append(Copied.under(policies.about(table), table, columns))
+        return sql
 
 
 def _export_root(destination: str | Path, name: str) -> Path:
@@ -216,7 +221,12 @@ def _project_root() -> Path:
 
 
 def _hold_for_publication(
-    logical_run_id: str, name: str, root: Path, manifest_path: Path, deliver_to: tuple[str, ...]
+    logical_run_id: str,
+    name: str,
+    root: Path,
+    manifest_path: Path,
+    deliver_to: tuple[str, ...],
+    copied: Iterable[Copied] = (),
 ) -> Path:
     """Record a committed set that becomes current once its WAP run is published."""
     directory = _project_root() / _WAP_EXPORTS / hashlib.sha256(logical_run_id.encode()).hexdigest()
@@ -231,6 +241,7 @@ def _hold_for_publication(
                 "root": str(root.resolve()),
                 "manifest": str(manifest_path.resolve()),
                 "deliver_to": list(deliver_to),
+                "copied": [asdict(one) for one in copied],
             },
             sort_keys=True,
         ),
@@ -297,6 +308,9 @@ def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -
         root = Path(record["root"])
         manifest_path = Path(record["manifest"])
         _make_current(root, manifest_path)
+        manifest = _read_manifest(manifest_path)
+        copied = [Copied(**one) for one in record.get("copied") or ()]
+        _note(name, copied, manifest.metadata.get("partition_key"), project_root)
         names = tuple(record.get("deliver_to") or ())
         if names:
             from phlo.export_delivery import (
@@ -308,7 +322,7 @@ def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -
 
             try:
                 record["deliveries"] = deliver(
-                    build_delivery(_read_manifest(manifest_path), manifest_path),
+                    build_delivery(manifest, manifest_path),
                     _resolve_delivery_targets(names),
                 )
             except (ExportDeliveryFailed, ExportsConfigError) as exc:
@@ -330,6 +344,21 @@ def release_wap_exports(logical_run_id: str, project_root: Path | None = None) -
         record_path.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
         outcome[name] = "released"
     return outcome
+
+
+def _note(
+    name: str, copied: list[Copied], partition: str | None, project_root: Path | None = None
+) -> None:
+    """Record which tables the set holds, before anything of it is sent."""
+    if copied:
+        note_copy(
+            project_root or _project_root(),
+            f"The export {name}",
+            copied,
+            asset=name,
+            partition=partition,
+            keeps_earlier=True,
+        )
 
 
 def _resolve_delivery_targets(names: tuple[str, ...]) -> list[Any]:
@@ -437,14 +466,18 @@ def export(
             }
             if wap_run_id is not None:
                 # Audited data only leaves the stack once the run is published.
-                held = _hold_for_publication(wap_run_id, name, root, manifest_path, destinations)
-                result["phlo/export_held_until_published"] = str(held)
-            elif targets:
-                from phlo.export_delivery import build_delivery, deliver
-
-                result["phlo/export_deliveries"] = deliver(
-                    build_delivery(manifest, manifest_path), targets
+                held = _hold_for_publication(
+                    wap_run_id, name, root, manifest_path, destinations, context._copied
                 )
+                result["phlo/export_held_until_published"] = str(held)
+            else:
+                _note(name, context._copied, routing.partition_key)
+                if targets:
+                    from phlo.export_delivery import build_delivery, deliver
+
+                    result["phlo/export_deliveries"] = deliver(
+                        build_delivery(manifest, manifest_path), targets
+                    )
             yield MaterializeResult(metadata=result)
 
         register_capability(

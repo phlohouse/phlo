@@ -278,6 +278,15 @@ def test_select_reads_a_protected_table_as_nobody_in_particular_sees_it(
     written = Path(current.artifacts[0].uri).read_text()
     assert written == repr(([(1, "***", "EU")], [(7,)]))
 
+    from phlo.security.copies import Copied, copies
+
+    (copy,) = copies(tmp_path)
+    assert (copy.name, copy.asset) == ("The export customers", "customers")
+    assert list(copy.holds) == [
+        Copied("marts.customers", {"id": None, "email": "'***'", "region": None}, "region = 'EU'"),
+        Copied("marts.orders", {"id": None}),
+    ]
+
 
 @pytest.mark.parametrize("columns", [[], "email", ["email; DROP TABLE x"]])
 def test_select_refuses_columns_it_cannot_quote(columns):
