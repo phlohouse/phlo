@@ -127,15 +127,25 @@ def plan_access_change(root: Path, changes: Sequence[AccessChange]) -> AccessPla
 
 
 def overtaken_copies(root: Path, settings: Mapping[str, Any]) -> list[str]:
-    """What to say of every copy outside the lakehouse that ``settings`` have overtaken."""
-    return overtaken(parse_access_policies(settings), copies(root))
+    """What to say of every copy outside the lakehouse that ``settings`` have overtaken.
+
+    Says so too when that cannot be told.
+    """
+    try:
+        return _overtaken(root, settings)
+    except ValueError as exc:
+        return [str(exc)]
+
+
+def _overtaken(root: Path, settings: Mapping[str, Any]) -> list[str]:
+    return overtaken(parse_access_policies(settings, root), copies(root))
 
 
 def _newly_overtaken(root: Path, after: Mapping[str, Any]) -> list[str]:
     """The copies that followed the rules until this change."""
     try:
-        before = overtaken_copies(root, settings_now(root))
-        return [said for said in overtaken_copies(root, after) if said not in before]
+        before = _overtaken(root, settings_now(root))
+        return [said for said in _overtaken(root, after) if said not in before]
     except ValueError as exc:
         return [str(exc)]
 

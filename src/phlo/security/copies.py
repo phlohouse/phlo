@@ -13,7 +13,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -88,7 +88,9 @@ def copies(root: Path) -> list[Copy]:
     found = []
     for path in (root / FOLDER).glob("*.json"):
         try:
-            record: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+            record: Any = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(record, dict):
+                raise ValueError("it is no record of a copy")
             holds = [Copied(**one) for one in record.pop("holds")]
             found.append(Copy(holds=holds, **record))
         except (OSError, ValueError, TypeError, KeyError) as exc:
@@ -157,9 +159,20 @@ def _said(table: str, about: Sequence[str], found: Sequence[Copy]) -> str:
     return said + again + earlier
 
 
+def _every_day(partitions: Sequence[str]) -> bool:
+    """Whether these are days with none left out between the first and the last."""
+    if not all(_DAY.fullmatch(one) for one in partitions):
+        return False
+    try:
+        days = {date.fromisoformat(one) for one in partitions}
+    except ValueError:
+        return False
+    return (max(days) - min(days)).days + 1 == len(days)
+
+
 def _command(asset: str, partitions: Sequence[str]) -> str:
     if not partitions:
         return f"phlo run {asset}"
-    if len(partitions) > _NAMED and all(_DAY.fullmatch(one) for one in partitions):
+    if len(partitions) > _NAMED and _every_day(partitions):
         return f"phlo run {asset} --partition-range {min(partitions)}..{max(partitions)}"
     return f"phlo run {asset} --partition {','.join(partitions)}"

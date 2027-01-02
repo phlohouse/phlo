@@ -63,6 +63,10 @@ def test_a_rule_about_one_catalogue_leaves_copies_from_another(tmp_path: Path) -
             [f"2025-01-0{day}" for day in range(1, 6)],
             "phlo run orders --partition-range 2025-01-01..2025-01-05.",
         ),
+        (
+            ["2025-01-01", "2025-01-02", "2025-01-03", "2025-12-31"],
+            "phlo run orders --partition 2025-01-01,2025-01-02,2025-01-03,2025-12-31.",
+        ),
         (["a", "b", "c", "d"], "phlo run orders --partition a,b,c,d."),
     ],
 )
@@ -81,8 +85,9 @@ def test_a_copy_that_leaves_nothing_out_on_purpose_is_named_as_such(tmp_path: Pa
     assert "because its code says so" in said and "phlo run" not in said
 
 
-def test_a_record_that_cannot_be_read_is_not_passed_over(tmp_path: Path) -> None:
+@pytest.mark.parametrize("text", ["{", "[]", "null", '{"name": "a"}'])
+def test_a_record_that_cannot_be_read_is_not_passed_over(tmp_path: Path, text: str) -> None:
     (tmp_path / FOLDER).mkdir(parents=True)
-    (tmp_path / FOLDER / "x.json").write_text("{", encoding="utf-8")
+    (tmp_path / FOLDER / "x.json").write_text(text, encoding="utf-8")
     with pytest.raises(ValueError, match="its copy is unknown"):
         copies(tmp_path)

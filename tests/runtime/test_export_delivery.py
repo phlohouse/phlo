@@ -493,6 +493,23 @@ def test_an_export_in_a_wap_run_is_held_until_the_run_is_published(project):
     assert len(destination.deliveries) == 1
 
 
+def test_a_held_export_counts_as_a_copy_once_it_is_published(project):
+    from phlo.exports import release_wap_exports
+    from phlo.security.copies import Copied, copies
+
+    @phlo.export(name="survey", destination=project / "exports", outputs={"a": "a.csv"})
+    def write(context: ExportContext) -> None:
+        (context.staging_dir / "a.csv").write_text(context.select("gold.orders", ["id"]))
+
+    execute_in_wap_run()
+    assert copies(project) == []
+
+    release_wap_exports("cron-abc", project)
+    (copy,) = copies(project)
+    assert (copy.name, copy.asset) == ("The export survey", "survey")
+    assert list(copy.holds) == [Copied("gold.orders", {"id": None})]
+
+
 def test_a_held_export_whose_destination_is_gone_says_so(project):
     from phlo.config.project import clear_config_cache
     from phlo.exports import held_export, release_wap_exports
