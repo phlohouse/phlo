@@ -189,9 +189,36 @@ describe('AccessTab', () => {
     )
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
-    expect(screen.getByText('Used here')).toBeTruthy()
-    expect(screen.getByText(/clickhouse does not hide/)).toBeTruthy()
+    expect(screen.getByText(/a copy of this data in clickhouse/)).toBeTruthy()
+    expect(screen.queryByText('Own user')).toBeNull()
     expect(await axe(container)).toHaveProperty('violations', [])
+  })
+
+  it('names where a rule about roles hides nothing', () => {
+    const [trino, duckdb] = surfaces
+    render(
+      <AccessTab
+        opened={null}
+        queries={null}
+        asset={asset}
+        data={{
+          ...protectedView,
+          policies: [{ ...policy, users: null, except_roles: ['admin'] }],
+          enforcers: [
+            {
+              ...trino,
+              surfaces: trino.surfaces.map((surface) => ({
+                ...surface,
+                roles_hold: surface.in_observatory,
+              })),
+            },
+            duckdb,
+          ],
+        }}
+      />,
+    )
+    expect(screen.getByText('Own user')).toBeTruthy()
+    expect(screen.queryByText('Service')).toBeNull()
   })
 
   it('shows labels that hide nothing yet, and what phlo cannot follow', () => {

@@ -3,7 +3,6 @@ import type { TableAccess } from '@/lib/data/api/assets'
 
 export type Policy = TableAccess['policies'][number]
 type Surface = TableAccess['enforcers'][number]['surfaces'][number]
-type AppliesTo = Surface['applies_to']
 
 export type ColumnAccess = {
   name: string
@@ -106,12 +105,18 @@ export function isRestricted(
 export const restrictedReaders = (policies: ReadonlyArray<Policy>) =>
   `Some of it is hidden from ${[...new Set(policies.map(whom))].join(', and from ')}.`
 
-export const appliesToLabel: Record<AppliesTo, string> = {
-  readers: 'By person and role',
-  listed_users: 'By person',
-  everyone: 'From everyone',
-  nobody: 'From nobody',
-}
+/** Where people read the table themselves, and no rule holds because it names roles. */
+export const placesWithout = (
+  data: Pick<TableAccess, 'enforcers' | 'policies'>,
+) =>
+  data.enforcers
+    .flatMap((enforcer) => enforcer.surfaces)
+    .filter(
+      (surface) =>
+        surface.applies_to === 'listed_users' &&
+        !surface.roles_hold &&
+        data.policies.every((policy) => policy.roles || policy.except_roles),
+    )
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
 export function restrictedLabel(policies: ReadonlyArray<Policy>): string {

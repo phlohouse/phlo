@@ -2,9 +2,9 @@
 import { Link } from '@tanstack/react-router'
 import * as React from 'react'
 import {
-  appliesToLabel,
   columnAccess,
   isRestricted,
+  placesWithout,
   restrictedLabel,
   restrictedReaders,
   whom,
@@ -20,7 +20,6 @@ import { cn } from '@/lib/utils'
 import { DataTable } from '@/components/ui/table'
 import { Heading } from '@/components/ui/heading'
 import { Notice } from '@/components/ui/notice'
-import { SidePanel } from '@/components/ui/side'
 import { Facts } from '@/components/ui/facts'
 import { Labelled } from '@/components/ui/field'
 import { IfPage } from '@/components/phlo/if-page'
@@ -48,73 +47,24 @@ const statusBadge: Record<
   unenforced: { label: 'The rules aren’t applied', variant: 'bad' },
 }
 
-const surfaceVariant = {
-  readers: 'info',
-  listed_users: 'info',
-  everyone: 'ok',
-  nobody: 'warn',
-} as const
-
-function Surfaces({ data }: { data: TableAccess }) {
-  const enforcers = [...data.enforcers].sort(
-    (a, b) => Number(b.selected) - Number(a.selected),
-  )
+/** What still shows all of the table, whatever the rules hide. */
+function StillOpen({ data }: { data: TableAccess }) {
+  const open = [
+    ...placesWithout(data).map((place) => place.description),
+    ...(data.unenforced_engines.length
+      ? [
+          `Whoever reads a copy of this data in ${data.unenforced_engines.join(', ')}`,
+        ]
+      : []),
+  ]
+  if (!open.length) return null
   return (
-    <div className="flex flex-col gap-3">
-      <Heading level={3} size="label">
-        Where this holds
-      </Heading>
-      {enforcers.map((enforcer) => (
-        <div
-          key={enforcer.engine}
-          className="flex flex-col gap-2 rounded-[10px] border border-border-card p-3"
-        >
-          <div className="flex items-center gap-2">
-            <Mono className="text-[13px] font-medium">{enforcer.engine}</Mono>
-            {enforcer.selected ? (
-              <Badge variant="branch" size="sm">
-                Used here
-              </Badge>
-            ) : null}
-          </div>
-          {enforcer.surfaces.map((surface) => (
-            <div key={surface.name} className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <Mono className="text-[12.5px] text-text-2">
-                  {surface.name}
-                </Mono>
-                <Badge
-                  variant={surfaceVariant[surface.applies_to]}
-                  size="sm"
-                  className="ml-auto"
-                >
-                  {appliesToLabel[surface.applies_to]}
-                </Badge>
-              </div>
-              <span className="text-[12.5px] leading-snug text-muted-foreground">
-                {surface.description}
-              </span>
-            </div>
-          ))}
-        </div>
+    <Notice tone="warn" className="flex flex-col gap-1">
+      <span className="font-medium">Still shown in full to</span>
+      {open.map((place) => (
+        <span key={place}>{place}</span>
       ))}
-      {!enforcers.length ? (
-        <span className="text-[13px] text-muted-foreground">
-          No installed engine can hide columns or rows.
-        </span>
-      ) : null}
-      {data.unenforced_engines.length ? (
-        <Notice tone="warn" className="flex flex-col gap-1.5">
-          <span className="font-medium">Not hidden everywhere</span>
-          <span>
-            {data.unenforced_engines.join(', ')}{' '}
-            {data.unenforced_engines.length === 1 ? 'does' : 'do'} not hide
-            anything. Whoever reads this data there, such as from a published
-            copy, sees all of it.
-          </span>
-        </Notice>
-      ) : null}
-    </div>
+    </Notice>
   )
 }
 
@@ -467,48 +417,38 @@ export function AccessTab({
   const hides = data?.status === 'protected'
   const tells = hides || Boolean(data?.labels.length)
   return (
-    <div className="flex flex-col @4xl:flex-row">
-      <section
-        className={cn(pad, 'flex min-w-0 flex-col gap-[22px] @4xl:flex-1')}
-      >
-        {data ? (
-          <>
-            <AccessSummary data={data} />
-            {children}
-            {data.not_followed ? (
-              <Notice tone="warn">{data.not_followed}</Notice>
-            ) : null}
-            {tells ? (
-              <ColumnTable
-                rows={columnAccess(asset.columns, data.policies, data.labels)}
-              />
-            ) : null}
-            {hides ? (
-              <>
-                <RowFilters policies={data.policies} />
-                {data.enforcers.length ? <UserCheck data={data} /> : null}
-              </>
-            ) : null}
-            {data.enforcers.length && data.status !== 'invalid' ? (
-              <HowToHide asset={asset} data={data} />
-            ) : null}
-          </>
-        ) : (
-          <p className="m-0 text-[13px] text-text-3">
-            phlo doesn’t know which table in the lakehouse this is, so it can’t
-            say who sees it.
-          </p>
-        )}
-      </section>
-      <SidePanel name="access" usual={300} from="pane">
-        {data ? (
-          <>
-            <AllowLists data={data} />
-            {hides ? <Surfaces data={data} /> : null}
-          </>
-        ) : null}
-        <Use opened={opened} queries={queries} />
-      </SidePanel>
-    </div>
+    <section className={cn(pad, 'flex min-w-0 flex-col gap-[22px]')}>
+      {data ? (
+        <>
+          <AccessSummary data={data} />
+          {children}
+          {data.not_followed ? (
+            <Notice tone="warn">{data.not_followed}</Notice>
+          ) : null}
+          {tells ? (
+            <ColumnTable
+              rows={columnAccess(asset.columns, data.policies, data.labels)}
+            />
+          ) : null}
+          {hides ? (
+            <>
+              <StillOpen data={data} />
+              <RowFilters policies={data.policies} />
+              {data.enforcers.length ? <UserCheck data={data} /> : null}
+            </>
+          ) : null}
+          <AllowLists data={data} />
+          {data.enforcers.length && data.status !== 'invalid' ? (
+            <HowToHide asset={asset} data={data} />
+          ) : null}
+        </>
+      ) : (
+        <p className="m-0 text-[13px] text-text-3">
+          phlo doesn’t know which table in the lakehouse this is, so it can’t
+          say who sees it.
+        </p>
+      )}
+      <Use opened={opened} queries={queries} />
+    </section>
   )
 }
