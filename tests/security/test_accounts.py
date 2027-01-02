@@ -154,5 +154,7 @@ def test_a_table_says_what_each_person_sees_of_it(tmp_path: Path, monkeypatch) -
 
     assert seen("orders") == {"ana": "part", "guest": "nothing", "root": "everything"}
     assert seen("other") == {"ana": "everything", "guest": "nothing", "root": "everything"}
+    settings["access_policies"] = [hides, {"users": ["ana"], "tables": ["gold.other"]}]
+    assert (seen("orders")["ana"], seen("other")["ana"]) == ("nothing", "everything")
     assert set(seen("orders", "prod").values()) == {"nothing"}
     assert people_and_table({"access_policies": [{"table": "x"}]}, "gold", "orders") == []

@@ -376,7 +376,7 @@ def people_rules(accounts: Iterable[Account], access: AccessPolicies | None) -> 
     """
     alike: dict[Any, list[Account]] = {}
     for account in accounts:
-        allowed = access.allowed_tables(account.name) if access is not None else None
+        allowed = _allow_listed(account, access)
         hidden = account.hidden(access)
         key = (
             account.reads,
@@ -394,6 +394,11 @@ def people_rules(accounts: Iterable[Account], access: AccessPolicies | None) -> 
         rules.catalogs.append({**who, "allow": "all" if writes else "read-only"})
         rules.schemas.append({**who, "owner": EVERY_TABLE in writes})
         rules.queries.append({**who, "allow": ["execute"]})
+        # How SQL programs list the tables, of which Trino leaves out what the rules refuse. The
+        # rest of ``system`` has the queries of others, with the values that they look for.
+        system = {**who, "catalog": "system"}
+        rules.tables.append({**system, "schema": "jdbc", "privileges": ["SELECT"]})
+        rules.tables.append({**system, "privileges": []})
         rules.tables.extend(_hidden_from(same[0], who, same[0].hidden(access), access, allowed))
         for tables, privileges in [
             *((one, _OWN) for one in writes),
@@ -402,12 +407,22 @@ def people_rules(accounts: Iterable[Account], access: AccessPolicies | None) -> 
             rules.tables.extend(
                 {**who, **match, "privileges": privileges} for match in _matches(tables, allowed)
             )
-        # How SQL programs list the tables, of which Trino leaves out what the rules refuse.
-        rules.tables.append(
-            {**who, "catalog": "system", "schema": "jdbc", "privileges": ["SELECT"]}
-        )
         rules.tables.append({**who, "privileges": []})
     return rules
+
+
+def _allow_listed(
+    account: Account, access: AccessPolicies | None
+) -> list[tuple[str | None, str, str]] | None:
+    """The tables on every allow-list that names them in any way, ``None`` without one."""
+    if access is None:
+        return None
+    lists = [
+        tables
+        for name in sorted(account.reader.names)
+        if (tables := access.allowed_tables(name)) is not None
+    ]
+    return [one for one in lists[0] if all(one in other for other in lists)] if lists else None
 
 
 def _hidden_from(

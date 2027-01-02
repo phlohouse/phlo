@@ -963,6 +963,16 @@ def _record_query_auth(config_file: Path, *, requested: bool) -> None:
     )
 
 
+def _record_query_auth_off(config_file: Path) -> None:
+    """Record that query engines ask nobody to sign in. TLS stays as it is."""
+    config = project_settings(config_file.parent)
+    block = config.get("query_auth")
+    if isinstance(block, dict) and block.get("enabled") is True:
+        config["query_auth"] = {**block, "enabled": False}
+        write_project_document(config_file.parent, config)
+        show.detail(f"Turned off in {PHLO_CONFIG_FILE}: query_auth")
+
+
 def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: str) -> None:
     """Record ``<key>: {enabled: true}`` in phlo.yaml, keeping any other settings of it."""
     if not requested:
@@ -1002,7 +1012,10 @@ def _record_security_choices(
             service.query_auth
             for service in _chosen_services(config_file, discovery, all_services, profiles)
         )
-    _record_query_auth(config_file, requested=bool(query_auth or secure))
+    if query_auth is False:
+        _record_query_auth_off(config_file)
+    else:
+        _record_query_auth(config_file, requested=bool(query_auth or secure))
     if secure:
         _record_hardening(config_file, discovery, all_services, profiles)
 
@@ -1425,6 +1438,14 @@ def _own_code_locations(config: dict) -> str | None:
     return None
 
 
+_LOCAL_API = {"authorization": {"backend": "default", "mode": "required"}}
+
+
+def _own_api(config: Mapping[str, Any]) -> Any:
+    """``api`` if it says more than what phlo wrote there itself."""
+    return None if config.get("api") == _LOCAL_API else config.get("api")
+
+
 def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
     """Refuse onboarding over environment mappings or security set up by hand."""
     if effective.get("PHLO_V1_ENVIRONMENTS"):
@@ -1577,9 +1598,11 @@ def _configure_observatory_dev(
     root = phlo_dir.parent
     # Without sign-in everyone is one administrator, whom the one that signs in replaces.
     begins = not no_auth and config.get("authentication") == NO_AUTH_AUTHENTICATION
-    if not begins:
-        _require_untouched_security(config, effective)
-    elif (root / OLD_ACCESS).is_dir() and not (root / ROLES_FILE).is_file():
+    _require_untouched_security(
+        {**config, "authentication": None, "api": _own_api(config)} if begins else config,
+        effective,
+    )
+    if begins and (root / OLD_ACCESS).is_dir() and not (root / ROLES_FILE).is_file():
         raise user_error(
             f"Roles are still in {OLD_ACCESS}/. An upgrade moves them to {ACCESS}/.",
             run="phlo services upgrade",
@@ -1589,7 +1612,7 @@ def _configure_observatory_dev(
     config["authentication"] = (
         copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
     )
-    config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
+    config["api"] = copy.deepcopy(_LOCAL_API)
     # Without sign-in, and outside development, the stack keeps its own environment.
     if development and not no_auth:
         config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "development"

@@ -541,6 +541,30 @@ def test_sign_in_for_queries_can_stay_off(tmp_path: Path, monkeypatch: pytest.Mo
     assert config["authentication"] == {"provider": "jwt"}
 
 
+def test_sign_in_for_queries_can_be_turned_off_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _init("--auth")
+    assert _init("--no-query-auth", "--force")["query_auth"] == {"enabled": False}
+
+
+def test_sign_in_replaces_no_authorization_that_someone_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    monkeypatch.chdir(tmp_path)
+    config = _init()
+    config["api"]["authorization"]["backend"] = "opa"
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
+    result = CliRunner().invoke(init_module.init_cmd, ["--no-dev", "--auth", "--force"])
+    assert result.exit_code == 1
+    assert "Existing API authorization will not be overwritten" in result.output
+    after = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert (after["api"], after["authentication"]) == (config["api"], config["authentication"])
+
+
 def test_sign_in_can_come_later_and_keeps_the_roles_of_others(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

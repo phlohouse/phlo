@@ -354,7 +354,9 @@ def people_and_table(
         return []  # The view says what is wrong.
 
     def seen(account: Account) -> Sees:
-        if not account.may_read(schema, table):
+        if not account.may_read(schema, table) or (
+            policies is not None and policies.closed_to(account.reader, schema, table)
+        ):
             return "nothing"
         hidden = account.hidden(policies)
         about = policies_for_table(AccessPolicies(tables=hidden), schema, table, None)

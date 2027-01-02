@@ -1287,6 +1287,24 @@
       "replacement": "--query-auth or --no-query-auth",
       "decision": "The option can now be turned off too, because --auth turns it on. --query-auth does what it did.",
       "without_deprecation": true
+    },
+    {
+      "surface": "python",
+      "subject": "phlo.security.access_policy.AccessPolicySurface.roles_hold",
+      "change": "removed",
+      "removed_in": "0.22.0",
+      "replacement": "phlo.security.access_policy.AccessPolicySurface.gap",
+      "decision": "An engine now says in its own words who still sees everything and what ends that. Every plugin that set it is in this repository, so the plugin API stays 1.0. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "python",
+      "subject": "phlo.config_schema.QueryPersonConfig",
+      "change": "removed",
+      "removed_in": "0.22.0",
+      "replacement": "A role in access/roles.yaml",
+      "decision": "The setting query_auth.identity_provider.people was a second list of people, which could say something else than their roles. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
     }
   ]
 }

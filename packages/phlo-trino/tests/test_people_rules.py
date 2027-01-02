@@ -122,6 +122,25 @@ def test_an_allow_list_and_the_role_both_have_to_allow_a_table() -> None:
     assert _rule(document, "ana", "", "", section="catalogs")["allow"] == "read-only"
 
 
+def test_nobody_reads_the_queries_of_others_however_much_their_role_allows() -> None:
+    document = _document([_account("root", "admin", writes=(EVERY_TABLE,))])
+    assert "INSERT" in _may(document, "root", "gold", "orders")
+    assert _may(document, "root", "runtime", "queries", catalog="system") == []
+    assert _may(document, "root", "jdbc", "tables", catalog="system") == ["SELECT"]
+
+
+def test_an_allow_list_counts_under_each_name_that_someone_has() -> None:
+    ana = Account(
+        "ana@example.com",
+        Reader(frozenset({"ana@example.com", "sub-12"}), frozenset(), frozenset()),
+        (EVERY_TABLE,),
+        (),
+    )
+    document = _document([ana], {"users": ["sub-12"], "tables": ["gold.orders"]})
+    assert _may(document, "ana@example.com", "gold", "orders") == ["SELECT"]
+    assert _may(document, "ana@example.com", "gold", "other") == []
+
+
 def test_people_come_before_the_services_and_nobody_else_gets_in() -> None:
     document = _document([_account("ana", "finance", (Tables("gold", "*"),))])
     assert _may(document, "sam", "gold", "orders") == []
