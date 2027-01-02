@@ -643,6 +643,9 @@ def init_cmd(
     )
     effective_proxy_only = _proxy_only_now(existing_config, services_to_install)
     _warn_secret_env_overrides(env_overrides, services_to_install)
+    grant_dev_access(
+        phlo_dir.parent, services_to_install, existing_config.get("environments") or {}
+    )
 
     # Generate docker-compose.yml
     composer = ComposeGenerator(discovery, host_identity=project_container_host_identity())
@@ -734,9 +737,6 @@ def init_cmd(
     volumes_dir = phlo_dir / "volumes"
     volumes_dir.mkdir(exist_ok=True)
     prepare_api_runtime_directories(phlo_dir, (service.name for service in services_to_install))
-    grant_dev_access(
-        phlo_dir.parent, services_to_install, existing_config.get("environments") or {}
-    )
 
     # Copy service files (Dockerfiles, configs, etc.). A forced regeneration
     # replaces hand edits, so keep a copy of each and say how to keep the change.
