@@ -2,6 +2,12 @@ name: airflow-dag-processor
 description: Airflow DAG processor; parses the project's pipelines into DAGs
 category: orchestration
 default: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It reads the project's pipelines for Airflow, and nobody can reach it.
+
 # Part of the stack only while Airflow is the active orchestrator.
 orchestrator: airflow
 phlo_dev: true

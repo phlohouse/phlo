@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from phlo.plugins._service_yaml import load_service_yaml
 from phlo.plugins._service_yaml import refresh as refresh_yaml
+from phlo.plugins.discovery.regulated_support import RegulatedSupport
 from phlo.plugins.discovery.setting_card import SettingCard
 from phlo.plugins.discovery.tool_card import ToolCard
 from phlo.plugins.discovery.web_page import WebPage
@@ -320,6 +321,8 @@ class ServiceDefinition:
     # A backend that only the stack's other services talk to. The production profile
     # publishes none of its ports and gives it no route, and the checks insist on it.
     internal: bool = False
+    # Whether the service fits in regulated mode, and why; None when nobody looked.
+    regulated: RegulatedSupport | None = None
     # Observatory's pages reach people through this service, so a page does not stop it, or
     # what it needs: nobody could start it again from there.
     carries_pages: bool = False
@@ -616,6 +619,7 @@ class ServiceDefinition:
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
             internal=data.get("internal", False),
+            regulated=RegulatedSupport.parse(data["name"], data.get("regulated")),
             carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
             tool=(tool := ToolCard.parse(data["name"], data.get("tool"))),
@@ -672,6 +676,7 @@ class ServiceDefinition:
             enabled_by=data.get("enabled_by"),
             project_code_networks=data.get("project_code_networks") or [],
             internal=data.get("internal", False),
+            regulated=RegulatedSupport.parse(data["name"], data.get("regulated")),
             carries_pages=data.get("carries_pages", False),
             external=data.get("external", False),
             tool=(tool := ToolCard.parse(data["name"], data.get("tool"))),

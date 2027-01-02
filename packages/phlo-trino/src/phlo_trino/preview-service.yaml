@@ -9,6 +9,12 @@ description: Answers questions from Observatory, reading only
 category: core
 default: false
 profile: api
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It only reads, and only phlo's API has its passwords.
+
 # Added with phlo-api and trino, but started beside the API rather than after
 # it is healthy: the entrypoint waits only for the files the API writes first.
 companion_of:

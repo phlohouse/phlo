@@ -7,6 +7,11 @@ category: catalog
 default: false
 profile: openmetadata
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It changes one password and stops.
+
 depends_on:
   - openmetadata
 

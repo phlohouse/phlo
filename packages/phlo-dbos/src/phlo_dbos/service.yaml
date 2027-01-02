@@ -6,6 +6,12 @@ category: orchestration
 # whose catalogue and query engine are services enables this one
 # (`phlo init` does so for DBOS on the pond and lake stacks): the assets then run here.
 default: false
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It runs what phlo's API and the schedules ask for, and nobody can reach it.
+
 orchestrator: dbos
 phlo_dev: true
 

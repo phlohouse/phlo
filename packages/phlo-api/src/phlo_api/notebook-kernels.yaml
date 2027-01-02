@@ -5,6 +5,11 @@ category: api
 default: false
 profile: notebooks
 
+# Whether regulated mode takes this service, and why.
+regulated:
+    supported: false
+    because: It runs any Python that people write, which can go around phlo's permissions once notebooks may reach the lakehouse.
+
 tool:
     title: Notebooks
     does: Run SQL and Python side by side on one page, and keep the working next to the answer.

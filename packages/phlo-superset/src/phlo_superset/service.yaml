@@ -3,6 +3,11 @@ description: Charts and dashboards of your tables
 category: bi
 default: true
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It reads tables as one user for everybody, so phlo cannot tell who saw what.
+
 tool:
   title: Superset
   does: Make charts from your tables, and put them together as dashboards.

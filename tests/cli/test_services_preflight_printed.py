@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import click
 import httpx
 import pytest
+import yaml
 
 from phlo.cli.commands.services import preflight
 from phlo.cli.commands.services.preflight import preflight_cmd, published_service_url
@@ -94,6 +95,9 @@ data.profile = "observatory-dev"
     assert json.loads(kept.read_text())["passed"] is True
 
 
+LOCAL_SIGN_IN = "authentication: {provider: jwt}\nservices:\n  dex: {enabled: true}\n"
+
+
 def test_a_project_that_lacks_everything(shown: Shown, project: Path) -> None:
     Path("phlo.yaml").write_text("name: shop\n")
     Path(".phlo/docker-compose.yml").write_text("services: {}\n")
@@ -165,6 +169,40 @@ def test_only_for_development(
     printed = shown(preflight_cmd, "--observatory-dev", *args)
     said = "[0]\n  ✓" if fine else "[1]\n  ✗"
     assert printed.startswith(f"{said} development_only: Use only a development deployment.\n")
+
+
+@pytest.mark.parametrize(
+    ("settings", "said"),
+    [
+        ("", "✗ development_only: Regulated mode needs sign-in."),
+        (LOCAL_SIGN_IN, "✗ development_only: Regulated mode refuses dex (It has one account"),
+        (
+            LOCAL_SIGN_IN + "surfaces:\n  dex: {allow: true}\n",
+            "✓ development_only: Use only a development deployment.",
+        ),
+    ],
+)
+def test_regulated_mode_and_the_local_sign_in(
+    shown: Shown, project: Path, settings: str, said: str
+) -> None:
+    Path("phlo.yaml").write_text("name: shop\nregulated: true\n" + settings)
+    assert f"  {said}" in shown(preflight_cmd, "--observatory-dev")
+
+
+@pytest.mark.parametrize("where", ["variable", "file"])
+def test_the_environment_turns_regulated_mode_on_and_off(
+    shown: Shown, project: Path, monkeypatch: pytest.MonkeyPatch, where: str
+) -> None:
+    def asked(in_phlo_yaml: str, in_environment: str) -> bool:
+        Path("phlo.yaml").write_text(f"name: shop\nregulated: {in_phlo_yaml}\n{LOCAL_SIGN_IN}")
+        if where == "variable":
+            monkeypatch.setenv("PHLO_REGULATED", in_environment)
+        else:
+            Path(".phlo/.env").write_text(f"PHLO_REGULATED={in_environment}\n")
+        return "Regulated mode refuses dex" in shown(preflight_cmd, "--observatory-dev")
+
+    assert asked("false", "true")
+    assert not asked("true", "false")
 
 
 def report(*checks: tuple[str, str, str]) -> SimpleNamespace:
@@ -741,3 +779,37 @@ def test_where_the_pages_are(
     answer.returncode = 1
     with pytest.raises(click.ClickException, match="Cannot resolve generated Compose"):
         preflight._loopback_observatory_urls("podman")
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_a_regulated_stack_starts_once_its_local_sign_in_is_accepted(
+    project: Path, accepted: bool
+) -> None:
+    """Its pages are on no port of the host, so there is nothing to wait for there."""
+    settings = {
+        "name": "shop",
+        "regulated": True,
+        "authentication": {"provider": "jwt"},
+        "services": {name: {"enabled": True} for name in ("dex", "phlo-api", "observatory")},
+        "surfaces": {"dex": {"allow": accepted}},
+    }
+    Path("phlo.yaml").write_text(yaml.safe_dump(settings))
+
+    def start() -> tuple[tuple[str, ...], tuple[str, str, str] | None]:
+        return preflight.prepare_observatory_start(
+            project=settings,
+            opt_in=False,
+            native=False,
+            profile=(),
+            service=(),
+            detach=True,
+            backend_name=None,
+        )
+
+    if not accepted:
+        with pytest.raises(click.ClickException, match="Regulated mode refuses dex"):
+            start()
+        return
+    services, urls = start()
+    assert {"dex", "gateway", "observatory"} <= set(services)
+    assert urls is None

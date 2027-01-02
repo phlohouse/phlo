@@ -149,23 +149,3 @@ class TestSurfaceOperationMapping:
         for op in mapped_ops:
             assert "framework_metadata" in op
             assert "graphql_operations" in op["framework_metadata"]
-
-
-class TestGatingIntegration:
-    """Tests verifying dagster is properly integrated with gating."""
-
-    def test_dagster_is_not_blocked_in_regulated_mode(self, monkeypatch):
-        """Verify dagster-webserver is allowed in regulated mode."""
-        from phlo.security.gating import is_service_allowed
-
-        monkeypatch.setenv("PHLO_REGULATED", "true")
-
-        assert is_service_allowed("dagster-webserver", regulated=True) is True
-
-    def test_dagster_daemon_is_not_blocked_in_regulated_mode(self, monkeypatch):
-        """Verify dagster-daemon is allowed in regulated mode."""
-        from phlo.security.gating import is_service_allowed
-
-        monkeypatch.setenv("PHLO_REGULATED", "true")
-
-        assert is_service_allowed("dagster-daemon", regulated=True) is True

@@ -3,6 +3,12 @@ name: dagster-code
 description: Reads your project and does the work of its pipelines
 category: orchestration
 default: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It runs the project's own code for Dagster, and only Dagster reaches it.
+
 # Part of the stack only while Dagster is the active orchestrator.
 orchestrator: dagster
 phlo_dev: true

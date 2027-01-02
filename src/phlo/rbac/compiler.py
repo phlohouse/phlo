@@ -86,6 +86,9 @@ def project_context(backend_name: str) -> CompilerContext:
 # How the API names what a route is for, such as `env=sandbox|table_name=silver.orders`.
 # No table, bucket or branch is called that, so these policies grant nothing elsewhere.
 _API_RESOURCE = re.compile(r"[a-z_]+=")
+# How a command names itself, such as `cli:services.start` or `dbt:dbt.run`. The command
+# checks these policies, and nothing that a service keeps has a colon in its name.
+_COMMAND = re.compile(r"[a-z_*]+:")
 
 
 class GovernanceCompiler(ABC):
@@ -113,9 +116,11 @@ class GovernanceCompiler(ABC):
         return "backend" if self.supports_action(action) else "unsupported"
 
     def applicability_of(self, policy: PolicyRule) -> str:
-        """Return who enforces a policy. One that names what an API route is for is the API's."""
+        """Return who enforces a policy. One that names an API route or a command is theirs."""
         pattern = policy.resource_id_pattern
-        if _API_RESOURCE.match(pattern) or (policy.resource_type, pattern) == ("project",) * 2:
+        if _API_RESOURCE.match(pattern) or _COMMAND.match(pattern):
+            return "surface"
+        if (policy.resource_type, pattern) == ("project",) * 2:
             return "surface"
         return self.policy_applicability(policy.action, policy.resource_type)
 

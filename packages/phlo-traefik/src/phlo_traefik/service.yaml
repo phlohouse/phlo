@@ -4,6 +4,11 @@ category: networking
 default: false
 profile: proxy
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It gives names to services that regulated mode looks at one by one, and asks for sign-in when the stack has it.
+
 tool:
   title: Traefik
   does: >-

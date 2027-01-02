@@ -4,6 +4,11 @@ category: observability
 default: false
 profile: observability
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It answers whoever can reach its port, without sign-in, unless you set that up yourself.
+
 tool:
   title: phlo-observe
   does: >-

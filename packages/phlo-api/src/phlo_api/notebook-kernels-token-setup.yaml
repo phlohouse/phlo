@@ -11,6 +11,11 @@ category: api
 default: false
 profile: notebooks
 
+# Whether regulated mode takes this service, and why.
+regulated:
+    supported: true
+    because: It hands over one key, without a network, and stops.
+
 image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
 compose:

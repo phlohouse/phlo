@@ -4,7 +4,7 @@ Submodules:
     mode: regulated mode detection (PHLO_REGULATED env var).
     adapters: SurfaceOperation, RegulatedSurfaceAdapter, EnforcementResult types.
     enforcement: EnforcementContext singleton and enforce() core function.
-    gating: surface-level allowlist/blocklist for regulated mode.
+    gating: which services a stack may run in regulated mode.
     validation: startup validation for regulated mode.
 """
 
@@ -17,14 +17,7 @@ from phlo.security.adapters import (
     SurfaceOperation,
 )
 from phlo.security.enforcement import EnforcementContext, enforce, would_allow
-from phlo.security.gating import (
-    UnsupportedSurfaceError,
-    check_service_allowed,
-    get_approved_services,
-    get_blocked_services,
-    is_service_allowed,
-    validate_service_selection,
-)
+from phlo.security.gating import validate_service_selection
 from phlo.security.mode import is_regulated
 from phlo.security.production_preflight import (
     ProductionReadinessCheck,
@@ -57,13 +50,8 @@ __all__ = [
     "RegulatedValidationReport",
     "SurfaceActivationStatus",
     "SurfaceOperation",
-    "UnsupportedSurfaceError",
-    "check_service_allowed",
     "enforce",
-    "get_approved_services",
-    "get_blocked_services",
     "is_regulated",
-    "is_service_allowed",
     "load_effective_environment",
     "require_regulated_validation",
     "run_production_readiness",

@@ -4,6 +4,11 @@ category: catalog
 default: false
 profile: openmetadata
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It prepares a database and stops.
+
 depends_on:
   - openmetadata-mysql
   - openmetadata-elasticsearch

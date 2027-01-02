@@ -3,6 +3,11 @@ description: Browse the PostgreSQL database
 category: admin
 default: true
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It opens PostgreSQL around phlo's permissions and audit.
+
 tool:
   title: pgweb
   does: >-

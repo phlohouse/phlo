@@ -3,6 +3,11 @@ description: Takes in streams of events
 category: ingestion
 default: false
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: false
+  because: It takes events from, and gives them to, whoever can reach its port, without sign-in.
+
 tool:
   title: Kafka
   does: >-

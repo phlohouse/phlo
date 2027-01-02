@@ -3,6 +3,12 @@ description: Shows Traefik which services have a page, and lets it change nothin
 category: networking
 default: false
 profile: proxy
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It tells Traefik which containers there are, and lets it change nothing.
+
 image: haproxy:3.5-alpine@sha256:18fa3042158162bc4864a6bd2a2f21e39eb3f3bf612ecc0733c9727c05aff3ca
 networks:
   traefik-docker:

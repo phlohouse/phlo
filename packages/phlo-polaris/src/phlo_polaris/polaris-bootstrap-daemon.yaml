@@ -2,6 +2,12 @@ name: polaris-bootstrap
 description: Initialize the persistent Polaris realm without rotating existing credentials
 category: catalog
 default: false
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It prepares the catalogue and stops.
+
 image: apache/polaris-admin-tool:1.7.0@sha256:3d8a24cea57aef3b71a0d7b09e5d2278d01e7e1b30071bf6648f2a6953322cca
 depends_on:
   - postgres

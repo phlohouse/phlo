@@ -72,7 +72,10 @@ class Project:
         self.write("phlo.yaml", {"name": "shop"})
         self.write("access/roles.yaml", ROLES)
         self.write("access/policies.yaml", {"version": 1, "policies": [RULE]})
-        self.write(".phlo/docker-compose.yml", {"services": {"postgres": {}}})
+        self.write(
+            ".phlo/docker-compose.yml",
+            {"services": {"postgres": {"labels": {"phlo.regulated": "yes: It is internal."}}}},
+        )
 
     def write(self, name: str, content: Any) -> None:
         path = self.root / name
@@ -246,7 +249,7 @@ def test_the_settings_can_be_in_phlo_yaml(project):
         (
             ".phlo/docker-compose.yml",
             {"services": {"postgres": "x"}},
-            {"internal_backend_boundary"},
+            {"internal_backend_boundary", "unsupported_surfaces_disabled"},
         ),
     ],
 )
@@ -311,6 +314,24 @@ def test_a_service_outside_regulated_mode_stops_the_start(project):
     project.patch.setenv("PHLO_ENABLED_SERVICES", "pgweb")
     wrong = project.wrong()
     assert set(wrong) == {"unsupported_surfaces_disabled"}
-    assert wrong["unsupported_surfaces_disabled"] == (
-        "Blocked services: pgweb (Not an approved regulated entry point)"
+    assert wrong["unsupported_surfaces_disabled"].startswith(
+        "Refused services: pgweb (It opens PostgreSQL around phlo's permissions and audit)."
     )
+
+
+@pytest.mark.parametrize(
+    ("action", "kind", "pattern", "fine"),
+    [
+        ("*", "*", "*:*", True),
+        ("infrastructure.start", "infrastructure", "cli:services.start", True),
+        ("storage.manage", "storage", "minio:minio", True),
+        ("secrets.write", "secrets", "*", True),
+        ("*", "*", "*", False),
+        ("infrastructure.start", "infrastructure", "*", False),
+    ],
+)
+def test_a_rule_about_commands_does_not_stop_the_start(project, action, kind, pattern, fine):
+    about = {"type": kind, "id_pattern": pattern}
+    rule = {**RULE, "action": action, "resource": about}
+    project.write("access/policies.yaml", {"version": 1, "policies": [rule]})
+    assert set(project.wrong()) == (set() if fine else {"backend_sync_status"})

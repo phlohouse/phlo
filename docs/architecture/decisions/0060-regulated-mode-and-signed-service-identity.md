@@ -33,16 +33,15 @@ caller could spoof.
    precedence (`phlo.security.mode.is_regulated`). The earlier `PHLO_REGULATED_MODE`
    variable and `regulated_mode` key were removed in 0.19.0
    ([ADR 0065](0065-deprecation-and-removal-schedule.md)).
-2. **Every surface has a classification.** `phlo.security.gating` and the
-   [regulated surface inventory](../regulated-surface-inventory.md) place each
+2. **Every surface has a classification.** The
+   [regulated surface inventory](../regulated-surface-inventory.md) places each
    surface in one class: control-plane enforced (`phlo-api`, CLI, Dagster
    webserver), autonomous execution (Dagster daemon), data-plane governed through
-   compiled backend RBAC (Trino, PostgreSQL, MinIO, Nessie), ingress-gated and
-   write-restricted (Hasura, PostgREST, Superset), inherited protection, or blocked
-   (pgweb, direct OpenMetadata). In regulated mode, blocked services cannot be
-   selected unless `phlo.yaml` sets `surfaces.<service>.allow: true` (a warning and
-   an audit event record the choice), and write-restricted services are read-only
-   unless `phlo.yaml` opts in.
+   compiled backend RBAC (Trino, PostgreSQL, MinIO, Nessie), inherited protection, or
+   refused. Since [ADR 0238](0238-services-say-whether-they-fit-in-regulated-mode.md)
+   each service declares whether it may run in regulated mode. A refused service runs
+   only when `phlo.yaml` sets `surfaces.<service>.allow: true`, and a warning and an
+   audit event record that choice.
 3. **Three principal types.** `user` (a human through IdP, proxy or JWT),
    `service` (`service:<name>`) and `platform` (for example
    `platform:dagster-daemon`, for scheduled and sensor runs with no human request).

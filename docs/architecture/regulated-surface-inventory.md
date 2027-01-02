@@ -1,7 +1,10 @@
 # Regulated Surface Inventory
 
-Canonical registry of all phlo surfaces and their regulated-access classification.
-Source of truth for `phlo.security.gating`.
+How each phlo surface is kept behind phlo's permissions and audit.
+
+Whether a service may run in regulated mode is not decided here. Each service says so in the
+`regulated` block of its `service.yaml`, with the reason, and
+[the last section](#which-services-may-run) explains how phlo uses that.
 
 ## Enforcement Layers
 
@@ -12,9 +15,8 @@ The platform enforces access across four layers, not just at the UI/API boundary
 | Control-plane enforced | phlo-api, CLI, Dagster webserver | phlo `enforce()` at request boundary |
 | Autonomous execution | Dagster daemon (schedules, sensors) | Platform principal (`platform:dagster-daemon`) + run-level audit |
 | Data-plane governed | Trino, PostgreSQL, MinIO, Nessie | Compiled RBAC applied to backend-native auth; verified at startup |
-| Ingress-gated read surfaces | Hasura, PostgREST, Superset | Ingress auth + compiled read-only permissions; writes blocked by default |
 | Inherited protection | Observatory, dbt/dlt/sling libraries | Protected by upstream enforced surfaces |
-| Blocked | pgweb, OpenMetadata (direct) | Startup gating prevents use unless `surfaces.<service>.allow: true` is set in `phlo.yaml` (warned and audited) |
+| Refused | Hasura, PostgREST, Superset, pgweb, OpenMetadata, and every service whose definition says so or says nothing | The startup check refuses the stack unless `surfaces.<service>.allow: true` is set in `phlo.yaml` (warned and audited) |
 
 ### Principal Types
 
@@ -62,7 +64,6 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Direct operator/admin access
 - **Adapter status:** Integrated
-- **gating.py entry:** `APPROVED_SERVICES` (`cli`)
 - **Notes:** Only mutation-grade commands require enforcement. Read-only and help commands are not privileged.
 
 ---
@@ -77,7 +78,6 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Direct user/admin access via dagster-webserver
 - **Adapter status:** Integrated (Units 2 and 3 completed)
-- **gating.py entry:** `APPROVED_SERVICES` (`dagster-webserver`, `dagster-daemon`)
 - **Notes:** Dagster GraphQL operation classification and principal extraction implemented via webserver middleware.
 
 ---
@@ -92,10 +92,9 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Identity source:** Hasura session tokens; JWT via ingress
 - **Audit path:** Via regulated upstream API
 - **Policy source:** phlo-api PDP; ingress policy
-- **Direct exposure:** Conditionally allowed — allowed if all server actions go through phlo-api
+- **Direct exposure:** Refused in regulated mode: people can read tables through it without passing phlo's permissions and audit
 - **Adapter status:** No `regulated_surface` adapter needed
-- **gating.py entry:** `INGRESS_OPTIONAL_SERVICES` (`hasura`)
-- **Notes:** Protected upstream by ingress + regulated API. Should NOT duplicate policy decisions already made in phlo-api.
+- **Notes:** An operator who puts it behind ingress and upstream sign-in can accept it with `surfaces.hasura.allow: true`.
 
 ---
 
@@ -107,10 +106,9 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Identity source:** Service tokens via ingress; row-level policies
 - **Audit path:** Via regulated upstream API
 - **Policy source:** phlo-api PDP; ingress policy; PostgreSQL RLS compiled from canonical RBAC
-- **Direct exposure:** Conditionally allowed — allowed if all server actions go through phlo-api
+- **Direct exposure:** Refused in regulated mode: people can read tables through it without passing phlo's permissions and audit
 - **Adapter status:** No `regulated_surface` adapter needed
-- **gating.py entry:** `INGRESS_OPTIONAL_SERVICES` (`postgrest`)
-- **Notes:** Same decision as Hasura: protected upstream by ingress + regulated API.
+- **Notes:** An operator who puts it behind ingress and upstream sign-in can accept it with `surfaces.postgrest.allow: true`.
 
 ---
 
@@ -124,7 +122,6 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Policy source:** phlo-api PDP; ingress policy
 - **Direct exposure:** Conditionally allowed — allowed if all server actions go through phlo-api
 - **Adapter status:** No `regulated_surface` adapter needed
-- **gating.py entry:** `APPROVED_SERVICES` (`observatory`)
 - **Notes:** Should NOT duplicate policy decisions already made in phlo-api. Primary boundary is ingress + phlo-api.
 
 ---
@@ -137,9 +134,8 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Identity source:** Ingress IdP; external IdP integration
 - **Audit path:** External IdP audit; superset audit logs
 - **Policy source:** Ingress policy; superset native RBAC
-- **Direct exposure:** Blocked in regulated mode unless ingress integration is explicitly documented
+- **Direct exposure:** Refused in regulated mode
 - **Adapter status:** No `regulated_surface` adapter planned
-- **gating.py entry:** `INGRESS_OPTIONAL_SERVICES` (`superset`)
 - **Notes:** Not a first-class phlo PDP surface. Ingress/IdP policy is the primary boundary.
 
 ---
@@ -154,7 +150,6 @@ The platform enforces access across four layers, not just at the UI/API boundary
 - **Policy source:** Ingress policy
 - **Direct exposure:** Blocked in regulated mode
 - **Adapter status:** No `regulated_surface` adapter needed; explicitly blocked
-- **gating.py entry:** `UNSUPPORTED_SERVICES` (`pgweb`)
 - **Notes:** Explicitly blocked in regulated mode due to direct Postgres access without phlo auth mediation.
 
 ---
@@ -173,7 +168,6 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
 - **Adapter status:** No request-time adapter; governed by compiler
-- **gating.py entry:** `APPROVED_SERVICES` (`trino`)
 
 #### `phlo-nessie`
 
@@ -185,7 +179,6 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
 - **Adapter status:** No request-time adapter; governed by compiler
-- **gating.py entry:** `APPROVED_SERVICES` (`nessie`)
 
 #### `phlo-minio`
 
@@ -197,7 +190,6 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
 - **Adapter status:** No request-time adapter; governed by compiler
-- **gating.py entry:** `APPROVED_SERVICES` (`minio`, `minio-setup`)
 
 #### `phlo-postgres`
 
@@ -209,7 +201,6 @@ These packages do not primarily need `regulated_surface` adapters. They need com
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
 - **Adapter status:** No request-time adapter; governed by compiler
-- **gating.py entry:** `APPROVED_SERVICES` (`postgres`)
 
 ---
 
@@ -227,7 +218,6 @@ These packages expose operational CLIs but are backend-infrastructure only.
 - **Policy source:** Canonical RBAC compiled artifacts
 - **Direct exposure:** Not a direct user surface; backend-only
 - **Adapter status:** No request-time adapter; governed by compiler
-- **gating.py entry:** `APPROVED_SERVICES` (`clickhouse`, `clickhouse-setup`)
 
 #### `phlo-clickstack`
 
@@ -311,7 +301,6 @@ These packages are reached only through already-regulated surfaces and do not ne
 - **Policy source:** OpenMetadata native RBAC
 - **Direct exposure:** UI tools interact with it; not a phlo direct surface
 - **Adapter status:** Excluded — external surface, not phlo-owned
-- **gating.py entry:** `UNSUPPORTED_SERVICES` (`openmetadata`, `openmetadata-server`, `openmetadata-ingestion`)
 
 #### `phlo-lineage`
 
@@ -345,7 +334,6 @@ These packages are reached only through already-regulated surfaces and do not ne
 - **Policy source:** Deployment-level policy
 - **Direct exposure:** Not direct user surfaces
 - **Adapter status:** Excluded — infrastructure-only
-- **gating.py entry:** `APPROVED_SERVICES` (`prometheus`, `grafana`, `loki`, `alloy`)
 
 #### `phlo-traefik`
 
@@ -361,7 +349,7 @@ These packages are reached only through already-regulated surfaces and do not ne
 #### `phlo-rustfs`
 
 - **Package:** `phlo-rustfs`
-- **Surface type:** FUSE filesystem driver (infrastructure)
+- **Surface type:** Object storage backend (infrastructure)
 - **Enforcement mode:** N/A — infrastructure
 - **Identity source:** Internal service identity
 - **Audit path:** Via host system
@@ -455,16 +443,23 @@ Per-surface fields reported by `run_regulated_validation`:
 
 ---
 
-## Relationship to `phlo.security.gating`
+## Which services may run
 
-The four frozensets in `gating.py` map to this inventory:
+Each service's `service.yaml` says whether regulated mode takes it, and why:
 
-- **`UNSUPPORTED_SERVICES`**: Surfaces blocked in regulated mode (pgweb, openmetadata variants)
-- **`PENDING_ADAPTER_SERVICES`**: Surfaces with adapters pending approval (none currently)
-- **`INGRESS_OPTIONAL_SERVICES`**: Surfaces allowed only with ingress + upstream auth protection (hasura, postgrest, superset). Logs a warning but does not block.
-- **`APPROVED_SERVICES`**: Surfaces fully allowed in regulated mode (phlo-api, dagster-*, cli, backends, observatory)
+```yaml
+regulated:
+  supported: false
+  because: It opens PostgreSQL around phlo's permissions and audit.
+```
 
-`INGRESS_OPTIONAL_SERVICES` surfaces log a warning in regulated mode but are not blocked.
-They require a documented ingress boundary to be considered regulated-ready.
+- The Compose generator stamps the answer on the container as the label `phlo.regulated`. The
+  API checks the generated file, so it knows the answer also for a service whose package is not
+  in its own image.
+- A definition without the block counts as not reviewed, and is refused.
+- A service written in `phlo.yaml` cannot vouch for itself: phlo takes the label off.
+- The check covers every service in the generated file, not only the ones that `phlo.yaml` names.
+- `surfaces.<service>.allow: true` in `phlo.yaml` accepts a refused service. phlo then warns and
+  writes an audit record at each start.
 
-The inventory is the authoritative classification; `gating.py` is the runtime enforcement.
+`phlo.security.gating` applies this, and names no service.

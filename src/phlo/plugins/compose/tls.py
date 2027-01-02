@@ -34,6 +34,7 @@ from phlo.config.tls import (
     TLS_ENABLED_ENV,
     TRUSTSTORE_FILE,
 )
+from phlo.plugins.discovery.regulated_support import RegulatedSupport
 from phlo.plugins.discovery.services import ServiceDefinition
 
 TLS_SETUP_SERVICE = "phlo-tls-setup"
@@ -143,6 +144,10 @@ def _setup_definition(services: list[ServiceDefinition]) -> ServiceDefinition:
         category="core",
         default=False,
         image=SETUP_IMAGE,
+        regulated=RegulatedSupport(
+            supported=True,
+            because="It copies the stack's certificates once, and then stops. Nothing reaches it.",
+        ),
         compose={
             "restart": "no",
             "user": "0:0",

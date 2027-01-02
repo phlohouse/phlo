@@ -18,6 +18,7 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from phlo.capabilities.interfaces import AuthorizationDecision, AuthPrincipal, Principal
+from phlo.rbac.models import CANONICAL_ACTIONS, ResourceType
 from phlo.security.adapters import EnforcementResult
 from phlo.security.reader import Reader
 from starlette.requests import Request
@@ -120,6 +121,14 @@ def test_regulated_surface_adapter_is_derived_from_http_manifest() -> None:
 
     assert adapter_pairs == manifest_pairs
     assert all(operation["operation_name"].startswith("http.") for operation in operations)
+
+
+def test_every_route_uses_words_that_regulated_mode_knows() -> None:
+    """Else the API does not start in regulated mode."""
+    actions = {spec.action for spec in HTTP_ROUTE_DECLARATIONS}
+    kinds = {spec.resource_type for spec in HTTP_ROUTE_DECLARATIONS}
+    assert actions - CANONICAL_ACTIONS == set()
+    assert kinds - {kind.value for kind in ResourceType} == set()
 
 
 def test_read_surfaces_use_their_specific_canonical_actions() -> None:

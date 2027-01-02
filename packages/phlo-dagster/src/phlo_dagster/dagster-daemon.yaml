@@ -3,6 +3,12 @@ name: dagster-daemon
 description: Starts runs when their time comes
 category: orchestration
 default: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It starts scheduled runs under a name of its own, and nobody can reach it.
+
 # Part of the stack only while Dagster is the active orchestrator.
 orchestrator: dagster
 phlo_dev: true

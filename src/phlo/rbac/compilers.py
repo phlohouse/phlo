@@ -947,6 +947,8 @@ SURFACE_ONLY_POLICY_PAIRS = frozenset(
         ("admin.manage", "host"),
         ("admin.manage", "member"),
         ("admin.manage", "service_account"),
+        ("secrets.write", "secrets"),
+        ("source_code.change", "source_code"),
         ("settings.read", "settings"),
         ("settings.manage", "settings"),
         ("object.write", "object"),

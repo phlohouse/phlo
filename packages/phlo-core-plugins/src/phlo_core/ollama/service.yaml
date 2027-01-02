@@ -5,6 +5,12 @@ category: optional
 default: false
 # Ollama asks nobody who they are, so --production closes its port.
 internal: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: Only the stack's own services reach it, and what it reads comes through phlo's API.
+
 upgrade:
   retain_storage: true
   image_change: same-major

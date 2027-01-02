@@ -25,6 +25,7 @@ from phlo.plugins.compose.generator import ComposeGenerator
 from phlo.plugins.compose.tls import TLS_SETUP_SERVICE, apply_tls, tls_services
 from phlo.plugins.discovery import ServiceDiscovery
 from phlo.security.advisor import AdvisorState
+from phlo.security.gating import validate_service_selection
 
 CORE = ("postgres", "minio", "nessie", "trino")
 
@@ -169,6 +170,7 @@ def test_tls_on_serves_core_services_over_tls_with_private_mounts(tmp_path) -> N
     compose = _render(overlaid, tmp_path, discovery)["services"]
 
     assert TLS_SETUP_SERVICE in compose
+    assert validate_service_selection(compose, containers=compose).refused == {}
     for name in CORE:
         mounts = [m for m in compose[name]["volumes"] if isinstance(m, dict)]
         assert mounts == [

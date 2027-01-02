@@ -179,7 +179,7 @@ access_policies:
 
 - On a puddle and a pond, Superset sends its queries to phlo's API. It has the role `analyst` there, so rules for that role apply to it too. Its token, `SUPERSET_API_TOKEN`, can read tables and nothing else.
 - On a lake, Superset sends its queries to Trino, so [the rules for Trino](#with-trino) apply.
-- With `compliance.regulated`, the API does not accept that token. Make a service account that may query tables, and save its token with `phlo secrets set SUPERSET_API_TOKEN`.
+- With `regulated: true`, the API does not accept that token. Make a service account that may query tables, and save its token with `phlo secrets set SUPERSET_API_TOKEN`.
 
 To hide something from only some people in Superset, use Superset's own roles.
 

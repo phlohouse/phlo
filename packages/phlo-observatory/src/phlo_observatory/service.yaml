@@ -5,6 +5,11 @@ category: orchestration
 default: false
 profile: api
 
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It shows what phlo's API lets the person see.
+
 image: ghcr.io/phlohouse/phlo-observatory:0.21.0
 build:
   context: source

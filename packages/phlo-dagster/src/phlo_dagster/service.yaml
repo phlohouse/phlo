@@ -2,6 +2,12 @@ name: dagster
 description: Runs your pipelines on time
 category: orchestration
 default: true
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It applies phlo's permissions to every request and records them.
+
 # Part of the stack only while Dagster is the active orchestrator.
 orchestrator: dagster
 phlo_dev: true

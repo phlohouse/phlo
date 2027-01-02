@@ -15,6 +15,12 @@
 name: gcs
 description: Google Cloud Storage, outside the stack
 category: core
+
+# Whether regulated mode takes this service, and why.
+regulated:
+  supported: true
+  because: It is a bucket outside the stack, whose owner decides who may open it.
+
 external: true
 
 provides:
