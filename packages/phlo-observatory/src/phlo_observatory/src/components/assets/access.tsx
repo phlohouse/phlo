@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router'
 import * as React from 'react'
 import {
   columnAccess,
-  enginesWithout,
   isRestricted,
   restrictedLabel,
   restrictedReaders,
@@ -47,25 +46,67 @@ const statusBadge: Record<
   unenforced: { label: 'The rules aren’t applied', variant: 'bad' },
 }
 
-/** The engines that show all of the table to whoever connects to them directly. */
-function StillOpen({ data }: { data: TableAccess }) {
-  const engines = enginesWithout(data).map(
-    (name) => name.charAt(0).toUpperCase() + name.slice(1),
-  )
-  if (!engines.length) return null
+type Person = NonNullable<TableAccess['people']>[number]
+
+const sees: Record<Person['sees'], string> = {
+  everything: 'Everything',
+  part: 'A part of it',
+  nothing: 'No access',
+}
+
+const SHOWN = 20
+
+function People({ data }: { data: TableAccess }) {
+  const people = data.people ?? []
+  if (!people.length) return null
   return (
-    <Notice tone="warn">
-      This hides data in Observatory only. Anyone who connects straight to{' '}
-      {engines.join(' or ')}, for example from a dashboard, still sees
-      everything. To hide it there too, turn on{' '}
-      <Mono className="text-[12.5px]">query_auth</Mono> in phlo.yaml.
-    </Notice>
+    <div className="flex flex-col gap-2.5">
+      <Heading level={3} size="label">
+        People
+      </Heading>
+      <DataTable
+        label="What each person sees"
+        rows={people.slice(0, SHOWN)}
+        rowKey={(person) => person.name}
+        columns={[
+          {
+            key: 'name',
+            head: 'Name',
+            title: (person) => person.name,
+            cell: (person) => person.name,
+          },
+          {
+            key: 'roles',
+            head: 'Role',
+            cell: (person) => person.roles.join(', '),
+          },
+          {
+            key: 'sees',
+            head: 'Sees',
+            width: '230px',
+            cell: (person) => (
+              <Badge variant={person.sees === 'everything' ? 'neutral' : 'ok'}>
+                {sees[person.sees]}
+              </Badge>
+            ),
+          },
+        ]}
+      />
+      {people.length > SHOWN ? (
+        <p className="text-muted-foreground m-0">
+          {people.length - SHOWN} more. Type a name below to see theirs.
+        </p>
+      ) : null}
+    </div>
   )
 }
 
 function UserCheck({ data }: { data: TableAccess }) {
   const [user, setUser] = React.useState('')
   const name = user.trim()
+  const person = data.people?.find(
+    (one) => one.name.toLowerCase() === name.toLowerCase(),
+  )
   const surfaces = data.enforcers.flatMap((enforcer) =>
     enforcer.surfaces.map((surface) => ({ ...surface, enforcer })),
   )
@@ -83,7 +124,16 @@ function UserCheck({ data }: { data: TableAccess }) {
           aria-label="A user name or a role"
         />
       </Labelled>
-      {name ? (
+      {person ? (
+        <p className="m-0">
+          {person.name}{' '}
+          {person.sees === 'nothing'
+            ? 'can’t open this table.'
+            : person.sees === 'part'
+              ? 'sees a part of it.'
+              : 'sees everything.'}
+        </p>
+      ) : name ? (
         <DataTable
           label={`What ${name} sees`}
           rows={surfaces}
@@ -427,8 +477,13 @@ export function AccessTab({
           ) : null}
           {hides ? (
             <>
-              <StillOpen data={data} />
+              {data.still_open.map((open) => (
+                <Notice key={open} tone="warn">
+                  {open}
+                </Notice>
+              ))}
               <RowFilters policies={data.policies} />
+              <People data={data} />
               {data.enforcers.length ? <UserCheck data={data} /> : null}
             </>
           ) : null}

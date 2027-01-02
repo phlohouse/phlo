@@ -522,14 +522,20 @@ class TableHistory(WireModel):
     metadata_location: str | None = None
 
 
+class TableAccessPerson(WireModel):
+    name: str
+    roles: list[str]
+    sees: Literal["everything", "part", "nothing"]
+
+
 class TableAccessSurface(WireModel):
     name: str
     description: str
     applies_to: Literal["readers", "listed_users", "everyone", "nobody"]
     # Whether Observatory shows tables through it.
     in_observatory: bool = False
-    # Whether a policy about roles hides anything there.
-    roles_hold: bool = True
+    # Who still sees what a policy about roles hides there, and what ends that.
+    gap: str | None = None
 
 
 class TableAccessEnforcer(WireModel):
@@ -577,6 +583,10 @@ class TableAccess(WireModel):
     # All that is hidden from whoever asks.
     hidden_from_you: TableAccessPolicy | None
     enforcers: list[TableAccessEnforcer]
+    # Everyone with a role, for someone who may see what others may do. Null for anyone else.
+    people: list[TableAccessPerson] | None = None
+    # Who sees everything whatever the policies hide, and what ends that.
+    still_open: list[str] = Field(default_factory=list)
     unenforced_engines: list[str]
     allow_listed_readers: list[str] = Field(default_factory=list)
     allow_listed_denied: list[str] = Field(default_factory=list)
@@ -1923,11 +1933,18 @@ async def v1_table_access(
     name = _table_name(table_name)
     schema, table = name.split(".")
 
+    names_others = access_of(request, env).may_see_access()
+
     def describe() -> dict[str, Any]:
-        from phlo.application.access_policies import describe_table_access
+        from phlo.application.access_policies import describe_table_access, people_and_table
         from phlo.security.policies_now import settings_now
 
-        return describe_table_access(settings_now(), schema, table).model_dump()
+        settings = settings_now()
+        view = describe_table_access(settings, schema, table).model_dump()
+        if names_others:
+            people = people_and_table(settings, schema, table, env)
+            view["people"] = [one.model_dump() for one in people]
+        return view
 
     try:
         view = await asyncio.to_thread(describe)

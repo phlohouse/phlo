@@ -663,11 +663,6 @@ def test_what_a_person_reads_is_the_answer(root: Path, monkeypatch: pytest.Monke
             {"place": "leftover:superset-home"},
             "storage clear leftover:superset-home --yes",
         ),
-        (
-            "sign_in.apply",
-            {"token": "a" * 64},
-            f"services upgrade --auth --apply upgrade-plan.json --confirm {'a' * 64}",
-        ),
     ],
 )
 def test_a_shown_command_runs_as_it_is_shown(kind: str, details: dict, words: str) -> None:
@@ -749,7 +744,6 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
     from phlo.cli.main import cli
 
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "upgrade-plan.json").touch()
 
     fits = {
         kinds.ARun: {"run": "a"},
@@ -762,7 +756,6 @@ def test_every_command_a_page_may_run_is_one_that_phlo_has(
         kinds.AShellCommand: {"command": "ls"},
         kinds.ATryName: {"name": "a-1"},
         kinds.AStoragePlace: {"place": "computer:images"},
-        kinds.AReviewedPlan: {"token": "a" * 64},
         kinds.ASecret: {"name": "A"},
         kinds.AClient: {"client": "duckdb"},
         kinds.AWord: {"word": "vault"},

@@ -23,7 +23,7 @@ from phlo.capabilities.authorization import DefaultAuthorizationPolicyBackend
 from phlo.identity.bridge import RoleNotHeldError, checked_email
 from phlo.rbac.models import CanonicalAction
 from phlo.security import is_regulated
-from phlo.security.access_policy import policies_for_table
+from phlo.security.access_policy import AccessPolicies, policies_for_table
 from phlo.security.enforcement import EnforcementContext
 from phlo.security.policies_now import project_policies
 from phlo.security.reader import Reader
@@ -109,12 +109,30 @@ class DataAccess:
 
     def may(self, action: str, table: str) -> bool:
         """Whether the caller may take ``action`` on ``table`` (``schema.name``)."""
+        if action in (QUERY, WRITE) and self._kept_from(action, table):
+            return False
         try:
             return allows_on_table(
                 self.backend, self.principal, action, self.context, env=self.env, table=table
             )
         except RulesUnavailable as exc:
             raise BackendUnavailableError(str(exc)) from exc
+
+    def _kept_from(self, action: str, table: str) -> bool:
+        """Whether an allow-list of ``access_policies`` keeps ``table`` from the caller.
+
+        Such a list names tables to read, so whoever is on one may change none.
+        """
+        policies = _policies_now()
+        if policies is None or not policies.allow_lists:
+            return False
+        if action == WRITE and self._allow_listed(policies):
+            return True
+        schema, _, name = table.rpartition(".")
+        return policies.closed_to(self.reader, schema.rpartition(".")[2] or None, name)
+
+    def _allow_listed(self, policies: AccessPolicies | None) -> bool:
+        return policies is not None and not self.names.isdisjoint(policies.allow_listed_users)
 
     def may_write(self, table: str) -> bool:
         """Whether the caller may change ``table``, with the token that they use too."""
@@ -123,7 +141,8 @@ class DataAccess:
     def may_everywhere(self, action: str) -> bool:
         """Whether ``action`` is allowed on every table of the environment, with no exception."""
         return (
-            self._allows(action, f"env={self.env}")
+            not (action in (QUERY, WRITE) and self._allow_listed(_policies_now()))
+            and self._allows(action, f"env={self.env}")
             and self._allows(action, f"env={self.env}|table_name=*")
             and not _some_rule(self.backend, self.principal.roles, action, "deny")
         )
@@ -192,6 +211,13 @@ class DataAccess:
         return replace(self, principal=replace(self.principal, roles=roles))
 
 
+def _policies_now() -> AccessPolicies | None:
+    try:
+        return project_policies()
+    except (OSError, ValueError) as exc:
+        raise BackendUnavailableError("The project's access rules could not be read.") from exc
+
+
 def something_hidden(access: DataAccess, table: str) -> bool:
     """Whether the project hides some columns or rows of ``table`` from the caller."""
     return hidden_from(access.reader, table)
@@ -202,10 +228,7 @@ def hidden_from(reader: Reader | None, table: str) -> bool:
 
     A name without a schema stands for the tables of that name in every schema.
     """
-    try:
-        policies = project_policies()
-    except (OSError, ValueError) as exc:
-        raise BackendUnavailableError("The project's access rules could not be read.") from exc
+    policies = _policies_now()
     if policies is None:
         return False
     applying = policies.for_reader(reader)

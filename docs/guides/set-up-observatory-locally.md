@@ -131,13 +131,12 @@ env:
   PHLO_SIGN_IN_EMAIL: you@example.com
 ```
 
-Databases, Trino and Nessie are not web pages, so this sign-in does not cover them. They have their own generated passwords and are reachable only from your machine.
+On a lake, Trino uses the same account, and everyone sees in Trino [what they see in Observatory](secure-the-stack.md#sign-in-for-the-query-engine). This sign-in does not cover PostgreSQL, MinIO and Nessie. Only your machine can reach them, and PostgreSQL and MinIO have generated passwords.
 
-If your project already runs without sign-in, add it with the upgrade command. The first command saves a plan, shows what will change and prints the second command with its code in place of `TOKEN`. In Observatory, **Lakehouse**, **People and access** runs the same three:
+If your project already runs without sign-in, run `phlo services init --auth` with `--force`. Your account gets the rights of an administrator, and everyone to whom you gave a role keeps that role. In Observatory, **Lakehouse**, **People and access** runs the same commands:
 
 ```bash
-uv run phlo services upgrade --auth --output upgrade-plan.json
-uv run phlo services upgrade --auth --apply upgrade-plan.json --confirm TOKEN
+uv run phlo services init --auth --force
 uv run phlo services start
 ```
 

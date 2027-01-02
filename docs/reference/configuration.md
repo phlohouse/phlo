@@ -490,12 +490,11 @@ The key of `provider` is the project secret `PHLO_ASSISTANT_KEY`: `uv run phlo s
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Trino accepts only known users, each with a password. Needs `tls`. `uv run phlo services init --query-auth` sets both. |
+| `enabled` | `false` | Trino accepts only known users, each with a password. Needs `tls`. `uv run phlo services init --auth` and `--query-auth` set both. |
 | `users` | none | More users, for a BI tool for example. Each has a `user`, an `access` of `read` or `write`, and optionally the name of the secret that holds its `password`. |
-| `identity_provider.enabled` | `false` | People sign in with your company's sign-in service. |
-| `identity_provider.people` | none | Who may query: a `user` and an `access` each. Anyone else can do nothing. |
+| `identity_provider.enabled` | on if people sign in to the web pages | People sign in to Trino with the same account. Their role in `access/roles.yaml` says what they may see. |
 | `identity_provider.principal` | `email` | The part of the sign-in token that names the person. |
-| `identity_provider.discovery` | `false` | Reads the sign-in service's addresses from the service itself. |
+| `identity_provider.discovery` | `false` with the sign-in service that phlo brings, otherwise `true` | Reads the sign-in service's addresses from the service itself. |
 
 A user's password is made for you. The secret is called `QUERY_USER_<USER>_PASSWORD` unless you name another, and `uv run phlo secrets get` prints it.
 

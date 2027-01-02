@@ -917,8 +917,9 @@ class TrinoCompiler(GovernanceCompiler):
     def takes_no_rules(self) -> str:
         """Name what limits people in Trino instead."""
         return (
-            "Trino takes no grants for Iceberg and Delta tables. Observatory and the API still "
-            "apply these rules. To hide rows or columns in Trino itself, use access_policies."
+            "Trino takes no grants for Iceberg and Delta tables. Where people sign in to it, phlo "
+            "gives it these rules in a file of its own. Without that, only Observatory and the "
+            "API apply them."
         )
 
     def compile(self, rbac: CanonicalRBAC, context: CompilerContext) -> list[BackendArtifact]:

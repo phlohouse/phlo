@@ -133,7 +133,7 @@ policies:
       id_pattern: sales.*
 ```
 
-A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory and the API, and `phlo authz sync` passes it by. Everything that no rule allows is refused. Rules can only allow: `effect: deny` is not accepted.
+A pattern such as `env=sandbox` or `env=sandbox|*` is about Observatory, the API and Trino. Postgres, MinIO and Nessie ignore it. Everything that no rule allows is refused. Rules can only allow: `effect: deny` is not accepted.
 
 | Command | What it does |
 | --- | --- |
@@ -151,7 +151,7 @@ Observatory and the API read the two files themselves. `phlo authz sync` copies 
 | Postgres | A role such as `phlo_analyst` with the grants, for schemas and tables that are in Postgres. Nobody can sign in as it. Give it to a person with `GRANT phlo_analyst TO ann;`. |
 | MinIO | A group with the role's name, which may read or write the tables' files. Add people to it with `mc admin group add`. Tables of each installed table store are covered, such as Iceberg and Delta. With Delta, call no schema `delta`: Iceberg would keep it in the folder of the Delta tables, so a rule for it is refused. |
 | Nessie | A rule for each role. Nessie follows them only with `NESSIE_AUTHZ_ENABLED=true`, once people, Trino and phlo sign in to it. |
-| Trino | Nothing, because Trino takes no grants for Iceberg and Delta tables. To hide rows or columns there, use [`access_policies`](access-policies.md#hide-columns-and-rows). |
+| Trino | A file that lists what each person in `access/roles.yaml` may read and change, and what is hidden from them. The file applies where people [sign in to Trino](../guides/secure-the-stack.md#sign-in-for-the-query-engine), and for the project's default environment. |
 
 To take a rule away, delete it from `access/policies.yaml` and run `phlo authz sync` again.
 
@@ -273,7 +273,7 @@ Good to know:
 - **Without sign-in**, everyone is the same administrator, so everyone can change access. The roles that you give others count once people sign in.
 - With `changes.commit: true` in `phlo.yaml`, each change is a commit.
 - [Settings](configuration.md#change-a-setting) can be changed with SQL too.
-- These statements do not limit accounts that connect to Trino directly. [`query_auth`](configuration.md#query_auth) does that.
+- **They also apply in Trino**, within 15 seconds, for people who [sign in to it](../guides/secure-the-stack.md#sign-in-for-the-query-engine). If nobody signs in to Trino, Trino lets everyone see everything.
 
 ### Let a program in
 

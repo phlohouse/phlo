@@ -22,6 +22,7 @@ from phlo.cli.commands.services.utils import (
     apply_notebook_defaults,
     grant_dev_access,
 )
+from phlo.infrastructure.sign_in import local_subject
 from phlo.plugins.compose.env import (
     generate_local_secret,
     missing_generated_secrets,
@@ -512,3 +513,89 @@ def test_start_writes_new_credentials_into_the_secrets_file(
         FakeDiscovery({"openmetadata": openmetadata, "phlo-notebook-kernels": kernels}),
     )
     assert secrets_file.read_text() == before
+
+
+def _init(*options: str) -> dict:
+    from click.testing import CliRunner
+
+    result = CliRunner().invoke(init_module.init_cmd, ["--no-dev", "--profile", "api", *options])
+    assert result.exit_code == 0, result.output
+    return yaml.safe_load(Path("phlo.yaml").read_text(encoding="utf-8"))
+
+
+def test_web_sign_in_brings_sign_in_for_queries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Otherwise what is hidden in Observatory is open to whoever connects to the engine."""
+    monkeypatch.chdir(tmp_path)
+    config = _init("--auth")
+    assert config["query_auth"] == {"enabled": True}
+    assert config["tls"] == {"enabled": True}
+    assert _init("--auth", "--force") == config
+
+
+def test_sign_in_for_queries_can_stay_off(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    config = _init("--auth", "--no-query-auth")
+    assert "query_auth" not in config
+    assert config["authentication"] == {"provider": "jwt"}
+
+
+def test_sign_in_for_queries_can_be_turned_off_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    _init("--auth")
+    assert _init("--no-query-auth", "--force")["query_auth"] == {"enabled": False}
+
+
+def test_sign_in_replaces_no_authorization_that_someone_wrote(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    monkeypatch.chdir(tmp_path)
+    config = _init()
+    config["api"]["authorization"]["backend"] = "opa"
+    (tmp_path / "phlo.yaml").write_text(yaml.safe_dump(config))
+    result = CliRunner().invoke(init_module.init_cmd, ["--no-dev", "--auth", "--force"])
+    assert result.exit_code == 1
+    assert "Existing API authorization will not be overwritten" in result.output
+    after = yaml.safe_load((tmp_path / "phlo.yaml").read_text())
+    assert (after["api"], after["authentication"]) == (config["api"], config["authentication"])
+
+
+def test_sign_in_can_come_later_and_keeps_the_roles_of_others(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert _init()["authentication"]["provider"] == "static"
+    roles = tmp_path / "access/roles.yaml"
+    before = yaml.safe_load(roles.read_text())
+    before["roles"]["finance"] = {}
+    before["subjects"]["users"]["ana@example.com"] = ["finance"]
+    roles.write_text(yaml.safe_dump(before))
+
+    config = _init("--auth", "--force")
+
+    assert config["authentication"] == {"provider": "jwt"}
+    assert config["query_auth"] == {"enabled": True}
+    users = yaml.safe_load(roles.read_text())["subjects"]["users"]
+    assert users["ana@example.com"] == ["finance"]
+    # Everyone was one administrator; now only whoever signs in with the local account is.
+    assert "dev_user" not in users
+    assert [name for name, held in users.items() if "admin" in held] == [local_subject()]
+
+
+def test_sign_in_waits_for_roles_that_an_older_release_kept_elsewhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from click.testing import CliRunner
+
+    monkeypatch.chdir(tmp_path)
+    _init()
+    (tmp_path / ".phlo/authorization").mkdir()
+    (tmp_path / "access/roles.yaml").rename(tmp_path / ".phlo/authorization/roles.yaml")
+    result = CliRunner().invoke(init_module.init_cmd, ["--no-dev", "--auth", "--force"])
+    assert result.exit_code == 1
+    assert "phlo services upgrade" in result.output

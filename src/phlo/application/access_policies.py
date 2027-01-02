@@ -3,7 +3,7 @@ and describe what they mean for one table."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field
 from phlo.application.discovery import discover_capabilities
 from phlo.capabilities.registry import get_capability_registry
 from phlo.capabilities.resolver import FAMILY_DEFAULT_CAPABILITIES
-from phlo.config.project import as_current_format
+from phlo.config.project import as_current_format, runs_without_containers
 from phlo.config.settings import get_settings
+from phlo.infrastructure.sign_in import is_no_auth, sign_in_names
 from phlo.rbac.files import AccessPlan, AccessRefused, plan_access
 from phlo.rbac.statements import AccessChange
 from phlo.security.access_policy import (
@@ -30,6 +31,7 @@ from phlo.security.access_policy import (
     policies_for_table,
     with_tables,
 )
+from phlo.security.accounts import Account, people
 from phlo.security.labelled import followed_labels, parse_access_policies
 from phlo.security.labels import Followed, parse_labels
 from phlo.security.reader import current_reader
@@ -143,8 +145,9 @@ class AccessSurfaceView(BaseModel):
     description: str
     applies_to: AppliesTo
     in_observatory: bool = Field(description="Whether Observatory shows tables through it.")
-    roles_hold: bool = Field(
-        default=True, description="Whether a policy about roles hides anything there."
+    gap: str | None = Field(
+        default=None,
+        description="Who still sees what a policy about roles hides, and what ends that.",
     )
 
 
@@ -193,6 +196,17 @@ class TablePolicyView(BaseModel):
     row_filter: str | None
 
 
+Sees = Literal["everything", "part", "nothing"]
+
+
+class PersonAndTable(BaseModel):
+    """Someone with a role in the project, and how much of one table they see."""
+
+    name: str
+    roles: list[str]
+    sees: Sees
+
+
 class TableAccessView(BaseModel):
     """Who sees which columns of one table under ``access_policies``.
 
@@ -208,6 +222,10 @@ class TableAccessView(BaseModel):
         default=None, description="All that is hidden from whoever asks."
     )
     enforcers: list[AccessEnforcerView] = Field(default_factory=list)
+    still_open: list[str] = Field(
+        default_factory=list,
+        description="Who sees everything whatever the policies hide, and what ends that.",
+    )
     unenforced_engines: list[str] = Field(
         default_factory=list,
         description="Installed query engines that do not apply access_policies.",
@@ -238,7 +256,7 @@ def _surfaces(spec: Any) -> list[AccessSurfaceView]:
             description=surface.description,
             applies_to=surface.applies_to,
             in_observatory=surface.in_observatory,
-            roles_hold=surface.roles_hold,
+            gap=surface.gap,
         )
         for surface in declared
     ]
@@ -300,6 +318,7 @@ def describe_table_access(
             policies=[_policy_view(entry) for entry in entries or ()],
             hidden_from_you=None if mine is None else _policy_view(mine),
             enforcers=enforcers,
+            still_open=_still_open(project_config, enforcers, entries or ()),
             unenforced_engines=unenforced,
             allow_listed_readers=readers,
             allow_listed_denied=[user for user in listed if user not in readers],
@@ -320,6 +339,50 @@ def describe_table_access(
         return view("invalid" if enforced else "unenforced", str(exc))
     entries = policies_for_table(policies, schema, table, catalog)
     return view("protected" if entries else "open", policies=policies, entries=entries)
+
+
+def people_and_table(
+    project_config: Mapping[str, Any], schema: str, table: str, environment: str | None = None
+) -> list[PersonAndTable]:
+    """What everyone with a role in the project sees of ``schema.table``."""
+    try:
+        policies = parse_access_policies(project_config)
+        accounts = people(
+            project_config, also_called=sign_in_names(project_config), environment=environment
+        )
+    except ValueError:
+        return []  # The view says what is wrong.
+
+    def seen(account: Account) -> Sees:
+        if not account.may_read(schema, table) or (
+            policies is not None and policies.closed_to(account.reader, schema, table)
+        ):
+            return "nothing"
+        hidden = account.hidden(policies)
+        about = policies_for_table(AccessPolicies(tables=hidden), schema, table, None)
+        return "part" if about else "everything"
+
+    return [
+        PersonAndTable(name=one.name, roles=sorted(one.reader.roles), sees=seen(one))
+        for one in accounts
+    ]
+
+
+def _still_open(
+    project_config: Mapping[str, Any],
+    enforcers: Iterable[AccessEnforcerView],
+    entries: Collection[TableAccessPolicy],
+) -> list[str]:
+    if not entries:
+        return []
+    if is_no_auth(project_config) and not runs_without_containers():
+        return [
+            "Nobody signs in to this lakehouse, so everyone is an administrator and sees "
+            "everything. To change that, run phlo services init --auth --force."
+        ]
+    if not all(entry.by_role for entry in entries):
+        return []
+    return [surface.gap for one in enforcers for surface in one.surfaces if surface.gap]
 
 
 def _policy_view(entry: TableAccessPolicy) -> TablePolicyView:

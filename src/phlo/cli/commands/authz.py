@@ -52,6 +52,10 @@ logger = get_logger(__name__)
 
 _NOT_TRIED = "This command does not look whether the table has such a column. The Query page does that first."
 
+_ENGINE_TOLD = (
+    "✓ The query engine has the rules about tables and hidden columns, for everyone who signs "
+    "in to it."
+)
 _NOBODY_KEEPS_RULES = (
     "No service of this project keeps rules of its own, so there is nothing to copy. "
     "Observatory and the API read access/ themselves."
@@ -147,8 +151,9 @@ def access_sql(  # reason: one parameter per option
         before = settings_now(root)
         if not check_only:
             write_access(root, plan)
-        if plan.settings is not None:
-            plan.notes.extend(_tell_engines(root, before, plan.settings, check_only=check_only))
+        # An engine that people sign in to themselves goes by their roles too.
+        after = before if plan.settings is None else plan.settings
+        plan.notes.extend(_tell_engines(root, before, after, check_only=check_only))
     except (AccessRefused, StatementInvalid, FileNotFoundError, ValueError) as exc:
         raise user_error(str(exc)) from exc
     commit = None if check_only else _commit_access(root, plan, sql, by=by, why=why)
@@ -217,6 +222,13 @@ def _tell_engines(
         + "".join(f" --service {name}" for name in used)
         + " once: until then, programs that ask it themselves see everything.",
     ]
+
+
+def _tell_engines_again(root: Path) -> bool:
+    """Write what query engines read, after someone edited the files. Whether any reads some."""
+    settings = settings_now(root)
+    change = tell_services(root, settings, settings)
+    return change is not None and any(change.files.values())
 
 
 def _print_answer(shown: Answer, output_json: bool) -> None:
@@ -411,7 +423,8 @@ def sync(path, backend, dry_run, output_json):
     """Synchronize RBAC policies to backend-native enforcement.
 
     This compiles canonical RBAC policies into backend-specific artifacts
-    and applies them to the target backends (Trino, PostgreSQL, MinIO, Nessie).
+    and applies them to the target backends (PostgreSQL, MinIO, Nessie). Query engines
+    that people sign in to themselves get the rules about tables and hidden columns too.
 
     Exit code 0 means sync succeeded. Non-zero means failures occurred.
     """
@@ -424,6 +437,7 @@ def sync(path, backend, dry_run, output_json):
     try:
         with chdir(path or Path.cwd()):
             results = controller.sync(backends=backends, dry_run=dry_run)
+            told = not dry_run and backends is None and _tell_engines_again(Path.cwd())
     except Exception as e:
         _failed(f"Sync failed: {e}")
 
@@ -446,8 +460,11 @@ def sync(path, backend, dry_run, output_json):
         )
         sys.exit(0 if all(item.success for item in results.values()) else 1)
 
+    if told:
+        show.line(_ENGINE_TOLD)
     if not results:
-        show.line(_NOBODY_KEEPS_RULES)
+        if not told:
+            show.line(_NOBODY_KEEPS_RULES)
         sys.exit(0)
 
     has_failures = False

@@ -160,11 +160,13 @@ describe('people and access', () => {
     Object.assign(state.access.roleCatalog, { changes: 'no_sign_in' })
     open()
     expect(screen.getByText('Ask people to sign in')).toBeTruthy()
-    expect(document.body.textContent).toContain('services upgrade --auth')
+    expect(document.body.textContent).toContain('services init --auth --force')
     cleanup()
     state.access.roleCatalog.sign_in_page = false
     open()
-    expect(document.body.textContent).not.toContain('services upgrade --auth')
+    expect(document.body.textContent).not.toContain(
+      'services init --auth --force',
+    )
     expect(document.body.textContent).toContain('runs without containers')
   })
 

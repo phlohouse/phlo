@@ -3599,6 +3599,8 @@ def test_each_run_source_is_judged_by_its_own_locations(client):
 
 
 def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeypatch):
+    from phlo.application.access_policies import PersonAndTable
+
     http, calls, _, _, _ = client
     seen = []
 
@@ -3641,7 +3643,13 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
         )
 
     monkeypatch.setattr("phlo.application.access_policies.describe_table_access", describe)
+    monkeypatch.setattr(
+        "phlo.application.access_policies.people_and_table",
+        lambda *_args: [PersonAndTable(name="ana", roles=["analyst"], sees="part")],
+    )
     monkeypatch.setattr("phlo.security.policies_now.settings_now", lambda: {"access_policies": []})
+    administrator = SimpleNamespace(may_see_access=lambda: True)
+    monkeypatch.setattr("phlo_api.api.v1_assets.access_of", lambda *_args: administrator)
     response = http.get("/api/v1/tables/warehouse.orders/access?env=staging")
     assert response.status_code == 200, response.text
     body = response.json()
@@ -3655,7 +3663,12 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
     assert body["hidden_from_you"] == answered
     assert body["enforcers"][0]["surfaces"][0]["applies_to"] == "everyone"
     assert body["unenforced_engines"] == ["copies"]
+    assert body["people"] == [{"name": "ana", "roles": ["analyst"], "sees": "part"}]
     assert seen == [({"access_policies": []}, "warehouse", "orders")]
+    administrator.may_see_access = lambda: False
+    # What others may do is not for everyone to see.
+    other = http.get("/api/v1/tables/warehouse.orders/access?env=staging").json()
+    assert other == body | {"people": None}
     assert http.get("/api/v1/tables/warehouse.orders;x/access?env=prod").status_code == 400
     assert http.get("/api/v1/tables/warehouse.orders/access?env=prod&x=1").status_code == 400
 

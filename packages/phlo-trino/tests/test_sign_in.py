@@ -179,7 +179,7 @@ PEOPLE_SIGN_IN = {
         "enabled": True,
         "identity_provider": {
             "enabled": True,
-            "people": [{"user": "ana@example.com", "access": "read"}],
+            "discovery": False,
         },
     },
 }

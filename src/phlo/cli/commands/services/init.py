@@ -63,6 +63,7 @@ from phlo.cli.output import json_option, json_result, user_error
 from phlo.cli.templates.project_config import project_config
 from phlo.config.layout import (
     ACCESS,
+    OLD_ACCESS,
     POLICIES_FILE,
     ROLES_FILE,
     SHARED_LAYOUT_MARKER,
@@ -114,6 +115,8 @@ from phlo.plugins.compose.ports import (
 )
 from phlo.plugins.compose.service_files import prepare_service_files
 from phlo.plugins.discovery.services import ServiceDefinition, ServiceDiscovery
+from phlo.rbac.files import plan_access
+from phlo.rbac.statements import DropUser, RoleGrant
 from phlo.yaml_writer import dump_yaml
 
 logger = get_logger(__name__)
@@ -295,7 +298,8 @@ def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
     is_flag=True,
     help=(
         "Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the "
-        "sign-in gateway in front of every web UI. Without it there is no sign-in."
+        "sign-in gateway in front of every web UI. People then use the same account for the "
+        "query engine, and see the same there. Without it there is no sign-in."
     ),
 )
 @click.option(
@@ -339,14 +343,14 @@ def _refuse_second_name(config_file: Path, project_name: str | None) -> None:
     ),
 )
 @click.option(
-    "--query-auth",
+    "--query-auth/--no-query-auth",
     "query_auth",
-    is_flag=True,
+    default=None,
     help=(
         "Make the query engine (Trino) accept only the stack's own identities, each "
         "with a generated password and read or write access, and record "
         "`query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the "
-        "passwords. Off by default."
+        "passwords. --auth turns it on too; --no-query-auth leaves it out."
     ),
 )
 @click.option(
@@ -422,7 +426,7 @@ def init_cmd(
     allow_default_credentials: bool,
     allow_insecure: bool,
     tls: bool,
-    query_auth: bool,
+    query_auth: bool | None,
     secure: bool,
     encrypt_secrets: bool,
     profiles: tuple[str, ...],
@@ -556,6 +560,7 @@ def init_cmd(
         profiles,
         tls=tls,
         query_auth=query_auth,
+        auth=auth,
         secure=secure,
     )
     _record_port_choices(
@@ -958,6 +963,16 @@ def _record_query_auth(config_file: Path, *, requested: bool) -> None:
     )
 
 
+def _record_query_auth_off(config_file: Path) -> None:
+    """Record that query engines ask nobody to sign in. TLS stays as it is."""
+    config = project_settings(config_file.parent)
+    block = config.get("query_auth")
+    if isinstance(block, dict) and block.get("enabled") is True:
+        config["query_auth"] = {**block, "enabled": False}
+        write_project_document(config_file.parent, config)
+        show.detail(f"Turned off in {PHLO_CONFIG_FILE}: query_auth")
+
+
 def _record_enabled(config_file: Path, key: str, *, requested: bool, comment: str) -> None:
     """Record ``<key>: {enabled: true}`` in phlo.yaml, keeping any other settings of it."""
     if not requested:
@@ -985,12 +1000,22 @@ def _record_security_choices(
     profiles: tuple[str, ...],
     *,
     tls: bool,
-    query_auth: bool,
+    query_auth: bool | None,
+    auth: bool,
     secure: bool,
 ) -> None:
     """Record the opt-in hardening the flags ask for; ``secure`` asks for all of it."""
     _record_tls(config_file, requested=tls or secure)
-    _record_query_auth(config_file, requested=query_auth or secure)
+    if query_auth is None and auth:
+        # Whoever signs in to the web pages gets the same answer from the query engine.
+        query_auth = any(
+            service.query_auth
+            for service in _chosen_services(config_file, discovery, all_services, profiles)
+        )
+    if query_auth is False:
+        _record_query_auth_off(config_file)
+    else:
+        _record_query_auth(config_file, requested=bool(query_auth or secure))
     if secure:
         _record_hardening(config_file, discovery, all_services, profiles)
 
@@ -1110,6 +1135,24 @@ def _merge_missing(target: dict, suggested: Mapping[str, Any], path: str = "") -
     return added
 
 
+def _chosen_services(
+    config_file: Path,
+    discovery: ServiceDiscovery,
+    all_services: dict[str, ServiceDefinition],
+    profiles: tuple[str, ...],
+) -> list[ServiceDefinition]:
+    """The services that the project runs, as phlo.yaml has them now."""
+    config = project_settings(config_file.parent)
+    return _select_initial_services(
+        discovery,
+        all_services,
+        config,
+        _get_service_overrides(config),
+        _get_env_overrides(config),
+        profiles,
+    )[1]
+
+
 def _record_hardening(
     config_file: Path,
     discovery: ServiceDiscovery,
@@ -1123,12 +1166,8 @@ def _record_hardening(
     project's choice and is kept.
     """
     config = project_settings(config_file.parent)
-    user_overrides = _get_service_overrides(config)
-    _, selected = _select_initial_services(
-        discovery, all_services, config, user_overrides, _get_env_overrides(config), profiles
-    )
     added: list[str] = []
-    for service in selected:
+    for service in _chosen_services(config_file, discovery, all_services, profiles):
         if isinstance(service.hardening, Mapping):
             added.extend(_merge_missing(config, service.hardening))
     if added:
@@ -1230,6 +1269,8 @@ def _apply_observatory_dev(
     _restore_local_access(config, phlo_dir.parent)
     if not (explicit or automatic):
         return False
+    if not no_auth and _signs_people_in(config):
+        return True
     try:
         _configure_observatory_dev(
             config,
@@ -1248,6 +1289,14 @@ def _apply_observatory_dev(
     if no_auth:
         _say_no_sign_in(phlo_dir.parent)
     return True
+
+
+def _signs_people_in(config: Mapping[str, Any]) -> bool:
+    """Whether the project has sign-in already, with the account that phlo brings or its own."""
+    services = config.get("services") or {}
+    return config.get("authentication") == {"provider": "jwt"} and bool(
+        (services.get("oauth2-proxy") or {}).get("enabled")
+    )
 
 
 def _say_no_sign_in(root: Path) -> None:
@@ -1389,6 +1438,14 @@ def _own_code_locations(config: dict) -> str | None:
     return None
 
 
+_LOCAL_API = {"authorization": {"backend": "default", "mode": "required"}}
+
+
+def _own_api(config: Mapping[str, Any]) -> Any:
+    """``api`` if it says more than what phlo wrote there itself."""
+    return None if config.get("api") == _LOCAL_API else config.get("api")
+
+
 def _require_untouched_security(config: dict, effective: Mapping[str, str]) -> None:
     """Refuse onboarding over environment mappings or security set up by hand."""
     if effective.get("PHLO_V1_ENVIRONMENTS"):
@@ -1488,6 +1545,18 @@ def _restore_local_access(config: dict, root: Path) -> None:
     show.detail(f"Restored the access of {user}, which phlo.yaml sets up.")
 
 
+def _administrator_who_signs_in(root: Path) -> dict[Path, str]:
+    """The access files with the local account in place of whoever needed no sign-in."""
+    plan = plan_access(
+        root,
+        (
+            RoleGrant(give=True, roles=("admin",), kind="user", names=(local_subject(),)),
+            DropUser(NO_AUTH_USER, if_there=True),
+        ),
+    )
+    return {root / change.path: change.after for change in plan.files}
+
+
 def _configure_observatory_dev(
     config: dict,
     project_name: str,
@@ -1526,14 +1595,24 @@ def _configure_observatory_dev(
         _require_no_other_provider(effective, allowed="static")
     else:
         _require_local_sign_in(config, effective)
-    _require_untouched_security(config, effective)
     root = phlo_dir.parent
-    if any((root / name).exists() for name in (ROLES_FILE, POLICIES_FILE)):
+    # Without sign-in everyone is one administrator, whom the one that signs in replaces.
+    begins = not no_auth and config.get("authentication") == NO_AUTH_AUTHENTICATION
+    _require_untouched_security(
+        {**config, "authentication": None, "api": _own_api(config)} if begins else config,
+        effective,
+    )
+    if begins and (root / OLD_ACCESS).is_dir() and not (root / ROLES_FILE).is_file():
+        raise user_error(
+            f"Roles are still in {OLD_ACCESS}/. An upgrade moves them to {ACCESS}/.",
+            run="phlo services upgrade",
+        )
+    if not begins and any((root / name).exists() for name in (ROLES_FILE, POLICIES_FILE)):
         raise click.ClickException(f"Existing files in {ACCESS}/ will not be overwritten.")
     config["authentication"] = (
         copy.deepcopy(NO_AUTH_AUTHENTICATION) if no_auth else {"provider": "jwt"}
     )
-    config["api"] = {"authorization": {"backend": "default", "mode": "required"}}
+    config["api"] = copy.deepcopy(_LOCAL_API)
     # Without sign-in, and outside development, the stack keeps its own environment.
     if development and not no_auth:
         config.setdefault("env", {})["PHLO_ENVIRONMENT"] = "development"
@@ -1565,8 +1644,12 @@ def _configure_observatory_dev(
             config_file.parent / name: text
             for name, text in _render_project_config(config_file.parent, original, config).items()
         },
-        **_local_access_files(
-            root, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
+        **(
+            _administrator_who_signs_in(root)
+            if begins and (root / ROLES_FILE).is_file()
+            else _local_access_files(
+                root, NO_AUTH_USER if no_auth else local_subject(), config["environments"]
+            )
         ),
     }
     if write:

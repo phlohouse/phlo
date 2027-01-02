@@ -41,14 +41,14 @@ const surfaces: TableAccess['enforcers'] = [
         description: 'Own user',
         applies_to: 'listed_users',
         in_observatory: false,
-        roles_hold: true,
+        gap: null,
       },
       {
         name: 'trino-preview',
         description: 'Service',
         applies_to: 'readers',
         in_observatory: true,
-        roles_hold: true,
+        gap: null,
       },
     ],
   },
@@ -61,7 +61,7 @@ const surfaces: TableAccess['enforcers'] = [
         description: 'Raw',
         applies_to: 'nobody',
         in_observatory: false,
-        roles_hold: true,
+        gap: null,
       },
     ],
   },
@@ -90,6 +90,8 @@ const protectedView: TableAccess = {
   policies: [policy],
   hidden_from_you: null,
   enforcers: surfaces,
+  people: null,
+  still_open: [],
   unenforced_engines: ['clickhouse'],
   allow_listed_readers: [],
   allow_listed_denied: [],
@@ -101,8 +103,8 @@ const protectedView: TableAccess = {
 
 const through = (
   applies_to: 'readers' | 'listed_users' | 'everyone' | 'nobody',
-  roles_hold = true,
-) => ({ applies_to, roles_hold })
+  gap: string | null = null,
+) => ({ applies_to, gap })
 
 describe('table access helpers', () => {
   it('matches masks to observed columns and keeps unmatched masks', () => {
@@ -155,7 +157,7 @@ describe('table access helpers', () => {
     expect(isRestricted(sales, 'sales', through('readers'))).toBe(true)
     expect(isRestricted(sales, 'ana', through('readers'))).toBe(false)
     expect(isRestricted(sales, 'ana', through('listed_users'))).toBe(true)
-    expect(isRestricted(sales, 'ana', through('listed_users', false))).toBe(
+    expect(isRestricted(sales, 'ana', through('listed_users', 'Open.'))).toBe(
       false,
     )
     const but = {
@@ -189,12 +191,10 @@ describe('AccessTab', () => {
     )
     expect(within(table).getByText('Not a column of this table')).toBeTruthy()
     expect(screen.getByText("region = 'EU'")).toBeTruthy()
-    expect(screen.queryByText(/still sees everything/)).toBeNull()
     expect(await axe(container)).toHaveProperty('violations', [])
   })
 
-  it('names where a rule about roles hides nothing', () => {
-    const [trino, duckdb] = surfaces
+  it('says what each person sees, and goes by their roles when asked', async () => {
     render(
       <AccessTab
         opened={null}
@@ -202,21 +202,37 @@ describe('AccessTab', () => {
         asset={asset}
         data={{
           ...protectedView,
-          policies: [{ ...policy, users: null, except_roles: ['admin'] }],
-          enforcers: [
-            {
-              ...trino,
-              surfaces: trino.surfaces.map((surface) => ({
-                ...surface,
-                roles_hold: surface.in_observatory,
-              })),
-            },
-            duckdb,
+          people: [
+            { name: 'ada@shop.com', roles: ['admin'], sees: 'everything' },
+            { name: 'bo@shop.com', roles: ['sales'], sees: 'part' },
+            { name: 'cy@shop.com', roles: ['guest'], sees: 'nothing' },
           ],
         }}
       />,
     )
-    expect(screen.getByText(/connects straight to Trino, for/)).toBeTruthy()
+    const people = screen.getByRole('table', { name: 'What each person sees' })
+    const row = (name: string) =>
+      within(people).getByText(name).closest('tr')?.textContent
+    expect(row('ada@shop.com')).toContain('Everything')
+    expect(row('bo@shop.com')).toContain('A part of it')
+    expect(row('cy@shop.com')).toContain('No access')
+    await userEvent.type(
+      screen.getByLabelText('A user name or a role'),
+      'Ada@shop.com',
+    )
+    expect(screen.getByText('ada@shop.com sees everything.')).toBeTruthy()
+  })
+
+  it('says who still sees everything', () => {
+    render(
+      <AccessTab
+        opened={null}
+        queries={null}
+        asset={asset}
+        data={{ ...protectedView, still_open: ['Nobody signs in here.'] }}
+      />,
+    )
+    expect(screen.getByText('Nobody signs in here.')).toBeTruthy()
   })
 
   it('shows labels that hide nothing yet, and what phlo cannot follow', () => {

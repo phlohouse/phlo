@@ -240,7 +240,7 @@ def test_a_service_that_takes_no_rules_is_a_note_unless_it_was_named(
     synced, verified = ctrl.sync()["trino"], ctrl.verify()["trino"]
     assert synced.success and verified.in_sync and not ctrl.plan()["trino"].errors
     assert "takes no grants" in synced.notes[0]
-    assert "access_policies" in verified.notes[0]
+    assert "Where people sign in to it" in verified.notes[0]
 
     assert not ctrl.sync(backends=["trino"])["trino"].success
     assert not ctrl.verify(backends=["trino"])["trino"].in_sync

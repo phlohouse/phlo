@@ -50,7 +50,7 @@ uv run phlo services init --auth
 uv run phlo services start
 ```
 
-Observatory, the API, Dagster and the MinIO console now ask you to sign in. So do PostgREST, Hasura, pgweb, Grafana and Prometheus, if you added them. To begin with there is one account. [Set up Observatory locally](set-up-observatory-locally.md#require-sign-in) shows how to use it.
+Observatory, the API, Dagster and the MinIO console now ask you to sign in. So do PostgREST, Hasura, pgweb, Grafana and Prometheus, if you added them. On a lake, [Trino asks you to sign in too](#sign-in-for-the-query-engine). To begin with there is one account. [Set up Observatory locally](set-up-observatory-locally.md#require-sign-in) shows how to use it.
 
 Whoever opens pgweb can also change phlo's own records. To let it only read, set `PGWEB_READ_ONLY: "true"` under `env` in `phlo.yaml`.
 
@@ -98,31 +98,39 @@ If you can sign in but Observatory then shows `401 Unauthorized`, `PHLO_AUTH_JWT
 
 ## Sign-in for the query engine
 
-Without this, any program that reaches Trino can run any query under any name. To ask for a password:
+On a lake, `phlo services init --auth` also turns on sign-in for Trino. People then use one account everywhere, and what they may see is the same in Observatory and in any program that connects to Trino. Their [role](#decide-who-may-do-what) decides what they see. You do not keep a second list of people.
 
-```bash
-uv run phlo services init --query-auth
-uv run phlo services restart
-```
+Open Trino's web page to sign in with your account. With the Trino command line, add `--external-authentication`. If you change or remove someone's role, they see the difference within 15 seconds.
 
-This also encrypts traffic, because Trino accepts passwords only over an encrypted connection. phlo makes an account for each service, and one for you called `admin`. This prints its password:
+Someone needs a role in `access/roles.yaml` to use Trino. Trino does not know the groups that your company's sign-in service sends, so people who have a role only through a group can use Observatory, but get nothing from Trino.
+
+If you use your company's sign-in, also add `https://localhost:10005/oauth2/callback` to its redirect addresses.
+
+To have sign-in for the web pages but leave Trino open, add `--no-query-auth`. Anyone who can reach Trino can then use any name and see everything.
+
+Sign-in for Trino also encrypts traffic to it, because Trino accepts passwords only over an encrypted connection. phlo makes an account for each of its own services, and one for you called `admin`. `phlo trino` signs in as `admin` by itself. This command prints the password for `admin`:
 
 ```bash
 uv run phlo secrets get TRINO_ADMIN_PASSWORD
 ```
 
-`phlo trino` signs in as `admin` by itself.
+### Ask for passwords only on queries
 
-### Add accounts for people and tools
+You can also turn on sign-in for Trino without sign-in for the web pages:
 
-List them in `phlo.yaml`. `read` allows only `SELECT`. `write` also allows creating, changing and deleting tables:
+```bash
+uv run phlo services init --query-auth --force
+uv run phlo services start
+```
+
+### Add accounts for programs
+
+A program, such as a BI tool, signs in with a name and a password. List it in `phlo.yaml`:
 
 ```yaml
 query_auth:
   enabled: true
   users:
-    - user: consumer_a
-      access: read
     - user: finance-bi
       access: read
 ```
@@ -130,30 +138,18 @@ query_auth:
 ```bash
 uv run phlo services init --force
 uv run phlo services restart --service trino
-uv run phlo secrets get QUERY_USER_CONSUMER_A_PASSWORD
+uv run phlo secrets get QUERY_USER_FINANCE_BI_PASSWORD
 ```
 
 The last command prints the password to hand over. Its name is the user name in upper case.
 
-### Let people use their own account
-
-If you turned on sign-in for the web pages, people can use the same account for queries. List each person:
+`read` allows only `SELECT`. `write` also allows creating, changing and deleting tables. The account can use every table, but cannot see anything that a rule hides from any role. To give the account exactly what a role has, name it under `subjects` in `access/roles.yaml`:
 
 ```yaml
-query_auth:
-  enabled: true
-  identity_provider:
-    enabled: true
-    people:
-      - user: ana@example.com
-        access: write
-      - user: ben@example.com
-        access: read
+subjects:
+  services:
+    finance-bi: [finance]
 ```
-
-Run the same two `init` and `restart` commands as above. Trino's web page then opens your sign-in page. With the Trino command line, add `--external-authentication`. Anyone who is not listed can sign in but cannot do anything.
-
-If you use your company's sign-in, also add `https://localhost:10005/oauth2/callback` to its redirect addresses.
 
 ## Encrypt traffic inside the stack
 
@@ -204,13 +200,13 @@ access_policies:
 
 Run `uv run phlo services init` and `uv run phlo services restart` to apply the rules.
 
-If other programs connect to Trino, turn on [query sign-in](#sign-in-for-the-query-engine) as well. Without passwords, someone can avoid the rules by using another name.
+The rules also hold for programs that connect to Trino, once [people sign in to it](#sign-in-for-the-query-engine). Without sign-in, someone can avoid the rules by using another name.
 
 To check the result, open a table in Observatory and choose **Who can see it**. Type a user's name to see what that person sees. [Column masks and row filters](../reference/access-policies.md) lists every setting.
 
 ## Decide who may do what
 
-These rules cover actions in Observatory and the API, such as starting a load or approving data. phlo writes them into two files when the project gets Observatory:
+These rules cover actions in Observatory and the API, such as starting a load or approving data. They also say which tables someone may use, including in Trino. phlo writes them into two files when the project gets Observatory:
 
 - `access/roles.yaml` says who has which role.
 - `access/policies.yaml` says what each role may do.
@@ -228,7 +224,7 @@ uv run phlo authz validate
 uv run phlo authz plan
 ```
 
-`uv run phlo authz sync` then copies the rules to services that keep their own, such as Postgres and MinIO.
+`uv run phlo authz sync` then copies the rules to services that keep their own, such as Trino, Postgres and MinIO.
 
 To make the API refuse every request when it cannot check these rules, set this in `phlo.yaml`. Sign-in must be on:
 

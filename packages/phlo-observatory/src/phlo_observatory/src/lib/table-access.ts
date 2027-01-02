@@ -85,7 +85,7 @@ export function whom(policy: Policy): string {
 export function isRestricted(
   policy: Policy,
   name: string,
-  surface: Pick<Surface, 'applies_to' | 'roles_hold'>,
+  surface: Pick<Surface, 'applies_to' | 'gap'>,
 ): boolean {
   if (surface.applies_to === 'everyone') return true
   if (surface.applies_to === 'nobody') return false
@@ -95,7 +95,7 @@ export function isRestricted(
     surface.applies_to === 'listed_users' &&
     (policy.roles || policy.except_roles)
   )
-    return surface.roles_hold && !named(policy.except_users)
+    return !surface.gap && !named(policy.except_users)
   if (policy.users || policy.roles)
     return named(policy.users) || named(policy.roles)
   return !named(policy.except_users) && !named(policy.except_roles)
@@ -104,22 +104,6 @@ export function isRestricted(
 /** One sentence naming who the policies restrict. */
 export const restrictedReaders = (policies: ReadonlyArray<Policy>) =>
   `Some of it is hidden from ${[...new Set(policies.map(whom))].join(', and from ')}.`
-
-/** Engines that people can also connect to themselves, where no rule holds as all name roles. */
-export const enginesWithout = ({
-  enforcers,
-  policies,
-}: Pick<TableAccess, 'enforcers' | 'policies'>) =>
-  policies.every((policy) => policy.roles || policy.except_roles)
-    ? enforcers
-        .filter((enforcer) =>
-          enforcer.surfaces.some(
-            (surface) =>
-              surface.applies_to === 'listed_users' && !surface.roles_hold,
-          ),
-        )
-        .map((enforcer) => enforcer.engine)
-    : []
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
 export function restrictedLabel(policies: ReadonlyArray<Policy>): string {
