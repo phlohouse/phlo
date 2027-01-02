@@ -254,3 +254,13 @@ def test_this_installation_describes_itself(folder: Path) -> None:
     said = compliance._this_system()
     assert said["phlo_version"] == said["packages"]["phlo"]
     assert said["regulated"] is False
+
+
+def test_a_broken_file_with_run_records_stops_the_export(folder: Path) -> None:
+    path = folder / ".phlo/run-evidence.sqlite"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("not a database, and long enough to be looked at as one" * 20)
+    said = _export("--without-database")
+    assert said.exit_code == 1
+    assert "run-evidence.sqlite cannot be read: file is not a database" in said.output
+    assert not (folder / "out/pack.zip").exists()

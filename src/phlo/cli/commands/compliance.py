@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import platform
+import sqlite3
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -95,6 +96,10 @@ def _collect(
         get_process_settings().get("PHLO_RUN_EVIDENCE_SQLITE_PATH", "")
         or ".phlo/run-evidence.sqlite"
     )
+    try:
+        local_runs = read_local_runs(root / runs_file, project_id)
+    except sqlite3.Error as exc:
+        raise ValueError(f"{runs_file} cannot be read: {exc}") from exc
     return _Collected(
         audit_records=(
             _json_lines(audit_records) if audit_records else read_operations(operations_log(root))
@@ -103,7 +108,7 @@ def _collect(
         signed_audit=[] if audit_records else stored["signed_audit"],
         chains=[] if audit_records else stored["chains"],
         signatures=_json_lines(signatures) if signatures else stored["signatures"],
-        runs=_merged(stored["runs"], read_local_runs(root / runs_file, project_id)),
+        runs=_merged(stored["runs"], local_runs),
         database="left out" if without_database else "read" if found else "none",
     )
 

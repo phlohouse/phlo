@@ -84,6 +84,25 @@ def _read_it(dsn: str, monkeypatch: pytest.MonkeyPatch) -> None:
     assert api["intact"] is False and "sequence 4" in api["problem"]
     assert core["intact"] is False and "no longer an audit event" in core["problem"]
 
+    for odd in ("[1]", '"text"', "7", "null"):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE compliance_audit_log SET event_data = %s WHERE surface = 'core'", (odd,)
+            )
+        connection.commit()
+        found = database.read_database(dsn, "shop")
+        assert found["chains"][0]["intact"] is False
+        assert found["signed_audit"][0]["event"] == json.loads(odd)
+
+    connection.autocommit = True
+    with connection.cursor() as cursor:
+        cursor.execute("CREATE DATABASE elsewhere")
+    elsewhere = psycopg2.extensions.make_dsn(dsn, dbname="elsewhere")
+    apart = database.read_database(elsewhere, "shop", runs_dsn=dsn)
+    assert apart["signed_audit"] == [] and len(apart["runs"]["pipeline_run"]) == 1
+    apart = database.read_database(dsn, "shop", runs_dsn=elsewhere)
+    assert len(apart["signed_audit"]) == 6 and apart["runs"] == {}
+
     monkeypatch.setenv("PHLO_AUDIT_HMAC_KEY", "")
     assert {chain["intact"] for chain in database.read_database(dsn, "shop")["chains"]} == {None}
     connection.close()

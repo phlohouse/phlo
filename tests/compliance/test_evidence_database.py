@@ -79,7 +79,7 @@ def closed(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
     monkeypatch.setattr(evidence_database, "project_has_database", lambda: True)
     monkeypatch.setattr(evidence_database, "project_database_url", lambda: "postgresql://here")
 
-    def refuse(dsn: str, project_id: str | None) -> None:
+    def refuse(dsn: str, project_id: str | None, runs_dsn: str | None) -> None:
         raise psycopg2.OperationalError("connection refused")
 
     def run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
@@ -128,6 +128,23 @@ def test_a_database_that_somebody_names_is_not_looked_for_elsewhere(closed, monk
     assert "ran" not in closed
 
 
+def test_run_records_can_have_a_database_of_their_own(closed, monkeypatch, tmp_path) -> None:
+    """Also when only the project's settings name it, as the guide does it."""
+    asked = []
+    monkeypatch.setattr(
+        evidence_database,
+        "read_database",
+        lambda dsn, project, *, runs_dsn: asked.append((dsn, runs_dsn)) or database.nothing(),
+    )
+    monkeypatch.setattr(evidence_database, "project_has_database", lambda: False)
+    (tmp_path / "phlo.yaml").write_text("env: {PHLO_RUN_EVIDENCE_DB_URL: postgresql://runs}\n")
+    monkeypatch.setenv("PHLO_PROJECT_PATH", str(tmp_path))
+    read_project_database("shop")
+    monkeypatch.setenv("PHLO_API_DB_URL", "postgresql://api")
+    read_project_database("shop")
+    assert asked == [("postgresql://runs",) * 2, ("postgresql://api", "postgresql://runs")]
+
+
 def test_a_project_without_a_database_lacks_nothing(closed, monkeypatch) -> None:
     monkeypatch.setattr(evidence_database, "project_has_database", lambda: False)
     assert read_project_database("shop") is None
@@ -150,6 +167,11 @@ def test_the_api_reads_it_and_else_the_orchestrator(monkeypatch, tmp_path) -> No
         command = evidence_database._in_the_stack()
         return command and command[command.index("-T") + 1]
 
-    assert service("phlo-api: {}, worker: {}") == "phlo-api"
+    def no_orchestrator() -> None:
+        raise AssertionError("the API is there, so nobody asks for the orchestrator")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("phlo.orchestrators.selection.get_active_orchestrator", no_orchestrator)
+        assert service("phlo-api: {}, worker: {}") == "phlo-api"
     assert service("worker: {}") == "worker"
     assert service("postgres: {}") is None

@@ -9,6 +9,7 @@ import click
 
 from phlo.cli.commands.in_service import not_running_hint
 from phlo.compliance.evidence.database import Evidence, nothing, read_database
+from phlo.config.env import project_env_value
 from phlo.config.process import get_process_settings
 from phlo.config.project_database import project_database_url, project_has_database
 from phlo.config.secrets import MissingSecretError
@@ -31,10 +32,12 @@ def read_project_database(project_id: str | None) -> Evidence | None:
     answer here, one of them reads it.
     """
     own = get_process_settings().api_database_url
-    if not own and not project_has_database():
+    runs = project_env_value("PHLO_RUN_EVIDENCE_DB_URL") or None
+    named = project_env_value("PHLO_API_DB_URL") or runs
+    if not named and not project_has_database():
         return None
     try:
-        return read_database(own or project_database_url(), project_id)
+        return read_database(named or project_database_url(), project_id, runs_dsn=runs)
     except (ImportError, MissingSecretError, StorageUnavailableError) as exc:
         reason: Exception = exc
     except Exception as exc:
@@ -67,18 +70,18 @@ def _in_the_stack() -> list[str] | None:
     except (OSError, SystemExit, click.ClickException):
         return None
     # The API keeps the signed log, and has the key to check it with.
-    for service in ("phlo-api", get_active_orchestrator().exec_service_name()):
-        if service and service in there:
-            return [
-                *compose_base_cmd(
-                    phlo_dir=phlo_dir, project_name=get_project_name(), creates_containers=False
-                ),
-                "exec",
-                "-T",
-                *host_identity_exec_args(service),
-                service,
-                *with_secret_env(_READER),
-            ]
+    service = "phlo-api" if "phlo-api" in there else get_active_orchestrator().exec_service_name()
+    if service in there:
+        return [
+            *compose_base_cmd(
+                phlo_dir=phlo_dir, project_name=get_project_name(), creates_containers=False
+            ),
+            "exec",
+            "-T",
+            *host_identity_exec_args(service),
+            service,
+            *with_secret_env(_READER),
+        ]
     return None
 
 

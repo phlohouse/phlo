@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from phlo.compliance.audit.sealed import SealedAuditRecord, check_chain
-from phlo.compliance.audit.store import _PAGE, _decode_event_data
+from phlo.compliance.audit.store import _PAGE
 from phlo.config.env import project_env_value
 from phlo.run_evidence.store import SQLiteRunEvidenceStore
 from phlo.run_evidence.transfer import _TABLES
@@ -30,24 +32,38 @@ def nothing() -> Evidence:
     return {"signed_audit": [], "chains": [], "signatures": [], "runs": {}}
 
 
-def read_database(dsn: str, project_id: str | None) -> Evidence:
-    """Read everything in one snapshot, so that the records belong together."""
-    import psycopg2
+def read_database(dsn: str, project_id: str | None, *, runs_dsn: str | None = None) -> Evidence:
+    """Read the signed log, and the run records, which can be in a database of their own.
 
-    connection = psycopg2.connect(dsn, connect_timeout=5)
-    try:
-        connection.set_session(isolation_level="REPEATABLE READ", readonly=True)
-        with connection.cursor() as cursor:
-            records, chains = _signed_audit(cursor)
+    Each database is read in one snapshot, so that its records belong together.
+    """
+    if runs_dsn == dsn:
+        runs_dsn = None
+    with _snapshot(dsn) as cursor:
+        records, chains = _signed_audit(cursor)
+        runs = {} if runs_dsn else _runs(cursor, "%s", "phlo.", project_id)
+    if runs_dsn:
+        with _snapshot(runs_dsn) as cursor:
             runs = _runs(cursor, "%s", "phlo.", project_id)
-    finally:
-        connection.close()
     return {
         "signed_audit": records,
         "chains": chains,
         "signatures": _signatures(),
         "runs": runs,
     }
+
+
+@contextmanager
+def _snapshot(dsn: str) -> Generator[Any]:
+    import psycopg2
+
+    connection = psycopg2.connect(dsn, connect_timeout=5)
+    try:
+        connection.set_session(isolation_level="REPEATABLE READ", readonly=True)
+        with connection.cursor() as cursor:
+            yield cursor
+    finally:
+        connection.close()
 
 
 def read_local_runs(path: Path, project_id: str | None) -> dict[str, list[dict[str, Any]]]:
@@ -138,13 +154,21 @@ def _log_of(cursor: Any, surface: str) -> list[dict[str, Any]]:
                 "sealed_at": sealed_at.isoformat(),
                 "previous_hash": previous,
                 "record_hash": own,
-                "event": _decode_event_data(event),
+                "event": _decoded(event),
             }
             for number, sealed_at, previous, own, event in page
         ]
         if len(page) < _PAGE:
             return log
         after = page[-1][0]
+
+
+def _decoded(event: Any) -> Any:
+    """The event of a record, or what somebody put in its place."""
+    try:
+        return json.loads(event) if isinstance(event, str) else event
+    except ValueError:
+        return event
 
 
 def _is_intact(surface: str, log: list[dict[str, Any]], key: str) -> dict[str, Any]:
@@ -168,7 +192,7 @@ def _is_intact(surface: str, log: list[dict[str, Any]], key: str) -> dict[str, A
             ),
             key.encode(),
         )
-    except TypeError as exc:
+    except (AttributeError, TypeError, ValueError) as exc:
         return {"intact": False, "problem": f"A record is no longer an audit event: {exc}"}
     return {"intact": checked.valid, "problem": checked.error_message}
 
@@ -179,10 +203,15 @@ def main() -> None:
     from phlo.cli import show
     from phlo.config.process import get_process_settings
 
-    dsn = get_process_settings().api_database_url
+    settings = get_process_settings()
+    dsn = settings.api_database_url
     if not dsn:
         raise SystemExit("PHLO_API_DB_URL or PHLO_RUN_EVIDENCE_DB_URL is required.")
-    show.raw(json.dumps(read_database(dsn, configured_project_id())))
+    show.raw(
+        json.dumps(
+            read_database(dsn, configured_project_id(), runs_dsn=settings.phlo_run_evidence_db_url)
+        )
+    )
 
 
 if __name__ == "__main__":
