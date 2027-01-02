@@ -3647,8 +3647,12 @@ def test_table_access_describes_the_policy_from_the_shared_layer(client, monkeyp
     body = response.json()
     assert body["table_name"] == "warehouse.orders"
     assert body["status"] == "protected"
-    assert body["policies"] == [policy]
-    assert body["hidden_from_you"] == policy
+    [answered] = body["policies"]
+    assert answered["column_masks"] == [
+        {"column": "email", "mask": "'***'", "label": None, "earlier": False}
+    ]
+    assert answered == policy | {"column_masks": answered["column_masks"]}
+    assert body["hidden_from_you"] == answered
     assert body["enforcers"][0]["surfaces"][0]["applies_to"] == "everyone"
     assert body["unenforced_engines"] == ["copies"]
     assert seen == [({"access_policies": []}, "warehouse", "orders")]

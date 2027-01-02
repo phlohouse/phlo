@@ -173,6 +173,8 @@ export function tableAnswer(url, env, ref) {
       unenforced_engines: [],
       allow_listed_readers: [],
       allow_listed_denied: [],
+      labels: [],
+      not_followed: null,
     }
   const asset = /^\/assets\/([^/]+)(\/.+)?$/.exec(path)
   const answer = asset && about[asset[2] ?? '']

@@ -17,7 +17,7 @@ You add these to a Python file in the domain's folder, such as `domains/shop/pro
 
 [Govern a data product](../guides/govern-a-data-product.md) shows a complete example. Observatory shows the answers on the table's page.
 
-`@phlo.access` only describes who should have access. To actually hide columns or rows, use [access policies](../guides/secure-the-stack.md#limit-who-sees-which-data).
+`@phlo.access` only describes who should have access. To actually hide columns or rows, use [access policies](../guides/secure-the-stack.md#limit-who-sees-which-data). To hide one kind of data in every table, [give its columns a label](../reference/access-policies.md#hide-everything-with-a-label).
 
 ## Table or data product
 

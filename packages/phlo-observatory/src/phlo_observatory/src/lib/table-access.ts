@@ -3,13 +3,18 @@ import type { TableAccess } from '@/lib/data/api/assets'
 
 export type Policy = TableAccess['policies'][number]
 type Surface = TableAccess['enforcers'][number]['surfaces'][number]
-type AppliesTo = Surface['applies_to']
 
 export type ColumnAccess = {
   name: string
   type: string | null
   /** What is shown instead, and to whom. */
-  masks: Array<{ mask: string; to: string }>
+  masks: Array<{
+    mask: string | null
+    label: string | null
+    earlier: boolean
+    to: string
+  }>
+  labels: TableAccess['labels']
   observed: boolean
 }
 
@@ -17,22 +22,23 @@ export type ColumnAccess = {
 export function columnAccess(
   columns: ReadonlyArray<{ name: string; type: string | null }>,
   policies: ReadonlyArray<Policy>,
+  labels: TableAccess['labels'] = [],
 ): Array<ColumnAccess> {
   const masks = policies.flatMap((policy) =>
-    policy.column_masks.map(({ column, mask }) => ({
-      column,
-      mask,
-      to: whom(policy),
-    })),
+    policy.column_masks.map((one) => ({ ...one, to: whom(policy) })),
   )
   const of = (name: string) =>
     masks
       .filter(({ column }) => column.toLowerCase() === name.toLowerCase())
-      .map(({ mask, to }) => ({ mask, to }))
+      .map(({ mask, label, earlier, to }) => ({ mask, label, earlier, to }))
+  const labelsOf = (name: string) =>
+    labels.filter(({ column }) => column.toLowerCase() === name.toLowerCase())
   const seen = new Set(columns.map(({ name }) => name.toLowerCase()))
   const unknown = new Map(
     masks
-      .filter(({ column }) => !seen.has(column.toLowerCase()))
+      .filter(
+        ({ column, earlier }) => !earlier && !seen.has(column.toLowerCase()),
+      )
       .map(({ column }) => [column.toLowerCase(), column]),
   )
   return [
@@ -40,12 +46,14 @@ export function columnAccess(
       name,
       type: type === 'None' ? null : type,
       masks: of(name),
+      labels: labelsOf(name),
       observed: true,
     })),
     ...[...unknown.values()].map((name) => ({
       name,
       type: null,
       masks: of(name),
+      labels: labelsOf(name),
       observed: false,
     })),
   ]
@@ -97,12 +105,21 @@ export function isRestricted(
 export const restrictedReaders = (policies: ReadonlyArray<Policy>) =>
   `Some of it is hidden from ${[...new Set(policies.map(whom))].join(', and from ')}.`
 
-export const appliesToLabel: Record<AppliesTo, string> = {
-  readers: 'By person and role',
-  listed_users: 'By person',
-  everyone: 'From everyone',
-  nobody: 'From nobody',
-}
+/** Engines that people can also connect to themselves, where no rule holds as all name roles. */
+export const enginesWithout = ({
+  enforcers,
+  policies,
+}: Pick<TableAccess, 'enforcers' | 'policies'>) =>
+  policies.every((policy) => policy.roles || policy.except_roles)
+    ? enforcers
+        .filter((enforcer) =>
+          enforcer.surfaces.some(
+            (surface) =>
+              surface.applies_to === 'listed_users' && !surface.roles_hold,
+          ),
+        )
+        .map((enforcer) => enforcer.engine)
+    : []
 
 /** What a restricted reader gets: masked columns, filtered rows, or both. */
 export function restrictedLabel(policies: ReadonlyArray<Policy>): string {

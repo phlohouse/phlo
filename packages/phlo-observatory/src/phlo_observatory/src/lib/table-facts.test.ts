@@ -172,7 +172,11 @@ describe('what is hidden', () => {
       except_users: null,
       roles: ['analyst'],
       except_roles: null,
-      column_masks: [{ column: 'Email', mask: 'NULL' }],
+      column_masks: [
+        { column: 'Email', mask: 'NULL', label: null, earlier: false },
+        // Made by the model before, and not in the table.
+        { column: 'mail', mask: null, label: 'personal', earlier: true },
+      ],
       row_filter: null,
     },
     enforcers: [
@@ -193,17 +197,19 @@ describe('what is hidden', () => {
     unenforced_engines: [],
     allow_listed_readers: [],
     allow_listed_denied: [],
+    labels: [],
+    not_followed: null,
   })
 
   it('is what whoever looks cannot see', () => {
-    const hidden = hiddenHere(access('readers'))
+    const hidden = hiddenHere(access('readers'), [{ name: 'email' }])
     expect(hidden?.masks.get('email')).toBe('NULL')
     expect(hidden && hiddenWords(hidden)).toBe(
       '1 column is hidden from you. Every row is still there.',
     )
-    expect(hiddenHere(access('readers', false))).toBeNull()
-    expect(hiddenHere(access('nobody'))).toBeNull()
-    expect(hiddenHere(null)).toBeNull()
+    expect(hiddenHere(access('readers', false), [{ name: 'email' }])).toBeNull()
+    expect(hiddenHere(access('nobody'), [{ name: 'email' }])).toBeNull()
+    expect(hiddenHere(null, [])).toBeNull()
   })
 })
 

@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any
 from phlo.plugins.base.plugin import Plugin, PluginMetadata
 
 if TYPE_CHECKING:
+    from phlo.column_origins import ModelQuery
     from phlo.description_files import PlannedFile, WordsFor
 
 
@@ -108,6 +109,24 @@ class TransformationProviderPlugin(Plugin, ABC):
 
         A change made in Observatory can only write there (``phlo.changes``). A folder that
         is not there yet is one where the first model may go.
+        """
+        return []
+
+    def get_model_queries(self, project: Path) -> tuple[ModelQuery, ...]:
+        """Return the SQL behind each model of ``project``, as it would run now.
+
+        phlo follows labels from column to column through it (``phlo.security.labels``),
+        and asks each time someone reads a table, so return the same tuple while
+        nothing changed. A model whose SQL cannot be told is there too, with the reason.
+        Raise when the models cannot be listed at all: what is hidden is then not known.
+        """
+        return ()
+
+    def get_column_lineage(self, manifest: Path) -> list[dict[str, Any]]:
+        """Return what each column is made from, by a file that the provider's tool wrote.
+
+        Each mapping has ``source_asset``, ``source_column``, ``target_asset``,
+        ``target_column`` and ``source_type``. Return none for a file of another tool.
         """
         return []
 

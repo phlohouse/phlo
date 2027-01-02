@@ -402,7 +402,7 @@ function OpenPart(props: BodyProps) {
           key={asset.id}
           asset={asset}
           first={page.data}
-          hidden={hiddenHere(page.access)}
+          hidden={hiddenHere(page.access, asset.columns)}
         />
       )
     case 'columns':
@@ -411,7 +411,7 @@ function OpenPart(props: BodyProps) {
           key={asset.id}
           asset={asset}
           history={page.history}
-          hidden={hiddenHere(page.access)}
+          hidden={hiddenHere(page.access, asset.columns)}
           env={env}
         />
       )

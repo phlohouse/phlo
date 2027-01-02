@@ -102,7 +102,9 @@ uv run phlo lineage column downstream silver.stg_orders \
 
 In these two column commands, write the schema in front of the table's name, as in `marts.fct_orders`. You did not need to for `totals` above.
 
-phlo matches columns by name: `amount` in one model and `amount` in the model that reads it. It cannot follow a column that is renamed on the way, and it knows only the columns listed in the models' YAML files.
+phlo reads the SQL of each model, so it can follow a column that is renamed, passes through a macro or is part of a sum. It cannot follow a model in Python, or one whose SQL depends on what is in the database. For those models, it matches columns by name. In the JSON output, such a column has the source `dbt_heuristic`, and all others have `dbt_sql`.
+
+phlo reads the SQL in the same way to let [a label hide a column](../reference/access-policies.md#hide-everything-with-a-label) in every table that is made from it.
 
 With phlo-transform, one command shows a model with the origin of each of its columns. It needs neither the package nor a database:
 

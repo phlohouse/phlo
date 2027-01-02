@@ -489,7 +489,7 @@ _POLICY_CONFIG = {
 
 
 def _policies(config: dict) -> object:
-    from phlo.security.access_policy import parse_access_policies
+    from phlo.security.labelled import parse_access_policies
 
     return parse_access_policies(config)
 

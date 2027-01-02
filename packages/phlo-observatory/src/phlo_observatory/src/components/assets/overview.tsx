@@ -7,6 +7,7 @@ import {
   hiddenHere,
   inSql,
   isBookkeeping,
+  masksOf,
   rightness,
   size,
 } from '@/lib/table-facts'
@@ -128,7 +129,7 @@ function Rows({ asset, about, parts, env }: OverviewProps) {
         </Said>
       </Block>
     )
-  const hidden = hiddenHere(parts.access.value)
+  const hidden = hiddenHere(parts.access.value, asset.columns)
   // The rows wait for who may see what, so that a hidden value never looks like an empty one.
   return parts.rows.value && !parts.access.pending ? (
     <>
@@ -453,7 +454,12 @@ function State(props: OverviewProps & { jobs: Array<string> }) {
     asset.relation
       ? [
           'Who can see it',
-          <Seen key="seen" parts={parts} onAll={() => onTab('access')} />,
+          <Seen
+            key="seen"
+            asset={asset}
+            parts={parts}
+            onAll={() => onTab('access')}
+          />,
         ]
       : null,
   ]
@@ -486,17 +492,26 @@ function Files({ env, table }: { env: Env; table: string }) {
   )
 }
 
-function Seen({ parts, onAll }: { parts: TableParts; onAll: () => void }) {
+function Seen({
+  asset,
+  parts,
+  onAll,
+}: {
+  asset: ApiAssetDetail
+  parts: TableParts
+  onAll: () => void
+}) {
   const access = parts.access.value
   if (!access) return parts.access.error ?? '…'
   const hidden = access.hidden_from_you
+  const columns = hidden ? masksOf(hidden, asset.columns).length : 0
   return (
     <Button variant="link" onClick={onAll} className="whitespace-normal">
       {access.policies.length ? 'Some of it is hidden. ' : 'Everyone: '}
-      {!hidden
+      {!columns && !hidden?.row_filter
         ? `${access.policies.length ? 'You see ' : ''}all columns`
-        : hidden.column_masks.length
-          ? `You see all but ${counted(hidden.column_masks.length, 'column')}`
+        : columns
+          ? `You see all but ${counted(columns, 'column')}`
           : 'You see some rows'}
     </Button>
   )

@@ -15,7 +15,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.sql_write import ChangedBy, SqlWriteEngine, engine_user, person_of
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.security.reader import Reader, current_reader, reading_as
 from phlo.sql_changes import read_change
 from trino.exceptions import TrinoUserError

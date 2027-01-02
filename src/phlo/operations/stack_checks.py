@@ -74,7 +74,7 @@ def lake_columns(dialect: str) -> dict[str, dict[str, str]]:
 
 def _policy_sql(root: Path) -> Iterator[tuple[str, str, str]]:
     """What each policy expression is called, its table, and the expression."""
-    from phlo.security.access_policy import parse_access_policies
+    from phlo.security.labelled import parse_access_policies
 
     config = read_project_document(root)
     policies = parse_access_policies(config)

@@ -19,7 +19,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryUnavailable,
 )
 from phlo.capabilities.sql_write import ChangedBy, GivenRows, SqlWriteEngine
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.sql_changes import read_change
 
 from phlo_duckdb import access_policies, engine

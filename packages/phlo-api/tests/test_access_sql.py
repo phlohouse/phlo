@@ -197,6 +197,21 @@ def test_a_column_is_hidden_once_the_engine_can_show_the_mask(client, lake, monk
         {"table": "gold.customers", "hides": "email", "shows": "'***'", "from": "role analyst"}
     ]
 
+    label = "ALTER TABLE gold.customers ALTER COLUMN {} SET LABEL personal"
+    assert "There is no column emial." in str(_run(client, label.format("emial"))["refused"])
+    made = _run(client, f"{label.format('phone')}; ALTER LABEL personal HIDE EXCEPT ROLE admin")
+    assert made["said"].startswith("phone in gold.customers has the label personal now.")
+    assert tried[-1] == 'SELECT "phone" AS as_it_is FROM gold.customers LIMIT 1'
+    assert _run(client, "SHOW LABELS")["result"]["rows"] == [
+        {
+            "table": "gold.customers",
+            "column": "phone",
+            "label": "personal",
+            "made_from": None,
+            "hidden_from": "everyone except role admin",
+        }
+    ]
+
     def broken() -> None:
         raise ValueError("0: set column_masks and/or row_filter")
 

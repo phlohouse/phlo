@@ -15,6 +15,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from phlo.security.access_policy import label_name
+
 # A quoted text, a run of name characters and "quoted parts", or a sign by itself.
 _TOKENS = re.compile(
     r"""
@@ -51,6 +53,15 @@ _ROW_FILTER = (
 _NOT_PERSONAL = (
     "When a column is no personal data, write ALTER TABLE sales.customers ALTER COLUMN nickname "
     "SET NOT PERSONAL DATA. With DROP in place of SET, phlo looks at it again."
+)
+
+_LABEL = (
+    "To label a column, write ALTER TABLE sales.customers ALTER COLUMN email SET LABEL personal. "
+    "To hide every column with that label, write ALTER LABEL personal HIDE EXCEPT ROLE admin."
+)
+_NAMES_ROLES = (
+    "A rule about a label names a role, because it holds in many tables at once. Write ROLE and "
+    "its name; you can add USER and a person after it."
 )
 
 Privilege = Literal["select", "write"]
@@ -175,13 +186,37 @@ class NotPersonal:
 
 
 @dataclass(frozen=True, slots=True)
+class SetLabel:
+    """Give a column a label, or with ``so`` false take it away."""
+
+    table: str
+    column: str
+    label: str
+    so: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class HideLabel:
+    """Hide every column with a label from ``who``, or with ``so`` false show them again.
+
+    ``who`` can be left out only to show them again to everybody.
+    """
+
+    label: str
+    who: Who | None
+    so: bool = True
+
+
+@dataclass(frozen=True, slots=True)
 class Show:
     """Ask who may do what. ``grants_to`` without a name is about whoever asks.
 
     ``personal`` asks which columns look like personal data that nobody has decided about.
     """
 
-    what: Literal["users", "roles", "grants_to", "grants_of", "grants_on", "masks", "personal"]
+    what: Literal[
+        "users", "roles", "grants_to", "grants_of", "grants_on", "masks", "personal", "labels"
+    ]
     kind: Kind | None = None
     name: str | None = None
     tables: Tables | None = None
@@ -200,7 +235,7 @@ class SetSettings:
     changes: tuple[str, ...]
 
 
-HiddenChange = Mask | RowFilter | NotPersonal
+HiddenChange = Mask | RowFilter | NotPersonal | SetLabel | HideLabel
 AccessChange = CreateRole | DropRole | CreateUser | DropUser | RoleGrant | TableGrant | HiddenChange
 SettingsStatement = ShowSettings | SetSettings
 Statement = UseRole | Show | AccessChange | SettingsStatement
@@ -242,11 +277,13 @@ def is_own_sql(sql: str) -> bool:
     if first == "USE":
         return second in {"ROLE", "ROLES", "SECONDARY"}
     if first == "SHOW":
-        return second in {"ROLES", "USERS", "GRANTS", "MASKS", "SETTINGS"} or words[1:3] in (
+        return second in {"ROLES", "USERS", "GRANTS", "MASKS", "LABELS", "SETTINGS"} or words[
+            1:3
+        ] in (
             ["ROW", "FILTERS"],
             ["PERSONAL", "DATA"],
         )
-    if first == "ALTER" and second in {"LAKEHOUSE", "ACCOUNT"}:
+    if first == "ALTER" and second in {"LAKEHOUSE", "ACCOUNT", "LABEL", "TAG"}:
         return True
     if (first, second) == ("ALTER", "TABLE"):
         return _hides(words[3:])
@@ -266,7 +303,8 @@ def _hides(words: list[str]) -> bool:
     at = 3 if words[1] == "COLUMN" else 2
     # SET NOT NULL is the engine's.
     return words[at] in {"SET", "UNSET", "DROP"} and (
-        words[at + 1] in {"MASK", "MASKING"} or words[at + 1 : at + 3] == ["NOT", "PERSONAL"]
+        words[at + 1] in {"MASK", "MASKING", "LABEL", "TAG", "TAGS"}
+        or words[at + 1 : at + 3] == ["NOT", "PERSONAL"]
     )
 
 
@@ -377,6 +415,10 @@ class _Reader:
             return self._hide()
         if self._take("LAKEHOUSE"):
             return self._settings()
+        if self._take("LABEL"):
+            return self._hide_label()
+        if self._take("TAG"):
+            raise StatementInvalid(f"Here it is called LABEL. {_LABEL}")
         if self._take("ACCOUNT"):
             raise StatementInvalid(f"Here it is called LAKEHOUSE. {_SETTINGS}")
         role = self._role_or_user("ALTER")
@@ -430,6 +472,12 @@ class _Reader:
                 raise StatementInvalid("Write only the name of the column, such as email.")
             if self._take("DROP", "MASK") or self._take("UNSET", "MASK"):
                 return Mask(table, parts[0], None, self._who(needed=False))
+            if self._take("SET", "LABEL"):
+                return SetLabel(table, parts[0], self._label_name())
+            if self._take("DROP", "LABEL") or self._take("UNSET", "LABEL"):
+                return SetLabel(table, parts[0], self._label_name(), so=False)
+            if self._peek().word in {"SET", "UNSET"} and self._after().word in {"TAG", "TAGS"}:
+                raise StatementInvalid(f"Here it is called LABEL. {_LABEL}")
             if self._take("SET", "NOT") or self._take("DROP", "NOT") or self._take("UNSET", "NOT"):
                 so = self._tokens[self._at - 2].word == "SET"
                 if not self._take("PERSONAL", "DATA"):
@@ -443,6 +491,25 @@ class _Reader:
         if not self._take("SET", "ROW", "FILTER"):
             raise StatementInvalid(_ROW_FILTER)
         return RowFilter(table, self._expression(_ROW_FILTER), self._who())
+
+    def _hide_label(self) -> HideLabel:
+        label = self._label_name()
+        so = not self._take("SHOW")
+        if so and not self._take("HIDE"):
+            raise StatementInvalid(_LABEL)
+        if so and not self._starts_who():
+            raise StatementInvalid(f"Say from whom to hide it. {_LABEL}")
+        who = self._who(needed=so)
+        if who is not None and not who.roles:
+            raise StatementInvalid(_NAMES_ROLES)
+        return HideLabel(label, who, so)
+
+    def _label_name(self) -> str:
+        name = _unquoted(self._name("the name of a label").text).lower()
+        try:
+            return label_name(name)
+        except ValueError as exc:
+            raise StatementInvalid(f"{exc}.") from None
 
     def _expression(self, how: str) -> str:
         """Some SQL of the engine's, up to who it is for."""
@@ -580,6 +647,9 @@ class _Reader:
         if self._take("MASKS") or self._take("ROW", "FILTERS"):
             on = self._take("ON")
             return Show("masks", tables=self._tables() if on else None)
+        if self._take("LABELS"):
+            on = self._take("ON")
+            return Show("labels", tables=self._tables() if on else None)
         if self._take("PERSONAL", "DATA"):
             on = self._take("ON")
             return Show("personal", tables=self._tables() if on else None)
@@ -601,6 +671,11 @@ class _Reader:
             if self._at < len(self._tokens)
             else _Token("end", "the end", len(self._sql))
         )
+
+    def _after(self) -> _Token:
+        """The one after the next."""
+        ahead = self._at + 1
+        return self._tokens[ahead] if ahead < len(self._tokens) else self._peek()
 
     def _next(self) -> _Token:
         token = self._peek()

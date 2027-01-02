@@ -14,7 +14,7 @@ from phlo.capabilities.read_only_query import (
     ReadOnlyQueryInvalid,
     ReadOnlyQueryUnavailable,
 )
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.security.reader import Reader, current_reader, reading_as
 
 from phlo_duckdb import access_policies, engine
@@ -429,3 +429,25 @@ def test_an_older_version_that_no_rule_can_be_about_is_refused(
 ) -> None:
     with pytest.raises(ReadOnlyQueryInvalid, match=message):
         _run(f"SELECT * FROM {table} AT (VERSION => 3)")
+
+
+def test_a_label_hides_a_column_and_keeps_its_type(
+    lake: EngineAttachment, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phlo.security import labelled
+    from phlo.security.labels import Followed
+
+    followed = Followed(
+        {"sales.customers": {"email": {"personal": None}, "id": {"personal": None}}},
+        # The table can still have this one under an old name, and has not.
+        earlier={"sales.customers": {"mail": frozenset({"personal"})}},
+    )
+    monkeypatch.setattr(labelled, "followed_labels", lambda *_args: followed)
+    _policies(monkeypatch, [{"label": "personal", "except_roles": ["admin"]}])
+
+    sql = "SELECT id, typeof(id) AS kind, email, name FROM sales.customers ORDER BY name LIMIT 1"
+    assert _run(sql) == [{"id": None, "kind": "INTEGER", "email": None, "name": "Ada"}]
+    assert _run("SELECT count(*) AS n FROM sales.customers WHERE email LIKE '%x%'") == [{"n": 0}]
+    boss = Reader(frozenset({"boss"}), frozenset({"admin"}), frozenset({"admin"}))
+    with reading_as(boss):
+        assert _run("SELECT email FROM sales.customers WHERE id = 1") == [{"email": "ada@x.eu"}]

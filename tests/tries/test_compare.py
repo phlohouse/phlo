@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from phlo.security.access_policy import parse_access_policies
+from phlo.security.labelled import parse_access_policies
 from phlo.tries import TableComparison, compare_table, sample_table
 from tests.tries.conftest import LIVE, Lake
 

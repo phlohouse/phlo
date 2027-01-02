@@ -25,6 +25,7 @@ import os
 import subprocess
 import sys
 from contextlib import suppress
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -146,7 +147,10 @@ def _run_dbt_in_container(
 
     Runs once per activated dbt project and exits with the worst return code.
     """
+    from phlo.application.live_policies import follow_labels_before_build
+
     from phlo_dbt.settings import get_settings
+    from phlo_dbt.transformer import read_models
 
     logger = get_logger(f"phlo.dbt.{subcommand}")
     settings = get_settings()
@@ -182,6 +186,8 @@ def _run_dbt_in_container(
         if subcommand == "compile" and declares_packages(project_dir):
             deps = ["dbt", "deps", *dbt_cmd[2:6]]
             _install_packages([*in_container, *with_secret_env(deps)])
+        if subcommand == "run":
+            follow_labels_before_build(read_models=partial(read_models, project_dir, profiles_dir))
         cmd = [
             *in_container,
             *with_secret_env(exec_command(dbt_cmd, project_dir=container_project, target=target)),
@@ -254,10 +260,11 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
     activation keeps the original behavior.
     """
     from phlo.application.discovery import discover_resources
+    from phlo.application.live_policies import follow_labels_before_build
 
     from phlo_dbt.model_answers import answers_environment, dbt_command
     from phlo_dbt.settings import get_settings
-    from phlo_dbt.transformer import resolve_dbt_executable
+    from phlo_dbt.transformer import read_models, resolve_dbt_executable
 
     # The profile is written for the project's query engine, which has to be known.
     # Not the assets: a model that does not compile must not stop dbt from saying so.
@@ -276,6 +283,8 @@ def _run_dbt_local(subcommand: str, target: str, select_expr: str | None = None)
                 [resolve_dbt_executable(), "deps", "--profiles-dir", str(profiles_dir)],
                 cwd=str(project_dir),
             )
+        if subcommand == "run":
+            follow_labels_before_build(read_models=partial(read_models, project_dir, profiles_dir))
         cmd = [
             *dbt_command(resolve_dbt_executable(), project_dir),
             subcommand,

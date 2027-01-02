@@ -25,6 +25,8 @@ from typing import Any
 from phlo.dbt_manifest import node_table
 from phlo.logging import get_logger
 
+from phlo_dbt.column_lineage import extract_column_lineage
+from phlo_dbt.model_queries import project_variables
 from phlo_dbt.sources import source_asset_keys
 from phlo_dbt.translator import DbtSpecTranslator
 
@@ -199,69 +201,10 @@ def collect_asset_lineage(
     return edges, sorted(target_keys)
 
 
-def extract_column_lineage(manifest: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """Extract column lineage from a dbt manifest using same-name heuristics."""
-    nodes = manifest.get("nodes") or {}
-    if not isinstance(nodes, Mapping):
-        return []
-
-    mappings: list[dict[str, Any]] = []
-    model_nodes = {
-        key: node
-        for key, node in nodes.items()
-        if isinstance(node, Mapping) and node.get("resource_type") == "model"
-    }
-
-    for node in model_nodes.values():
-        target_asset = _resolve_manifest_asset_name(node)
-        target_columns = _get_manifest_columns(node)
-        if not target_columns:
-            continue
-
-        upstream_keys = (node.get("depends_on") or {}).get("nodes") or []
-        if not isinstance(upstream_keys, list):
-            continue
-
-        for upstream_key in upstream_keys:
-            upstream_node = nodes.get(upstream_key)
-            if not isinstance(upstream_node, Mapping):
-                continue
-
-            source_asset = _resolve_manifest_asset_name(upstream_node)
-            shared_columns = target_columns & _get_manifest_columns(upstream_node)
-            for column_name in sorted(shared_columns):
-                mappings.append(
-                    {
-                        "source_asset": source_asset,
-                        "source_column": column_name,
-                        "target_asset": target_asset,
-                        "target_column": column_name,
-                        "source_type": "dbt_heuristic",
-                    }
-                )
-
-    return mappings
-
-
-def _resolve_manifest_asset_name(node: Mapping[str, Any]) -> str:
-    """Derive a qualified asset name from a dbt manifest node."""
-    schema = str(node.get("schema") or "")
-    name = str(node.get("alias") or node.get("name") or "")
-    return f"{schema}.{name}" if schema else name
-
-
-def _get_manifest_columns(node: Mapping[str, Any]) -> set[str]:
-    """Return declared dbt column names for a manifest node."""
-    columns = node.get("columns") or {}
-    if not isinstance(columns, Mapping):
-        return set()
-    return {str(column_name) for column_name in columns}
-
-
 def import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
     """Import asset lineage and best-effort column lineage from a dbt
     manifest.json into the configured phlo lineage sink: asset-level
-    dependency edges plus column mappings via same-name heuristics.
+    dependency edges plus what each column is made from.
     Requires a lineage sink capability (e.g., phlo-lineage). Returns counts
     of asset_edges and column_mappings imported.
 
@@ -301,7 +244,7 @@ def import_manifest_lineage(manifest_path: Path) -> dict[str, int]:
 
     column_mappings = 0
     if hasattr(resolution.provider, "record_column_lineage"):
-        mappings = extract_column_lineage(manifest)
+        mappings = extract_column_lineage(manifest, project_variables(manifest_path.parent.parent))
         if mappings:
             column_mappings = resolution.provider.record_column_lineage(mappings)
 

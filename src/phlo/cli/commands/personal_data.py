@@ -135,7 +135,7 @@ def _chosen(held: dict[str, dict[str, str]], names: Sequence[str]) -> dict[str, 
 
 
 def _print(found: Sequence[Suggestion], unread: Sequence[str]) -> None:
-    from phlo.application.personal_data import quoted
+    from phlo.application.personal_data import HIDE_PERSONAL, quoted
 
     if not found:
         show.done("No column looks like personal data that you have not decided about")
@@ -149,14 +149,20 @@ def _print(found: Sequence[Suggestion], unread: Sequence[str]) -> None:
         sure = "" if one.confidence == "likely" else "maybe "
         show.line(f"  {one.column}: {sure}{one.called}. {one.why}")
         show.line(
-            f"    {one.hide_sql};"
-            if one.hide_sql
-            else "    phlo cannot hide it, because its name has more than letters, digits and _."
+            f"    {one.label_sql};"
+            if one.label_sql
+            else "    phlo cannot hide it, because its name or that of its table is not plain."
         )
     if found:
         first = found[0]
         show.line()
-        show.line("To hide a column, run its SQL with phlo authz sql.")
+        show.line(
+            "To label a column as personal data, run its SQL with phlo authz sql. "
+            "Columns that models make from it have the label too."
+        )
+        if not first.label_hides:
+            show.line("This hides all of them, and is needed once:")
+            show.line(f"    {HIDE_PERSONAL};")
         show.line("When one is no personal data, say so, and phlo leaves it out:")
         show.line(
             f"    ALTER TABLE {first.table} ALTER COLUMN {quoted(first.column)} "

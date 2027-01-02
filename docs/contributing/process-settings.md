@@ -124,6 +124,7 @@ helpers, imported constants, whole-environment copies and iteration separately.
 | API promotion `_configured()` name loop | Supported API worktree, ref and location fields; environment-contract validation unchanged. |
 | Preview `PHLO_V1_PREVIEW_TRINO_PASSWORD_{env}` | Closed domain: `prod` and `staging`. Both credentials are explicit API fields; no dynamic process read remains. |
 | dbt `_bool_env` and `_int_env` | Replaced by `DbtDescriptionSettings` and `DbtTranslatorSettings`; invalid byte limits still warn and use 64000 only when read. |
+| `phlo-dbt/model_queries.py::_env_var(name)` | Names written as `env_var('NAME')` in a dbt project's SQL, which dbt reads from its own environment too. They belong to that project; none are phlo settings. |
 | Registry and lineage database-key loops | Explicit process fields preserve nonempty fallback chains; third-party Dagster and PostgreSQL keys remain outside this issue. |
 | Telemetry flag helper and supplied run mapping | Supported typed telemetry fields; supplied mappings exclude process fallback, including when a mapping is empty. |
 | Auto-discovery imported constant | Removed: plugins load when something asks for them, so nothing read it. |

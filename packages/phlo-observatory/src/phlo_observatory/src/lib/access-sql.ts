@@ -29,22 +29,25 @@ const eachColumn = (
     )
     .join('\n')
 
-/** Hides columns, each behind its own mask, from everyone without one of the roles. */
-export const hideColumnsSql = (
-  columns: ReadonlyArray<{ table: string; column: string; mask: string }>,
-  roles: ReadonlyArray<string>,
+/** Says that columns are personal, and with `roles` that only those see personal data. */
+export const personalSql = (
+  columns: ReadonlyArray<{ table: string; column: string }>,
+  roles: ReadonlyArray<string> | null,
 ) =>
-  roles.length
-    ? columns
-        .map(({ table: name, column, mask }) =>
-          eachColumn(
-            name,
-            [column],
-            `SET MASK ${mask} EXCEPT ROLE ${roles.map(plain).join(', ')}`,
-          ),
-        )
-        .join('\n')
-    : ''
+  [
+    ...columns.map(({ table: name, column }) =>
+      eachColumn(name, [column], 'SET LABEL personal'),
+    ),
+    ...(roles
+      ? [
+          `ALTER LABEL personal HIDE EXCEPT ROLE ${roles.map(plain).join(', ')};`,
+        ]
+      : []),
+  ].join('\n')
+
+/** Takes back that a column is personal. */
+export const notLabelledSql = (name: string, column: string) =>
+  eachColumn(name, [column], 'DROP LABEL personal')
 
 /** Shows a column again to everyone who may read its table. */
 export const showColumnSql = (name: string, column: string) =>

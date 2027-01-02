@@ -11,6 +11,7 @@ from phlo.capabilities import (
     EvidenceProfileContributionSpec,
     PipelineWizardContribution,
 )
+from phlo.column_origins import ModelQuery
 from phlo.plugins.base import AssetProviderPlugin, PluginMetadata, TransformationProviderPlugin
 from phlo.plugins.base.transformation_provider import ViewBuilder
 
@@ -87,6 +88,12 @@ class TransformProvider(TransformationProviderPlugin):
         # Where a query becomes a model before there is any.
         new = workspace / part_of(None, TRANSFORM)
         return [workspace / "transforms", workspace / "tests", new, *of_domains]
+
+    def get_model_queries(self, project: Path) -> tuple[ModelQuery, ...]:
+        """Return the SQL of the workspace's models."""
+        from phlo_transform.model_queries import model_queries
+
+        return model_queries(project, self.get_model_folders(project))
 
     def get_model_promotion(self) -> Any:
         """Return how a query becomes a native model."""

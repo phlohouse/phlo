@@ -39,9 +39,11 @@ import tempfile
 import time
 from collections.abc import Mapping
 from contextlib import suppress
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from phlo.application.live_policies import follow_labels_before_build
 from phlo.capabilities.runtime import routing_from_context
 from phlo.hooks.emitters import (
     LineageEventContext,
@@ -245,6 +247,16 @@ def ensure_compiled(
         return _parse_manifest(
             dbt_project_path, profiles_path, manifest_path, problems if problems is not None else []
         )
+
+
+def read_models(project_dir: Path, profiles_dir: Path) -> None:
+    """Bring dbt's manifest up to date, which has the SQL of the models.
+
+    Raises ``ValueError`` with what dbt says when it cannot read them.
+    """
+    problems: list[str] = []
+    if not ensure_compiled(project_dir, profiles_dir, problems=problems):
+        raise ValueError(f"dbt could not read the models: {'; '.join(problems)}")
 
 
 def _manifest_current(project_path: Path, manifest_path: Path, profile_path: Any) -> bool:
@@ -719,6 +731,9 @@ class DbtTransformer(BaseTransformer):
         result_stdout = ""
         build_history: dict[str, Any] | None = None
         if not skip_build:
+            follow_labels_before_build(
+                read_models=partial(read_models, self.project_dir, self.profiles_dir)
+            )
             emitter.emit_start()
 
         try:

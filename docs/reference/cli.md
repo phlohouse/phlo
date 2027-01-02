@@ -3078,7 +3078,7 @@ Output Format:
     - Target Asset: Downstream table/model name
     - Target Column: Column name in downstream asset
     - Source Column: Column name in this asset
-    - Source Type: Origin of mapping (e.g., "dbt_heuristic")
+    - Source Type: "dbt_sql" when the SQL says it, "dbt_heuristic" by name
 
 Examples:
     $ phlo lineage column downstream bronze.dlt_orders
@@ -3110,17 +3110,12 @@ Supports `--json`.
 ```text
 Import column lineage from a dbt manifest.json file.
 
-Extracts column-level lineage from dbt's compiled manifest (the
-target/manifest.json produced by dbt compile or build) using same-name
-heuristics: for each model, columns sharing a name with columns of models
-listed in depends_on.nodes get lineage mappings.
-
-This is a naming-based heuristic, not SQL parsing; column renames are
-not detected.
+Reads in the SQL of each model which columns its own are made from, also
+under another name. A model whose SQL phlo cannot follow is matched by the
+names of its columns. This needs phlo-dbt.
 
 Requirements:
     - dbt must have been compiled (dbt compile or dbt build)
-    - Models must have columns defined in YAML or inferred by dbt
     - Lineage database must be configured
 
 Examples:
@@ -3129,10 +3124,7 @@ Examples:
 
 Exit Codes:
     0: Success (or no mappings found - not an error)
-    1: Database not configured or file not found
-
-See Also:
-    phlo_lineage.dbt_column_lineage for extraction logic.
+    1: Database not configured, or no manifest that can be read
 ```
 
 ```console
@@ -3143,7 +3135,7 @@ Supports `--json`.
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `--manifest` `FILE` | Path to dbt manifest.json. Required. |  |
+| `--manifest` `PATH` | Path to dbt manifest.json. Required. |  |
 | `--json` | Return a structured result. |  |
 
 ## `phlo lineage column upstream`
@@ -3159,7 +3151,7 @@ Output Format:
     - Source Asset: Upstream table/model name
     - Source Column: Column name in upstream asset
     - Target Column: Column name in this asset
-    - Source Type: Origin of mapping (e.g., "dbt_heuristic")
+    - Source Type: "dbt_sql" when the SQL says it, "dbt_heuristic" by name
 
 Examples:
     $ phlo lineage column upstream silver.stg_orders

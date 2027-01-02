@@ -92,10 +92,9 @@ def test_it_goes_by_names_and_values_and_shows_no_value(shop: Path) -> None:
     hide = {one["column"]: one["hide_sql"] for one in data["columns"]}
     assert hide["birth_date"] == (
         "ALTER TABLE sales.customers ALTER COLUMN birth_date "
-        "SET MASK CAST(NULL AS DATE) EXCEPT ROLE admin"
+        "SET LABEL personal;\nALTER LABEL personal HIDE EXCEPT ROLE admin"
     )
-    # A rule cannot name it.
-    assert hide["other mails"] is None
+    assert 'ALTER COLUMN "other mails" SET LABEL personal;' in hide["other mails"]
     assert "example.com" not in json.dumps(data)
 
 

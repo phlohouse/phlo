@@ -64,12 +64,8 @@ from phlo.hooks import (
 )
 from phlo.logging import get_logger
 from phlo.references import ref
-from phlo.security.access_policy import (
-    AccessPolicies,
-    TableAccessPolicy,
-    combined,
-    parse_access_policies,
-)
+from phlo.security.access_policy import AccessPolicies, TableAccessPolicy, combined
+from phlo.security.labelled import parse_access_policies
 from phlo.utils import dedupe_preserve_order
 from psycopg2 import Error, errorcodes, sql
 from psycopg2.extras import execute_values
