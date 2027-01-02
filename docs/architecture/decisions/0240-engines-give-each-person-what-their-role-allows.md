@@ -30,7 +30,7 @@ A rule that holds in one program only is hardly a rule. There were also two swit
 - Someone whose role comes only from a group at the sign-in service gets nothing from Trino, because phlo learns of the group only when they sign in to Observatory.
 - Trino has one answer for each person, so it uses the project's default environment and all of a person's roles together.
 - `--auth` also turns on encrypted traffic, because Trino takes passwords only that way. Programs on the host have to trust phlo's certificate.
-- Copies of data that leave the engine, such as tables in PostgreSQL, do not know these rules yet.
+- Copies of data that leave the engine, such as tables in PostgreSQL, still have hidden data left out for everyone. They do not differ for each person, and a copy made before a rule keeps the old values until it is made again.
 
 ## Alternatives considered
 
