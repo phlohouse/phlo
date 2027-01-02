@@ -232,7 +232,9 @@ def preflight_cmd(
 def _is_regulated(root: Path) -> bool:
     """Whether the stack runs in regulated mode: its environment decides before phlo.yaml."""
     said = load_project_env(root).get(PHLO_REGULATED_ENV, "").strip()
-    return TypeAdapter(bool).validate_python(said) if said else load_project_model(root).regulated
+    if said:
+        return TypeAdapter(bool).validate_python(said)
+    return load_project_model(root).regulated is True
 
 
 def _regulated_mode_refuses_local_sign_in(project: dict, compose_file: Path) -> str | None:
