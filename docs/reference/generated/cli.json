@@ -15772,7 +15772,7 @@
         {
           "default": false,
           "envvar": null,
-          "help": "Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the sign-in gateway in front of every web UI. Without it there is no sign-in.",
+          "help": "Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the sign-in gateway in front of every web UI. People then use the same account for the query engine, and see the same there. Without it there is no sign-in.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -15882,9 +15882,9 @@
           "type": "boolean"
         },
         {
-          "default": false,
+          "default": null,
           "envvar": null,
-          "help": "Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. Off by default.",
+          "help": "Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. --auth turns it on too; --no-query-auth leaves it out.",
           "is_flag": true,
           "kind": "option",
           "multiple": false,
@@ -15894,7 +15894,9 @@
             "--query-auth"
           ],
           "required": false,
-          "secondary_options": [],
+          "secondary_options": [
+            "--no-query-auth"
+          ],
           "type": "boolean"
         },
         {
@@ -17522,22 +17524,6 @@
           "secondary_options": [
             "--no-observatory-dev"
           ],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "help": "Include the local sign-in (Dex, oauth2-proxy and the gateway) in the plan.",
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "auth",
-          "nargs": 1,
-          "options": [
-            "--auth"
-          ],
-          "required": false,
-          "secondary_options": [],
           "type": "boolean"
         },
         {

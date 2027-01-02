@@ -1269,6 +1269,24 @@
       "replacement": "--without-database",
       "decision": "The command now takes the signed audit log and run records from the database as well, so the option that goes without it says so. Pre-1.0 with no users outside the maintainer, so it went outright.",
       "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo services upgrade --auth",
+      "change": "removed",
+      "removed_in": "0.22.0",
+      "replacement": "phlo services init --auth --force",
+      "decision": "Two commands added sign-in, and this one left the query engine open. One does both now. Pre-1.0 with no users outside the maintainer, so it went outright.",
+      "without_deprecation": true
+    },
+    {
+      "surface": "cli",
+      "subject": "phlo services init --query-auth",
+      "change": "changed",
+      "changed_in": "0.22.0",
+      "replacement": "--query-auth or --no-query-auth",
+      "decision": "The option can now be turned off too, because --auth turns it on. --query-auth does what it did.",
+      "without_deprecation": true
     }
   ]
 }

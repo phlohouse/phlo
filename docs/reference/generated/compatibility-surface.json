@@ -11421,7 +11421,7 @@
           "type": "boolean"
         },
         {
-          "default": false,
+          "default": null,
           "envvar": null,
           "is_flag": true,
           "kind": "option",
@@ -11432,7 +11432,9 @@
             "--query-auth"
           ],
           "required": false,
-          "secondary_options": [],
+          "secondary_options": [
+            "--no-query-auth"
+          ],
           "type": "boolean"
         },
         {
@@ -12886,21 +12888,6 @@
           "secondary_options": [
             "--no-observatory-dev"
           ],
-          "type": "boolean"
-        },
-        {
-          "default": false,
-          "envvar": null,
-          "is_flag": true,
-          "kind": "option",
-          "multiple": false,
-          "name": "auth",
-          "nargs": 1,
-          "options": [
-            "--auth"
-          ],
-          "required": false,
-          "secondary_options": [],
           "type": "boolean"
         },
         {

@@ -252,9 +252,10 @@ function Standing({
           {page ? (
             <>
               <p className="m-0 mb-2">
-                This makes a plan and says how to go through with it:
+                This sets it up. Then start the lakehouse again:
               </p>
-              <CommandLine command="phlo services upgrade --auth --output upgrade-plan.json" />
+              <CommandLine command="phlo services init --auth --force" />
+              <CommandLine command="phlo services start" />
             </>
           ) : (
             <p className="m-0">

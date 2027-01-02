@@ -59,6 +59,15 @@ def is_local_sign_in(project: Mapping[str, Any]) -> bool:
     )
 
 
+def sign_in_names(project: Mapping[str, Any]) -> dict[str, str]:
+    """The address that the generated account signs in with, by its subject in roles.yaml."""
+    if not is_local_sign_in(project):
+        return {}
+    env = project.get("env")
+    given = env.get("PHLO_SIGN_IN_EMAIL") if isinstance(env, Mapping) else None
+    return {local_subject(): str(given or LOCAL_SIGN_IN_EMAIL)}
+
+
 def is_no_auth(project: Mapping[str, Any]) -> bool:
     """Return whether phlo.yaml runs the web UIs without sign-in (the default)."""
     return project.get("authentication") == NO_AUTH_AUTHENTICATION

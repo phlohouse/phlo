@@ -11,13 +11,11 @@ files exactly. With it Trino:
 * puts each identity in ``phlo_read`` or ``phlo_write`` through a file group
   provider, which the access rules (``access_control.signed_in_rules``) use.
 
-With ``query_auth.identity_provider.enabled`` Trino also accepts the identity
-provider oauth2-proxy uses: OAuth 2.0 for people (the web UI and the Trino
-CLI's ``--external-authentication``) and JWT for tools that send its tokens.
-The token claim ``principal`` names the user; the people listed under
-``identity_provider.people`` get read or write access through the same group
-file, and anyone else who signs in may do nothing. Trino reads no groups from
-the token, so access is granted per person. The provider's settings reach
+Where people sign in to the web pages, Trino also accepts the identity provider that
+oauth2-proxy uses: OAuth 2.0 for people (the web UI and the Trino CLI's
+``--external-authentication``) and JWT for tools that send its tokens. The token
+claim ``principal`` names the user. ``access_control.people_rules`` has what each
+person may see, by their role in phlo; anyone else who signs in may do nothing. The provider's settings reach
 Trino as ``PHLO_QUERY_OIDC_*`` variables (service.yaml) and the client secret
 as a file the entrypoint reads.
 """

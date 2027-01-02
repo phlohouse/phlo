@@ -23,16 +23,7 @@ test.each([
   ['phlo secrets use --help', 'secrets.vaults', {}],
   ['phlo services ports', 'services.ports', {}],
   ['phlo packages search vault', 'packages.search', { word: 'vault' }],
-  [
-    'phlo services upgrade --auth --output upgrade-plan.json',
-    'sign_in.plan',
-    {},
-  ],
-  [
-    `phlo services upgrade --auth --apply upgrade-plan.json --confirm ${'a'.repeat(64)}`,
-    'sign_in.apply',
-    { token: 'a'.repeat(64) },
-  ],
+  ['phlo services init --auth --force', 'sign_in.add', {}],
   ['phlo services add notebooks', 'tools.add', { name: 'notebooks' }],
   ['phlo services start', 'services.start', {}],
   [

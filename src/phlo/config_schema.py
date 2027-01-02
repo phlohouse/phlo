@@ -1113,32 +1113,20 @@ class QueryUserConfig(BaseModel):
     )
 
 
-class QueryPersonConfig(BaseModel):
-    """A person who signs in to the query engines through the identity provider."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    user: str = Field(
-        pattern=r"^[a-z0-9][a-z0-9_.@+-]*$",
-        description="The user name the identity provider's token gives them (see `principal`).",
-    )
-    access: Literal["read", "write"] = Field(
-        description="read: SELECT only; write: everything. access_policies narrow it further."
-    )
-
-
 class QueryIdentityProviderConfig(BaseModel):
-    """People sign in to the query engines through the stack's identity provider."""
+    """People sign in to the query engines through the stack's identity provider.
+
+    Each sees there what their role in access/roles.yaml lets them see, as in Observatory.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    enabled: bool = Field(
-        default=False,
+    enabled: bool | None = Field(
+        default=None,
         strict=True,
         description=(
-            "Query engines that support it also accept the identity provider oauth2-proxy "
-            "uses (OAUTH2_PROXY_OIDC_ISSUER_URL, client ID and secret): people through the "
-            "browser or the Trino CLI's --external-authentication, tools with its tokens."
+            "Whether people use the same account for query engines as for the web pages. "
+            "Unset means yes where they sign in to the web pages through oauth2-proxy."
         ),
     )
     principal: str = Field(
@@ -1146,20 +1134,14 @@ class QueryIdentityProviderConfig(BaseModel):
         pattern=r"^[A-Za-z_][A-Za-z0-9_]*$",
         description="The token claim that names the user.",
     )
-    discovery: bool = Field(
-        default=False,
+    discovery: bool | None = Field(
+        default=None,
         strict=True,
         description=(
             "Read the provider's endpoints from its discovery document, which the query "
             "engine must reach at the issuer URL. Off: they come from OAUTH2_PROXY_LOGIN_URL, "
-            "OAUTH2_PROXY_REDEEM_URL and OAUTH2_PROXY_OIDC_JWKS_URL, which "
-            "`phlo services init --auth` sets for the local provider."
-        ),
-    )
-    people: list[QueryPersonConfig] = Field(
-        default_factory=list,
-        description=(
-            "Who may query and with what access. Anyone else who signs in may do nothing."
+            "OAUTH2_PROXY_REDEEM_URL and OAUTH2_PROXY_OIDC_JWKS_URL. Unset means on for your "
+            "own sign-in service and off for the one that phlo brings."
         ),
     )
 
@@ -1175,7 +1157,7 @@ class QueryAuthConfig(BaseModel):
         description=(
             "Query engines that check passwords accept only the identities the stack's "
             "services declare, each with a generated password and read or write access. "
-            "Needs `tls`. `phlo services init --query-auth` records both."
+            "Needs `tls`. `phlo services init --auth` and `--query-auth` record both."
         ),
     )
     users: list[QueryUserConfig] = Field(
@@ -1187,7 +1169,7 @@ class QueryAuthConfig(BaseModel):
     )
     identity_provider: QueryIdentityProviderConfig = Field(
         default_factory=QueryIdentityProviderConfig,
-        description="Opt-in single sign-on for people through the stack's identity provider.",
+        description="How people sign in to query engines with their own account.",
     )
 
 

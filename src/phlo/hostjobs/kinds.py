@@ -593,12 +593,6 @@ class AStoragePlace(_Details):
         return self.place
 
 
-class AReviewedPlan(_Details):
-    """The plan for sign-in that someone read, by the token that was printed with it."""
-
-    token: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
-
-
 @dataclass(frozen=True, slots=True)
 class Command:
     """What to run after ``phlo``. A secret goes in on standard input, never as an argument."""
@@ -778,9 +772,6 @@ def _write_file(details: AFileText) -> Command:
         secret_input=content,
     )
 
-
-# Where the plan for sign-in waits in the project to be read and applied.
-_SIGN_IN_PLAN = "upgrade-plan.json"
 
 KINDS: dict[str, HostJobKind] = {
     kind.name: kind
@@ -1468,25 +1459,10 @@ KINDS: dict[str, HostJobKind] = {
             only_here=True,
         ),
         HostJobKind(
-            name="sign_in.plan",
-            title="Plan sign-in",
-            details=Nothing,
-            command=lambda _details: Command(
-                ["services", "upgrade", "--auth", "--output", _SIGN_IN_PLAN]
-            ),
-            prints=True,
-            tells=True,
-        ),
-        HostJobKind(
-            name="sign_in.apply",
+            name="sign_in.add",
             title="Add sign-in",
-            details=AReviewedPlan,
-            command=lambda details: Command(
-                [
-                    *("services", "upgrade", "--auth"),
-                    *("--apply", _SIGN_IN_PLAN, "--confirm", details.token),
-                ]
-            ),
+            details=Nothing,
+            command=lambda _details: Command(["services", "init", "--auth", "--force"]),
             prints=True,
         ),
         HostJobKind(

@@ -156,8 +156,9 @@ class TrinoResourceProvider(ResourceProviderPlugin):
                             "SQL clients, dashboards and pipelines connecting to Trino as "
                             "their own user"
                         ),
-                        applies_to="listed_users",
-                        roles_hold=query_auth_enabled(),
+                        # Who signs in has the name that phlo knows them by, and their roles.
+                        applies_to="readers" if query_auth_enabled() else "listed_users",
+                        gap=None if query_auth_enabled() else access_control.OPEN,
                     ),
                     AccessPolicySurface(
                         name="trino-preview",

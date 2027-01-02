@@ -811,7 +811,8 @@ Supports `--json`.
 Synchronize RBAC policies to backend-native enforcement.
 
 This compiles canonical RBAC policies into backend-specific artifacts
-and applies them to the target backends (Trino, PostgreSQL, MinIO, Nessie).
+and applies them to the target backends (PostgreSQL, MinIO, Nessie). Query engines
+that people sign in to themselves get the rules about tables and hidden columns too.
 
 Exit code 0 means sync succeeded. Non-zero means failures occurred.
 ```
@@ -5518,14 +5519,14 @@ Supports `--json`.
 | `--phlo-source` `PATH` | Path to phlo repo root or `src/phlo` (default: auto-detect or PHLO_DEV_SOURCE env var). |  |
 | `--service-dev` | Also apply service-specific `dev:` runtime overrides (opt-in). |  |
 | `--observatory-dev`, `--no-observatory-dev` | Set up the local Observatory (API, UI and a configured environment). Development stacks with the API and UI get it by default; --no-observatory-dev leaves authentication to you. |  |
-| `--auth` | Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the sign-in gateway in front of every web UI. Without it there is no sign-in. |  |
+| `--auth` | Require sign-in: set up the local identity provider (Dex), oauth2-proxy and the sign-in gateway in front of every web UI. People then use the same account for the query engine, and see the same there. Without it there is no sign-in. |  |
 | `--no-auth` | No sign-in (the default): every request acts as dev_user with admin rights. Pass it to set this up outside loopback development too. |  |
 | `--production` | Render the production deployment profile without core host ports. |  |
 | `--publish-all-interfaces` | Publish generated host ports on all interfaces instead of loopback (LAN exposure). |  |
 | `--allow-default-credentials` | With --production, accept bundled default or reused passwords (warns instead of refusing). |  |
 | `--allow-insecure` | Allow generated local secrets on platforms that cannot enforce 0600 permissions. |  |
 | `--tls` | Serve PostgreSQL, MinIO, Nessie and Trino over TLS with a generated local CA (.phlo/certs) and record `tls: {enabled: true}` in phlo.yaml. With --force, leaf certificates are reissued; the CA is kept. |  |
-| `--query-auth` | Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. Off by default. |  |
+| `--query-auth`, `--no-query-auth` | Make the query engine (Trino) accept only the stack's own identities, each with a generated password and read or write access, and record `query_auth: {enabled: true}` in phlo.yaml. Turns on --tls, which carries the passwords. --auth turns it on too; --no-query-auth leaves it out. |  |
 | `--secure` | Turn on the hardened set in one go: --tls, --query-auth, and the settings each installed service declares for a hardened stack (MinIO encryption at rest, the Trino query audit log), recorded in phlo.yaml. Settings already in phlo.yaml are kept. Off by default. |  |
 | `--encrypt-secrets` | Encrypt the generated secrets with SOPS and age in .phlo/secrets.sops.env, which can be committed. Off by default; `phlo secrets encrypt` turns it on later. |  |
 | `--profile` `TEXT` | Enable optional profile services (e.g., --profile observability --profile api). Repeatable. |  |
@@ -5859,7 +5860,6 @@ Supports `--json`.
 | `--previous-generated` `DIRECTORY` | Pristine previous-release project for stacks without a generation baseline. |  |
 | `--production` | Keep the production rendering profile. |  |
 | `--observatory-dev`, `--no-observatory-dev` | Include the local Observatory in the reviewed plan. Development stacks with the API and UI and no authentication of their own get it by default, without sign-in; --no-observatory-dev leaves it out. |  |
-| `--auth` | Include the local sign-in (Dex, oauth2-proxy and the gateway) in the plan. |  |
 | `--repair-empty-api-binds` | Review ownership-only repair of empty root-owned default API binds on Linux; requires a stopped API and local image. |  |
 | `--publish-all-interfaces` | Accept the development sign-in on non-loopback API/UI bindings (warns instead of refusing; anyone on the network is signed in as the dev user). |  |
 | `--allow-insecure` | Explicitly accept platforms without POSIX private-file guarantees. |  |

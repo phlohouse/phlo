@@ -73,16 +73,12 @@ const known: Array<
     (word) => ({ kind: 'packages.search', details: { word } }),
   ],
   [
-    'services upgrade --auth --output upgrade-plan.json',
-    () => ({ kind: 'sign_in.plan', details: {} }),
-  ],
-  [
-    'services upgrade --auth --apply upgrade-plan.json --confirm ([0-9a-f]{64})',
-    (token) => ({
-      kind: 'sign_in.apply',
-      details: { token },
+    'services init --auth --force',
+    () => ({
+      kind: 'sign_in.add',
+      details: {},
       first: [
-        'The project’s files change as the plan says. Everyone has to sign in once the services start with them.',
+        'The project’s settings change. Once the services start with them, everyone has to sign in, here and in programs that connect to the query engine.',
         'You sign in as admin@phlo.localhost, unless the project names another address. The password is PHLO_SIGN_IN_PASSWORD in .phlo/secrets/.env on the lakehouse’s computer. Make sure that you can read it there.',
       ],
     }),

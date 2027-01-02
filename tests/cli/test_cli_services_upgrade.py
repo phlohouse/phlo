@@ -477,7 +477,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         for p in tmp_path.rglob("*")
         if p.is_file() and p.parent.name != "audit"  # It also keeps what was refused.
     }
-    options = ["--observatory-dev", "--auth", "--output", str(tmp_path / "review.json")]
+    options = ["--observatory-dev", "--output", str(tmp_path / "review.json")]
     result = runner.invoke(upgrade_cmd, [*options, "--dry-run"])
     assert result.exit_code == 0, result.output
     assert all(p.read_bytes() == content for p, content in before.items())
@@ -488,7 +488,6 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
             upgrade_cmd,
             [
                 "--observatory-dev",
-                "--auth",
                 "--apply",
                 str(tmp_path / "review.json"),
                 "--confirm",
@@ -504,7 +503,6 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
                 upgrade_cmd,
                 [
                     "--observatory-dev",
-                    "--auth",
                     "--publish-all-interfaces",
                     "--apply",
                     str(tmp_path / "review.json"),
@@ -518,7 +516,7 @@ def test_legacy_development_activation_is_reviewed_idempotent_and_preserves_cust
         assert result.exit_code == 0, result.output
     active = yaml.safe_load(config_file.read_text())
     assert active["environments"] == config["environments"]
-    assert active["authentication"] == {"provider": "jwt"}
+    assert active["authentication"]["provider"] == "static"
     policy = tmp_path / "access/policies.yaml"
     policy.write_text(policy.read_text() + "\n# reviewed separately\n")
     result = runner.invoke(upgrade_cmd, ["--observatory-dev", "--dry-run"])
@@ -765,12 +763,7 @@ def test_retained_storage_entrypoint_still_loads_secret_env() -> None:
 
 
 @pytest.mark.parametrize("folder", ["access", ".phlo/authorization"])
-def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
-    tmp_path, monkeypatch, folder
-):
-    """Verify --auth moves the generated dev_user identity to the local account, keeping its rights."""
-    from phlo.infrastructure.sign_in import LOCAL_SIGN_IN_SERVICES, local_subject
-
+def test_upgrade_leaves_a_stack_without_sign_in_as_it_is(tmp_path, monkeypatch, folder):
     _init_before_local_sign_in(tmp_path, monkeypatch)
     # A stack without sign-in: every request is dev_user.
     config_file = tmp_path / "phlo.yaml"
@@ -796,27 +789,10 @@ def test_upgrade_with_auth_moves_a_no_login_stack_to_the_local_sign_in(
     ]
     baseline.write_text(generation_baseline(tmp_path, sorted(set(owned))))
 
-    # Without --auth the stack keeps running without sign-in.
     for options in ([], ["--observatory-dev"]):
         states = {change.path: change.state for change in _review(tmp_path, *options).files}
         assert states["phlo.yaml"] == "unchanged"
         assert states["access/roles.yaml"] == ("unchanged" if folder == "access" else "create")
-    plan = _review(tmp_path, "--auth")
-    assert next(change for change in plan.files if change.path == "phlo.yaml").state == "replace"
-    result = _apply(tmp_path, plan, "--auth")
-    assert result.exit_code == 0, result.output
-
-    active = yaml.safe_load(config_file.read_text())
-    assert active["authentication"] == {"provider": "jwt"}
-    assert all(active["services"][name]["enabled"] for name in LOCAL_SIGN_IN_SERVICES)
-    roles = yaml.safe_load((tmp_path / "access" / "roles.yaml").read_text())
-    assert roles["subjects"]["users"] == {local_subject(): ["admin"]}
-    assert (tmp_path / "access" / "policies.yaml").read_text() == policies
-    compose = yaml.safe_load((tmp_path / ".phlo/docker-compose.yml").read_text())
-    assert set(LOCAL_SIGN_IN_SERVICES) <= set(compose["services"])
-    # The UIs are published by the gateway only.
-    assert "ports" not in compose["services"]["observatory"]
-    assert all(change.state == "unchanged" for change in _review(tmp_path, "--auth").files)
 
 
 def test_upgrade_keeps_a_no_auth_stack_without_sign_in(tmp_path, monkeypatch):

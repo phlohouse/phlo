@@ -166,7 +166,9 @@ def test_policy_for_table_folds_case_for_every_part() -> None:
     assert policy_for_table(policies, "sales", "customers", "iceberg") is None
 
 
-def _surface_registry(monkeypatch: pytest.MonkeyPatch, surfaces: tuple = ()) -> None:
+def _surface_registry(
+    monkeypatch: pytest.MonkeyPatch, surfaces: tuple = (), gap: str | None = None
+) -> None:
     from phlo.security.access_policy import AccessPolicySurface
 
     class Enforcer:
@@ -178,7 +180,7 @@ def _surface_registry(monkeypatch: pytest.MonkeyPatch, surfaces: tuple = ()) -> 
         provider=Enforcer(),
         surfaces=surfaces
         or (
-            AccessPolicySurface("engine", "Own user", "listed_users"),
+            AccessPolicySurface("engine", "Own user", "listed_users", gap=gap),
             AccessPolicySurface("engine-preview", "Service identity", "everyone"),
         ),
     )
@@ -217,6 +219,28 @@ def test_table_view_reads_masks_and_surfaces_from_capabilities(
     ]
     assert view.enforcers[0].selected is True
     assert view.unenforced_engines == ["copies"]
+
+
+def test_table_view_says_who_still_sees_everything(monkeypatch: pytest.MonkeyPatch) -> None:
+    from phlo.application.access_policies import describe_table_access
+
+    monkeypatch.setattr("phlo.application.access_policies.runs_without_containers", lambda: False)
+    _surface_registry(monkeypatch, gap="Whoever asks the engine itself sees it.")
+
+    def still_open(policy: dict, **settings: object) -> list[str]:
+        config = {"access_policies": [policy], **settings}
+        return describe_table_access(config, "sales", "customers").still_open
+
+    by_role = {**POLICY, "users": None, "roles": ["sales"]}
+    # In the engine's own words, and only about a rule that it does not keep to.
+    assert still_open(by_role) == ["Whoever asks the engine itself sees it."]
+    assert still_open(POLICY) == []
+    nobody = {
+        "authentication": {"provider": "static", "static": {"enabled": True, "dev_mode": True}}
+    }
+    (words,) = still_open(POLICY, **nobody)
+    assert words.startswith("Nobody signs in") and "phlo services init --auth" in words
+    assert describe_table_access(nobody, "sales", "customers").still_open == []
 
 
 def test_table_view_reports_open_unconfigured_and_invalid(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -359,12 +383,11 @@ def test_unlisted_query_readers_names_read_users_no_allow_list_names() -> None:
         "query_auth": {
             "enabled": True,
             "users": [{"user": "a", "access": "read"}, {"user": "w", "access": "write"}],
-            "identity_provider": {"people": [{"user": "p@x.org", "access": "read"}]},
         },
         "access_policies": [{"users": ["b"], "tables": ["s.t"]}],
     }
     policies = parse_access_policies(config)
-    assert unlisted_query_readers(config, policies) == ["a", "p@x.org"]
+    assert unlisted_query_readers(config, policies) == ["a"]
     # Without allow-lists nobody is limited, so nothing looks revoked.
     assert (
         unlisted_query_readers(config, parse_access_policies({"access_policies": [POLICY]})) == []

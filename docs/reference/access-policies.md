@@ -231,8 +231,10 @@ A notebook that runs on a timetable reads as the person who set it, in the role 
 
 Programs can also connect to Trino without Observatory, for example a BI tool.
 
-- **Turn on [`query_auth`](configuration.md#query_auth).** Without passwords, anyone can use another name. Rules that name roles hide nothing there either, because Trino cannot tell people from phlo's own services. phlo says so when you add one.
-- With `query_auth`, Trino does not know phlo's roles. A rule that names roles then limits every account with `access: read`, except those that it names in `except_users`.
+- **Where people [sign in to Trino](../guides/secure-the-stack.md#sign-in-for-the-query-engine), they get the same answer as in Observatory.** Each person sees the tables that their role may read, with the same columns and rows hidden. `phlo services init --auth` turns this on.
+- **Without sign-in to Trino, rules that name roles hide nothing there**, because Trino cannot tell who someone is, and anyone can use another name. phlo says so when you add a rule, and next to the table in Observatory.
+- An account for a program, under [`query_auth.users`](configuration.md#query_auth), can have a role in `access/roles.yaml` too. Without a role, each rule that names roles limits the account, unless the rule lists the account in `except_users`.
+- If part of a table is hidden from someone, they cannot change that table.
 - Observatory uses a second, read-only Trino. The lists of allowed tables do not count in Observatory, neither for reading nor for changing data with SQL: there, [the rules for roles](auth-and-access.md#rules-for-some-tables) say who may use which table.
 - A limited person also cannot read a table's hidden details, such as `customers$files`, because those contain values from the columns.
 - If the rules file cannot be read, Trino refuses everyone until it can.

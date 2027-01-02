@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from phlo.cli.commands import authz as authz_mod
 from phlo.cli.commands.authz import authz_group
 from phlo.rbac.models import BackendArtifact, PolicyChange, SyncPlan, SyncResult, VerifyResult
+from phlo.security import access_policy
 
 pytestmark = pytest.mark.core_regression
 
@@ -386,3 +387,43 @@ def test_sql_without_access_files_says_what_writes_them(tmp_path, monkeypatch) -
 
     assert result.exit_code == 1
     assert "phlo services init" in result.output
+
+
+@pytest.fixture()
+def told(monkeypatch, tmp_path) -> list[bool]:
+    """A project whose query engine reads rules from files; whether they were only checked."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "access").mkdir()
+    (tmp_path / "access/roles.yaml").write_text(
+        "roles: {admin: {}, finance: {}}\nsubjects: {users: {root: [admin], ana: [finance]}}\n"
+    )
+    (tmp_path / "access/policies.yaml").write_text("policies: []\n")
+    (tmp_path / "phlo.yaml").write_text("name: shop\n")
+    calls: list[bool] = []
+
+    def tell(_root, _before, _after, *, check_only=False):
+        calls.append(check_only)
+        return access_policy.PolicyChange(files={"engine/rules.json": "{}"})
+
+    monkeypatch.setattr(authz_mod, "tell_services", tell)
+    return calls
+
+
+def test_a_new_role_reaches_the_query_engine(runner, told) -> None:
+    given = runner.invoke(authz_group, ["sql", "GRANT ROLE finance TO USER bo"])
+    checked = runner.invoke(authz_group, ["sql", "REVOKE ROLE finance FROM USER ana", "--check"])
+    assert (given.exit_code, checked.exit_code) == (0, 0), given.output + checked.output
+    assert told == [False, True]
+
+
+def test_sync_gives_the_query_engine_what_someone_wrote_in_the_files(
+    runner, told, monkeypatch, tmp_path
+) -> None:
+    _patch(monkeypatch)
+    assert runner.invoke(authz_group, ["sync", "--dry-run"]).exit_code == 0
+    assert told == []
+    result = runner.invoke(authz_group, ["sync"])
+    assert result.exit_code == 0, result.output
+    assert told == [False]
+    assert "The query engine has the rules" in result.output
+    assert "No service" not in result.output

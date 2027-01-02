@@ -253,7 +253,7 @@ KINDS_THAT_ALWAYS_ASK: frozenset[str] = frozenset(
         "secrets.swap",
         "secrets.swap.undo",
         "settings.set",
-        "sign_in.apply",
+        "sign_in.add",
         "terminal.on",
     }
 )
@@ -269,7 +269,6 @@ KINDS_THAT_SHOW: frozenset[str] = frozenset(
         "runs.why",
         "secrets.vaults",
         "services.ports",
-        "sign_in.plan",
         "packages.search",
         "tries.show",
         "upgrades.check",

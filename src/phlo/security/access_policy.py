@@ -487,7 +487,7 @@ def _same_table(one: TableAccessPolicy, other: TableAccessPolicy) -> bool:
 def unlisted_query_readers(
     project_config: Mapping[str, Any], policies: AccessPolicies | None
 ) -> list[str]:
-    """Read users and people in ``query_auth`` that no allow-list names, while one exists.
+    """Read users in ``query_auth`` that no allow-list names, while one exists.
 
     Such a user is limited only by the read group, so they read every table no
     table policy restricts. That is right for a user who was never limited, but
@@ -499,13 +499,10 @@ def unlisted_query_readers(
     block = project_config.get("query_auth")
     if not isinstance(block, Mapping) or block.get("enabled") is not True:
         return []
-    provider = block.get("identity_provider")
-    people = provider.get("people") if isinstance(provider, Mapping) else None
-    entries = [*(block.get("users") or []), *(people or [])]
     listed = set(policies.allow_listed_users)
     names = [
         str(entry["user"])
-        for entry in entries
+        for entry in block.get("users") or []
         if isinstance(entry, Mapping) and entry.get("access") == "read" and "user" in entry
     ]
     return [name for name in dict.fromkeys(names) if name not in listed]
@@ -656,15 +653,16 @@ class AccessPolicySurface:
 
     ``in_observatory`` marks the surface that people read tables through in
     Observatory, so that it can say what is hidden from whoever is looking.
-    ``roles_hold`` is false where an entry about roles hides nothing, as in an
-    engine that cannot tell people from the stack's own services.
+    ``gap`` is for where an entry about roles hides nothing, as in an engine that
+    cannot tell people from the stack's own services: who still sees everything, and
+    what ends that, in words for whoever looks at the table.
     """
 
     name: str
     description: str
     applies_to: AppliesTo
     in_observatory: bool = False
-    roles_hold: bool = True
+    gap: str | None = None
 
     def __post_init__(self) -> None:
         if self.applies_to not in get_args(AppliesTo):

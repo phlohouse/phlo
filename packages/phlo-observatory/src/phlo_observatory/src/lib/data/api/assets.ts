@@ -229,11 +229,24 @@ const tableAccessSchema = z.object({
           description: z.string(),
           applies_to: z.enum(['readers', 'listed_users', 'everyone', 'nobody']),
           in_observatory: z.boolean(),
-          roles_hold: z.boolean(),
+          /** Who still sees what a rule about roles hides there. */
+          gap: z.string().nullable(),
         }),
       ),
     }),
   ),
+  /** Everyone with a role, for someone who may see what others may do. */
+  people: z
+    .array(
+      z.object({
+        name: z.string(),
+        roles: z.array(z.string()),
+        sees: z.enum(['everything', 'part', 'nothing']),
+      }),
+    )
+    .nullable(),
+  /** Who sees everything whatever the rules hide, and what ends that. */
+  still_open: z.array(z.string()),
   unenforced_engines: z.array(z.string()),
   allow_listed_readers: z.array(z.string()).default([]),
   allow_listed_denied: z.array(z.string()).default([]),
