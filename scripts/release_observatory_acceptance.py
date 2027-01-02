@@ -549,7 +549,11 @@ def trino(config: golden.RunConfig, statement: str) -> str:
         "exec",
         "-T",
         "trino",
-        "trino",
+        "sh",
+        "-c",
+        'if [ -f /etc/trino/phlo-sql.sh ]; then exec sh /etc/trino/phlo-sql.sh "$@"; '
+        'else exec trino "$@"; fi',
+        "phlo-sql",
         "--output-format",
         "JSON",
         "--execute",
