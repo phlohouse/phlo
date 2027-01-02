@@ -7,9 +7,9 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.21.0,<0.22",
+    "phlo>=0.22.0,<0.23",
     "openpyxl>=3.1.5",
-    "phlo-files>=0.3.0,<0.4",
+    "phlo-files>=0.3.1,<0.4",
     "pyarrow>=27.0.0,<28",
     "pyyaml>=6.0.5",
     "sheetmap>=0.3.0,<0.4",
@@ -20,7 +20,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-stencil"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.2.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

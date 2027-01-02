@@ -7,7 +7,7 @@ requires = [
 
 [project]
 dependencies = [
-    "phlo>=0.21.0,<0.22",
+    "phlo>=0.22.0,<0.23",
     "httpx>=0.29.0",
     "pyyaml>=6.0.5",
 ]
@@ -16,7 +16,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-airflow"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.2.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

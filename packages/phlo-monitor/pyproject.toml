@@ -6,7 +6,7 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.21.0,<0.22"]
+dependencies = ["phlo>=0.22.0,<0.23"]
 description = "The screen of `phlo monitor`: a live terminal view of a phlo lakehouse's services, assets, jobs and runs"
 license = "AGPL-3.0-or-later AND MIT"
 license-files = [
@@ -15,7 +15,7 @@ license-files = [
 ]
 name = "phlo-monitor"
 requires-python = ">=3.12"
-version = "0.2.0"
+version = "0.2.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

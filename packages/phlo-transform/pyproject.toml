@@ -6,13 +6,13 @@ requires = [
 ]
 
 [project]
-dependencies = ["phlo>=0.21.0,<0.22"]
+dependencies = ["phlo>=0.22.0,<0.23"]
 description = "Build tables from SQL files with the phlo-transform engine, for phlo"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-transform"
 requires-python = ">=3.12"
-version = "0.4.0"
+version = "0.4.1"
 
 [[project.authors]]
 email = "team@phlo.dev"

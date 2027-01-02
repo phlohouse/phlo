@@ -8,13 +8,13 @@ requires = [
 [project]
 dependencies = [
     "croniter>=8.0.1",
-    "phlo>=0.21.0,<0.22",
+    "phlo>=0.22.0,<0.23",
     "fastapi>=0.170.8,<0.171",
     "httpx>=0.29.0",
     "anyio>=4.17.0",
     "psycopg2-binary>=2.9.13",
-    "phlo-pandera>=0.19.0,<0.20",
-    "phlo-postgres>=0.20.0,<0.21",
+    "phlo-pandera>=0.19.1,<0.20",
+    "phlo-postgres>=0.20.1,<0.21",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.5",
     "sqlglot>=30.41.0,<31",
@@ -25,7 +25,7 @@ license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 name = "phlo-api"
 requires-python = ">=3.12"
-version = "0.21.0"
+version = "0.22.0"
 
 [[project.authors]]
 email = "team@phlo.dev"
@@ -46,30 +46,30 @@ phlo-api = "phlo_api.upgrade_migrations:UPGRADE_MIGRATIONS"
 
 [project.optional-dependencies]
 airflow = ["phlo-airflow>=0.1.0"]
-azure = ["phlo-azure>=0.2.0,<0.3"]
-clickhouse = ["phlo-clickhouse>=0.18.0,<0.19"]
-clickstack = ["phlo-clickstack>=0.18.0,<0.19"]
+azure = ["phlo-azure>=0.2.1,<0.3"]
+clickhouse = ["phlo-clickhouse>=0.18.1,<0.19"]
+clickstack = ["phlo-clickstack>=0.19.0,<0.20"]
 dagster = ["phlo-dagster>=0.3.2"]
 dbos = ["phlo-dbos>=0.1.0"]
-dbt = ["phlo-dbt>=0.20.0,<0.21"]
+dbt = ["phlo-dbt>=0.20.1,<0.21"]
 dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
-dlt = ["phlo-dlt>=0.20.0,<0.21"]
-duckdb = ["phlo-duckdb>=0.3.0,<0.4"]
-ducklake = ["phlo-ducklake>=0.3.0,<0.4"]
-files = ["phlo-files>=0.3.0,<0.4"]
-fivetran = ["phlo-fivetran>=0.3.0,<0.4"]
-gcs = ["phlo-gcs>=0.2.0,<0.3"]
-github = ["phlo-github>=0.2.0,<0.3"]
-grafana = ["phlo-grafana>=0.20.0,<0.21"]
-iceberg = ["phlo-iceberg>=0.20.0,<0.21"]
-jira = ["phlo-jira>=0.2.0,<0.3"]
+dlt = ["phlo-dlt>=0.20.1,<0.21"]
+duckdb = ["phlo-duckdb>=0.3.1,<0.4"]
+ducklake = ["phlo-ducklake>=0.3.1,<0.4"]
+files = ["phlo-files>=0.3.1,<0.4"]
+fivetran = ["phlo-fivetran>=0.3.1,<0.4"]
+gcs = ["phlo-gcs>=0.2.1,<0.3"]
+github = ["phlo-github>=0.2.1,<0.3"]
+grafana = ["phlo-grafana>=0.21.0,<0.22"]
+iceberg = ["phlo-iceberg>=0.20.1,<0.21"]
+jira = ["phlo-jira>=0.2.1,<0.3"]
 lineage = ["phlo-lineage>=0.1.0"]
-loki = ["phlo-loki>=0.18.0,<0.19"]
-minio = ["phlo-minio>=0.20.0,<0.21"]
-nessie = ["phlo-nessie>=0.20.0,<0.21"]
+loki = ["phlo-loki>=0.19.0,<0.20"]
+minio = ["phlo-minio>=0.20.1,<0.21"]
+nessie = ["phlo-nessie>=0.20.1,<0.21"]
 notebook-host = [
     "duckdb>=2.0.1",
     "ipykernel>=7.4.0",
@@ -78,16 +78,16 @@ notebook-host = [
     "pandas>=3.1.2",
 ]
 notebooks = ["websockets>=17.4"]
-prometheus = ["phlo-prometheus>=0.18.0,<0.19"]
-reports = ["phlo-reports>=0.2.0,<0.3"]
-rustfs = ["phlo-rustfs>=0.18.0,<0.19"]
-s3 = ["phlo-s3>=0.2.0,<0.3"]
-seaweedfs = ["phlo-seaweedfs>=0.2.0,<0.3"]
-sling = ["phlo-sling>=0.18.0,<0.19"]
-snowflake = ["phlo-snowflake>=0.2.0,<0.3"]
-stencil = ["phlo-stencil>=0.2.0,<0.3"]
-transform = ["phlo-transform>=0.4.0,<0.5"]
-trino = ["phlo-trino>=0.20.0,<0.21"]
+prometheus = ["phlo-prometheus>=0.19.0,<0.20"]
+reports = ["phlo-reports>=0.2.1,<0.3"]
+rustfs = ["phlo-rustfs>=0.19.0,<0.20"]
+s3 = ["phlo-s3>=0.2.1,<0.3"]
+seaweedfs = ["phlo-seaweedfs>=0.3.0,<0.4"]
+sling = ["phlo-sling>=0.18.1,<0.19"]
+snowflake = ["phlo-snowflake>=0.2.1,<0.3"]
+stencil = ["phlo-stencil>=0.2.1,<0.3"]
+transform = ["phlo-transform>=0.4.1,<0.5"]
+trino = ["phlo-trino>=0.20.1,<0.21"]
 
 [project.readme]
 content-type = "text/plain"

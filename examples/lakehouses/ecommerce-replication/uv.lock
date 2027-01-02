@@ -2568,7 +2568,7 @@ wheels = [
 
 [[package]]
 name = "phlo"
-version = "0.21.0"
+version = "0.22.0"
 source = { editable = "../../../" }
 dependencies = [
     { name = "click" },
@@ -2815,7 +2815,7 @@ dev = [
 
 [[package]]
 name = "phlo-alerting"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-alerting" }
 dependencies = [
     { name = "click" },
@@ -2837,7 +2837,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-api"
-version = "0.21.0"
+version = "0.22.0"
 source = { editable = "../../../packages/phlo-api" }
 dependencies = [
     { name = "anyio" },
@@ -2912,7 +2912,7 @@ provides-extras = ["airflow", "azure", "clickhouse", "clickstack", "dagster", "d
 
 [[package]]
 name = "phlo-core-plugins"
-version = "0.18.0"
+version = "0.18.1"
 source = { editable = "../../../packages/phlo-core-plugins" }
 dependencies = [
     { name = "httpx" },
@@ -2940,7 +2940,7 @@ provides-extras = ["dev", "quality"]
 
 [[package]]
 name = "phlo-dagster"
-version = "0.21.0"
+version = "0.21.1"
 source = { editable = "../../../packages/phlo-dagster" }
 dependencies = [
     { name = "cryptography" },
@@ -2978,7 +2978,7 @@ provides-extras = ["alerting", "dev", "iceberg", "nessie", "postgres"]
 
 [[package]]
 name = "phlo-dbt"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-dbt" }
 dependencies = [
     { name = "dbt-core" },
@@ -3002,7 +3002,7 @@ provides-extras = ["dagster", "dev", "quality"]
 
 [[package]]
 name = "phlo-dlt"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-dlt" }
 dependencies = [
     { name = "dlt" },
@@ -3072,7 +3072,7 @@ dev = [
 
 [[package]]
 name = "phlo-iceberg"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-iceberg" }
 dependencies = [
     { name = "pandera", extra = ["pandas"] },
@@ -3096,7 +3096,7 @@ provides-extras = ["dev", "minio", "nessie"]
 
 [[package]]
 name = "phlo-minio"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-minio" }
 dependencies = [
     { name = "phlo" },
@@ -3112,7 +3112,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-monitor"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "../../../packages/phlo-monitor" }
 dependencies = [
     { name = "phlo" },
@@ -3128,7 +3128,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-nessie"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-nessie" }
 dependencies = [
     { name = "confuse" },
@@ -3155,7 +3155,7 @@ provides-extras = ["dev", "trino"]
 
 [[package]]
 name = "phlo-oauth2-proxy"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-oauth2-proxy" }
 dependencies = [
     { name = "phlo" },
@@ -3171,7 +3171,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-observatory"
-version = "0.21.0"
+version = "0.22.0"
 source = { editable = "../../../packages/phlo-observatory" }
 dependencies = [
     { name = "phlo" },
@@ -3217,7 +3217,7 @@ wheels = [
 
 [[package]]
 name = "phlo-observe-plugin"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "../../../packages/phlo-observe-plugin" }
 dependencies = [
     { name = "phlo" },
@@ -3249,7 +3249,7 @@ wheels = [
 
 [[package]]
 name = "phlo-openbao"
-version = "0.3.0"
+version = "0.3.1"
 source = { editable = "../../../packages/phlo-openbao" }
 dependencies = [
     { name = "httpx" },
@@ -3267,7 +3267,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-pandera"
-version = "0.19.0"
+version = "0.19.1"
 source = { editable = "../../../packages/phlo-pandera" }
 dependencies = [
     { name = "click" },
@@ -3297,7 +3297,7 @@ provides-extras = ["dev", "dlt", "trino"]
 
 [[package]]
 name = "phlo-postgres"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-postgres" }
 dependencies = [
     { name = "phlo" },
@@ -3318,7 +3318,7 @@ provides-extras = ["dev", "native"]
 
 [[package]]
 name = "phlo-sling"
-version = "0.18.0"
+version = "0.18.1"
 source = { editable = "../../../packages/phlo-sling" }
 dependencies = [
     { name = "phlo" },
@@ -3338,7 +3338,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "phlo-trino"
-version = "0.20.0"
+version = "0.20.1"
 source = { editable = "../../../packages/phlo-trino" }
 dependencies = [
     { name = "pandas" },

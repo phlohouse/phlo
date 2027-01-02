@@ -1,5 +1,106 @@
 ## [Unreleased]
 
+## [phlo 0.22.0 + 59 packages] - 2027-01-01
+
+### Added
+- phlo: move a project from a phlo on GitHub to the releases ([#2057](https://github.com/phlohouse/phlo/issues/2057))
+- phlo: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-api: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-catalog-plugin: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-clickstack: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-grafana: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-hasura: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-loki: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-observatory: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-observe-plugin: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-openmetadata: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-pgweb: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-polaris: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-postgrest: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-prometheus: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-rustfs: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-seaweedfs: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+- phlo-traefik: multi-lakehouse port allocation, proxy-only Traefik mode, and shared host names ([#2074](https://github.com/phlohouse/phlo/issues/2074))
+
+### Fixed
+- phlo: close the gaps in moving a project to the releases ([#2058](https://github.com/phlohouse/phlo/issues/2058))
+- phlo: run release acceptance compose from the project directory ([#2063](https://github.com/phlohouse/phlo/issues/2063))
+- phlo: start write-audit-publish launches of one asset one at a time ([#2066](https://github.com/phlohouse/phlo/issues/2066))
+- phlo: launch a watched change again when its batch was overtaken ([#2069](https://github.com/phlohouse/phlo/issues/2069))
+- phlo: keep files that a load or an old version still needs during cleanup ([#2071](https://github.com/phlohouse/phlo/issues/2071))
+- phlo: allow ephemeral host port 0 in start preflight ([#2076](https://github.com/phlohouse/phlo/issues/2076))
+- phlo-airflow: start write-audit-publish launches of one asset one at a time ([#2066](https://github.com/phlohouse/phlo/issues/2066))
+- phlo-airflow: launch a watched change again when its batch was overtaken ([#2069](https://github.com/phlohouse/phlo/issues/2069))
+- phlo-dagster: start write-audit-publish launches of one asset one at a time ([#2066](https://github.com/phlohouse/phlo/issues/2066))
+- phlo-iceberg: keep files that a load or an old version still needs during cleanup ([#2071](https://github.com/phlohouse/phlo/issues/2071))
+- phlo-nessie: keep files that a load or an old version still needs during cleanup ([#2071](https://github.com/phlohouse/phlo/issues/2071))
+
+### Contributors
+Thanks to our contributors for this release:
+- @iamgp (55 commits)
+
+---
+Full Changelog: https://github.com/phlohouse/phlo/compare/v0.21.0...v0.22.0
+
+### Release notes
+
+#### Added
+- ci: check the TLA+ specs of the operation journal and of write-audit-publish on
+  every pull request; `make check-specs` runs them locally
+- phlo: `phlo upgrade plan --released` moves a project without containers from a phlo on GitHub to the released versions
+- tests: a TLA+ model of the cleanup of old Iceberg files, which shows that no file goes that a branch, a recent version or an unfinished load needs
+- phlo: add `ports` configuration (`offset`, `auto`, `proxy_only`, `shared_names`) and `phlo services init` flags (`--port-offset`, `--auto-ports`, `--proxy-only`, `--shared-names`) to run multiple lakehouses side-by-side without host port collisions
+- phlo-traefik: add Traefik routing labels across remaining HTTP web UI and API services (`grafana`, `prometheus`, `loki`, `pgweb`, `hasura`, `postgrest`, `polaris`, `rustfs`, `seaweedfs`, `clickstack`, `openmetadata`, `catalog`, `phlo-observer`)
+- tests: a TLA+ model of the write-audit-publish launch queue, which shows that runs of one asset never overlap and that no launch waits forever
+
+#### Changed
+- development: enforce the test `tempfile`, tautological assertion, and global
+  time-patch bans with ast-grep rules
+- development: reject checks for a tool by its name, Dagster test contexts and
+  SQLite connections that stay open, and YAML read without phlo's own reader
+- traefik: declare the `ingress` role, which sign-in and `phlo services ports`
+  look for in place of the service's name
+- clickhouse: say itself how dbt connects to it, in place of phlo-dbt
+- dbt: `DbtRuntimeConfig(engine_type="clickhouse")` made by hand needs an
+  `engine_output`; `resolve_dbt_runtime_config()` fills it in
+- transform: `phlo transform translate --from` lists `dbt`, the one value it
+  takes
+- development: move what was still useful in seven unused agent skills into `AGENTS.md`, the contribution guide, the verification matrix and the release procedure, and delete the skills and the old benchmark results that only they used
+- development: move `CONTRIBUTING.md`, `SECURITY.md` and `renovate.json` into `.github/`,
+  the release procedure and the contributor agreement into `docs/contributing/`, and the
+  spelling settings into `pyproject.toml`
+
+#### Removed
+- development: remove the dev container, which started from a Python version that phlo does
+  not support, and the SQL lint check of a root `dbt/` folder that no longer exists
+
+#### Fixed
+- phlo-airflow: a watched change or schedule whose write-audit-publish launch is overtaken, or whose task dies, while it prepares is launched again. The change used to count as handled although nothing ran
+- dbt: refuse a query engine that no installed package describes to dbt, in
+  place of writing it a profile with Trino's fields
+- docs: bring both TLA+ specs, and the operation journal's table of commands, back
+  in line with the code
+- tests: two schedule tests close the Dagster instance that they open, which failed other tests on Python 3.13.
+- phlo: `phlo upgrade plan --released` also takes out a package source that has a table of its own in `pyproject.toml`, and its token is refused when the plan was made without `--released`
+- phlo: `phlo upgrade plan` no longer says that everything is the newest when the project takes phlo from GitHub and does not look at releases
+- phlo: the phlo program says why when it installs another version of phlo than its own in a project
+- phlo-iceberg: a cleanup or retention window shorter than seven days no longer deletes the files of a load that is still running, which left the table unreadable once the load committed. Files that no version of the table used are now kept for seven days
+- phlo-iceberg: going back to an earlier version whose files are gone is refused. It used to make the table unreadable
+- phlo-iceberg: going back to an earlier version and deleting old files of the same table wait for each other
+- phlo-nessie: a branch that is published and deleted while a cleanup looks at all branches no longer makes the cleanup fail
+- tests: the nightly leak check knows that AnyIO keeps idle worker threads for a while.
+- phlo: detect duplicate host ports across stopped services in the same project during `phlo services start` preflight
+- phlo: propagate custom `OBSERVATORY_PORT`, `PHLO_API_PORT`, `PHLO_OBSERVER_PORT`, and Traefik/shared-name hostnames into `PHLO_API_CORS_ORIGINS` and `OBSERVE_HTTP_ENDPOINT`
+- phlo-postgrest: derive `PGRST_OPENAPI_SERVER_PROXY_URI` from `POSTGREST_PORT`
+- phlo-openmetadata: a custom `OPENMETADATA_PORT` no longer makes the server listen on a port that nothing leads to
+- tests: the proxy sign-in test stops the clock, so it no longer fails on a slow machine.
+- ci: the commit check refuses every coding tool as author or co-author, where it only knew one.
+- ci: the release Observatory upgrade acceptance reads the project's encrypted secrets when it checks the retained database and metadata schema
+- ci: a release asks PyPI again when it doesn't answer in time, instead of stopping.
+- phlo: allow services configured with host port `0` to start together instead of rejecting them as duplicate host ports
+- phlo: two write-audit-publish launches of one asset that become ready at the same moment no longer both start, which left the second run held for a person (`target_hash_drift`). This goes for Dagster, Airflow and DBOS
+- phlo: a launch whose computer slept while it was being prepared runs nothing if another launch of its assets started meanwhile
+
 ## [phlo 0.21.0 + 59 packages] - 2027-01-01
 
 ### Added
